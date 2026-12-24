@@ -125,7 +125,7 @@ tasks:
       - python3 ci/checks/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
 
   local:up:
-    desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, fake file service, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
+    desc: 'Start the whole app locally on the code as it is now, without Docker or an account, and wait until a page renders. Run it again after an edit: only what changed is rebuilt or restarted. Then open http://localhost:3000 and pick a person'
     cmds:
       - bash scripts/local-stack/local-stack.sh up
 
@@ -139,18 +139,38 @@ tasks:
     cmds:
       - bash scripts/local-stack/local-stack.sh down
 
+  local:reset:
+    desc: Stop this checkout's local stack and drop its database, files and logs; evidence, explorations and measurements stay
+    cmds:
+      - bash scripts/local-stack/local-stack.sh reset
+
+  local:check:
+    desc: 'Prove a running local stack in 90 s: a browser signs in, a PDF is read and found, a chat is answered, and every page opens with the usual flags and again with all of them on'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh check
+
+  local:flags:
+    desc: 'The feature flags of the local office, or a change to them: `-- all`, `-- default`, `-- none`, `-- +skills,-web-search`. In a browser they hold from the next sign-in, or within five minutes'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh flags {{.CLI_ARGS}}
+
+  local:files:
+    desc: Build the real file service (apps/files) for the local stack, once per state of its code; `local:up` then reads PDFs and finds passages. Nine minutes the first time on four cores, needs Rust
+    cmds:
+      - bash scripts/local-stack/local-stack.sh files
+
   local:status:
     desc: Which process of the local stack runs, on which port, and where its logs are
     cmds:
       - bash scripts/local-stack/local-stack.sh status
 
   local:session:
-    desc: 'Print a `wos-session` cookie value for a local user (`-- anna` or `-- bert`) to put in a browser or a curl call'
+    desc: 'Print a `wos-session` cookie value for a local user (`-- anna`, `-- bert` or `-- clara`) for a curl call or a script; a person signs in at http://localhost:3000'
     cmds:
       - bash scripts/local-stack/local-stack.sh session {{.CLI_ARGS}}
 
   local:sweep:
-    desc: 'Run one scheduled sweep of a running local stack now, which has no worker to run it (`-- page-settling`; without a name it lists them)'
+    desc: 'Run one scheduled sweep of a running local stack now, which runs none on a clock (`-- page-settling`; without a name it lists them)'
     cmds:
       - bash scripts/local-stack/local-stack.sh sweep {{.CLI_ARGS}}
 
@@ -170,6 +190,6 @@ tasks:
       - bash scripts/local-stack/local-stack.sh explore {{.CLI_ARGS}}
 
   local:measure:
-    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, and the shift while clicking through them, against a budget (`-- /app/inbox` for one page); needs the production UI and the flags in LOCAL_STACK_MEASURE_FLAGS, and says how to start with them; captures land in the stack directory'
+    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, and the shift while clicking through them, against a budget (`-- /app/inbox` for one page); needs the production UI and switches the flags in LOCAL_STACK_MEASURE_FLAGS on for the run; captures land in the stack directory'
     cmds:
       - bash scripts/local-stack/local-stack.sh measure {{.CLI_ARGS}}

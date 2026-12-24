@@ -10,10 +10,20 @@ last report. Every claim it makes points to a passage you can open.
 
 ```bash
 task setup                              # 1. every dependency, the agent skills and the git hooks
-task verify                             # 2. the merge gate, the same tasks CI runs
+task local:up                           # 2. the whole app, then http://localhost:3000 and pick a person
+task local:check                        # 3. prove it: sign-in, files, every page with flags off and on, an answer
+task verify                             # 4. the merge gate, the same tasks CI runs
+```
 
-cp deploy/.env.example deploy/.env      # 3. then set OPENROUTER_API_KEY and TAVILY_API_KEY in deploy/.env
-docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env up -d --build   # 4. start the stack
+`task local:up` needs PostgreSQL 16 server binaries and Redis, no Docker and no
+account. The agent answers with a fixed text; `LOCAL_STACK_LLM=provider` and
+`OPENROUTER_API_KEY` give it a real model.
+
+The containers a deploy runs, on this machine:
+
+```bash
+cp deploy/.env.example deploy/.env      # then set OPENROUTER_API_KEY and TAVILY_API_KEY in deploy/.env
+docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env up -d --build
 ```
 
 The building-law corpus starts empty. Put the OIB PDFs in `data/oib`, then upload them to the running backend:
@@ -22,7 +32,7 @@ The building-law corpus starts empty. Put the OIB PDFs in `data/oib`, then uploa
 ADMIN_TOKEN=... uv run python scripts/reference-data/upload_oib_corpus.py data/oib
 ```
 
-Auth needs the `WORKOS_*` values in `deploy/.env` (`deploy/.env.example`
+There, auth needs the `WORKOS_*` values in `deploy/.env` (`deploy/.env.example`
 lists the common variables).
 Without them, set `REQUIRE_AUTH=false` for a local run.
 

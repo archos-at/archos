@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import shutil
+import socket
 import subprocess
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import pytest
+
+from agent.common.residency import MODEL_BASE_URL_ENVS
 
 STACK = Path(__file__).resolve().parents[1] / "scripts" / "local-stack"
 
@@ -81,24 +89,50 @@ def test_explore_hands_bombadil_playwrights_arm64_chromium(tmp_path):
     assert result.stdout == str(chrome)
 
 
-def test_up_refuses_a_running_ui_in_the_other_mode(tmp_path):
-    (tmp_path / "run").mkdir()
-    (tmp_path / "run" / "ui-mode").write_text("dev\n")
-    (tmp_path / "run" / "gateway.pid").write_text(f"{os.getpid()}\n")
+def _defaults(expression: str, **env: str) -> str:
     result = subprocess.run(
-        ["bash", str(STACK / "local-stack.sh"), "up"],
-        env={
-            "PATH": os.environ["PATH"],
-            "HOME": str(tmp_path),
-            "LOCAL_STACK_DIR": str(tmp_path),
-            "LOCAL_STACK_UI_MODE": "production",
-        },
+        ["bash", "-euc", f'. "{STACK / "defaults.sh"}"; {expression}'],
+        env={"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], **env},
         capture_output=True,
         text=True,
-        check=False,
+        check=True,
     )
-    assert result.returncode != 0
-    assert "the running UI is in dev mode, not production" in result.stderr
+    return result.stdout.strip()
+
+
+def test_a_checkout_takes_a_place_no_living_checkout_holds(tmp_path):
+    places = tmp_path / "local-stack"
+    env = {"LOCAL_STACK_PLACES": str(places)}
+    settings = 'echo "$LOCAL_STACK_DIR $LOCAL_STACK_UI_PORT"'
+    assert _defaults(settings, **env) == f"{places} 3000"
+
+    neighbour = tmp_path / "neighbour"
+    neighbour.mkdir()
+    places.mkdir()
+    (places / "checkout").write_text(f"{neighbour}\n")
+    assert _defaults(settings, **env) == f"{places}-1 3010"
+
+    (tmp_path / "local-stack-2").mkdir()
+    (tmp_path / "local-stack-2" / "checkout").write_text(f"{STACK.parents[1]}\n")
+    assert _defaults(settings, **env) == f"{places}-2 3020"
+
+    (tmp_path / "local-stack-2" / "checkout").unlink()
+    neighbour.rmdir()
+    assert _defaults(settings, **env) == f"{places} 3000"
+
+
+def test_a_key_in_the_shell_does_not_reach_a_real_model_by_itself():
+    assert _defaults('echo "$LOCAL_STACK_LLM"', OPENROUTER_API_KEY="sk-real") == "fake"  # pragma: allowlist secret
+
+
+def test_the_stand_in_model_takes_every_model_address_of_the_backend():
+    settings = _defaults(
+        f'. "{STACK / "services.sh"}"; model_provider_env', UI_URL="", WORKOS_URL="", OPENROUTER_API_KEY="sk-real"
+    )
+    given = dict(setting.split("=", 1) for setting in settings.split())
+    assert set(MODEL_BASE_URL_ENVS) <= set(given)
+    assert all(value.startswith("http://127.0.0.1:") for name, value in given.items() if name.endswith("_URL"))
+    assert "sk-real" not in settings
 
 
 def _backend_llm_key(**env: str) -> str:
@@ -177,7 +211,7 @@ def test_previews_drops_a_dev_build_of_another_commit_and_keeps_its_own(tmp_path
     (ui / "scripts" / "check-install.mjs").touch()
     compiled = build / "compiled.js"
     compiled.write_text("")
-    (build / "checkout").write_text("another commit\n")
+    (ui / ".next" / "dev-checkout").write_text("another commit\n")
 
     def previews() -> None:
         subprocess.run(
@@ -199,3 +233,173 @@ def test_previews_drops_a_dev_build_of_another_commit_and_keeps_its_own(tmp_path
     compiled.write_text("")
     previews()
     assert compiled.exists()
+
+
+def _foreign_migrations(directory: Path, applied: list[tuple[int, str]]) -> str:
+    return subprocess.run(
+        ["node", str(STACK / "foreign-migrations.mjs"), str(directory)],
+        input="".join(f"{when} {digest}\n" for when, digest in applied),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+@needs_node
+def test_a_database_another_branch_migrated_is_told_apart_from_one_that_is_behind(tmp_path):
+    (tmp_path / "meta").mkdir()
+    entries = [{"when": when, "tag": f"000{when}_step"} for when in (1, 2, 3)]
+    (tmp_path / "meta" / "_journal.json").write_text(json.dumps({"entries": entries}))
+    digests = {}
+    for entry in entries:
+        sql = f"select {entry['when']};"
+        (tmp_path / f"{entry['tag']}.sql").write_text(sql)
+        digests[entry["when"]] = hashlib.sha256(sql.encode()).hexdigest()
+
+    assert _foreign_migrations(tmp_path, []) == ""
+    assert _foreign_migrations(tmp_path, [(1, digests[1]), (2, digests[2])]) == ""
+    assert "does not have" in _foreign_migrations(tmp_path, [(1, digests[1]), (9, "other")])
+    assert _foreign_migrations(tmp_path, [(1, "edited since")]) == "0001_step was applied with other contents"
+    assert _foreign_migrations(tmp_path, [(1, digests[1]), (3, digests[3])]) == "0002_step would never be applied"
+
+
+def _workos_env(stack: Path, port: int = 4010) -> dict[str, str]:
+    return {
+        "PATH": os.environ["PATH"],
+        "LOCAL_STACK_DIR": str(stack),
+        "LOCAL_STACK_UI_DIR": str(UI_DIR),
+        "LOCAL_STACK_UI_ORIGIN": "http://localhost:3000",
+        "LOCAL_STACK_WORKOS_PORT": str(port),
+        "WORKOS_CLIENT_ID": "client_local_stack",
+        "WORKOS_COOKIE_PASSWORD": "local-stack-cookie-password-0123456789",  # pragma: allowlist secret
+    }
+
+
+def _flags(stack: Path, *change: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["node", str(STACK / "fake-workos.mjs"), "flags", *change],
+        env=_workos_env(stack),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _on(result: subprocess.CompletedProcess[str]) -> set[str]:
+    assert result.returncode == 0, result.stderr
+    return {line.split()[1] for line in result.stdout.splitlines() if line.startswith("on ")}
+
+
+@needs_ui_modules
+def test_flags_change_for_the_next_reader_and_an_unknown_one_is_refused(tmp_path):
+    usual = _on(_flags(tmp_path))
+    one = sorted(usual)[0]
+    assert _on(_flags(tmp_path, f"-{one}")) == usual - {one}
+    assert _on(_flags(tmp_path)) == usual - {one}
+    everything = _on(_flags(tmp_path, "all"))
+    assert everything > usual
+    assert _on(_flags(tmp_path, "none")) == set()
+
+    refused = _flags(tmp_path, "+no-such-flag")
+    assert refused.returncode != 0
+    assert "no-such-flag" in refused.stderr
+    assert _on(_flags(tmp_path)) == set()
+    assert _on(_flags(tmp_path, "default")) == usual
+
+
+class _StayHere(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_args):
+        return None
+
+
+def _ask(url: str, body: dict[str, str] | None = None) -> tuple[int, str, str]:
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(url, data=data, headers={"content-type": "application/json"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _StayHere)
+    try:
+        with opener.open(request, timeout=5) as response:
+            return response.status, response.headers.get("location", ""), response.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers.get("location", ""), error.read().decode()
+
+
+@pytest.fixture
+def workos(tmp_path):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    process = subprocess.Popen(
+        ["node", str(STACK / "fake-workos.mjs"), "serve"],
+        env=_workos_env(tmp_path, port),
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert process.stdout is not None
+    assert "TEST DOUBLE" in process.stdout.readline()
+    yield f"http://127.0.0.1:{port}/user_management"
+    process.terminate()
+    process.communicate(timeout=10)
+
+
+def _authorize(workos: str, redirect: str, **asked: str) -> tuple[int, str, str]:
+    return _ask(f"{workos}/authorize?{urllib.parse.urlencode({'redirect_uri': redirect, **asked})}")
+
+
+@needs_ui_modules
+def test_the_local_sign_in_sends_a_code_to_the_local_app_only(workos):
+    status, location, _ = _authorize(workos, "https://example.com/callback", login_hint="anna@testwerk.example")
+    assert (status, location) == (400, "")
+
+    status, _, page = _authorize(workos, "http://localhost:3000/api/auth/callback")
+    assert status == 200
+    assert "Local sign-in" in page
+
+
+@needs_ui_modules
+def test_a_sign_in_code_works_once_and_only_with_its_verifier(workos):
+    def code() -> str:
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(b"the verifier").digest()).decode().rstrip("=")
+        _, location, _ = _authorize(
+            workos,
+            "http://localhost:3000/api/auth/callback",
+            login_hint="anna@testwerk.example",
+            code_challenge=challenge,
+            state="kept",
+        )
+        returned = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)
+        assert returned["state"] == ["kept"]
+        return returned["code"][0]
+
+    assert _ask(f"{workos}/authenticate", {"code": code(), "code_verifier": "another"})[0] == 400
+    mine = {"code": code(), "code_verifier": "the verifier"}
+    status, _, body = _ask(f"{workos}/authenticate", mine)
+    assert status == 200
+    assert json.loads(body)["user"]["email"] == "anna@testwerk.example"
+    assert _ask(f"{workos}/authenticate", mine)[0] == 400
+
+
+def test_a_running_process_restarts_when_its_code_or_settings_changed(tmp_path):
+    script = f"""
+      . "{STACK / "processes.sh"}"
+      start sleeper / one sleep 60; first=$(cat "$RUN_DIR/sleeper.pid")
+      start sleeper / one sleep 60; [ "$(cat "$RUN_DIR/sleeper.pid")" = "$first" ] && echo kept
+      start sleeper / two sleep 60; [ "$(cat "$RUN_DIR/sleeper.pid")" != "$first" ] && echo restarted
+      stop sleeper; running sleeper || echo stopped
+    """
+    (tmp_path / "run").mkdir()
+    (tmp_path / "logs").mkdir()
+    result = subprocess.run(
+        ["bash", "-c", script],
+        env={
+            "PATH": os.environ["PATH"],
+            "HOME": str(tmp_path),
+            "LOCAL_STACK_DIR": str(tmp_path),
+            "RUN_DIR": str(tmp_path / "run"),
+            "LOG_DIR": str(tmp_path / "logs"),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.stdout.split() == ["kept", "restarted", "stopped"], result.stderr

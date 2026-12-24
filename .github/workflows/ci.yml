@@ -623,16 +623,19 @@ jobs:
       - run: task workspace:e2e
 
   chat-path:
-    name: Chat path (ask -> agent host -> answer, stub model)
+    name: Local stack (browser, files, every page, ask -> answer, stub model)
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true'
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       LOCAL_STACK_DIR: ${{ github.workspace }}/../local-stack
       LOCAL_STACK_LLM: fake
+      LOCAL_STACK_FILES: real
       LOCAL_STACK_BACKEND_AUTH: "true"
-      LOCAL_STACK_FLAGS: agent-requests
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -641,12 +644,32 @@ jobs:
         with:
           python-version: "3.14"
       - uses: ./.github/actions/setup-workspace
+      - name: Restore the file service built from this code
+        id: file-service
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/local-stack-files
+          key: local-stack-files-${{ runner.os }}-${{ hashFiles('apps/files/**') }}
+      - uses: ./.github/actions/setup-rust
+        if: steps.file-service.outputs.cache-hit != 'true'
+        with:
+          kept: tests
+      - name: Build the file service, when its code changed
+        if: steps.file-service.outputs.cache-hit != 'true'
+        run: task local:files
+      - name: Keep the file service for the next run
+        if: github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/local-stack-files
+          key: ${{ steps.file-service.outputs.cache-primary-key }}
       - name: Redis, which stands in for Dragonfly
         run: command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }
       - name: The whole stack, the backend verifying tokens and request contexts as staging does
         run: task local:up
-      - name: Ask as the office MCP does, and require an answer
-        run: task local:smoke:ask
+      - name: Sign in, read a file, open every page with flags off and on, and require an answer
+        run: task local:check
       - name: The stack's logs
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done

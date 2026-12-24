@@ -22,7 +22,7 @@ never shown as such. The agent writes in the same pages through its operations.
 Preconditions:
 
 - A project, created by the journey in `projects.md`.
-- `LOCAL_STACK_FLAGS=collaboration,agent-requests` exported for `task local:up` and for `task local:session`: people in the `@` menu need the first, `page-agent` both.
+- `task local:flags -- +collaboration,+agent-requests`, then sign in: people in the `@` menu need the first, `page-agent` both.
 - Select words with the mouse. A selection made by script does not reach the editor.
 
 - **Start.** `agent-browser click '[data-testid="files-add"]'`, `agent-browser click '[data-testid="files-new-page"]'`, then `agent-browser wait '[data-testid="page-body"]'`. Type the title and press Enter: the cursor is in the text. `[data-testid="page-saving"]` reads `Saved` within two seconds of the last key.

@@ -57,7 +57,7 @@ def test_each_recorded_tier_waits_for_every_job_it_starts():
 
     assert {"backend", "backend-suites", "backend-affected", "chat-path"} <= set(jobs["backend"])
     assert {"workspace", "workspace-rls", "workspace-test", "workspace-e2e", "chat-path"} <= set(jobs["workspace"])
-    assert set(jobs["files"]) == {"files", "files-lint"}
+    assert set(jobs["files"]) == {"files", "files-lint", "chat-path"}
     assert all(jobs.values())
 
 
