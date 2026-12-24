@@ -75,6 +75,22 @@ describe('an answer beside a model change', () => {
   })
 })
 
+describe('the card of a model change inside its answer', () => {
+  const boxesIn = /\boverflow-(hidden|auto|scroll|[xy]-\w+)\b/
+  const boxing = (from: Element, root: Element): string[] => {
+    const found: string[] = []
+    for (let at = from.parentElement; at && at !== root; at = at.parentElement) {
+      if (boxesIn.test(at.className)) found.push(at.className)
+    }
+    return found
+  }
+
+  test.each([false, true])('sits in no box that scrolls or hides on its own, so its decision can stay in sight (arriving: %s)', (isStreaming) => {
+    const { container } = render(<AgentResponse content="Vorbereitet." cards={[change]} isStreaming={isStreaming} messageId="m-1" />)
+    expect(boxing(screen.getByTestId('card'), container)).toEqual([])
+  })
+})
+
 describe('the text beside what the person or the model has moved on from', () => {
   test('stands in full while the decision is open, and folds behind one closed line once the person decided', () => {
     render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[change]} messageId="m-1" />)

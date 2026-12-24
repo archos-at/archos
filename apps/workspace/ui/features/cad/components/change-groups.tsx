@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { elementsIn } from '@/lib/cad/change-selection'
 import type { CadChangeRow, CadChangeState } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
@@ -35,17 +36,18 @@ interface Shared {
   selection?: ChangeSelection
 }
 
-/** What changes, one line per value it had before: how many elements, and from what to what. */
+/** What changes, one line per value it had before: how many elements, and from what to what. A group of fewer elements than the change has of its kind, in `among`, says of how many it speaks. */
 export function ChangeGroups({
   groups,
+  among,
   ...shared
-}: Shared & { groups: readonly ChangeGroup[] }): JSX.Element {
+}: Shared & { groups: readonly ChangeGroup[]; among?: readonly CadChangeRow[] }): JSX.Element {
   const t = useTranslations(cadCopy)
   const more = groups.length - SHOWN_GROUPS
   return (
     <div className="flex flex-col gap-2" data-testid="cad-change-groups">
       {groups.slice(0, SHOWN_GROUPS).map((group) => (
-        <Group key={group.key} group={group} {...shared} />
+        <Group key={group.key} group={group} among={among} {...shared} />
       ))}
       {more > 0 && (
         <p className="text-meta text-muted-foreground">
@@ -56,11 +58,11 @@ export function ChangeGroups({
   )
 }
 
-function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Element {
+function Group({ group, among, ...shared }: Shared & { group: ChangeGroup; among?: readonly CadChangeRow[] }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const { action, field, rows } = group
-  const count = keptOfAll(group, words, shared.selection)
+  const count = keptOfAll(group, words, shared.selection, among)
   if (action === 'delete' || action === 'create') {
     const removes = action === 'delete'
     const Icon = removes ? Trash2 : Plus
@@ -134,11 +136,16 @@ function GroupHead({ field, count }: { field: string | null; count: string }): J
   )
 }
 
-function keptOfAll(group: ChangeGroup, words: ElementWords, selection?: ChangeSelection): string {
+function keptOfAll(group: ChangeGroup, words: ElementWords, selection?: ChangeSelection, among?: readonly CadChangeRow[]): string {
   const all = group.rows.length
   const kept = selection ? keptRows(group.rows, selection.without).length : all
-  return kept < all ? words.countedPart(group.rows, kept, all) : words.counted(group.rows, all)
+  const ofItsKind = among ? elementsIn(among.filter((row) => sameKind(row, group.rows[0]))) : all
+  if (kept < all) return words.countedPart(group.rows, kept, all)
+  return ofItsKind > all ? words.countedPart(group.rows, all, ofItsKind) : words.counted(group.rows, all)
 }
+
+const sameKind = (row: CadChangeRow, other: CadChangeRow): boolean =>
+  other.part ? row.part === other.part : !row.part && row.type === other.type
 
 function OneByOne({ group, count, ...shared }: Shared & { group: ChangeGroup; count: string }): JSX.Element {
   const t = useTranslations(cadCopy)

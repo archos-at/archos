@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import type { ApplyProposalRequest, ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { ApplyDecision } from '../hooks/proposal-transport'
 import type { ProposalOfKind, ServerProposal } from '../hooks/use-server-proposal'
-import { DECISION_BUTTON, DECISION_ROW } from './card-chrome'
+import { DECISION_BUTTON, DECISION_ROW, PINNED_DECISION, PINNED_DECISION_FILL } from './card-chrome'
 import { ProposalShell } from './ProposalShell'
 import { StackedLabel } from '@/components/ui/stacked-label'
 
@@ -56,7 +56,17 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   decidedLine?: (proposal: ProposalOfKind<K>, by: { name: string; when: string }) => string
   /** A third way out beside the two decisions, such as asking for another draft. */
   beside?: ReactNode
+  pinnedDecision?: boolean
 }
+
+const Pinned = ({ when, children }: { when: boolean; children: ReactNode }): ReactNode =>
+  when ? (
+    <div className={PINNED_DECISION} data-pinned="">
+      <div className={PINNED_DECISION_FILL}>{children}</div>
+    </div>
+  ) : (
+    children
+  )
 
 const WithIcon = ({ icon, children }: { icon: ReactNode; children: string }): ReactNode =>
   icon ? (
@@ -89,6 +99,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   dismissLabel,
   decidedLine,
   beside,
+  pinnedDecision = false,
 }: ProposalReceiptProps<K>) {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
@@ -205,50 +216,52 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       )}
 
       {proposal?.canDecide && (
-        <div className={oneButton ? 'flex flex-wrap items-center gap-2' : row}>
-          {prompt !== null && (
-            <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
-          )}
-          {accept !== null && (
-            <Button
-              type="button"
-              size={oneButton ? 'lg' : 'sm'}
-              onClick={() => {
-                if (!applyWaits) void decide('apply', accept?.body)
-              }}
-              aria-disabled={applyWaits || undefined}
-              aria-busy={accepting || undefined}
-              className={cn(oneButton ? cn(WRAPPING_LABEL.lg, 'grow-[99]') : DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
-            >
-              <StackedLabel
-                busy={accepting}
-                idle={accept?.label ?? t('cards.proposalReceipt.accept')}
-                working={accept?.working ?? t('cards.proposalReceipt.applying')}
-              />
-            </Button>
-          )}
-          {alternative && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                if (!applyWaits) void decide('apply', alternative.body)
-              }}
-              aria-disabled={applyWaits || undefined}
-              aria-busy={(busy?.action === 'apply' && busy.withBody) || undefined}
-              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
-            >
-              <StackedLabel
-                busy={busy?.action === 'apply' && busy.withBody}
-                idle={alternative.label}
-                working={alternative.working}
-              />
-            </Button>
-          )}
-          {beside}
-          {dismissButton}
-        </div>
+        <Pinned when={pinnedDecision}>
+          <div className={oneButton ? 'flex flex-wrap items-center gap-2' : row}>
+            {prompt !== null && (
+              <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
+            )}
+            {accept !== null && (
+              <Button
+                type="button"
+                size={oneButton ? 'lg' : 'sm'}
+                onClick={() => {
+                  if (!applyWaits) void decide('apply', accept?.body)
+                }}
+                aria-disabled={applyWaits || undefined}
+                aria-busy={accepting || undefined}
+                className={cn(oneButton ? cn(WRAPPING_LABEL.lg, 'grow-[99]') : DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
+              >
+                <StackedLabel
+                  busy={accepting}
+                  idle={accept?.label ?? t('cards.proposalReceipt.accept')}
+                  working={accept?.working ?? t('cards.proposalReceipt.applying')}
+                />
+              </Button>
+            )}
+            {alternative && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  if (!applyWaits) void decide('apply', alternative.body)
+                }}
+                aria-disabled={applyWaits || undefined}
+                aria-busy={(busy?.action === 'apply' && busy.withBody) || undefined}
+                className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
+              >
+                <StackedLabel
+                  busy={busy?.action === 'apply' && busy.withBody}
+                  idle={alternative.label}
+                  working={alternative.working}
+                />
+              </Button>
+            )}
+            {beside}
+            {dismissButton}
+          </div>
+        </Pinned>
       )}
       {proposal?.canOnlyDismiss && <div className={row}>{dismissButton}</div>}
       {proposal?.canDecide && footnote && (

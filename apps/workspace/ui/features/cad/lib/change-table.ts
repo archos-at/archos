@@ -1,4 +1,4 @@
-import { elementsIn, followsFromTheChange } from '@/lib/cad/change-selection'
+import { countedRows, elementsIn, followsFromTheChange } from '@/lib/cad/change-selection'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { fieldBehindFlag, isFlagBeside } from './field-names'
 
@@ -135,6 +135,23 @@ export function countByType(
   }
   return [...types]
     .map(([type, own]) => ({ type, elements: elementsIn(own) }))
+    .sort((a, b) => b.elements - a.elements)
+}
+
+export interface ElementKind {
+  type: string | null
+  part: string | null
+  elements: number
+}
+
+export function kindsOf(rows: readonly CadChangeRow[]): ElementKind[] {
+  const kinds = new Map<string, CadChangeRow[]>()
+  for (const row of countedRows(rows)) {
+    const key = JSON.stringify([row.type, row.part ?? null])
+    kinds.set(key, [...(kinds.get(key) ?? []), row])
+  }
+  return [...kinds.values()]
+    .map((own) => ({ type: own[0].type, part: own[0].part ?? null, elements: elementsIn(own) }))
     .sort((a, b) => b.elements - a.elements)
 }
 

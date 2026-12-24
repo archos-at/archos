@@ -118,6 +118,7 @@ function ChangeProposal({
       <ProposalReceipt
         server={server}
         oneButton
+        pinnedDecision
         refusal={refusal}
         open={
           change ? (

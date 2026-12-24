@@ -69,7 +69,7 @@ export function AppliedReport({
       )}
       {own.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-own-changed">
-          {t('change.ownChanged', { fields: words.adjusted(readable(own)) })}
+          {t('change.ownChanged', { fields: words.adjusted(readable(own), elementsIn(change.changes)) })}
         </FactLine>
       )}
       {unexpected.length > 0 && (
@@ -129,6 +129,7 @@ export function BeforeApplying({
   const words = useElementWords()
   const asked = askedRows(rows)
   const computed = computedRows(rows)
+  const total = elementsIn(rows)
   const valuesRead = change.picture?.valuesRead
   const formulas = asked.filter(replacesFormula).length
   const written = writtenRows(readable(asked))
@@ -141,7 +142,7 @@ export function BeforeApplying({
       {fields.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-written-fields">
           {surface === null
-            ? t('change.writes', { fields: words.adjusted(written) })
+            ? t('change.writes', { fields: words.adjusted(written, total) })
             : t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
       )}
@@ -152,7 +153,7 @@ export function BeforeApplying({
       )}
       {computed.length > 0 && (
         <FactLine icon={Calculator} testId="cad-computed">
-          {t('change.computed', { fields: words.computed(computed) })}
+          {t('change.computed', { fields: words.computed(computed, total) })}
         </FactLine>
       )}
       {valuesRead && (

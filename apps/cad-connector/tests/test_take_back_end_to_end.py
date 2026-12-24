@@ -6,6 +6,7 @@ import pytest
 from cad_simulator.alone import modify_doors
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.commands import TAPIR
+from cad_simulator.drawing import drawn_details
 from change_requests import change, fire_of, moving, setting
 
 pytestmark = pytest.mark.e2e
@@ -85,11 +86,20 @@ def test_the_person_sees_what_they_saw_before_it_was_taken_back(office):
 
 
 @pytest.mark.parametrize("is_chosen", [False, True])
-def test_what_the_person_had_selected_is_selected_after_it_was_taken_back(office, is_chosen):
+def test_what_the_person_had_selected_is_selected_while_it_is_read_back_and_after(office, monkeypatch, is_chosen):
     _, found = applied(office, steps=(widening(1.0),))
     office.archicad.selection = chosen = (wall_of_the_door(office),) if is_chosen else ()
+    seen_while_reading: list[tuple[str, ...]] = []
+
+    def reading(archicad, given):
+        seen_while_reading.append(archicad.selection)
+        return drawn_details(archicad, given)
+
+    monkeypatch.setitem(TAPIR, "GetDetailsOfElements", reading)
     assert undone(office, found) == BACK
     assert office.archicad.selection == chosen
+    assert len(seen_while_reading) >= 2
+    assert set(seen_while_reading) == {chosen}
 
 
 def test_a_way_back_nobody_knows_is_promised_to_nobody_and_offered_as_far_as_it_is_there(office):

@@ -155,6 +155,8 @@ function ChangePlan({
         })
       case 'field':
         return withWhich(t('plan.unlikeBy.field', { count, others: told.others, field: words.field(told.field) }), told.which)
+      case 'part':
+        return t('plan.unlikeBy.part', { count, part: told.part })
       case 'name':
         return t('plan.unlikeBy.name', { count, example: told.example })
       default:

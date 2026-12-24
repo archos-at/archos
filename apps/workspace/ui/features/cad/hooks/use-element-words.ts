@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { commonPart, commonType, countByType } from '../lib/change-table'
+import { commonPart, commonType, countByType, kindsOf } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
 import { fieldWordOf, isGuessed, isPlace, isSurface, measureOf, type Measure } from '../lib/field-names'
 import { formatPair, type ValueWords } from '../lib/values'
@@ -24,9 +24,10 @@ export interface ElementWords {
   counted: (rows: readonly CadChangeRow[], count: number) => string
   countedPart: (rows: readonly CadChangeRow[], part: number, count: number) => string
   field: (name: string) => string
-  /** Each field by name, with every group of equal values before and after. */
-  computed: (rows: readonly CadChangeRow[]) => string
-  adjusted: (rows: readonly CadChangeRow[]) => string
+  /** Each field by name, with every group of equal values before and after, and of how many of `total` elements it speaks where that is fewer. */
+  computed: (rows: readonly CadChangeRow[], total?: number) => string
+  adjusted: (rows: readonly CadChangeRow[], total?: number) => string
+  byKind: (rows: readonly CadChangeRow[]) => string
   /** Whether these are nothing but surfaces, whose colour the CAD program does not tell. */
   surfaces: (fields: readonly string[]) => boolean
   plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
@@ -36,6 +37,7 @@ type Pair = { before: string; after: string }
 type Step = Pair & { elements: number }
 
 export const STEPS_SHOWN = 4
+export const KINDS_NAMED = 4
 
 export function stepsOf(pairs: readonly Pair[]): Step[] {
   const steps = new Map<string, Step>()
@@ -69,22 +71,29 @@ export function useElementWords(): ElementWords {
     typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
       ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
       : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
-  const whereItWent = (pairs: readonly Pair[]): string => {
-    const steps = stepsOf(pairs)
+  const whereItWent = (steps: readonly Step[]): string => {
     const said = ({ before, after }: Pair): string => (before ? `${before} → ${after}` : after)
     if (steps.length <= 1) return steps.length === 1 ? `(${said(steps[0])})` : ''
     const shown = steps.slice(0, STEPS_SHOWN).map((step) => t('change.valueStep', { shown: formatCount(step.elements, locale), step: said(step) }))
     const rest = steps.slice(STEPS_SHOWN).reduce((sum, step) => sum + step.elements, 0)
     return `(${[...shown, ...(rest > 0 ? [t('change.otherValues', { shown: formatCount(rest, locale) })] : [])].join('; ')})`
   }
-  const fieldsWithSteps = (rows: readonly CadChangeRow[]): string => {
+  const fieldsWithSteps = (rows: readonly CadChangeRow[], total?: number): string => {
     const pairs = new Map<string, Pair[]>()
     for (const { field: name, before, after } of rows) {
       const said = field(name ?? '')
       const told = before != null || after != null
       pairs.set(said, [...(pairs.get(said) ?? []), told ? pair(before, after, name) : { before: '', after: '' }])
     }
-    return [...pairs].map(([name, own]) => [name, whereItWent(own)].filter(Boolean).join(' ')).join(', ')
+    return [...pairs]
+      .map(([name, own]) => {
+        const steps = stepsOf(own)
+        const elements = steps.reduce((sum, step) => sum + step.elements, 0)
+        const some = total !== undefined && elements > 0 && elements < total
+        const named = some ? t('change.someOf', { field: name, part: formatCount(elements, locale), shown: formatCount(total, locale) }) : name
+        return [named, whereItWent(steps)].filter(Boolean).join(' ')
+      })
+      .join(', ')
   }
   const adjusted = fieldsWithSteps
   const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
@@ -99,9 +108,21 @@ export function useElementWords(): ElementWords {
       count,
       shown: formatCount(count, locale),
     })
+  const byKind: ElementWords['byKind'] = (rows) => {
+    const kinds = kindsOf(rows)
+    const named = kinds.length > KINDS_NAMED + 1 ? kinds.slice(0, KINDS_NAMED) : kinds
+    const rest = kinds.slice(named.length).reduce((sum, kind) => sum + kind.elements, 0)
+    return [
+      ...named.map(({ type, part, elements }) =>
+        part ? t('change.ofPart', { name: part, shown: formatCount(elements, locale) }) : count(type, elements)
+      ),
+      ...(rest > 0 ? [t('change.otherKinds', { count: rest, shown: formatCount(rest, locale) })] : []),
+    ].join(', ')
+  }
   return {
     pair,
     adjusted,
+    byKind,
     surfaces: (fields) => fields.length > 0 && fields.every((name) => isSurface(fieldWordOf(name, KNOWN_FIELDS))),
     place: (type, story) =>
       [type ? typeName(type) : null, story === null ? null : t('table.story', { index: story })]

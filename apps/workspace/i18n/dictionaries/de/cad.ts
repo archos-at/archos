@@ -136,6 +136,9 @@ export const cad: typeof en.cad = {
     shifted: 'um {by} verschoben',
     valueStep: '{shown} × {step}',
     otherValues: '{shown} weitere mit anderen Werten',
+    someOf: '{field} bei {part} der {shown}',
+    kinds: 'Davon: {kinds}',
+    otherKinds: '{count, plural, one {# weiteres Element} other {{shown} weitere Elemente}}',
     carried: '{count, plural, one {{elements} geht mit} other {{elements} gehen mit}}',
     paints: '{fields}: neu {surface}',
     replacesFormula:
@@ -280,6 +283,7 @@ export const cad: typeof en.cad = {
         '{count, plural, one {# hat} other {# haben}} bisher einen anderen Wert für {field} als {others, plural, one {das übrige} other {die übrigen #}}: {values}',
       field: '{count, plural, one {# hat} other {# haben}} bisher einen anderen Wert für {field} als {others, plural, one {das übrige} other {die übrigen #}}',
       thickness: '{count, plural, one {# ist bisher anders dick als die übrigen} other {# sind bisher anders dick als die übrigen}}',
+      part: '{count, plural, one {# ist ein anderes Bibliothekselement: {part}} other {# sind ein anderes Bibliothekselement: {part}}}',
       name: '{count, plural, one {# heißt anders: {example}} other {# heißen anders, etwa {example}}}',
       unsaid: '{count, plural, one {# hat einen anderen Aufbau oder Namen} other {# haben einen anderen Aufbau oder Namen}}',
     },

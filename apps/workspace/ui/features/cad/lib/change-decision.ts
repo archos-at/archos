@@ -128,6 +128,7 @@ export type UnlikeBy =
   | { by: 'values'; field: string; values: readonly { value: unknown; which: Which }[]; others: number }
   | { by: 'field'; field: string; others: number; which: Which }
   | { by: 'thickness'; which: Which }
+  | { by: 'part'; part: string }
   | { by: 'name'; example: string }
   | { by: 'unsaid'; which: Which }
 
@@ -175,6 +176,8 @@ export function unlikeBy({ changes }: Pick<ChangeOnCard, 'changes'>, unlike: rea
   }
   if (own.every(({ section }) => section) && differs(({ section }) => String(section?.before?.thickness)))
     return { by: 'thickness', which: whichOf(own, rest) }
+  const { part } = whichOf(own, rest)
+  if (part && differs((row) => row.part ?? '')) return { by: 'part', part }
   const named = own.find(({ elementId }) => elementId)
   return named?.elementId && differs(lettersOf) ? { by: 'name', example: named.elementId } : { by: 'unsaid', which: whichOf(own, rest) }
 }

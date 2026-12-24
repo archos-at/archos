@@ -128,6 +128,9 @@ export const cad = {
     shifted: 'moved by {by}',
     valueStep: '{shown} × {step}',
     otherValues: '{shown} more with other values',
+    someOf: '{field} for {part} of {shown}',
+    kinds: 'Of these: {kinds}',
+    otherKinds: '{count, plural, one {# more element} other {{shown} more elements}}',
     carried: '{count, plural, one {{elements} moves along} other {{elements} move along}}',
     paints: '{fields}: now {surface}',
     replacesFormula:
@@ -266,6 +269,7 @@ export const cad = {
       values: '{count, plural, one {# has} other {# have}} a different {field} so far than {others, plural, one {the other one} other {the other #}}: {values}',
       field: '{count, plural, one {# has} other {# have}} a different {field} so far than {others, plural, one {the other one} other {the other #}}',
       thickness: '{count, plural, one {# differs in thickness from the others} other {# differ in thickness from the others}}',
+      part: '{count, plural, one {# is another library part: {part}} other {# are another library part: {part}}}',
       name: '{count, plural, one {# is named differently: {example}} other {# are named differently, such as {example}}}',
       unsaid: '{count, plural, one {# has another build-up or name} other {# have another build-up or name}}',
     },

@@ -52,9 +52,10 @@ async def take_back(instance: Instance, trail: Trail, before_writing: BeforeWrit
     if not trail.steps or await menu_text(instance) != trail.steps[-1]:
         return not_last
     await before_writing()
-    async with same_selection(instance), same_view(instance):
+    async with same_selection(instance) as chosen, same_view(instance):
         next_redo = await menu_text(instance, REDO) or ""
         undone = await undo_steps(instance, trail.steps)
+        await chosen.put_back()
         instance.changed()
         now = await _looks_now(instance, trail.before)
         is_whole = len(undone) == len(trail.steps) and await menu_text(instance) == trail.below

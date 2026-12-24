@@ -33,6 +33,7 @@ import {
   readable,
 } from '../lib/change-table'
 import { ChangeGroups } from './change-groups'
+import { ChangeKinds } from './change-kinds'
 import { ChangePicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
 import { AppliedReport, BeforeApplying, Cautions, ConflictList, ConflictNames, Measured } from './change-report'
@@ -91,6 +92,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
       <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
         <ChangeHeadline change={change} selection={selection} />
         {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
+        {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={selection?.kept ?? changes} />}
         <WaitingForPerson change={change} />
         {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
         {pictured && (
@@ -281,7 +283,7 @@ export function ChangeDetails({
             {computed.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="cad-computed-along">
                 <p className="text-name">{t('change.computedHead')}</p>
-                <ChangeGroups projectId={projectId} changeId={`${id}:computed`} groups={computed} status={status} />
+                <ChangeGroups projectId={projectId} changeId={`${id}:computed`} groups={computed} status={status} among={kept} />
               </div>
             )}
             <Identities identities={identities} />

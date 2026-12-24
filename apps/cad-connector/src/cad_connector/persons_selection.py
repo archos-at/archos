@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator, Collection, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 from cad_connector.asked_elements import as_elements
 from cad_connector.instances import Instance
@@ -9,14 +10,23 @@ from cad_connector.wire import CallFailed
 log = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class KeptSelection:
+    instance: Instance
+    before: Sequence[str]
+
+    async def put_back(self) -> None:
+        await select_again(self.instance, self.before)
+
+
 @asynccontextmanager
-async def same_selection(instance: Instance) -> AsyncIterator[None]:
+async def same_selection(instance: Instance) -> AsyncIterator[KeptSelection]:
     """Archicad selects what its undo gives back, and the person never chose that."""
-    before = await selected(instance)
+    kept = KeptSelection(instance, await selected(instance))
     try:
-        yield
+        yield kept
     finally:
-        await select_again(instance, before)
+        await kept.put_back()
 
 
 async def selected(instance: Instance) -> list[str]:

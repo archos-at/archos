@@ -2,7 +2,7 @@ import type { JSX, ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, fakeCadClient, PROJECT_ID, SCENES } from '@/app/dev/_fixtures/cad'
-import { WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { DOOR_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { FILINGS, filingProposal, refusedAs } from '@/app/dev/_fixtures/cad-proposals'
 import { CadClientProvider, type ChangeOnCard } from '@/features/cad'
 import { useTakenOutStore } from '@/features/cad/hooks/use-change-selection'
@@ -165,6 +165,35 @@ describe('a proposed change to the open model', () => {
     expect(told.textContent).toContain(`2,46 (${first.elementId})`)
     expect(told.textContent).toMatch(new RegExp(`und 0[^(]*\\(${second.elementId}\\)$`))
     expect(readOf('cad-written-fields')).toBe('Ändert: Höhe (13 × 0,2 → 0,9; 1 × 2,46 → 0,9; 1 × 0 → 0,9)')
+  })
+
+  it('says on its face which library parts it changes, and of how many elements a value Archicad works out speaks', async () => {
+    const readOf = (testId: string) => screen.getByTestId(testId).textContent?.replaceAll('\u00A0', ' ')
+    const doors = DOOR_SCENE.changes.map((row, at) => ({ ...row, part: at < 8 ? 'Blockrahmentür 1-Fl' : 'Rechteckige Türöffnung DACH' }))
+    const openings = doors.slice(8).map(({ guid }) => guid ?? '')
+    const changes = [
+      ...doors.map((row) => ({ ...row, field: 'height', before: 2, after: 2.1 })),
+      ...doors.map((row) => ({ ...row, field: 'headHeight', before: 2.2, after: 2.3, follows: true as const })),
+      ...doors.filter((_, at) => at % 2 === 0).map((row) => ({ ...row, field: 'RoughHeight', before: 2.04, after: 2.14, follows: true as const })),
+    ]
+    const fields = { RoughHeight: { name: 'Rohbauhöhe', measure: 'length' as const } }
+    draw(drawn({ ...DOOR_SCENE, changes, picture: { ...DOOR_SCENE.picture, unlike: openings, fields } }, 'previewed', { id: 'kinds' }), 'proposed')
+    expect(await screen.findByText('4 sind ein anderes Bibliothekselement: Rechteckige Türöffnung DACH')).toBeTruthy()
+    expect(readOf('cad-kinds')).toBe('Davon: 8 × Blockrahmentür 1-Fl, 4 × Rechteckige Türöffnung DACH')
+    expect(readOf('cad-written-fields')).toBe('Ändert: Höhe (2,00 m → 2,10 m)')
+    expect(readOf('cad-computed')).toBe('Archicad rechnet dazu: Sturzhöhe (2,20 m → 2,30 m), Rohbauhöhe bei 6 der 12 (2,04 m → 2,14 m)')
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(readOf('cad-computed-along')).toContain('4 von 8 × Blockrahmentür 1-Fl')
+    expect(readOf('cad-computed-along')).toContain('2 von 4 × Rechteckige Türöffnung DACH')
+  })
+
+  it('keeps its decision in sight while the reader scrolls through it', async () => {
+    draw(drawn(DOOR_SCENE, 'previewed', { id: 'pinned' }), 'proposed')
+    await waitFor(() => expect(acceptButton()).toBeTruthy())
+    const pinned = acceptButton()?.closest('[data-pinned]')
+    expect(pinned?.className).toMatch(/\bsticky\b/)
+    expect(pinned?.className).toContain('var(--composer-h')
+    expect(pinned?.compareDocumentPosition(screen.getByTestId('cad-change'))).toBe(Node.DOCUMENT_POSITION_PRECEDING)
   })
 
   it('brings the one line that remains back into view when a card in sight is turned down', async () => {

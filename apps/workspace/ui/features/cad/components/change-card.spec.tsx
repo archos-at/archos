@@ -77,7 +77,7 @@ describe('the card of a change', () => {
     const picture = { plan: null, composites: {}, fields: { WindowDoor_SomeDepthInside: { name: 'F/T Einbautiefe', measure: 'length' as const } } }
     const rows = [{ ...row, field: 'WindowDoor_SomeDepthInside', before: 0.12, after: 0.2 }, { ...row, guid: 'other', field: 'WindowDoor_SillHeightFromAnchor', before: 0.2, after: 0.9 }]
     draw(<ChangeBody change={change('previewed', { id: 'sills', changes: rows, picture })} />)
-    expect(readAs('cad-written-fields')).toBe('Ändert: F/T Einbautiefe (12 cm → 20 cm), Parapethöhe (20 cm → 90 cm)')
+    expect(readAs('cad-written-fields')).toBe('Ändert: F/T Einbautiefe bei 1 der 2 (12 cm → 20 cm), Parapethöhe bei 1 der 2 (20 cm → 90 cm)')
   })
 
   it('says from what to what for every group of equal values, also where the values were mixed', () => {
