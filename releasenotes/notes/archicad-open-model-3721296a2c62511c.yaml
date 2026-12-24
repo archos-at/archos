@@ -4,10 +4,11 @@
 features:
   - >
     ARCHOS now opens inside Archicad and knows the model you have open. Ask what is in it, or have rooms and elements
-    shown in colour in the floor plan or in 3D.
+    shown in colour in the floor plan or in 3D, and click one in the picture under the answer to see it alone.
   - >
     Ask for a change, such as a new build-up for all exterior walls of a story. A card shows it in 3D with the values
-    before and after, and nothing happens until you press the button.
+    before and after, also those Archicad works out along with it, such as a head height, and nothing happens until
+    you press the button.
   - >
     Every change is read back from the model, and one click takes it back as long as nobody has worked on since. What
     would stay behind stands on the card before you decide.
