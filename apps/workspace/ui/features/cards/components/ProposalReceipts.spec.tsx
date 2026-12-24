@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { cleanup, render, screen, waitFor } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -114,6 +114,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetKit()
+  cleanup()
   resetDecidedProposals()
 })
 
@@ -308,7 +309,7 @@ describe('memory proposal with a proposal_id', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Apply' }))
 
     await screen.findByTestId('proposal-status')
-    expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'applied' })
+    await waitFor(() => expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'applied' }))
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
@@ -317,7 +318,7 @@ describe('memory proposal with a proposal_id', () => {
     render(memoryCard)
 
     await screen.findByTestId('proposal-status')
-    expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'dismissed' })
+    await waitFor(() => expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'dismissed' }))
   })
 
   it('shows the colleague’s decision instead of an error when the click comes second (409)', async () => {

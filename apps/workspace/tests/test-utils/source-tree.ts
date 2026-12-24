@@ -3,8 +3,8 @@ import { join, relative } from 'node:path'
 
 export const SOURCE_DIRS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types', 'utils'] as const
 
-export function sourceRoots(root: string = process.cwd()): string[] {
-  return SOURCE_DIRS.map((dir) => join(root, dir))
+export function sourceRoots(root: string = process.cwd(), under: readonly string[] = SOURCE_DIRS): string[] {
+  return under.map((dir) => srcPath(dir, root))
 }
 
 const MOVED: Record<string, string> = {
@@ -31,8 +31,8 @@ export function srcKey(file: string, root: string = process.cwd()): string {
   return path
 }
 
-export function srcEntries(root: string = process.cwd()): string[] {
-  return sourceRoots(root).flatMap((dir) =>
+export function srcEntries(root: string = process.cwd(), under: readonly string[] = SOURCE_DIRS): string[] {
+  return sourceRoots(root, under).flatMap((dir) =>
     readdirSync(dir, { recursive: true, encoding: 'utf8' })
       .filter((entry) => !entry.split(/[\\/]/).includes('node_modules'))
       .map((entry) => srcKey(join(dir, entry), root)),

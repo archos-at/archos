@@ -19,9 +19,8 @@ const ROOTS = [
   'app/dev/project-memory-restricted',
 ]
 
-const FILES = srcEntries()
+const FILES = srcEntries(process.cwd(), ROOTS)
   .filter((key) => key.endsWith('.tsx') && !/\.(spec|test)\.tsx$/.test(key))
-  .filter((key) => ROOTS.some((root) => key.startsWith(`${root}/`)))
   .map((key) => ({ key, source: parseSource(srcPath(key)) }))
 
 function textsOf(source: ts.SourceFile): string[] {

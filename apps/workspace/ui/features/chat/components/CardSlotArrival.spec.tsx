@@ -116,8 +116,10 @@ describe('CardSlot', () => {
     render(live(<Arriving />))
     expect(cardShown()).toBe(false)
     screen.getByText('draw').click()
-    await waitFor(() => expect(placeholder()).toBeNull())
-    expect(cardShown()).toBe(true)
+    await waitFor(() => {
+      expect(placeholder()).toBeNull()
+      expect(cardShown()).toBe(true)
+    })
     expect(screen.getByText('Karte').closest('[aria-busy]')).toBeNull()
   })
 
