@@ -25,7 +25,7 @@ alive() { kill -0 "$1" 2>/dev/null && [[ "$(ps -o stat= -p "$1" 2>/dev/null)" !=
 running() {
   local pid since
   read -r pid since <<<"$(cat "$RUN_DIR/$1.pid" 2>/dev/null)"
-  [ -n "$pid" ] && alive "$pid" && { [ -z "$since" ] || [ "$since" = "$(started_at "$pid")" ]; }
+  [ -n "$since" ] && alive "$pid" && [ "$since" = "$(started_at "$pid")" ]
 }
 
 # Refuse a port someone else holds. Ours (a pid file whose process lives) is fine.

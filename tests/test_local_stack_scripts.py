@@ -549,10 +549,11 @@ def _processes(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_a_process_number_that_is_another_programs_by_now_is_left_alone(tmp_path):
+@pytest.mark.parametrize("started", [" 1", ""])
+def test_a_process_number_that_may_be_another_programs_by_now_is_left_alone(tmp_path, started):
     with subprocess.Popen(["sleep", "60"], start_new_session=True) as other:
         script = f"""
-          echo "{other.pid} 1" >"$RUN_DIR/api.pid"
+          echo "{other.pid}{started}" >"$RUN_DIR/api.pid"
           running api || echo "not ours"
           stop api; [ -f "$RUN_DIR/api.pid" ] || echo forgotten
         """
