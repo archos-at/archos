@@ -29,7 +29,7 @@ export const collaboration = {
       copy: 'Copy link',
       copied: 'Link copied',
       failed: 'The link could not be copied.',
-      hint: 'The link opens the chat only for people who have access. Anyone who does not yet is invited above.',
+      hint: 'The link opens the chat only for people who have access. Everyone else has to be invited first.',
       shareTitle: 'Chat in {productName}',
     },
     visibilityHeading: 'Who can see this',
@@ -79,6 +79,8 @@ export const collaboration = {
       empty: 'Nobody left to invite.',
       noResults: 'No match for “{query}”',
       submit: 'Invite',
+      done: 'Invited',
+      announced: '{name} is invited.',
       needsProjectAccess: 'Not in this project yet',
       needsProjectAccessHint:
         'Add them to the project first. Sharing a chat never grants access to the project itself.',
@@ -268,6 +270,7 @@ export const collaboration = {
       later: 'Later',
       done: 'Done',
     },
+    showArrived: '{count, plural, one {Show # new entry} other {Show # new entries}}',
     news: {
       title: 'New for you',
       empty: 'Nothing new.',

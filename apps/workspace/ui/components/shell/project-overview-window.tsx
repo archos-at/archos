@@ -81,7 +81,7 @@ export function ProjectOverviewWindow({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        instant={!asked || summon === 'keyboard'}
+        instant={summon === 'keyboard' || (open && !asked)}
         showCloseButton={false}
         onCloseAutoFocus={handleCloseAutoFocus}
         onClickCapture={closeOnLink}

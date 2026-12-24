@@ -1,8 +1,9 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertTriangle, Bot, MessageSquare, Workflow, Wrench, type LucideIcon } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { cn } from '@/lib/utils'
@@ -144,8 +145,11 @@ export function TurnWaterfall({ turn, locale }: { turn: TurnDto; locale: string 
 
 function SpanFailure({ text }: { text: string }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const textRef = useRef<HTMLButtonElement>(null)
+  useHeightGlide(textRef, open)
   return (
     <button
+      ref={textRef}
       type="button"
       aria-expanded={open}
       onClick={() => setOpen((value) => !value)}

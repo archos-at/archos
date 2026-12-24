@@ -4,6 +4,7 @@ import { useState, type DragEvent, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { CircleAlert } from 'lucide-react'
 import type { DesignJson } from '@/adapters/api/design-systems-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { NEW_PERSONAL_CHAT_HREF } from '@/components/shell/rail-mode'
@@ -69,7 +70,7 @@ export function LookInvitation({
       : t('invite.officeUnnamed')
 
   return (
-    <div className="flex max-w-[44rem] flex-col gap-6" data-testid="look-invitation">
+    <div className="arrives flex max-w-[44rem] flex-col gap-6" data-testid="look-invitation">
       <div
         className="relative"
         {...(takesFiles ? { onDragOver: over, onDragLeave: () => setDragging(false), onDrop: (event: DragEvent) => void drop(event) } : {})}
@@ -83,12 +84,14 @@ export function LookInvitation({
       </div>
       {canManage ? (
         <div className="flex flex-col gap-4">
-          {refused.length > 0 ? (
-            <p role="alert" className="text-destructive flex items-start gap-1.5 text-sm" data-testid="look-files-refused">
-              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {t('invite.notReadable', { files: refused.join(', ') })}
-            </p>
-          ) : null}
+          <Arrival>
+            {refused.length > 0 ? (
+              <p role="alert" className="text-destructive flex items-start gap-1.5 text-sm" data-testid="look-files-refused">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {t('invite.notReadable', { files: refused.join(', ') })}
+              </p>
+            ) : null}
+          </Arrival>
           <h2 className="text-xl font-medium text-balance">{title}</h2>
           <div className="flex flex-wrap items-center gap-2">
             {designsInChat ? (

@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
-import { Check, Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
+import { Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useAnswerFooter } from './agent-response/footer-context'
@@ -99,7 +99,6 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   const t = useTranslations(chatCopy)
   const phone = useMediaQuery(PHONE_QUERY)
   const footer = useAnswerFooter()
-  const swap = useIconSwapTransition()
   const [copiedOn, raiseCopied] = useTransientFlag()
   const [copiedWhich, setCopiedWhich] = useState<Copied>(null)
   const copied = copiedOn ? copiedWhich : null
@@ -231,22 +230,9 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               aria-label={copyLabel}
               className={actionButton}
             >
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={copied === 'plain' ? 'check' : 'copy'}
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                  exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                  className="inline-flex"
-                  aria-hidden="true"
-                >
-                  {copied === 'plain' ? (
-                    <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
+              <ReceiptGlyph done={copied === 'plain'} checkClassName="size-3.5 pointer-coarse:size-4">
+                <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              </ReceiptGlyph>
             </button>
           </TooltipTrigger>
           <TooltipContent>{copyLabel}</TooltipContent>
@@ -263,22 +249,9 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
                   aria-label={copyMenuLabel}
                   className={actionButton}
                 >
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span
-                      key={menuCopied ? 'check' : 'copy'}
-                      initial={{ opacity: 0, scale: 0.6 }}
-                      animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                      exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                      className="inline-flex"
-                      aria-hidden="true"
-                    >
-                      {menuCopied ? (
-                        <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                      )}
-                    </motion.span>
-                  </AnimatePresence>
+                  <ReceiptGlyph done={menuCopied} checkClassName="size-3.5 pointer-coarse:size-4">
+                    <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+                  </ReceiptGlyph>
                 </button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
@@ -297,7 +270,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <CopiedAnnouncement copied={menuCopied} />
         </DropdownMenu>
       )}
-      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={actionButton} wordClassName={wordButton} />}
+      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={actionButton} />}
       {!phone && nativeShare && (
         <button data-attr="answer-share"
           type="button"
@@ -321,8 +294,14 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               aria-busy={asAnnotation.busy || undefined}
               className={cn(wordButton, asAnnotation.busy && 'cursor-progress opacity-50')}
             >
-              {asAnnotation.setAs !== null && <Check className="size-3.5" aria-hidden="true" />}
-              {asAnnotationLabel}
+              <ReceiptGlyph done={asAnnotation.setAs !== null} checkClassName="size-3.5">
+                <MapPin className="size-3.5" aria-hidden="true" />
+              </ReceiptGlyph>
+              <ReceiptWord
+                done={asAnnotation.setAs !== null}
+                word={t('answerActions.asAnnotation')}
+                doneWord={t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs ?? 1 })}
+              />
             </button>
           </TooltipTrigger>
           <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>

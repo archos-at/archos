@@ -24,19 +24,20 @@ import type { DocumentText } from '@/lib/documents/text-client'
 import { cn } from '@/lib/utils'
 
 export const DocumentTextDialog: FC<{
+  open?: boolean
   title: string
   text: DocumentText
   contentType: string | null
   entries: ActionMenuEntry[]
   above?: ReactNode
   onClose: () => void
-}> = ({ title, text, contentType, entries, above, onClose }) => {
+}> = ({ open = true, title, text, contentType, entries, above, onClose }) => {
   const tCommon = useTranslations(commonCopy)
   const tFiles = useTranslations(filesCopy)
   const tKnowledge = useTranslations(knowledgeCopy)
-  useBackCloses(true, onClose)
+  useBackCloses(open, onClose)
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent mobilePresentation="none" showCloseButton={false} data-testid="citation-text-dialog" className={DOCUMENT_DIALOG_FRAME}>
         <div className={DOCUMENT_FRAME_ROOT}>
           <DocumentHeader>

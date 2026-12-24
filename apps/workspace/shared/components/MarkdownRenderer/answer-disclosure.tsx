@@ -9,7 +9,8 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 
-export const PRINT_OPEN_CONTENT = 'data-[state=closed]:hidden print:data-[state=closed]:block'
+/** For a body that stays mounted while closed: folded to nothing on screen, in full on paper. */
+export const PRINT_OPEN_CONTENT = 'not-print:data-[state=closed]:invisible not-print:data-[state=closed]:h-0 not-print:data-[state=closed]:overflow-clip'
 
 export const disclosureRowClass = ({ current, open }: { current: boolean; open: boolean }): string =>
   cn(

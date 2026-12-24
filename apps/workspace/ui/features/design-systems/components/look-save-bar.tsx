@@ -84,7 +84,7 @@ export function LookSaveBar(props: LookSaveBarProps): JSX.Element {
 function Bar({ said, stacked = true, children }: { said: ReactNode; stacked?: boolean; children: ReactNode }): JSX.Element {
   return (
     <div
-      className="bg-sheet sticky bottom-2 z-20 flex flex-wrap items-center justify-end gap-2 rounded-lg p-2 shadow-md sm:bottom-4 sm:gap-3 sm:p-3"
+      className="arrives bg-sheet sticky bottom-2 z-20 flex flex-wrap items-center justify-end gap-2 rounded-lg p-2 shadow-md sm:bottom-4 sm:gap-3 sm:p-3"
       data-testid="design-system-save-bar"
     >
       {said}

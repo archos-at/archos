@@ -67,7 +67,7 @@ export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL
         {t('inbox.proposal.dismiss')}
       </Button>
       {standing === 'failed' && (
-        <p role="alert" className="text-error text-xs">
+        <p role="alert" className="arrives text-error text-xs">
           {t('inbox.proposal.failed')}
         </p>
       )}

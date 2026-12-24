@@ -3,6 +3,7 @@
 import { type FC, type ReactNode, useMemo } from 'react'
 import { AlertTriangle } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -288,12 +289,14 @@ export const UsageOverviewView: FC<{ usage: UsageResponse }> = ({ usage }) => {
 
   return (
     <>
-      {usage.status.blocked && (
-        <Alert variant="destructive" data-testid="budget-blocked">
-          <AlertTriangle aria-hidden />
-          <AlertDescription>{t('budgets.overLimit')}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {usage.status.blocked && (
+          <Alert variant="destructive" data-testid="budget-blocked">
+            <AlertTriangle aria-hidden />
+            <AlertDescription>{t('budgets.overLimit')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       {/* An organization on its own key pays its provider, not the platform: say
           so once, where the reader would otherwise look for credits. */}

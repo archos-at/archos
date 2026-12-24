@@ -21,6 +21,17 @@
 @import '../ui/styles/status-drawing.css' layer(components);
 @import 'tw-animate-css';
 
+/* A bare `animate-in` / `animate-out` lands on the house clock instead of the package's `150ms ease`, as a bare
+   `transition-*` does (`--default-transition-duration`, tokens.css). After the import, which declares both. */
+@theme inline {
+  --animate-in: enter var(--tw-animation-duration, var(--tw-duration, var(--motion-quick)))
+    var(--tw-ease, var(--ease-entrance)) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1)
+    var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+  --animate-out: exit var(--tw-animation-duration, var(--tw-duration, var(--motion-quick)))
+    var(--tw-ease, var(--ease-exit)) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1)
+    var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+}
+
 /* The wordmark's face (packages/brand: the logo is the one element set in
    Switzer Semibold). A browser fetches an @font-face file only when text in
    that family is drawn, so the file costs nothing on a screen without the
@@ -102,6 +113,36 @@
   ::backdrop,
   ::file-selector-button {
     border-color: var(--border);
+  }
+
+  /* What an element moves is what it names. CSS starts `transition-property` at `all`, so a `duration-*` that only times
+     an `animate-in` also eased the element's width, max-height and transform-origin: every menu re-laid itself out for
+     240 ms while Radix was still placing it. The outline waits in the ring's colour, because `transition-colors` lists
+     `outline-color` and faded each focus ring in from ink; a ring is there at once. */
+  *,
+  ::after,
+  ::before {
+    transition-property: none;
+    outline-color: var(--ring);
+  }
+
+  /* A control that turns ink or takes a fill under the pointer eases there, also where its author wrote only the
+     `hover:` half. */
+  a[href],
+  button,
+  summary,
+  [role='button'] {
+    transition: color var(--motion-snap) var(--ease-out), background-color var(--motion-snap) var(--ease-out),
+      border-color var(--motion-snap) var(--ease-out);
+  }
+
+  [data-slot='collapsible-content'] {
+    display: flow-root;
+  }
+
+  /* The theme turns in one step: with every control easing its own colours, the page went dark in patches. */
+  html[data-theme-turning] :is(*, ::before, ::after) {
+    transition-duration: 0s !important;
   }
 }
 
@@ -475,7 +516,7 @@ body {
     pointer-events: none;
     background: linear-gradient(to bottom, var(--background), transparent);
     opacity: 0;
-    transition: opacity 150ms ease-out;
+    transition: opacity var(--motion-quick) var(--ease-out);
   }
   @container sticky-head scroll-state(stuck: top) {
     &::after {
@@ -509,11 +550,11 @@ body {
    two texts in one place read as one garbled text.
    `@starting-style` and not a keyframe, because it applies only to what is newly
    there; opacity and nothing else, because a transform would hold every `fixed`
-   descendant. `data-navigated` (`PageArrivals`) keeps the first page a visit opens
-   with out of it: its paint is what the person waits for. `arrives` is the same for
-   one element. Reduced motion: the global rule above. */
+   descendant. `data-painted` (`PageArrivals`) keeps the first paint of a visit out of
+   it: that is what the person waits for. `arrives` is the same for one element, and keeps
+   what a control moves under the pointer: its colours and its press. Reduced motion: the global rule above. */
 @utility page-slot {
-  html[data-navigated] & > * {
+  html[data-painted] & > * {
     transition: opacity var(--motion-quick) var(--ease-out);
 
     @starting-style {
@@ -521,19 +562,35 @@ body {
     }
   }
 
-  html[data-navigated] & > [aria-busy='true'] {
+  html[data-painted] & > [aria-busy='true'] {
     transition-timing-function: var(--ease-move);
   }
 }
 
 @utility arrives {
-  html[data-navigated] & {
-    transition: opacity var(--motion-quick) var(--ease-out);
+  html[data-painted] & {
+    transition:
+      opacity var(--motion-quick) var(--ease-out),
+      color var(--motion-quick) var(--ease-out),
+      background-color var(--motion-quick) var(--ease-out),
+      border-color var(--motion-quick) var(--ease-out),
+      scale var(--motion-snap) var(--ease-out);
 
     @starting-style {
       opacity: 0;
     }
   }
+}
+
+/* What a tab or a view switch puts in the old one's place, fading in where it stands. Opacity only, as for a page. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility animate-arrive {
+  animation: arrive var(--motion-quick) var(--ease-out);
 }
 
 @utility bg-drafting-grid {
@@ -656,7 +713,7 @@ body {
 
 .reasoning-flow-edge-live {
   stroke-dasharray: 5;
-  animation: reasoning-flow-dash 0.5s linear infinite;
+  animation: reasoning-flow-dash var(--motion-ambient) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1102,7 +1159,7 @@ body {
   }
 }
 
-/* The folded rail opening over the page under the pointer: the whole rail is
+/* The folded rail opening, over the page under the pointer or into its own room on a press: the whole rail is
    laid out at once and uncovered from its strip, so nothing in it or beside it
    is laid out twice. Callers add `motion-reduce:animate-none`. */
 @utility animate-rail-peek {
@@ -1192,7 +1249,7 @@ body {
      legible between beats and when motion is off entirely. */
   outline: 1.5px solid color-mix(in oklch, var(--citation-pulse, var(--ring)) 45%, transparent);
   outline-offset: 1px;
-  animation: citation-pulse 1.1s cubic-bezier(0.16, 1, 0.3, 1) 2;
+  animation: citation-pulse var(--motion-pointing) var(--ease-entrance) 2;
 }
 
 /* =============================================================================
@@ -1277,7 +1334,7 @@ body {
 }
 
 @utility animate-passage-ping {
-  animation: passage-ping 1.15s cubic-bezier(0.16, 1, 0.3, 1) 2 both;
+  animation: passage-ping var(--motion-pointing) var(--ease-entrance) 2 both;
 }
 
 /* A region: the box around a depiction on a plan or photo that a cited
@@ -1700,31 +1757,43 @@ body {
    APPENDED block; nothing above this line was touched.
    ============================================================================= */
 
-/* The collapsible body's open/close pair, owned by `components/ui/collapsible.tsx`.
-   Opacity-only keyframes (see that file for why grid-rows transitions cannot
-   work here: Radix Presence suspends unmount for animations, never for
-   transitions, and several consumers lay multi-child flex/padded content
-   directly on the node a grid transition would need to own).
-   Unlayered AND after the tw-animate-css import on purpose: several consumers
-   carry their own ad-hoc `animate-in fade-in-0` (also unlayered), and the
-   shorthand conflict has to resolve to exactly one `animation` — the
-   higher-specificity `[data-slot][data-state]` rule below, so every instance
-   opens and closes the same way. Transform/opacity only, no travel. */
+/* The collapsible body's open/close pair, owned by `components/ui/collapsible.tsx`: more of this row, in place. The body
+   grows out of its trigger and what stands below travels with its edge. Opacity alone left the rows below to jump: at
+   once on opening, and on closing only after the body had faded, over an empty hole. Keyframes and not a transition,
+   because Radix Presence holds the unmount for an animation and never for a transition.
+
+   The closed frame takes no room at all: a body brings its own padding, margin and rule, and the gap of the stack it
+   stands in (`--collapsible-gap`), and any of them left in would be the last pixels of the jump. Only the block axis is
+   clipped, so a row that bleeds to the sides stays whole while it moves. A body that was never open has nothing to fold
+   (`data-opened`). Unlayered, so every instance opens the same way whatever `animate-in` its caller still carries. */
 @keyframes collapsible-open {
   from {
+    height: 0;
+    margin-block: calc(-1 * var(--collapsible-gap, 0px)) 0;
+    padding-block: 0;
+    border-block-width: 0;
     opacity: 0;
+    overflow-y: clip;
   }
   to {
-    opacity: 1;
+    height: var(--radix-collapsible-content-height);
+    overflow-y: clip;
   }
 }
 
 @keyframes collapsible-closed {
   from {
-    opacity: 1;
+    height: var(--radix-collapsible-content-height);
+    overflow-y: clip;
+    visibility: visible;
   }
   to {
+    height: 0;
+    margin-block: calc(-1 * var(--collapsible-gap, 0px)) 0;
+    padding-block: 0;
+    border-block-width: 0;
     opacity: 0;
+    overflow-y: clip;
   }
 }
 
@@ -1732,8 +1801,39 @@ body {
   animation: collapsible-open var(--motion-base) var(--ease-entrance);
 }
 
-[data-slot='collapsible-content'][data-state='closed'] {
+[data-slot='collapsible-content'][data-state='closed'][data-opened] {
   animation: collapsible-closed var(--motion-quick) var(--ease-exit) forwards;
+}
+
+@media print {
+  [data-slot='collapsible-content'] {
+    animation: none !important;
+  }
+}
+
+/* The platform's own disclosure, moving as the collapsible does. Where a browser cannot size to `auto` it opens at once. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+
+    details::details-content {
+      height: 0;
+      opacity: 0;
+      overflow-y: clip;
+      transition: height var(--motion-quick) var(--ease-exit), opacity var(--motion-quick) var(--ease-exit),
+        content-visibility var(--motion-quick) allow-discrete;
+    }
+
+    details[open]::details-content {
+      height: auto;
+      opacity: 1;
+      overflow-y: visible;
+      transition: height var(--motion-base) var(--ease-entrance), opacity var(--motion-base) var(--ease-entrance),
+        content-visibility var(--motion-base) allow-discrete, overflow-y 0s var(--motion-base) allow-discrete;
+    }
+  }
 }
 
 /* Sonner toasts (`components/ui/sonner.tsx`): its own motion, on our clock.
@@ -2095,4 +2195,11 @@ table[data-stack="always"] > caption {
       font-size: 1rem;
     }
   }
+}
+
+/* The identity provider's widgets (organization access, profile) bring a skeleton pulse of their own; it breathes on the
+   ambient loop like every other placeholder. */
+.radix-themes .rt-Skeleton {
+  animation-duration: var(--motion-ambient);
+  animation-timing-function: var(--ease-cycle);
 }

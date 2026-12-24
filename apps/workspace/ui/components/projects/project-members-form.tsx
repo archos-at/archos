@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { Lock, Search, UserPlus, Users } from 'lucide-react'
 import { collectPages } from '@/lib/api/offset-page'
 import { cn } from '@/lib/utils'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -340,7 +341,9 @@ export function ProjectMembersForm({
                   </inviteForm.AppField>
                 </div>
 
-                {inviteError && <FieldError>{inviteError}</FieldError>}
+                <Arrival>
+                  {inviteError && <FieldError>{inviteError}</FieldError>}
+                </Arrival>
                 {stranger && <InviteToOffice key={stranger} email={stranger} />}
 
                 <div className="flex justify-end">
@@ -359,12 +362,14 @@ export function ProjectMembersForm({
           </Alert>
         )}
 
-        {actionError && (
-          <Alert variant="destructive">
-            <AlertTitle>{t('errors.actionTitle')}</AlertTitle>
-            <AlertDescription>{actionError}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {actionError && (
+            <Alert variant="destructive">
+              <AlertTitle>{t('errors.actionTitle')}</AlertTitle>
+              <AlertDescription>{actionError}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         <Card className="gap-0 overflow-hidden py-0">
           <CardHeader className="[.border-b]:pb-4 gap-3 border-b py-4">

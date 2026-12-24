@@ -14,7 +14,7 @@ vi.mock('../lib/event-hub', () => ({
   },
 }))
 
-import { useMentionCandidates, useSharing } from './use-sharing'
+import { useMentionCandidates, useShareCandidates, useSharing } from './use-sharing'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
@@ -327,5 +327,79 @@ describe('useSharing — a share the owner must confirm (ADR-0193)', () => {
       expect(await result.current.confirmPersonalShelf()).toBe(false)
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('useSharing — one invite pressed right after the other', () => {
+  const answered = (status: number, body: unknown): Response =>
+    ({ ok: status < 400, status, json: async () => body }) as unknown as Response
+  const withAccess = (...ids: string[]): Response =>
+    answered(200, {
+      ...sharingState(),
+      entries: ids.map((userId) => ({
+        person: { userId, name: userId, email: null, profilePictureUrl: null },
+        role: 'collaborator',
+        reason: 'grant',
+        grantedBy: null,
+      })),
+    })
+  const refusal = answered(409, { error: 'CONFLICT', details: { reason: 'personal-shelf-content', confirmable: true } })
+  const invitesSent = (): string[] =>
+    (fetchMock.mock.calls as unknown as [string, RequestInit?][]).flatMap(([, init]) =>
+      init?.method === 'POST' ? [JSON.parse(String(init.body)).subjectUserId as string] : [],
+    )
+
+  test('waits for the first answer, so a late one never drops the second person', async () => {
+    let answerFirst = (_response: Response): void => {}
+    fetchMock
+      .mockResolvedValueOnce(ok())
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValue(withAccess('bert', 'clara'))
+    const { result } = renderHook(() => useSharing('conversation', RESOURCE_ID, true))
+    await tick(0)
+
+    let both = Promise.resolve([false, false])
+    await act(async () => {
+      both = Promise.all([result.current.grant('bert'), result.current.grant('clara')])
+    })
+    expect(invitesSent()).toEqual(['bert'])
+    expect(result.current.saving).toBe(true)
+
+    await act(async () => {
+      answerFirst(withAccess('bert'))
+      expect(await both).toEqual([true, true])
+    })
+    expect(invitesSent()).toEqual(['bert', 'clara'])
+    expect(result.current.state?.entries.map((entry) => entry.person.userId)).toEqual(['bert', 'clara'])
+    expect(result.current.saving).toBe(false)
+  })
+
+  test('keeps saying what was refused when the next invite works, and confirms the refused one', async () => {
+    fetchMock.mockResolvedValueOnce(ok()).mockResolvedValueOnce(refusal).mockResolvedValue(withAccess('clara'))
+    const { result } = renderHook(() => useSharing('conversation', RESOURCE_ID, true))
+    await tick(0)
+
+    await act(async () => {
+      expect(await Promise.all([result.current.grant('bert'), result.current.grant('clara')])).toEqual([false, true])
+    })
+    expect(result.current.failure).toMatchObject({ reason: 'personal-shelf-content', confirmable: true })
+
+    await act(async () => {
+      await result.current.confirmPersonalShelf()
+    })
+    expect(invitesSent()).toEqual(['bert', 'clara', 'bert'])
+  })
+})
+
+describe('useShareCandidates', () => {
+  test('is loading from its first render, never an office with nobody in it', async () => {
+    fetchMock.mockResolvedValue(notFound())
+    const seen: boolean[] = []
+    renderHook(() => {
+      seen.push(useShareCandidates('conversation', RESOURCE_ID, true).loading)
+    })
+    expect(seen[0]).toBe(true)
+    await tick(0)
+    expect(seen.at(-1)).toBe(false)
   })
 })

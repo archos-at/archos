@@ -1,6 +1,7 @@
 'use client'
 
 import { type FC, type MutableRefObject, type ReactNode, useEffect, useState } from 'react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -63,9 +64,9 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
       </CitedMarker>
       {/* Mounted only once opened, so a page of markers costs no fetches. */}
       {/* The reference carries the page, so the dialog needs nothing else. */}
-      {openDocument && (
-        <SourceDocumentDialog citation={openDocument} onClose={() => setOpenDocument(null)} />
-      )}
+      <WhileOpen value={openDocument}>
+        {(citation, open) => <SourceDocumentDialog open={open} citation={citation} onClose={() => setOpenDocument(null)} />}
+      </WhileOpen>
     </>
   )
 }

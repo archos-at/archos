@@ -31,7 +31,7 @@ export const collaboration: typeof en.collaboration = {
       copy: 'Link kopieren',
       copied: 'Link kopiert',
       failed: 'Der Link konnte nicht kopiert werden.',
-      hint: 'Der Link öffnet den Chat nur für Personen, die Zugriff haben. Wer noch keinen hat, wird oben eingeladen.',
+      hint: 'Der Link öffnet den Chat nur für Personen, die Zugriff haben. Alle anderen müssen zuerst eingeladen werden.',
       shareTitle: 'Chat in {productName}',
     },
     visibilityHeading: 'Wer diesen Chat sehen kann',
@@ -81,6 +81,8 @@ export const collaboration: typeof en.collaboration = {
       empty: 'Es gibt niemanden mehr, den Sie einladen könnten.',
       noResults: 'Keine Treffer für „{query}“',
       submit: 'Einladen',
+      done: 'Eingeladen',
+      announced: '{name} ist eingeladen.',
       needsProjectAccess: 'Noch nicht im Projekt',
       needsProjectAccessHint:
         'Fügen Sie die Person zuerst dem Projekt hinzu. Das Teilen eines Chats gewährt niemals Zugriff auf das Projekt selbst.',
@@ -275,6 +277,7 @@ export const collaboration: typeof en.collaboration = {
       later: 'Später',
       done: 'Erledigt',
     },
+    showArrived: '{count, plural, one {# neuen Eintrag zeigen} other {# neue Einträge zeigen}}',
     news: {
       title: 'Neu für Sie',
       empty: 'Nichts Neues.',

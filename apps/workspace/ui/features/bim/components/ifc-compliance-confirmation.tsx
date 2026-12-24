@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { UserCheck } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -197,19 +198,23 @@ export function Confirmation({
         </div>
       )}
 
-      {failed && (
-        <p role="alert" data-testid="bim-confirmation-failed" className="text-xs text-destructive">
-          {t('compliance.confirmed.failed')}
-        </p>
-      )}
+      <Arrival>
+        {failed && (
+          <p role="alert" data-testid="bim-confirmation-failed" className="text-xs text-destructive">
+            {t('compliance.confirmed.failed')}
+          </p>
+        )}
+      </Arrival>
       {/* A refusal, not a failure: no retry, because there is nothing to
           retry. Stated once and the form stays open with the note in it, so
           nothing the reader typed is lost. */}
-      {denied && (
-        <p role="alert" className="text-warning text-xs">
-          {t('compliance.confirmed.denied')}
-        </p>
-      )}
+      <Arrival>
+        {denied && (
+          <p role="alert" className="text-warning text-xs">
+            {t('compliance.confirmed.denied')}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

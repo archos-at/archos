@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Check, ChevronDown, Lock, RotateCcw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -182,7 +183,7 @@ const ModelPicker: FC<{
       <ScrollArea className="max-h-64">
         {loading && <Spinner className="mx-auto my-6" label={t('models.searching')} />}
         {!loading && models === null && (
-          <p className="text-destructive px-2 py-4 text-sm" role="alert">
+          <p className="arrives text-destructive px-2 py-4 text-sm" role="alert">
             {zdrUnavailable ? t('models.zdrListUnavailable') : t('models.loadError')}
           </p>
         )}
@@ -394,12 +395,14 @@ export const PlatformModelDefaults: FC = () => {
         onConfirm={handleSave}
       />
 
-      {!canManage ? (
-        <Alert className="mb-4">
-          <Lock aria-hidden />
-          <AlertDescription>{t('models.readOnly')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {!canManage ? (
+          <Alert className="mb-4">
+            <Lock aria-hidden />
+            <AlertDescription>{t('models.readOnly')}</AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
       {/* Column labels only where the columns exist; below `md` each control
           carries its own label instead. */}

@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import type { CopyPlace } from './copy-shelf'
 import type { FileItem, FolderItem } from '../file-types'
 import type { SelectionKey } from './selection-key'
@@ -27,6 +28,7 @@ export interface FileBrowserSelection {
   selectedKeys: ReadonlySet<SelectionKey>
   onToggle: (key: SelectionKey) => void
   onStart?: () => void
+  toggleRef?: Ref<HTMLButtonElement>
   onReplace?: (keys: readonly SelectionKey[]) => void
   onClear?: () => void
   onSelectAll?: () => void

@@ -53,7 +53,7 @@ export function PinnedBar({ className, ...props }: HTMLAttributes<HTMLDivElement
     <div
       data-pinned-bar=""
       className={cn(
-        'bg-sheet/95 supports-[backdrop-filter]:bg-sheet/80 sticky bottom-0 z-10 flex flex-col gap-2 px-4 pt-3 shadow-pinned-foot backdrop-blur sm:px-8',
+        'arrives bg-sheet/95 supports-[backdrop-filter]:bg-sheet/80 sticky bottom-0 z-10 flex flex-col gap-2 px-4 pt-3 shadow-pinned-foot backdrop-blur sm:px-8',
         'pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6',
         className
       )}

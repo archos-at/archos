@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { CheckCircle2, CheckSquare, ChevronDown, History, Inbox as InboxGlyph, MailOpen, Mails, SearchX } from 'lucide-react'
+import { CheckCircle2, ChevronDown, History, Inbox as InboxGlyph, MailOpen, Mails, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -12,6 +12,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { SelectionToggle } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { INBOUND_MAIL_RESTORE_DAYS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import {
@@ -43,6 +44,7 @@ export interface InboundMailListProps {
   checked: ReadonlySet<string>
   selecting: boolean
   onStartSelection?: () => void
+  onEndSelection: () => void
   onCheckedChange: (mailId: string, checked: boolean) => void
   onFocusRow: (mailId: string) => void
   hrefFor: (mailId: string) => string
@@ -115,19 +117,16 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
             {t('filters.handled')}
           </ToggleGroupItem>
         </ToggleGroup>
-        {status === 'waiting' && !props.selecting && (
+        {status === 'waiting' && (
           <div className="flex shrink-0 items-center gap-3">
-            {readyBatch.length > 1 && (
+            {!props.selecting && readyBatch.length > 1 && (
               <Button type="button" variant="inline" className={GROUP_LINK} onClick={() => props.onFileReady(readyBatch.map((mail) => mail.id))} data-testid="readiness-file-all">
                 {t(readyBatch.length < readyAll.length ? 'readiness.fileFirst' : 'readiness.fileAll', { count: readyBatch.length })}
               </Button>
             )}
-        {props.onStartSelection && (
-          <Button type="button" variant="secondary" size="sm" className="gap-1.5" onClick={props.onStartSelection} data-testid="selection-start">
-            <CheckSquare className="size-4" aria-hidden />
-            {t('bulk.start')}
-          </Button>
-        )}
+            {(props.selecting || props.onStartSelection) && (
+              <SelectionToggle selecting={props.selecting} onPress={props.selecting ? props.onEndSelection : props.onStartSelection} />
+            )}
           </div>
         )}
         </div>

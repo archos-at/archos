@@ -504,7 +504,7 @@ export function FolderCard({
               </p>
             )}
           </div>
-          {!editing && !selection && <ChevronRight className="text-muted-foreground ml-7 size-4 shrink-0 phone:hidden" aria-hidden data-slot="folder-opens" />}
+          {!editing && <ChevronRight className={cn('text-muted-foreground ml-7 size-4 shrink-0 phone:hidden', selection && 'invisible')} aria-hidden data-slot="folder-opens" />}
         </FileTileBody>
       </FolderCardFrame>
       {/* Its ⋯ left of the chevron under the pointer; on a phone, which has no pointer and no chevron, always, at the

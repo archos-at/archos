@@ -7,16 +7,16 @@ import { useDocumentsGeneration } from '@/lib/documents/document-changes'
 export const ARRIVING_POLL_MS = 5_000
 export const ARRIVING_IDLE_MS = 60_000
 
-/** The reader's uploads still being read. Asked often while something arrives, seldom while nothing does. */
-export function useArrivingUploads(enabled: boolean): ArrivingUpload[] {
-  const [arriving, setArriving] = useState<ArrivingUpload[]>([])
+/** The reader's uploads still being read, null until the first answer. Asked often while something arrives, seldom while nothing does. */
+export function useArrivingUploads(enabled: boolean): ArrivingUpload[] | null {
+  const [arriving, setArriving] = useState<ArrivingUpload[] | null>(null)
   const [asked, setAsked] = useState(0)
   const generation = useDocumentsGeneration()
 
   const load = useCallback(async (signal: AbortSignal): Promise<void> => {
     const uploads = await listArrivingUploads(signal).catch(() => null)
     if (signal.aborted) return
-    if (uploads) setArriving(uploads)
+    setArriving((current) => uploads ?? current ?? [])
     setAsked((count) => count + 1)
   }, [])
 
@@ -27,7 +27,7 @@ export function useArrivingUploads(enabled: boolean): ArrivingUpload[] {
     return () => controller.abort()
   }, [enabled, load, generation])
 
-  const wait = arriving.length > 0 ? ARRIVING_POLL_MS : ARRIVING_IDLE_MS
+  const wait = arriving && arriving.length > 0 ? ARRIVING_POLL_MS : ARRIVING_IDLE_MS
   useEffect(() => {
     if (!enabled || asked === 0) return
     const controller = new AbortController()

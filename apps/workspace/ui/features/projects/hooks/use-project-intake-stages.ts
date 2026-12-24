@@ -168,7 +168,7 @@ export function useProjectIntakeStages({
     setFindings(null)
   }, [stage, buildings, definition, setAnswers, setFindings])
 
-  const directionRef = useRef(1)
+  const directionRef = useRef<-1 | 0 | 1>(0)
   const stepEnter = useMotionToken(motionEntrance)
 
   const goToStep = useCallback(
@@ -206,12 +206,10 @@ export function useProjectIntakeStages({
     })
   }, [stage, buildings, answers, stageVisibleQuestions])
 
-  const handleNext = useCallback(() => {
-    if (!stageValid) {
-      markStageTouched()
-      return
-    }
-    goToStep(currentStep + 1)
+  const handleNext = useCallback((): boolean => {
+    if (stageValid) goToStep(currentStep + 1)
+    else markStageTouched()
+    return stageValid
   }, [stageValid, markStageTouched, goToStep, currentStep])
 
   return {

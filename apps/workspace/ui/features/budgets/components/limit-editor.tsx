@@ -3,6 +3,7 @@
 import { type FC, type ReactNode, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -131,7 +132,9 @@ export const LimitEditor: FC<{
               placeholder={t('budgets.noLimitPlaceholder')}
               aria-invalid={!dailyInput.ok || undefined}
             />
-            {!dailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+            <Arrival>
+              {!dailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+            </Arrival>
           </Field>
           <Field>
             <FieldLabel htmlFor={`limit-monthly-${subjectId}`}>
@@ -145,7 +148,9 @@ export const LimitEditor: FC<{
               placeholder={t('budgets.noLimitPlaceholder')}
               aria-invalid={!monthlyInput.ok || undefined}
             />
-            {!monthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+            <Arrival>
+              {!monthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+            </Arrival>
           </Field>
         </div>
         <DialogFooter>

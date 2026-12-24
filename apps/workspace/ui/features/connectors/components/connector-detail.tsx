@@ -6,6 +6,7 @@ import { CirclePause, Info, MoreHorizontal, RefreshCw, Trash2, TriangleAlert } f
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { refreshConnectorTools, signInToConnector, signOutOfConnector } from '@/adapters/api/connectors-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -194,37 +195,43 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onA
             )}
           </p>
         </div>
-        {paused && (
-          <Alert role="note" data-testid="connector-paused">
-            <CirclePause aria-hidden />
-            <AlertDescription className="text-foreground">{t('paused')}</AlertDescription>
-          </Alert>
-        )}
-        {unread && (
-          <Alert role="note" data-testid="connector-unread">
-            <Info aria-hidden />
-            <AlertDescription className="text-foreground">
-              <p>{t('problem.unread', { name })}</p>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-2"
-                loading={running === 'refresh'}
-                onClick={() => void refresh()}
-                data-testid="connector-tools-reload"
-                data-attr="connector-tools-reload"
-              >
-                {t('actions.refresh')}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-        {problem && problem !== 'unread' && !signedIn && (
-          <Alert variant="warning" data-testid="connector-problem">
-            <TriangleAlert aria-hidden />
-            <AlertDescription className="text-foreground">{t(`problem.${problem}`, { name })}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {paused && (
+            <Alert role="note" data-testid="connector-paused">
+              <CirclePause aria-hidden />
+              <AlertDescription className="text-foreground">{t('paused')}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
+        <Arrival>
+          {unread && (
+            <Alert role="note" data-testid="connector-unread">
+              <Info aria-hidden />
+              <AlertDescription className="text-foreground">
+                <p>{t('problem.unread', { name })}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2"
+                  loading={running === 'refresh'}
+                  onClick={() => void refresh()}
+                  data-testid="connector-tools-reload"
+                  data-attr="connector-tools-reload"
+                >
+                  {t('actions.refresh')}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
+        <Arrival>
+          {problem && problem !== 'unread' && !signedIn && (
+            <Alert variant="warning" data-testid="connector-problem">
+              <TriangleAlert aria-hidden />
+              <AlertDescription className="text-foreground">{t(`problem.${problem}`, { name })}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
       </header>
 
       <section aria-labelledby="connector-tools" className="flex flex-col gap-5">

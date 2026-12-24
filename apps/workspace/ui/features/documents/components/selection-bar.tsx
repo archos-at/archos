@@ -35,7 +35,7 @@ export function SelectionBar({
   const t = useTranslations(filesCopy)
   return (
     <div
-      className="bg-sheet shadow-md rounded-overlay animate-in fade-in-0 slide-in-from-bottom-2 duration-base mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 ease-out motion-reduce:animate-none md:mx-8 md:max-w-[1216px] @min-[90rem]/section:mx-auto!"
+      className="bg-sheet shadow-md rounded-overlay mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 md:mx-8 md:max-w-[1216px] @min-[90rem]/section:mx-auto!"
       data-testid="selection-bar"
     >
       <div className="flex items-center gap-3 px-4" /* presses 12px apart, as every bar */>

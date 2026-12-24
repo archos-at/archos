@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -127,6 +128,8 @@ function OperationInput({
   onToggle: (key: string) => void
 }) {
   const t = useTranslations(chatCopy)
+  const rowsRef = useRef<HTMLDListElement>(null)
+  useHeightGlide(rowsRef, [...unfolded].join())
   if (rows.length === 0) return null
   const labelOf = (row: OperationInputRow): string => {
     const id = row.ids ?? row.value
@@ -136,6 +139,7 @@ function OperationInput({
   }
   return (
     <dl
+      ref={rowsRef}
       className="card-caption text-muted-foreground flex flex-col gap-0.5"
       aria-label={t('cards.operationProposal.inputLabel')}
       data-testid="operation-input"

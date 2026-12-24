@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -264,10 +265,17 @@ function ShelfListing({
   const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
 
   const rootToolsInMenu = phone && !tree.error
+  const mayStartSelection = !sliceOpen && !search.semantic.active && pickable.length > 0
   const levelEntries = usePhoneRootTools({
     active: rootToolsInMenu,
-    onStartSelection: !selection.active && !sliceOpen && !search.semantic.active && pickable.length > 0 ? () => startSelection() : undefined,
+    selecting: selection.active,
+    onToggleSelection: selection.active ? exitSelection : mayStartSelection ? () => startSelection() : undefined,
   })
+  const selectionToggleRef = useRef<HTMLButtonElement>(null)
+  const closeSelectionBar = (): void => {
+    exitSelection()
+    selectionToggleRef.current?.focus()
+  }
 
   const controls = (
     <FilesHeaderControls
@@ -303,6 +311,7 @@ function ShelfListing({
       tree={tree.error || folders.length === 0 ? undefined : { shown: treeShown, onShownChange: setTreeShown }}
       moreEntries={moreEntries}
       levelEntries={levelEntries}
+      moreRef={rootToolsInMenu ? selectionToggleRef : undefined}
       advancedEntries={advancedEntries}
     />
   )
@@ -472,16 +481,7 @@ function ShelfListing({
           </div>
         )}
 
-        {/* On a phone the Neu button floats over the foot of the list, so
-            the list ends the button's height plus its 1rem offset and a 1rem gap (6rem) above the screen's edge: the last
-            card is never under it. */}
-        <div ref={levelScrollRef}
-          className={cn(
-            'scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto',
-            inSheet && !uploadFab && 'pb-[env(safe-area-inset-bottom)]',
-            uploadFab && (inSheet ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]' : 'pb-24')
-          )}
-        >
+        <div ref={levelScrollRef} className={cn('scroll-fade-bottom min-h-0 min-w-0 flex-1 overflow-y-auto', inSheet && 'pb-[env(safe-area-inset-bottom)]')}>
           {levelNotice && <div className={cn(NOTICE_STRIP, 'pb-1')}>{levelNotice}</div>}
           {canManage && !searchingNow && !sliceOpen && (
             <div className={cn(NOTICE_STRIP, 'pb-1 empty:hidden')}>
@@ -545,6 +545,7 @@ function ShelfListing({
                 selectedKeys: selection.selectedKeys,
                 onToggle: selection.toggle,
                 onStart: sliceOpen ? undefined : () => startSelection(),
+                toggleRef: selectionToggleRef,
                 onReplace: sliceOpen ? undefined : replaceSelection,
                 onClear: exitSelection,
                 onSelectAll: group.selectAll,
@@ -559,20 +560,22 @@ function ShelfListing({
       </div>
       </div>
 
-      {selection.active && (
-        <SelectionBar
-          count={selection.selectedKeys.size}
-          total={pickable.length}
-          more={group.selectingAll || (pagedView && level.hasMore)}
-          canMove={mayChange && folderDestinations.length > 0}
-          onSelectAll={group.selectAll}
-          onMove={group.openMoveSheet}
-          onCopy={group.openCopySheet}
-          onDownloadZip={group.downloadSelection}
-          onDelete={mayChange ? group.openDeleteDialog : undefined}
-          onDone={exitSelection}
-        />
-      )}
+      <Arrival>
+        {selection.active && (
+          <SelectionBar
+            count={selection.selectedKeys.size}
+            total={pickable.length}
+            more={group.selectingAll || (pagedView && level.hasMore)}
+            canMove={mayChange && folderDestinations.length > 0}
+            onSelectAll={group.selectAll}
+            onMove={group.openMoveSheet}
+            onCopy={group.openCopySheet}
+            onDownloadZip={group.downloadSelection}
+            onDelete={mayChange ? group.openDeleteDialog : undefined}
+            onDone={closeSelectionBar}
+          />
+        )}
+      </Arrival>
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       <NewFolderDialog open={namingFolder} onOpenChange={setNamingFolder} onCreate={(name) => tree.create(name, selectedFolderId ?? undefined)} />
       <p role="status" className="sr-only">

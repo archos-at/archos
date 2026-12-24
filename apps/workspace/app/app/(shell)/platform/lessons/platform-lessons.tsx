@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Bandage, CircleAlert, CircleCheck, History, Lock, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -261,12 +262,14 @@ export const PlatformLessons: FC = () => {
         </AlertDescription>
       </Alert>
 
-      {!canManage ? (
-        <Alert className="mb-6">
-          <Lock aria-hidden />
-          <AlertDescription>{t('lessons.readOnly')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {!canManage ? (
+          <Alert className="mb-6">
+            <Lock aria-hidden />
+            <AlertDescription>{t('lessons.readOnly')}</AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
       <ConfirmDialog
         open={retireTarget !== null}

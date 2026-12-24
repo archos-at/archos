@@ -159,6 +159,10 @@
         // unrelated runs red. See eslint-rules/motion-vocabulary.mjs.
         "grid/motion-vocabulary": "warn",
 
+        // What comes and goes under a condition has a place that plays it in and out.
+        // See eslint-rules/arrival-place.mjs.
+        "grid/arrival-place": "error",
+
         // A text field's focus stays inside its box: an outward ring on a
         // field in a scroll box is cut (the rail's rename field, 2026-11-24).
         // See eslint-rules/field-focus-inside.mjs.

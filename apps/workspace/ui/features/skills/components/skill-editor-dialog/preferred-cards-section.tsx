@@ -1,5 +1,6 @@
 import type { Dispatch, JSX, SetStateAction } from 'react'
 import { X } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Item, ItemContent, ItemDescription, ItemList, ItemTitle } from '@/components/ui/item'
@@ -40,24 +41,26 @@ export function SkillPreferredCardsSection({
         <EmptyState variant="bare" title={t('editor.cards.empty')} className="py-3" />
       ) : (
         <ul className="flex flex-col gap-1.5">
-          {preferredCards.map((type) => (
-            <li key={type} className="flex flex-col items-start gap-0.5">
-              <Chip variant="secondary" size="sm">
-                <span className="font-mono">{type}</span>
-                <button
-                  type="button"
-                  aria-label={t('editor.cards.removeAria', { type })}
-                  onClick={() => removeCard(type)}
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -mr-0.5 rounded-sm leading-none transition-colors duration-quick ease-out focus-visible:ring-2"
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
-              </Chip>
-              <span className="text-muted-foreground text-xs">
-                {catalogByType.get(type)?.description}
-              </span>
-            </li>
-          ))}
+          <PresentRows>
+            {preferredCards.map((type) => (
+              <li key={type} className="flex flex-col items-start gap-0.5">
+                <Chip variant="secondary" size="sm">
+                  <span className="font-mono">{type}</span>
+                  <button
+                    type="button"
+                    aria-label={t('editor.cards.removeAria', { type })}
+                    onClick={() => removeCard(type)}
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -mr-0.5 rounded-sm leading-none transition-colors duration-quick ease-out focus-visible:ring-2"
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </Chip>
+                <span className="text-muted-foreground text-xs">
+                  {catalogByType.get(type)?.description}
+                </span>
+              </li>
+            ))}
+          </PresentRows>
         </ul>
       )}
 

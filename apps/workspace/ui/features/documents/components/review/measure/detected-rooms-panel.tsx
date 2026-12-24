@@ -308,7 +308,7 @@ export function DetectedRoomsPanel({
       data-phase={rooms.phase}
       className={
         column
-          ? 'bg-sheet flex w-[22rem] shrink-0 flex-col overflow-hidden border-l max-sm:hidden'
+          ? 'arrives bg-sheet flex w-[22rem] shrink-0 flex-col overflow-hidden border-l max-sm:hidden'
           : 'bg-sheet pointer-events-auto absolute top-12 right-0 flex max-h-[calc(100dvh-12rem)] pointer-coarse:top-[3.75rem] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg shadow-sm'
       }
     >

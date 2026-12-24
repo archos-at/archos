@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode }
 import { ArrowLeft, ChevronRight, Info } from 'lucide-react'
 import { addConnector, removeConnector, signInToConnector } from '@/adapters/api/connectors-client'
 import { ApiRequestError } from '@/adapters/api/api-error'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -189,12 +190,14 @@ export function AddConnectorForm({
         onChange={(event) => setKey(event.target.value)}
         aria-invalid={problem === 'keyRefused' || undefined}
       />
-      {problem === 'keyRefused' && <FieldError>{t('form.keyRefused')}</FieldError>}
+      <Arrival>
+        {problem === 'keyRefused' && <FieldError>{t('form.keyRefused')}</FieldError>}
+      </Arrival>
     </Field>
   )
 
   return (
-    <form ref={form} onSubmit={(event) => void submit(event)} noValidate className="flex min-w-0 flex-col gap-5">
+    <form ref={form} onSubmit={(event) => void submit(event)} noValidate className="arrives flex min-w-0 flex-col gap-5">
       <DialogHeader>
         {onBack && (
           <Button
@@ -275,12 +278,14 @@ export function AddConnectorForm({
             {t('form.advanced')}
           </CollapsibleTrigger>
           <CollapsibleContent className="flex flex-col gap-4 pt-3">
-            {problem && WAY_BECAUSE[problem] && (
-              <Alert variant="warning" data-testid="connector-form-note">
-                <Info aria-hidden />
-                <AlertDescription className="text-foreground">{t(`form.${problem}`)}</AlertDescription>
-              </Alert>
-            )}
+            <Arrival>
+              {problem && WAY_BECAUSE[problem] && (
+                <Alert variant="warning" data-testid="connector-form-note">
+                  <Info aria-hidden />
+                  <AlertDescription className="text-foreground">{t(`form.${problem}`)}</AlertDescription>
+                </Alert>
+              )}
+            </Arrival>
             <Field>
               <FieldLabel id="connector-form-way">{t('form.signIn')}</FieldLabel>
               <RadioGroup
@@ -334,7 +339,9 @@ export function AddConnectorForm({
             {t(forOffice ? 'form.responsibleOffice' : 'form.responsibleMine')}
           </Label>
         </div>
-        {(problem === 'failed' || problem === 'limit') && <FieldError>{t(`form.${problem}`)}</FieldError>}
+        <Arrival>
+          {(problem === 'failed' || problem === 'limit') && <FieldError>{t(`form.${problem}`)}</FieldError>}
+        </Arrival>
       </FieldGroup>
 
       <DialogFooter>
@@ -377,7 +384,7 @@ function WayOption({ way, label, hint, children }: { way: SignInWay; label: stri
             </p>
           )}
         </div>
-        {children}
+        <Arrival className="gap-3">{children}</Arrival>
       </div>
     </div>
   )

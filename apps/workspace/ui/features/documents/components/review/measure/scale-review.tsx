@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useRef, type JSX, type RefObject } from 'react'
 import { TriangleAlert } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { FactLine } from '@/components/ui/fact-line'
@@ -170,11 +171,13 @@ export function ReviewForm({
           </span>
         </FactRow>
       </FactList>
-      {saveFailure?.kind === 'failed' && (
-        <FactLine icon={TriangleAlert} tone="danger" role="alert" testId="calibration-save-failed">
-          {t('review.measure.scale.form.saveFailed')}
-        </FactLine>
-      )}
+      <Arrival>
+        {saveFailure?.kind === 'failed' && (
+          <FactLine icon={TriangleAlert} tone="danger" role="alert" testId="calibration-save-failed">
+            {t('review.measure.scale.form.saveFailed')}
+          </FactLine>
+        )}
+      </Arrival>
       <span className="flex items-center gap-2">
         <span
           id={reasonId}

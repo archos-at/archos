@@ -69,7 +69,6 @@ export function useProjectIntakeSave({
 
   const runSave = useCallback(async () => {
     if (!definition) return
-    setFindings(null)
     setSaving(true)
     setError(null)
     setConflict(false)
@@ -129,7 +128,6 @@ export function useProjectIntakeSave({
     STORAGE_KEY,
     completionBeatMs,
     t,
-    setFindings,
     setError,
     setConflict,
     pendingBindsRef,

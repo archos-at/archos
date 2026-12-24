@@ -1,8 +1,10 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Fragment } from 'react'
+import { Fragment, useRef } from 'react'
 import { Check, CircleAlert, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { useSwapFade } from '@/hooks/use-swap-fade'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import {
   MemoryNoteAction,
@@ -224,9 +226,13 @@ function ProjectMemoryNote({
     ? t('memory.conflict.title', { note: conflicting.content })
     : t('memory.conflict.titleUnknown')
 
+  const content = useRef<HTMLDivElement>(null)
+  useHeightGlide(content, isEditing)
+  useSwapFade(content, isEditing)
+
   return (
     <MemoryNoteItem>
-      <ItemContent>
+      <ItemContent ref={content}>
         {isEditing ? (
           <MemoryNoteEditor
             id={`memory-edit-${item.id}`}

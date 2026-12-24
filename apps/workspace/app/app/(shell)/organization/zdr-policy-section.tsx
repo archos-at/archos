@@ -4,6 +4,7 @@ import { type FC, useState } from 'react'
 import { ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -118,25 +119,31 @@ export const ZdrPolicySection: FC<{
         />
       </Field>
 
-      {zdrApplicable && !zdrOnly && (
-        <Alert variant="destructive" data-testid="zdr-off-banner">
-          <ShieldOff />
-          <AlertTitle>{t('models.zdrOffTitle')}</AlertTitle>
-          <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
-        </Alert>
-      )}
-      {enforced && coverage?.status === 'unknown' && (
-        <Alert variant="warning" data-testid="zdr-coverage-unknown">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
-        </Alert>
-      )}
-      {enforced && blockedCount > 0 && (
-        <Alert variant="warning" data-testid="zdr-blocked-summary">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrBlockedSummary', { count: blockedCount })}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {zdrApplicable && !zdrOnly && (
+          <Alert variant="destructive" data-testid="zdr-off-banner">
+            <ShieldOff />
+            <AlertTitle>{t('models.zdrOffTitle')}</AlertTitle>
+            <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
+      <Arrival>
+        {enforced && coverage?.status === 'unknown' && (
+          <Alert variant="warning" data-testid="zdr-coverage-unknown">
+            <ShieldAlert />
+            <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
+      <Arrival>
+        {enforced && blockedCount > 0 && (
+          <Alert variant="warning" data-testid="zdr-blocked-summary">
+            <ShieldAlert />
+            <AlertDescription>{t('models.zdrBlockedSummary', { count: blockedCount })}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Map as MapIcon } from 'lucide-react'
+import { onceStill } from '@/components/motion/once-still'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,7 @@ import { usePlatformJson } from '../countries/use-platform-json'
 import { QuietLinks } from './law-map-atoms'
 import { REVIEWED_AFTER_APPROVAL, ReleaseBar } from '../change-request-release'
 import { branchesOf, LawMapOutline } from './law-map-outline'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 const BASE = '/api/platform/knowledge/change-requests'
 
@@ -49,8 +51,15 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
   const canReview = usePlatformCan(PLATFORM_PERMISSIONS.knowledgeReview)
   const { user } = useAuth()
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
-  const [open, setOpen] = useState<string | null>(null)
+  const [selection, setSelection] = useState<{ open: string | null; sought: boolean }>({ open: null, sought: false })
+  const { open } = selection
+  const setOpen = (key: string | null): void => setSelection({ open: key, sought: false })
   const toggle = (id: string) => setExpanded((now) => (now.has(id) ? new Set([...now].filter((one) => one !== id)) : new Set([...now, id])))
+  useEffect(() => {
+    const outline = document.querySelector('[data-testid="law-map-outline"]')
+    if (!selection.sought || !outline) return
+    return onceStill(outline, () => document.getElementById(`row-${selection.open}`)?.scrollIntoView({ block: 'center', behavior: scrollTravel() }))
+  }, [selection])
   const router = useRouter()
   const elsewhere = loaded && loaded.countryId !== countryId ? loaded : null
   useEffect(() => {
@@ -86,8 +95,7 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
     const unit = units.find((one) => one.key === key)
     if (!unit) return
     setExpanded((now) => new Set([...now, ...branchesOf(map, unit)]))
-    setOpen(key)
-    window.setTimeout(() => document.getElementById(`row-${key}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50)
+    setSelection({ open: key, sought: true })
   }
   const authored = Boolean(user?.id) && view.revisions.some((revision) => revision.createdBy === user?.id)
   const confirm = {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Ban, ChevronDown, RotateCcw, X } from 'lucide-react'
 import { mayRetryUpload, type TrackedFile } from '../types'
@@ -469,15 +470,17 @@ function UploadRow({
                   message is a dictionary sentence already: `use-file-upload`
                   writes it through `uploadFailureSentence`, which never passes
                   the server's or the transport's English on. */}
-              {isFailed && file.errorMessage && failedWhileReading(file) ? (
-                <IngestFailureNotice
-                  errorMessage={file.errorMessage}
-                  sentenceClassName="leading-snug text-error"
-                  testId="upload-row-failure"
-                />
-              ) : isFailed && file.errorMessage ? (
-                <p className="text-xs leading-snug text-error">{file.errorMessage}</p>
-              ) : null}
+              <Arrival>
+                {isFailed && file.errorMessage && failedWhileReading(file) ? (
+                  <IngestFailureNotice
+                    errorMessage={file.errorMessage}
+                    sentenceClassName="leading-snug text-error"
+                    testId="upload-row-failure"
+                  />
+                ) : isFailed && file.errorMessage ? (
+                  <p className="text-xs leading-snug text-error">{file.errorMessage}</p>
+                ) : null}
+              </Arrival>
 
               {/* Only where there is no hover and no room for a bare icon. */}
               {canRetry && (

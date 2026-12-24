@@ -6,12 +6,15 @@ import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageSkills, isOrgAdmin } from '@/lib/authz/organizations'
 import { isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { SkillsSection } from '@/features/skills/components/skills-section'
+import { skillsInReachOf } from '@/features/skills/lib/skills-in-reach'
 import {
   getOrganizationOverview,
   getOrgSettings,
   type OrganizationOverview,
 } from '@/lib/organizations/service'
 import { getOrgInstructions } from '@/lib/org-instructions/service'
+import { listOfficeConventions } from '@/lib/office-conventions/service'
+import { listSkills } from '@/lib/skills/service'
 import { retentionDaysFromSettings } from '@/lib/download-log/kinds'
 import { OfficeConventionsCard } from '@/features/organization/components/office-conventions-card'
 import Link from 'next/link'
@@ -26,6 +29,10 @@ import { organizationCopy } from '@/i18n/namespaces/organization'
 import { OrgInstructionsForm } from './org-instructions-form'
 import { OrgSettingsForm } from './org-settings-form'
 import { HomeCountryNotice } from './home-country-notice'
+
+const leftToTheBrowser = (error: unknown): undefined => {
+  console.error('[organization] a card could not be read for the page:', error)
+}
 
 export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
@@ -76,6 +83,11 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
     } catch {
       instructionsError = true
     }
+
+    const [skills, conventions] = await Promise.all([
+      isSkillsEnabled(session) ? listSkills(session).then(skillsInReachOf).catch(leftToTheBrowser) : undefined,
+      listOfficeConventions(session.organizationId).catch(leftToTheBrowser),
+    ])
 
     const createdLabel = overview
       ? new Date(overview.createdAt).toLocaleDateString(locale, {
@@ -212,7 +224,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             </CardContent>
           </Card>
         )}
-        {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} />}
+        {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} initial={skills} />}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -222,7 +234,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             <CardDescription>{t('officeConventions.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <OfficeConventionsCard />
+            <OfficeConventionsCard initial={conventions} />
           </CardContent>
         </Card>
         {/* Only for an office with its own standards (`office-standards`). */}

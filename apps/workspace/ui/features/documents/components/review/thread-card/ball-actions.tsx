@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { Check, Send, Undo2 } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { useTranslations } from '@/i18n'
@@ -115,7 +116,9 @@ export function BallActions({
   return (
     <div className="space-y-2 border-t px-3 py-2.5" data-testid="thread-ball-actions">
       <div className="flex flex-wrap items-center gap-2">{buttons}</div>
-      {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+      <Arrival>
+        {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+      </Arrival>
     </div>
   )
 }

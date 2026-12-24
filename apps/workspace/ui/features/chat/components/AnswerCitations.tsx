@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useSyncExternalStore, type FC, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { WhileOpen } from '@/components/ui/while-open'
 import { InPageAnchorProvider } from '@/shared/components/MarkdownRenderer/anchor-context'
 import {
   ExcerptSourceProvider,
@@ -128,9 +129,9 @@ export const AnswerCitations: FC<{
         </ExcerptSourceProvider>
       </InPageAnchorProvider>
       </FileReferenceProvider>
-      {linked.ref && (
-        <SourceDocumentDialog citation={linked.ref} onClose={linked.dismiss} />
-      )}
+      <WhileOpen value={linked.ref}>
+        {(citation, open) => <SourceDocumentDialog open={open} citation={citation} onClose={linked.dismiss} />}
+      </WhileOpen>
     </CitationScope>
   )
 }

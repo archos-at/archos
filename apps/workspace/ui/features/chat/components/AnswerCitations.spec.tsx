@@ -31,12 +31,14 @@ const link = encodeCitationLink({ document: first[0]!, locus: first[0]!.loci[1]!
 
 vi.mock('./source-preview/source-document-dialog', () => ({
   SourceDocumentDialog: ({
+    open,
     citation,
     onClose,
   }: {
+    open: boolean
     citation: { document: { id: string } }
     onClose: () => void
-  }) => (
+  }) => open && (
     <div data-testid="document-dialog">
       {citation.document.id}
       <button type="button" onClick={onClose}>

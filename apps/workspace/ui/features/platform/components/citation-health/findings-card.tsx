@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Info,
   type LucideIcon,
 } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -84,6 +85,8 @@ export function FindingsCard({
 }): JSX.Element | null {
   const t = useTranslations(platformCopy)
   const [expanded, setExpanded] = useState(false)
+  const rowsRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(rowsRef, expanded)
   const sorted = useMemo(
     () =>
       findings
@@ -121,7 +124,7 @@ export function FindingsCard({
           </div>
         ) : (
           <>
-            <ul className="divide-y border-y">
+            <ul ref={rowsRef} className="divide-y border-y">
               {visible.map((finding) => (
                 <FindingRow
                   key={finding.id}

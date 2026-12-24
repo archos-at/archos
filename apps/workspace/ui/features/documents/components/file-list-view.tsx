@@ -2,16 +2,16 @@
 
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Mail, NotebookText } from 'lucide-react'
+import { ArrowUp, Mail, NotebookText } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, showsStatusBadge } from './document-status'
-import { Checkbox } from '@/components/ui/checkbox'
+import { RowCheck } from './row-check'
 import { DocumentVersionStateBadge, documentVersionStateLabel } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry, useNewestWords } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
 import { AssignmentFaces } from './assignment-faces'
-import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_DATE_WIDTH, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_DATE_WIDTH, FILE_LIST_END_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
 export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
@@ -157,7 +157,6 @@ export function FileListView({
         {/* Pinned while a long level scrolls under it (240 drawings, finding 22), on the page's paper. */}
         <TableHeader className="bg-background sticky top-0 z-10 hidden @xl/filelist:table-header-group">
           <TableRow className="hover:bg-transparent">
-            {layout.picking && <TableHead scope="col" className="h-auto w-11 p-0" aria-label={t('selection.column')} />}
             <SortHeader
               label={t('list.columns.name')}
               column="name"
@@ -224,10 +223,10 @@ export function FileListView({
               onSort={setSort}
               className={cn('hidden @2xl/filelist:table-cell', FILE_LIST_DATE_WIDTH)}
             />
-            {renderActions && <TableHead scope="col" className="h-auto w-10 p-0" />}
+            {(renderActions || layout.picking) && <TableHead scope="col" className="h-auto w-10 p-0" aria-label={layout.picking ? t('selection.column') : undefined} />}
           </TableRow>
         </TableHeader>
-        <TableBody aria-busy={isSorting || undefined} className={cn(isSorting && WAITS_FOR_THE_ORDER)} ref={area.ref} onKeyDown={area.onKeyDown}>
+        <TableBody order={`${shownSort.key} ${shownSort.direction}`} aria-busy={isSorting || undefined} className={cn(isSorting && WAITS_FOR_THE_ORDER)} ref={area.ref} onKeyDown={area.onKeyDown}>
           {folderRows}
           {rows.map((file) => (
             <FileListRowItem
@@ -341,7 +340,6 @@ const FileListRowItem = memo(function FileListRowItem({
         'focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50'
       )}
     >
-      <RowCheckCell file={file} checked={checked} onToggle={onToggle} />
       <TableCell className={CELL} data-row-text>
         <div className="flex min-h-8 min-w-0 items-start gap-2.5 py-1.5" /* the format on the name's first line, wrapped or not */>
           {/* The format in words, as the tile's meta writes it (8.5px in a disc was illegible); 32px, a folder's glyph column. */}
@@ -494,33 +492,29 @@ const FileListRowItem = memo(function FileListRowItem({
           {formatRelativeTime(date, locale)}
         </time>
       </TableCell>
-      {renderActions && (
-        <TableCell
-          className="w-10 px-1 py-1 text-right pointer-coarse:w-11 pointer-coarse:px-0" /* a finger's ⋯ is 44px: in 32px it ran 8px past the table and the list scrolled sideways */
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {/* Every row offers the same menu: at rest it waits, under the pointer, on focus and on the selected row it
-              shows, and a finger always sees it (`ROW_REVEAL`, principle 6), as a folder row's does. */}
-          <RowActions>{renderActions(file)}</RowActions>
-        </TableCell>
-      )}
+      <RowEndCell file={file} checked={checked} onToggle={onToggle}>
+        {renderActions?.(file)}
+      </RowEndCell>
     </TableRow>
   )
   return wrapRow ? wrapRow(file, row) : row
 })
 
-function RowCheckCell({ file, checked, onToggle }: Pick<FileListRowItemProps, 'file' | 'checked' | 'onToggle'>): ReactNode {
+function RowEndCell({ file, checked, onToggle, children }: Pick<FileListRowItemProps, 'file' | 'checked' | 'onToggle'> & { children: ReactNode }): ReactNode {
   const { picking } = useContext(FileListLayoutContext)
-  if (!picking) return null
+  if (!picking && !children) return null
   return (
-    <TableCell className="w-11 p-0 text-center" data-row-skip onClick={(event) => event.stopPropagation()}>
-      <Checkbox
-        checked={checked}
-        onCheckedChange={() => onToggle?.(documentKey(file.id))}
-        aria-label={listedFileName(file)}
-        data-testid="file-list-check"
-      />
+    <TableCell
+      className={FILE_LIST_END_CELL}
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      {/* Every row offers the same menu: at rest it waits, under the pointer, on focus and on the selected row it
+          shows, and a finger always sees it (`ROW_REVEAL`, principle 6), as a folder row's does. */}
+      <span hidden={picking} className={cn('inline-flex', ROW_REVEAL, picking && 'hidden')}>
+        {children}
+      </span>
+      {picking && <RowCheck checked={checked} onToggle={() => onToggle?.(documentKey(file.id))} label={listedFileName(file)} testId="file-list-check" />}
     </TableCell>
   )
 }
@@ -534,15 +528,6 @@ function RowPlace({ file, place }: { file: FileListRow; place: FilePlace }): Rea
       tabIndex={-1}
       testId="file-list-place"
     />
-  )
-}
-
-function RowActions({ children }: { children: ReactNode }): ReactNode {
-  const { picking } = useContext(FileListLayoutContext)
-  return (
-    <span hidden={picking} className={cn('inline-flex', ROW_REVEAL, picking && 'hidden')}>
-      {children}
-    </span>
   )
 }
 
@@ -570,7 +555,6 @@ function SortHeader({
   className?: string
 }) {
   const isActive = sort.key === column
-  const Arrow = sort.direction === 'asc' ? ArrowUp : ArrowDown
 
   return (
     <TableHead
@@ -590,10 +574,11 @@ function SortHeader({
         {label}
         {/* The arrow is reserved space on every header, so activating a sort
             does not shift the row it lives in. */}
-        <Arrow
+        <ArrowUp
           className={cn(
-            'size-3 shrink-0 transition-opacity duration-snap ease-out motion-reduce:transition-none',
-            isActive ? 'opacity-100' : 'opacity-0'
+            'size-3 shrink-0 transition-[opacity,rotate] duration-quick ease-out motion-reduce:transition-none',
+            isActive ? 'opacity-100' : 'opacity-0',
+            sort.direction === 'desc' && 'rotate-180'
           )}
           aria-hidden
         />

@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { useState, type FC } from 'react'
 import { BookOpen, Plus, X } from 'lucide-react'
+import { PresentChips, PresentRows } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Input } from '@/components/ui/input'
@@ -155,25 +156,27 @@ export const PlanChecklist: FC<{
           {t('agentPrompt.plan.points')}
         </span>
         <ul className="flex flex-col gap-1" aria-label={t('agentPrompt.plan.points')}>
-          {plan.sections.map((section, index) => (
-            <li
-              key={`${index}-${section}`}
-              className="flex items-center gap-2 text-sm"
-              data-testid="plan-point"
-            >
-              <span className="flex-1">{section}</span>
-              {!disabled && plan.sections.length > 1 && (
-                <button data-attr="chat-remove"
-                  type="button"
-                  onClick={() => remove(index)}
-                  aria-label={t('agentPrompt.plan.removePoint', { point: section })}
-                  className="rounded-control text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 inline-flex shrink-0 items-center justify-center focus-visible:ring-2 pointer-coarse:size-11"
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              )}
-            </li>
-          ))}
+          <PresentRows>
+            {plan.sections.map((section, index) => (
+              <li
+                key={`${section}-${plan.sections.slice(0, index).filter((earlier) => earlier === section).length}`}
+                className="flex items-center gap-2 text-sm"
+                data-testid="plan-point"
+              >
+                <span className="flex-1">{section}</span>
+                {!disabled && plan.sections.length > 1 && (
+                  <button data-attr="chat-remove"
+                    type="button"
+                    onClick={() => remove(index)}
+                    aria-label={t('agentPrompt.plan.removePoint', { point: section })}
+                    className="rounded-control text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 inline-flex shrink-0 items-center justify-center focus-visible:ring-2 pointer-coarse:size-11"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                )}
+              </li>
+            ))}
+          </PresentRows>
         </ul>
         {!disabled && (
           <div className="flex items-center gap-2">
@@ -322,27 +325,29 @@ const NamedRow: FC<{
   return (
     <div className="flex flex-wrap items-center gap-1.5 pointer-coarse:gap-2" data-testid={testId}>
       <span className="text-muted-foreground text-xs">{label}</span>
-      {names.map((name) => (
-        <Chip
-          key={name}
-          size="sm"
-          variant={variant}
-          title={name}
-          className={cn(!disabled && 'pointer-coarse:h-11 pointer-coarse:pr-0 pointer-coarse:pl-3')}
-        >
-          {labelOf(name)}
-          {!disabled && (
-            <button data-attr="chat-remove"
-              type="button"
-              onClick={() => onRemove(name)}
-              aria-label={removeLabel(labelOf(name))}
-              className="rounded-control duration-quick ml-0.5 inline-flex items-center justify-center opacity-70 transition-opacity ease-out hover:opacity-100 pointer-coarse:ml-0 pointer-coarse:size-11"
-            >
-              <X className="size-3" aria-hidden />
-            </button>
-          )}
-        </Chip>
-      ))}
+      <PresentChips>
+        {names.map((name) => (
+          <Chip
+            key={name}
+            size="sm"
+            variant={variant}
+            title={name}
+            className={cn(!disabled && 'pointer-coarse:h-11 pointer-coarse:pr-0 pointer-coarse:pl-3')}
+          >
+            {labelOf(name)}
+            {!disabled && (
+              <button data-attr="chat-remove"
+                type="button"
+                onClick={() => onRemove(name)}
+                aria-label={removeLabel(labelOf(name))}
+                className="rounded-control duration-quick ml-0.5 inline-flex items-center justify-center opacity-70 transition-opacity ease-out hover:opacity-100 pointer-coarse:ml-0 pointer-coarse:size-11"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            )}
+          </Chip>
+        ))}
+      </PresentChips>
     </div>
   )
 }

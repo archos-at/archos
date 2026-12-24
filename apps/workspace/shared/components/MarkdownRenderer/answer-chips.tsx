@@ -8,6 +8,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 import { ENERGY_CLASSES } from '@/lib/text/answer-directives'
 import { useAnswerData } from './answer-block-context'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 export const MarkChip: FC<{ tone?: 'success' | 'muted'; children: ReactNode }> = ({ tone = 'success', children }) => (
   <span
@@ -65,8 +66,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   const chip = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!lit) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    chip.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+    chip.current?.scrollIntoView({ block: 'nearest', behavior: scrollTravel() })
   }, [lit])
   if (places && !places.has(letter)) return <>{letter}</>
   const open = places?.open

@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useState, type JSX, type ReactNode, useRef } from 'react'
 import { CircleCheck, CircleSlash, Sparkles } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -52,10 +53,12 @@ export function CloseProjectDialog({
   const { locale } = useLocale()
   const thisMonth = currentMonth()
   const [step, setStep] = useState(0)
+  const panel = useRef<HTMLDivElement>(null)
   const [furthest, setFurthest] = useState(0)
   const [outcome, setOutcome] = useState<ProjectOutcome | null>(lifecycle.suggestedOutcome ?? null)
   const [endedOn, setEndedOn] = useState<string>(() => defaultClosing(lifecycle.suggestedEndedOn, lifecycle.startedOn, thisMonth))
   const [load, setLoad] = useState<Load>({ state: 'loading' })
+  useHeightGlide(panel, `${step} ${load.state}`)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<false | { partialIn: string[] | null }>(false)
@@ -135,7 +138,7 @@ export function CloseProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent ref={panel} className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('lifecycle.closeDialog.title')}</DialogTitle>
           <DialogDescription>{t(`lifecycle.closeDialog.steps.${STEPS[step]}.description`)}</DialogDescription>
@@ -151,7 +154,7 @@ export function CloseProjectDialog({
         />
 
         {step === 0 && (
-          <div className="space-y-5 text-sm" data-testid="close-step-ending">
+          <div className="arrives space-y-5 text-sm" data-testid="close-step-ending">
             <Field>
               <FieldLabel id="close-outcome-label">{t('lifecycle.closeDialog.outcome.label')}</FieldLabel>
               <ChoiceCardGroup
@@ -208,17 +211,17 @@ export function CloseProjectDialog({
 
         {/* Kept mounted while another step shows: a half-written lesson and a
             reading of the documents (a paid call) survive „Zurück" and „Weiter". */}
-        <div data-testid="close-step-keep" hidden={step !== 1}>
+        <div className="arrives" data-testid="close-step-keep" hidden={step !== 1}>
           {children}
         </div>
 
         {step === 2 && (
-          <div className="space-y-3 text-sm" data-testid="close-step-cleanup">
+          <div className="arrives space-y-3 text-sm" data-testid="close-step-cleanup">
             {load.state === 'loading' && <p data-testid="cleanup-loading">{t('cleanup.loading')}</p>}
             {load.state === 'failed' && <p className="text-muted-foreground">{t('cleanup.unavailable')}</p>}
 
             {proposal && (
-              <>
+              <div className="arrives space-y-3">
                 <Alert variant="info" data-testid="cleanup-notice">
                   <Sparkles aria-hidden />
                   <AlertDescription>{proposal.aiUsed ? t('cleanup.aiNotice') : t('cleanup.aiUnavailable')}</AlertDescription>
@@ -256,7 +259,7 @@ export function CloseProjectDialog({
                   </ul>
                 )}
                 {items.length > 0 && <p className="text-muted-foreground text-xs">{t('cleanup.binNote')}</p>}
-              </>
+              </div>
             )}
 
             {error && (

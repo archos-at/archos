@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX, ReactNode, Ref } from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
 import { LayoutGrid, List, ListTodo, Mail, MoreHorizontal, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Trash2 } from 'lucide-react'
@@ -38,6 +38,7 @@ export interface FilesHeaderControlsProps {
   tree?: { shown: boolean; onShownChange: (next: boolean) => void }
   moreEntries?: readonly ActionMenuEntry[]
   levelEntries?: readonly ActionMenuEntry[]
+  moreRef?: Ref<HTMLButtonElement>
   advancedEntries?: readonly ActionMenuEntry[]
 }
 
@@ -55,6 +56,7 @@ export function FilesHeaderControls({
   tree,
   moreEntries,
   levelEntries,
+  moreRef,
   advancedEntries,
 }: FilesHeaderControlsProps): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -94,7 +96,7 @@ export function FilesHeaderControls({
       mode="dropdown"
       entries={[...entries]}
       trigger={
-        <Button type="button" variant="secondary" size="icon" aria-label={t('workspace.more')} data-testid={testId}>
+        <Button ref={moreRef} type="button" variant="secondary" size="icon" aria-label={t('workspace.more')} data-testid={testId}>
           <MoreHorizontal aria-hidden />
         </Button>
       }
