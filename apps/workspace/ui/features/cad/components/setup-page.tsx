@@ -28,6 +28,7 @@ import { PlaceLink, usePlaceName } from './place-link'
 import { SetupPicture } from './setup-picture'
 import { StationAction } from './station-action'
 import { useStationSentence } from './station-states'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 export interface SetupPageProps {
   cad: CadStation
@@ -236,7 +237,7 @@ export function SetupSwitchedOff(): JSX.Element {
 const SetupFrame = ({ children }: { children: ReactNode }): JSX.Element => {
   const t = useTranslations(cadCopy)
   return (
-    <main className="bg-background h-dvh min-w-0 overflow-y-auto" data-testid="cad-setup-page">
+    <main className="bg-background h-dvh min-w-0 overflow-y-auto" data-testid="cad-setup-page" {...MODEL_CONTENT}>
       <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 py-5 sm:px-8">
         <div className="flex items-center justify-between gap-4">
           <Link href={FIRST_PLACE} aria-label={t('setup.back')} className="text-foreground rounded-control">

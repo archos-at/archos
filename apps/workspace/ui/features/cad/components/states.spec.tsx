@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeCadClient, PROJECT_ID, SCENES, sceneNamed, sharedModel, type SceneName } from '@/app/dev/_fixtures/cad'
+import { fakeCadClient, PROJECT_ID, SCENES, sceneNamed, sharedModel, type CadScene, type SceneName } from '@/app/dev/_fixtures/cad'
 import { useSceneHost } from '@/app/dev/_fixtures/cad-host'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
+import { namedOutsideModelContent } from '@/test-utils/model-content'
 import { CadClientProvider } from '../hooks/client-context'
 import { OpenModelProvider } from '../hooks/open-model'
 import { LAST_PATIENCE_MS } from '../hooks/use-cad-station'
@@ -13,7 +14,7 @@ import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { CadDoorway, CadSwitchedOff } from './doorway'
 import { OpenModelNotice } from './open-model-notice'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), back: vi.fn() }), usePathname: () => '/app/cad' }))
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
   useAuth: () => ({ switchToOrganization: vi.fn(), user: null, loading: false }),
   useAccessToken: () => ({}),
@@ -225,5 +226,32 @@ describe('above the message field', () => {
   it.each(['no-model', 'connector-missing', 'not-connected', 'other-office', 'asking'] satisfies SceneName[])('has something to say about %s', async (name) => {
     beside(name)
     expect(await screen.findByTestId('open-model-notice')).toBeTruthy()
+  })
+})
+
+describe('the name of a model, which product analytics never counts', () => {
+  const namesIn = ({ connection, host, shared }: CadScene): string[] => [
+    ...(typeof connection === 'object' ? connection.models.flatMap(({ projectName }) => (projectName ? [projectName] : [])) : []),
+    ...(host?.openProject ? [host.openProject] : []),
+    ...(shared ?? []).map(({ name }) => name),
+  ]
+  const NAMING = (Object.keys(SCENES) as SceneName[]).filter((name) => namesIn(sceneNamed(name)).length > 0)
+  const looked = () => act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+
+  it.each(NAMING)('%s: lies only inside what is marked as model content, in the window and above the message field', async (name) => {
+    const names = namesIn(sceneNamed(name))
+    doorway(name)
+    await looked()
+    expect(namedOutsideModelContent(names)).toEqual([])
+    cleanup()
+    draw(
+      name,
+      <OpenModelProvider projectId="project-other" office={sceneNamed(name).office}>
+        <OpenModelNotice />
+      </OpenModelProvider>,
+      fakeCadClient({ ...sceneNamed(name), shared: [sharedModel()] })
+    )
+    await looked()
+    expect(namedOutsideModelContent([...names, sharedModel().name])).toEqual([])
   })
 })

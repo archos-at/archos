@@ -14,6 +14,7 @@ import { ModelPicker } from './model-picker'
 import { HostPairing } from './pairing'
 import { SetupPage, SetupSwitchedOff } from './setup-page'
 import { StationWaiting } from './station-states'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 /** The bridge may arrive after the page; until then a page the program opened does not take itself for a browser's. */
 export const BRIDGE_PATIENCE_MS = 5_000
@@ -70,7 +71,7 @@ function usePlace(looked: boolean, inside: boolean, fromProgram: boolean): Place
 function Window({ children }: { children: JSX.Element }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <main className="bg-background flex h-dvh min-w-0 flex-col overflow-hidden" data-testid="cad-doorway">
+    <main className="bg-background flex h-dvh min-w-0 flex-col overflow-hidden" data-testid="cad-doorway" {...MODEL_CONTENT}>
       <h1 className="sr-only">{t('title')}</h1>
       {children}
     </main>

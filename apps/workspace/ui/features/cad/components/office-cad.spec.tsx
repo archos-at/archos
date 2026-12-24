@@ -5,6 +5,7 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { officeComputers, officeModels, officeNotConnected } from '@/app/dev/_fixtures/office-cad'
 import { I18nProvider } from '@/i18n'
+import { namedOutsideModelContent } from '@/test-utils/model-content'
 import type { ModelSharingStanding } from '@/lib/organizations/organization-wire'
 import { OfficeCopyingProvider } from '../hooks/office-copying'
 import { OfficeComputersCard } from './office-computers'
@@ -121,6 +122,12 @@ describe('what is copied from the models', () => {
     expect(screen.getByText(/auch auf ausgeblendeten Ebenen/)).toBeInTheDocument()
     expect(screen.getByText(/Wer keinen Zugang zum Projekt hat.*sieht das Modell nicht/)).toBeInTheDocument()
     expect(screen.getByText(/2 weitere Modelle liegen dort, wo Sie nicht hineinsehen dürfen/)).toBeInTheDocument()
+  })
+
+  it('keeps the name of every model inside what is marked as model content, its copy switch too', async () => {
+    draw(card(client()))
+    await screen.findAllByTestId('office-copied-model')
+    expect(namedOutsideModelContent(officeModels.map(({ name }) => name))).toEqual([])
   })
 
   it('says how long versions stay, what ends them, and that they stay when a person leaves', async () => {

@@ -20,6 +20,7 @@ import { useCadClient } from '../hooks/client-context'
 import { useModelLink } from '../hooks/use-model-link'
 import { projectNameFrom, rankProjects } from '../lib/project-match'
 import { CopyingAfterLink, SameModelChoice } from './model-sharing'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 export interface LinkStepProps {
   model: CadModelView
@@ -112,6 +113,7 @@ export function LinkStep({
     <div
       className={cn('flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-6 sm:mx-auto sm:w-full sm:max-w-md', className)}
       data-testid="cad-link-step"
+      {...MODEL_CONTENT}
     >
       <div className="flex flex-col gap-1.5">
         <h2 className="text-section text-balance [overflow-wrap:anywhere]">{t('link.title', { model: name })}</h2>

@@ -8,6 +8,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadModelView } from '@/lib/cad/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 /** Several models could be meant: the person points at theirs, nothing is guessed. */
 export function ModelPicker({
@@ -26,6 +27,7 @@ export function ModelPicker({
       className={cn('mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto px-4 py-6', className)}
       data-testid="cad-station"
       data-state="several"
+      {...MODEL_CONTENT}
     >
       <h2 className="text-section text-center text-balance">{t('several.title')}</h2>
       <ul className="flex flex-col gap-2">

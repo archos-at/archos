@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 /** Whether one model is copied into its project, named with that project where the model lies in several. */
 export function CopySwitch({
@@ -25,7 +26,7 @@ export function CopySwitch({
     await onChange(next).finally(() => setBusy(false))
   }
   return (
-    <Label className="flex min-h-9 items-center gap-2 text-sm font-normal">
+    <Label className="flex min-h-9 items-center gap-2 text-sm font-normal" {...MODEL_CONTENT}>
       {t('sharing.switch')}
       <Switch
         checked={on}

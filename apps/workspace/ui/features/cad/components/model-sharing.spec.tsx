@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
+import { namedOutsideModelContent } from '@/test-utils/model-content'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import type { CadSharedModelView, ModelCopyStanding, ModelCopying } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
@@ -124,6 +125,12 @@ describe('a linked model', () => {
   const linked = { ...model, linkedProjectId: 'p1', linkedProjectName: 'Haus B', linkedModelId: 'm1', shares: true }
   const unlink = vi.fn(() => Promise.resolve())
   const row = <LinkedModelRow model={linked} sharesModels onChanged={() => undefined} onUnlink={unlink} />
+
+  it('keeps the name of the model inside what is marked as model content, its copy switch too', async () => {
+    draw(row, { models: () => Promise.resolve([shared()]) })
+    await screen.findByRole('switch')
+    expect(namedOutsideModelContent([model.projectName as string])).toEqual([])
+  })
 
   it('says how far the copy is and whose it is, and is halted and resumed in place', async () => {
     const pause = vi.fn<CadClient['pause']>((_project, _model, halted) =>

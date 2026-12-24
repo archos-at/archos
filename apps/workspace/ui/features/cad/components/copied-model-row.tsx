@@ -18,6 +18,7 @@ import { useCopyStanding } from '../hooks/use-copy-standing'
 import { problemOf } from '../lib/client'
 import { modelFileHref } from '../lib/office'
 import { CopySwitch } from './copy-switch'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 const isHeld = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'reason' in error && error.reason === LEGAL_HOLD_REASON
@@ -43,7 +44,7 @@ interface Changing {
 export function CopiedModelRow({ model: { name, places }, client, onChanged }: Changing & { model: CopiedModel }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <li className={cn(ROW_HAIRLINE, 'flex flex-col gap-1 py-3')} data-testid="office-copied-group">
+    <li className={cn(ROW_HAIRLINE, 'flex flex-col gap-1 py-3')} data-testid="office-copied-group" {...MODEL_CONTENT}>
       <p className="text-name flex flex-wrap items-center gap-x-2">
         <Box className="text-muted-foreground size-4 shrink-0" aria-hidden />
         <span className="[overflow-wrap:anywhere]">{name}</span>

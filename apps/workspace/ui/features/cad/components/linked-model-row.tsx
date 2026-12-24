@@ -19,6 +19,7 @@ import { modelFileHref } from '../lib/office'
 import { CopySwitch } from './copy-switch'
 import { CopyingSentence } from './copying-sentence'
 import { ShareOpenModel } from './model-sharing'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 /** One open model: its project, how far the copy there is, and the switch that stops the copying. */
 export function LinkedModelRow({
@@ -57,6 +58,7 @@ export function LinkedModelRow({
       className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')}
       data-testid="cad-linked-model"
       data-copying={shared?.standing.copying.kind}
+      {...MODEL_CONTENT}
     >
       <div className="min-w-48 flex-1">
         <p className="text-name [overflow-wrap:anywhere]">{name}</p>

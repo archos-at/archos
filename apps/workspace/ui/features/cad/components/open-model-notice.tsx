@@ -21,6 +21,7 @@ import { CopiedOpenModel, CopyingAfterLink, SameModelChoice, ShareOpenModel, use
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
 import { useStationSentence } from './station-states'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 /** Above the message field: what keeps the open model and this chat apart, the press that brings them together, and the end of any highlight. */
 export function OpenModelNotice(): JSX.Element {
@@ -32,6 +33,7 @@ export function OpenModelNotice(): JSX.Element {
   return (
     <div
       role="status"
+      {...MODEL_CONTENT}
       className="before:bg-background relative before:pointer-events-none before:absolute before:inset-x-0 before:top-4 before:-bottom-8 before:-z-10 empty:hidden"
     >
       <AnimatePresence initial={false}>

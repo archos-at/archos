@@ -16,6 +16,7 @@ import { useLiveResource } from '../hooks/use-live-resource'
 import { A_NEW_MODEL, NOT_SHARED, useModelLink, type ModelLink } from '../hooks/use-model-link'
 import { problemOf, type CadProblem } from '../lib/client'
 import { CopySwitch } from './copy-switch'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 
 export function useOfficeCopies(): boolean | null {
   const client = useCadClient()
@@ -46,7 +47,7 @@ export function SameModelChoice({ link }: { link: ModelLink }): JSX.Element | nu
   const wordsOf = useCopyStanding()
   if (!link.question) return null
   return (
-    <div className="flex w-full flex-col gap-2" role="group" aria-label={t('sharing.sameTitle')} data-testid="cad-same-model">
+    <div className="flex w-full flex-col gap-2" role="group" aria-label={t('sharing.sameTitle')} data-testid="cad-same-model" {...MODEL_CONTENT}>
       <p className="text-sm font-medium">{t('sharing.sameTitle')}</p>
       <p className="text-muted-foreground text-sm text-pretty">{t('sharing.sameBody')}</p>
       <ul className="flex flex-col gap-1.5">
