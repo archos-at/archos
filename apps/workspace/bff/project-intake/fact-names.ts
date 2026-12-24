@@ -8,6 +8,8 @@ import {
 } from '@/lib/project-profile/intake-stages/project-basis'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from '@/lib/project-profile/intake-types'
 import { DERIVATION_RULES } from '@/lib/project-profile/evidence-schema'
+import { doorNameOf } from '@/lib/agent-api/catalog'
+import { SITE_PROFILE_KEYS } from '@/lib/site-resolution/profile'
 import { factWriters, undecidedValueOf, type FactScope } from './needs'
 
 export type FactValue =
@@ -27,10 +29,16 @@ export interface ProfileFactName {
   derivedFrom?: string[]
 }
 
+export interface SiteFacts {
+  setBy: string
+  register: string[]
+}
+
 export interface ProfileFactNames {
   buildingPrefix: string
   procedures: string[]
   facts: ProfileFactName[]
+  site: SiteFacts
 }
 
 const FACT_PATH = /^\/facts\/([^/]+)/
@@ -111,10 +119,12 @@ const BUILDING_NAME: ProfileFactName = {
   value: { type: 'text' },
 }
 
+function siteFacts(facts: readonly ProfileFactName[]): SiteFacts {
+  const named = new Set(facts.map((fact) => fact.name))
+  return { setBy: doorNameOf('project-site-set'), register: SITE_PROFILE_KEYS.filter((key) => !named.has(key)) }
+}
+
 export function profileFactNames(definition: ProjectIntakeDefinition): ProfileFactNames {
-  return {
-    buildingPrefix: BUILDING_ID_PREFIX,
-    procedures: [...PROCEDURE_IDS],
-    facts: [...writtenFacts(definition), BUILDING_NAME, ...derivedFacts(definition)],
-  }
+  const facts = [...writtenFacts(definition), BUILDING_NAME, ...derivedFacts(definition)]
+  return { buildingPrefix: BUILDING_ID_PREFIX, procedures: [...PROCEDURE_IDS], facts, site: siteFacts(facts) }
 }

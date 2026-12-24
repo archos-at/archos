@@ -13,6 +13,7 @@ from pathlib import Path
 from pathlib import PurePosixPath
 
 import yaml
+from repo_files import named_files
 from repo_files import repo_files
 
 BASELINE = Path("ci/brand_prose_baseline.json")
@@ -20,6 +21,7 @@ MANIFEST = Path("ci/brand_history_manifest.txt")
 CUTOVER_DATE = date(2026, 10, 29)
 TRANSLATIONS = "releasenotes/translations/de.json"
 SUMMARIES = "releasenotes/summaries.yaml"
+SHARED = (BASELINE.as_posix(), MANIFEST.as_posix(), "ci/checks/check_brand_prose.py")
 
 RETIRED = re.compile(
     "|".join(
@@ -184,6 +186,13 @@ def tracked_files(root: Path) -> list[str]:
     return [path for path in repo_files(root) if is_text(path)]
 
 
+def reached(root: Path, named: list[str]) -> list[str]:
+    manifest = load_manifest(root)
+    frozen_text_changed = any(path == SUMMARIES or path in manifest for path in named)
+    judged = [*named, TRANSLATIONS] if frozen_text_changed and (root / TRANSLATIONS).is_file() else named
+    return [path for path in dict.fromkeys(judged) if is_text(path)]
+
+
 def measure(root: Path, paths: list[str]) -> dict[str, int]:
     manifest = load_manifest(root)
     frozen: set[str] | None = None
@@ -260,10 +269,14 @@ def main(argv: list[str] | None = None) -> int:
         "--rebaseline", action="store_true", help="Re-key the baseline to the tree; never raise its total."
     )
     mode.add_argument("--summary", action="store_true", help="Print the hits by directory and exit.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
 
     root = Path.cwd()
-    current = measure(root, tracked_files(root))
+    whole = args.update or args.rebaseline or args.summary
+    named = None if whole else named_files(root, args.paths, SHARED)
+    paths = tracked_files(root) if named is None else reached(root, named)
+    current = measure(root, paths)
     if args.summary:
         for key, hits, files in summary(current):
             print(f"{hits:6d} hits {files:5d} files  {key}")
@@ -285,7 +298,9 @@ def main(argv: list[str] | None = None) -> int:
         baseline = tightened(current, baseline)
         write_baseline(root / BASELINE, baseline)
 
-    findings = check(current, baseline)
+    keys = set(paths)
+    judged = baseline if named is None else {key: count for key, count in baseline.items() if key in keys}
+    findings = check(current, judged)
     slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
     findings = [f for f in findings if f not in slack]
     findings += [f"{MANIFEST}: {path} is listed but does not exist." for path in stale_manifest(root)]

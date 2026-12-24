@@ -158,6 +158,48 @@ async def test_a_ruling_whose_lookups_found_nothing_ships_without_its_verdict_in
     assert "HWB unter 25 kWh/m²a" in settled.content
 
 
+def _search_that_found_nothing(monkeypatch) -> list:
+    from langchain_core.messages import ToolMessage
+
+    from agent.common import data_source_registry
+
+    monkeypatch.setattr(data_source_registry, "_tool_source_map", {"knowledge_search": "knowledge_layer"})
+    search = AIMessage("", tool_calls=[{"id": "k1", "name": "knowledge_search", "args": {"query": "Treppe"}}])
+    return [search, ToolMessage("No results.", tool_call_id="k1", name="knowledge_search")]
+
+
+def _model_read(status: str) -> list:
+    from langchain_core.messages import ToolMessage
+
+    call = {"name": "cad-read", "input": {"view": "elements", "types": ["Stair"]}}
+    read = AIMessage("", tool_calls=[{"id": "r1", "name": "call_operation", "args": call}])
+    rows = ToolMessage(
+        "Treppenlauf_003: Höhe 4,2", tool_call_id="r1", name="call_operation", artifact={"settled": {"status": status}}
+    )
+    return [read, rows]
+
+
+@pytest.mark.parametrize(("status", "found_nothing"), [("ok", False), ("error", True)])
+async def test_an_answer_read_off_the_open_model_is_not_labelled_as_general_knowledge(
+    monkeypatch, status, found_nothing
+):
+    turn = [*_search_that_found_nothing(monkeypatch), *_model_read(status)]
+
+    settled = await settle("Treppenlauf_003 ist 4,2 m hoch.", SourceRegistry(), turn=turn)
+
+    assert settled.final.lookup_found_nothing is found_nothing
+
+
+async def test_an_answer_of_a_turn_that_read_the_project_s_open_work_is_not_labelled_as_general_knowledge(monkeypatch):
+    from agent.core import retrieval_attempts
+
+    monkeypatch.setattr(retrieval_attempts, "_read_open_work", lambda: True)
+
+    settled = await settle("Offen ist die Treppe.", SourceRegistry(), turn=_search_that_found_nothing(monkeypatch))
+
+    assert settled.final.lookup_found_nothing is False
+
+
 async def test_a_landed_patch_still_reports_the_fake_citation_the_first_pass_removed():
     passage = (
         "Vorher steht ein Satz über Geländer. Die lichte Durchgangshöhe von Treppen muss mindestens 2,10 m "

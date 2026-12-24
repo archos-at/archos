@@ -3,11 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+
+from agent_testing.measured_child import measured_once
+from agent_testing.measured_child import run_python
 
 ROOT = Path(__file__).resolve().parents[5]
 CONFIG = ROOT / "configs" / "config_oib_openrouter.yml"
@@ -36,12 +37,13 @@ def render(entries: dict[str, dict[str, Any]]) -> str:
     return json.dumps(entries, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+@measured_once
 def live(*, without_docstrings: bool = False) -> dict[str, dict[str, Any]]:
     paths = [ROOT / "packages" / "agent" / "src", Path(__file__).resolve().parents[1], ROOT]
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(str(path) for path in paths)}
     optimize = ["-OO"] if without_docstrings else []
-    done = subprocess.run(
-        [sys.executable, *optimize, "-m", "agent_testing.model_facing_text"],
+    done = run_python(
+        [*optimize, "-m", "agent_testing.model_facing_text"],
         cwd=ROOT,
         env=env,
         capture_output=True,

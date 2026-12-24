@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import type { ReactElement } from 'react'
 import { render as renderPlain, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'

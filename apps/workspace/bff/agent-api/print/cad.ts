@@ -79,6 +79,7 @@ const CHANGE_COLUMNS = [
   plainColumn('field'),
   column('before', (row) => valueOf(row.before)),
   column('after', (row) => valueOf(row.after)),
+  plainColumn('unit'),
 ]
 
 const isComputed = (row: Row): boolean => row.follows === true
@@ -102,6 +103,7 @@ function computedSection(rows: readonly Row[], picture: unknown): Section[] {
     column('property', (row) => namedIn(fields, row.field), 'field'),
     column('before', (row) => valueOf(row.before)),
     column('after', (row) => valueOf(row.after)),
+    plainColumn('unit'),
   ]
   const title = `What Archicad works out along with it (${rows.length}): not asked, never counted, and never left out by itself. The card shows these values, so no caution repeats them`
   return [part(rows, columns, title)]

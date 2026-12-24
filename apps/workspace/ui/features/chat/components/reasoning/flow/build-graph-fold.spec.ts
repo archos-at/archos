@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, test, expect } from 'vitest'
 import { buildGraph } from './build-graph'
 import { defaultFoldedRounds, type SpineFolding } from './round-kind'

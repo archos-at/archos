@@ -117,8 +117,8 @@ class ValuesAfter:
                 found.setdefault((one.guid, one.prop.shown_name, *pair), Computed(one, *pair))
         return list(found.values())
 
-    def reported(self, one: Computed) -> tuple[Any, Any]:
-        return self.units.told(one.read.prop, one.before), self.units.told(one.read.prop, one.after)
+    def reported(self, one: Computed) -> tuple[Any, Any, str | None]:
+        return self.units.told_pair(one.read.prop, one.before, one.after)
 
     def told(self, answered: bool) -> dict[str, int] | None:
         read = self.read if answered or not self.reads else 0

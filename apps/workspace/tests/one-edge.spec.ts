@@ -1,4 +1,4 @@
-// @disk-inputs: app/**, ui/**, shared/**
+// @disk-inputs: app/**, shared/**, ui/**
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import postcss from 'postcss'

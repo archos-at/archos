@@ -10,6 +10,8 @@
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { procedureFromProfile } from '@/lib/base-knowledge/time/profile-procedure'
+import { doorNameOf } from '@/lib/agent-api/catalog'
+import { routeNamesOf } from '@/lib/agent-api/catalog/merged-routes'
 import { projectsOperations } from '@/lib/agent-api/catalog/projects'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { BUILDING_NAME_FACT, answerKeyFor } from '@/lib/project-profile/intake-building-keys'
@@ -125,6 +127,14 @@ describe('the fact names the agent proposes under', () => {
     expect(derived?.inputs.map((input) => input.key).sort()).toEqual(
       feeds.filter((fact) => multiFamilyHouse[fact.name] !== undefined).map((fact) => fact.key).sort()
     )
+  })
+
+  it('send a fact only the address register writes to the operation a person sets the site with', () => {
+    const route = routeNamesOf(NAMES.site.setBy.split(' ')[0])
+    expect(route).toContain('project-site-set')
+    expect(doorNameOf('project-site-set')).toBe(NAMES.site.setBy)
+    expect(NAMES.site.register).toEqual(expect.arrayContaining(['municipality', 'site_territory']))
+    for (const key of NAMES.site.register) expect(NAMES.facts.map((fact) => fact.name)).not.toContain(key)
   })
 
   it('are the names the profile-patch operation shows its callers', () => {

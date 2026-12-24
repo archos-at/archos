@@ -15,11 +15,13 @@ from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
 
+from repo_files import named_files
 from repo_files import repo_files
 
 FILE_LIMIT = 600
 FUNCTION_LIMIT = 60
 BASELINE = Path("ci/size_baseline.json")
+SHARED = (BASELINE.as_posix(), "ci/checks/check_file_size.py")
 SCRIPT_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 SUFFIXES = (".py", *SCRIPT_SUFFIXES)
 
@@ -242,6 +244,13 @@ def compare(current: dict[str, int], baseline: dict[str, int], limit: int, what:
     return findings
 
 
+def within(baseline: Sizes, paths: list[str]) -> Sizes:
+    def kept(entries: dict[str, int]) -> dict[str, int]:
+        return {key: size for key, size in entries.items() if is_script(key) or key.split("::", 1)[0] in paths}
+
+    return Sizes(files=kept(baseline.files), functions=kept(baseline.functions))
+
+
 def check(current: Sizes, baseline: Sizes) -> list[str]:
     return compare(current.files, baseline.files, FILE_LIMIT, "file") + compare(
         current.functions, baseline.functions, FUNCTION_LIMIT, "function"
@@ -291,6 +300,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update", action="store_true", help="Lower and remove baseline entries; never raise one.")
     mode.add_argument("--rebaseline", action="store_true", help="Re-key moved entries; never add or raise one.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
     if sys.version_info < (3, 14):
         print(
@@ -299,7 +309,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     root = Path.cwd()
-    current = measure(root, tracked_sources(root))
+    named = None if args.update or args.rebaseline else named_files(root, args.paths, SHARED)
+    current = measure(root, tracked_sources(root) if named is None else [path for path in named if is_checked(path)])
     baseline = load_baseline(root / BASELINE)
     if args.rebaseline:
         refusals = refused(current.files, baseline.files) + refused(current.functions, baseline.functions)
@@ -322,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         baseline = tightened(current, baseline)
         write_baseline(root / BASELINE, baseline)
 
-    findings = check(current, baseline)
+    findings = check(current, baseline if named is None else within(baseline, named))
     slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
     findings = [f for f in findings if f not in slack]
     if findings:

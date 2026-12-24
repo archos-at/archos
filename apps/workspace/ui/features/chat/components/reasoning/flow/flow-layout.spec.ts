@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, test, expect } from 'vitest'
 import { planFan } from './flow-layout'
 import { DESKTOP_W } from './reasoning-flow.fixtures'

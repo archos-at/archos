@@ -1,3 +1,4 @@
+// @disk-inputs: tests/fixtures/bcf-2.1/markup.xsd, tests/fixtures/bcf-2.1/project.xsd, tests/fixtures/bcf-2.1/version.xsd, tests/fixtures/bcf-2.1/visinfo.xsd, tests/fixtures/bcf-3.0/**
 /**
  * @vitest-environment node
  */

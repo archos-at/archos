@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
-import sys
-from functools import lru_cache
 from pathlib import Path
+
+from agent_testing.measured_child import measured_once
+from agent_testing.measured_child import run_python
 
 ROOT = Path(__file__).resolve().parents[5]
 
@@ -70,13 +70,11 @@ asyncio.run(main())
 """
 
 
-@lru_cache(maxsize=1)
+@measured_once
 def built_tools() -> dict[str, tuple[str, dict]]:
     src = ROOT / "packages" / "agent" / "src"
     env = {**os.environ, "PYTHONPATH": f"{src}{os.pathsep}{ROOT}"}
-    done = subprocess.run(
-        [sys.executable, "-c", BUILD_ALL], cwd=ROOT, env=env, capture_output=True, text=True, check=False
-    )
+    done = run_python(["-c", BUILD_ALL], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr[-3000:]
     line = next(row for row in done.stdout.splitlines() if row.startswith("@@"))
     return {name: (description or "", schema) for name, (description, schema) in json.loads(line[2:]).items()}

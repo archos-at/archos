@@ -189,6 +189,15 @@ def test_a_withheld_legal_database_says_why_and_never_that_it_is_switched_off(ga
     assert "below high" in notice
 
 
+def test_a_legal_database_withheld_before_the_site_is_set_names_the_platform_operator(ris_registered):
+    from agent.common.data_sources import disabled_source_notice
+
+    set_turn_knowledge_context(KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"DE"})))
+    notice = disabled_source_notice("ris_lookup_tool", {"ris"}) or ""
+    assert "no building law of AT is released for this office" in notice
+    assert "The platform operator releases" in notice
+
+
 def test_a_switched_off_source_the_gate_allows_still_reads_as_switched_off(ris_registered):
     from agent.common.data_sources import disabled_source_notice
 
@@ -213,11 +222,27 @@ def test_the_unknown_site_note_keeps_a_requirement_s_figure_out_even_as_orientat
     assert "names no figure from any law or guideline, not even as an orientation or an example" in note
 
 
-def test_a_site_nobody_placed_with_no_covered_country_says_no_country_s_law_is_read():
+def test_a_site_nobody_placed_with_no_released_country_says_no_law_is_read_and_who_releases_it():
     set_turn_knowledge_context(KnowledgeContext(gate="site_unknown"))
     note = jurisdiction_note() or ""
-    assert "This office's base covers no country, so no country's primary law is read here" in note
+    assert "No country's building law is released for this office: no law, ordinance or technical guideline" in note
+    assert "no requirement is cited from one" in note
+    assert "The platform operator releases a country's building law to an office; nobody in the office can" in note
     assert "of no country as information" not in note and "outside no country" not in note
+    assert law_tools_allowed("AT") is False and law_sources_withheld() == frozenset({"ris"})
+
+
+@pytest.mark.parametrize(
+    ("gate", "who"),
+    [
+        ("organization_unplaced", "organization-change `act: settings` with `homeCountry`"),
+        ("not_entitled", "The platform operator releases a country's building law"),
+    ],
+)
+def test_a_note_that_reads_no_law_names_who_can_change_that(gate, who):
+    set_turn_knowledge_context(KnowledgeContext(gate=gate, site_country="DE"))
+    note = jurisdiction_note() or ""
+    assert who in note and "an administrator sets" not in note
 
 
 @pytest.mark.parametrize(

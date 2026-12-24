@@ -162,7 +162,7 @@ describe('IfcViewerCard — which of three situations it is in', () => {
     const viewport = await screen.findByTestId('ifc-viewport')
     const sourceRequests = () =>
       vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/source')).length
-    expect(sourceRequests()).toBe(1)
+    await waitFor(() => expect(sourceRequests()).toBe(1))
 
     viewport.click()
 
@@ -184,7 +184,7 @@ describe('IfcViewerCard — which of three situations it is in', () => {
     load.click()
 
     expect(await screen.findByTestId('ifc-viewport')).toBeInTheDocument()
-    expect(sourceRequests()).toBe(1)
+    await waitFor(() => expect(sourceRequests()).toBe(1))
   })
 })
 

@@ -292,6 +292,7 @@ export const cadChangeRowSchema = z.object({
   field: z.string().nullable(),
   before: z.unknown(),
   after: z.unknown(),
+  unit: z.string().max(20).optional(),
   beforeStatus: valueStatus.optional(),
   afterStatus: valueStatus.optional(),
   section: z.object({ before: wallSection.optional(), after: wallSection.optional() }).optional(),

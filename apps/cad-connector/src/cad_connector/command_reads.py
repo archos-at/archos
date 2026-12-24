@@ -7,6 +7,7 @@ from typing import Any
 from cad_connector.command_answers import answer_paths
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.instances import Instance
+from cad_connector.measured_units import ANSWERED_UNITS, with_units
 from cad_connector.official_server import ToolAnswer, ToolRefused
 from cad_connector.sent_pictures import fitted
 from cad_connector.step_schema import params_problem, withholding
@@ -95,10 +96,11 @@ async def call_command(instance: Instance, wanted: CallInput) -> dict:
     if command.withheld and (problem := params_problem(schema, wanted.params)):
         raise CallFailed("invalid", f"{wanted.name}: {problem}.")
     found, more = await _joined(instance, command, params, wanted.page_token)
-    answer = dict(found.content)
+    answer = await with_units(instance, params, found.content)
     if found.images:
         answer["images"] = await asyncio.to_thread(fitted, found.images)
-    return {"answer": answer, "nextPageToken": more, **({"screen": True} if command.access == "screen" else {})}
+    screen = {"screen": True} if command.access == "screen" else {}
+    return {"answer": answer, "units": dict(ANSWERED_UNITS), "nextPageToken": more, **screen}
 
 
 async def _joined(

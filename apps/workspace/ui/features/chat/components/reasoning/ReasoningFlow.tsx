@@ -101,15 +101,9 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
     []
   )
   const [everyStep, setEveryStep] = useState(false)
-  const [openSteps, setOpenSteps] = useState<ReadonlySet<number>>(new Set())
+  const [stepsOpened, setStepsOpened] = useState<ReadonlyMap<number, boolean>>(new Map())
   const setStepOpen = useCallback(
-    (step: number, open: boolean) =>
-      setOpenSteps((prev) => {
-        const next = new Set(prev)
-        if (open) next.add(step)
-        else next.delete(step)
-        return next
-      }),
+    (step: number, open: boolean) => setStepsOpened((prev) => new Map(prev).set(step, open)),
     []
   )
   const interaction = useMemo<GraphInteraction>(
@@ -119,10 +113,10 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
       openFolds,
       onToggleFold: toggleOpenFold,
       everyStep: everyStep || showTechnicalReasoning,
-      openSteps,
+      stepsOpened,
       onStepOpenChange: setStepOpen,
     }),
-    [selection, openFolds, toggleOpenFold, everyStep, showTechnicalReasoning, openSteps, setStepOpen]
+    [selection, openFolds, toggleOpenFold, everyStep, showTechnicalReasoning, stepsOpened, setStepOpen]
   )
 
   const built = useMemo(
@@ -174,7 +168,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
           aria-pressed={everyStep}
           onClick={() => {
             setEveryStep(!everyStep)
-            setOpenSteps(new Set())
+            setStepsOpened(new Map())
             if (everyStep) setSelection(null)
           }}
           style={{ marginLeft: SHEET_EDGE + GUTTER }}

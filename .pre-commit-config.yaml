@@ -115,10 +115,10 @@ repos:
       - id: data-flow-register
         priority: 15
         name: every outbound flow has a row in the data-flow register, and the pages generated from it are current
-        entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py && python scripts/generate/subprocessor_pages.py'
+        entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py "$@" && python scripts/generate/subprocessor_pages.py' --
+        require_serial: true
         language: system
-        pass_filenames: false
-        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|scripts/generate/subprocessor_pages\.py$)
+        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|ci/checks/repo_files\.py$|scripts/generate/subprocessor_pages\.py$)
 
       - id: hidden-unicode
         priority: 20
@@ -164,24 +164,24 @@ repos:
         name: no source file passes 600 lines, no Python function 60, and no giant grows
         entry: bash scripts/checkout.sh run python ci/checks/check_file_size.py
         language: system
-        pass_filenames: false
-        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/check_file_size\.py$
+        require_serial: true
+        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/check_file_size\.py$|^ci/checks/repo_files\.py$
 
       - id: spec-source-reads
         priority: 20
         name: no spec reads source text, outside the AST guards in ci/ast_guard_specs.txt
         entry: bash scripts/checkout.sh run python ci/checks/check_spec_source_reads.py
         language: system
-        pass_filenames: false
-        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/ast_guard_specs\.txt$|^ci/checks/check_spec_source_reads\.py$
+        require_serial: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/ast_guard_specs\.txt$|^ci/checks/check_spec_source_reads\.py$|^ci/checks/repo_files\.py$
 
       - id: spec-env-writes
         priority: 20
         name: no spec writes process.env, which leaks into later spec files; vi.stubEnv does
         entry: bash scripts/checkout.sh run python ci/checks/check_spec_env_writes.py
         language: system
-        pass_filenames: false
-        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/checks/check_spec_(env_writes|source_reads)\.py$
+        require_serial: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/checks/check_spec_(env_writes|source_reads)\.py$|^ci/checks/repo_files\.py$
 
       - id: comments
         priority: 20
@@ -203,24 +203,22 @@ repos:
         name: no new product name in a code or infrastructure name
         entry: bash scripts/checkout.sh run python ci/checks/check_brand_names.py
         language: system
-        pass_filenames: false
-        files: \.(py|tsx?|jsx?|mjs|cjs|astro|css|html|hog|ya?ml|json|toml|sh|sql|example)$|Dockerfile|pre-commit|(^|/)\.env|^ci/checks/check_brand_names\.py$
+        require_serial: true
 
       - id: brand-prose
         priority: 20
         name: no retired product name in text, and the current one only as copy
         entry: bash scripts/checkout.sh run python ci/checks/check_brand_prose.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
 
       - id: country-in-code
         priority: 20
         name: no new country-specific name, host or literal in source code or a prompt
         entry: bash scripts/checkout.sh run python ci/checks/check_country_in_code.py
         language: system
-        pass_filenames: false
-        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/check_country_in_code\.py$
+        require_serial: true
+        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/check_country_in_code\.py$|^ci/checks/repo_files\.py$
 
       - id: coverage-copy
         priority: 20
@@ -235,7 +233,7 @@ repos:
         name: code outside a package imports its surface, not its submodules
         entry: bash scripts/checkout.sh run python ci/checks/check_package_surfaces.py
         language: system
-        pass_filenames: false
+        require_serial: true
         files: \.py$
 
       - id: legacy-expiry
@@ -243,8 +241,7 @@ repos:
         name: a legacy name past its release is deleted
         entry: bash scripts/checkout.sh run python ci/checks/check_legacy_expiry.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
 
       - id: validate-skills
         priority: 20

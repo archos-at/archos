@@ -1,4 +1,6 @@
 import { checksCitationsOnly, type ConfidenceCheck, type ConfidenceFinding } from '@/lib/conversations/confidence-check'
+import type { Translator } from '@/i18n'
+import { NO_FAILED_STEPS, failedWords, type FailedSteps } from './failed-steps'
 import { heldAgainstASource } from './finding-source'
 
 export const JOIN = '\u00A0· '
@@ -64,26 +66,39 @@ export function worstFinding(check: ConfidenceCheck | undefined): WorstFinding |
 export interface HeaderWarning {
   kind: WorstFinding['problem'] | 'failed' | 'files' | 'open'
   count: number
+  failed?: FailedSteps
 }
 
-export const SHORT_WARNING: Record<HeaderWarning['kind'], string> = {
-  failed: 'thinking.work.gistFailed',
+export const SHORT_WARNING: Record<Exclude<HeaderWarning['kind'], 'failed'>, string> = {
   open: 'thinking.work.gistMisses',
   files: 'thinking.derivationWarning.files',
   contradicted: 'thinking.derivationWarning.contradicted',
 }
 
+export interface WordedWarning extends HeaderWarning {
+  text: string
+  short: string
+}
+
+export function wordedWarning(t: Translator, pill: HeaderWarning): WordedWarning {
+  if (pill.kind === 'failed') {
+    const { full, short } = failedWords(t, pill.failed ?? NO_FAILED_STEPS)
+    return { ...pill, text: full, short }
+  }
+  return { ...pill, text: t(`thinking.derivationWarning.${pill.kind}`, { count: pill.count }), short: t(SHORT_WARNING[pill.kind], { count: pill.count }) }
+}
+
 export function headerWarning(
   status: HeaderStatus,
   worst: WorstFinding | null,
-  calls: { failed: number; open: number; files?: number },
+  calls: { failedBy: FailedSteps; open: number; files?: number },
   besideModelChange = false
 ): HeaderWarning | null {
   if (!isSettledAnswer(status)) return null
   if (worst) return { kind: worst.problem, count: worst.findings.length }
   if (calls.files) return { kind: 'files', count: calls.files }
   if (besideModelChange) return null
-  if (calls.failed > 0) return { kind: 'failed', count: calls.failed }
+  if (calls.failedBy.length > 0) return { kind: 'failed', count: calls.failedBy.length, failed: calls.failedBy }
   if (calls.open > 0) return { kind: 'open', count: calls.open }
   return null
 }

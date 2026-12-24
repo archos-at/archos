@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,11 +31,6 @@ def register():
 
 def test_the_register_is_valid(register) -> None:
     assert check.register_errors(register) == []
-
-
-def test_every_outbound_flow_in_the_code_has_a_row(register) -> None:
-    errors = check.flow_errors(register)
-    assert errors == [], "\n".join([*errors, "How to add a row: docs/compliance/data-flow-register.md"])
 
 
 def test_the_generated_page_parts_are_current(register) -> None:
@@ -237,3 +233,32 @@ def test_an_endpoint_must_be_placed_in_iso_codes_on_one_of_the_rows_hosts(regist
     errors = check._endpoint_errors(planted, "openrouter.yaml")
     assert len(errors) == 2
     assert check._endpoint_errors(row, "openrouter.yaml") == []
+
+
+def test_a_named_file_is_judged_alone(tmp_path: Path) -> None:
+    code = tmp_path / "apps" / "agent-host" / "src"
+    code.mkdir(parents=True)
+    (code / "old.py").write_text('URL = "https://api.old-vendor.io/v1"\n')
+    (code / "new.py").write_text('URL = "https://api.new-vendor.io/v1"\n')
+
+    errors = check.flow_errors(check.Register(), tmp_path, named=["apps/agent-host/src/new.py"])
+
+    assert any("api.new-vendor.io" in error for error in errors)
+    assert not any("api.old-vendor.io" in error for error in errors)
+
+
+def test_judging_one_file_still_finds_every_exemption_that_occurs_nowhere(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    code = tmp_path / "apps" / "agent-host" / "src"
+    code.mkdir(parents=True)
+    legacy = f"{check._entrypoint().LEGACY_PREFIXES[0]}OLD_TOKEN"
+    (code / "kept.py").write_text(f'URL = "https://Docs.Kept.io/x"\nKEY = os.getenv("{legacy}")\n')
+    (code / "named.py").write_text("x = 1\n")
+    (tmp_path / "apps" / "agent-host" / "tests").mkdir()
+    (tmp_path / "apps" / "agent-host" / "tests" / "mentions.py").write_text('URL = "https://gone.io"\n')
+    exempt = {"hosts": {"docs.kept.io": "a link", "gone.io": "was a link"}, "env": {"OLD_TOKEN": "read once"}}
+
+    errors = check.flow_errors(check.Register(not_flows=exempt), tmp_path, named=["apps/agent-host/src/named.py"])
+
+    assert errors == check.flow_errors(check.Register(not_flows=exempt), tmp_path)
+    assert errors == ["not-flows.yaml: gone.io no longer occurs; remove it"]

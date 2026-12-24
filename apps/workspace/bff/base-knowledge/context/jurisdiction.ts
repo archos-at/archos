@@ -27,6 +27,11 @@ export type JurisdictionResolution =
 
 const LISTED = 16
 
+export const RELEASED_BY =
+  'The platform operator releases a country’s building law to an office; nobody in the office can, its administrators neither.'
+
+export const NOTHING_RELEASED = `No country’s building law is released for this office, so no \`jurisdiction\` can be read. ${RELEASED_BY}`
+
 export function listedJurisdictions(items: readonly Jurisdiction[]): string {
   return `${items.slice(0, LISTED).map((item) => item.name).join(', ')}${items.length > LISTED ? ', …' : ''}`
 }
@@ -59,7 +64,7 @@ export function resolveJurisdiction(released: readonly ReleasedJurisdiction[], c
       ok: false,
       reason: 'unavailable',
       candidates: [],
-      message: 'No released territory record is readable for this office, so an explicit jurisdiction cannot be resolved.',
+      message: NOTHING_RELEASED,
     }
   }
   const wanted = fold(token)

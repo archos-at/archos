@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { fireEvent, render, screen, within } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useLayoutStore } from '@/features/layout/store'
@@ -22,11 +23,11 @@ describe('the header and the opened list count the same steps', () => {
 
     expect(label()).toHaveTextContent(/^Reasoning · 3\ssteps$/)
     const gist = screen.getByTestId('work-round-gist')
-    expect(gist).toHaveTextContent(/^3\ssteps in the workspace$/)
+    expect(gist).toHaveTextContent(/^3\swork steps$/)
     fireEvent.click(gist)
     const rows = screen.getAllByTestId('work-row')
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toHaveTextContent(/3\ssteps in the workspace/)
+    expect(rows[0]).toHaveTextContent(/3\swork steps/)
     expect(rows[0]).not.toHaveTextContent(plain(tEn('thinking.work.times', { count: 3 })))
   })
 
@@ -35,9 +36,30 @@ describe('the header and the opened list count the same steps', () => {
     render(<ChatThinking steps={steps} isThinking={false} />)
 
     const pill = screen.getByTestId('derivation-warning')
-    expect(within(pill).getByText(plain(tEn('thinking.work.gistFailed', { count: 1 })))).toBeInTheDocument()
-    expect(within(pill).getByText(plain(tEn('thinking.derivationWarning.failed', { count: 1 })))).toBeInTheDocument()
+    expect(within(pill).getByText(/^1\swork step failed$/)).toBeInTheDocument()
+    expect(within(pill).getByText('Reads the tasks · failed')).toBeInTheDocument()
+    expect(pill).toHaveAttribute('title', 'Reads the tasks · failed')
     expect(within(pill).queryByText(/^\d+$/)).toBeNull()
     expect(label()).toHaveTextContent(/^Reasoning · 2\ssteps$/)
+  })
+})
+
+describe('a warning of failed steps says what failed', () => {
+  const failing = (id: string, at: number, verb: string) =>
+    call(id, at, 300, { round: 1, verb, target: verb === 'workspace' ? 'cad-read' : 'Richtlinie 4', query: 'Treppe', status: 'error', failure: 'unavailable' })
+
+  test('counts each kind of step, the most first, beside how many failed in all', () => {
+    const steps = foldScene([
+      ...listed('call:c0', 80),
+      ...failing('call:c1', 100, 'workspace'),
+      ...failing('call:c2', 120, 'search'),
+      ...failing('call:c3', 140, 'workspace'),
+    ])
+    render(<ChatThinking steps={steps} isThinking={false} />)
+
+    const pill = screen.getByTestId('derivation-warning')
+    expect(pill).toHaveAttribute('title', '3\u00A0steps failed: 2\u00A0queries in Archicad, 1\u00A0search')
+    expect(within(pill).getByText(/^3\ssteps failed$/)).toBeInTheDocument()
+    expect(within(pill).getByText(/^3\ssteps failed: 2\squeries in Archicad, 1\ssearch$/)).toBeInTheDocument()
   })
 })

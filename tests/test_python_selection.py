@@ -95,6 +95,33 @@ def test_a_changed_function_runs_every_test_that_ran_it_and_no_other(project: Pa
     }
 
 
+CHILD = "from agent_testing.measured_child import measured_once, run_python\n\n\n@measured_once\ndef child():\n    "
+CHILD_RAN = {
+    "pytest.ini": f"[pytest]\npythonpath = . {ROOT / 'packages' / 'agent' / 'tests' / 'testing'}\n",
+    "lib.py": "def used():\n    return 1\n\n\ndef unused():\n    return 2\n",
+    "test_child.py": (
+        CHILD
+        + "return run_python(['-c', 'import lib; print(lib.used())'], check=True, capture_output=True).stdout\n\n\n"
+        "def test_first():\n    assert child() == b'1\\n'\n\n\ndef test_second():\n    assert child() == b'1\\n'\n"
+    ),
+}
+
+
+def test_a_test_is_tied_to_what_its_measured_child_ran_and_to_nothing_else(tmp_path: Path) -> None:
+    for name, text in CHILD_RAN.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    data, lib, both = (
+        tmp_path / ".testmondata",
+        tmp_path / "lib.py",
+        {"test_child.py::test_first", "test_child.py::test_second"},
+    )
+    assert _testmon(tmp_path, data) == both
+    lib.write_text(CHILD_RAN["lib.py"].replace("return 2", "return 3"), encoding="utf-8")
+    assert _testmon(tmp_path, data) == set()
+    lib.write_text(CHILD_RAN["lib.py"].replace("return 1", "return 0 + 1"), encoding="utf-8")
+    assert _testmon(tmp_path, data) == both
+
+
 def test_a_change_at_import_time_reaches_every_test_that_imports_the_module(project: Path, imports, shared) -> None:
     data = project / ".testmondata"
     _testmon(project, data)
@@ -146,6 +173,12 @@ def test_every_worktree_of_a_clone_shares_one_directory_per_package_set(shared, 
     assert one != shared.directory_for(tmp_path, "pytest 9.1", "3.14.10")
     assert one != shared.directory_for(tmp_path, "pytest 9.0", "3.14.11")
     assert one.parent == tmp_path / "testmon"
+
+
+def test_a_database_recorded_another_way_is_never_read(shared, tmp_path: Path, monkeypatch) -> None:
+    one = shared.directory_for(tmp_path, "pytest 9.0", "3.14.10")
+    monkeypatch.setattr(shared, "RECORDING", "parent-only")
+    assert one != shared.directory_for(tmp_path, "pytest 9.0", "3.14.10")
 
 
 def test_the_directory_is_the_clones_whichever_worktree_asks(shared) -> None:

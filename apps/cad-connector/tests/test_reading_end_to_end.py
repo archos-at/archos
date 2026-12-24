@@ -205,6 +205,16 @@ def test_a_read_command_answers_its_whole_list_at_once(shared_office):
     assert "next_page_token" not in found["answer"]
 
 
+def test_a_read_command_answers_with_the_unit_of_what_it_measures(shared_office):
+    asked = {"elements": [{"elementId": {"guid": FIRST_DOOR}}], "properties": []}
+    asked["properties"] = [{"propertyId": {"guid": PROPERTY[one]}} for one in ("Allgemein/Breite", ANGLE, FIRE)]
+    typed = {"name": "properties_get_typed_property_values_of_elements", "params": asked}
+    found = shared_office.workspace.result("call", typed)
+    [door] = found["answer"]["propertyValuesForElements"]
+    assert [one["propertyValue"].get("unit") for one in door["propertyValues"]] == ["m", "rad", None]
+    assert found["units"] == {"length": "m", "area": "m2", "volume": "m3", "angle": "rad"}
+
+
 def test_a_command_that_changes_the_view_says_so(shared_office):
     ask = shared_office.workspace.result
     assert ask("call", {"name": "app_change_window", "params": {"windowType": "FloorPlan"}})["screen"] is True

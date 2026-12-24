@@ -1,5 +1,5 @@
 import 'server-only'
-import { listedJurisdictions, resolveJurisdiction, type Jurisdiction } from '@/lib/base-knowledge/context/jurisdiction'
+import { NOTHING_RELEASED, listedJurisdictions, resolveJurisdiction, type Jurisdiction } from '@/lib/base-knowledge/context/jurisdiction'
 import { releasedJurisdictions } from '@/lib/base-knowledge/context/released-jurisdictions'
 import { knowledgeContextForJurisdiction, knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
@@ -35,10 +35,10 @@ function unplacedSiteRefusal(op: BackendOperation, projectId: string | null, hel
   const missing = projectId
     ? 'this project has no site in its profile'
     : 'this conversation belongs to no project, so it has no project site'
-  const law = held.length > 0 ? ` The office has building law for ${listedJurisdictions(held)}.` : ' The office has no building law released to read.'
   const own = op.reads === 'law' ? '' : ` A search of the project’s or the office’s own documents needs none: name its \`shelf\`.`
+  if (held.length === 0) return `${op.name} reads no building law here: ${NOTHING_RELEASED}${own}`
   return (
-    `${op.name} needs \`jurisdiction\` to know whose building law binds: ${missing}.${law} ` +
+    `${op.name} needs \`jurisdiction\` to know whose building law binds: ${missing}. The office has building law for ${listedJurisdictions(held)}. ` +
     `Pass \`jurisdiction\` for the place the person names, or ask them where the project is.${own}`
   )
 }

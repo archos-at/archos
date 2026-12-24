@@ -42,6 +42,7 @@ def test_a_raised_sill_shows_the_head_height_archicad_computed(open_office):
     window = first(open_office, "Window")
     preview, found = applied(open_office, raised(open_office, window))
     assert rows(preview) == [(SILL, 0.9, 1.2, None), (HEAD, 2.3, 2.6, True)]
+    assert [one["unit"] for one in preview["changes"]] == ["m", "m"]
     assert {one["part"] for one in preview["changes"]} == {"Fenster 29"}
     assert preview["elements"] == 1
     assert preview["fields"][HEAD] == {"name": HEAD, "measure": "length"}

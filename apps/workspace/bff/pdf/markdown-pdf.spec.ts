@@ -1,3 +1,4 @@
+// @disk-inputs: shared/brand/fonts/Switzer-Semibold.woff2
 /**
  * @vitest-environment node
  *

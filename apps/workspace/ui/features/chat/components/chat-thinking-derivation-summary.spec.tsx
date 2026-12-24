@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen, within } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
@@ -18,6 +19,8 @@ import {
   singleReadCitations,
   singleReadScene,
 } from '@/test-utils/work-list-scenes'
+import { storedStep } from '@/test-utils/wire-v2-steps'
+import { OPEN_WORK_STATUS } from '../lib/turn-event-keys'
 import { plain, tEn } from './chat-thinking.fixtures'
 
 const motionPref = vi.hoisted(() => ({ reduced: false }))
@@ -62,7 +65,7 @@ describe('ChatThinking', () => {
           isThinking={false}
         />
       )
-      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('1 call failed')
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('1 law lookup failed')
     })
 
     test('a failed call the turn made good by trying again warns of nothing', () => {
@@ -84,12 +87,12 @@ describe('ChatThinking', () => {
       expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
 
       rerender(<ChatThinking steps={foldScene(givenUpCallScene())} isThinking={false} defaultOpen />)
-      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 calls failed')
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 steps failed: 2 law lookups, 1 work step')
     })
 
     test('a turn whose every call failed shows a warning, never the green tick', () => {
       const { container } = render(<ChatThinking steps={foldScene(nothingWorkedScene())} isThinking={false} />)
-      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('2 calls failed')
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('2 queries in Archicad failed')
       expect(container.querySelector('.text-success')).toBeNull()
       expect(container.querySelector('.text-warning')).not.toBeNull()
     })
@@ -183,6 +186,14 @@ describe('ChatThinking', () => {
         `${tEn('thinking.noResearch')} · ${plain(tEn('thinking.derivationWarning.contradicted', { count: 2 }))}`
       )
       expect(line.querySelector('.text-warning')).not.toBeNull()
+    })
+
+    test('a turn that read the project’s open work says so instead of „nothing looked up“', () => {
+      const openWork = storedStep({ id: 'status:documents', kind: 'status', slot: 'documents', key: OPEN_WORK_STATUS })
+      render(<ChatThinking steps={[openWork]} answerText="Offen ist die Treppe." isThinking={false} userQuestion="Was ist offen?" />)
+      const line = screen.getByTestId('derivation-no-research')
+      expect(line).toHaveTextContent(tEn('thinking.openWorkRead'))
+      expect(line).not.toHaveTextContent(tEn('thinking.noResearch'))
     })
 
     test('beside an approval, only a warning is worth the „without research“ line', () => {

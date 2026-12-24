@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -29,6 +30,7 @@ vi.mock('@/lib/db/tenant-context', () => ({ withPlatformAccess: async () => [] }
 vi.mock('../chain/load', () => ({ loadGraph, loadEditionBindings }))
 vi.mock('../platform/entitlements', () => ({ readOrganizationCountries }))
 vi.mock('./turn-snapshot', () => ({ rememberTurnContext: vi.fn() }))
+vi.mock('./released-jurisdictions', () => ({ releasedJurisdictions: async () => [{ territoryId: 'AT', name: 'Österreich', aliases: [] }] }))
 
 import { proposedRecordSchema } from '../platform/wire'
 import { graphFromProposals } from '../chain/from-proposals'

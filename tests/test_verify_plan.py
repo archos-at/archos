@@ -321,9 +321,10 @@ def test_the_hooks_the_backend_tier_covers_are_skipped_only_when_it_runs(verify_
     lint = backend.split("\n  be:lint:\n", 1)[1].split("\n\n", 1)[0]
     assert "check ." in lint
     assert "format --check ." in lint
-    assert "tests/test_english_names.py" in verify_plan.pr_selection._tree_readers(
-        verify_plan.pr_selection._python_test_files()
-    )
+    test_files = verify_plan.pr_selection._python_test_files()
+    assert "tests/test_english_names.py" in verify_plan.pr_selection._tree_readers(test_files)
+    _, measured, _ = verify_plan.pr_selection._spawners(test_files)
+    assert "packages/agent/tests/common/test_tool_declarations.py" in measured
     skipped = verify_plan.lint_env(("lint:changed", "be:verify:affected"), {"SKIP": "docs"})["SKIP"]
-    assert skipped == "docs,ruff-check,ruff-format,english-names"
+    assert skipped == "docs,ruff-check,ruff-format,english-names,tool-declarations"
     assert "SKIP" not in verify_plan.lint_env(("lint:changed", "be:test:harness"), {})

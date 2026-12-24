@@ -47,13 +47,13 @@ import { CitationScope } from './CitationScope'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
   JOIN,
-  SHORT_WARNING,
   type HeaderStatus,
   type ThinkingEnding,
   answerAsksBack,
   headerStatus,
   headerWarning,
   isSettledAnswer,
+  wordedWarning,
   worstFinding,
 } from '../lib/derivation-header'
 import { splitCount } from '../lib/split-count-label'
@@ -293,11 +293,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       : `summary:${label}`
   const filesFailed = works.filter((work) => work.file && work.outcome === 'failed').length
   const pill = headerWarning(status, worst, { ...overview, files: filesFailed }, besideModelChange)
-  const warning = pill && {
-    ...pill,
-    text: t(`thinking.derivationWarning.${pill.kind}`, { count: pill.count }),
-    short: t(SHORT_WARNING[pill.kind], { count: pill.count }),
-  }
+  const warning = pill && wordedWarning(t, pill)
   const phaseWord = statusLabel[status]
   const endingWord = status === 'live' || status === 'done' || status === 'flagged' ? null : statusLabel[status]
 
@@ -335,7 +331,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     if (besidePrompt && status === 'done') return null
     return (
       <SettleFrame variant="no-research">
-        <NoResearchLine status={status} warning={warning?.text} />
+        <NoResearchLine status={status} warning={warning?.text} readOpenWork={overview.readOpenWork} />
       </SettleFrame>
     )
   }
@@ -433,7 +429,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               {warning && (
                 <span
                   data-testid="derivation-warning"
-                  className="bg-card text-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-px text-[13px] font-medium"
+                  title={warning.text}
+                  className="bg-card text-foreground inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full @sm:max-w-[60%] border px-2 py-px text-[13px] font-medium"
                 >
                   {warning.kind !== 'open' ? (
                     <TriangleAlert aria-hidden strokeWidth={2.4} className="size-3" />
@@ -441,7 +438,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     <Circle aria-hidden strokeWidth={2.4} className="size-3" />
                   )}
                   <span className="@sm:hidden">{warning.short}</span>
-                  <span className="hidden @sm:inline">{warning.text}</span>
+                  <span className="hidden min-w-0 truncate @sm:block">{warning.text}</span>
                 </span>
               )}
             </span>
