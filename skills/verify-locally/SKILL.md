@@ -20,8 +20,15 @@ task local:check    # 90 s: the whole app works, with the usual flags and with a
 
 "up in N s" means a signed-in page rendered. Run `task local:up` again after an
 edit: it rebuilds the UI and restarts the processes whose code changed, and
-leaves the rest alone. Each worktree has a stack of its own with its own ports;
-`task local:status` prints the address.
+leaves the rest alone.
+
+Each worktree has a stack of its own with its own ports. Set these two before
+anything below, or you test another worktree's code:
+
+```bash
+APP=$(task local:status 2>/dev/null | awk '$1 == "open" {print $2}')
+COOKIE=$(task local:session -- anna 2>/dev/null)
+```
 
 - A stand-in model answers every turn with one fixed text, and nothing leaves the machine. `LOCAL_STACK_LLM=provider task local:up` asks a real one with your `OPENROUTER_API_KEY`, and pays for it; files uploaded under one are not found by their text under the other.
 - PDFs are read and found once `task local:files` has built the file service (nine minutes, once). Until then a double keeps files and reads plain text only.
@@ -48,10 +55,9 @@ has the same switches.
 Run it before the first drive and again after anything surprising:
 
 ```bash
-COOKIE=$(task local:session -- anna 2>/dev/null)
 task local:status
-curl -s -o /dev/null -w '%{http_code}\n' -H "cookie: wos-session=$COOKIE" http://localhost:3000/api/user/memory   # 200
-agent-browser open http://localhost:3000/app/projects && agent-browser wait 5000 && agent-browser eval 'performance.now()'
+curl -s -o /dev/null -w '%{http_code}\n' -H "cookie: wos-session=$COOKIE" $APP/api/user/memory   # 200
+agent-browser open $APP/app/projects && agent-browser wait 5000 && agent-browser eval 'performance.now()'
 ```
 
 The last number must exceed 5000. A smaller one means the page reloaded while
@@ -62,7 +68,7 @@ driven. `task local:down`, then `up` again clears it; the data stays.
 ## Drive
 
 ```bash
-agent-browser open 'http://localhost:3000/api/auth/signin?loginHint=anna%40testwerk.example&returnPathname=/app/memory'
+agent-browser open "$APP/api/auth/signin?loginHint=anna%40testwerk.example&returnPathname=/app/memory"
 agent-browser snapshot -i      # interactive elements with @refs; act on those
 ```
 

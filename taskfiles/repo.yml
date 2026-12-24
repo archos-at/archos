@@ -125,7 +125,7 @@ tasks:
       - python3 ci/checks/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
 
   local:up:
-    desc: 'Start the whole app locally on the code as it is now, without Docker or an account, and wait until a page renders. Run it again after an edit: only what changed is rebuilt or restarted. Then open http://localhost:3000 and pick a person'
+    desc: 'Start the whole app locally on the code as it is now, without Docker or an account, and wait until a page renders. Run it again after an edit: only what changed is rebuilt or restarted. Then open the address it prints and pick a person'
     cmds:
       - bash scripts/local-stack/local-stack.sh up
 
@@ -145,7 +145,7 @@ tasks:
       - bash scripts/local-stack/local-stack.sh reset
 
   local:check:
-    desc: 'Prove a running local stack in 90 s: a browser signs in, a PDF is read and found, a chat is answered, and every page opens with the usual flags and again with all of them on'
+    desc: 'Prove a running local stack in 90 s: a browser signs in, a document is read (a PDF, and found by its text, once `local:files` has built the real file service), a chat is answered, and every page opens with the usual flags and again with all of them on'
     cmds:
       - bash scripts/local-stack/local-stack.sh check
 
@@ -165,7 +165,7 @@ tasks:
       - bash scripts/local-stack/local-stack.sh status
 
   local:session:
-    desc: 'Print a `wos-session` cookie value for a local user (`-- anna`, `-- bert` or `-- clara`) for a curl call or a script; a person signs in at http://localhost:3000'
+    desc: 'Print a `wos-session` cookie value for a local user (`-- anna`, `-- bert` or `-- clara`) for a curl call or a script; a person signs in at the address `local:status` prints'
     cmds:
       - bash scripts/local-stack/local-stack.sh session {{.CLI_ARGS}}
 

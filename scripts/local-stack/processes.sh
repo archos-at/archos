@@ -7,12 +7,25 @@ die() { printf 'local-stack: %s\n' "$*" >&2; exit 1; }
 
 port_taken() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
-pid_of() { cat "$RUN_DIR/$1.pid" 2>/dev/null || true; }
+# A pid file holds a process's number and when it started: after a reboot the
+# number may be another program's, which `stop` must not touch.
+pid_of() { cut -d' ' -f1 "$RUN_DIR/$1.pid" 2>/dev/null || true; }
+
+started_at() {
+  if [ -d /proc/self ]; then
+    sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20
+  else
+    ps -o lstart= -p "$1" | tr -d ' '
+  fi
+}
+
+# Alive, and not merely dead with nobody having asked for its exit code yet.
+alive() { kill -0 "$1" 2>/dev/null && [[ "$(ps -o stat= -p "$1" 2>/dev/null)" != Z* ]]; }
 
 running() {
-  local pid
-  pid="$(pid_of "$1")"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+  local pid since
+  read -r pid since <<<"$(cat "$RUN_DIR/$1.pid" 2>/dev/null)"
+  [ -n "$pid" ] && alive "$pid" && { [ -z "$since" ] || [ "$since" = "$(started_at "$pid")" ]; }
 }
 
 # Refuse a port someone else holds. Ours (a pid file whose process lives) is fine.
@@ -62,19 +75,19 @@ start() {
   local launcher=(setsid)
   command -v setsid >/dev/null 2>&1 || launcher=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or die')
   (cd "$dir" && exec "${launcher[@]}" "$@") >>"$LOG_DIR/$name.log" 2>&1 </dev/null &
-  echo $! >"$RUN_DIR/$name.pid"
+  echo "$! $(started_at $!)" >"$RUN_DIR/$name.pid"
   echo "$is" >"$RUN_DIR/$name.is"
   say "$name started (pid $!, log $LOG_DIR/$name.log)"
 }
 
 stop() {
-  local name=$1 pid _
-  pid="$(pid_of "$name")"
+  local name=$1 pid="" _
+  if running "$name"; then pid="$(pid_of "$name")"; fi
   rm -f "${RUN_DIR:?}/${name:?}.pid" "${RUN_DIR:?}/${name:?}.is"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 0
+  [ -n "$pid" ] || return 0
   kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   for _ in $(seq 1 100); do
-    kill -0 "$pid" 2>/dev/null || { say "$name stopped"; return 0; }
+    alive "$pid" || { say "$name stopped"; return 0; }
     sleep 0.1
   done
   kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true

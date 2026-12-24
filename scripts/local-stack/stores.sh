@@ -38,20 +38,31 @@ postgres_up() {
   fi
 }
 
+# Whether init-db.sql ran to its end: its last table is there. It is not run
+# again after that, since it would create the roles anew that a deploy renames.
+databases_are_there() {
+  local script=$1 database table
+  database="$(sed -n 's/^\\connect //p' "$script" | tail -n 1)"
+  table="$(sed -n 's/^CREATE TABLE IF NOT EXISTS \([a-z_]*\).*/\1/p' "$script" | tail -n 1)"
+  [ "$(psql_super -d "$database" -c "SELECT to_regclass('$table') IS NOT NULL" 2>/dev/null)" = t ]
+}
+
 # The deploy's own steps, in the deploy's order (deploy/compose: init-db.sql,
 # postgres-rename, migrate, postgres-rename-roles), on every `up`: each is
 # idempotent, and a migration added since the last `up` is applied by
 # drizzle-kit like on a deploy.
 database_migrate() {
   export PGOPTIONS="-c client_min_messages=warning"
+  local init="$REPO_ROOT/deploy/compose/init-db.sql"
   if [ "$(psql_super -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'agent'")" != 1 ]; then
     psql_super -d postgres -c "CREATE ROLE agent LOGIN SUPERUSER"
   fi
-  if [ "$(psql_super -d postgres -c "SELECT 1 FROM pg_database WHERE datname = 'jobs'")" != 1 ]; then
+  if ! databases_are_there "$init"; then
     say "database: jobs, checkpoints, app and files (deploy/compose/init-db.sql)"
-    psql_super -d postgres -c "CREATE DATABASE jobs OWNER agent"
+    [ "$(psql_super -d postgres -c "SELECT 1 FROM pg_database WHERE datname = 'jobs'")" = 1 ] ||
+      psql_super -d postgres -c "CREATE DATABASE jobs OWNER agent"
     "$PGBIN/psql" -X -v ON_ERROR_STOP=1 -q -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U agent -d jobs \
-      -f "$REPO_ROOT/deploy/compose/init-db.sql" >>"$LOG_DIR/migrate.log" 2>&1 ||
+      -f "$init" >>"$LOG_DIR/migrate.log" 2>&1 ||
       { tail -n 20 "$LOG_DIR/migrate.log" >&2; die "init-db.sql failed ($LOG_DIR/migrate.log)"; }
   fi
   local rename=(env PATH="$PGBIN:$PATH" PGHOST="$PG_DIR" PGPORT="$LOCAL_STACK_PG_PORT" PGUSER=postgres
@@ -128,6 +139,6 @@ object_store_up() {
   start objects "$LOCAL_STACK_DIR/objects" - env AWS_ACCESS_KEY_ID="$LOCAL_STACK_S3_KEY" AWS_SECRET_ACCESS_KEY="$LOCAL_STACK_S3_SECRET" \
     "$weed" -logtostderr=true server -ip=127.0.0.1 -ip.bind=127.0.0.1 -dir="$LOCAL_STACK_DIR/objects" -volume.max=64 \
     -master.volumeSizeLimitMB=1024 -master.telemetry=false -master.electionTimeout=1s -master.heartbeatInterval=100ms \
-    -master.port=$((s3 + 1)) -volume.port=$((s3 + 2)) -filer.port=$((s3 + 3)) \
+    -master.port=$((s3 + 1)) -volume.port=$((s3 + 2)) -volume.preStopSeconds=0 -filer.port=$((s3 + 3)) \
     -s3 -s3.port="$s3" -s3.port.iceberg=0 -s3.port.lance=0
 }

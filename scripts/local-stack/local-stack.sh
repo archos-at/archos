@@ -22,7 +22,7 @@
 #   local-stack.sh measure [path…]  layout shift, LCP, axe and overflow of the main pages, desktop and phone, against a budget
 #   local-stack.sh previews         only `next dev`, for the /dev/* previews and screenshots (no database, no backend)
 #
-# Sign in at http://localhost:3000/api/auth/signin: fake-workos.mjs shows the
+# Sign in at the address `up` and `status` print: fake-workos.mjs shows the
 # office's people. Settings and ports: defaults.sh.
 set -euo pipefail
 
@@ -70,10 +70,21 @@ components_needed() {
   case "$FILES_KIND" in real) echo files qdrant objects ;; fake) echo files qdrant ;; esac
 }
 
-# The place is this checkout's from its first `up` on (defaults.sh, find_place).
-claim_place() {
+# This checkout's place from its first start on, or the next free one when another checkout just took it.
+take_place() {
+  if [ -n "$LOCAL_STACK_PLACE" ] && ! claim_place "$LOCAL_STACK_DIR"; then
+    say "$(place_owner "$LOCAL_STACK_DIR") took $LOCAL_STACK_DIR first; taking the next place"
+    exec bash "$0" "$command"
+  fi
   mkdir -p "$RUN_DIR" "$LOG_DIR"
-  if [ "$LOCAL_STACK_DIR" = "$(place_dir "$LOCAL_STACK_PLACE")" ]; then echo "$REPO_ROOT" >"$LOCAL_STACK_DIR/checkout"; fi
+}
+
+# A checkout without a stack of its own must not stop or drop the one it was offered.
+place_is_not_anothers() {
+  local owner
+  owner="$(place_owner "$LOCAL_STACK_DIR")"
+  [ -z "$LOCAL_STACK_PLACE" ] || [ -z "$owner" ] || [ "$owner" = "$REPO_ROOT" ] ||
+    die "this checkout has no stack; $LOCAL_STACK_DIR is the one of $owner. Fix: task local:up"
 }
 
 # ── commands ─────────────────────────────────────────────────────────────────
@@ -85,7 +96,7 @@ preflight() {
   [ -x "$PGBIN/initdb" ] || die "no PostgreSQL server binaries; install postgresql-16 or set PGBIN"
   command -v redis-server >/dev/null 2>&1 || die "redis-server is not installed (it stands in for Dragonfly)"
   ui_preflight
-  claim_place
+  take_place
   pg_running || ! port_taken "$LOCAL_STACK_PG_PORT" || die "port $LOCAL_STACK_PG_PORT (postgres) is taken by another process"
   for name in $(components_needed); do claim_port "$name" "$(port_of "$name")"; done
   [ "$LOCAL_STACK_UI_MODE" = production ] || running next || next_lock_free
@@ -140,7 +151,7 @@ cmd_down() {
 cmd_reset() {
   local name
   cmd_down
-  for name in postgres redis files files-service qdrant-fake qdrant-provider objects logs run workos-signing-key.json flags.json checkout; do
+  for name in postgres redis files files-service qdrant-fake qdrant-provider objects logs run workos-signing-key.json flags.json files-kind checkout; do
     rm -rf "${LOCAL_STACK_DIR:?}/${name:?}"
   done
   say "dropped this stack's data in $LOCAL_STACK_DIR"
@@ -166,6 +177,9 @@ cmd_flags() { mkdir -p "$LOCAL_STACK_DIR" && "${WORKOS_ENV[@]}" node "$STACK_SCR
 cmd_files() {
   mkdir -p "$LOG_DIR"
   files_build
+  [ "$(cat "$LOCAL_STACK_DIR/files-kind" 2>/dev/null)" != fake ] ||
+    say "files: what was uploaded so far stays with fake-files.mjs; LOCAL_STACK_FILES=fake task local:up shows it again"
+  echo real >"$LOCAL_STACK_DIR/files-kind"
   say "files: built. The next task local:up runs it"
 }
 
@@ -188,7 +202,7 @@ cmd_zdr() {
 cmd_model() {
   local model=${1:-} groups group body=''
   [ -n "$model" ] || die "usage: $0 model <openrouter model id>"
-  groups="shallow_research deep_research_router memory_reflection follow_ups"
+  groups="agent small vision"
   for group in $groups; do body="$body${body:+,}\"$group\":{\"model\":\"$model\"}"; done
   api_put /api/organization/model-config "{\"overrides\":{$body},\"comment\":\"local stack\"}"
 }
@@ -245,6 +259,7 @@ cmd_measure() {
 
 command=${1:-}
 shift || true
+case "$command" in up | previews | files) ;; *) place_is_not_anothers ;; esac
 case "$command" in
   up) cmd_up ;;
   down) cmd_down ;;

@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -11,9 +12,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from agent.common.decisions import Decision
+from agent.common.decisions import box
+from agent.common.decisions import choice
+from agent.common.decisions import noul
+from agent.common.decisions import score
 from agent.common.residency import MODEL_BASE_URL_ENVS
 
 STACK = Path(__file__).resolve().parents[1] / "scripts" / "local-stack"
@@ -100,7 +107,7 @@ def _defaults(expression: str, **env: str) -> str:
     return result.stdout.strip()
 
 
-def test_a_checkout_takes_a_place_no_living_checkout_holds(tmp_path):
+def test_a_checkout_takes_a_place_of_its_own(tmp_path):
     places = tmp_path / "local-stack"
     env = {"LOCAL_STACK_PLACES": str(places)}
     settings = 'echo "$LOCAL_STACK_DIR $LOCAL_STACK_UI_PORT"'
@@ -116,9 +123,79 @@ def test_a_checkout_takes_a_place_no_living_checkout_holds(tmp_path):
     (tmp_path / "local-stack-2" / "checkout").write_text(f"{STACK.parents[1]}\n")
     assert _defaults(settings, **env) == f"{places}-2 3020"
 
-    (tmp_path / "local-stack-2" / "checkout").unlink()
-    neighbour.rmdir()
-    assert _defaults(settings, **env) == f"{places} 3000"
+
+def test_the_place_of_a_checkout_that_is_gone_comes_last_and_never_while_it_runs(tmp_path):
+    places = tmp_path / "local-stack"
+    env = {"LOCAL_STACK_PLACES": str(places)}
+    alive = tmp_path / "alive"
+    alive.mkdir()
+    for number in range(9):
+        place = tmp_path / (f"local-stack-{number}" if number else "local-stack")
+        (place / "run").mkdir(parents=True)
+        (place / "checkout").write_text(f"{alive if number > 1 else tmp_path / 'gone'}\n")
+    (places / "run" / "api.pid").write_text(f"{os.getpid()}\n")
+    assert _defaults('echo "$LOCAL_STACK_PLACE"', **env) == "9"
+
+    (tmp_path / "local-stack-9").mkdir()
+    (tmp_path / "local-stack-9" / "checkout").write_text(f"{alive}\n")
+    assert _defaults('echo "$LOCAL_STACK_PLACE"', **env) == "1"
+
+
+@pytest.mark.parametrize("before", ["", "/a/checkout/that/is/gone"])
+def test_two_checkouts_that_start_at_once_do_not_share_a_place(tmp_path, before):
+    place = tmp_path / "local-stack"
+    place.mkdir()
+    if before:
+        (place / "checkout").write_text(f"{before}\n")
+    claims = []
+    for number in range(8):
+        scripts = tmp_path / f"checkout-{number}" / "scripts" / "local-stack"
+        scripts.mkdir(parents=True)
+        for name in ("defaults.sh", "places.sh"):
+            shutil.copy(STACK / name, scripts / name)
+        script = f'. "{scripts / "defaults.sh"}"; claim_place "{place}" && echo "$REPO_ROOT"'
+        env = {"PATH": os.environ["PATH"], "LOCAL_STACK_DIR": str(place)}
+        claims.append(subprocess.Popen(["bash", "-c", script], env=env, stdout=subprocess.PIPE, text=True))
+    winners = [claim.communicate()[0].strip() for claim in claims]
+    assert [winner for winner in winners if winner] == [(place / "checkout").read_text().strip()]
+
+
+def test_a_checkout_without_a_stack_leaves_the_one_it_was_offered_alone(tmp_path):
+    alive = tmp_path / "alive"
+    alive.mkdir()
+    for number in range(10):
+        place = tmp_path / (f"local-stack-{number}" if number else "local-stack")
+        (place / "postgres").mkdir(parents=True)
+        (place / "checkout").write_text(f"{alive if number else tmp_path / 'gone'}\n")
+    result = subprocess.run(
+        ["bash", str(STACK / "local-stack.sh"), "reset"],
+        env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LOCAL_STACK_PLACES": str(tmp_path / "local-stack")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "this checkout has no stack" in result.stderr
+    assert (tmp_path / "local-stack" / "postgres").is_dir()
+
+
+def _files_kind(stack: Path, built: Path, **env: str) -> str:
+    settings = {"UI_URL": "", "WORKOS_URL": "", "LOCAL_STACK_DIR": str(stack), **env}
+    return _defaults(f'. "{STACK / "services.sh"}"; REPO_ROOT=/nowhere; files_kind "{built}"', **settings)
+
+
+def test_a_stack_keeps_the_file_service_that_has_its_documents(tmp_path):
+    built = tmp_path / "files"
+    assert _files_kind(tmp_path, built) == "fake"
+    (tmp_path / "files-kind").write_text("real\n")
+    assert _files_kind(tmp_path, built) == "real"
+
+    built.touch(mode=0o755)
+    (tmp_path / "files-kind").write_text("fake\n")
+    assert _files_kind(tmp_path, built) == "fake"
+    assert _files_kind(tmp_path, built, LOCAL_STACK_FILES="real") == "real"
+    (tmp_path / "files-kind").unlink()
+    assert _files_kind(tmp_path, built) == "real"
 
 
 def test_a_key_in_the_shell_does_not_reach_a_real_model_by_itself():
@@ -133,6 +210,63 @@ def test_the_stand_in_model_takes_every_model_address_of_the_backend():
     assert set(MODEL_BASE_URL_ENVS) <= set(given)
     assert all(value.startswith("http://127.0.0.1:") for name, value in given.items() if name.endswith("_URL"))
     assert "sk-real" not in settings
+
+
+def test_the_ui_asks_the_stand_in_for_models_unless_the_provider_is_chosen():
+    sources = " ".join(f'. "{STACK / name}";' for name in ("services.sh", "ui.sh"))
+    show = f"{sources} FILES_WEB_TOKEN=; ui_env; printf '%s\\n' \"${{UI_ENV[@]}}\""
+    shell = {
+        "UI_URL": "",
+        "WORKOS_URL": "",
+        "DB_URL_RUNTIME": "",
+        "REDIS_URL_LOCAL": "",
+        "OPENROUTER_API_KEY": "sk-real",
+    }
+    stand_in = _defaults(show, **shell)
+    assert "OPENROUTER_BASE_URL=http://127.0.0.1:" in stand_in
+    assert "sk-real" not in stand_in
+    provider = _defaults(show, **shell, LOCAL_STACK_LLM="provider")
+    assert "OPENROUTER_API_KEY=sk-real" in provider
+    assert "OPENROUTER_BASE_URL" not in provider
+
+
+@pytest.fixture
+def stand_in_model():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    env = {"PATH": os.environ["PATH"], "LOCAL_STACK_LLM_PORT": str(port)}
+    process = subprocess.Popen(["node", str(STACK / "fake-llm.mjs")], env=env, stdout=subprocess.PIPE, text=True)
+    assert process.stdout is not None
+    assert "listening" in process.stdout.readline()
+    yield f"http://127.0.0.1:{port}/api/v1"
+    process.terminate()
+    process.communicate(timeout=10)
+
+
+@needs_node
+def test_the_stand_in_model_answers_every_kind_of_question_and_survives_a_bad_one(stand_in_model):
+    questions = {
+        "one": choice("Which?", {"a": "first", "b": "second"}),
+        "rank": score("How good?", ["bad", "good"]),
+        "where": box("Where?"),
+        "is": noul("Is it?", true="yes", false="no"),
+    }
+    assert _ask(f"{stand_in_model}/decisions", {"questions": {"broken": {"type": "choice"}}})[0] == 500
+    status, _, body = _ask(f"{stand_in_model}/decisions", {"questions": questions})
+    assert status == 200
+    decided = Decision(answers=json.loads(body)["answers"])
+    assert (decided.choice("one")[0], decided.score("rank"), decided.noul("is")) == ("a", 0.0, 0.0)
+    assert decided.box("where") == ((0.0, 0.0, 1.0, 1.0), 0.0)
+
+
+@needs_node
+def test_the_stand_in_model_lists_the_default_model_as_the_app_reads_it(stand_in_model):
+    default = re.search(r"DEFAULT_MODEL:-([^}]+)", (STACK.parents[1] / "configs/config_oib_openrouter.yml").read_text())
+    assert default is not None
+    models = {model["id"] for model in json.loads(_ask(f"{stand_in_model}/models")[2])["data"]}
+    retained = {model["model_id"] for model in json.loads(_ask(f"{stand_in_model}/endpoints/zdr")[2])["data"]}
+    assert default[1] in models == retained
 
 
 def _backend_llm_key(**env: str) -> str:
@@ -312,7 +446,7 @@ class _StayHere(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _ask(url: str, body: dict[str, str] | None = None) -> tuple[int, str, str]:
+def _ask(url: str, body: dict[str, Any] | None = None) -> tuple[int, str, str]:
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(url, data=data, headers={"content-type": "application/json"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _StayHere)
@@ -378,18 +512,29 @@ def test_a_sign_in_code_works_once_and_only_with_its_verifier(workos):
     assert _ask(f"{workos}/authenticate", mine)[0] == 400
 
 
-def test_a_running_process_restarts_when_its_code_or_settings_changed(tmp_path):
-    script = f"""
-      . "{STACK / "processes.sh"}"
-      start sleeper / one sleep 60; first=$(cat "$RUN_DIR/sleeper.pid")
-      start sleeper / one sleep 60; [ "$(cat "$RUN_DIR/sleeper.pid")" = "$first" ] && echo kept
-      start sleeper / two sleep 60; [ "$(cat "$RUN_DIR/sleeper.pid")" != "$first" ] && echo restarted
-      stop sleeper; running sleeper || echo stopped
-    """
+@needs_ui_modules
+def test_the_sign_in_page_changes_only_the_flags_a_person_moved_on_it(workos, tmp_path):
+    def sign_in(shown: str, *picked: str) -> int:
+        asked = [("redirect_uri", "http://localhost:3000/api/auth/callback"), ("login_hint", "anna@testwerk.example")]
+        asked += [("flags_shown", shown), *(("flag", slug) for slug in picked)]
+        return _ask(f"{workos}/authorize?{urllib.parse.urlencode(asked)}")[0]
+
+    assert sign_in("skills", "skills") == 302
+    assert not (tmp_path / "flags.json").exists()
+
+    _flags(tmp_path, "none,+web-search")
+    assert sign_in("skills", "skills", "collaboration") == 302
+    assert _on(_flags(tmp_path)) == {"web-search", "collaboration"}
+
+    assert sign_in("", "no-such-flag") == 400
+    assert _on(_flags(tmp_path)) == {"web-search", "collaboration"}
+
+
+def _processes(tmp_path: Path, script: str) -> subprocess.CompletedProcess[str]:
     (tmp_path / "run").mkdir()
     (tmp_path / "logs").mkdir()
-    result = subprocess.run(
-        ["bash", "-c", script],
+    return subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", f'. "{STACK / "processes.sh"}"; {script}'],
         env={
             "PATH": os.environ["PATH"],
             "HOME": str(tmp_path),
@@ -402,4 +547,28 @@ def test_a_running_process_restarts_when_its_code_or_settings_changed(tmp_path):
         check=False,
         timeout=60,
     )
+
+
+def test_a_process_number_that_is_another_programs_by_now_is_left_alone(tmp_path):
+    with subprocess.Popen(["sleep", "60"], start_new_session=True) as other:
+        script = f"""
+          echo "{other.pid} 1" >"$RUN_DIR/api.pid"
+          running api || echo "not ours"
+          stop api; [ -f "$RUN_DIR/api.pid" ] || echo forgotten
+        """
+        result = _processes(tmp_path, script)
+        alive = other.poll() is None
+        other.kill()
+    assert result.stdout.splitlines() == ["not ours", "forgotten"], result.stderr
+    assert alive
+
+
+def test_a_running_process_restarts_when_its_code_or_settings_changed(tmp_path):
+    script = """
+      start sleeper / one sleep 60; first=$(cat "$RUN_DIR/sleeper.pid")
+      start sleeper / one sleep 60; [ "$(cat "$RUN_DIR/sleeper.pid")" = "$first" ] && echo kept
+      start sleeper / two sleep 60; [ "$(cat "$RUN_DIR/sleeper.pid")" != "$first" ] && echo restarted
+      stop sleeper; running sleeper || echo stopped
+    """
+    result = _processes(tmp_path, script)
     assert result.stdout.split() == ["kept", "restarted", "stopped"], result.stderr

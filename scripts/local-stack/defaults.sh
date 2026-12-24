@@ -9,37 +9,17 @@ STACK_SCRIPTS="$REPO_ROOT/scripts/local-stack"
 # signing key, the logs, the pid files. Outside the repository on purpose. As
 # root the database server runs as the `postgres` user, which cannot enter
 # /root, so root gets /var/tmp.
-#
-# Each checkout has a place of its own: the first gets local-stack, the next
-# local-stack-1 and so on, each with its own ports, so two worktrees run side
-# by side and neither tests the other's code. `<place>/checkout` names whose it
-# is; a place whose checkout is gone is free again. LOCAL_STACK_DIR set by hand
-# is taken as it is, on the first place's ports.
-_places="${LOCAL_STACK_PLACES:-}"
-if [ -z "$_places" ]; then
-  _places=/var/tmp/local-stack
-  [ "$(id -u)" = 0 ] || _places="${XDG_STATE_HOME:-$HOME/.local/state}/local-stack"
-fi
-place_dir() { if [ "$1" = 0 ]; then echo "$_places"; else echo "$_places-$1"; fi; }
-
-# The place this checkout holds, else the first free one. Claims nothing.
-find_place() {
-  local place owner free=""
-  for place in 0 1 2 3 4 5 6 7 8 9; do
-    owner="$(cat "$(place_dir "$place")/checkout" 2>/dev/null || true)"
-    if [ "$owner" = "$REPO_ROOT" ]; then echo "$place"; return; fi
-    if [ -z "$free" ] && { [ -z "$owner" ] || [ ! -d "$owner" ]; }; then free=$place; fi
-  done
-  [ -n "$free" ] || { echo "local-stack: ten checkouts have a stack already ($_places*); task local:reset in one you no longer need" >&2; return 1; }
-  echo "$free"
-}
-
-LOCAL_STACK_PLACE=0
+# Each checkout has a place of its own with its own ports, so two worktrees run
+# side by side and neither tests the other's code (places.sh). LOCAL_STACK_DIR
+# set by hand is taken as it is, on the first place's ports.
+# shellcheck source-path=SCRIPTDIR source=places.sh
+. "$STACK_SCRIPTS/places.sh"
+LOCAL_STACK_PLACE=""
 if [ -z "${LOCAL_STACK_DIR:-}" ]; then
   LOCAL_STACK_PLACE="$(find_place)" || exit 1
   LOCAL_STACK_DIR="$(place_dir "$LOCAL_STACK_PLACE")"
 fi
-_step=$((LOCAL_STACK_PLACE * 10))
+_step=$((${LOCAL_STACK_PLACE:-0} * 10))
 
 # One port per process, each overridable.
 LOCAL_STACK_PG_PORT="${LOCAL_STACK_PG_PORT:-$((55432 + _step))}"

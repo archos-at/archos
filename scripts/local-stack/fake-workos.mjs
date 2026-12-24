@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { signInPage } from './sign-in-page.mjs'
+import { flagsMoved, signInPage } from './sign-in-page.mjs'
 import {
   officeFlags, ORG, ORG_PERMISSIONS, PLATFORM, RESOURCE_PERMISSIONS, ROLE_PERMISSIONS, USERS, userWith,
 } from './workos-office.mjs'
@@ -150,7 +150,8 @@ function browserAnswer(url, codes) {
   if (url.pathname !== '/user_management/authorize') return null
   const asked = url.searchParams
   if (!ofTheApp(asked.get('redirect_uri'))) return { status: 400, body: `fake-workos signs in to ${app} only, not to ${asked.get('redirect_uri')}` }
-  if (asked.has('flags_chosen')) flags.set(asked.getAll('flag'))
+  const moved = asked.has('flags_shown') ? flagsMoved(asked) : []
+  if (moved.length > 0) flags.change(moved)
   const user = userWith('email', asked.get('login_hint'))
   if (!user) return { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: signInPage(asked, flags) }
   const code = crypto.randomUUID()
@@ -179,19 +180,21 @@ async function serve() {
   const jwk = await signingKey()
   const publicKey = { kty: jwk.kty, n: jwk.n, e: jwk.e, kid: jwk.kid, alg: 'RS256', use: 'sig' }
   const codes = new Map()
+  const answerTo = async (req, url) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const sent = req.headers['content-type']?.includes('json') && chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
+    const page = browserAnswer(url, codes)
+    if (page) return page
+    if (url.pathname === '/user_management/authenticate') return authenticate(sent, codes)
+    const body = answer(req.method ?? 'GET', url, publicKey, sent)
+    return body === null ? { status: 404, body: { message: 'not found' } } : { status: 200, body }
+  }
   http
     .createServer(async (req, res) => {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-      const chunks = []
-      for await (const chunk of req) chunks.push(chunk)
-      const sent = req.headers['content-type']?.includes('json') && chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
-      const page = browserAnswer(url, codes)
-      const api = async () => {
-        if (url.pathname === '/user_management/authenticate') return authenticate(sent, codes)
-        const body = answer(req.method ?? 'GET', url, publicKey, sent)
-        return body === null ? { status: 404, body: { message: 'not found' } } : { status: 200, body }
-      }
-      const { status, headers = { 'content-type': 'application/json' }, body } = page ?? (await api())
+      const refused = (error) => ({ status: 400, body: { message: `fake-workos: ${error.message}` } })
+      const { status, headers = { 'content-type': 'application/json' }, body } = await answerTo(req, url).catch(refused)
       console.log(`${now()} ${req.method} ${url.pathname} -> ${status}`)
       res.writeHead(status, headers)
       res.end(typeof body === 'object' ? JSON.stringify(body) : body)

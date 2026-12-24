@@ -10,7 +10,7 @@ last report. Every claim it makes points to a passage you can open.
 
 ```bash
 task setup                              # 1. every dependency, the agent skills and the git hooks
-task local:up                           # 2. the whole app, then http://localhost:3000 and pick a person
+task local:up                           # 2. the whole app; open the address it prints and pick a person
 task local:check                        # 3. prove it: sign-in, files, every page with flags off and on, an answer
 task verify                             # 4. the merge gate, the same tasks CI runs
 ```

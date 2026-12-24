@@ -164,7 +164,7 @@ async function openInItsOwnTab(context, route) {
   }
 }
 
-async function walk(context, projectId) {
+async function walk(context, projectId, everyPageExists = false) {
   const waiting = pagesThatNeedOnlyAProject(projectId)
   const seen = { open: [], 'not found': [], broken: [] }
   await Promise.all(
@@ -172,6 +172,7 @@ async function walk(context, projectId) {
       for (let route = waiting.shift(); route; route = waiting.shift()) seen[await openInItsOwnTab(context, route)].push(route.replace(projectId, '[id]'))
     })
   )
+  if (everyPageExists) problems.push(...seen['not found'].map((route) => `${route}: not found with every flag on`))
   return Object.entries(seen).map(([state, routes]) => `${routes.length} ${state}${state !== 'open' && routes.length > 0 ? ` (${routes.sort().join(', ')})` : ''}`).join(', ')
 }
 
@@ -210,7 +211,7 @@ async function main() {
     else step('not checked: the text of an answer, since a real model writes it')
     step(`pages with the flags every office has: ${await walk(usual, id)}`)
     const everything = await signIn(browser, 'all')
-    step(`pages with every flag on: ${await walk(everything, id)}`)
+    step(`pages with every flag on: ${await walk(everything, id, true)}`)
   } catch (error) {
     await captureWhatIsOnTheScreen(browser)
     throw error

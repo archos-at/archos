@@ -32,8 +32,9 @@ export function officeFlags({ uiDir, stackDir }) {
 
   const on = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).filter((slug) => kinds.has(slug)) : usual)
   const keep = (slugs) => {
-    fs.writeFileSync(`${file}.part`, JSON.stringify([...kinds.keys()].filter((slug) => slugs.has(slug))))
-    fs.renameSync(`${file}.part`, file)
+    const part = `${file}.${process.pid}.part`
+    fs.writeFileSync(part, JSON.stringify([...kinds.keys()].filter((slug) => slugs.has(slug))))
+    fs.renameSync(part, file)
   }
   const known = (slug) => {
     if (!kinds.has(slug)) throw new Error(`no feature flag "${slug}" in bff/authz/feature-flags.ts`)
@@ -44,7 +45,6 @@ export function officeFlags({ uiDir, stackDir }) {
   return {
     kinds,
     on,
-    set: (slugs) => keep(new Set(slugs.map(known))),
     /** `all`, `default` and `none` replace the set; `+slug` and `-slug` change it; in the order given. */
     change(words) {
       const next = words.reduce((slugs, word) => {

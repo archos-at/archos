@@ -34,11 +34,14 @@ files_binary() {
 }
 
 # Which file service this stack uses: `elsewhere` (FILES_URL), `real` or `fake`.
+# `auto` stays with the one the stack used last, which has its documents.
 files_kind() {
+  local last
+  last="$(cat "$LOCAL_STACK_DIR/files-kind" 2>/dev/null || true)"
   if [ -n "${FILES_URL:-}" ]; then echo elsewhere; return; fi
   case "$LOCAL_STACK_FILES" in
     real | fake) echo "$LOCAL_STACK_FILES" ;;
-    auto) if [ -x "$1" ] || [ -x "$REPO_ROOT/apps/files/target/debug/files" ]; then echo real; else echo fake; fi ;;
+    auto) if [ -n "$last" ]; then echo "$last"; elif [ -x "$1" ] || [ -x "$REPO_ROOT/apps/files/target/debug/files" ]; then echo real; else echo fake; fi ;;
     *) die "LOCAL_STACK_FILES is '$LOCAL_STACK_FILES'; it takes auto, real or fake" ;;
   esac
 }
@@ -113,6 +116,7 @@ real_files_up() {
 
 files_up() {
   echo "$FILES_KIND" >"$RUN_DIR/files-kind"
+  [ "$FILES_KIND" = elsewhere ] || echo "$FILES_KIND" >"$LOCAL_STACK_DIR/files-kind"
   case "$FILES_KIND" in elsewhere) return 0 ;; fake) fake_files_up ;; real) real_files_up ;; esac
   wait_http files "http://127.0.0.1:$LOCAL_STACK_FILES_PORT/livez" 60
 }

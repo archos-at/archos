@@ -70,11 +70,12 @@ function reranked(body) {
   return { id: completionId(), model: body.model, results: results.slice(0, body.top_n ?? results.length), usage }
 }
 
-/** Questions with set answers: the first choice, the lowest score, and no to every yes-or-no. */
+/** Questions with set answers: the first choice, the lowest score, the whole page, and no to every yes-or-no. */
 function decisions(body) {
   const answers = Object.entries(body.questions ?? {}).map(([name, { type, criteria }]) => {
     if (type === 'noul') return [name, { noul: 0 }]
     if (type === 'score') return [name, { score: 0 }]
+    if (type === 'box') return [name, { box: { left: 0, top: 0, right: 1, bottom: 1 }, confidence: 0 }]
     const [choice] = Object.keys(criteria)
     return [name, { choice, probabilities: { [choice]: 1 } }]
   })
@@ -118,12 +119,21 @@ const json = (response, status, body) => {
   response.end(JSON.stringify(body))
 }
 
-const server = http.createServer(async (request, response) => {
+const MODELS_ON_OFFER = ['openai/gpt-6-luna', 'fake/local-stack']
+const PARAMETERS = ['max_tokens', 'reasoning', 'response_format', 'structured_outputs', 'temperature', 'tool_choice', 'tools']
+const OPENROUTER_CATALOG = {
+  '/models': MODELS_ON_OFFER.map((id) => ({
+    id, name: `${id} (local stand-in)`, object: 'model', owned_by: 'local-stack', context_length: 1_000_000, supported_parameters: PARAMETERS,
+    architecture: { input_modalities: ['text', 'image', 'file'], output_modalities: ['text'] }, pricing: { prompt: '0', completion: '0' },
+  })),
+  '/endpoints/zdr': MODELS_ON_OFFER.map((id) => ({ model_id: id, provider_name: 'local-stack', context_length: 1_000_000, supported_parameters: PARAMETERS })),
+}
+
+async function answer(request, response) {
   const path = new URL(request.url ?? '/', 'http://fake-llm').pathname
   if (request.method === 'GET' && path === '/health') return json(response, 200, { ok: true })
-  if (request.method === 'GET' && path.endsWith('/models')) {
-    return json(response, 200, { object: 'list', data: [{ id: 'fake/local-stack', object: 'model', owned_by: 'local-stack' }] })
-  }
+  const listed = Object.keys(OPENROUTER_CATALOG).find((end) => path.endsWith(end))
+  if (request.method === 'GET' && listed) return json(response, 200, { object: 'list', data: OPENROUTER_CATALOG[listed] })
   const answers = {
     '/chat/completions': (body, model) => (body.stream ? stream(response, model, answerTo(body)) : json(response, 200, completion(model, answerTo(body)))),
     '/embeddings': (body) => json(response, 200, embeddings(body)),
@@ -144,6 +154,13 @@ const server = http.createServer(async (request, response) => {
   }
   console.log(`fake-llm: ${request.method} ${path} answered 404`)
   return json(response, 404, { error: { message: `fake-llm: no route ${request.method} ${path}` } })
-})
+}
+
+const server = http.createServer((request, response) =>
+  answer(request, response).catch((error) => {
+    console.error('fake-llm: no answer to a request:', error)
+    if (!response.headersSent) json(response, 500, { error: { message: `fake-llm: ${error.message}` } })
+  })
+)
 
 server.listen(port, '127.0.0.1', () => console.log(`fake-llm: listening on 127.0.0.1:${port}`))

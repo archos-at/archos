@@ -25,9 +25,16 @@ const PRESETS = `
   }
 `
 
+/** The switches a person moved on the page, as changes: one left open does not undo what was set since. */
+export function flagsMoved(asked) {
+  const shown = new Set((asked.get('flags_shown') ?? '').split(' ').filter(Boolean))
+  const picked = new Set(asked.getAll('flag'))
+  return [...[...picked].filter((slug) => !shown.has(slug)).map((slug) => `+${slug}`), ...[...shown].filter((slug) => !picked.has(slug)).map((slug) => `-${slug}`)]
+}
+
 /** The page AuthKit sends a signed-out person to: who to be, and with which feature flags. */
 export function signInPage(asked, flags) {
-  const carried = [...asked].filter(([name]) => !['login_hint', 'flag', 'flags_chosen'].includes(name))
+  const carried = [...asked].filter(([name]) => !['login_hint', 'flag', 'flags_shown'].includes(name))
   const hidden = carried.map(([name, value]) => `<input type="hidden" name="${escaped(name)}" value="${escaped(value)}">`)
   const people = Object.values(USERS).map(
     ({ email, firstName, lastName, role }) =>
@@ -39,7 +46,7 @@ export function signInPage(asked, flags) {
   )
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Local sign-in</title><style>${STYLE}</style>
 <h1>Local sign-in</h1><p>A stand-in for WorkOS. Pick a person; no password.</p>
-<form>${hidden.join('')}<input type="hidden" name="flags_chosen" value="1">
+<form>${hidden.join('')}<input type="hidden" name="flags_shown" value="${[...on].join(' ')}">
 <div class="people">${people.join('')}</div>
 <fieldset><legend>Feature flags of the office <button type="button" data-preset="all">all</button><button type="button" data-preset="none">none</button></legend>${boxes.join('')}</fieldset>
 </form><script>${PRESETS}</script></html>`
