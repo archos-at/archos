@@ -8,16 +8,19 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { ClosingContent, WindowOpenProvider, useWindowOpen } from '@/components/ui/closing-content'
+import { ClosingContent, WindowOpenProvider, useOpenWithin, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_ENTER, OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
 import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
 
-const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>): JSX.Element => (
-  <WindowOpenProvider open={props.open}>
-    <SheetPrimitive.Root {...props} />
-  </WindowOpenProvider>
-)
+const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>): JSX.Element => {
+  const open = useOpenWithin(props.open)
+  return (
+    <WindowOpenProvider open={open}>
+      <SheetPrimitive.Root {...props} open={open} />
+    </WindowOpenProvider>
+  )
+}
 const SheetTrigger = SheetPrimitive.Trigger
 const SheetClose = SheetPrimitive.Close
 const SheetPortal = SheetPrimitive.Portal

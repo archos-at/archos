@@ -1,6 +1,6 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 
 import { ConfirmDialog } from './confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './dialog'
@@ -54,5 +54,31 @@ describe('what a window shows while it closes', () => {
     rerender(ask(null))
     expect(screen.getByText('Delete plan.pdf?')).toBeTruthy()
     expect(screen.queryByText('Delete null?')).toBeNull()
+  })
+
+  it('a question asked inside a window closes with it and takes no more presses', async () => {
+    exitPlays()
+    const Share = (): JSX.Element => {
+      const [open, setOpen] = useState(true)
+      const [asking, setAsking] = useState(true)
+      const confirmed = async (): Promise<void> => {
+        setOpen(false)
+        setAsking(false)
+      }
+      return (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogTitle>Share</DialogTitle>
+            <DialogDescription>who has access</DialogDescription>
+            <ConfirmDialog open={asking} onOpenChange={setAsking} title="Leave this chat?" confirmLabel="Leave" cancelLabel="Stay" onConfirm={confirmed} />
+          </DialogContent>
+        </Dialog>
+      )
+    }
+    render(<Share />)
+    await act(async () => void fireEvent.click(screen.getByText('Leave')))
+    const question = screen.getByText('Leave this chat?').closest('[data-slot=dialog-content]')
+    expect(question).toHaveAttribute('data-state', 'closed')
+    expect(question).toHaveAttribute('inert')
   })
 })

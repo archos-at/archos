@@ -1,10 +1,12 @@
-const PLACES = new Set(['Arrival', 'HeightArrival', 'AnimatePresence', 'WhileOpen', 'PresentRows', 'PresentChips'])
+const PLACES = new Set(['Arrival', 'HeightArrival', 'AnimatePresence', 'PresentRows', 'PresentChips'])
 
 const ANNOUNCED = new Set(['Alert', 'FieldError'])
 
 const WINDOW = /(?:Dialog|Sheet|Drawer)$/
 
 const WINDOW_ROOTS = new Set(['Dialog', 'Sheet'])
+
+const TRIGGERS = new Set(['DialogTrigger', 'SheetTrigger'])
 
 const nameOf = (element) => (element.openingElement?.name.type === 'JSXIdentifier' ? element.openingElement.name.name : null)
 
@@ -25,11 +27,16 @@ function shownWhen(expression) {
   return null
 }
 
+/** The nearest element decides: what stands deeper in a place that plays its own child in is not played in. */
 const standsIn = (node, places) => {
-  for (let at = node.parent; at; at = at.parent) {
-    if (at.type === 'JSXElement' && places.has(nameOf(at))) return true
-  }
-  return false
+  let at = node.parent
+  while (at && at.type !== 'JSXElement') at = at.parent
+  return at !== undefined && at !== null && places.has(nameOf(at))
+}
+
+const elementsOf = (shown) => {
+  if (shown?.type === 'JSXElement') return [shown]
+  return shown?.type === 'JSXFragment' ? shown.children.flatMap(elementsOf) : []
 }
 
 const parts = (condition) =>
@@ -64,9 +71,11 @@ export default {
       JSXExpressionContainer(node) {
         if (node.parent?.type !== 'JSXElement' && node.parent?.type !== 'JSXFragment') return
         const { condition, shown } = shownWhen(node.expression) ?? {}
+        if (!standsIn(node, PLACES)) {
+          for (const element of elementsOf(shown).filter(isAnnounced)) context.report({ node: element.openingElement, messageId: 'announced' })
+        }
         if (shown?.type !== 'JSXElement') return
-        if (isAnnounced(shown) && !standsIn(node, PLACES)) context.report({ node: shown.openingElement, messageId: 'announced' })
-        if (WINDOW_ROOTS.has(nameOf(node.parent)) && attribute(node.parent, 'open')) context.report({ node: shown.openingElement, messageId: 'panel' })
+        if (WINDOW_ROOTS.has(nameOf(node.parent)) && attribute(node.parent, 'open') && !TRIGGERS.has(nameOf(shown))) context.report({ node: shown.openingElement, messageId: 'panel' })
         const open = WINDOW.test(nameOf(shown) ?? '') ? attribute(shown, 'open') : null
         if (!open) return
         const value = open.value?.type === 'JSXExpressionContainer' ? source.getText(open.value.expression) : 'true'

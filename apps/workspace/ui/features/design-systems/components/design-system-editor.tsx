@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { MessageSquare } from 'lucide-react'
 import { toast } from 'sonner'
 import { createDesignSystem, designSystemFileUrl } from '@/adapters/api/design-systems-client'
+import { onceStill } from '@/components/motion/once-still'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { SettingsSectionIntro } from '@/components/settings/settings-panel'
@@ -126,9 +127,7 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
   const showFonts = (): void => {
     setMoreOpen(true)
     setFontsOpen(true)
-    requestAnimationFrame(() =>
-      rows.current?.querySelector('[data-testid="design-system-more-fonts"]')?.scrollIntoView({ block: 'center' })
-    )
+    if (rows.current) onceStill(rows.current, () => rows.current?.querySelector('[data-testid="design-system-more-fonts"]')?.scrollIntoView({ block: 'center' }))
   }
 
   return (

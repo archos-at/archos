@@ -99,3 +99,23 @@ test('a picture that shows itself is left to it', async () => {
   await seePicture({ hidden: true })
   expect(faded).toEqual([])
 })
+
+test('rows that only change places around one that is loading do not', async () => {
+  const Queue = ({ files }: { files: string[] }) => (
+    <>
+      <LoadingHandover />
+      <ul>
+        {files.map((file) => (
+          <li key={file}>
+            {file}
+            {file === 'plan.pdf' && <Skeleton />}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+  const { rerender } = render(<Queue files={['plan.pdf', 'section.pdf', 'roof.pdf']} />)
+  rerender(<Queue files={['roof.pdf', 'plan.pdf', 'section.pdf']} />)
+  await settled()
+  expect(faded).toEqual([])
+})

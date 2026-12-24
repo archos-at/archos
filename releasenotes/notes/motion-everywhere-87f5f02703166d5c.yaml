@@ -12,8 +12,8 @@ improvements:
     What you add to a list or take out of it now makes and leaves its room smoothly, as do error messages under a
     field. Windows close the way they opened, and what was still loading, pictures too, fades in once it is there.
   - >
-    A filter you tick travels to its new place in the list instead of leaping there, and a sorted table fades into its
-    new order. In the project intake, the questions that follow from an answer open below it.
+    A sorted table fades into its new order. In the project intake, the questions that follow from an answer open below
+    it.
 fixes:
   - >
     Menus no longer change their size while they open, and the ring around the focused control is there at once. The

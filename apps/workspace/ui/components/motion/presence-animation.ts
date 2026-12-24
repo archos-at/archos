@@ -23,19 +23,18 @@ export function usePresenceAnimation(
   const enter = useMotionToken(entrance)
   const exit = useMotionToken(departure)
   const running = useRef<Animation | null>(null)
-  const settledIn = useRef(cameWithItsSurroundings)
-  const latest = useRef({ frames, enter, exit })
+  const played = useRef<boolean | null>(cameWithItsSurroundings ? true : null)
+  const latest = useRef({ frames, enter, exit, leave: safeToRemove })
   useLayoutEffect(() => {
-    latest.current = { frames, enter, exit }
+    latest.current = { frames, enter, exit, leave: safeToRemove }
   })
 
   useLayoutEffect(() => {
     const element = elementRef.current
     const { frames: at, enter: coming, exit: going } = latest.current
     const token = present ? coming : going
-    const standsAlready = present && settledIn.current
-    settledIn.current = false
-    if (standsAlready) return
+    if (played.current === present) return
+    played.current = present
     if (!element || typeof element.animate !== 'function' || token === motionInstant) {
       running.current?.cancel()
       running.current = null
@@ -53,8 +52,8 @@ export function usePresenceAnimation(
       { ...asWebAnimation(token), fill: present ? 'none' : 'forwards' }
     )
     running.current = animation
-    if (!present) animation.onfinish = () => safeToRemove?.()
-  }, [present, safeToRemove, elementRef])
+    if (!present) animation.onfinish = () => latest.current.leave?.()
+  }, [present, elementRef])
 
   useEffect(() => {
     if (!present && !running.current) safeToRemove?.()

@@ -221,7 +221,7 @@ export function CloseProjectDialog({
             {load.state === 'failed' && <p className="text-muted-foreground">{t('cleanup.unavailable')}</p>}
 
             {proposal && (
-              <>
+              <div className="arrives space-y-3">
                 <Alert variant="info" data-testid="cleanup-notice">
                   <Sparkles aria-hidden />
                   <AlertDescription>{proposal.aiUsed ? t('cleanup.aiNotice') : t('cleanup.aiUnavailable')}</AlertDescription>
@@ -259,7 +259,7 @@ export function CloseProjectDialog({
                   </ul>
                 )}
                 {items.length > 0 && <p className="text-muted-foreground text-xs">{t('cleanup.binNote')}</p>}
-              </>
+              </div>
             )}
 
             {error && (

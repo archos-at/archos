@@ -1,3 +1,4 @@
+import { Activity } from 'react'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { act, render, screen } from '@/test-utils'
 import { PresentChips, PresentRows } from './presence-list'
@@ -83,5 +84,27 @@ test('a component that keeps its ref to itself still leaves', () => {
   )
   const { rerender } = render(<List names={['Anna']} />)
   rerender(<List names={[]} />)
+  expect(screen.queryByText('Anna')).toBeNull()
+})
+
+test('the rows of a page a person comes back to stand there at once', () => {
+  const Page = ({ left, names }: { left: boolean; names: string[] }) => (
+    <Activity mode={left ? 'hidden' : 'visible'}>
+      <People names={names} />
+    </Activity>
+  )
+  const { rerender } = render(<Page left={false} names={['Anna']} />)
+  rerender(<Page left={false} names={['Anna', 'Ben']} />)
+  expect(played).toHaveLength(1)
+  rerender(<Page left names={['Anna', 'Ben']} />)
+  rerender(<Page left={false} names={['Anna', 'Ben']} />)
+  expect(played).toHaveLength(1)
+})
+
+test('a row leaves once, however often what is around it changes meanwhile', () => {
+  const { rerender } = render(<People names={['Anna', 'Ben']} />)
+  for (let change = 0; change < 5; change += 1) rerender(<People names={['Ben']} />)
+  expect(played).toHaveLength(1)
+  act(() => played[0].animation.onfinish?.())
   expect(screen.queryByText('Anna')).toBeNull()
 })

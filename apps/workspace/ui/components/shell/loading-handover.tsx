@@ -13,14 +13,17 @@ const fades = (node: Node): node is HTMLElement =>
 
 export function fadeInWhatWasLoading(records: readonly MutationRecord[]): void {
   const places = new Set<Node>()
+  const moved = new Set<Node>()
   for (const { target, removedNodes } of records) {
-    if ([...removedNodes].some(stoodForLoading)) places.add(target)
+    const removed = [...removedNodes]
+    for (const node of removed) if (node.isConnected) moved.add(node)
+    if (removed.some((node) => !node.isConnected && stoodForLoading(node))) places.add(target)
   }
   if (places.size === 0 || prefersReducedMotion()) return
   for (const { target, addedNodes } of records) {
     if (!places.has(target)) continue
     for (const node of addedNodes) {
-      if (node.isConnected && fades(node)) node.animate([{ opacity: 0 }, {}], asWebAnimation(motionQuick))
+      if (node.isConnected && !moved.has(node) && fades(node)) node.animate([{ opacity: 0 }, {}], asWebAnimation(motionQuick))
     }
   }
 }

@@ -322,9 +322,7 @@ export function AddressField({
           <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
         )}
       </Arrival>
-      <Arrival>
-        {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
-      </Arrival>
+      {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
     </Field>
   )
 }
