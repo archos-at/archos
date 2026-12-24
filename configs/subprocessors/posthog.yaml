@@ -63,20 +63,22 @@ copy:
   data:
     de: >-
       Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und
-      Browserangaben, Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und
+      Browserangaben, Angaben der Rechner mit Archicad (Betriebssystem, Versionen, Sprache von Archicad, Ausgang einer
+      Installation, Dauer der Aufrufe), Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und
       Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und
       Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name
     en: >-
       User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser
-      details, error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text
+      details, details of computers with Archicad (operating system, versions, language of Archicad, how an installation
+      ended, call durations), error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text
       masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address,
       no name
   location:
     de: EU (Frankfurt); Konzern mit Sitz in den USA
     en: EU (Frankfurt); group headquartered in the USA
   required:
-    de: Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen
-    en: Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings
+    de: Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen; was Rechner mit Archicad melden, legt die IT des Büros fest
+    en: Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings; what computers with Archicad report is set by the office's IT
 # PostHog's four flows (design §6.1).
 flows:
   - id: product-analytics
