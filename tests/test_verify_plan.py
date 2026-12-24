@@ -34,31 +34,54 @@ def test_every_task_it_names_exists(verify_plan) -> None:
     taskfiles = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "taskfiles").glob("*.yml"))
     taskfiles += (ROOT / "Taskfile.yml").read_text(encoding="utf-8")
     named = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
-    named |= {"workspace:test", "workspace:test:related", "be:test:harness", "be:verify:affected"}
+    named |= {"workspace:test", verify_plan.UI_CHANGED, "be:test:harness", "be:verify:affected"}
     named |= {verify_plan.LINT_ALL, verify_plan.LINT_CHANGED, "be:test:selected"}
     named |= {command.removeprefix("task ") for command in verify_plan.ALSO_RUN.values()}
     missing = sorted(task for task in named if f"\n  {task}:\n" not in taskfiles)
     assert not missing
 
 
-def test_a_ui_change_runs_the_ui_tier_on_the_specs_it_reaches(verify_plan, filters) -> None:
+def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that_read_the_tree(
+    verify_plan, filters
+) -> None:
     decided = verify_plan.plan(["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS)
     assert decided.tasks == (
         "lint:changed",
         "workspace:lint",
         "workspace:types",
-        "workspace:test:related",
+        verify_plan.UI_CHANGED,
         "be:test:harness",
     )
-    assert decided.ui_files == ("tests/english-names.spec.ts", "ui/features/jobs/components/job-run-history.tsx")
-    run = verify_plan.command("task", decided)
-    assert run[-2:] == ["SHARD=1/1", "FILES=" + " ".join(decided.ui_files)]
+    assert decided.ui_specs == ("tests/english-names.spec.ts",)
+    run = verify_plan.command("task", verify_plan.dataclasses.replace(decided, merge_base="abc123"))
+    assert run[-2:] == ["BASE=abc123", "SPECS=tests/english-names.spec.ts"]
+
+
+def test_a_changed_spec_that_reads_the_tree_runs_once_through_bun(verify_plan, filters) -> None:
+    decided = verify_plan.plan(["apps/workspace/app/api/authz-coverage.spec.ts"], filters, READERS)
+    assert decided.ui_specs == ("tests/english-names.spec.ts",)
+
+
+def test_the_ui_task_reads_every_variable_the_plan_passes_it(verify_plan) -> None:
+    workspace = (ROOT / "taskfiles" / "workspace.yml").read_text(encoding="utf-8")
+    task = workspace.split(f"\n  {verify_plan.UI_CHANGED}:\n", 1)[1].split("\n\n", 1)[0]
+    decided = verify_plan.Plan(tasks=(verify_plan.UI_CHANGED,), ui_specs=("a.spec.ts",), merge_base="abc123")
+    passed = [arg.split("=", 1)[0] for arg in verify_plan.command("task", decided)[4:]]
+    assert passed == ["BASE", "SPECS"]
+    assert all(f".{name}" in task for name in passed)
+    assert "--changed={{shellQuote .BASE}}" in task
+
+
+def test_the_entrypoint_hands_the_ui_task_its_merge_base(verify_plan, monkeypatch, tmp_path) -> None:
+    _diff(verify_plan, monkeypatch, tmp_path, ["apps/workspace/ui/features/jobs/components/job-run-history.tsx"])
+    decided = verify_plan.decide(verify_plan.argparse.Namespace(all=False, base="origin/develop"), tmp_path)
+    assert "BASE=base" in verify_plan.command("task", decided)
 
 
 def test_a_change_every_spec_loads_runs_the_whole_ui_suite(verify_plan, filters) -> None:
     decided = verify_plan.plan(["apps/workspace/bunfig.toml"], filters, READERS)
     assert "workspace:test" in decided.tasks
-    assert decided.ui_files == ()
+    assert decided.ui_specs == ()
 
 
 def test_a_backend_change_runs_what_testmon_selects_and_no_ui_suite(verify_plan, filters) -> None:
@@ -223,7 +246,7 @@ def test_a_change_to_what_every_python_test_runs_on_runs_every_suite(verify_plan
 def test_a_change_to_what_every_spec_runs_on_runs_the_whole_ui_suite(verify_plan, filters, root) -> None:
     decided = verify_plan.plan([root], filters, READERS)
     assert "workspace:test" in decided.tasks
-    assert "workspace:test:related" not in decided.tasks
+    assert verify_plan.UI_CHANGED not in decided.tasks
 
 
 def test_all_runs_what_be_test_and_the_harness_list_cover(verify_plan) -> None:
@@ -234,7 +257,7 @@ def test_all_runs_what_be_test_and_the_harness_list_cover(verify_plan) -> None:
 
 
 def test_python_and_ui_runners_in_parallel_share_the_cores(verify_plan) -> None:
-    both = ("be:verify:fast", "workspace:lint", "workspace:test:related")
+    both = ("be:verify:fast", "workspace:lint", verify_plan.UI_CHANGED)
     assert verify_plan.worker_env(both, 4, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "2"
     assert verify_plan.worker_env(both, 1, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "1"
     assert "PYTEST_XDIST_AUTO_NUM_WORKERS" not in verify_plan.worker_env(("be:verify:fast",), 4, {})
@@ -271,7 +294,7 @@ def test_a_run_builds_the_release_note_artifacts_before_the_gate(verify_plan, mo
 
 def test_every_runner_it_shares_cores_between_is_a_task_it_plans(verify_plan) -> None:
     planned = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
-    planned |= {"be:verify:affected", "be:test:harness", "workspace:test", "workspace:test:related"}
+    planned |= {"be:verify:affected", "be:test:harness", "workspace:test", verify_plan.UI_CHANGED}
     assert verify_plan.PYTHON_RUNNERS | verify_plan.UI_RUNNERS <= planned
 
 

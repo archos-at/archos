@@ -53,12 +53,16 @@ BACKEND_RUNNERS = frozenset({"be:verify:fast", SELECTED})
 BACKEND_COVERS = ("ruff-check", "ruff-format", "english-names")
 
 
+UI_CHANGED = "workspace:test:changed"
+
+
 @dataclass(frozen=True)
 class Plan:
     tasks: tuple[str, ...]
-    ui_files: tuple[str, ...] = ()
+    ui_specs: tuple[str, ...] = ()
     py_extra: tuple[str, ...] = ()
     lint_files: tuple[str, ...] = ()
+    merge_base: str = ""
     notes: tuple[str, ...] = field(default=())
 
 
@@ -80,16 +84,12 @@ def _backend_tasks(changed: list[str], test_files: dict[str, str]) -> tuple[str,
 
 
 def _ui_tasks(changed: list[str], disk_readers: pr_selection.DiskReaders) -> tuple[list[str], list[str], str]:
-    mode, files, reason = pr_selection.decide_ui(changed, disk_readers)
+    mode, readers, reason = pr_selection.decide_ui(changed, disk_readers)
     if mode == "full":
         return ["workspace:test"], [], f"UI suite: whole ({reason})"
     if mode == "none":
         return [], [], f"UI suite: skipped ({reason})"
-    return (
-        ["workspace:test:related"],
-        files,
-        f"UI suite: the specs that reach {len(files)} paths (`scripts/related-specs.mjs`, {reason})",
-    )
+    return [UI_CHANGED], readers, f"UI suite: the specs `bun test --changed` finds from the merge base ({reason})"
 
 
 def full_plan(reason: str) -> Plan:
@@ -108,14 +108,14 @@ def plan(
     hit = tiers_for(changed, filters)
     tasks = [LINT_CHANGED, *(task for tier in TIER_TASKS if tier in hit for task in TIER_TASKS[tier])]
     notes = [f"{len(changed)} changed paths; tiers: {', '.join(sorted(hit & TIER_TASKS.keys())) or 'none'}"]
-    ui_files: list[str] = []
+    ui_specs: list[str] = []
     py_extra: list[str] = []
     if "backend" in hit:
         backend, py_extra, note = _backend_tasks(changed, test_files or {})
         tasks[tasks.index("be:verify:fast")] = backend
         notes.append(note)
     if "workspace" in hit:
-        ui, ui_files, note = _ui_tasks(changed, disk_readers)
+        ui, ui_specs, note = _ui_tasks(changed, disk_readers)
         tasks += ui
         notes.append(note)
     if "backend" not in hit:
@@ -127,7 +127,7 @@ def plan(
         notes.append("no release note yet: `task release:note -- <slug>`, or the `no-release-note` label")
     return Plan(
         tasks=tuple(tasks),
-        ui_files=tuple(ui_files),
+        ui_specs=tuple(ui_specs),
         py_extra=tuple(py_extra),
         lint_files=tuple(changed),
         notes=tuple(notes),
@@ -185,8 +185,8 @@ def by_suite(files: tuple[str, ...]) -> dict[str, list[str]]:
 
 def command(task_exe: str, decided: Plan, lint_list: Path | None = None, testmon: Path | None = None) -> list[str]:
     argv = [task_exe, "--parallel", "--output=group", *decided.tasks]
-    if decided.ui_files:
-        argv += ["SHARD=1/1", "FILES=" + " ".join(decided.ui_files)]
+    if UI_CHANGED in decided.tasks:
+        argv += [f"BASE={decided.merge_base}", "SPECS=" + " ".join(decided.ui_specs)]
     if decided.py_extra and SELECTED in decided.tasks:
         argv += [f"EXTRA_{suite.upper()}=" + " ".join(files) for suite, files in by_suite(decided.py_extra).items()]
     if lint_list is not None and LINT_CHANGED in decided.tasks:
@@ -198,7 +198,7 @@ def command(task_exe: str, decided: Plan, lint_list: Path | None = None, testmon
 
 PREPARE = "release:artifacts:present"
 PYTHON_RUNNERS = frozenset({"be:verify:fast", SELECTED, "be:test:harness"})
-UI_RUNNERS = frozenset({"workspace:test", "workspace:test:related"})
+UI_RUNNERS = frozenset({"workspace:test", UI_CHANGED})
 
 
 def lint_env(tasks: tuple[str, ...], environ: dict[str, str]) -> dict[str, str]:
@@ -222,7 +222,7 @@ def decide(args: argparse.Namespace, testmon: Path) -> Plan:
     if merge_base is None or changed is None:
         return full_plan(f"no merge base with {args.base} (git fetch origin develop, or pass --base)")
     decided = plan(changed, load_filters(), pr_selection._disk_readers(), pr_selection._python_test_files())
-    return with_import_time(decided, changed, merge_base, testmon)
+    return with_import_time(dataclasses.replace(decided, merge_base=merge_base), changed, merge_base, testmon)
 
 
 def run(task_exe: str, decided: Plan, testmon: Path) -> int:
