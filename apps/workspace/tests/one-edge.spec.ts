@@ -150,8 +150,8 @@ const SHARED_SURFACES: Array<[string, () => Promise<Element>]> = [
 
 describe('a surface draws one edge', () => {
   it('no class string sets a neutral border beside a ringed shadow', () => {
-    const offenders = productionSources()
-      .filter((file) => /^(app|ui|shared)\//.test(file) && !file.startsWith('app/dev/'))
+    const offenders = productionSources(ROOT, ['app', 'ui', 'shared'])
+      .filter((file) => !file.startsWith('app/dev/'))
       .flatMap(offendersIn)
     expect(offenders).toEqual([])
   })
