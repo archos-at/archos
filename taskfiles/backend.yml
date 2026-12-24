@@ -45,6 +45,13 @@ tasks:
     cmds:
       - '{{.PY}} -X faulthandler -m pytest -q -p no:cacheprovider {{.XDIST}} {{.HARNESS_TESTS}}'
 
+  be:test:files:
+    desc: 'The named Python test files, as be:test:harness runs them (verify:fast: TESTS="..." the harness tests a product change reaches)'
+    requires:
+      vars: [TESTS]
+    cmds:
+      - '{{.PY}} -X faulthandler -m pytest -q -p no:cacheprovider {{.XDIST}} {{.TESTS}}'
+
   be:test:sources:
     desc: The Python packages' suites (packages/knowledge-layer, public-sources, ris-adapter, tavily-web-search)
     cmds:

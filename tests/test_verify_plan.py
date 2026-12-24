@@ -34,7 +34,8 @@ def test_every_task_it_names_exists(verify_plan) -> None:
     taskfiles = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "taskfiles").glob("*.yml"))
     taskfiles += (ROOT / "Taskfile.yml").read_text(encoding="utf-8")
     named = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
-    named |= {"workspace:test", verify_plan.UI_CHANGED, "be:test:harness", "be:verify:affected"}
+    named |= {"workspace:test", verify_plan.UI_CHANGED, verify_plan.HARNESS, verify_plan.HARNESS_REACHED}
+    named |= {"be:verify:affected"}
     named |= {verify_plan.LINT_ALL, verify_plan.LINT_CHANGED, "be:test:selected"}
     named |= {command.removeprefix("task ") for command in verify_plan.ALSO_RUN.values()}
     missing = sorted(task for task in named if f"\n  {task}:\n" not in taskfiles)
@@ -45,16 +46,30 @@ def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that
     verify_plan, filters
 ) -> None:
     decided = verify_plan.plan(["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS)
-    assert decided.tasks == (
-        "lint:changed",
-        "workspace:lint",
-        "workspace:types",
-        verify_plan.UI_CHANGED,
-        "be:test:harness",
-    )
+    assert decided.tasks == ("lint:changed", "workspace:lint", "workspace:types", verify_plan.UI_CHANGED)
     assert decided.ui_specs == ("tests/english-names.spec.ts",)
     run = verify_plan.command("task", verify_plan.dataclasses.replace(decided, merge_base="abc123"))
     assert run[-2:] == ["BASE=abc123", "SPECS=tests/english-names.spec.ts"]
+
+
+def test_a_product_change_runs_only_the_harness_tests_that_read_what_changed(verify_plan, filters) -> None:
+    tests = {"tests/test_repo_layout.py": "files = _run('git ls-files')", "tests/test_ci_workflows.py": "ci.yml"}
+    decided = verify_plan.plan(
+        ["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS, tests
+    )
+    assert decided.tasks[-1] == verify_plan.HARNESS_REACHED
+    assert decided.harness_tests == ("tests/test_repo_layout.py",)
+    assert verify_plan.command("task", decided)[-1] == "TESTS=tests/test_repo_layout.py"
+    assert set(decided.harness_tests) <= set(verify_plan.harness_tests())
+    backend = (ROOT / "taskfiles" / "backend.yml").read_text(encoding="utf-8")
+    task = backend.split(f"\n  {verify_plan.HARNESS_REACHED}:\n", 1)[1].split("\n\n", 1)[0]
+    harness = backend.split(f"\n  {verify_plan.HARNESS}:\n", 1)[1].split("\n\n", 1)[0]
+    assert task.split("cmds:", 1)[1].replace("{{.TESTS}}", "{{.HARNESS_TESTS}}") == harness.split("cmds:", 1)[1]
+
+
+@pytest.mark.parametrize("path", ["ci/pr_selection.py", "ci/verify_plan.py", "releasenotes/notes/x.yaml"])
+def test_a_change_to_the_machinery_runs_every_harness_test(verify_plan, filters, path) -> None:
+    assert verify_plan.HARNESS in verify_plan.plan([path], filters, READERS, {}).tasks
 
 
 def test_a_changed_spec_that_reads_the_tree_runs_once_through_bun(verify_plan, filters) -> None:
@@ -294,7 +309,8 @@ def test_a_run_builds_the_release_note_artifacts_before_the_gate(verify_plan, mo
 
 def test_every_runner_it_shares_cores_between_is_a_task_it_plans(verify_plan) -> None:
     planned = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
-    planned |= {"be:verify:affected", "be:test:harness", "workspace:test", verify_plan.UI_CHANGED}
+    planned |= {"be:verify:affected", verify_plan.HARNESS, verify_plan.HARNESS_REACHED}
+    planned |= {"workspace:test", verify_plan.UI_CHANGED}
     assert verify_plan.PYTHON_RUNNERS | verify_plan.UI_RUNNERS <= planned
 
 

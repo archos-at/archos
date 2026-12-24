@@ -46,6 +46,8 @@ ALSO_RUN: dict[str, str] = {
     "files": "task files:test:proof",
 }
 
+HARNESS = "be:test:harness"
+HARNESS_REACHED = "be:test:files"
 LINT_ALL = "lint:repo"
 LINT_CHANGED = "lint:changed"
 SELECTED = "be:verify:affected"
@@ -61,6 +63,7 @@ class Plan:
     tasks: tuple[str, ...]
     ui_specs: tuple[str, ...] = ()
     py_extra: tuple[str, ...] = ()
+    harness_tests: tuple[str, ...] = ()
     lint_files: tuple[str, ...] = ()
     merge_base: str = ""
     notes: tuple[str, ...] = field(default=())
@@ -92,6 +95,23 @@ def _ui_tasks(changed: list[str], disk_readers: pr_selection.DiskReaders) -> tup
     return [UI_CHANGED], readers, f"UI suite: the specs `bun test --changed` finds from the merge base ({reason})"
 
 
+def harness_tests(backend: Path = ROOT / "taskfiles" / "backend.yml") -> list[str]:
+    return yaml.safe_load(backend.read_text(encoding="utf-8"))["vars"]["HARNESS_TESTS"].split()
+
+
+def _harness_tasks(
+    changed: list[str], filters: dict[str, list[str]], test_files: dict[str, str]
+) -> tuple[list[str], list[str], str]:
+    machinery = [path for path in changed if not tiers_for([path], filters) & TIER_TASKS.keys()]
+    mode, extra, _ = pr_selection.decide_python(changed, test_files, recorded=True)
+    if machinery or mode == "full":
+        return [HARNESS], [], f"harness tests: all ({(machinery or changed)[0]} is in no product tier)"
+    tests = harness_tests()
+    reached = [path for path in tests if path in extra]
+    note = f"harness tests: the {len(reached)} of {len(tests)} that read what changed"
+    return ([HARNESS_REACHED] if reached else []), reached, note
+
+
 def full_plan(reason: str) -> Plan:
     tasks = [task for tier in TIER_TASKS if tier != "skills" for task in TIER_TASKS[tier]]
     return Plan(tasks=(LINT_ALL, *tasks, "workspace:test"), notes=(f"every tier, whole: {reason}",))
@@ -110,6 +130,7 @@ def plan(
     notes = [f"{len(changed)} changed paths; tiers: {', '.join(sorted(hit & TIER_TASKS.keys())) or 'none'}"]
     ui_specs: list[str] = []
     py_extra: list[str] = []
+    harness: list[str] = []
     if "backend" in hit:
         backend, py_extra, note = _backend_tasks(changed, test_files or {})
         tasks[tasks.index("be:verify:fast")] = backend
@@ -119,7 +140,9 @@ def plan(
         tasks += ui
         notes.append(note)
     if "backend" not in hit:
-        tasks.append("be:test:harness")
+        reached, harness, note = _harness_tasks(changed, filters, test_files or {})
+        tasks += reached
+        notes.append(note)
     notes += [f"not in verify, and this change touches it: {ALSO_RUN[tier]}" for tier in ALSO_RUN if tier in hit]
     if require_release_note.needs_note(changed) and not any(
         p.startswith(require_release_note.NOTES_PREFIX) for p in changed
@@ -129,6 +152,7 @@ def plan(
         tasks=tuple(tasks),
         ui_specs=tuple(ui_specs),
         py_extra=tuple(py_extra),
+        harness_tests=tuple(harness),
         lint_files=tuple(changed),
         notes=tuple(notes),
     )
@@ -189,6 +213,8 @@ def command(task_exe: str, decided: Plan, lint_list: Path | None = None, testmon
         argv += [f"BASE={decided.merge_base}", "SPECS=" + " ".join(decided.ui_specs)]
     if decided.py_extra and SELECTED in decided.tasks:
         argv += [f"EXTRA_{suite.upper()}=" + " ".join(files) for suite, files in by_suite(decided.py_extra).items()]
+    if HARNESS_REACHED in decided.tasks:
+        argv.append("TESTS=" + " ".join(decided.harness_tests))
     if lint_list is not None and LINT_CHANGED in decided.tasks:
         argv.append(f"LINT_FILES={lint_list}")
     if testmon is not None and SELECTED in decided.tasks:
@@ -197,7 +223,7 @@ def command(task_exe: str, decided: Plan, lint_list: Path | None = None, testmon
 
 
 PREPARE = "release:artifacts:present"
-PYTHON_RUNNERS = frozenset({"be:verify:fast", SELECTED, "be:test:harness"})
+PYTHON_RUNNERS = frozenset({"be:verify:fast", SELECTED, HARNESS, HARNESS_REACHED})
 UI_RUNNERS = frozenset({"workspace:test", UI_CHANGED})
 
 
