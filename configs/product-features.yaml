@@ -553,6 +553,7 @@ not_a_use:
     - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
     - {event: cad_installer_offered, reason: exposure, not action; the download is counted}
     - {event: cad_install_finished, reason: the installer reporting its run, often one IT started; the download is counted}
+    - {event: cad_installer_finished, reason: the installer reporting its run itself, anonymous and often one IT started; the download is counted}
     - {event: cad_computer_online, reason: a connector coming back by itself; the connecting is counted}
     - {event: cad_connection_ended, reason: a connection ending, mostly by the system; the person's sign-out click is counted}
     - {event: cad_call_finished, reason: the connector answering a call; the agent tool that asked is counted}

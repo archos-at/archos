@@ -13,7 +13,7 @@ export type CadTakenBackBy = 'written' | 'undone_in_program' | 'already_former'
 /** Each step of a person's way with the CAD program, and all it carries: codes, versions, counts, durations; never a name, text, path or value. */
 export interface CadJourney {
   cad_installer_downloaded: { system: string; version: string | null; signed: boolean }
-  cad_install_finished: { action: 'install' | 'remove'; outcome: CadInstallOutcome; version: string; installed_version: string | null; quiet: boolean }
+  cad_install_finished: { action: 'install' | 'remove'; outcome: CadInstallOutcome; version: string; installed_version: string | null; quiet: boolean; install_id: string | null }
   cad_computer_connected: { again: boolean }
   cad_computer_online: { connector_changed: boolean }
   cad_connection_ended: { by: EndedBecause }

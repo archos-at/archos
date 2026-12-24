@@ -89,6 +89,7 @@ function noteFailure(computer: CadComputer, failure: CadFailure, now: number): b
   )
 }
 
+/** The installer sends its own failure (installer-reports.ts); the record of an installer without an install id is the only word on one. */
 function noteInstall(computer: CadComputer, install: CadInstallRecord, now: number): void {
   const uuid = stableEventId(computer.id, install.action, install.version, install.outcome, install.at)
   captureCadStep({ owner: computer.owner, computer, timestamp: new Date(install.at), uuid }, 'cad_install_finished', {
@@ -97,8 +98,9 @@ function noteInstall(computer: CadComputer, install: CadInstallRecord, now: numb
     version: install.version,
     installed_version: install.installed,
     quiet: install.quiet,
+    install_id: install.install,
   })
-  if (install.outcome === 'done' || !telemetryAllows(computer.telemetry, 'failure')) return
+  if (install.install !== null || install.outcome === 'done' || !telemetryAllows(computer.telemetry, 'failure')) return
   const error = new Error(`${install.action} ended: ${install.outcome}`)
   error.name = 'InstallerOutcome'
   error.stack = `${error.name}: ${error.message}`

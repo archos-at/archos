@@ -563,6 +563,30 @@ const CAD_REPORT_LIMIT = {
 }
 
 /** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_INSTALL_LIMIT = {
+  name: 'cad-installer-report-install',
+  limit: 15,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 60 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_CLIENT_LIMIT = {
+  name: 'cad-installer-report-client',
+  limit: 300,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 30, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_LIMIT = {
+  name: 'cad-installer-report',
+  limit: 1200,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
 const CAD_CALL_LIMIT = {
   name: 'cad-call',
   limit: 600,
@@ -575,6 +599,9 @@ module.exports = {
   CAD_ENROLL_LIMIT,
   CAD_CONNECTOR_LIMIT,
   CAD_REPORT_LIMIT,
+  CAD_INSTALLER_REPORT_INSTALL_LIMIT,
+  CAD_INSTALLER_REPORT_CLIENT_LIMIT,
+  CAD_INSTALLER_REPORT_LIMIT,
   CAD_CALL_LIMIT,
   GUEST_LINK_CLIENT_LIMIT,
   GUEST_LINK_LIMIT,
