@@ -57,9 +57,10 @@ describe('ZdrPolicySection', () => {
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ enabled: false })
   })
 
-  it('shows a persistent banner while ZDR is off', () => {
+  it('says plainly while ZDR is off that it is not met and that the providers may keep what they get', () => {
     section({ zdrOnly: false, coverage: null })
-    expect(screen.getByTestId('zdr-off-banner')).toHaveTextContent(/may store/i)
+    expect(screen.getByTestId('zdr-standing')).toHaveAttribute('data-standing', 'allowed')
+    expect(screen.getByTestId('zdr-standing')).toHaveTextContent(/^Not met: your office lets the providers keep questions/)
   })
 
   it('names a 403 as a permission problem, not a generic failure', async () => {
@@ -75,7 +76,7 @@ describe('ZdrPolicySection', () => {
     expect(screen.getByRole('switch')).not.toBeChecked()
     expect(screen.getByText(/contract with OpenAI\b/)).toBeInTheDocument()
     expect(screen.queryByText(/\bopenai\b/)).not.toBeInTheDocument()
-    expect(screen.queryByTestId('zdr-off-banner')).not.toBeInTheDocument()
+    expect(screen.getByTestId('zdr-standing')).toHaveAttribute('data-standing', 'unenforceable')
   })
 
   it('says in one sentence what the switch does and keeps the full scope behind “What exactly?”', async () => {
@@ -88,9 +89,15 @@ describe('ZdrPolicySection', () => {
     expect(details).toHaveTextContent(/web searches go to the search provider Tavily/)
   })
 
-  it('says the coverage is unknown when the ZDR list could not be read', () => {
+  it('says it cannot be checked for every model when the ZDR list could not be read, and that nothing is kept', () => {
     section({ coverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
-    expect(screen.getByTestId('zdr-coverage-unknown')).toBeInTheDocument()
+    expect(screen.getByTestId('zdr-standing')).toHaveTextContent(/^Cannot be checked for every model right now\. Nothing is kept all the same/)
+  })
+
+  it('leaves the switch to be used while it cannot be read whether the rule reaches the office’s key', () => {
+    section({ zdrApplicable: null, coverage: null })
+    expect(screen.getByRole('switch')).toBeEnabled()
+    expect(screen.getByTestId('zdr-standing')).toHaveAttribute('data-standing', 'key-unchecked')
   })
 })
 
@@ -100,7 +107,7 @@ describe('the AI settings and the page about Archicad', () => {
     render(
       <I18nProvider initialLocale="de" fixedLocale>
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-          <ZdrPolicySection zdrOnly={standing.zdrOnly} zdrApplicable={standing.zdrApplicable !== false} provider={null} coverage={standing.zdrCoverage} onChanged={vi.fn()} />
+          <ZdrPolicySection zdrOnly={standing.zdrOnly} zdrApplicable={standing.zdrApplicable} provider={null} coverage={standing.zdrCoverage} onChanged={vi.fn()} />
           <OfficeCopyingProvider initial canEdit save={(on) => Promise.resolve(on)}>
             <OfficeRolloutCard installers={[INSTALLER]} facts={{ storedIn: 'Wien', keeping: providerKeeping(standing), models: null }} />
           </OfficeCopyingProvider>
@@ -110,18 +117,19 @@ describe('the AI settings and the page about Archicad', () => {
     return { archicad: screen.getByTestId('cad-rollout-where').textContent ?? '' }
   }
 
-  it('say the same thing when it cannot be checked that every model runs at a provider that keeps nothing', () => {
-    const { archicad } = bothPages({ zdrOnly: true, zdrApplicable: true, zdrCoverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
-    const warning = screen.getByTestId('zdr-coverage-unknown').textContent ?? ''
-    expect(warning.length).toBeGreaterThan(0)
-    expect(archicad).toContain(warning)
-    expect(archicad).not.toContain('Dort wird nichts davon gespeichert')
-  })
-
-  it('promise that nothing is kept only where the AI settings warn of nothing', () => {
-    const { archicad } = bothPages({ zdrOnly: true, zdrApplicable: true, zdrCoverage: { status: 'checked', blockedGroups: [], unresolvedGroups: [] } })
-    expect(screen.queryByTestId('zdr-coverage-unknown')).toBeNull()
-    expect(archicad).toContain('Dort wird nichts davon gespeichert oder zum Trainieren verwendet.')
+  const BLOCKED: ZdrCoverage = { status: 'checked', blockedGroups: [{ group: 'small', modelId: 'lab/jev-1', source: 'org', reason: 'not_zdr' }], unresolvedGroups: [] }
+  it.each<[string, ZdrStanding]>([
+    ['it is met', { zdrOnly: true, zdrApplicable: true, zdrCoverage: CHECKED }],
+    ['a model has no provider that keeps nothing', { zdrOnly: true, zdrApplicable: true, zdrCoverage: BLOCKED }],
+    ['it cannot be checked for every model', { zdrOnly: true, zdrApplicable: true, zdrCoverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } }],
+    ['it cannot be read whether the rule reaches the office’s key', { zdrOnly: true, zdrApplicable: null, zdrCoverage: CHECKED }],
+    ['the office lets the providers keep', { zdrOnly: false, zdrApplicable: true, zdrCoverage: null }],
+    ['the office’s own key goes where the rule cannot reach', { zdrOnly: true, zdrApplicable: false, zdrCoverage: null }],
+  ])('say the same one line when %s', (_case, standing) => {
+    const { archicad } = bothPages(standing)
+    const line = screen.getByTestId('zdr-standing').textContent ?? ''
+    expect(line).toMatch(/^(Erfüllt|Nicht erfüllt|Nicht für jedes Modell erfüllt|Gerade nicht (für jedes Modell )?prüfbar)\b/)
+    expect(archicad).toContain(line)
   })
 })
 

@@ -332,7 +332,7 @@ export const organization = {
   },
   members: {
     title: 'Change a role, remove someone, withdraw an invitation',
-    description: 'This area comes from WorkOS, the sign-in service, and is in English only.',
+    description: 'The list below is in English only. To remove someone, click “⋯” at the far right of their row, then “Remove user”. Only the red “Remove” in the next window removes them, at once and for good. “Cancel” stops. In the same menu, “Edit role” changes the role, and for an open invitation “Revoke invitation” withdraws it.',
   },
   invite: {
     title: 'Invite colleagues',
@@ -461,9 +461,6 @@ export const organization = {
     zdrDisableDescription: 'Then the model providers behind OpenRouter may store your office’s questions, uploaded documents, drawings and answers and, depending on the provider, use them to train their models. This applies to everyone in your office, from the next request on.',
     zdrDisableAcknowledge: 'I understand that questions, documents, drawings and answers of this office may then be stored by AI providers and used for training.',
     zdrDisableConfirm: 'Allow keeping',
-    zdrOffTitle: 'AI providers may keep data',
-    zdrOffBody: 'The model providers behind OpenRouter may store your office’s questions, documents, drawings and answers and, depending on the provider, use them for training. You can turn it back on above at any time, without confirmation.',
-    zdrBlockedSummary: '{count, plural, one {# task cannot run at a provider that keeps nothing with its current model} other {# tasks cannot run at a provider that keeps nothing with their current models}}. See the marked rows below.',
     zdrBlockedNotZdr: '{model} ({source}) is offered by no provider that keeps nothing. Requests for this task are refused until you choose another model here.',
     zdrBlockedCapability: '{model} ({source}) is offered by providers that keep nothing, but none of them supports what this task needs. Requests for this task are refused until you choose a different model here.',
     zdrSource: {
@@ -471,7 +468,15 @@ export const organization = {
       platform: 'platform default',
       workflow: 'workflow configuration',
     },
-    zdrCoverageUnknown: 'Right now it cannot be checked whether every model of your office is offered by a provider that keeps nothing. Your data is protected all the same: if there is no such provider, the request is refused.',
+    keeping: {
+      met: 'Met: the providers keep none of your office’s questions, documents or answers and do not train on them. Every model of your office is offered by such providers, so no question is refused for this.',
+      refused: 'Not met for every model: {models} {count, plural, one {is} other {are}} offered by no provider that keeps nothing. Questions that run on {count, plural, one {this model} other {these models}} are refused until your office chooses another. Nothing is kept.',
+      refusedUnnamed: 'Not met for every model: {count, plural, one {one model} other {# models}} of your office {count, plural, one {is} other {are}} offered by no provider that keeps nothing. Questions that run on {count, plural, one {it} other {them}} are refused until your office chooses another. Nothing is kept.',
+      modelsUnchecked: 'Cannot be checked for every model right now. Nothing is kept all the same: every question goes only to providers that keep nothing. Where a model has no such provider, questions for it are refused.',
+      keyUnchecked: 'Cannot be checked right now: whether your office uses its own access to an AI provider cannot be read. Through {productName}, every question goes only to providers that keep nothing; with its own access, the provider decides.',
+      allowed: 'Not met: your office lets the providers keep questions, documents and answers and, depending on the provider, train on them. No question is refused for this.',
+      unenforceable: 'Not met: your office asks for it but uses its own access directly at the AI provider, where it cannot be enforced. Questions are answered; whether the provider keeps them is governed by your contract with it.',
+    },
     zdrUnresolved: 'The default model for this task could not be determined, so whether a provider that keeps nothing runs it is unknown.',
     zdrListUnavailable: 'The list of providers that keep nothing could not be loaded, so no model can be offered right now. Try again shortly.',
     noZdrResults: 'No model offered by a provider that keeps nothing matches.',

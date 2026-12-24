@@ -65,6 +65,14 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     email: IN_APP_ONLY,
     push: { category: 'activity', urgency: 'low' },
   },
+  'cad.computer_outdated': {
+    actionable: false,
+    grouping: 'per-anchor',
+    retentionDays: 180,
+    gate: 'operational',
+    email: IN_APP_ONLY,
+    push: { category: 'office', urgency: 'normal' },
+  },
   'storage.quota_warning': {
     actionable: false,
     grouping: 'per-anchor',

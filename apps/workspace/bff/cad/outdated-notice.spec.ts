@@ -1,0 +1,75 @@
+/**
+ * @vitest-environment node
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const holders = vi.fn()
+const raised = vi.fn()
+const emit = vi.fn()
+vi.mock('@/lib/organizations/members-holding', () => ({ activeMembersHolding: (...args: unknown[]): unknown => holders(...args) }))
+vi.mock('@/lib/inbox/repository', () => ({ findRaisedInboxGroupKeys: (...args: unknown[]): unknown => raised(...args) }))
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: (rows: unknown[]): unknown => emit(rows) }))
+vi.mock('@/lib/auth/person', () => ({ resolvePerson: async () => ({ name: 'Clara Dritte', email: null, organizationName: null }) }))
+vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, work: () => unknown) => work() }))
+
+import { inboxGroupKey } from '@/lib/inbox/registry'
+import { OUTDATED_NOTICE, OUTDATED_NOTICE_PERMISSION, tellOfOutdatedComputer } from './outdated-notice'
+
+const offering = (url?: string): NodeJS.ProcessEnv => (url ? { CAD_INSTALLER_WINDOWS_URL: url } : {}) as unknown as NodeJS.ProcessEnv
+const OFFER = offering('https://files.example.test/unsigned/setup-1.4.0.exe')
+const DEVICE = { id: 'dev_7', organizationId: 'org_1', userId: 'user_clara', name: 'PLAN-07', model: null, platform: 'windows' }
+const KEY = inboxGroupKey(OUTDATED_NOTICE, 'organization', 'org_1', 'dev_7:1.4.0')
+
+beforeEach(() => {
+  holders.mockReset().mockResolvedValue(['user_anna', 'user_bert'])
+  raised.mockReset().mockResolvedValue(new Set())
+  emit.mockReset().mockImplementation(async (rows: unknown[]) => rows.length)
+})
+
+describe('telling the office of a computer that runs an older version', () => {
+  it('tells everyone who sees the office’s computers, from the computer’s own organization, and which version is new', async () => {
+    expect(await tellOfOutdatedComputer(DEVICE, '1.3.2', OFFER)).toBe(2)
+    expect(holders).toHaveBeenCalledWith('org_1', OUTDATED_NOTICE_PERMISSION)
+    expect(raised).toHaveBeenCalledWith('org_1', [
+      { recipientUserId: 'user_anna', groupKey: KEY },
+      { recipientUserId: 'user_bert', groupKey: KEY },
+    ])
+    expect(emit.mock.calls[0][0]).toEqual(
+      ['user_anna', 'user_bert'].map((recipientUserId) => ({
+        organizationId: 'org_1',
+        recipientUserId,
+        type: OUTDATED_NOTICE,
+        resourceType: 'organization',
+        resourceId: 'org_1',
+        anchorId: 'dev_7:1.4.0',
+        actorUserId: null,
+        groupKey: KEY,
+        payload: { subject: 'PLAN-07 (Clara Dritte)', excerpt: null, related: '1.4.0' },
+      }))
+    )
+  })
+
+  it('says it once per computer and version, even to whoever read it and put it away', async () => {
+    raised.mockResolvedValue(new Set([`user_anna\n${KEY}`]))
+    expect(await tellOfOutdatedComputer(DEVICE, '1.3.2', OFFER)).toBe(1)
+    expect(emit.mock.calls[0][0]).toEqual([expect.objectContaining({ recipientUserId: 'user_bert' })])
+    raised.mockResolvedValue(new Set([`user_anna\n${KEY}`, `user_bert\n${KEY}`]))
+    expect(await tellOfOutdatedComputer(DEVICE, '1.3.2', OFFER)).toBe(0)
+    expect(emit).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells again, as a new matter, when a newer version still comes out', async () => {
+    await tellOfOutdatedComputer(DEVICE, '1.3.2', offering('https://files.example.test/setup-1.5.0.exe'))
+    expect(emit.mock.calls[0][0][0]).toMatchObject({ anchorId: 'dev_7:1.5.0', payload: { related: '1.5.0' } })
+  })
+
+  it.each([
+    ['runs the version on offer', '1.4.0', OFFER],
+    ['runs a newer one than is on offer', '1.4.1', OFFER],
+    ['has no file on offer for its system', '1.3.2', offering()],
+  ])('asks nobody and tells nobody when the computer %s', async (_case, runs, env) => {
+    expect(await tellOfOutdatedComputer(DEVICE, runs, env)).toBe(0)
+    expect(holders).not.toHaveBeenCalled()
+    expect(emit).not.toHaveBeenCalled()
+  })
+})

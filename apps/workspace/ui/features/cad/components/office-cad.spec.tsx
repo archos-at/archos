@@ -121,7 +121,7 @@ describe('what is copied from the models', () => {
     expect(sent).toHaveTextContent('Projekt Wohnbau Lindengasse')
     expect(left).toHaveTextContent('Projekt BIM-Referenzmodell')
     expect(model).toHaveTextContent('in 2 Projekten')
-    expect(within(model).getByTestId('office-copied-where-new')).toHaveTextContent(/^Neue Fassungen kommen nur ins Projekt Wohnbau Lindengasse: Dorthin schickt Archicad die Datei\./)
+    expect(within(model).getByTestId('office-copied-where-new')).toHaveTextContent('Neue Fassungen bekommt nur das Projekt Wohnbau Lindengasse, denn nur dorthin schickt Archicad die Datei. Die älteren Fassungen im anderen Projekt bleiben erhalten.')
     expect(within(sent).getByRole('switch', { name: '„Lindengasse 12, Einreichung“ ins Projekt „Wohnbau Lindengasse“ kopieren' })).toBeInTheDocument()
     expect(within(left).queryByRole('switch')).toBeNull()
     expect(left).toHaveTextContent('Kein Rechner schickt die Datei aus Archicad in dieses Projekt.')
@@ -130,13 +130,20 @@ describe('what is copied from the models', () => {
   it('names every project new versions go to, and says so where they go to none', async () => {
     const elsewhere = { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' } }
     draw(card(client({ models: () => Promise.resolve({ models: [officeModels[0], elsewhere], hidden: 0 }) })))
-    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent(/^Neue Fassungen kommen in die Projekte Wohnbau Lindengasse und BIM-Referenzmodell: Jeder Rechner/)
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Neue Fassungen bekommen die Projekte Wohnbau Lindengasse und BIM-Referenzmodell: Jeder Rechner schickt die Datei in das Projekt, mit dem er sie verknüpft hat.')
     expect(screen.getAllByRole('switch', { name: /ins Projekt „.+“ kopieren/ })).toHaveLength(2)
     cleanup()
     const nowhere = [officeModels[0], elsewhere].map((place) => ({ ...place, standing: { ...place.standing, copying: { kind: 'not-sent' as const } } }))
     draw(card(client({ models: () => Promise.resolve({ models: nowhere, hidden: 0 }) })))
-    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent(/^In keines dieser Projekte kommen neue Fassungen/)
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Keines dieser Projekte bekommt neue Fassungen, denn kein Rechner schickt die Datei mehr dorthin. Die Fassungen, die schon da sind, bleiben erhalten.')
     expect(screen.queryAllByRole('switch', { name: /ins Projekt „.+“ kopieren/ })).toEqual([])
+  })
+
+  it('promises new versions to no project whose copying is switched off', async () => {
+    const paused = { ...officeModels[0], standing: { ...officeModels[0].standing, copying: { kind: 'paused' as const, since: '2026-12-20T08:00:00Z', by: null } } }
+    const left = { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' }, standing: { ...officeModels[0].standing, copying: { kind: 'not-sent' as const } } }
+    draw(card(client({ models: () => Promise.resolve({ models: [paused, left], hidden: 0 }) })))
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Gerade bekommt keines dieser Projekte neue Fassungen: Im Projekt Wohnbau Lindengasse ist das Kopieren ausgeschaltet. Die Fassungen, die schon da sind, bleiben erhalten.')
   })
 
   it('switches the office and one model', async () => {

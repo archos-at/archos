@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { I18nProvider } from '@/i18n'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { CadInstaller, OfficeFacts } from '@/lib/cad/setup-wire'
 import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
@@ -15,7 +16,7 @@ import { OfficeRolloutCard } from './office-rollout'
 const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: '0a'.repeat(32) }
 const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null, sha256: null }
 
-const KEEPS_NOTHING: ProviderKeeping = { kind: 'keeps-nothing', refusedFunctions: 0 }
+const KEEPS_NOTHING: ProviderKeeping = { kind: 'met' }
 let keeping: ProviderKeeping = KEEPS_NOTHING
 const TWO_COMPANIES: OfficeFacts['models'] = {
   makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'Mistral AI', seatCountryId: 'FR' }],
@@ -107,33 +108,32 @@ describe('what the office sends its IT', () => {
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
     expect(workspace).toMatch(/in Wien.*wird jede neue Fassung von selbst in 3D hierher kopiert.*Ohne Projekt wird nichts kopiert/)
-    expect(provider).toMatch(/auch außerhalb der EU.*Dort wird nichts davon gespeichert oder zum Trainieren verwendet/)
+    expect(provider).toMatch(/auch außerhalb der EU.*Erfüllt: Die Anbieter speichern keine Fragen, Dokumente oder Antworten Ihres Büros/)
     cleanup()
-    keeping = { kind: 'may-keep' }
+    keeping = { kind: 'allowed' }
     card(WINDOWS)
-    expect(all()).toContain('darf der Anbieter sie speichern')
-    expect(all()).not.toContain('Trainieren')
+    expect(all()).toContain('Nicht erfüllt: Ihr Büro erlaubt den Anbietern, Fragen, Dokumente und Antworten zu speichern')
+    expect(all()).not.toContain('Erfüllt:')
   })
 
-  it('says what the AI settings say when it cannot be checked that no provider keeps anything', () => {
-    keeping = { kind: 'unchecked' }
+  it('says in its one status line, as the AI settings do, that it cannot be checked for every model and that nothing is kept', () => {
+    keeping = { kind: 'models-unchecked' }
     card(WINDOWS)
     const provider = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
-    expect(provider).toContain('So ist Ihr Büro eingestellt: Die Anbieter dürfen nichts davon speichern oder zum Trainieren verwenden.')
-    expect(provider).toContain(organizationCopy.messages.de.models.zdrCoverageUnknown)
-    expect(provider).not.toContain('Dort wird nichts davon gespeichert')
+    expect(provider).toContain(organizationCopy.messages.de.models.keeping.modelsUnchecked)
+    expect(provider).not.toMatch(/Erfüllt|So ist Ihr Büro eingestellt/)
   })
 
-  it('says how many tasks are refused because their model runs at no provider that keeps nothing', () => {
-    keeping = { kind: 'keeps-nothing', refusedFunctions: 2 }
+  it('names the models whose questions are refused because no provider of theirs keeps nothing', () => {
+    keeping = { kind: 'refused', count: 2, models: ['Jev 1', 'Kor 2'] }
     card(WINDOWS)
-    expect(all()).toMatch(/Dort wird nichts davon gespeichert oder zum Trainieren verwendet\.2 Funktionen laufen mit dem gewählten Modell bei keinem Anbieter, der nichts speichert\./)
+    expect(all()).toMatch(/Bild der Ansicht\..*Nicht für jedes Modell erfüllt: Jev 1 und Kor 2 gibt es bei keinem Anbieter, der nichts speichert\. Fragen, die über diese Modelle laufen, werden abgelehnt/)
   })
 
   it('names in plain words the companies whose models this office uses, and the country each is from', () => {
     const provider = () => within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
     card(WINDOWS)
-    expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.So ist Ihr Büro eingestellt/)
+    expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.Erfüllt:/)
     cleanup()
     models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['Jev 1.13'], throughPlatformProvider: false }
     card(WINDOWS)
@@ -142,7 +142,7 @@ describe('what the office sends its IT', () => {
     models = null
     card(WINDOWS)
     expect(provider()).not.toMatch(/KI-Modelle|OpenRouter/)
-    expect(provider()).toMatch(/Bild der Ansicht\.So ist Ihr Büro eingestellt/)
+    expect(provider()).toMatch(/Bild der Ansicht\.Erfüllt:/)
   })
 
   it('says who does what, and how to stop it again', () => {
@@ -242,12 +242,13 @@ describe('the decision whether models are copied', () => {
 })
 
 describe('new versions, later', () => {
-  it('says where a computer that is out of date shows, in the words of that list, and promises no message', () => {
+  it('says where a computer that is out of date shows, in the words of that list, and that the inbox tells of it once', () => {
     card(WINDOWS)
     const updates = screen.getByTestId('cad-rollout-updates')
     expect(updates).toHaveTextContent('„aktuell“')
     expect(updates).toHaveTextContent('„neue Version … verfügbar“')
-    expect(updates).toHaveTextContent('Eine Nachricht bekommen Sie dafür nicht')
+    expect(updates).toHaveTextContent(`bekommen Sie eine Nachricht in Ihr ${collaborationCopy.messages.de.inbox.navLabel}, einmal je Rechner und Version`)
+    expect(updates).not.toHaveTextContent('Eine Nachricht bekommen Sie dafür nicht')
     expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
   })
 })

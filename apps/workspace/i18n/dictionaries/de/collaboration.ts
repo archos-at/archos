@@ -541,6 +541,10 @@ export const collaboration: typeof en.collaboration = {
           },
         },
       },
+      cadComputerOutdated: {
+        title: 'Ein Rechner hat noch die alte Version von {productName} in Archicad: {subject}',
+        body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Schicken Sie Ihrer IT den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
+      },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',
         body: '{subject} des Speicherkontingents sind belegt. Sobald es voll ist, schlagen Uploads fehl – löschen Sie nicht mehr benötigte Dokumente oder bitten Sie den Betreiber Ihrer {productName}-Installation, das Kontingent zu erhöhen.',

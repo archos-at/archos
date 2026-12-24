@@ -10,7 +10,7 @@ import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { OfficeModelView } from '@/lib/cad/office-wire'
-import { isSentHere } from '@/lib/cad/states/state-wire'
+import { isSentHere, type ModelCopying } from '@/lib/cad/states/state-wire'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -63,12 +63,19 @@ function WhereNewVersionsGo({ places }: { places: readonly OfficeModelView[] }):
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   if (places.some(({ standing }) => standing.copying.kind === 'office-off')) return null
-  const sentTo = places.filter(({ standing }) => isSentHere(standing.copying)).map(({ project }) => project.name)
-  const projects = new Intl.ListFormat(locale, { type: 'conjunction' }).format(sentTo)
-  const words = sentTo.length === 0 ? t('office.copies.whereNew.none') : t(sentTo.length === 1 ? 'office.copies.whereNew.one' : 'office.copies.whereNew.several', { projects })
+  const named = (kind: ModelCopying['kind']): string[] => places.filter(({ standing }) => standing.copying.kind === kind).map(({ project }) => project.name)
+  const list = (names: string[]): string => new Intl.ListFormat(locale, { type: 'conjunction' }).format(names)
+  const [receiving, paused] = [named('on'), named('paused')]
+  const words =
+    receiving.length > 0
+      ? [
+          t(receiving.length === 1 ? 'office.copies.whereNew.one' : 'office.copies.whereNew.several', { projects: list(receiving) }),
+          ...(places.length > receiving.length ? [t('office.copies.whereNew.kept', { count: places.length - receiving.length })] : []),
+        ]
+      : [paused.length > 0 ? t('office.copies.whereNew.paused', { count: paused.length, projects: list(paused) }) : t('office.copies.whereNew.none'), t('office.copies.whereNew.keptAll')]
   return (
     <p className="text-meta text-muted-foreground pl-6 text-pretty" data-testid="office-copied-where-new">
-      {words}
+      {words.join(' ')}
     </p>
   )
 }

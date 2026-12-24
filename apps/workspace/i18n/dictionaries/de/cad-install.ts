@@ -65,10 +65,6 @@ export const cadInstall: typeof en = {
         madeByThrough: 'Ihr Büro nutzt derzeit KI-Modelle von {makers}, über OpenRouter.',
         maker: '{company} ({country})',
         unnamed: 'Für {models} ist kein Unternehmen hinterlegt.',
-        keptNot: 'So ist Ihr Büro eingestellt: Dort wird nichts davon gespeichert oder zum Trainieren verwendet.',
-        kept: 'Nach den jetzigen Einstellungen Ihres Büros darf der Anbieter sie speichern.',
-        keptAsked: 'So ist Ihr Büro eingestellt: Die Anbieter dürfen nichts davon speichern oder zum Trainieren verwenden.',
-        refused: '{count, plural, one {# Funktion läuft} other {# Funktionen laufen}} mit dem gewählten Modell bei keinem Anbieter, der nichts speichert. Anfragen dafür werden abgelehnt, bis Ihr Büro ein anderes Modell wählt.',
         more: 'Einstellungen dazu',
       },
     },
@@ -87,7 +83,7 @@ export const cadInstall: typeof en = {
       invite: 'Personen einladen',
       send: 'Diesen fertigen Text an Ihre IT schicken. Der Link zur Datei steht darin.',
       updates:
-        'Später, neue Versionen: In der Liste steht bei jedem Rechner seine Version, mit „{newest}“ oder „{newer}“. Eine Nachricht bekommen Sie dafür nicht, sehen Sie dort ab und zu nach. Braucht ein Rechner die neue, schicken Sie Ihrer IT denselben Text noch einmal: Er hat immer den Link zur neuesten Datei.',
+        'Später, neue Versionen: Meldet sich ein Rechner mit einer älteren Version, bekommen Sie eine Nachricht in Ihr {inbox}, einmal je Rechner und Version. Außerdem steht bei jedem Rechner in der Liste seine Version, mit „{newest}“ oder „{newer}“. Schicken Sie Ihrer IT dann denselben Text noch einmal: Er hat immer den Link zur neuesten Datei.',
     },
     its: {
       title: 'Das macht Ihre IT',

@@ -50,6 +50,7 @@ export interface InboxTargetDescriptor {
 
 const ORGANIZATION_DESTINATIONS: Partial<Record<InboxItemType, string>> = {
   'storage.quota_warning': '/app/organization/storage',
+  'cad.computer_outdated': '/app/organization/cad#office-computers',
   'document.quarantined': '/app/organization/quarantine',
   'document.release_requested': '/app/organization/quarantine',
   'agent.proposal_waiting': '/app/office-shelf',

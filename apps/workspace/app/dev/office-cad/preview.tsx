@@ -18,7 +18,7 @@ const empty = fakeOfficeCadClient(true)
 export function OfficeCadPreview(): JSX.Element {
   const params = useSearchParams()
   const as = params?.get('as')
-  const keeping: ProviderKeeping = params?.get('check') === 'failed' ? { kind: 'unchecked' } : { kind: 'keeps-nothing', refusedFunctions: 0 }
+  const keeping: ProviderKeeping = params?.get('check') === 'failed' ? { kind: 'models-unchecked' } : { kind: 'met' }
   const client = as === 'empty' ? empty : full
   return (
     <CadFrame>

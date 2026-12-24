@@ -37,7 +37,7 @@ describe('which companies’ models the office uses, on the office page', () => 
   it('is not even looked up for an administrator who may not see the models', async () => {
     const facts = await officeFacts(caller(ORG_PERMISSIONS.settingsManage), 'de')
     expect(facts.models).toBeNull()
-    expect(facts.keeping).toEqual({ kind: 'keeps-nothing', refusedFunctions: 0 })
+    expect(facts.keeping).toEqual({ kind: 'met' })
     expect(officeModels).not.toHaveBeenCalled()
   })
 
@@ -57,15 +57,20 @@ describe('what the office page says the providers keep', () => {
       ],
       unresolvedGroups: [],
     })
-    expect((await officeFacts(caller(ORG_PERMISSIONS.settingsManage), 'de')).keeping).toEqual({ kind: 'keeps-nothing', refusedFunctions: 1 })
+    expect((await officeFacts(caller(ORG_PERMISSIONS.settingsManage, ORG_PERMISSIONS.modelsManage), 'de')).keeping).toEqual({ kind: 'refused', count: 2, models: ['A', 'B'] })
     expect(zdrCoverage).toHaveBeenCalledWith('org_1')
+  })
+
+  it('counts the refused models for an administrator who may not see the models, without naming them', async () => {
+    zdrCoverage.mockResolvedValue({ status: 'checked', blockedGroups: [{ group: 'small', modelId: 'lab/a', source: 'org', reason: 'not_zdr' }], unresolvedGroups: [] })
+    expect((await officeFacts(caller(ORG_PERMISSIONS.settingsManage), 'de')).keeping).toEqual({ kind: 'refused', count: 1, models: null })
   })
 
   it.each([
     ['the list of providers that keep nothing cannot be read', () => zdrCoverage.mockResolvedValue({ status: 'unknown', blockedGroups: [], unresolvedGroups: [] })],
     ['the check fails outright', () => zdrCoverage.mockRejectedValue(new Error('down'))],
-  ])('says it is unchecked, never that nothing is kept, when %s', async (_case, fail) => {
+  ])('says it cannot be checked for every model, never that it is met, when %s', async (_case, fail) => {
     fail()
-    expect((await officeFacts(caller(ORG_PERMISSIONS.settingsManage), 'de')).keeping).toEqual({ kind: 'unchecked' })
+    expect((await officeFacts(caller(ORG_PERMISSIONS.settingsManage), 'de')).keeping).toEqual({ kind: 'models-unchecked' })
   })
 })

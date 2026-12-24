@@ -19,13 +19,14 @@ import {
 } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { OFFICE_CAD_PATH } from '@/components/shell/cad-places'
 import { SectionNav } from '@/components/shell/section-nav'
 import { OFFICE_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 
 export const ORGANIZATION_SECTIONS = [
   { key: 'overview', href: '/app/organization', icon: Building2 },
   { key: 'access', href: '/app/organization/access', icon: Users },
-  { key: 'cad', href: '/app/organization/cad', icon: Laptop },
+  { key: 'cad', href: OFFICE_CAD_PATH, icon: Laptop },
   { key: 'models', href: '/app/organization/models', icon: Cpu },
   { key: 'connectors', href: OFFICE_CONNECTORS_PAGE, icon: Cable },
   { key: 'budgets', href: '/app/organization/budgets', icon: Gauge },

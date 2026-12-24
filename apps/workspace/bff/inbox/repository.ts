@@ -17,6 +17,7 @@ export {
   countRequestsByWork,
   findInboxItemForRecipient,
   findLiveInboxGroupKeys,
+  findRaisedInboxGroupKeys,
   listInboxItems,
   listInboxTypesForRecipient,
   listTouchedOfType,

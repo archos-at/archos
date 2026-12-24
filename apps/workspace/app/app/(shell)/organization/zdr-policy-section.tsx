@@ -4,16 +4,16 @@ import { type FC, useState } from 'react'
 import { ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
-import { providerKeeping } from '@/lib/model-config/provider-keeping'
+import { keepingStatus, keepingTone, providerKeeping } from '@/lib/model-config/provider-keeping'
 import type { ZdrBlockedGroup, ZdrCoverage } from '@/lib/model-config/zdr-coverage'
 import { isKnownProvider } from './llm-credentials-card'
 
@@ -21,13 +21,14 @@ export type { ZdrBlockedGroup, ZdrCoverage }
 
 export const ZdrPolicySection: FC<{
   zdrOnly: boolean
-  zdrApplicable: boolean
+  zdrApplicable: boolean | null
   provider: string | null
   coverage: ZdrCoverage | null
   onChanged: () => Promise<void>
 }> = ({ zdrOnly, zdrApplicable, provider, coverage, onChanged }) => {
   const t = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
+  const { locale } = useLocale()
   const providerLabel = (id: string | null): string =>
     isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
   const [saving, setSaving] = useState(false)
@@ -64,7 +65,8 @@ export const ZdrPolicySection: FC<{
     setDisableOpen(true)
   }
 
-  const enforced = zdrOnly && zdrApplicable
+  const reaches = zdrApplicable !== false
+  const enforced = zdrOnly && reaches
   const keeping = providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage: coverage })
 
   return (
@@ -100,7 +102,7 @@ export const ZdrPolicySection: FC<{
           <div className="min-w-0">
             <FieldLabel htmlFor="zdr-only-toggle">{t('models.zdrTitle')}</FieldLabel>
             <FieldDescription className="mt-0.5 text-pretty">
-              {zdrApplicable ? (
+              {reaches ? (
                 <>
                   {t('models.zdrHint')} <ZdrDetails />
                 </>
@@ -113,31 +115,16 @@ export const ZdrPolicySection: FC<{
         <Switch
           id="zdr-only-toggle"
           checked={enforced}
-          disabled={saving || !zdrApplicable}
+          disabled={saving || !reaches}
           onCheckedChange={onToggle}
           aria-label={t('models.zdrTitle')}
         />
       </Field>
 
-      {zdrApplicable && !zdrOnly && (
-        <Alert variant="destructive" data-testid="zdr-off-banner">
-          <ShieldOff />
-          <AlertTitle>{t('models.zdrOffTitle')}</AlertTitle>
-          <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
-        </Alert>
-      )}
-      {keeping.kind === 'unchecked' && (
-        <Alert variant="warning" data-testid="zdr-coverage-unknown">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
-        </Alert>
-      )}
-      {keeping.kind === 'keeps-nothing' && keeping.refusedFunctions > 0 && (
-        <Alert variant="warning" data-testid="zdr-blocked-summary">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrBlockedSummary', { count: keeping.refusedFunctions })}</AlertDescription>
-        </Alert>
-      )}
+      <Alert variant={keepingTone(keeping)} data-testid="zdr-standing" data-standing={keeping.kind}>
+        {keeping.kind === 'met' ? <ShieldCheck /> : keeping.kind === 'allowed' ? <ShieldOff /> : <ShieldAlert />}
+        <AlertDescription>{keepingStatus(keeping, t, locale)}</AlertDescription>
+      </Alert>
     </div>
   )
 }

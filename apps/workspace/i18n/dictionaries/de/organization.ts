@@ -341,7 +341,7 @@ export const organization: typeof en.organization = {
   },
   members: {
     title: 'Rolle ändern, entfernen, Einladung zurückziehen',
-    description: 'Dieser Bereich kommt vom Anmeldedienst WorkOS und ist nur auf Englisch verfügbar.',
+    description: 'Die Liste darunter gibt es nur auf Englisch. Zum Entfernen klicken Sie in der Zeile der Person ganz rechts auf „⋯“ und dann auf „Remove user“. Erst das rote „Remove“ im nächsten Fenster entfernt sie, sofort und endgültig. „Cancel“ bricht ab. Im selben Menü ändert „Edit role“ die Rolle, und bei einer offenen Einladung zieht „Revoke invitation“ sie zurück.',
   },
   invite: {
     title: 'Kolleginnen und Kollegen einladen',
@@ -470,9 +470,6 @@ export const organization: typeof en.organization = {
     zdrDisableDescription: 'Dann dürfen die Anbieter hinter OpenRouter die Fragen, hochgeladenen Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle in Ihrem Büro.',
     zdrDisableAcknowledge: 'Mir ist bewusst, dass Fragen, Dokumente, Zeichnungen und Antworten dieses Büros dann von KI-Anbietern gespeichert und zum Trainieren verwendet werden können.',
     zdrDisableConfirm: 'Speichern erlauben',
-    zdrOffTitle: 'KI-Anbieter dürfen speichern',
-    zdrOffBody: 'Die Anbieter hinter OpenRouter dürfen Fragen, Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren verwenden. Oben lässt es sich jederzeit ohne Rückfrage wieder einschalten.',
-    zdrBlockedSummary: '{count, plural, one {# Funktion läuft} other {# Funktionen laufen}} mit dem gewählten Modell bei keinem Anbieter, der nichts speichert. Siehe die markierten Zeilen unten.',
     zdrBlockedNotZdr: '{model} ({source}) gibt es bei keinem Anbieter, der nichts speichert. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
     zdrBlockedCapability: '{model} ({source}) gibt es zwar bei Anbietern, die nichts speichern, aber keiner kann, was diese Funktion braucht. Anfragen dafür werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
     zdrSource: {
@@ -480,7 +477,15 @@ export const organization: typeof en.organization = {
       platform: 'Plattform-Standard',
       workflow: 'Workflow-Konfiguration',
     },
-    zdrCoverageUnknown: 'Gerade lässt sich nicht prüfen, ob es jedes Modell Ihres Büros bei einem Anbieter gibt, der nichts speichert. Geschützt sind Ihre Daten trotzdem: Gibt es keinen solchen, wird die Anfrage abgelehnt.',
+    keeping: {
+      met: 'Erfüllt: Die Anbieter speichern keine Fragen, Dokumente oder Antworten Ihres Büros und trainieren nicht damit. Jedes Modell Ihres Büros gibt es bei solchen Anbietern, deshalb wird keine Frage abgelehnt.',
+      refused: 'Nicht für jedes Modell erfüllt: {models} gibt es bei keinem Anbieter, der nichts speichert. Fragen, die über {count, plural, one {dieses Modell} other {diese Modelle}} laufen, werden abgelehnt, bis Ihr Büro ein anderes wählt. Gespeichert wird nichts.',
+      refusedUnnamed: 'Nicht für jedes Modell erfüllt: {count, plural, one {Ein Modell} other {# Modelle}} Ihres Büros gibt es bei keinem Anbieter, der nichts speichert. Fragen, die über {count, plural, one {dieses Modell} other {diese Modelle}} laufen, werden abgelehnt, bis Ihr Büro ein anderes wählt. Gespeichert wird nichts.',
+      modelsUnchecked: 'Gerade nicht für jedes Modell prüfbar. Gespeichert wird trotzdem nichts: Jede Frage geht nur an Anbieter, die nichts speichern. Gibt es für ein Modell keinen solchen, werden Fragen dafür abgelehnt.',
+      keyUnchecked: 'Gerade nicht prüfbar: Ob Ihr Büro einen eigenen Zugang zu einem KI-Anbieter nutzt, lässt sich gerade nicht lesen. Über {productName} geht jede Frage nur an Anbieter, die nichts speichern; über einen eigenen Zugang entscheidet das der Anbieter.',
+      allowed: 'Nicht erfüllt: Ihr Büro erlaubt den Anbietern, Fragen, Dokumente und Antworten zu speichern und je nach Anbieter zum Trainieren zu verwenden. Abgelehnt wird deshalb keine Frage.',
+      unenforceable: 'Nicht erfüllt: Ihr Büro verlangt es, nutzt aber einen eigenen Zugang direkt beim KI-Anbieter, und dort lässt es sich nicht durchsetzen. Die Fragen werden beantwortet; ob der Anbieter sie speichert, regelt Ihr Vertrag mit ihm.',
+    },
     zdrUnresolved: 'Das Standardmodell dieser Funktion ließ sich nicht ermitteln; ob es bei einem Anbieter läuft, der nichts speichert, ist unbekannt.',
     zdrListUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
     noZdrResults: 'Kein Modell bei einem Anbieter, der nichts speichert, passt zu Ihrer Suche.',

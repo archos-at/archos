@@ -1,6 +1,6 @@
 import { CAD_PAGE_PATH, OWN_COMPUTERS_PATH } from './landing'
 
-const OFFICE_CAD_PATH = '/app/organization/cad'
+export const OFFICE_CAD_PATH = '/app/organization/cad'
 export const ROLLOUT_ANCHOR = 'cad-rollout'
 export const COMPUTERS_ANCHOR = 'office-computers'
 export const COPIES_ANCHOR = 'office-copies'

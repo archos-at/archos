@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
 import { OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
@@ -26,6 +27,7 @@ const markWhole = (text: HTMLPreElement | null): void => {
 /** What the office manager does, and the one text their IT can work from. */
 function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.Element {
   const t = useTranslations(cadCopy)
+  const tCollaboration = useTranslations(collaborationCopy)
   const [copied, setCopied] = useState<'yes' | 'refused' | null>(null)
   const [reads, setReads] = useState(false)
   const { on: copiesModels } = useOfficeCopying()
@@ -77,7 +79,7 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
         </Step>
         <Step number={5}>
           <span data-testid="cad-rollout-updates">
-            {t('install.office.mine.updates', { newest: t('office.computers.newest'), newer: t('office.computers.newer', { version: '…' }) })}
+            {t('install.office.mine.updates', { inbox: tCollaboration('inbox.navLabel'), newest: t('office.computers.newest'), newer: t('office.computers.newer', { version: '…' }) })}
           </span>
           <span className="mt-1 block">
             <PlaceLink place="officeComputers" data-attr="cad-rollout-updates" />

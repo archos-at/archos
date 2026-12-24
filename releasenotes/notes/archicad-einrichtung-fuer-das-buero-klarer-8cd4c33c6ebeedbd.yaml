@@ -1,0 +1,21 @@
+---
+# area: administration
+# date: 2026-12-24
+features:
+  - >
+    When a computer in the office connects with an older version of the Archicad add-on, the administrators get a
+    message in their inbox, once per computer and version, with the version it runs and the newer one to send to IT.
+improvements:
+  - >
+    Whether the AI providers keep the office's questions now reads as one line, the same on the AI settings and on the
+    Archicad setup: met, not met, or not checkable right now, and what happens to colleagues' questions in each case.
+  - >
+    The organization overview now leads to the Archicad setup and the office's computers, and its section list opens
+    the same page the rest of the workspace does.
+fixes:
+  - >
+    The list of copied models now says plainly that only the linked project gets new versions and that older copies
+    elsewhere stay, and no longer promises new versions to a project whose copying is switched off.
+  - >
+    The members page now says what to press in the list, which is in English only, to remove a person, change a role
+    or withdraw an invitation.

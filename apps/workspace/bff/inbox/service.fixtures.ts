@@ -75,6 +75,7 @@ export const ALL_TYPES = [
   'drawing_review.responded',
   'document.review_decided',
   'document.mentioned',
+  'cad.computer_outdated',
 ] as const satisfies readonly InboxItemType[]
 
 export const OPERATIONAL_TYPES = [
@@ -124,6 +125,7 @@ export const OPERATIONAL_TYPES = [
   'drawing_review.responded',
   'document.review_decided',
   'document.mentioned',
+  'cad.computer_outdated',
 ] as const satisfies readonly InboxItemType[]
 
 export const at = new Date('2026-07-29T10:00:00.000Z')

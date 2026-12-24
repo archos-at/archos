@@ -534,6 +534,10 @@ export const collaboration = {
           },
         },
       },
+      cadComputerOutdated: {
+        title: 'A computer still has the old version of {productName} in Archicad: {subject}',
+        body: 'It runs an older version. The new one is version {related}. Send your IT the ready text again: it always has the link to the newest file. This message comes once per computer and version.',
+      },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',
         body: '{subject} of the storage quota is in use. Once it is full, uploads will start failing — delete documents you no longer need, or ask whoever runs {productName} for you to raise the quota.',

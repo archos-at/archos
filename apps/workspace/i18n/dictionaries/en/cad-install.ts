@@ -63,10 +63,6 @@ export const cadInstall = {
         madeByThrough: 'Your office currently uses AI models from {makers}, via OpenRouter.',
         maker: '{company} ({country})',
         unnamed: 'No company is on record for {models}.',
-        keptNot: 'This is how your office is set: none of it is kept there or used for training.',
-        kept: 'With the present settings of your office the provider may keep it.',
-        keptAsked: 'This is how your office is set: the providers may keep none of it or use it for training.',
-        refused: '{count, plural, one {# task cannot run} other {# tasks cannot run}} with the chosen model at a provider that keeps nothing. Requests for it are refused until your office chooses another model.',
         more: 'Settings for this',
       },
     },
@@ -85,7 +81,7 @@ export const cadInstall = {
       invite: 'Invite people',
       send: 'Send your IT this finished text. The link to the file is in it.',
       updates:
-        'Later, new versions: the list shows each computer’s version, with “{newest}” or “{newer}”. You get no message about it, so look there now and then. When a computer needs the new one, send your IT the same text again: it always has the link to the newest file.',
+        'Later, new versions: when a computer reports with an older version, you get a message in your {inbox}, once per computer and version. The list also shows each computer’s version, with “{newest}” or “{newer}”. Then send your IT the same text again: it always has the link to the newest file.',
     },
     its: {
       title: 'What your IT does',

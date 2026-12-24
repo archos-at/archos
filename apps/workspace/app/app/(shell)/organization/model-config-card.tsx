@@ -195,7 +195,7 @@ export const ModelConfigCard: FC = () => {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [catalogSource, setCatalogSource] = useState<{ source: string; provider: string | null } | null>(null)
   const [zdrOnly, setZdrOnly] = useState(true)
-  const [zdrApplicable, setZdrApplicable] = useState(true)
+  const [zdrApplicable, setZdrApplicable] = useState<boolean | null>(true)
   const [zdrCoverage, setZdrCoverage] = useState<ZdrCoverage | null>(null)
   const [pendingActivate, setPendingActivate] = useState<VersionDto | 'none' | null>(null)
   const [catalogEpoch, setCatalogEpoch] = useState(0)
@@ -213,7 +213,7 @@ export const ModelConfigCard: FC = () => {
         modelNames?: Record<string, string>
         catalogSource: { source: string; provider: string | null } | null
         zdrOnly?: boolean
-        zdrApplicable?: boolean
+        zdrApplicable?: boolean | null
         zdrCoverage?: ZdrCoverage | null
         activeVersion: VersionDto | null
       }
@@ -222,7 +222,7 @@ export const ModelConfigCard: FC = () => {
       setModelNames(body.modelNames ?? {})
       setCatalogSource(body.catalogSource ?? null)
       setZdrOnly(body.zdrOnly !== false)
-      setZdrApplicable(body.zdrApplicable !== false)
+      setZdrApplicable(body.zdrApplicable === undefined ? true : body.zdrApplicable)
       setZdrCoverage(body.zdrCoverage ?? null)
       const flat: Record<string, string> = {}
       for (const [groupId, value] of Object.entries(body.activeVersion?.overrides ?? {})) {
@@ -392,7 +392,7 @@ export const ModelConfigCard: FC = () => {
                 <p className="text-sm font-medium">{group.label}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{group.description}</p>
                 <ModelMaker modelId={shownModel} />
-                {zdrOnly && zdrApplicable && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
+                {zdrOnly && zdrApplicable !== false && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
               </div>
               <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:shrink-0">
                 {override ? (

@@ -16,6 +16,7 @@ import { cadTokens } from './credential'
 import { endDevice, endEarlierConnections, endedWithMembership } from './device-ending'
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
 import { deviceTopic, tellPerson, wakeCaller, wakeDevice, type CadOwner } from './live'
+import { tellOfOutdatedComputer } from './outdated-notice'
 import { untilAnswered } from './wake'
 import type { CadResult, CadSyncRequest, cadEnrollSchema } from './wire'
 import type { output } from 'zod'
@@ -56,6 +57,7 @@ export async function enroll(input: output<typeof cadEnrollSchema>, now = new Da
     ))
   if (!device) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
   await bestEffort('ending the earlier connections of a machine that signed in anew', () => endEarlierConnections(device, now))
+  await bestEffort('telling the office of a computer that connected with an older version', () => tellOfOutdatedComputer(device, input.connectorVersion))
   const person = await resolvePerson(device.organizationId, device.userId).catch(() => null)
   await tellPerson(ownerOf(device), { kind: 'cad.connection' })
   return { token: minted.token, personName: person?.name ?? null, organizationName: person?.organizationName ?? null }
@@ -92,7 +94,10 @@ export interface SyncAnswer {
 export async function sync(device: CadDevice, report: CadSyncRequest, signal: AbortSignal, now = new Date()): Promise<SyncAnswer> {
   const owner = ownerOf(device)
   const changes = await recordSync(device, report, now)
-  if (changes.connection) await tellPerson(owner, { kind: 'cad.connection' })
+  if (changes.connection) {
+    await tellPerson(owner, { kind: 'cad.connection' })
+    await bestEffort('telling the office of a computer that runs an older version', () => tellOfOutdatedComputer(device, report.connectorVersion))
+  }
   if (changes.selection) await tellPerson(owner, { kind: 'cad.selection' })
   if (changes.model) await tellPerson(owner, { kind: 'cad.model' })
   const bindings = await linkedModels(owner, report.instances.map((instance) => instance.projectKey))
