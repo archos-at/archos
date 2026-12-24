@@ -209,6 +209,7 @@ backend:
   - 'ci/checks/check_patched_dependencies.py'
   - 'ci/checks/check_spec_env_writes.py'
   - 'ci/checks/check_spec_source_reads.py'
+  - 'ci/checks/declaration_inputs.py'
   - 'ci/checks/validate_skills.py'
   - 'ci/comment_baseline.json'
   - 'ci/english_names_baseline_py.json'

@@ -167,6 +167,19 @@ def test_a_module_is_named_from_the_longest_root_it_sits_under(imports) -> None:
     assert imports.module_name("tests/conftest.py", roots) == "tests.conftest"
 
 
+@pytest.mark.parametrize(
+    ("module", "file"),
+    [
+        ("agent.common.answer_places", "packages/agent/src/agent/common/answer_places.py"),
+        ("agent.common", "packages/agent/src/agent/common/__init__.py"),
+        ("tests.test_python_selection", "tests/test_python_selection.py"),
+        ("json", None),
+    ],
+)
+def test_a_module_is_found_in_the_file_it_is_named_from(imports, module: str, file: str | None) -> None:
+    assert imports.module_file(module, imports.import_roots()) == file
+
+
 def test_every_worktree_of_a_clone_shares_one_directory_per_package_set(shared, tmp_path: Path) -> None:
     one = shared.directory_for(tmp_path, "pytest 9.0", "3.14.10")
     assert one == shared.directory_for(tmp_path, "pytest 9.0", "3.14.10")
