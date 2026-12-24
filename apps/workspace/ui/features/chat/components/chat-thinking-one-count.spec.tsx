@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { fireEvent, render, screen, within } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useLayoutStore } from '@/features/layout/store'
