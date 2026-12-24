@@ -34,6 +34,7 @@ import {
   markInboxItemsRead,
   markResourceItemsRead,
   resolveOpenItemsAnchoredOn,
+  resolveOpenItemsAnchoredUnder,
   resolveOpenItemsOfType,
   markItemsInertAnchoredOn,
   upsertInboxItem,
@@ -306,6 +307,28 @@ describe('resolveOpenItemsAnchoredOn', () => {
 
   it('touches nothing for an empty type list', async () => {
     expect(await resolveOpenItemsAnchoredOn({ organizationId: 'org_1', types: [], anchorId: 'a' })).toEqual([])
+    expect(captured).toHaveLength(0)
+  })
+})
+
+describe('resolveOpenItemsAnchoredUnder', () => {
+  beforeEach(() => {
+    captured.length = 0
+  })
+
+  it('resolves the open items whose anchor begins with the prefix, taking its wildcards literally', async () => {
+    await resolveOpenItemsAnchoredUnder({ organizationId: 'org_1', types: ['cad.computer_outdated'], anchorPrefix: 'dev_7:' })
+
+    const { sql, params } = onlyQuery()
+    expect(sql).toMatch(/^update "inbox_items" set "resolved_at" = /)
+    expect(sql).toContain('"organization_id" = $')
+    expect(sql).toContain('"anchor_id" LIKE $')
+    expect(sql).toContain('"resolved_at" is null')
+    expect(params).toEqual(expect.arrayContaining(['org_1', 'cad.computer_outdated', 'dev\\_7:%']))
+  })
+
+  it('touches nothing for an empty type list', async () => {
+    expect(await resolveOpenItemsAnchoredUnder({ organizationId: 'org_1', types: [], anchorPrefix: 'a' })).toEqual([])
     expect(captured).toHaveLength(0)
   })
 })

@@ -6,9 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const holders = vi.fn()
 const raised = vi.fn()
 const emit = vi.fn()
+const settle = vi.fn()
 vi.mock('@/lib/organizations/members-holding', () => ({ activeMembersHolding: (...args: unknown[]): unknown => holders(...args) }))
 vi.mock('@/lib/inbox/repository', () => ({ findRaisedInboxGroupKeys: (...args: unknown[]): unknown => raised(...args) }))
-vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: (rows: unknown[]): unknown => emit(rows) }))
+vi.mock('@/lib/inbox/service', () => ({
+  emitInboxItems: (rows: unknown[]): unknown => emit(rows),
+  resolveInboxItemsAnchoredUnder: (input: unknown): unknown => settle(input),
+}))
 vi.mock('@/lib/auth/person', () => ({ resolvePerson: async () => ({ name: 'Clara Dritte', email: null, organizationName: null }) }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, work: () => unknown) => work() }))
 
@@ -24,6 +28,7 @@ beforeEach(() => {
   holders.mockReset().mockResolvedValue(['user_anna', 'user_bert'])
   raised.mockReset().mockResolvedValue(new Set())
   emit.mockReset().mockImplementation(async (rows: unknown[]) => rows.length)
+  settle.mockReset().mockResolvedValue(2)
 })
 
 describe('telling the office of a computer that runs an older version', () => {
@@ -72,10 +77,16 @@ describe('telling the office of a computer that runs an older version', () => {
     ['runs the version on offer', '1.4.0', OFFER],
     ['runs a newer one than is on offer', '1.4.1', OFFER],
     ['runs the build on offer', '1.4.0.57', offering('https://files.example.test/setup-1.4.0.57.exe')],
-    ['has no file on offer for its system', '1.3.2', offering()],
-  ])('asks nobody and tells nobody when the computer %s', async (_case, runs, env) => {
+  ])('tells nobody and settles what it told of this computer when the computer %s', async (_case, runs, env) => {
     expect(await tellOfOutdatedComputer(DEVICE, runs, env)).toBe(0)
+    expect(settle).toHaveBeenCalledWith({ organizationId: 'org_1', types: [OUTDATED_NOTICE], anchorPrefix: 'dev_7:' })
     expect(holders).not.toHaveBeenCalled()
     expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('settles nothing while a newer version is on offer, nor where none is on offer for its system', async () => {
+    await tellOfOutdatedComputer(DEVICE, '1.3.2', OFFER)
+    await tellOfOutdatedComputer(DEVICE, '1.3.2', offering())
+    expect(settle).not.toHaveBeenCalled()
   })
 })

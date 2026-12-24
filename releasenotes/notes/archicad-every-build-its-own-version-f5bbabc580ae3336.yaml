@@ -7,7 +7,8 @@ fixes:
     same version; it used to say ARCHOS was installed and keep the older one. An older installer says a newer version
     is already installed and changes nothing, on Windows and on a Mac.
   - >
-    Your office is now told when one of its computers runs an older build than the one on offer.
+    Your office is now told when one of its computers runs an older build than the one on offer, and the notice
+    is settled by itself once that computer is up to date.
 operators:
   - >
     Every build of the Archicad installer carries its own version, the release followed by the number of its CI run,

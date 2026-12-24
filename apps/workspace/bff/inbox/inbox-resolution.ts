@@ -12,6 +12,7 @@ import {
   resolveInboxItemsForTargets,
   resolveItemsOfMatter,
   resolveOpenItemsAnchoredOn,
+  resolveOpenItemsAnchoredUnder,
   resolveOpenItemsOfType,
   retractOccurrenceAnchoredOn,
   rewriteItemPayloadsAnchoredOn,
@@ -43,6 +44,10 @@ export async function resolveInboxItemsAnchoredOn(input: {
   recipientUserId?: string
 }): Promise<number> {
   return nudgeInbox(await resolveOpenItemsAnchoredOn(input))
+}
+
+export async function resolveInboxItemsAnchoredUnder(input: Parameters<typeof resolveOpenItemsAnchoredUnder>[0]): Promise<number> {
+  return nudgeInbox(await resolveOpenItemsAnchoredUnder(input))
 }
 
 export async function reopenInboxItemsAnchoredOn(input: Parameters<typeof reopenItemsAnchoredOn>[0]): Promise<number> {

@@ -58,6 +58,7 @@ export {
   resolveItemsOfMatter,
   reopenItemsAnchoredOn,
   resolveOpenItemsAnchoredOn,
+  resolveOpenItemsAnchoredUnder,
   resolveOpenItemsOfType,
   retractOccurrenceAnchoredOn,
   rewriteItemPayloadsAnchoredOn,

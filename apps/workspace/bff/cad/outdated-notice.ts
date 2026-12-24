@@ -5,7 +5,7 @@ import type { CadDevice } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { findRaisedInboxGroupKeys } from '@/lib/inbox/repository'
-import { emitInboxItems } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsAnchoredUnder } from '@/lib/inbox/service'
 import { activeMembersHolding } from '@/lib/organizations/members-holding'
 import { versionStanding } from './installers'
 
@@ -16,11 +16,16 @@ export const OUTDATED_NOTICE_PERMISSION = ORG_PERMISSIONS.membersManage
 
 type Reporting = Pick<CadDevice, 'id' | 'organizationId' | 'userId' | 'name' | 'model' | 'platform'>
 
-/** Tells each who manages the office's people once per computer and newer version on offer that the computer runs an older one. */
+/** Tells each who manages the office's people once per computer and newer version on offer that the computer runs an older one, and settles what it told once the computer runs the newest. */
 export async function tellOfOutdatedComputer(device: Reporting, runs: string, env: NodeJS.ProcessEnv = process.env): Promise<number> {
-  const { newerVersion } = versionStanding(device.platform, runs, env)
-  if (newerVersion === null) return 0
+  const { newerVersion, knownNewest } = versionStanding(device.platform, runs, env)
   const { organizationId } = device
+  if (knownNewest) {
+    await withTenant({ organizationId }, () =>
+      resolveInboxItemsAnchoredUnder({ organizationId, types: [OUTDATED_NOTICE], anchorPrefix: `${device.id}:` })
+    )
+  }
+  if (newerVersion === null) return 0
   return withTenant({ organizationId }, async () => {
     const recipients = await activeMembersHolding(organizationId, OUTDATED_NOTICE_PERMISSION)
     const anchorId = `${device.id}:${newerVersion}`
