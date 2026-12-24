@@ -20,7 +20,8 @@ const same = (a: CadHostState, b: CadHostState): boolean =>
   a.status?.state === b.status?.state &&
   a.status?.organizationName === b.status?.organizationName &&
   a.status?.openProject === b.status?.openProject &&
-  a.status?.reason === b.status?.reason
+  a.status?.reason === b.status?.reason &&
+  a.status?.telemetry === b.status?.telemetry
 
 /** The add-on may hand over its bridge after the page has loaded, and never says when its state changed. */
 export function useCadHost(): CadHostState {

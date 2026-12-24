@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { Check, Download, FileDown, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import { useTranslations } from '@/i18n'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
 import { isDesk, useThisComputer } from '../hooks/use-this-computer'
@@ -19,6 +20,9 @@ export function InstallerOffer({ installers }: { installers: readonly CadInstall
   const t = useTranslations(cadCopy)
   const computer = useThisComputer()
   const [taken, setTaken] = useState<CadSystem | null>(null)
+  useEffect(() => {
+    if (computer !== null) capturePosthog('cad_installer_offered', { computer, offered: installers.length })
+  }, [computer, installers.length])
   if (computer === null) return null
   const choices = installers.filter(({ system }) => system === computer || computer === 'other')
   const others = computer === 'handheld' ? [] : installers.filter((installer) => !choices.includes(installer))

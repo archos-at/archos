@@ -311,6 +311,7 @@ workspace:
   # (apps/workspace/tests/test-utils/wire-v2-fixtures.ts).
   - 'contracts/wire/**'
   - 'contracts/cad-connector.json'
+  - 'contracts/cad-install-outcome.json'
   # Data the UI specs read from ci/ and .github/: the German stems
   # (english-names.spec.ts, english-only.spec.ts), the browser work loops
   # (browser-work-loops.spec.ts) and the image build action

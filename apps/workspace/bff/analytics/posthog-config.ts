@@ -42,6 +42,9 @@ export const posthogUiHost = (host: string): string => {
 
 export const REPLAY_BLOCK_CLASS = 'ph-no-capture'
 
+export const MODEL_CONTENT_ATTRIBUTE = 'data-model-content'
+export const MODEL_CONTENT = { [MODEL_CONTENT_ATTRIBUTE]: 'true' } as const
+
 export const parseReplaySampleRate = (raw: string | undefined): number => {
   const text = (raw ?? '').trim()
   if (!text) return DEFAULT_REPLAY_SAMPLE_RATE

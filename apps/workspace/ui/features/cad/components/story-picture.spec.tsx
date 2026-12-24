@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '@/i18n'
+import { buildSessionRecordingOptions } from '@/lib/analytics/posthog'
 import { StoryPicture } from './story-picture'
 
 const column = (guid: string, x: number) => ({
@@ -15,6 +16,14 @@ const picture = (words?: ReadonlyMap<string, readonly string[]>, belongsTo = 'a'
 )
 
 describe('the picture of a story', () => {
+  it('is a blank box in a session replay, flat and in space, for it draws the model', () => {
+    const blocked = buildSessionRecordingOptions(1).blockSelector ?? ''
+    render(picture())
+    expect(screen.getByTestId('cad-story-picture').matches(blocked)).toBe(true)
+    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
+    expect(screen.getByTestId('cad-story-space').closest(blocked)).not.toBeNull()
+  })
+
   it('stays the view a person looks at when the change is taken back and its values go', () => {
     const { rerender } = render(picture(new Map([['guid-1', ['30 cm']]])))
     expect(screen.getByRole('radio', { name: 'Grundriss' })).toHaveAttribute('aria-checked', 'true')

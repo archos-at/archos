@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CAD_TELEMETRY, type CadTelemetry } from '@/lib/cad/machine-telemetry'
 
 export const HOST_STATES = [
   'starting',
@@ -16,6 +17,7 @@ const hostStatusSchema = z.object({
   organizationName: z.string().nullish(),
   openProject: z.string().nullish(),
   reason: z.string().nullish(),
+  telemetry: z.string().nullish(),
 })
 
 export interface HostStatus {
@@ -24,6 +26,8 @@ export interface HostStatus {
   /** The project open in this very program: empty for one never saved, null from an add-on that does not say. */
   openProject: string | null
   reason: string | null
+  /** What the computer's IT set, null from an add-on or a connector that does not say. */
+  telemetry: CadTelemetry | null
 }
 
 export interface CadHostBridge {
@@ -38,13 +42,16 @@ declare global {
   }
 }
 
+const telemetryOf = (said: string | null | undefined): CadTelemetry | null =>
+  CAD_TELEMETRY.find((level) => level === said) ?? null
+
 export function readHostStatus(line: unknown): HostStatus | null {
   if (typeof line !== 'string') return null
   try {
     const parsed = hostStatusSchema.safeParse(JSON.parse(line))
     if (!parsed.success) return null
-    const { state, organizationName = null, openProject = null, reason = null } = parsed.data
-    return { state, organizationName, openProject, reason }
+    const { state, organizationName = null, openProject = null, reason = null, telemetry } = parsed.data
+    return { state, organizationName, openProject, reason, telemetry: telemetryOf(telemetry) }
   } catch {
     return null
   }
