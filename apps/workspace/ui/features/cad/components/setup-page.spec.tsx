@@ -119,6 +119,8 @@ describe('the page that leads into the CAD program', () => {
     const card = 'Archicad auf Ihren Rechnern'
     expect(copies.textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\. .*in Ihrem Profil unter /)
     expect(copies.textContent).toContain(`in Ihrem Profil unter ${card}.`)
+    expect(copies.textContent).toContain('für jedes Modell einzeln, wenn Sie im Projekt Dateien bearbeiten dürfen')
+    expect(within(copies).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
     expect(within(copies).getByRole('link', { name: card }).getAttribute('href')).toBe('/app/profile#cad-connection')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${PRODUCT_NAME} in Archicad`)
     const providers = screen.getByTestId('cad-setup-providers')

@@ -42,6 +42,8 @@ describe('what may be said the AI providers keep', () => {
   })
 })
 
+const KEEPING_OPENING_DE = /^(Die KI-Anbieter (behalten nichts|dürfen behalten)|Ob die KI-Anbieter etwas von Ihrem Büro behalten)\b/
+
 describe('the line that says it', () => {
   const KINDS: ProviderKeeping[] = [
     { kind: 'met' },
@@ -55,8 +57,8 @@ describe('the line that says it', () => {
   const say = (locale: 'de' | 'en', keeping: ProviderKeeping): string =>
     keepingStatus(keeping, translatorFor(organizationCopy, locale), locale)
 
-  it.each(['de', 'en'] as const)('starts in %s with whether it is met, so it can be repeated as it stands', (locale) => {
-    const opening = locale === 'de' ? /^(Erfüllt|Nicht erfüllt|Nicht für jedes Modell erfüllt|Gerade nicht (für jedes Modell )?prüfbar)\b/ : /^(Met|Not met|Not met for every model|Cannot be checked)\b/
+  it.each(['de', 'en'] as const)('starts in %s with whether the providers keep what the office sends, so it can be repeated as it stands', (locale) => {
+    const opening = locale === 'de' ? KEEPING_OPENING_DE : /^(The AI providers (keep nothing|may keep)|Whether the AI providers keep anything from your office)\b/
     for (const keeping of KINDS) expect(say(locale, keeping)).toMatch(opening)
   })
 
@@ -68,7 +70,8 @@ describe('the line that says it', () => {
   })
 
   it('names the models a question is refused for', () => {
-    expect(say('de', { kind: 'refused', count: 2, models: ['Jev 1', 'Kor 2'] })).toMatch(/^Nicht für jedes Modell erfüllt: Jev 1 und Kor 2 gibt es bei keinem Anbieter, der nichts speichert\. Fragen, die über diese Modelle laufen, werden abgelehnt/)
-    expect(say('en', { kind: 'refused', count: 1, models: ['Jev 1'] })).toMatch(/^Not met for every model: Jev 1 is offered by no provider that keeps nothing\. Questions that run on this model are refused/)
+    expect(say('de', { kind: 'refused', count: 2, models: ['Jev 1', 'Kor 2'] })).toMatch(/^Die KI-Anbieter behalten nichts von Ihrem Büro\. Deshalb sind Jev 1 und Kor 2 gesperrt: Diese Modelle gibt es nur bei Anbietern, die Daten behalten können\. Fragen dafür werden abgelehnt/)
+    expect(say('de', { kind: 'refused', count: 1, models: null })).toMatch(/Deshalb ist ein Modell Ihres Büros gesperrt: Dieses Modell gibt es nur bei Anbietern/)
+    expect(say('en', { kind: 'refused', count: 1, models: ['Jev 1'] })).toMatch(/^The AI providers keep nothing from your office\. That is why Jev 1 is blocked: this model is offered only by providers that may keep data\. Questions for it are refused/)
   })
 })

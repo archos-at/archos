@@ -17,7 +17,7 @@ export interface Leaving {
 
 const LINK = 'text-foreground underline underline-offset-4'
 
-/** Says what ending a connection stops, and what it leaves open, before it is ended. */
+/** Says what ending a connection stops, what stays, and what to do afterwards, in that order, before it is ended. */
 export function EndConnectionDialog({
   leaving,
   onClose,
@@ -61,22 +61,25 @@ export function EndConnectionDialog({
         <Points title={t('ending.stops')}>
           <li>{t('ending.stopsAccess')}</li>
           <li>{t('ending.stopsCopies')}</li>
-          <li>{person === null ? t('ending.returnsMine') : t('ending.returns', { person })}</li>
         </Points>
         <Points title={t('ending.stays')}>
-          <li>{t('ending.staysWriting')}</li>
+          <li>{person === null ? t('ending.staysPersonMine') : t('ending.staysPerson', { person })}</li>
           <li>{t('ending.staysFiles')}</li>
+          <li>{t('ending.staysWriting')}</li>
+        </Points>
+        <Points title={t('ending.after')}>
+          <li>{person === null ? t('ending.returnsMine') : t('ending.returns', { person })}</li>
           <li>
             {person === null ? (
               <>
-                {t('ending.staysBrowser')}{' '}
+                {t('ending.goneMine')}{' '}
                 <Link href={SESSIONS_PATH} className={LINK}>
                   {t('ending.sessionsMine')}
                 </Link>
               </>
             ) : (
               <>
-                {t('ending.staysBrowserTheirs')}{' '}
+                {t('ending.leftTheirs', { person })}{' '}
                 <Link href={PEOPLE_PATH} className={LINK}>
                   {t('ending.removePerson')}
                 </Link>

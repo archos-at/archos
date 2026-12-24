@@ -58,10 +58,10 @@ describe('ZdrPolicySection', () => {
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ enabled: false })
   })
 
-  it('says plainly while ZDR is off that it is not met and that the providers may keep what they get', () => {
+  it('says plainly while ZDR is off that the providers may keep what they get', () => {
     section({ zdrOnly: false, coverage: null })
     expect(screen.getByTestId('zdr-standing')).toHaveAttribute('data-standing', 'allowed')
-    expect(screen.getByTestId('zdr-standing')).toHaveTextContent(/^Not met: your office lets the providers keep questions/)
+    expect(screen.getByTestId('zdr-standing')).toHaveTextContent(/^The AI providers may keep what your office sends them/)
   })
 
   it('names a 403 as a permission problem, not a generic failure', async () => {
@@ -92,7 +92,7 @@ describe('ZdrPolicySection', () => {
 
   it('says it cannot be checked for every model when the ZDR list could not be read, and that nothing is kept', () => {
     section({ coverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
-    expect(screen.getByTestId('zdr-standing')).toHaveTextContent(/^Cannot be checked for every model right now\. Nothing is kept all the same/)
+    expect(screen.getByTestId('zdr-standing')).toHaveTextContent(/^The AI providers keep nothing from your office: every question goes only to providers that keep nothing\. Whether every model .* cannot be checked right now/)
   })
 
   it('leaves the switch to be used while it cannot be read whether the rule reaches the office’s key', () => {
@@ -129,7 +129,7 @@ describe('the AI settings and the page about Archicad', () => {
   ])('say the same one line when %s', (_case, standing) => {
     const { archicad } = bothPages(standing)
     const line = screen.getByTestId('zdr-standing').textContent ?? ''
-    expect(line).toMatch(/^(Erfüllt|Nicht erfüllt|Nicht für jedes Modell erfüllt|Gerade nicht (für jedes Modell )?prüfbar)\b/)
+    expect(line).toMatch(/^(Die KI-Anbieter (behalten nichts|dürfen behalten)|Ob die KI-Anbieter etwas von Ihrem Büro behalten)\b/)
     expect(archicad).toContain(line)
   })
 })

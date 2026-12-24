@@ -65,8 +65,8 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           {known?.sharesModels && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
               {t('setup.copies')} {t('setup.copiesOff')}{' '}
-              <PlaceLink place="ownComputers" data-attr="cad-setup-copies-where" />
-              .
+              <PlaceLink place="ownComputers" data-attr="cad-setup-copies-where" />. {t('setup.copiesOffice')}{' '}
+              <PlaceLink place="officeCopies" data-attr="cad-setup-copies-office" />.
             </p>
           )}
           <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">

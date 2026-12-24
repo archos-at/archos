@@ -63,7 +63,8 @@ function WhereNewVersionsGo({ places }: { places: readonly OfficeModelView[] }):
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   if (places.some(({ standing }) => standing.copying.kind === 'office-off')) return null
-  const named = (kind: ModelCopying['kind']): string[] => places.filter(({ standing }) => standing.copying.kind === kind).map(({ project }) => project.name)
+  const named = (kind: ModelCopying['kind']): string[] =>
+    places.filter(({ standing }) => standing.copying.kind === kind).map(({ project }) => t('office.copies.projectNamed', { project: project.name }))
   const list = (names: string[]): string => new Intl.ListFormat(locale, { type: 'conjunction' }).format(names)
   const [receiving, paused] = [named('on'), named('paused')]
   const words =
