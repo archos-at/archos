@@ -409,7 +409,7 @@ export const cad: typeof en.cad = {
     createNamed: 'Projekt „{name}“ anlegen',
     creating: 'Projekt wird angelegt',
     newName: 'Neues Projekt',
-    copyingAsked: 'Ob Fassungen von „{model}“ ins Projekt kopiert werden, fragt {productName} Sie gleich danach. Bis dahin kommt nichts ins Projekt.',
+    copyingAsked: 'Ob Fassungen von „{model}“ ins Projekt kopiert werden, fragt {productName} Sie gleich danach. Bis dahin kommt von diesem Rechner nichts ins Projekt.',
     copyingOff: 'Ihr Büro hat das Kopieren aus Archicad ausgeschaltet. Von „{model}“ kommt nichts ins Projekt.',
   },
   station: {
@@ -465,6 +465,10 @@ export const cad: typeof en.cad = {
   sharing: {
     asks:
       'Soll „{model}“ ins Projekt kopiert werden? Dann kommt, solange es in Archicad offen ist, jede geänderte Fassung von selbst zu den Dateien des Projekts, und alle mit Zugang zum Projekt können sie öffnen. Bis Sie antworten, kommt nichts ins Projekt.',
+    asksCopied:
+      '„{model}“ kommt schon als 3D-Kopie ins Projekt „{project}“, eingeschaltet seit {time}, von einem anderen Rechner. Sollen auch Ihre Änderungen von hier dorthin kommen? Bis Sie antworten, kommt von diesem Rechner nichts dazu.',
+    copiedThere: '„{model}“ kommt als 3D-Kopie ins Projekt „{project}“, auch von diesem Rechner. Eingeschaltet seit {time}.',
+    read: 'Verstanden',
     pausedThere: 'Im Projekt ist das Kopieren für „{model}“ ausgeschaltet. Es kommt nichts ins Projekt, bis es dort jemand wieder einschaltet.',
     pausedThereBy: 'Im Projekt hat {person} das Kopieren für „{model}“ ausgeschaltet. Es kommt nichts ins Projekt, bis es dort jemand wieder einschaltet.',
     share: 'Ins Projekt kopieren',
@@ -485,7 +489,7 @@ export const cad: typeof en.cad = {
     current: 'so wie jetzt offen',
     paused: 'Kopieren ist ausgeschaltet',
     off: 'Das Büro hat das Kopieren ausgeschaltet',
-    notSent: 'Kein Rechner schickt die Datei aus Archicad in dieses Projekt.',
+    notSent: 'Kein Rechner schickt eine 3D-Kopie aus Archicad in dieses Projekt.',
     switch: 'Ins Projekt kopieren',
     whileOn: 'Solange das Modell offen ist, kommt ein geänderter Stand als neue Fassung zu den Dateien des Projekts in {productName}: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Was sich nicht geändert hat, kommt nicht noch einmal. Sehen kann sie nur, wer Zugang zum Projekt hat. Schalten Sie es aus, kommt von diesem Modell nichts mehr ins Projekt, auch wenn es jemand anderes öffnet. Fassungen, die schon da sind, bleiben.',
     whileOff: 'Es kommt keine neue Fassung ins Projekt. Alle Fassungen bis zur letzten ({time}) sehen dort weiterhin alle mit Zugang zum Projekt. Löschen kann sie, wer die Personen im Büro verwaltet, unter',
@@ -584,21 +588,24 @@ export const cad: typeof en.cad = {
       mine: 'Ihr Rechner',
       neverSeen: 'Noch nie gesehen',
       projects: 'Zuletzt offen: {projects}',
-      version: 'Version {version}',
-      newer: 'neue Version {version} verfügbar',
-      newest: 'aktuell',
+      version: '{productName} in Archicad {version}',
+      newer: 'neue Version {version} in der Datei für Ihre IT',
+      newest: 'aktuell wie die Datei für Ihre IT',
+      others:
+        'Die Version oben gilt nur für {productName} in Archicad. Meldet Tapir in Archicad eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im Text für die IT steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',
       hidden: '{count, plural, one {# Projekt, das Sie nicht öffnen dürfen} other {# Projekte, die Sie nicht öffnen dürfen}}',
       endNamed: 'Verbindung beenden: {computer}, {person}',
     },
     copies: {
-      description: 'Gehört ein Modell zu einem Projekt, legt {productName} dort jede neue Fassung davon ab. So sehen es auch alle, die kein Archicad haben.',
+      description: 'Die 3D-Kopie im Projekt sehen auch alle, die kein Archicad haben.',
+      rule: 'Gehört ein Modell zu einem Projekt, kommt es erst dann als 3D-Kopie dorthin, wenn die Person, die es in Archicad offen hat, dort einmal „{saidYesInProgram}“ gewählt hat. Danach kommt jede neue Fassung von selbst, bis jemand es ausschaltet: für das ganze Büro mit „{officeOn}“, für ein Modell mit „{modelOn}“ bei seinem Projekt.',
       facts: {
         what: {
           label: 'Was',
           text: 'Das ganze 3D-Modell im offenen Austauschformat IFC: Bauteile, Räume und Objekte mit Maßen, Materialien und Eigenschaften, auch auf ausgeblendeten Ebenen.',
         },
-        not: { label: 'Was nicht', text: 'Die Archicad-Datei selbst, Pläne, Layouts, Texte und Bemaßungen.' },
-        when: { label: 'Wann', text: 'Erst wenn die Person, die das Modell in Archicad offen hat, dazu ja gesagt hat. Dann von selbst, solange es offen ist: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Was sich nicht geändert hat, kommt nicht noch einmal.' },
+        not: { label: 'Was nicht', text: 'Die Archicad-Datei selbst (.pln) verlässt den Rechner nie. Auch Pläne, Layouts, Texte und Bemaßungen kommen nicht mit.' },
+        when: { label: 'Wann', text: '{rule} Neue Fassungen kommen, solange es offen ist: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Was sich nicht geändert hat, kommt nicht noch einmal.' },
         where: { label: 'Wo es liegt', text: 'Bei den Dateien des Projekts in {productName}, als eine einzige Datei mit ihren Fassungen, gespeichert in {place}.' },
         who: { label: 'Wer es sieht', text: 'Alle, die diese Datei im Projekt öffnen dürfen. Wer keinen Zugang zum Projekt hat, etwa Ihr Auftraggeber, sieht das Modell nicht, auch nicht über einen Link.' },
         long: {
@@ -613,6 +620,15 @@ export const cad: typeof en.cad = {
       switch: 'Modelle ins Projekt kopieren',
       switchHint: 'Gilt für das ganze Büro: Ausgeschaltet kommt aus keinem Modell etwas Neues dazu. Vorhandene Fassungen löschen Sie unten. Ein einzelnes Modell schalten Sie unten bei seinem Projekt ab, mit „{switch}“. Denselben Schalter je Modell hat jede Person im Profil unter „{place}“, für die Modelle der eigenen Rechner. Umlegen darf ihn, wer im Projekt Dateien bearbeiten darf.',
       readOnly: 'Nur Organisations-Admins können das ändern.',
+      choice: {
+        byDefault: 'Eingeschaltet, so ist es voreingestellt. Umgelegt hat den Schalter noch niemand.',
+        onSince: 'Für das ganze Büro eingeschaltet seit {time}.',
+        onSinceBy: 'Für das ganze Büro eingeschaltet seit {time}, von {name}.',
+        offSince: 'Für das ganze Büro ausgeschaltet seit {time}.',
+        offSinceBy: 'Für das ganze Büro ausgeschaltet seit {time}, von {name}.',
+        onUnrecorded: 'Eingeschaltet. Wer den Schalter wann umgelegt hat, wurde damals noch nicht festgehalten.',
+        offUnrecorded: 'Ausgeschaltet. Wer den Schalter wann umgelegt hat, wurde damals noch nicht festgehalten.',
+      },
       saved: 'Gespeichert.',
       saveFailed: 'Das ließ sich nicht speichern. Bitte versuchen Sie es erneut.',
       models: 'Archicad-Modelle in Projekten',
@@ -623,9 +639,9 @@ export const cad: typeof en.cad = {
       inProjects: 'in {count} Projekten',
       projectNamed: '„{project}“',
       whereNew: {
-        one: 'Nur das Projekt {projects} bekommt neue Fassungen. Archicad schickt die Datei nur dorthin.',
-        several: 'Die Projekte {projects} bekommen neue Fassungen. Jeder Rechner schickt die Datei in das Projekt, mit dem er sie verknüpft hat.',
-        none: 'Keines dieser Projekte bekommt neue Fassungen, denn kein Rechner schickt die Datei mehr dorthin.',
+        one: 'Nur das Projekt {projects} bekommt neue Fassungen: Archicad schickt die 3D-Kopie als IFC nur dorthin.',
+        several: 'Die Projekte {projects} bekommen neue Fassungen. Jeder Rechner schickt die 3D-Kopie als IFC in das Projekt, mit dem er das Modell verknüpft hat.',
+        none: 'Keines dieser Projekte bekommt neue Fassungen, denn kein Rechner schickt mehr eine 3D-Kopie dorthin.',
         paused: 'Gerade bekommt keines dieser Projekte neue Fassungen: {count, plural, one {Im Projekt {projects}} other {In den Projekten {projects}}} ist das Kopieren ausgeschaltet.',
         kept: '{count, plural, one {Im anderen Projekt bleiben die älteren Fassungen.} other {In den # anderen Projekten bleiben die älteren Fassungen.}}',
         keptAll: 'Die Fassungen, die schon da sind, bleiben erhalten.',

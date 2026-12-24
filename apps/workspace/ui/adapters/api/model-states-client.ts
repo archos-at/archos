@@ -1,5 +1,6 @@
 import { cadJson, cadPathOf } from './cad-request'
 import type { CadSharedModelView, CadStateView } from '@/lib/cad/states/state-wire'
+import type { ModelSharingStanding } from '@/lib/organizations/organization-wire'
 
 const read = <T>(projectId: string, body: object, signal?: AbortSignal): Promise<T> =>
   cadJson(`${cadPathOf(projectId)}/read`, { method: 'POST', body, signal })
@@ -15,5 +16,4 @@ const SHARING = '/api/organization/model-sharing'
 export const readModelSharing = async (signal?: AbortSignal): Promise<boolean> =>
   (await cadJson<{ on: boolean }>(SHARING, { signal })).on
 
-export const saveModelSharing = async (on: boolean): Promise<boolean> =>
-  (await cadJson<{ on: boolean }>(SHARING, { method: 'PUT', body: { on } })).on
+export const saveModelSharing = (on: boolean): Promise<ModelSharingStanding> => cadJson<ModelSharingStanding>(SHARING, { method: 'PUT', body: { on } })

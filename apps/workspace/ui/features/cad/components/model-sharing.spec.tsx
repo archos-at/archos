@@ -11,7 +11,7 @@ import { CadClientProvider } from '../hooks/client-context'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { LinkedModelRow } from './linked-model-row'
 import { LinkStep } from './link-step'
-import { ShareOpenModel } from './model-sharing'
+import { CopiedOpenModel, ShareOpenModel, useCopiedHere } from './model-sharing'
 
 const model: CadModelView = {
   deviceId: 'd',
@@ -81,7 +81,7 @@ const pickProject = async () => fireEvent.click(await screen.findByRole('button'
 describe('linking a model', () => {
   it('chooses nothing about copying for the person, and says the question comes after the project', async () => {
     draw(step(), {})
-    expect(await screen.findByTestId('cad-copying-after-link')).toHaveTextContent(/^Ob Fassungen von „Haus B neu\.pln“ ins Projekt kopiert werden, fragt .+ Sie gleich danach\. Bis dahin kommt nichts ins Projekt\.$/)
+    expect(await screen.findByTestId('cad-copying-after-link')).toHaveTextContent(/^Ob Fassungen von „Haus B neu\.pln“ ins Projekt kopiert werden, fragt .+ Sie gleich danach\. Bis dahin kommt von diesem Rechner nichts ins Projekt\.$/)
     expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ins Projekt kopieren' })).toBeNull()
   })
@@ -168,7 +168,7 @@ describe('a linked model', () => {
 
   it('offers no switch where no computer sends the model, and says why nothing new comes', async () => {
     draw(row, { models: () => Promise.resolve([shared({ standing: { copying: { kind: 'not-sent' } } })]) })
-    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Kein Rechner schickt die Datei aus Archicad in dieses Projekt\. Es kommt keine neue Fassung/)
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Kein Rechner schickt eine 3D-Kopie aus Archicad in dieses Projekt\. Es kommt keine neue Fassung/)
     expect(screen.queryByRole('switch')).toBeNull()
   })
 
@@ -199,10 +199,10 @@ describe('a linked model', () => {
 
   it('has no answer yet: asks with two equal answers, and copies only after the yes', async () => {
     const unanswered = { ...linked, linkedModelId: null, shares: null }
-    const link = draw(<ShareOpenModel model={unanswered} onAnswered={() => undefined} question="Soll es ins Projekt?" />, {})
+    const link = draw(<ShareOpenModel model={unanswered} onAnswered={() => undefined} asks />, {})
     const yes = await screen.findByRole('button', { name: 'Ins Projekt kopieren' })
     const no = screen.getByRole('button', { name: 'Nicht kopieren' })
-    expect(screen.getByText('Soll es ins Projekt?')).toBeInTheDocument()
+    expect(screen.getByText(/^Soll „Haus B neu\.pln“ ins Projekt kopiert werden\?.+Bis Sie antworten, kommt nichts ins Projekt\.$/)).toBeInTheDocument()
     expect(yes.className).toBe(no.className)
     expect(link).not.toHaveBeenCalled()
     fireEvent.click(yes)
@@ -216,14 +216,68 @@ describe('a linked model', () => {
   })
 
   it('says so instead of asking where the project has switched copying of this model off', async () => {
-    const link = draw(<ShareOpenModel model={{ ...linked, shares: null }} onAnswered={() => undefined} question="Soll es ins Projekt?" />, {
+    const link = draw(<ShareOpenModel model={{ ...linked, shares: null }} onAnswered={() => undefined} asks />, {
       models: () => Promise.resolve([shared({ standing: { copying: paused('Bert Zweiter') } })]),
     })
     expect(await screen.findByTestId('cad-copying-paused-there')).toHaveTextContent(
       'Im Projekt hat Bert Zweiter das Kopieren für „Haus B neu.pln“ ausgeschaltet. Es kommt nichts ins Projekt, bis es dort jemand wieder einschaltet.'
     )
-    expect(screen.queryByText('Soll es ins Projekt?')).toBeNull()
+    expect(screen.queryByText(/^Soll /)).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
     expect(link).not.toHaveBeenCalled()
+  })
+
+  it('says, where another computer copies the model already, into which project and since when, and asks only about changes from here', async () => {
+    const link = draw(<ShareOpenModel model={{ ...linked, shares: null }} onAnswered={() => undefined} asks />, { models: () => Promise.resolve([shared()]) })
+    expect(
+      await screen.findByText(
+        /^„Haus B neu\.pln“ kommt schon als 3D-Kopie ins Projekt „Haus B“, eingeschaltet seit .+, von einem anderen Rechner\. Sollen auch Ihre Änderungen von hier dorthin kommen\? Bis Sie antworten, kommt von diesem Rechner nichts dazu\.$/
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Bis Sie antworten, kommt nichts ins Projekt/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ins Projekt kopieren' }))
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', { shares: true }))
+  })
+})
+
+describe('a model this computer copies already', () => {
+  const copied = { ...model, linkedProjectId: 'p1', linkedProjectName: 'Haus B', linkedModelId: 'm1', shares: true }
+
+  function Told({ model: open, onRead }: { model: CadModelView | null; onRead: () => void }) {
+    const here = useCopiedHere(open)
+    return here ? <CopiedOpenModel model={copied} copied={here} onRead={onRead} /> : <p>nichts</p>
+  }
+
+  it('says into which project, since when, and whose the newest version is, instead of a question', async () => {
+    draw(<Told model={copied} onRead={() => undefined} />, { models: () => Promise.resolve([shared()]) })
+    expect(await screen.findByTestId('cad-copied-there')).toHaveTextContent(
+      /^„Haus B neu\.pln“ kommt als 3D-Kopie ins Projekt „Haus B“, auch von diesem Rechner\. Eingeschaltet seit .+\. Aktuelle Fassung: heute, \d\d:\d\d, Anna$/
+    )
+    expect(screen.queryByRole('button', { name: 'Nicht kopieren' })).toBeNull()
+  })
+
+  it('has nothing to tell where the project does not get the model from any computer', async () => {
+    const models = vi.fn(() => Promise.resolve([shared({ standing: { copying: { kind: 'not-sent' } } })]))
+    draw(<Told model={copied} onRead={() => undefined} />, { models })
+    await waitFor(() => expect(models).toHaveBeenCalled())
+    expect(await screen.findByText('nichts')).toBeInTheDocument()
+  })
+
+  it('stops with its one switch, and then says since when it is off', async () => {
+    const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([shared({ standing: { copying: paused() } })]))
+    draw(<Told model={copied} onRead={() => undefined} />, { models: () => Promise.resolve([shared()]), pause })
+    const copying = await screen.findByRole('switch', { name: '„Haus B neu.pln“ ins Projekt „Haus B“ kopieren' })
+    expect(copying).toBeChecked()
+    fireEvent.click(copying)
+    await waitFor(() => expect(pause).toHaveBeenCalledExactlyOnceWith('p1', 'm1', true))
+    await waitFor(() => expect(screen.getByTestId('cad-copied-there')).toHaveTextContent(/^Im Projekt ausgeschaltet seit /))
+    expect(screen.getByRole('switch')).not.toBeChecked()
+  })
+
+  it('is told once: its press says it was read', async () => {
+    const onRead = vi.fn()
+    draw(<Told model={copied} onRead={onRead} />, { models: () => Promise.resolve([shared()]) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Verstanden' }))
+    expect(onRead).toHaveBeenCalledOnce()
   })
 })

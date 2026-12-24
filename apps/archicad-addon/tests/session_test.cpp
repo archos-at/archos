@@ -267,14 +267,26 @@ void leavesNoPlaceholderInATextOrPage ()
     }
 }
 
-void asksOnlyWhoIsConnectingAndLeavesCopyingToItsOwnQuestion ()
+void asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ()
 {
     const std::string german = textsIn (Language::German).connectExplanation;
     const std::string english = textsIn (Language::English).connectExplanation;
-    CHECK (german.find ("Hochgeladen wird damit noch nichts: Ob Fassungen davon in ein Projekt kopiert werden, fragt ") != std::string::npos);
-    CHECK (german.find ("wenn Sie das Projekt gew\xC3\xA4hlt haben. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
-    CHECK (english.find ("Nothing is uploaded yet: whether versions of it are copied into a project, ") != std::string::npos);
-    CHECK (english.find ("once you have chosen the project. If this is not your name, do not connect.") != std::string::npos);
+    CHECK (german.find ("Ob Fassungen davon in ein Projekt kopiert werden, zeigt danach die Palette (im Men\xC3\xBC ") != std::string::npos);
+    CHECK (german.find (", sobald feststeht, zu welchem Projekt in ") != std::string::npos);
+    CHECK (german.find (" das Modell geh\xC3\xB6rt. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
+    CHECK (english.find ("Whether versions of it are copied into a project, the palette shows afterwards (in the ") != std::string::npos);
+    CHECK (english.find (", once it is settled which project in ") != std::string::npos);
+    CHECK (english.find (" the model belongs to. If this is not your name, do not connect.") != std::string::npos);
+}
+
+void promisesNoQuestionThatAnEarlierYesLeavesOut ()
+{
+    for (const char* const promise : { "fragt ", "Hochgeladen wird damit noch nichts", "wenn Sie das Projekt gew\xC3\xA4hlt haben" }) {
+        CHECK (textsIn (Language::German).connectExplanation.find (promise) == std::string::npos);
+    }
+    for (const char* const promise : { "asks you", "Nothing is uploaded yet", "once you have chosen the project" }) {
+        CHECK (textsIn (Language::English).connectExplanation.find (promise) == std::string::npos);
+    }
 }
 
 void saysTheDialogIsNotThePalette ()
@@ -319,7 +331,8 @@ int main ()
     forgivesOldCrashesAfterAStableRun ();
     reportsAMissingOrUnstartableConnector ();
     choosesTheLanguageOfArchicad ();
-    asksOnlyWhoIsConnectingAndLeavesCopyingToItsOwnQuestion ();
+    asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ();
+    promisesNoQuestionThatAnEarlierYesLeavesOut ();
     saysTheDialogIsNotThePalette ();
     agreesToNoUploadWithTheSamePress ();
     leavesNoPlaceholderInATextOrPage ();

@@ -10,6 +10,8 @@ contract: unknown
 data_classes: [model_io, tenant_content]
 purposes: [service_provision, quality_evaluation]
 holds_tenant_text: true
+model_gateway:
+  credential_provider: openrouter
 deletion:
   status: partial
   de: >-

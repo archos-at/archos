@@ -1,21 +1,30 @@
 import 'server-only'
+import { z } from 'zod'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { restartUnpausedCopying } from '@/lib/cad/states/state-repository'
 import { findOrganization } from './repository'
-import { writeDedicatedOrgSetting } from './service'
+import { writeDedicatedOrgSettings } from './service'
 
 export const MODEL_SHARING_SETTING = 'modelSharing'
+export const MODEL_SHARING_CHOICE_SETTING = 'modelSharingChoice'
+
+export const modelSharingChoiceRecord = z.object({ at: z.iso.datetime({ offset: true }), by: z.string().min(1) })
+
+export const settingsOf = async (organizationId: string): Promise<Record<string, unknown>> =>
+  ((await findOrganization(organizationId))?.settings ?? {}) as Record<string, unknown>
 
 export async function modelSharingOn(organizationId: string): Promise<boolean> {
-  const row = await findOrganization(organizationId)
-  return ((row?.settings ?? {}) as Record<string, unknown>)[MODEL_SHARING_SETTING] !== false
+  return (await settingsOf(organizationId))[MODEL_SHARING_SETTING] !== false
 }
 
-export async function saveModelSharing(session: AuthorizedSession, on: boolean, request: Request): Promise<boolean> {
+export async function saveModelSharing(session: AuthorizedSession, on: boolean, request: Request, now = new Date()): Promise<boolean> {
   const previous = await modelSharingOn(session.organizationId)
-  await writeDedicatedOrgSetting(session.organizationId, MODEL_SHARING_SETTING, on)
-  if (on && !previous) await restartUnpausedCopying(session.organizationId, new Date())
+  await writeDedicatedOrgSettings(session.organizationId, {
+    [MODEL_SHARING_SETTING]: on,
+    [MODEL_SHARING_CHOICE_SETTING]: modelSharingChoiceRecord.parse({ at: now.toISOString(), by: session.userId }),
+  })
+  if (on && !previous) await restartUnpausedCopying(session.organizationId, now)
   await recordAuditEvent({
     organizationId: session.organizationId,
     actor: { userId: session.userId, email: session.email },

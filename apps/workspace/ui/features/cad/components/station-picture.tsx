@@ -49,6 +49,7 @@ export const ICON_OF: Readonly<Record<PicturedKind, LucideIcon | 'busy'>> = {
   unlinked: FileBox,
   elsewhere: FileBox,
   unshared: Users,
+  copied: Users,
 }
 
 const Tile = ({ children }: { children: ReactNode }): JSX.Element => (

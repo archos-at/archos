@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n'
 import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
+import { copyRule } from '@/lib/cad/copy-rule'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from '@/lib/cad/setup-wire'
 import { DOORWAY_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH } from './office'
 
@@ -13,6 +14,9 @@ export const contractRequestHref = (t: Translator): string =>
   `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(t('install.office.mine.mail.subject'))}&body=${encodeURIComponent(t('install.office.mine.mail.body'))}`
 
 const MACOS_SUPPORT = '/Library/Application Support/WorkspacePanel'
+const WINDOWS_FOLDER = `%ProgramFiles%\\${PRODUCT_NAME} in Archicad`
+
+export const ONLINE_CHECKS_SCRIPT: Readonly<Record<CadSystem, string>> = { windows: 'set_tapir_online_checks.ps1', macos: 'set_tapir_online_checks.js' }
 
 /** What an office's IT runs on every machine; the installer asks nothing and learns the workspace's address from it. */
 export function silentCommand({ system, fileName }: CadInstaller, origin: string): string {
@@ -32,7 +36,12 @@ const portOf = (origin: string): string => new URL(origin).port || (isPlain(orig
 const protocolOf = (origin: string): string => (isPlain(origin) ? 'HTTP' : 'HTTPS')
 
 export const removalCommand = (system: CadSystem): string =>
-  system === 'windows' ? `"%ProgramFiles%\\${PRODUCT_NAME} in Archicad\\remove.exe" /VERYSILENT` : `sudo "${MACOS_SUPPORT}/uninstall.sh"`
+  system === 'windows' ? `"${WINDOWS_FOLDER}\\remove.exe" /VERYSILENT` : `sudo "${MACOS_SUPPORT}/uninstall.sh"`
+
+export const onlineChecksCommand = (system: CadSystem): string =>
+  system === 'windows'
+    ? `powershell -NoProfile -ExecutionPolicy Bypass -File "${WINDOWS_FOLDER}\\${ONLINE_CHECKS_SCRIPT.windows}"`
+    : `osascript -l JavaScript "${MACOS_SUPPORT}/${ONLINE_CHECKS_SCRIPT.macos}"`
 
 export const setApart = (lead: string, ...values: string[]): string => `${[lead, ...values.map((value) => `  ${value}`)].join('\n\n')}\n`
 
@@ -52,8 +61,17 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
     ...installers.map((one) => setApart(say('file', { system: named(one.system), address: one.address }), silentCommand(one, origin)).trimEnd()),
     ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`)),
     `${say('before')}\n${listed([say('versions'), say('rights'), say('network', { address: origin, port: portOf(origin), protocol: protocolOf(origin) }), t('install.office.its.tapir'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
-    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), say(copiesModels ? 'copies' : 'copiesOff', { address: `${origin}${OFFICE_COPIES_PATH}` })])}`,
+    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), say(copiesModels ? 'copies' : 'copiesOff', { address: `${origin}${OFFICE_COPIES_PATH}`, rule: copyRule(t) }), ...installers.map(({ system }) => setApart(say(`tapirChecks.${system}`), onlineChecksCommand(system)).trimEnd())])}`,
     `${say('later')}\n${listed([say('update', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), ...installers.map(({ system }) => setApart(say('remove', { system: named(system) }), removalCommand(system))), signIn])}`,
     say('questions', { email: CONTACT_EMAIL }),
   ].join('\n\n')
+}
+
+export function unbrokenParts(installers: readonly CadInstaller[], origin: string): string[] {
+  return [
+    ...installers.flatMap((one) => [one.address, silentCommand(one, origin), checksumCommand(one), removalCommand(one.system), onlineChecksCommand(one.system), ...(one.sha256 ? [one.sha256] : [])]),
+    ...[DOORWAY_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH].map((path) => `${origin}${path}`),
+    origin,
+    CONTACT_EMAIL,
+  ]
 }

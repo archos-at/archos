@@ -234,10 +234,10 @@ describe('where the person stands', () => {
   describe('beside a chat', () => {
     const notice = (
       over: Partial<CadConnectionView>,
-      { status, ...where }: { status?: HostStatus; inside?: boolean; wasOpen?: boolean; projectId?: string | null }
+      { status, ...where }: { status?: HostStatus; inside?: boolean; wasOpen?: boolean; projectId?: string | null; toldOfCopying?: ReadonlySet<string> | null }
     ) => {
       const now = connection(over)
-      const place = { projectId: 'p', inside: status !== undefined, wasOpen: false, ...where }
+      const place = { projectId: 'p', inside: status !== undefined, wasOpen: false, toldOfCopying: new Set<string>(), ...where }
       return noticeOf(stationOf(now, around({ host: status ?? null })), now, place)
     }
     const blocked = { ...device, problems: [{ reason: 'not_answering', message: '', instanceId: 'i' }] }
@@ -268,6 +268,14 @@ describe('where the person stands', () => {
       expect(notice(old, {})).toMatchObject({ kind: 'unshared' })
       expect(notice({ ...old, sharesModels: false }, {})).toBeNull()
       expect(notice({ models: [{ ...two[0], shares: false }] }, {})).toBeNull()
+    })
+    it('tells once that a model is copied from here, and not before it has read what this computer was told', () => {
+      const copied = { models: [{ ...two[0], linkedModelId: 'm1' }] }
+      expect(notice(copied, { status: host('connected') })).toMatchObject({ kind: 'copied' })
+      expect(notice(copied, { status: host('connected'), toldOfCopying: new Set(['m1']) })).toBeNull()
+      expect(notice(copied, { status: host('connected'), toldOfCopying: null })).toBeNull()
+      expect(notice({ ...copied, sharesModels: false }, { status: host('connected') })).toBeNull()
+      expect(notice({ models: [{ ...two[0], linkedModelId: 'm1', shares: null }] }, {})).toMatchObject({ kind: 'unshared' })
     })
   })
 })

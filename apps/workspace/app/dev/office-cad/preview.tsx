@@ -24,8 +24,8 @@ export function OfficeCadPreview(): JSX.Element {
     <CadFrame>
       <main className="bg-background flex min-h-dvh max-w-4xl flex-col gap-6 px-4 py-6">
         <Heading />
-        <OfficeCopyingProvider initial canEdit={as !== 'member'} save={(on) => Promise.resolve(on)}>
-          <OfficeRolloutCard installers={INSTALLERS.slice(0, 1)} facts={{ storedIn: 'Österreich (Wien)', keeping, models: { makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'OpenAI', seatCountryId: 'US' }], modelsWithoutMaker: [], throughPlatformProvider: true } }} />
+        <OfficeCopyingProvider initial={{ on: true, choice: { kind: 'default' } }} canEdit={as !== 'member'} save={(on) => Promise.resolve({ on, choice: { kind: 'recorded', at: new Date().toISOString(), by: 'Anna Erste' } })}>
+          <OfficeRolloutCard installers={INSTALLERS.slice(0, 1)} facts={{ storedIn: 'Österreich (Wien)', keeping, models: { makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'OpenAI', seatCountryId: 'US' }], modelsWithoutMaker: [] }, gateway: { company: 'OpenRouter, Inc.', seatCountryId: 'US' } }} />
           <OfficeComputersCard seesAll={as !== 'member'} client={client} />
           <OfficeCopiesCard storedIn="Österreich (Wien)" client={client} />
         </OfficeCopyingProvider>

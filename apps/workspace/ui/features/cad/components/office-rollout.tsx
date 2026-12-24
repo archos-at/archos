@@ -11,9 +11,9 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
-import { OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
+import { OfficeCopyingChoice, OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
 import { PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
-import { contractRequestHref, fileAddress, rolloutText, systemsWithoutFile } from '../lib/office-rollout'
+import { contractRequestHref, fileAddress, rolloutText, systemsWithoutFile, unbrokenParts } from '../lib/office-rollout'
 import { InstallerWarning } from './installer-warning'
 import { MoreInPlace } from './more-in-place'
 import { HowToStop, More, OfficeQuestion, WhatHappensWhere } from './office-read'
@@ -22,6 +22,29 @@ import { Step } from './step'
 
 const markWhole = (text: HTMLPreElement | null): void => {
   if (text) window.getSelection()?.selectAllChildren(text)
+}
+
+const escaped = (part: string): string => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function ItText({ text, unbroken, mark }: { text: string; unbroken: readonly string[]; mark: boolean }): JSX.Element {
+  const whole = new RegExp(`(${[...unbroken].sort((a, b) => b.length - a.length).map(escaped).join('|')})`)
+  return (
+    <pre
+      ref={mark ? markWhole : undefined}
+      className="bg-desk rounded-surface overflow-x-auto p-4 font-sans text-sm leading-relaxed break-normal whitespace-pre-wrap"
+      data-testid="cad-rollout-text"
+    >
+      {text.split(whole).map((part, index) =>
+        index % 2 === 1 ? (
+          <span key={index} className="font-mono whitespace-pre" data-unbroken="">
+            {part}
+          </span>
+        ) : (
+          part
+        )
+      )}
+    </pre>
+  )
 }
 
 /** What the office manager does, and the one text their IT can work from. */
@@ -71,13 +94,7 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
           {t('install.office.mine.send')}
           <div className="mt-1">
             <MoreInPlace label={t('install.office.read')} open={reads} onOpenChange={setReads} data-attr="cad-rollout-read">
-              <pre
-                ref={copied === 'refused' ? markWhole : undefined}
-                className="bg-desk rounded-surface text-meta p-3 font-sans whitespace-pre-wrap [overflow-wrap:anywhere]"
-                data-testid="cad-rollout-text"
-              >
-                {reads && written()}
-              </pre>
+              {reads && <ItText text={written()} unbroken={unbrokenParts(installers, window.location.origin)} mark={copied === 'refused'} />}
             </MoreInPlace>
           </div>
           <Button type="button" size="sm" className="mt-1 flex" onClick={() => void copy()} data-attr="cad-rollout-copy">
@@ -101,10 +118,10 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
   )
 }
 
-/** The office's decision on copying models, made here before the IT gets its text, with the switch and how it stands now. */
+/** The office's switch for copying models, here before the IT gets its text, with how it stands and who set it when. */
 function CopyingDecision(): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { on, canEdit } = useOfficeCopying()
+  const { canEdit } = useOfficeCopying()
   return (
     <div className="flex flex-col gap-2" data-testid="cad-rollout-copying">
       <span>{t('install.office.mine.copying')}</span>
@@ -112,7 +129,7 @@ function CopyingDecision(): JSX.Element {
         <OfficeCopyingSwitch id="rollout-model-sharing" />
         <span className="flex flex-col">
           <span className="font-medium">{t('office.copies.switch')}</span>
-          <span className="text-muted-foreground text-meta">{t(on ? 'install.office.mine.copyingNow.on' : 'install.office.mine.copyingNow.off')}</span>
+          <OfficeCopyingChoice className="text-muted-foreground text-meta" />
         </span>
       </Label>
       {!canEdit && <p className="text-muted-foreground text-xs">{t('office.copies.readOnly')}</p>}
@@ -173,7 +190,7 @@ export function OfficeRolloutCard({ installers, facts }: { installers: readonly 
       </CardHeader>
       <CardContent className="@container flex flex-col gap-8" data-testid="cad-rollout">
         <WhatHappensWhere facts={facts} />
-        <div className="grid gap-8 @xl:grid-cols-2">
+        <div className="grid gap-8 @4xl:grid-cols-2">
           <MyPart installers={installers} />
           <ItsPart installers={installers} />
         </div>

@@ -109,8 +109,8 @@ describe('the AI settings and the page about Archicad', () => {
       <I18nProvider initialLocale="de" fixedLocale>
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
           <ZdrPolicySection zdrOnly={standing.zdrOnly} zdrApplicable={standing.zdrApplicable} provider={null} coverage={standing.zdrCoverage} onChanged={vi.fn()} />
-          <OfficeCopyingProvider initial canEdit save={(on) => Promise.resolve(on)}>
-            <OfficeRolloutCard installers={[INSTALLER]} facts={{ storedIn: 'Wien', keeping: providerKeeping(standing, modelName), models: null }} />
+          <OfficeCopyingProvider initial={{ on: true, choice: { kind: 'default' } }} canEdit save={(on) => Promise.resolve({ on, choice: { kind: 'default' } })}>
+            <OfficeRolloutCard installers={[INSTALLER]} facts={{ storedIn: 'Wien', keeping: providerKeeping(standing, modelName), models: null, gateway: null }} />
           </OfficeCopyingProvider>
         </AppConfigProvider>
       </I18nProvider>

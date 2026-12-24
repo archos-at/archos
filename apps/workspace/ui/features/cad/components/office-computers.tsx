@@ -85,6 +85,11 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
         ))}
       </ul>
       <NotYet people={data.notConnected} />
+      {data.computers.length > 0 && (
+        <p className="text-muted-foreground pt-3 text-sm text-pretty" data-testid="office-computers-others">
+          {t('office.computers.others')}
+        </p>
+      )}
       <EndConnectionDialog
         leaving={leaving}
         onClose={() => setLeaving(null)}

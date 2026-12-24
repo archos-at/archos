@@ -115,10 +115,20 @@ def hosted_in(register: Register) -> dict[str, str]:
     return {lang: _copy(host, "location", lang) for lang in LANGS}
 
 
+def model_gateway(register: Register) -> dict[str, str]:
+    (gateway,) = [row for row in register.rows if row["status"] == "active" and "model_gateway" in row]
+    return {
+        "company": gateway["name"],
+        "seatCountryId": gateway["entity_country"],
+        "credentialProvider": gateway["model_gateway"]["credential_provider"],
+    }
+
+
 def render_ts(register: Register) -> str:
     data = {lang: page_tables(register, lang) for lang in LANGS}
     body = json.dumps(data, ensure_ascii=False, indent=2)
     place = json.dumps(hosted_in(register), ensure_ascii=False)
+    gateway = json.dumps(model_gateway(register), ensure_ascii=False)
     return (
         "// AUTO-GENERATED from configs/subprocessors/*.yaml — do not edit; run\n"
         "// `.venv/bin/python scripts/generate/subprocessor_pages.py`. Strings may hold\n"
@@ -130,7 +140,10 @@ def render_ts(register: Register) -> str:
         "  publicSources: string[]\n  build: string[]\n}\n\n"
         f"export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {body}\n\n"
         "/** Where the application, its databases, its files and their backups run. */\n"
-        f"export const HOSTED_IN: Record<'de' | 'en', string> = {place}\n"
+        f"export const HOSTED_IN: Record<'de' | 'en', string> = {place}\n\n"
+        "/** The company every request passes on the platform's key, and the own key routed through it. */\n"
+        "export const MODEL_GATEWAY: { company: string; seatCountryId: string; credentialProvider: string } = "
+        f"{gateway}\n"
     )
 
 

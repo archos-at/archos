@@ -7,7 +7,7 @@ export const organizationModelSharing = [
     domain: 'organization',
     summary: 'Read whether open CAD models share their state',
     description:
-      'Whether a CAD model somebody has open and linked to a project sends its state there by itself. Unset, it does. Any member may read. ' +
+      'Whether a CAD model somebody has open and linked to a project sends its state there by itself, and who switched that when (`choice`: never set, set before that was kept, or kept). Unset, it does. Any member may read. ' +
       'Change with control-change `act: model-sharing`.',
     method: 'GET',
     path: '/api/organization/model-sharing',

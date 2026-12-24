@@ -5,6 +5,7 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { officeComputers, officeModels, officeNotConnected } from '@/app/dev/_fixtures/office-cad'
 import { I18nProvider } from '@/i18n'
+import type { ModelSharingStanding } from '@/lib/organizations/organization-wire'
 import { OfficeCopyingProvider } from '../hooks/office-copying'
 import { OfficeComputersCard } from './office-computers'
 import { OfficeCopiesCard } from './office-copies'
@@ -53,11 +54,19 @@ describe('the computers of the office', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('says which version a computer has, and when a newer one is there for it', async () => {
+  it('says which version of what a computer has, measured against the file for the IT, and when a newer one is there for it', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />)
     const [current, older] = await screen.findAllByTestId('office-computer')
-    expect(current).toHaveTextContent('Version 1.0.0 · aktuell')
-    expect(older).toHaveTextContent('Version 0.9.2 · neue Version 1.0.0 verfügbar')
+    expect(current).toHaveTextContent(/in Archicad 1\.0\.0 · aktuell wie die Datei für Ihre IT/)
+    expect(older).toHaveTextContent(/in Archicad 0\.9\.2 · neue Version 1\.0\.0 in der Datei für Ihre IT/)
+  })
+
+  it('says what else can call something out of date, and what to do about each', async () => {
+    draw(<OfficeComputersCard seesAll client={client()} />)
+    await screen.findAllByTestId('office-computer')
+    const others = screen.getByTestId('office-computers-others')
+    expect(others).toHaveTextContent(/Meldet Tapir in Archicad eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht\. Lassen Sie dieses Update aus/)
+    expect(others).toHaveTextContent(/Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher/)
   })
 
   it('leads the reader to their own sign-ins when the computer is theirs', async () => {
@@ -97,8 +106,8 @@ describe('the computers of the office', () => {
 })
 
 describe('what is copied from the models', () => {
-  const card = (office: OfficeCadClient, over: { canEdit?: boolean; save?: (on: boolean) => Promise<boolean> } = {}) => (
-    <OfficeCopyingProvider initial canEdit={over.canEdit ?? true} save={over.save ?? ((on) => Promise.resolve(on))}>
+  const card = (office: OfficeCadClient, over: { canEdit?: boolean; save?: (on: boolean) => Promise<ModelSharingStanding> } = {}) => (
+    <OfficeCopyingProvider initial={{ on: true, choice: { kind: 'default' } }} canEdit={over.canEdit ?? true} save={over.save ?? ((on) => Promise.resolve({ on, choice: { kind: 'default' } }))}>
       <OfficeCopiesCard storedIn="Wien" client={office} />
     </OfficeCopyingProvider>
   )
@@ -140,21 +149,21 @@ describe('what is copied from the models', () => {
     expect(sent).toHaveTextContent('Projekt Wohnbau Lindengasse')
     expect(left).toHaveTextContent('Projekt BIM-Referenzmodell')
     expect(model).toHaveTextContent('in 2 Projekten')
-    expect(within(model).getByTestId('office-copied-where-new')).toHaveTextContent('Nur das Projekt „Wohnbau Lindengasse“ bekommt neue Fassungen. Archicad schickt die Datei nur dorthin. Im anderen Projekt bleiben die älteren Fassungen.')
+    expect(within(model).getByTestId('office-copied-where-new')).toHaveTextContent('Nur das Projekt „Wohnbau Lindengasse“ bekommt neue Fassungen: Archicad schickt die 3D-Kopie als IFC nur dorthin. Im anderen Projekt bleiben die älteren Fassungen.')
     expect(within(sent).getByRole('switch', { name: '„Lindengasse 12, Einreichung“ ins Projekt „Wohnbau Lindengasse“ kopieren' })).toBeInTheDocument()
     expect(within(left).queryByRole('switch')).toBeNull()
-    expect(left).toHaveTextContent('Kein Rechner schickt die Datei aus Archicad in dieses Projekt.')
+    expect(left).toHaveTextContent('Kein Rechner schickt eine 3D-Kopie aus Archicad in dieses Projekt.')
   })
 
   it('names every project new versions go to, and says so where they go to none', async () => {
     const elsewhere = { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' } }
     draw(card(client({ models: () => Promise.resolve({ models: [officeModels[0], elsewhere], hidden: 0 }) })))
-    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Die Projekte „Wohnbau Lindengasse“ und „BIM-Referenzmodell“ bekommen neue Fassungen. Jeder Rechner schickt die Datei in das Projekt, mit dem er sie verknüpft hat.')
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Die Projekte „Wohnbau Lindengasse“ und „BIM-Referenzmodell“ bekommen neue Fassungen. Jeder Rechner schickt die 3D-Kopie als IFC in das Projekt, mit dem er das Modell verknüpft hat.')
     expect(screen.getAllByRole('switch', { name: /ins Projekt „.+“ kopieren/ })).toHaveLength(2)
     cleanup()
     const nowhere = [officeModels[0], elsewhere].map((place) => ({ ...place, standing: { ...place.standing, copying: { kind: 'not-sent' as const } } }))
     draw(card(client({ models: () => Promise.resolve({ models: nowhere, hidden: 0 }) })))
-    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Keines dieser Projekte bekommt neue Fassungen, denn kein Rechner schickt die Datei mehr dorthin. Die Fassungen, die schon da sind, bleiben erhalten.')
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Keines dieser Projekte bekommt neue Fassungen, denn kein Rechner schickt mehr eine 3D-Kopie dorthin. Die Fassungen, die schon da sind, bleiben erhalten.')
     expect(screen.queryAllByRole('switch', { name: /ins Projekt „.+“ kopieren/ })).toEqual([])
   })
 
@@ -167,12 +176,25 @@ describe('what is copied from the models', () => {
 
   it('switches the office and one model', async () => {
     const office = client()
-    const save = vi.fn((on: boolean) => Promise.resolve(on))
+    const save = vi.fn((on: boolean): Promise<ModelSharingStanding> => Promise.resolve({ on, choice: { kind: 'recorded', at: '2026-12-20T08:00:00Z', by: 'Anna Erste' } }))
     draw(card(office, { save }))
     fireEvent.click(await screen.findByRole('switch', { name: /Lindengasse 12, Einreichung/ }))
     await waitFor(() => expect(office.pause).toHaveBeenCalledExactlyOnceWith(officeModels[0].project.id, officeModels[0].id, true))
     fireEvent.click(screen.getByRole('switch', { name: 'Modelle ins Projekt kopieren' }))
     await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith(false))
+    await waitFor(() => expect(screen.getByTestId('office-copying-choice')).toHaveTextContent(/^Für das ganze Büro ausgeschaltet seit .*, von Anna Erste\.$/))
+  })
+
+  it('says that the Archicad file itself never leaves, only a 3D copy as IFC', async () => {
+    draw(card(client()))
+    await screen.findAllByTestId('office-copied-model')
+    expect(screen.getByText('Die Archicad-Datei selbst (.pln) verlässt den Rechner nie. Auch Pläne, Layouts, Texte und Bemaßungen kommen nicht mit.')).toBeInTheDocument()
+  })
+
+  it('says of the office switch that it stands as it came, until somebody turns it', async () => {
+    draw(card(client()))
+    await screen.findAllByTestId('office-copied-model')
+    expect(screen.getByTestId('office-copying-choice')).toHaveTextContent('Eingeschaltet, so ist es voreingestellt. Umgelegt hat den Schalter noch niemand.')
   })
 
   it('deletes only after it said that everything goes for good', async () => {

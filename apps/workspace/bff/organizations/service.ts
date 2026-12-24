@@ -242,10 +242,16 @@ export async function writeDedicatedOrgSetting(
   key: keyof typeof DEDICATED_ROUTE_SETTINGS,
   value: unknown
 ): Promise<OrgSettings> {
-  if (!Object.prototype.hasOwnProperty.call(DEDICATED_ROUTE_SETTINGS, key)) {
-    throw new BadRequestError(`${String(key)} is not a dedicated setting`)
-  }
-  return writeOrgSettings(organizationId, { settings: { [key]: value } })
+  return writeDedicatedOrgSettings(organizationId, { [key]: value })
+}
+
+export async function writeDedicatedOrgSettings(
+  organizationId: string,
+  values: Partial<Record<keyof typeof DEDICATED_ROUTE_SETTINGS, unknown>>
+): Promise<OrgSettings> {
+  const foreign = Object.keys(values).filter((key) => !Object.prototype.hasOwnProperty.call(DEDICATED_ROUTE_SETTINGS, key))
+  if (foreign.length > 0) throw new BadRequestError(`${foreign.join(', ')} is not a dedicated setting`)
+  return writeOrgSettings(organizationId, { settings: values })
 }
 
 async function writeOrgSettings(

@@ -58,7 +58,11 @@ const SUBTITLE_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['knowledge
 
 const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup', 'checks'])
 
-const RETURN_TARGET_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['members', 'model'])
+/** Sections whose title is not a project section's own: the team and the model are named as the menu names them. */
+const TITLED_APART: ReadonlyMap<ProjectChromeSection, string> = new Map([
+  ['members', 'projectTeam'],
+  ['model', 'sections.model'],
+])
 
 const SUBPAGES = ['files/mail', 'files/open-points'] as const
 type Subpage = (typeof SUBPAGES)[number]
@@ -228,9 +232,7 @@ export function ProjectSectionFrame({
   const known = isProjectChromeSection(segment)
   const sectionLabel = !known
     ? projectName
-    : RETURN_TARGET_SECTIONS.has(segment)
-      ? t(`returnTargets.${segment}`)
-      : t(`sections.${segment}`)
+    : t(TITLED_APART.get(segment) ?? `sections.${segment}`)
   const files = segment === 'files'
   const sectionSubtitle = known && SUBTITLE_SECTIONS.has(segment) ? t(`sectionSubtitles.${segment}`) : undefined
   const fill = known && FILL_SECTIONS.has(segment)

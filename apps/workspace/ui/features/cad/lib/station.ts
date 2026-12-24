@@ -168,19 +168,24 @@ export type Notice =
   | { kind: 'not-connected' }
   | { kind: 'unlinked'; model: CadModelView }
   | { kind: 'unshared'; model: CadModelView }
+  | { kind: 'copied'; model: CadModelView }
   | { kind: 'elsewhere'; model: CadModelView; projectId: string }
 
 const SAID_BY_THE_PAGE: readonly string[] = ['signed-out', 'offline', 'loading', 'connecting']
 
-/** What a person chatting about `projectId` has to know about the model; `wasOpen` when this page has seen it. */
+/** What a person chatting about `projectId` has to know about the model; `wasOpen` when this page has seen it, `toldOfCopying` null until this computer's memory is read. */
 export function noticeOf(
   station: Station,
   connection: CadConnectionView | null,
-  { projectId, inside, wasOpen }: { projectId: string | null; inside: boolean; wasOpen: boolean }
+  { projectId, inside, wasOpen, toldOfCopying }: { projectId: string | null; inside: boolean; wasOpen: boolean; toldOfCopying: ReadonlySet<string> | null }
 ): Notice | null {
   const ours = connection?.models.filter((model) => projectId !== null && model.linkedProjectId === projectId) ?? []
   const unasked = connection?.sharesModels ? ours.find((model) => model.shares === null) : undefined
-  const asked: Notice | null = unasked ? { kind: 'unshared', model: unasked } : null
+  const untold =
+    connection?.sharesModels && toldOfCopying
+      ? ours.find((model) => model.shares === true && model.linkedModelId !== null && !toldOfCopying.has(model.linkedModelId))
+      : undefined
+  const asked: Notice | null = unasked ? { kind: 'unshared', model: unasked } : untold ? { kind: 'copied', model: untold } : null
   if (!inside) {
     if (projectId === null || !connection) return null
     if (!wasOpen) return asked

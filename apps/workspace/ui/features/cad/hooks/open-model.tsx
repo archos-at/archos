@@ -5,6 +5,7 @@ import type { CadModelView } from '@/lib/cad/wire'
 import { rememberAskingComputer } from '@/shared/asked-on-computer'
 import { NO_OFFICE, type CadOffice } from '../lib/office'
 import { noticeOf, troubleOf, type Notice } from '../lib/station'
+import { rememberToldOfCopying, toldOfCopying } from '../lib/told-of-copying'
 import { useCadStation } from './use-cad-station'
 
 export interface OpenModel {
@@ -17,6 +18,7 @@ export interface OpenModel {
   highlighted: CadModelView | null
   notice: Notice | null
   reload: () => Promise<void>
+  toldOfCopying: (modelId: string) => void
 }
 
 const OpenModelContext = createContext<OpenModel | null>(null)
@@ -43,6 +45,8 @@ export function OpenModelProvider({
         ? null
         : (data?.models.find((one) => projectId !== null && one.linkedProjectId === projectId) ?? null)
   const [seen, setSeen] = useState<string | null>(null)
+  const [told, setTold] = useState<ReadonlySet<string> | null>(null)
+  useEffect(() => setTold(toldOfCopying()), [])
   const isOpen = here !== null
   const inThisProgram = host.inside && (station.kind === 'linked' || station.kind === 'unlinked') ? station.model : null
   const thisComputer = inThisProgram?.deviceId ?? null
@@ -64,10 +68,12 @@ export function OpenModelProvider({
         projectId,
         inside: host.inside,
         wasOpen: seen !== null && seen === projectId,
+        toldOfCopying: told,
       }),
       reload,
+      toldOfCopying: (modelId) => setTold(rememberToldOfCopying(modelId)),
     }),
-    [projectId, office, host.inside, here, painted, data, station, seen, reload]
+    [projectId, office, host.inside, here, painted, data, station, seen, told, reload]
   )
   return <OpenModelContext.Provider value={value}>{children}</OpenModelContext.Provider>
 }

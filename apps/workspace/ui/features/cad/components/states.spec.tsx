@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeCadClient, PROJECT_ID, SCENES, sceneNamed, type SceneName } from '@/app/dev/_fixtures/cad'
+import { fakeCadClient, PROJECT_ID, SCENES, sceneNamed, sharedModel, type SceneName } from '@/app/dev/_fixtures/cad'
 import { useSceneHost } from '@/app/dev/_fixtures/cad-host'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -56,6 +56,7 @@ const settled = async (state: string): Promise<HTMLElement> => {
 beforeEach(() => onProject.mockClear())
 afterEach(() => {
   cleanup()
+  window.localStorage.clear()
   Reflect.deleteProperty(navigator, 'onLine')
   vi.useRealTimers()
 })
@@ -170,6 +171,21 @@ describe('above the message field', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
     expect(screen.queryByTestId('open-model-notice')).toBeNull()
     expect(screen.queryByTestId('highlight-in-program')).toBeNull()
+  })
+
+  it('says once, at the open model, that it goes into this project from here, and is gone once read', async () => {
+    beside('linked', PROJECT_ID, fakeCadClient({ ...SCENES.linked, shared: [sharedModel()] }))
+    const shown = await notice('copied')
+    expect(within(shown).getByTestId('cad-copied-there')).toHaveTextContent(
+      /^„Lindengasse 12, Einreichung“ kommt als 3D-Kopie ins Projekt „Wohnbau Lindengasse“, auch von diesem Rechner\. Eingeschaltet seit /
+    )
+    expect(within(shown).getByRole('switch')).toBeChecked()
+    fireEvent.click(within(shown).getByRole('button', { name: 'Verstanden' }))
+    await waitFor(() => expect(screen.queryByTestId('open-model-notice')).toBeNull())
+    cleanup()
+    beside('linked', PROJECT_ID, fakeCadClient({ ...SCENES.linked, shared: [sharedModel()] }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(screen.queryByTestId('open-model-notice')).toBeNull()
   })
 
   it.each([PROJECT_ID, 'project-other', null])('offers to end what is painted over the model in this Archicad beside %s, whoever painted it', async (projectId) => {

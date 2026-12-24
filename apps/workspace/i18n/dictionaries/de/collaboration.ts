@@ -250,6 +250,8 @@ export const collaboration: typeof en.collaboration = {
       nobody: 'Niemand wartet auf Sie',
       one: '{name} wartet auf Sie',
       many: '{count} warten auf Sie',
+      oneWithMatters: '{name} wartet mit {matters} Anfragen auf Sie',
+      manyWithMatters: '{count} warten mit {matters} Anfragen auf Sie',
       numbers: { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', 11: 'Elf', 12: 'Zwölf' },
     },
     askers: {

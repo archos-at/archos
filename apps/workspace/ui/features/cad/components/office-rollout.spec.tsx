@@ -4,7 +4,11 @@ import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { I18nProvider } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { copyRule } from '@/lib/cad/copy-rule'
 import type { CadInstaller, OfficeFacts } from '@/lib/cad/setup-wire'
+import type { ModelSharingStanding } from '@/lib/organizations/organization-wire'
+import { createTranslator } from '@/i18n/translate'
 import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -21,16 +25,19 @@ let keeping: ProviderKeeping = KEEPS_NOTHING
 const TWO_COMPANIES: OfficeFacts['models'] = {
   makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'Mistral AI', seatCountryId: 'FR' }],
   modelsWithoutMaker: [],
-  throughPlatformProvider: true,
 }
+const GATEWAY: OfficeFacts['gateway'] = { company: 'Gate, Inc.', seatCountryId: 'US' }
 let models: OfficeFacts['models'] = TWO_COMPANIES
-let copying = { initial: true, canEdit: true, save: (on: boolean) => Promise.resolve(on) }
+let gateway: OfficeFacts['gateway'] = GATEWAY
+const DEFAULT: ModelSharingStanding = { on: true, choice: { kind: 'default' } }
+const decided = (on: boolean): Promise<ModelSharingStanding> => Promise.resolve({ on, choice: { kind: 'recorded', at: '2026-12-23T16:51:00Z', by: 'Anna Erste' } })
+let copying = { initial: DEFAULT, canEdit: true, save: decided }
 const card = (...installers: CadInstaller[]) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
         <OfficeCopyingProvider {...copying}>
-          <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', keeping, models }} />
+          <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', keeping, models, gateway }} />
         </OfficeCopyingProvider>
       </AppConfigProvider>
     </I18nProvider>
@@ -47,7 +54,8 @@ const clipboard = (writeText: (value: string) => Promise<void>) =>
 afterEach(() => {
   keeping = KEEPS_NOTHING
   models = TWO_COMPANIES
-  copying = { initial: true, canEdit: true, save: (on: boolean) => Promise.resolve(on) }
+  gateway = GATEWAY
+  copying = { initial: DEFAULT, canEdit: true, save: decided }
   cleanup()
 })
 
@@ -107,7 +115,7 @@ describe('what the office sends its IT', () => {
     const [computer, workspace, provider, ...more] = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem').map((place) => place.textContent)
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
-    expect(workspace).toMatch(/in Wien.*wird jede neue Fassung von selbst in 3D hierher kopiert.*Ohne Projekt wird nichts kopiert/)
+    expect(workspace).toMatch(/in Wien.*kommt es erst dann als 3D-Kopie dorthin, wenn die Person, die es in Archicad offen hat, dort einmal „Ins Projekt kopieren“ gewählt hat\..*Ohne Projekt wird nichts kopiert/)
     expect(provider).toMatch(/auch außerhalb der EU.*Die KI-Anbieter behalten nichts von Ihrem Büro\. Fragen, Dokumente und Antworten werden dort nicht gespeichert/)
     cleanup()
     keeping = { kind: 'allowed' }
@@ -130,19 +138,22 @@ describe('what the office sends its IT', () => {
     expect(all()).toMatch(/Bild der Ansicht\..*Deshalb sind Jev 1 und Kor 2 gesperrt: Diese Modelle gibt es nur bei Anbietern, die Daten behalten können\. Fragen dafür werden abgelehnt/)
   })
 
-  it('names in plain words the companies whose models this office uses, and the country each is from', () => {
+  it('names in plain words every company a question passes, the makers and the gateway between, and the country each is from', () => {
     const provider = () => within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
     card(WINDOWS)
-    expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.Die KI-Anbieter behalten nichts/)
+    expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\)\.Jede Frage läuft über den Vermittler Gate, Inc\. \(Vereinigte Staaten\), bevor sie zum Anbieter kommt\.Die KI-Anbieter behalten nichts/)
     cleanup()
-    models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['Jev 1.13'], throughPlatformProvider: false }
+    models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['Jev 1.13'] }
+    gateway = null
     card(WINDOWS)
     expect(provider()).toContain('Ihr Büro nutzt derzeit KI-Modelle von Lab.Für Jev 1.13 ist kein Unternehmen hinterlegt.')
+    expect(provider()).not.toContain('Vermittler')
     cleanup()
     models = null
+    gateway = GATEWAY
     card(WINDOWS)
-    expect(provider()).not.toMatch(/KI-Modelle|OpenRouter/)
-    expect(provider()).toMatch(/Bild der Ansicht\.Die KI-Anbieter behalten nichts/)
+    expect(provider()).not.toContain('KI-Modelle')
+    expect(provider()).toMatch(/Bild der Ansicht\.Jede Frage läuft über den Vermittler Gate, Inc\. \(Vereinigte Staaten\)/)
   })
 
   it('says who does what, and how to stop it again', () => {
@@ -170,7 +181,7 @@ describe('what the office sends its IT', () => {
   it('names what else is installed, by whom it is made, that it runs as published, and that nothing goes to its maker', () => {
     card(WINDOWS)
     expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung für Archicad von der Firma Enzyme APD\. Der Quelltext von Tapir ist öffentlich, und .* nutzt Tapir unverändert/)
-    expect(all()).toContain('An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub nach einer neuen Version, ohne Angaben aus Ihren Modellen.')
+    expect(all()).toContain('An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub, der Website, auf der Enzyme APD Tapir veröffentlicht, nach einer neuen Version, ohne Angaben aus Ihren Modellen.')
     expect(text()).toContain('An Enzyme APD geht nichts')
   })
 
@@ -213,12 +224,13 @@ describe('the decision whether models are copied', () => {
     const decision = screen.getByTestId('cad-rollout-copying')
     const at = (found: (step: HTMLElement) => boolean) => steps().findIndex(found)
     expect(at((step) => step.contains(decision))).toBeLessThan(at((step) => (step.textContent ?? '').includes('Diesen fertigen Text')))
-    expect(decision).toHaveTextContent('Derzeit eingeschaltet')
-    expect(decision).toHaveTextContent('Entscheiden Sie, ob Modelle aus Archicad in Ihre Projekte kopiert werden.')
+    expect(decision).toHaveTextContent('Eingeschaltet, so ist es voreingestellt. Umgelegt hat den Schalter noch niemand.')
+    expect(decision).toHaveTextContent('Dieser Schalter legt für das ganze Büro fest, ob Modelle aus Archicad in Ihre Projekte kopiert werden dürfen.')
+    expect(decision).not.toHaveTextContent('Entscheiden Sie')
     expect(within(decision).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
     fireEvent.click(within(decision).getByRole('switch', { name: 'Modelle ins Projekt kopieren' }))
-    await waitFor(() => expect(decision).toHaveTextContent('Derzeit ausgeschaltet'))
-    expect(text()).toContain('In ein Projekt kopiert wird nichts, das Büro hat es ausgeschaltet.')
+    await waitFor(() => expect(decision).toHaveTextContent(/Für das ganze Büro ausgeschaltet seit .*, von Anna Erste\./))
+    expect(text()).toContain('Danach: Derzeit kommt kein Modell in ein Projekt, das Büro hat es ausgeschaltet:')
   })
 
   it('is the one decision the switch further down the page shows too', async () => {
@@ -233,7 +245,7 @@ describe('the decision whether models are copied', () => {
       <I18nProvider initialLocale="de" fixedLocale>
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
           <OfficeCopyingProvider {...copying}>
-            <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', keeping: KEEPS_NOTHING, models }} />
+            <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', keeping: KEEPS_NOTHING, models, gateway }} />
             <OfficeCopiesCard storedIn="Wien" client={office} />
           </OfficeCopyingProvider>
         </AppConfigProvider>
@@ -246,23 +258,70 @@ describe('the decision whether models are copied', () => {
   })
 
   it('shows the decision but no press to whoever may not make it', () => {
-    copying = { ...copying, initial: false, canEdit: false }
+    copying = { ...copying, initial: { on: false, choice: { kind: 'unrecorded' } }, canEdit: false }
     card(WINDOWS)
     const decision = screen.getByTestId('cad-rollout-copying')
-    expect(decision).toHaveTextContent('Derzeit ausgeschaltet')
+    expect(decision).toHaveTextContent('Ausgeschaltet. Wer den Schalter wann umgelegt hat, wurde damals noch nicht festgehalten.')
     expect(within(decision).getByRole('switch')).toBeDisabled()
     expect(text()).toContain('das Büro hat es ausgeschaltet')
   })
 })
 
 describe('new versions, later', () => {
-  it('says where a computer that is out of date shows, in the words of that list, and that the inbox tells of it once', () => {
+  it('says where a computer that is out of date shows, in the words of that list, and that the inbox tells of it once, at its next start', () => {
     card(WINDOWS)
     const updates = screen.getByTestId('cad-rollout-updates')
-    expect(updates).toHaveTextContent('„aktuell“')
-    expect(updates).toHaveTextContent('„neue Version … verfügbar“')
-    expect(updates).toHaveTextContent(`bekommen Sie eine Nachricht in Ihr ${collaborationCopy.messages.de.inbox.navLabel}, einmal je Rechner und Version`)
+    expect(updates).toHaveTextContent('„neue Version … in der Datei für Ihre IT“ statt „aktuell wie die Datei für Ihre IT“')
+    expect(updates).toHaveTextContent(`Startet Archicad an so einem Rechner das nächste Mal, bekommen Sie eine Nachricht in Ihr ${collaborationCopy.messages.de.inbox.navLabel}, einmal je Rechner und Version. Solange alle Rechner aktuell sind, kommt keine.`)
     expect(updates).not.toHaveTextContent('Eine Nachricht bekommen Sie dafür nicht')
     expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
+  })
+})
+
+describe('when a model is copied', () => {
+  const rule = copyRule(createTranslator(cadCopy.messages.de))
+
+  it('is said by the one rule, word for word, on the card, in the text for the IT and in the table of what is copied', async () => {
+    const office: OfficeCadClient = {
+      computers: () => Promise.resolve({ computers: [], notConnected: [] }),
+      endComputer: () => Promise.resolve(),
+      models: () => Promise.resolve({ models: [], hidden: 0 }),
+      pause: () => Promise.resolve(),
+      deleteCopies: () => Promise.resolve(),
+    }
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+          <OfficeCopyingProvider {...copying}>
+            <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', keeping, models, gateway }} />
+            <OfficeCopiesCard storedIn="Wien" client={office} />
+          </OfficeCopyingProvider>
+        </AppConfigProvider>
+      </I18nProvider>
+    )
+    expect(rule).toContain('„Ins Projekt kopieren“ gewählt hat')
+    expect(within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[1]).toHaveTextContent(rule)
+    expect(text()).toContain(`Danach: ${rule}`)
+    expect(screen.getByText('Wann').parentElement).toHaveTextContent(rule)
+    expect(document.body.textContent).not.toMatch(/von selbst in 3D hierher kopiert|kopiert .* es von selbst dorthin/)
+  })
+})
+
+describe('the text an IT reads', () => {
+  it('asks to stop Tapir looking for new versions in every account of a computer, not only in the one that installed', () => {
+    card(WINDOWS, MACOS)
+    expect(text()).toContain('Für jedes andere Konto bei dessen Anmeldung ausführen, etwa als Anmeldeskript:\n\n  powershell -NoProfile -ExecutionPolicy Bypass -File "%ProgramFiles%\\')
+    expect(text()).toContain('in Archicad\\set_tapir_online_checks.ps1"')
+    expect(text()).toContain('  osascript -l JavaScript "/Library/Application Support/WorkspacePanel/set_tapir_online_checks.js"')
+  })
+
+  it('keeps every address, command and checksum whole on one line, and breaks prose only between words', () => {
+    card({ ...WINDOWS, address: 'https://files.example.test/unsigned/ARCHOS-in-Archicad-0.1.0.exe' }, MACOS)
+    text()
+    const written = screen.getByTestId('cad-rollout-text')
+    const whole = [...written.querySelectorAll('[data-unbroken]')].map((part) => part.textContent)
+    expect(whole).toEqual(expect.arrayContaining(['https://files.example.test/unsigned/ARCHOS-in-Archicad-0.1.0.exe', `${window.location.origin}/app/organization/cad#office-computers`, '0a'.repeat(32), 'certutil -hashfile setup.exe SHA256']))
+    for (const address of (written.textContent ?? '').match(/https?:\/\/[^\s,]+[^\s,.]/g) ?? []) expect(whole.some((part) => part?.includes(address))).toBe(true)
+    expect(written.className).not.toMatch(/overflow-wrap:anywhere|break-all/)
   })
 })

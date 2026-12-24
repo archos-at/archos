@@ -439,3 +439,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
 
 /** Where the application, its databases, its files and their backups run. */
 export const HOSTED_IN: Record<'de' | 'en', string> = {"de": "Österreich (Wien)", "en": "Austria (Vienna)"}
+
+/** The company every request passes on the platform's key, and the own key routed through it. */
+export const MODEL_GATEWAY: { company: string; seatCountryId: string; credentialProvider: string } = {"company": "OpenRouter, Inc.", "seatCountryId": "US", "credentialProvider": "openrouter"}

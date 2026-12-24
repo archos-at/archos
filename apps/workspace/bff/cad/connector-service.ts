@@ -12,6 +12,7 @@ import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { stageFile } from '@/lib/storage/admission'
 import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, returnUndelivered } from './call-repository'
 import { inputItReads } from './connector-accepts'
+import { sendsNewStates } from './copy-rule'
 import { cadTokens } from './credential'
 import { endDevice, endEarlierConnections, endedWithMembership } from './device-ending'
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
@@ -82,8 +83,8 @@ export interface CadBinding {
 
 async function linkedModels(owner: CadOwner, projectKeys: readonly string[]): Promise<CadBinding[]> {
   const linked = await bindingsFor(owner, projectKeys)
-  const on = linked.some(({ shared, paused }) => shared && !paused) && (await modelSharingOn(owner.organizationId))
-  return linked.map(({ shared, paused, ...binding }) => ({ ...binding, share: on && shared && !paused }))
+  const officeOn = linked.some(({ shared, paused }) => shared && !paused) && (await modelSharingOn(owner.organizationId))
+  return linked.map(({ shared, paused, ...binding }) => ({ ...binding, share: sendsNewStates({ saidYesInProgram: shared, officeOn, modelOn: !paused }) }))
 }
 
 export interface SyncAnswer {

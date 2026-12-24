@@ -395,7 +395,7 @@ export const cad = {
     createNamed: 'Create project “{name}”',
     creating: 'Creating the project',
     newName: 'New project',
-    copyingAsked: 'Whether versions of “{model}” are copied into the project, {productName} asks you right after. Until then nothing goes into the project.',
+    copyingAsked: 'Whether versions of “{model}” are copied into the project, {productName} asks you right after. Until then nothing goes into the project from this computer.',
     copyingOff: 'Your office has switched off copying from Archicad. Nothing of “{model}” goes into the project.',
   },
   station: {
@@ -451,6 +451,10 @@ export const cad = {
   sharing: {
     asks:
       'Should “{model}” be copied into the project? Then, while it is open in Archicad, each changed version goes to the project’s files by itself, and everyone with access to the project can open it. Until you answer, nothing goes into the project.',
+    asksCopied:
+      '“{model}” already goes into the project “{project}” as a 3D copy, switched on since {time}, from another computer. Should your changes from here go there too? Until you answer, nothing is added from this computer.',
+    copiedThere: '“{model}” goes into the project “{project}” as a 3D copy, from this computer too. Switched on since {time}.',
+    read: 'Got it',
     pausedThere: 'Copying “{model}” is switched off in the project. Nothing goes into the project until someone there switches it back on.',
     pausedThereBy: '{person} switched off copying “{model}” in the project. Nothing goes into the project until someone there switches it back on.',
     share: 'Copy to the project',
@@ -471,7 +475,7 @@ export const cad = {
     current: 'same as open now',
     paused: 'Copying is switched off',
     off: 'The office has switched copying off',
-    notSent: 'No computer sends the file from Archicad to this project.',
+    notSent: 'No computer sends a 3D copy from Archicad to this project.',
     switch: 'Copy to the project',
     whileOn: 'While the model is open, a changed state goes to the project’s files in {productName} as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. What has not changed does not come again. Only people with access to the project can see it. Switch it off, and nothing more of this model goes to the project, also when someone else opens it. Versions already there stay.',
     whileOff: 'No new version goes to the project. Everyone with access to the project still sees every version up to the last one ({time}). Whoever manages the people of the office can delete them, under',
@@ -567,21 +571,24 @@ export const cad = {
       mine: 'Your computer',
       neverSeen: 'Never seen yet',
       projects: 'Last open: {projects}',
-      version: 'Version {version}',
-      newer: 'new version {version} available',
-      newest: 'up to date',
+      version: '{productName} in Archicad {version}',
+      newer: 'new version {version} in the file for your IT',
+      newest: 'up to date with the file for your IT',
+      others:
+        'The version above is that of {productName} in Archicad only. When Tapir in Archicad reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the text for your IT says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
       hidden: '{count, plural, one {# project you may not open} other {# projects you may not open}}',
       endNamed: 'End connection: {computer}, {person}',
     },
     copies: {
-      description: 'When a model belongs to a project, {productName} puts each new version of it there. So people without Archicad see it too.',
+      description: 'People without Archicad see the 3D copy in the project too.',
+      rule: 'A model that belongs to a project goes there as a 3D copy only once the person who has it open in Archicad has chosen “{saidYesInProgram}” there. After that each new version goes by itself until someone switches it off: for the whole office with “{officeOn}”, for one model with “{modelOn}” at its project.',
       facts: {
         what: {
           label: 'What',
           text: 'The whole 3D model in the open exchange format IFC: building elements, rooms and objects with dimensions, materials and properties, also on hidden layers.',
         },
-        not: { label: 'What not', text: 'The Archicad file itself, drawings, layouts, texts and dimension lines.' },
-        when: { label: 'When', text: 'Only once the person who has the model open in Archicad has said yes to it. Then by itself, while it is open: when it is opened, when it is saved and two minutes after the last change. What has not changed is not sent again.' },
+        not: { label: 'What not', text: 'The Archicad file itself (.pln) never leaves the computer. Drawings, layouts, texts and dimension lines do not go either.' },
+        when: { label: 'When', text: '{rule} New versions go while it is open: when it is opened, when it is saved and two minutes after the last change. What has not changed is not sent again.' },
         where: { label: 'Where it is', text: 'Among the files of the project in {productName}, as one single file with its versions, kept in {place}.' },
         who: { label: 'Who sees it', text: 'Everyone who may open this file in the project. Someone without access to the project, such as your client, does not see the model, not even through a link.' },
         long: {
@@ -596,6 +603,15 @@ export const cad = {
       switch: 'Copy models to the project',
       switchHint: 'Holds for the whole office: switched off, nothing new is added from any model. You delete the versions that are there below. You switch off a single model below, at its project, with “{switch}”. Everyone has the same switch for each model in their profile under “{place}”, for the models on their own computers. Anyone who may edit files in the project may use it.',
       readOnly: 'Only organization admins can change this.',
+      choice: {
+        byDefault: 'Switched on, as it is by default. Nobody has turned the switch yet.',
+        onSince: 'Switched on for the whole office since {time}.',
+        onSinceBy: 'Switched on for the whole office since {time}, by {name}.',
+        offSince: 'Switched off for the whole office since {time}.',
+        offSinceBy: 'Switched off for the whole office since {time}, by {name}.',
+        onUnrecorded: 'Switched on. Who turned the switch and when was not kept at the time.',
+        offUnrecorded: 'Switched off. Who turned the switch and when was not kept at the time.',
+      },
       saved: 'Saved.',
       saveFailed: 'That could not be saved. Please try again.',
       models: 'Archicad models in projects',
@@ -606,9 +622,9 @@ export const cad = {
       inProjects: 'in {count} projects',
       projectNamed: '“{project}”',
       whereNew: {
-        one: 'Only the project {projects} gets new versions. Archicad sends the file only there.',
-        several: 'The projects {projects} get new versions. Each computer sends the file to the project it linked it to.',
-        none: 'None of these projects gets new versions, because no computer sends the file there any more.',
+        one: 'Only the project {projects} gets new versions: Archicad sends the 3D copy as IFC only there.',
+        several: 'The projects {projects} get new versions. Each computer sends the 3D copy as IFC to the project it linked the model to.',
+        none: 'None of these projects gets new versions, because no computer sends a 3D copy there any more.',
         paused: 'None of these projects gets new versions right now: copying is switched off in {count, plural, one {the project {projects}} other {the projects {projects}}}.',
         kept: '{count, plural, one {The older versions stay in the other project.} other {The older versions stay in the # other projects.}}',
         keptAll: 'The versions already there are kept.',

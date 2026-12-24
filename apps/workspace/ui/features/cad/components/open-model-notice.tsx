@@ -17,7 +17,7 @@ import { useModelLink } from '../hooks/use-model-link'
 import { DOORWAY_PATH } from '../lib/office'
 import type { Notice } from '../lib/station'
 import { HighlightInProgram } from './highlight-in-program'
-import { CopyingAfterLink, SameModelChoice, ShareOpenModel } from './model-sharing'
+import { CopiedOpenModel, CopyingAfterLink, SameModelChoice, ShareOpenModel, useCopiedHere, type CopiedHere } from './model-sharing'
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
 import { useStationSentence } from './station-states'
@@ -25,7 +25,9 @@ import { useStationSentence } from './station-states'
 /** Above the message field: what keeps the open model and this chat apart, the press that brings them together, and the end of any highlight. */
 export function OpenModelNotice(): JSX.Element {
   const open = useOpenModel()
-  const notice = open?.notice ?? null
+  const said = open?.notice ?? null
+  const copied = useCopiedHere(said?.kind === 'copied' ? said.model : null)
+  const notice = said?.kind === 'copied' && copied === null ? null : said
   const painted = open?.highlighted ?? null
   return (
     <div
@@ -40,7 +42,7 @@ export function OpenModelNotice(): JSX.Element {
         )}
         {open && notice && (
           <HeightArrival key={notice.kind} className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-2')}>
-            <Line open={open} notice={notice} />
+            <Line open={open} notice={notice} copied={copied} />
           </HeightArrival>
         )}
       </AnimatePresence>
@@ -48,7 +50,7 @@ export function OpenModelNotice(): JSX.Element {
   )
 }
 
-function Line({ open, notice }: { open: OpenModel; notice: Notice }): JSX.Element {
+function Line({ open, notice, copied }: { open: OpenModel; notice: Notice; copied: CopiedHere | null }): JSX.Element {
   const t = useTranslations(cadCopy)
   const say = useStationSentence()
   const Icon = ICON_OF[notice.kind]
@@ -84,7 +86,9 @@ function Line({ open, notice }: { open: OpenModel; notice: Notice }): JSX.Elemen
           ),
         ]
       case 'unshared':
-        return [null, <ShareOpenModel key="go" model={notice.model} onAnswered={open.reload} question={t('sharing.asks', { model: nameOf(notice.model) })} />]
+        return [null, <ShareOpenModel key="go" model={notice.model} onAnswered={open.reload} asks />]
+      case 'copied':
+        return [null, copied && <CopiedOpenModel key="go" model={notice.model} copied={copied} onRead={() => open.toldOfCopying(copied.shared.id)} />]
       default:
         return [
           say(notice),

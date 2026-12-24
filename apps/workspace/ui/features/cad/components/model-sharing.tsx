@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { isSentHere, type CadSharedModelView } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
+import { formatMomentNamingToday } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -12,6 +14,8 @@ import { useCadClient } from '../hooks/client-context'
 import { useCopyStanding } from '../hooks/use-copy-standing'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { A_NEW_MODEL, NOT_SHARED, useModelLink, type ModelLink } from '../hooks/use-model-link'
+import { problemOf, type CadProblem } from '../lib/client'
+import { CopySwitch } from './copy-switch'
 
 export function useOfficeCopies(): boolean | null {
   const client = useCadClient()
@@ -94,19 +98,20 @@ function Choice({
   )
 }
 
-/** For a linked model without its person's answer: nothing is sent until they give one, and nobody is asked where the project has switched it off. */
+/** For a linked model without its person's answer: nothing is sent from here until they give one, the question says where another computer copies it already, and nobody is asked where the project has switched it off. */
 export function ShareOpenModel({
   model,
   onAnswered,
-  question,
+  asks = false,
   declines = true,
 }: {
   model: CadModelView
   onAnswered: () => unknown
-  question?: string
+  asks?: boolean
   declines?: boolean
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
   const client = useCadClient()
   const link = useModelLink(model, onAnswered, true)
   const projectId = model.linkedProjectId
@@ -116,6 +121,11 @@ export function ShareOpenModel({
   if (data === null && problem === null) return null
   const copying = data?.find((one) => one.id === model.linkedModelId)?.standing.copying
   const name = model.projectName || t('connect.untitled')
+  const question = !asks
+    ? null
+    : copying?.kind === 'on'
+      ? t('sharing.asksCopied', { model: name, project: model.linkedProjectName ?? '', time: formatMomentNamingToday(copying.since, locale) })
+      : t('sharing.asks', { model: name })
   if (copying?.kind === 'paused') {
     return (
       <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]" data-testid="cad-copying-paused-there">
@@ -155,6 +165,60 @@ export function ShareOpenModel({
       )}
       {link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>}
     </div>
+    </>
+  )
+}
+
+export interface CopiedHere {
+  projectId: string
+  shared: CadSharedModelView
+  replace: (models: CadSharedModelView[]) => void
+}
+
+export function useCopiedHere(model: CadModelView | null): CopiedHere | null {
+  const client = useCadClient()
+  const projectId = model?.linkedProjectId ?? null
+  const { data, replace } = useLiveResource(projectId, (signal) => client.models(projectId as string, signal))
+  const shared = data?.find((one) => one.id === model?.linkedModelId)
+  return projectId && shared && isSentHere(shared.standing.copying) ? { projectId, shared, replace } : null
+}
+
+export function CopiedOpenModel({ model, copied, onRead }: { model: CadModelView; copied: CopiedHere; onRead: () => void }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const client = useCadClient()
+  const wordsOf = useCopyStanding()
+  const [problem, setProblem] = useState<CadProblem | null>(null)
+  const { projectId, shared, replace } = copied
+  const { copying } = shared.standing
+  const name = model.projectName || t('connect.untitled')
+  const words = wordsOf(shared.standing)
+  const lead =
+    copying.kind === 'on'
+      ? t('sharing.copiedThere', { model: name, project: model.linkedProjectName ?? '', time: formatMomentNamingToday(copying.since, locale) })
+      : words.since
+
+  const copy = async (on: boolean): Promise<void> => {
+    setProblem(null)
+    try {
+      replace(await client.pause(projectId, shared.id, !on))
+    } catch (error) {
+      setProblem(problemOf(error))
+    }
+  }
+
+  return (
+    <>
+      <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]" data-testid="cad-copied-there" data-copying={copying.kind}>
+        {lead} {words.version}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <CopySwitch model={name} project={model.linkedProjectName ?? undefined} on={copying.kind === 'on'} onChange={copy} />
+        <Button type="button" size="sm" variant="secondary" onClick={onRead} data-attr="cad-copied-read">
+          {t('sharing.read')}
+        </Button>
+      </div>
+      {problem && <p className="text-destructive w-full text-sm">{t(`problems.${problem}`)}</p>}
     </>
   )
 }

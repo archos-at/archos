@@ -6,9 +6,10 @@ import { Building2, Laptop, Sparkles, type LucideIcon } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { copyRule } from '@/lib/cad/copy-rule'
 import type { OfficeFacts } from '@/lib/cad/setup-wire'
 import { countryName } from '@/lib/format'
-import type { OfficeModels } from '@/lib/model-config/model-makers'
+import type { ModelMaker, OfficeModels } from '@/lib/model-config/model-makers'
 import { keepingStatus } from '@/lib/model-config/provider-keeping'
 import { usePublicSiteUrl } from '@/shared/context'
 import { publicSiteLink } from '@/shared/public-site'
@@ -35,15 +36,16 @@ export const More = ({ href, 'data-attr': dataAttr, children }: { href: string; 
 /** Three places, in the order the data travels: what stays, what is copied and what is asked. */
 export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element {
   const t = useTranslations(cadCopy, 'install.office.where')
+  const tCad = useTranslations(cadCopy)
   const tOrganization = useTranslations(organizationCopy)
   const { locale } = useLocale()
   const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
-  const madeBy = madeByLines(facts.models, t, locale)
+  const madeBy = madeByLines(facts.models, facts.gateway, t, locale)
   return (
     <OfficeQuestion title={t('title')}>
       <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
         <Place icon={Laptop} name={t('computer.name')} lines={[t('computer.stays'), t('computer.changes')]} />
-        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copy'), t('workspace.without')]}>
+        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[copyRule(tCad), t('workspace.without')]}>
           <PlaceLink place="officeCopies" data-attr="cad-rollout-copies" />
           {security && (
             <More href={security} data-attr="cad-rollout-security">
@@ -61,13 +63,14 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
   )
 }
 
-function madeByLines(models: OfficeModels | null, t: (key: string, vars?: Record<string, string>) => string, locale: string): string[] {
-  if (!models) return []
+function madeByLines(models: OfficeModels | null, gateway: ModelMaker | null, t: (key: string, vars?: Record<string, string>) => string, locale: string): string[] {
   const list = (items: string[]): string => new Intl.ListFormat(locale, { type: 'conjunction' }).format(items)
-  const makers = models.makers.map(({ company, seatCountryId }) => (seatCountryId ? t('models.maker', { company, country: countryName(seatCountryId, locale) }) : company))
+  const named = ({ company, seatCountryId }: ModelMaker): string => (seatCountryId ? t('models.maker', { company, country: countryName(seatCountryId, locale) }) : company)
+  const makers = models?.makers.map(named) ?? []
   return [
-    ...(makers.length > 0 ? [t(models.throughPlatformProvider ? 'models.madeByThrough' : 'models.madeBy', { makers: list(makers) })] : []),
-    ...(models.modelsWithoutMaker.length > 0 ? [t('models.unnamed', { models: list(models.modelsWithoutMaker) })] : []),
+    ...(makers.length > 0 ? [t('models.madeBy', { makers: list(makers) })] : []),
+    ...(gateway ? [t('models.through', { gateway: named(gateway) })] : []),
+    ...(models && models.modelsWithoutMaker.length > 0 ? [t('models.unnamed', { models: list(models.modelsWithoutMaker) })] : []),
   ]
 }
 

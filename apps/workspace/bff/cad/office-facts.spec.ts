@@ -12,19 +12,32 @@ vi.mock('@/lib/model-config/zdr-coverage', () => ({
   UNKNOWN_COVERAGE: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] },
 }))
 vi.mock('@/lib/organizations/service', () => ({ isZdrOnlyForOrg: async (): Promise<boolean> => true }))
+const modelGatewayOf = vi.fn()
+vi.mock('@/lib/model-config/model-gateway', () => ({ modelGatewayOf: (id: string): unknown => modelGatewayOf(id) }))
 
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { officeFacts } from './office-facts'
 
 const caller = (...permissions: string[]) => ({ organizationId: 'org_1', role: 'admin', permissions })
 
-const MODELS = { makers: [{ company: 'Lab', seatCountryId: 'AT' }], modelsWithoutMaker: [], throughPlatformProvider: true }
+const MODELS = { makers: [{ company: 'Lab', seatCountryId: 'AT' }], modelsWithoutMaker: [] }
 
 beforeEach(() => {
   officeModels.mockReset()
   officeModels.mockResolvedValue(MODELS)
   zdrCoverage.mockReset()
   zdrCoverage.mockResolvedValue({ status: 'checked', blockedGroups: [], unresolvedGroups: [] })
+  modelGatewayOf.mockReset()
+  modelGatewayOf.mockResolvedValue(GATEWAY)
+})
+
+const GATEWAY = { company: 'Gate, Inc.', seatCountryId: 'US' }
+
+describe('what every question passes on the office page', () => {
+  it('is the gateway, for the caller’s own organization, also for whoever may not see the models', async () => {
+    expect((await officeFacts(caller(ORG_PERMISSIONS.settingsManage), 'de')).gateway).toEqual(GATEWAY)
+    expect(modelGatewayOf).toHaveBeenCalledWith('org_1')
+  })
 })
 
 describe('which companies’ models the office uses, on the office page', () => {

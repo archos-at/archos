@@ -11,7 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import { OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
+import { copyRule } from '@/lib/cad/copy-rule'
+import { OfficeCopyingChoice, OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { COPIES_ANCHOR } from '../lib/office'
 import { CopiedModelRow, modelsByName } from './copied-model-row'
@@ -48,7 +49,7 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
         <dl className="flex flex-col gap-3 text-sm sm:gap-2">
           {FACTS.map((fact) => (
             <Fact key={fact} label={t(`office.copies.facts.${fact}.label`)}>
-              {t(`office.copies.facts.${fact}.text`, { place: storedIn })}
+              {t(`office.copies.facts.${fact}.text`, { place: storedIn, rule: copyRule(t) })}
             </Fact>
           ))}
         </dl>
@@ -56,6 +57,7 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
           <Field orientation="horizontal">
             <div className="flex flex-col gap-1">
               <FieldLabel htmlFor="org-model-sharing">{t('office.copies.switch')}</FieldLabel>
+              <OfficeCopyingChoice className="text-sm" />
               <FieldDescription>{t('office.copies.switchHint', { switch: t('sharing.switch'), place: nameOf('ownComputers') })}</FieldDescription>
             </div>
             <OfficeCopyingSwitch id="org-model-sharing" />

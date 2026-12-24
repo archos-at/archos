@@ -15,7 +15,6 @@ export interface ModelMaker {
 export interface OfficeModels {
   makers: ModelMaker[]
   modelsWithoutMaker: string[]
-  throughPlatformProvider: boolean
 }
 
 const MAKERS: ReadonlyMap<string, ModelMaker> = new Map(
