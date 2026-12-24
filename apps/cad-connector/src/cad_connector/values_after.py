@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from cad_connector.asked_elements import as_elements
+from cad_connector.calculation_units import NO_UNITS, CalculationUnits, calculation_units
 from cad_connector.command_reads import reviewed_schema
 from cad_connector.element_details import read_details
 from cad_connector.hosted_openings import hosted_openings
@@ -87,6 +88,7 @@ class ValuesAfter:
     details: Mapping[str, dict] = field(default_factory=dict)
     reached: int = 0
     read: int = 0
+    units: CalculationUnits = NO_UNITS
 
     @property
     def command(self) -> dict:
@@ -105,6 +107,9 @@ class ValuesAfter:
             if pair := change_between(one.before, after):
                 found.setdefault((one.guid, one.prop.shown_name, *pair), Computed(one, *pair))
         return list(found.values())
+
+    def reported(self, one: Computed) -> tuple[Any, Any]:
+        return self.units.told(one.read.prop, one.before), self.units.told(one.read.prop, one.after)
 
     def told(self, answered: bool) -> dict[str, int] | None:
         read = self.read if answered or not self.reads else 0
@@ -158,7 +163,8 @@ async def values_to_read(instance: Instance, guids: Sequence[str], known: Mappin
     answered = zip(reads, results, strict=False)
     kept = tuple(replace(one, before=shown_in(result)) for one, result in answered if result.get("success"))
     others = [guid for guid in dict.fromkeys(one.guid for one in kept) if guid not in known]
-    return ValuesAfter(kept, await read_details(instance, others), len(guids), read)
+    units = await calculation_units(instance) if kept else NO_UNITS
+    return ValuesAfter(kept, await read_details(instance, others), len(guids), read, units)
 
 
 def elements_that_fit(sizes: Sequence[int], at_most: int = VALUES_AT_MOST) -> int:

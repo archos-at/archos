@@ -41,10 +41,10 @@ def raised(office, *windows, sill: float = 1.2) -> dict:
 def test_a_raised_sill_shows_the_head_height_archicad_computed(open_office):
     window = first(open_office, "Window")
     preview, found = applied(open_office, raised(open_office, window))
-    assert rows(preview) == [(SILL, 0.9, 1.2, None), (HEAD, "2.300", "2.600", True)]
+    assert rows(preview) == [(SILL, 0.9, 1.2, None), (HEAD, 2.3, 2.6, True)]
     assert {one["part"] for one in preview["changes"]} == {"Fenster 29"}
     assert preview["elements"] == 1
-    assert preview["fields"][HEAD] == {"name": HEAD, "measure": None}
+    assert preview["fields"][HEAD] == {"name": HEAD, "measure": "length"}
     assert "valuesRead" not in preview
     assert found["unverified"] == 0
     assert open_office.archicad.elements[window.guid].details["sillHeight"] == 1.2
@@ -53,7 +53,7 @@ def test_a_raised_sill_shows_the_head_height_archicad_computed(open_office):
 def test_a_value_archicad_shows_twice_under_one_name_is_one_row(open_office):
     preview = open_office.workspace.result("rehearse", raised(open_office, first(open_office, "Window", 1)))
     shown = [(one["before"], one["after"]) for one in preview["changes"] if one["field"] in ELEVATIONS]
-    assert shown == [("3.900", "4.200")]
+    assert shown == [(3.9, 4.2)]
 
 
 def test_the_rehearsal_changes_nothing_and_leaves_no_undo_step(open_office):
@@ -67,7 +67,7 @@ def test_a_computed_value_is_counted_once_however_many_windows(open_office):
     windows = [one for one in open_office.archicad.elements.values() if (one.kind, one.story) == ("Window", 0)][:3]
     preview = open_office.workspace.result("rehearse", raised(open_office, *windows))
     assert preview["elements"] == 3
-    assert [one for one in rows(preview) if one[3]] == [(HEAD, "2.300", "2.600", True)] * 3
+    assert [one for one in rows(preview) if one[3]] == [(HEAD, 2.3, 2.6, True)] * 3
 
 
 def test_what_an_element_is_comes_from_archicad(open_office):

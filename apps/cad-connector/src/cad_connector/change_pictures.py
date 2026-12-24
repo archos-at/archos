@@ -96,8 +96,8 @@ def _named_fields(plan: Plan, shown: Sequence[Property]) -> dict[str, dict]:
     as_shown = {one.key: one for one in shown if one.key not in written}
     return {
         key: {"name": one.shown_name, "measure": one.base_type if one.base_type in UNITS else None}
-        for key, one in written.items()
-    } | {key: {"name": one.shown_name, "measure": None} for key, one in as_shown.items()}
+        for key, one in (written | as_shown).items()
+    }
 
 
 def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:

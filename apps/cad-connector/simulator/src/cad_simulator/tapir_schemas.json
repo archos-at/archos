@@ -1933,6 +1933,54 @@
     ]
    }
   },
+  "GetCalculationUnits": {
+   "since": 25,
+   "input": null,
+   "output": {
+    "type": "object",
+    "properties": {
+     "length": {
+      "type": "object",
+      "properties": {
+       "unit": {
+        "$ref": "#/LengthType"
+       },
+       "accuracy": {
+        "$ref": "#/AccuracyType"
+       },
+       "decimals": {
+        "type": "integer"
+       },
+       "roundInch": {
+        "type": "integer"
+       }
+      },
+      "additionalProperties": false,
+      "required": [
+       "unit",
+       "accuracy",
+       "decimals"
+      ]
+     },
+     "area": {
+      "$ref": "#/CalculationUnitAreaFormat"
+     },
+     "volume": {
+      "$ref": "#/CalculationUnitVolumeFormat"
+     },
+     "angle": {
+      "$ref": "#/AngleUnitFormat"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "length",
+     "area",
+     "volume",
+     "angle"
+    ]
+   }
+  },
   "GetConnectedElements": {
    "since": 25,
    "input": {
@@ -5464,6 +5512,17 @@
   }
  },
  "definitions": {
+  "AccuracyType": {
+   "type": "string",
+   "enum": [
+    "Off",
+    "ShowSmall5",
+    "ShowSmall25",
+    "ShowSmall1",
+    "ShowSmall01",
+    "InchCaseFractions"
+   ]
+  },
   "AngleDimensionDetails": {
    "type": "object",
    "properties": {
@@ -5585,6 +5644,36 @@
     "Below"
    ]
   },
+  "AngleType": {
+   "type": "string",
+   "enum": [
+    "DecimalDegree",
+    "DegreeMinSec",
+    "Grad",
+    "Radian",
+    "Surveyors"
+   ]
+  },
+  "AngleUnitFormat": {
+   "type": "object",
+   "properties": {
+    "unit": {
+     "$ref": "#/AngleType"
+    },
+    "decimals": {
+     "type": "integer"
+    },
+    "accuracy": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "unit",
+    "decimals",
+    "accuracy"
+   ]
+  },
   "AppCommandId": {
    "type": "object",
    "properties": {
@@ -5656,6 +5745,16 @@
    },
    "additionalProperties": false,
    "required": []
+  },
+  "AreaType": {
+   "type": "string",
+   "enum": [
+    "SquareMeter",
+    "SquareCentimeter",
+    "SquareMillimeter",
+    "SquareFoot",
+    "SquareInch"
+   ]
   },
   "AssemblySegmentLength": {
    "type": "object",
@@ -6843,6 +6942,46 @@
    "items": {
     "$ref": "#/BoundingBox3DOrError"
    }
+  },
+  "CalculationUnitAreaFormat": {
+   "type": "object",
+   "properties": {
+    "unit": {
+     "$ref": "#/AreaType"
+    },
+    "accuracy": {
+     "$ref": "#/AccuracyType"
+    },
+    "decimals": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "unit",
+    "accuracy",
+    "decimals"
+   ]
+  },
+  "CalculationUnitVolumeFormat": {
+   "type": "object",
+   "properties": {
+    "unit": {
+     "$ref": "#/VolumeType"
+    },
+    "accuracy": {
+     "$ref": "#/AccuracyType"
+    },
+    "decimals": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "unit",
+    "accuracy",
+    "decimals"
+   ]
   },
   "CancelledFlag": {
    "type": "boolean",
@@ -12052,6 +12191,20 @@
     "customSchemeValue"
    ],
    "additionalProperties": false
+  },
+  "LengthType": {
+   "type": "string",
+   "enum": [
+    "Meter",
+    "Decimeter",
+    "Centimeter",
+    "Millimeter",
+    "FootFracInch",
+    "FootDecInch",
+    "DecFoot",
+    "FracInch",
+    "DecInch"
+   ]
   },
   "LevelDimensionDetails": {
    "type": "object",
@@ -20710,6 +20863,19 @@
     {
      "$ref": "#/ErrorItem"
     }
+   ]
+  },
+  "VolumeType": {
+   "type": "string",
+   "enum": [
+    "CubicMeter",
+    "Liter",
+    "CubicCentimeter",
+    "CubicMillimeter",
+    "CubicFoot",
+    "CubicInch",
+    "CubicYard",
+    "Gallon"
    ]
   },
   "WallDetails": {

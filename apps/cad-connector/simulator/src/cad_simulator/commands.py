@@ -40,6 +40,7 @@ TAPIR: dict[str, Handler] = {
     "FilterElements": viewing.filter_elements,
     "Get3DGeometryOfElements": model_facts.geometry,
     "GetBodyMaterialsOfElements": model_facts.body_materials,
+    "GetCalculationUnits": reading.calculation_units,
     "GetGDLParametersOfElements": library_settings.read_parameters,
     "GetGeoLocation": model_facts.geo_location,
     "GetIFCAttributesOfElements": model_facts.ifc_attributes,

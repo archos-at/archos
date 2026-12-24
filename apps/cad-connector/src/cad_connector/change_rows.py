@@ -80,7 +80,8 @@ def _tells(row: ChangeRow, computed: Computed) -> bool:
 def _computed_row(plan: Plan, tried: Tried, one: Computed) -> ChangeRow:
     guid, reached = one.read.guid, tried.values.details
     known = plan.elements.get(guid) or (row_of(guid, reached[guid]) if guid in reached else None)
-    return element_row(known, guid, "modify", field=one.read.prop.key, before=one.before, after=one.after, follows=True)
+    before, after = tried.values.reported(one)
+    return element_row(known, guid, "modify", field=one.read.prop.key, before=before, after=after, follows=True)
 
 
 def part_of(detail: Mapping[str, Any] | None) -> str | None:

@@ -15,6 +15,13 @@ NOT_AVAILABLE = object()
 NOT_EVALUATED = object()
 WITHOUT_VALUE = (UNDEFINED, NOT_AVAILABLE, NOT_EVALUATED)
 MEASURES = {"length": "Length", "area": "Area", "volume": "Volume", "angle": "Angle"}
+SHOWN_DECIMALS, ANGLE_DECIMALS = 3, 2
+CALCULATION_UNITS = {
+    "length": {"unit": "Meter", "accuracy": "Off", "decimals": SHOWN_DECIMALS},
+    "area": {"unit": "SquareMeter", "accuracy": "Off", "decimals": SHOWN_DECIMALS},
+    "volume": {"unit": "CubicMeter", "accuracy": "Off", "decimals": SHOWN_DECIMALS},
+    "angle": {"unit": "DecimalDegree", "decimals": ANGLE_DECIMALS, "accuracy": 0},
+}
 PLAIN_TYPES = {"integer": "Integer", "string": "String", "boolean": "Boolean"}
 NUMERIC = {"number", "integer", *MEASURES}
 
@@ -226,9 +233,9 @@ def display_text(prop: Property, value: Any) -> str:
     if isinstance(value, tuple):
         return "; ".join(value)
     if prop.kind == "angle":
-        return f"{math.degrees(value):.2f}°"
+        return f"{math.degrees(value):.{ANGLE_DECIMALS}f}°"
     if prop.kind in MEASURES:
-        return f"{value:.3f}"
+        return f"{value:.{SHOWN_DECIMALS}f}"
     return str(value)
 
 

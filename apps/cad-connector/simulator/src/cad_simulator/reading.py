@@ -10,6 +10,7 @@ from cad_simulator.attributes import (
 )
 from cad_simulator.building import STORIES, Element
 from cad_simulator.properties import (
+    CALCULATION_UNITS,
     NOT_AVAILABLE,
     NOT_EVALUATED,
     NUMERIC,
@@ -305,6 +306,10 @@ def stories(archicad: Archicad, given: dict) -> dict:
             for one in STORIES
         ],
     }
+
+
+def calculation_units(archicad: Archicad, given: dict) -> dict:
+    return CALCULATION_UNITS
 
 
 def project_info(archicad: Archicad, given: dict) -> dict:

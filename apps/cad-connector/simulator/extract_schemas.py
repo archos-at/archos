@@ -35,6 +35,7 @@ COMMANDS = (
     "GetArchicadLocation",
     "GetAttributesByType",
     "GetBodyMaterialsOfElements",
+    "GetCalculationUnits",
     "GetConnectedElements",
     "GetContainingDatabases",
     "GetCurrentViewImage",
