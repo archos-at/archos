@@ -843,6 +843,48 @@ fn a_word_broken_at_the_line_end_is_joined_and_a_suspended_hyphen_is_kept() -> F
     Ok(())
 }
 
+fn sheet_per_flat(footer: impl Fn(u32) -> String) -> Vec<Page> {
+    (1..=4)
+        .map(|flat| {
+            let name = format!("Wohnung Top {flat}");
+            let heading = format!("{flat} Ausstattung der Wohnung");
+            let counter = footer(flat);
+            let lines = [
+                ("Büro Muster", false),
+                (name.as_str(), false),
+                (heading.as_str(), true),
+                ("Die Böden sind aus Eiche.", false),
+                ("Die Wände sind weiß gestrichen.", false),
+                ("Die Fenster haben drei Scheiben.", false),
+                ("Die Türen sind aus Holz.", false),
+                (counter.as_str(), false),
+            ];
+            page(flat, vec![text(60.0, &lines)])
+        })
+        .collect()
+}
+
+#[test]
+fn a_line_that_differs_from_page_to_page_only_in_its_number_stays_in_the_text() {
+    let passages = cut_named(&sheet_per_flat(|page| format!("Seite {page} von 4")), Source::Office, Label { file_name: "Ausstattung.pdf", doc_class: None });
+    let all = passages.iter().map(|passage| passage.text.as_str()).collect::<Vec<_>>().join("\n");
+    for flat in 1..=4 {
+        assert!(all.contains(&format!("Wohnung Top {flat}")), "Top {flat} is missing from: {all}");
+    }
+    assert!(!all.contains("Büro Muster"), "the running header stays out of: {all}");
+}
+
+#[test]
+fn a_footer_that_counts_the_pages_stays_out_of_a_report() {
+    for footer in [|page| format!("Seite {page} von 4"), |page| format!("- {page} -"), |page| format!("Baubeschreibung Hubergasse | Seite {page}")] {
+        let passages = cut_named(&sheet_per_flat(footer), Source::Office, Label { file_name: "Ausstattung.pdf", doc_class: None });
+        for page in 1..=4 {
+            let counter = footer(page);
+            assert!(passages.iter().all(|passage| !passage.text.contains(&counter)), "{counter} stands in a passage");
+        }
+    }
+}
+
 #[test]
 fn a_page_count_is_no_passage_text_however_many_digits_or_pages_it_has() -> Fallible {
     let cut = |count: u32, foot: &dyn Fn(u32) -> String| {

@@ -700,6 +700,41 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await found(officeReach(), query(filters))).toEqual(keys(...expected))
     })
 
+    it('finds a party, a place and a citation that start with a capital umlaut, however typed', async () => {
+      const { toSearchFacets } = await import('./facets')
+      const { upsertSearchFacets } = await import('./facets-repository')
+      const rows = await inTenant(ORG, () =>
+        db.execute<{ id: string }>(sql`
+          INSERT INTO documents
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+          VALUES (${ORG}, ${ME}, 'Lageplan.pdf', gen_random_uuid(), ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
+          RETURNING id`)
+      )
+      const id = String(Array.from(rows)[0].id)
+      try {
+        const metadata: DocumentMetadata = {
+          dossier: dossier({
+            parties: [{ role: 'client', name: 'Ögussa Immobilien' }],
+            place: { address: 'Übelbacher Straße 2', municipality: 'Öblarn', state: 'Steiermark' },
+          }),
+          docReferences: [{ kind: 'norm', key: 'o-1', label: 'Übersicht Bestand', pages: [1] }],
+        }
+        await upsertSearchFacets(ORG, [toSearchFacets({ documentId: id, organizationId: ORG, superseded: false }, metadata)!])
+        const typed: DocumentFilters[] = [
+          { parties: [{ name: 'ögussa' }] },
+          { place: 'übelbacher' },
+          { municipalities: ['Öblarn'] },
+          { cites: ['Übersicht'] },
+        ]
+        for (const filters of typed) {
+          const { rows: hits } = await repo.searchDocumentPage(officeReach(), query(filters), ALL)
+          expect(hits.map((hit) => hit.id), JSON.stringify(filters)).toEqual([id])
+        }
+      } finally {
+        await inTenant(ORG, () => db.execute(sql`DELETE FROM documents WHERE id = ${id}::uuid`))
+      }
+    })
+
     it('finds the documents a document cites, and those citing it', async () => {
       const citedBy = await repo.searchDocumentPage(officeReach(), { ...query(), citedBy: { planKeys: ['ep05'], documentTypes: [] } }, ALL)
       expect(citedBy.rows.map((row) => keyOf[row.id]).sort()).toEqual(keys('A1', 'A2'))

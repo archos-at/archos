@@ -1,0 +1,7 @@
+---
+# area: collaboration
+# date: 2026-12-25
+fixes:
+  - >
+    A finding that somebody has already marked as done can now be set aside, and a finding carried over to a new
+    version can be taken back. Until now both failed with an error.

@@ -1,0 +1,6 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    If your note on an answer cannot be saved, you are told so and the text stays in the field. Until now it was gone.

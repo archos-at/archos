@@ -18,7 +18,7 @@ use table::Stretch;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 10;
+pub const CUT_VERSION: u16 = 11;
 
 pub const MAX_PASSAGE_PAGES: u32 = 4;
 
@@ -372,7 +372,7 @@ fn structured(leaves: &[&Leaf<'_>], source: Source, file_name: &str) -> Cut {
         Source::Office => by_section().or_else(by_clause),
     };
     found.unwrap_or_else(|| {
-        let margins = clause::repeated_margins(leaves);
+        let margins = clause::repeated_margins(leaves, clause::MIN_FURNITURE_PAGES);
         Cut { drafts: leaves.iter().filter_map(|leaf| whole_page(leaf, &margins)).collect(), stretches: Vec::new() }
     })
 }

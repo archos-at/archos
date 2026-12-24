@@ -168,6 +168,11 @@ describe.skipIf(!url)('the page map against live Postgres', () => {
     expect(await list({ kind: 'photo' })).toEqual([])
   })
 
+  it('finds a drawing number written with a capital umlaut', async () => {
+    await inOrg(ORG, () => repo.replacePageMap(ORG, ids.older, 'jev', [page(1, { drawingNumber: 'TÜ-03' })]))
+    expect((await list({ drawingKey: 'tü03' })).map((row) => row.documentName)).toEqual(['Planung_alt.pdf'])
+  })
+
   it('reads the pages of named documents, with their scale, and nothing of a held one for a screened read', async () => {
     await inOrg(ORG, () =>
       repo.replacePageMap(ORG, ids.older, 'jev', [page(1), page(2, { kind: 'text', view: null, scale: null })])

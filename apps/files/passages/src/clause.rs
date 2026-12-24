@@ -16,7 +16,8 @@ const TITLE_KEY_CHARS: usize = 12;
 const SUBJECT_REACH: usize = 4;
 const MAX_RANGE_MEMBERS: u32 = 60;
 const MARGIN_LINES: usize = 3;
-const MIN_FURNITURE_PAGES: usize = 4;
+pub(super) const MIN_FURNITURE_PAGES: usize = 4;
+pub(super) const REPEATED_ON: usize = 3;
 const BULLETS: [char; 6] = ['•', '·', '▪', '■', '-', '–'];
 static GUIDELINE_NAME: Lazy<Regex> =
     lazy_regex!(r"(?i)^(?:aenderungen_|erlaeuterungen_|(?:(?:erlaeuterungen|aenderungen)-zu-)?oib-(?:rl|richtlinie)_|oib-rl-[0-9])");
@@ -38,7 +39,12 @@ static EXPLAINED: Lazy<Regex> = lazy_regex!(
 );
 static NAMED_ID: Lazy<Regex> = lazy_regex!(r"(?P<link>,|bis|und|sowie|-|–)?\s*(?P<id>[0-9]+(?:\.[0-9]+){0,3})");
 static DIGITS: Lazy<Regex> = lazy_regex!(r"[0-9]+");
-static PAGE_NUMBER: Lazy<Regex> = lazy_regex!(r"^(?i:seite|page|s\.)?\s*[0-9]+(?:\s*(?:von|of|/)\s*[0-9]+)?$");
+static PAGE_NUMBER: Lazy<Regex> = lazy_regex!(r"^[-–—|\s]*(?i:seite|page|s\.)?\s*[0-9]+(?:\s*(?:von|of|/)\s*[0-9]+)?[-–—|\s]*$");
+static PAGE_COUNTER: Lazy<Regex> = lazy_regex!(
+    r"(?x)
+    (?: ^ | [-–—|·]\s* ) (?i:seite|page|blatt|s\.) \s*[0-9]+ (?: \s*(?:von|of|/)\s*[0-9]+ )? \b
+    | \b (?i:seite|page|blatt|s\.) \s*[0-9]+ (?: \s*(?:von|of|/)\s*[0-9]+ )? (?: \s*[-–—|·] | $ )"
+);
 static PAGE_OF_PAGES: Lazy<Regex> = lazy_regex!(r"^(?i:seite|page)\s+[0-9]+\s*(?:von|of|/)\s*[0-9]+$");
 static END_OF_BODY: Lazy<Regex> = lazy_regex!(r"^Impressum\s*$");
 
@@ -73,7 +79,7 @@ pub(super) fn is_guideline(file_name: &str) -> bool {
 pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Cut> {
     let (contents, body): (Vec<&Leaf<'_>>, Vec<&Leaf<'_>>) = leaves.iter().partition(|leaf| is_contents(leaf));
     let furniture = |line: &&Line<'_>| [&PUBLISHER, &FOOTER, &PAGE_OF_PAGES].into_iter().any(|pattern| matches(pattern, line.text));
-    let repeated = repeated_margins(&body);
+    let repeated = repeated_margins(&body, MIN_FURNITURE_PAGES);
     let mut lines: Vec<Line<'_>> = body
         .iter()
         .flat_map(|leaf| leaf.lines.iter().enumerate().filter(|(at, line)| !repeated.contains(&(leaf.number, *at)) && !furniture(line)).map(|(_, line)| line))
@@ -125,10 +131,10 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Cut> {
 
 fn margin_key(text: &str) -> String {
     let key = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if matches(&PAGE_NUMBER, &key) { DIGITS.replace_all(&key, "#").into_owned() } else { key }
+    if matches(&PAGE_NUMBER, &key) { DIGITS.replace_all(&key, "#").into_owned() } else { PAGE_COUNTER.replace_all(&key, "#").into_owned() }
 }
 
-pub(super) fn repeated_margins(body: &[&Leaf<'_>]) -> HashSet<(u32, usize)> {
+pub(super) fn repeated_margins(body: &[&Leaf<'_>], fewest_pages: usize) -> HashSet<(u32, usize)> {
     let mut pages_of: HashMap<String, usize> = HashMap::new();
     let margins = |leaf: &Leaf<'_>| -> Vec<(usize, String)> {
         let last = leaf.lines.len().saturating_sub(1);
@@ -143,10 +149,10 @@ pub(super) fn repeated_margins(body: &[&Leaf<'_>]) -> HashSet<(u32, usize)> {
             *pages_of.entry(key).or_default() += 1;
         }
     }
-    if body.len() < MIN_FURNITURE_PAGES {
+    if body.len() < fewest_pages {
         return HashSet::new();
     }
-    let usual = |key: &String| !key.is_empty() && pages_of.get(key).is_some_and(|pages| pages * 2 > body.len());
+    let usual = |key: &String| !key.is_empty() && pages_of.get(key).is_some_and(|pages| *pages >= REPEATED_ON && pages * 2 > body.len());
     body.iter().flat_map(|leaf| margins(leaf).into_iter().filter(|(_, key)| usual(key)).map(|(at, _)| (leaf.number, at))).collect()
 }
 
