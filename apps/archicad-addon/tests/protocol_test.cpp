@@ -1,8 +1,10 @@
 #include "check.hpp"
 #include "connector_messages.hpp"
+#include "connector_versions.hpp"
 #include "contract_examples.hpp"
 #include "json_object.hpp"
 #include "line_reader.hpp"
+#include "pipe.hpp"
 
 using namespace workspace_panel;
 
@@ -100,6 +102,21 @@ void acceptsOnlyPlainCodes ()
     CHECK (!isUsableCode (std::string (5000, 'a')));
 }
 
+void startsTheConnectorAsTheContractSays ()
+{
+    std::vector<std::string> documented;
+    for (const std::string argument : contract::startArguments) {
+        if (argument == "{workspace}") {
+            documented.push_back ("https://app.example.com");
+        } else if (argument == "{pipe}") {
+            documented.push_back (std::to_string (PipeVersion));
+        } else {
+            documented.push_back (argument);
+        }
+    }
+    CHECK (connectorArguments ("https://app.example.com", PipeVersion) == documented);
+}
+
 void splitsLinesAcrossReads ()
 {
     LineReader reader;
@@ -128,5 +145,6 @@ int main ()
     passesOnlyKnownMembersToThePage ();
     acceptsOnlyPlainCodes ();
     splitsLinesAcrossReads ();
+    startsTheConnectorAsTheContractSays ();
     return checks::report ("protocol");
 }

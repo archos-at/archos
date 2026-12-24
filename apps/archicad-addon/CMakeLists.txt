@@ -29,6 +29,25 @@ file (READ ${CONTRACT} contractJson)
 string (JSON INSTALLATION_PLACE GET "${contractJson}" places installation)
 file (CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/contract/places.hpp
     CONTENT "#pragma once\n\nnamespace workspace_panel {\n\nconst char* const InstallationPlace = \"@INSTALLATION_PLACE@\";\n\n}\n" @ONLY)
+string (JSON PIPE_VERSION GET "${contractJson}" version)
+foreach (field newerExitCode firstStatusSeconds shortRunSeconds shortRunsUntilBad)
+    string (JSON START_${field} GET "${contractJson}" start ${field})
+endforeach ()
+string (JSON VERSIONS_FOLDER GET "${contractJson}" versions folder)
+string (JSON VERIFIED_FILE GET "${contractJson}" versions verified name)
+string (JSON BAD_FILE GET "${contractJson}" versions bad name)
+file (CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/contract/pipe.hpp
+    CONTENT "#pragma once\n\n#include <cstdint>\n\nnamespace workspace_panel {\n\n\
+const int PipeVersion = @PIPE_VERSION@;\n\
+const int NewerConnectorExit = @START_newerExitCode@;\n\
+const std::int64_t FirstStatusMs = @START_firstStatusSeconds@ * 1000;\n\
+const std::int64_t ShortRunMs = @START_shortRunSeconds@ * 1000;\n\
+const int ShortRunsUntilBad = @START_shortRunsUntilBad@;\n\
+const char* const VersionsFolder = \"@VERSIONS_FOLDER@\";\n\
+const char* const VerifiedFile = \"@VERIFIED_FILE@\";\n\
+const char* const BadFile = \"@BAD_FILE@\";\n\
+const char* const ConnectorRelease = \"@ADDON_VERSION@\";\n\
+const char* const ProductName = \"@PRODUCT_NAME@\";\n\n}\n" @ONLY)
 
 if (MSVC)
     add_compile_options (/utf-8 /EHsc /MP)
@@ -50,6 +69,7 @@ FetchContent_MakeAvailable (rapidjson)
 add_library (core STATIC
     core/connector_messages.cpp
     core/connector_session.cpp
+    core/connector_versions.cpp
     core/greeting.cpp
     core/json_object.cpp
     core/line_reader.cpp
@@ -71,6 +91,7 @@ if (WIN32)
         platform/windows/main_thread.cpp
         platform/windows/pointer_shape.cpp
         platform/windows/system.cpp
+        platform/staged_connectors.cpp
         platform/windows/wide_text.cpp
     )
     target_include_directories (platform PUBLIC platform)
@@ -85,6 +106,7 @@ else ()
         platform/posix/pointer_shape.cpp
         platform/posix/process_group.cpp
         platform/posix/system.cpp
+        platform/staged_connectors.cpp
     )
     target_include_directories (platform PUBLIC platform platform/posix)
     target_link_libraries (platform PUBLIC core PRIVATE Threads::Threads ${CMAKE_DL_LIBS})

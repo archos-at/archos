@@ -3,6 +3,7 @@
 #include "connector_session.hpp"
 #include "installation.hpp"
 #include "platform.hpp"
+#include "staged_connectors.hpp"
 
 #include <memory>
 
@@ -15,7 +16,8 @@ public:
     ConnectorSession& session () { return connectorSession; }
 
     bool connectorInstalled () override;
-    bool launchConnector () override;
+    Launch launchConnector () override;
+    bool markBad (const std::string& version, const std::string& reason) override;
     void writeToConnector (const std::string& line) override;
     bool ask (const Question& question) override;
     void runLater (std::int64_t delayMs, std::function<void ()> task) override;
@@ -24,6 +26,7 @@ public:
 private:
     const Installation& installation;
     MainThread& mainThread;
+    StagedConnectors staged;
     ConnectorSession connectorSession;
     std::unique_ptr<ChildProcess> child;
 };

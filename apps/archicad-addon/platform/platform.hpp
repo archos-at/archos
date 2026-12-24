@@ -18,10 +18,12 @@ public:
     virtual ~ChildProcess () = default;
     virtual void write (const std::string& line) = 0;
 
+    static const int UnknownExit = -1;
+
     static std::unique_ptr<ChildProcess> start (
         const Command& command,
         std::function<void (std::string)> onLine,
-        std::function<void ()> onExit,
+        std::function<void (int)> onExit,
         const std::string& farewellLine);
 };
 
@@ -48,6 +50,10 @@ std::string connectorProgramName ();
 bool fileExists (const std::string& path);
 std::int64_t fileChangedAt (const std::string& path);
 bool readSmallFile (const std::string& path, std::string& contents);
+bool writeSmallFile (const std::string& path, const std::string& contents);
+std::vector<std::string> foldersIn (const std::string& folder);
+std::string connectorDataFolder ();
+std::string utcNow ();
 void openInSystemBrowser (const std::string& address);
 std::int64_t steadyMs ();
 

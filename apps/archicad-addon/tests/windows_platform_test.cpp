@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "heard.hpp"
 #include "platform.hpp"
+#include "staged_check.hpp"
 
 #include <windows.h>
 
@@ -30,6 +31,7 @@ void talksBothWaysAndReportsTheExit ()
     CHECK_EQUAL (heard.lines.size (), 4u);
     CHECK_EQUAL (heard.lines[2], "https://app.example.com");
     CHECK_EQUAL (heard.lines[3], "heard crash");
+    CHECK_EQUAL (heard.exitCode, 7);
 }
 
 void noticesACrashWhenAGrandchildHoldsThePipe ()
@@ -38,6 +40,7 @@ void noticesACrashWhenAGrandchildHoldsThePipe ()
     const auto child = heard.start ({ "leave-grandchild" });
     CHECK (heard.waitFor ([&heard] { return heard.exited; }));
     CHECK_EQUAL (heard.lines.size (), 1u);
+    CHECK_EQUAL (heard.exitCode, 3);
     CHECK (!isRunning (heard.lines.at (0)));
 }
 
@@ -57,8 +60,26 @@ void closesQuicklyWithoutReportingAnExit ()
 void refusesWhatItCannotStart ()
 {
     Heard heard;
-    CHECK (ChildProcess::start ({ "C:\\missing\\none.exe", {} }, [] (std::string) {}, [] {}, "") == nullptr);
+    CHECK (ChildProcess::start ({ "C:\\missing\\none.exe", {} }, [] (std::string) {}, [] (int) {}, "") == nullptr);
     CHECK (heard.start ({ "a\"b" }) == nullptr);
+}
+
+void choosesAStagedConnectorInAFolder ()
+{
+    const std::string root = pathInFolder (addOnFolder (), { "staged-" + std::to_string (GetCurrentProcessId ()) });
+    CreateDirectoryA (root.c_str (), nullptr);
+    checks::choosesTheNewestHealthyConnector (root, [] (const std::string& folder) { CreateDirectoryA (folder.c_str (), nullptr); });
+    checks::replacesASmallFileWhole (root);
+}
+
+void findsTheConnectorDataFolder ()
+{
+    SetEnvironmentVariableA ("CAD_CONNECTOR_HOME", "D:\\Daten\\Connector");
+    CHECK_EQUAL (connectorDataFolder (), "D:\\Daten\\Connector");
+    SetEnvironmentVariableA ("CAD_CONNECTOR_HOME", nullptr);
+    char local[MAX_PATH] = {};
+    GetEnvironmentVariableA ("LOCALAPPDATA", local, MAX_PATH);
+    CHECK_EQUAL (connectorDataFolder (), std::string (local) + "\\" + ProductName + "\\Connector");
 }
 
 void runsTasksOnTheMainThreadInOrder ()
@@ -118,6 +139,8 @@ int main ()
     refusesWhatItCannotStart ();
     runsTasksOnTheMainThreadInOrder ();
     keepsThePointerItHadOverItsOwnWindow ();
+    choosesAStagedConnectorInAFolder ();
+    findsTheConnectorDataFolder ();
     CHECK (fileExists (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })));
     CHECK (!fileExists (addOnFolder ()));
     CHECK (fileChangedAt (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })) > 0);

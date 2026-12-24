@@ -20,9 +20,22 @@ bool RestartPolicy::delayAfterExit (std::int64_t nowMs, std::int64_t& delayMs)
     return true;
 }
 
+bool RestartPolicy::startsNewerAtOnce (std::int64_t nowMs)
+{
+    if (nowMs - startedAtMs >= StableRunMs) {
+        newerStarts = 0;
+    }
+    if (newerStarts >= MostNewerStarts) {
+        return false;
+    }
+    ++newerStarts;
+    return true;
+}
+
 void RestartPolicy::reset ()
 {
     restarts = 0;
+    newerStarts = 0;
 }
 
 }
