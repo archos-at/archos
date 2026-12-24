@@ -20,8 +20,8 @@ import type { ProjectPrimitiveValue, ProjectProfilePatchOperation } from '@/lib/
 import { expectGenerated } from '@/test-utils/generated-file'
 import { multiFamilyHouse } from './building-class.fixtures'
 import { deriveAll } from './derivation-view'
-import { factWriters, profileFactNames, type FactValue, type ProfileFactName } from './fact-names'
-import { questionForKey } from './needs'
+import { profileFactNames, type FactValue, type ProfileFactName } from './fact-names'
+import { factWriters, questionForKey } from './needs'
 import { THREE_COUNTRIES } from './setup-countries.fixtures'
 
 const AGENT_LIST = resolve(__dirname, '../../../../packages/agent/src/agent/profile_fact_names.json')

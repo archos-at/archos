@@ -5,14 +5,18 @@ import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
 import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { siteCountry } from '@/lib/project-profile/site'
-import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
+import type {
+  ProjectIntakeDefinition,
+  ProjectIntakeOption,
+  ProjectIntakeQuestion,
+  ProjectIntakeStage,
+} from '@/lib/project-profile/intake-types'
 import type {
   ProjectFact,
   ProjectPrimitiveValue,
   ProjectProfile,
 } from '@/lib/project-profile/types'
 import { deriveBuildingClass } from './derivations'
-import { factWriters, undecidedValueOf, zoneUses, type FactScope } from './fact-names'
 import { buildingClassificationOf, classificationInputs, setupScopeOf, type BuildingClassification } from './setup-scope'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
@@ -25,6 +29,41 @@ import {
   type NeedState,
   type OpenedNeed,
 } from './types'
+
+export type FactScope = 'project' | 'procedure' | 'building' | 'zone'
+
+export interface FactWriter {
+  question: ProjectIntakeQuestion
+  scope: FactScope
+  uses: readonly string[] | null
+}
+
+export function zoneUses(definition: ProjectIntakeDefinition): ProjectIntakeOption[] {
+  return definition.stages.flatMap((stage) => stage.questions).find((question) => question.id === 'D0')?.options ?? []
+}
+
+export function undecidedValueOf(options: readonly ProjectIntakeOption[]): string {
+  return options.some((option) => option.value === 'undecided') ? 'undecided' : 'open'
+}
+
+export function factWriters(definition: ProjectIntakeDefinition): FactWriter[] {
+  const allUses = zoneUses(definition).map((option) => option.value)
+  const procedure = PROCEDURE_DATE_QUESTIONS.map((question) => ({ question, scope: 'procedure' as const, uses: null }))
+  return [
+    ...procedure,
+    ...definition.stages.flatMap((stage) => [
+      ...stage.questions.map((question) => ({
+        question,
+        scope: stage.scope === 'building' ? ('building' as const) : ('project' as const),
+        uses: null,
+      })),
+      ...(stage.zoneCommon ?? []).map((question) => ({ question, scope: 'zone' as const, uses: allUses })),
+      ...Object.entries(stage.zoneDefinitions ?? {}).flatMap(([use, zone]) =>
+        zone.questions.map((question) => ({ question, scope: 'zone' as const, uses: [use] }))
+      ),
+    ]),
+  ]
+}
 
 export interface ComputeNeedsOptions {
   mode: IntakeMode

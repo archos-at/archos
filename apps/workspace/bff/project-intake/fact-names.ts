@@ -1,22 +1,14 @@
 import { BUILDING_ID_PREFIX, BUILDING_NAME_FACT, answerKeyFor, defaultBuildings } from '@/lib/project-profile/intake-building-keys'
 import {
   PROCEDURE_DATE_KEYS,
-  PROCEDURE_DATE_QUESTIONS,
   PROCEDURE_DATE_WORDS,
   PROCEDURE_IDS,
   type ProcedureDateKey,
   procedureDateKey,
 } from '@/lib/project-profile/intake-stages/project-basis'
-import type { ProjectIntakeDefinition, ProjectIntakeOption, ProjectIntakeQuestion } from '@/lib/project-profile/intake-types'
+import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from '@/lib/project-profile/intake-types'
 import { DERIVATION_RULES } from '@/lib/project-profile/evidence-schema'
-
-export type FactScope = 'project' | 'procedure' | 'building' | 'zone'
-
-export interface FactWriter {
-  question: ProjectIntakeQuestion
-  scope: FactScope
-  uses: readonly string[] | null
-}
+import { factWriters, undecidedValueOf, type FactScope } from './needs'
 
 export type FactValue =
   | { type: 'number' }
@@ -39,33 +31,6 @@ export interface ProfileFactNames {
   buildingPrefix: string
   procedures: string[]
   facts: ProfileFactName[]
-}
-
-export function zoneUses(definition: ProjectIntakeDefinition): ProjectIntakeOption[] {
-  return definition.stages.flatMap((stage) => stage.questions).find((question) => question.id === 'D0')?.options ?? []
-}
-
-export function undecidedValueOf(options: readonly ProjectIntakeOption[]): string {
-  return options.some((option) => option.value === 'undecided') ? 'undecided' : 'open'
-}
-
-export function factWriters(definition: ProjectIntakeDefinition): FactWriter[] {
-  const allUses = zoneUses(definition).map((option) => option.value)
-  const procedure = PROCEDURE_DATE_QUESTIONS.map((question) => ({ question, scope: 'procedure' as const, uses: null }))
-  return [
-    ...procedure,
-    ...definition.stages.flatMap((stage) => [
-      ...stage.questions.map((question) => ({
-        question,
-        scope: stage.scope === 'building' ? ('building' as const) : ('project' as const),
-        uses: null,
-      })),
-      ...(stage.zoneCommon ?? []).map((question) => ({ question, scope: 'zone' as const, uses: allUses })),
-      ...Object.entries(stage.zoneDefinitions ?? {}).flatMap(([use, zone]) =>
-        zone.questions.map((question) => ({ question, scope: 'zone' as const, uses: [use] }))
-      ),
-    ]),
-  ]
 }
 
 const FACT_PATH = /^\/facts\/([^/]+)/
