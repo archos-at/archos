@@ -491,6 +491,13 @@ _GATE_NOTES: dict[str, str] = {
     ),
 }
 
+NO_LAW_SOURCE_NOTE = (
+    "## Building law: {country}, no base yet\n\n"
+    "{country}'s base knowledge is not published yet, and no legal database for {country} is connected, so its "
+    "law cannot be read here. Present no rule as binding at this site and derive no building class; say once "
+    "that {country}'s building law is not available here yet."
+)
+
 WEB_IS_INFORMATION = (
     "A web page is never the source of a requirement or of which edition binds: what the web says about a "
     "law is unverified information, labelled as such, and a norm the knowledge base holds is cited from the "
@@ -524,8 +531,10 @@ def _site_note(context: KnowledgeContext) -> str | None:
     return ASSUMED_SITE_NOTE
 
 
-def gate_note(context: KnowledgeContext) -> str | None:
+def gate_note(context: KnowledgeContext, law_source_countries: frozenset[str] = frozenset()) -> str | None:
     note = _GATE_NOTES.get(context.gate)
+    if context.gate == "none" and (context.site_country or "").upper() not in law_source_countries:
+        note = NO_LAW_SOURCE_NOTE
     covered = covered_sentences(context.retrieval_countries)
     lines = [note.format(country=context.site_country or "the site's country", covered=covered)] if note else []
     if note:

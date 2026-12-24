@@ -383,3 +383,13 @@ def test_unscoped_corpus_reads_is_the_explicit_marker_inside_a_request(monkeypat
     with unscoped_corpus_reads():
         assert corpus_countries() is UNSCOPED
     assert corpus_countries() == frozenset()
+
+
+def test_a_country_without_a_base_offers_its_primary_law_only_where_a_legal_database_reads_it():
+    set_turn_knowledge_context(KnowledgeContext(gate="none", site_country="AT"))
+    assert "You may read and quote its primary law" in (jurisdiction_note() or "")
+    set_turn_knowledge_context(KnowledgeContext(gate="none", site_country="CH"))
+    note = jurisdiction_note() or ""
+    assert "## Building law: CH, no base yet" in note
+    assert "no legal database for CH is connected, so its law cannot be read here" in note
+    assert "You may read and quote" not in note

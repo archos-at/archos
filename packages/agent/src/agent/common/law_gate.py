@@ -58,7 +58,7 @@ def law_unsettled(cited: Iterable[SourceEntry]) -> bool:
 
 
 def jurisdiction_note() -> str | None:
-    return gate_note(turn_knowledge_context())
+    return gate_note(turn_knowledge_context(), frozenset(LAW_SOURCE_COUNTRIES.values()))
 
 
 def law_base_update() -> str | None:
