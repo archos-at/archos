@@ -9,7 +9,6 @@ import {
   ChevronsUpDown,
   Compass,
   Globe,
-  Laptop,
   LogOut,
   MessagesSquare,
   Monitor,
@@ -50,7 +49,7 @@ import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
-import { CAD_PLACES, menuCadPlace } from './cad-places'
+import { CAD_PLACES, MENU_ENTRY_OF, menuCadPlaces } from './cad-places'
 import { useCadWayIn } from './cad-way-in'
 import { OrganizationSwitcherMenu } from './organization-switcher'
 
@@ -214,14 +213,18 @@ export function SidebarUserMenu({
             {t('userMenu.memory')}
           </Link>
         </DropdownMenuItem>
-        {cadWayIn && (
-          <DropdownMenuItem asChild className="gap-2">
-            <Link href={CAD_PLACES[menuCadPlace()].path} data-attr="user-menu-cad">
-              <Laptop className="size-4 text-muted-foreground" aria-hidden />
-              {tCad(CAD_PLACES[menuCadPlace()].title)}
-            </Link>
-          </DropdownMenuItem>
-        )}
+        {cadWayIn &&
+          menuCadPlaces().map((place) => {
+            const { icon: Icon, attr } = MENU_ENTRY_OF[place]
+            return (
+              <DropdownMenuItem key={place} asChild className="gap-2">
+                <Link href={CAD_PLACES[place].path} data-attr={attr}>
+                  <Icon className="size-4 text-muted-foreground" aria-hidden />
+                  {tCad(CAD_PLACES[place].title)}
+                </Link>
+              </DropdownMenuItem>
+            )
+          })}
 
         {(canViewOrganization || canManageOrganization) && (
           <DropdownMenuItem asChild className="gap-2">

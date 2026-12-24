@@ -1,5 +1,7 @@
 #include "devkit.hpp"
 
+#include "resource_ids.hpp"
+
 namespace workspace_panel {
 
 static const Int32 GreetingPreferences = 1;
@@ -94,7 +96,7 @@ void checkMenuItem (short menu, bool checked)
 {
     API_MenuItemRef item = {};
     item.menuResID = menu;
-    item.itemIndex = 1;
+    item.itemIndex = MENU_SHOW_PALETTE;
     GSFlags flags = 0;
     readFlags (item, flags);
     if (checked) {

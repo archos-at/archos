@@ -1,4 +1,5 @@
 #include "check.hpp"
+#include "places.hpp"
 #include "workspace_address.hpp"
 
 using namespace workspace_panel;
@@ -68,6 +69,14 @@ void opensOnlyPathsOfTheWorkspace ()
     }
 }
 
+void leadsToEachPlace ()
+{
+    CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Start, Language::German), Origin + "/app/cad?lang=de");
+    CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Start, Language::English), startAddress (Origin, Language::English));
+    CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Installation, Language::German), Origin + InstallationPlace);
+    CHECK (isUnderOrigin (Origin, placeAddress (Origin, WorkspacePlace::Installation, Language::English)));
+}
+
 void comparesWholeOrigins ()
 {
     CHECK (isUnderOrigin (Origin, Origin));
@@ -85,6 +94,7 @@ int main ()
     readsOrigins ();
     readsTheInstalledAddress ();
     opensOnlyPathsOfTheWorkspace ();
+    leadsToEachPlace ();
     comparesWholeOrigins ();
     return checks::report ("address");
 }

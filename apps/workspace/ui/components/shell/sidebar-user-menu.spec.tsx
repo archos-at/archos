@@ -34,6 +34,7 @@ describe('SidebarUserMenu', () => {
     render(<CadWayIn open><SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} /></CadWayIn>)
     await userEvent.click(screen.getByRole('button'))
     expect(await screen.findByRole('menuitem', { name: 'Archicad on your computers' })).toHaveAttribute('href', '/app/profile#cad-connection')
+    expect(screen.getByRole('menuitem', { name: 'Installation and removal' })).toHaveAttribute('href', '/app/profile#cad-installation')
     expect(screen.queryByRole('menuitem', { name: `${PRODUCT_NAME} in Archicad` })).toBeNull()
     vi.unstubAllGlobals()
   })

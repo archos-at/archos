@@ -7,6 +7,7 @@
 #include "pages.hpp"
 #include "platform.hpp"
 #include "project_watch.hpp"
+#include "workspace_address.hpp"
 
 namespace workspace_panel {
 
@@ -23,6 +24,7 @@ public:
     static GSErrCode registerWithArchicad ();
     static void useContext (const PaletteContext& context);
     static void open ();
+    static void openAt (WorkspacePlace place);
     static void toggle ();
     static bool isOpen ();
     static bool wasClosedByPerson ();
@@ -44,6 +46,7 @@ private:
     PageWatch page;
     ProjectWatch project;
     Stage stage = Stage::ShowingLoadingPage;
+    WorkspacePlace wanted = WorkspacePlace::Start;
     bool hiddenByArchicad = false;
     bool closedByPerson = false;
     std::int64_t browserOpenedAtMs = 0;
@@ -62,6 +65,7 @@ private:
     void giveBridgeToPage ();
     void leaveLoadingPage ();
     void openWorkspace ();
+    void goTo (WorkspacePlace place);
     void followProject (ProjectWatch::Event event);
     void showUnreachable ();
     void keepPointerShape ();

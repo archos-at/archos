@@ -1,7 +1,9 @@
+// @disk-inputs: ../../contracts/cad-addon-pipe.json, ../archicad-addon/palette/resources/addon.grc
 /**
  * @vitest-environment node
  */
 
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { dictionaries } from '@/i18n/dictionaries'
 import { CAD_PLACES, type CadPlace } from './cad-places'
@@ -34,5 +36,21 @@ describe('the places of the CAD program in the workspace', () => {
   it('are each one page, or one part of a page', () => {
     const paths = places.map(([, place]) => place.path)
     expect(new Set(paths).size).toBe(paths.length)
+  })
+})
+
+describe('the way from the menu of the CAD program to what it installed and how that goes away again', () => {
+  const read = (file: string): string => readFileSync(new URL(`../../../../../${file}`, import.meta.url), 'utf8')
+
+  it('opens the palette at that place, by the path the contract with the add-on gives it', () => {
+    expect(JSON.parse(read('contracts/cad-addon-pipe.json')).places.installation).toBe(CAD_PLACES.ownInstallation.path)
+  })
+
+  it.each([
+    ['MENU_GERMAN', 'de'],
+    ['MENU_ENGLISH', 'en'],
+  ] as const)('is called in %s by the name of that place', (menu, locale) => {
+    const items = read('apps/archicad-addon/palette/resources/addon.grc').split(`'STR#' ${menu} `)[1].split('\n}')[0].toLowerCase()
+    expect(items).toContain(`"${dictionaries[locale].cad.places.ownInstallation.toLowerCase()}^`)
   })
 })

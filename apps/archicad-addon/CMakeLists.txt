@@ -25,6 +25,10 @@ string (JSON ADDON_VERSION GET "${addonJson}" version)
 string (JSON DEFAULT_WORKSPACE_URL GET "${addonJson}" defaultWorkspaceUrl)
 string (JSON GERMAN_EDITIONS GET "${addonJson}" germanEditions)
 string (REGEX REPLACE "[^A-Z]+" " " GERMAN_EDITIONS "${GERMAN_EDITIONS}")
+file (READ ${CONTRACT} contractJson)
+string (JSON INSTALLATION_PLACE GET "${contractJson}" places installation)
+file (CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/contract/places.hpp
+    CONTENT "#pragma once\n\nnamespace workspace_panel {\n\nconst char* const InstallationPlace = \"@INSTALLATION_PLACE@\";\n\n}\n" @ONLY)
 
 if (MSVC)
     add_compile_options (/utf-8 /EHsc /MP)
@@ -56,7 +60,7 @@ add_library (core STATIC
     core/texts.cpp
     core/workspace_address.cpp
 )
-target_include_directories (core PUBLIC core)
+target_include_directories (core PUBLIC core ${CMAKE_CURRENT_BINARY_DIR}/contract)
 target_include_directories (core SYSTEM PRIVATE ${rapidjson_SOURCE_DIR}/include)
 target_compile_options (core PRIVATE ${STRICT_WARNINGS})
 target_compile_definitions (core PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"" "GERMAN_EDITIONS=\"${GERMAN_EDITIONS}\"")

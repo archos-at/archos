@@ -402,6 +402,31 @@ describe('the connection in the profile', () => {
     }
   })
 
+  it('lands the way from the menus on what is installed and how it goes away again, with its heading in view', async () => {
+    const scrolled = vi.fn()
+    const scrollIntoView = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this)
+    }
+    window.location.hash = '#cad-installation'
+    try {
+      draw(SCENES['browser-linked'], <CadConnectionCard />)
+      const heading = await screen.findByRole('heading', { name: 'Installation und Entfernen', level: 3 })
+      const part = heading.closest('section')
+      expect(part).toHaveAttribute('id', 'cad-installation')
+      expect(part?.firstElementChild).toBe(heading)
+      expect(scrolled).toHaveBeenCalledWith(part)
+    } finally {
+      window.location.hash = ''
+      Element.prototype.scrollIntoView = scrollIntoView
+    }
+  })
+
+  it('says inside the program how it goes away again, before any computer is connected', async () => {
+    draw(SCENES['not-connected'], <CadConnectionCard />)
+    expect((await screen.findByTestId('cad-about')).textContent).toContain(`den Eintrag „${PRODUCT_NAME} in Archicad“ deinstallieren`)
+  })
+
   it('ends the connection of a computer on the second press, and shows it gone', async () => {
     const devices = [device()]
     const scene = { connection: { sharesModels: true, installers: [], devices, models: [] } }

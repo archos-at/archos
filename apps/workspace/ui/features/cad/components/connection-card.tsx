@@ -20,8 +20,9 @@ import { useCadClient } from '../hooks/client-context'
 import { useComputerSaid } from '../hooks/use-computer-said'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
+import { isDesk, useThisComputer } from '../hooks/use-this-computer'
 import { problemOf, type CadProblem } from '../lib/client'
-import { DOORWAY_PATH, INSTALLATION_PATH, OWN_COPYING_ANCHOR } from '../lib/office'
+import { DOORWAY_PATH, INSTALLATION_PATH, OWN_COPYING_ANCHOR, OWN_INSTALLATION_ANCHOR } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
@@ -35,12 +36,14 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
   const host = useCadHost()
   const { data, problem, reload } = useCadConnection()
   const said = useComputerSaid()
+  const thisComputer = useThisComputer()
   const [leaving, setLeaving] = useState<Leaving | null>(null)
   const [refusal, setRefusal] = useState<CadProblem | null>(null)
   const copyingArrival = useArrival<HTMLElement>(OWN_COPYING_ANCHOR)
   const devices = data?.devices ?? []
   const linked = (data?.models ?? []).filter((model) => model.linkedProjectId !== null)
   const offersHost = host.inside && host.status?.state === 'not-connected'
+  const installedOn = new Set([...devices.map((device) => device.platform), ...(host.inside && isDesk(thisComputer) ? [thisComputer] : [])])
 
   const disconnect = async (deviceId: string): Promise<void> => {
     await client.removeDevice(deviceId)
@@ -121,7 +124,6 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
             </ul>
           </section>
         )}
-        {devices.length > 0 && <OnThisComputer systems={new Set(devices.map((device) => device.platform))} />}
         {(offersHost || (data !== null && !(host.inside && devices.length > 0))) && (
         <section className="flex flex-col gap-3">
           {offersHost ? (
@@ -140,23 +142,30 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
           )}
         </section>
         )}
+        {(devices.length > 0 || host.inside) && <OnThisComputer systems={installedOn} />}
       </CardContent>
       <EndConnectionDialog leaving={leaving} onClose={() => setLeaving(null)} onEnd={disconnect} />
     </Card>
   )
 }
 
-/** What a person asks once it runs: what happens to the model, what was installed, and how it goes away again. */
+/** What a person asks once it is installed: what happens to the model, what was installed, and how it goes away again. */
 function OnThisComputer({ systems }: { systems: ReadonlySet<string | null> }): JSX.Element {
   const t = useTranslations(cadCopy)
+  const nameOf = usePlaceName()
   const facts = [
     { key: 'model', text: t('connect.about.model.text') },
     { key: 'installed', text: t('connect.about.installed.text') },
     { key: 'removal', text: [systems.has('windows') && t('connect.about.removal.windows'), systems.has('macos') && t('connect.about.removal.macos'), t('connect.about.removal.text')].filter(Boolean).join(' ') },
   ] as const
   return (
-    <section className="flex flex-col gap-2" data-testid="cad-about">
-      <SectionLabel as="h3">{t('connect.about.title')}</SectionLabel>
+    <section
+      ref={useArrival<HTMLElement>(OWN_INSTALLATION_ANCHOR)}
+      id={OWN_INSTALLATION_ANCHOR}
+      className="flex scroll-mt-6 flex-col gap-2"
+      data-testid="cad-about"
+    >
+      <SectionLabel as="h3">{nameOf('ownInstallation')}</SectionLabel>
       <dl className="flex flex-col gap-3 text-sm">
         {facts.map(({ key, text }) => (
           <div key={key} className="flex flex-col gap-0.5 sm:flex-row sm:gap-6">
