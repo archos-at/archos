@@ -18,6 +18,11 @@ namespace PanelSetup
         /// <summary>From the add-on folder, or from where the removal has set it aside.</summary>
         public static void End(IEnumerable<Archicad> archicads)
         {
+            if (Worker.IsSystem)
+            {
+                Log.Write("Run as SYSTEM, which holds no person's sign-in: each connection ends when the office ends it");
+                return;
+            }
             string? panel = archicads.SelectMany(one => new[] { one.Panel, one.Previous }).FirstOrDefault(folder => File.Exists(ConnectorIn(folder)));
             if (panel == null) return;
             string? address = AddressIn(panel);

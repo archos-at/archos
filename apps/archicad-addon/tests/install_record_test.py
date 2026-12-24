@@ -6,7 +6,6 @@ FOLDER = Path(__file__).resolve().parent.parent
 CONTRACT = json.loads((FOLDER.parent.parent / "contracts" / "cad-install-outcome.json").read_text(encoding="utf-8"))
 WINDOWS = FOLDER / "installer" / "windows" / "engine"
 MACOS = FOLDER / "installer" / "macos"
-NOT_RECORDED = {"already_running"}
 
 
 def check(holds: bool, what: str) -> None:
@@ -19,11 +18,18 @@ def snake(name: str) -> str:
     return re.sub(r"(?<=.)([A-Z])", r"_\1", name).lower()
 
 
+def not_recorded() -> set[str]:
+    text = (WINDOWS / "InstallRecord.cs").read_text(encoding="utf-8")
+    skipped = re.search(r"Outcome\[\] NotRecorded = \{([^}]*)\}", text)
+    assert skipped, "InstallRecord.cs names the runs it does not record"
+    return {snake(one.strip().removeprefix("Outcome.")) for one in skipped.group(1).split(",") if one.strip()}
+
+
 def windows_outcomes() -> set[str]:
     text = (WINDOWS / "Outcome.cs").read_text(encoding="utf-8")
     members = re.search(r"enum Outcome\s*\{([^}]*)\}", text)
     assert members, "Outcome.cs declares the enum Outcome"
-    return {snake(one.strip()) for one in members.group(1).split(",") if one.strip()} - NOT_RECORDED
+    return {snake(one.strip()) for one in members.group(1).split(",") if one.strip()} - not_recorded()
 
 
 def macos_outcomes() -> set[str]:

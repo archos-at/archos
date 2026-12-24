@@ -11,6 +11,9 @@ namespace PanelSetup
     {
         public static string Place => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "WorkspacePanel", "install-outcome.json");
 
+        /// <summary>Runs that changed nothing and leave the record of the run before them as it was.</summary>
+        private static readonly Outcome[] NotRecorded = { Outcome.AlreadyRunning, Outcome.NothingToUpdate, Outcome.UpToDate };
+
         public static string Code(Outcome outcome) => Regex.Replace(outcome.ToString(), "(?<=.)([A-Z])", "_$1").ToLowerInvariant();
 
         public static string Text(Outcome outcome, bool removing, bool quiet, string? installed, DateTime at) =>
@@ -21,7 +24,7 @@ namespace PanelSetup
 
         public static void Write(Result result, Options options)
         {
-            if (result.Outcome == Outcome.AlreadyRunning) return;
+            if (Array.IndexOf(NotRecorded, result.Outcome) >= 0) return;
             try
             {
                 if (options.Remove && result.Outcome == Outcome.Done)

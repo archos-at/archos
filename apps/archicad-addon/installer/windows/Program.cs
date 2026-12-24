@@ -34,12 +34,13 @@ namespace PanelSetup
                 return Worker.RunElevated("\"" + string.Join("\" \"", arguments) + "\"");
             }
             Result result = Work.Run(options, new NoProgress());
-            if (result.Outcome == Outcome.Done || result.Outcome == Outcome.UnsuitableTapir)
+            bool personal = !options.Update && !Worker.IsSystem;
+            if (personal && (result.Outcome == Outcome.Done || result.Outcome == Outcome.UnsuitableTapir))
             {
                 if (options.Remove) PersonalSettings.Restore();
                 else PersonalSettings.Adjust();
             }
-            return result.ExitCode(options.Remove);
+            return result.ExitCode();
         }
 
         private static void EndOwnConnectionUnlessOpen(IReadOnlyList<Archicad> archicads)

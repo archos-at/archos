@@ -10,19 +10,12 @@ namespace PanelSetup
     internal static class UninstallEntry
     {
         private const string Own = @"Software\WorkspacePanel";
-        private const string Line = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{5C0F6B0E-92B7-4B52-8E0F-3A9D1B7E4C26}_is1";
+        private const string Line = InstalledProgram.Line;
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Facts.Title);
         public static string Remover => Path.Combine(Folder, "remove.exe");
 
-        public static string? InstalledVersion
-        {
-            get
-            {
-                using (RegistryKey machine = Machine())
-                using (RegistryKey? line = machine.OpenSubKey(Line)) return line?.GetValue("DisplayVersion") as string;
-            }
-        }
+        public static string? InstalledVersion => InstalledProgram.Version;
 
         public static bool IsInstalled => InstalledVersion != null;
 

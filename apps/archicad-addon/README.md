@@ -65,19 +65,25 @@ program that draws every screen of the window, in both languages and looks.
 `/WORKSPACE` is an https address without a path. Left out, an update keeps the
 address it finds and a first installation uses the default in `addon.json`.
 
+`/UPDATE` only updates: where nothing is installed it ends with 7 and installs
+nothing, and it keeps the workspace address, so it does not take `/WORKSPACE`.
+A deployment tool that should never install on a computer that lacks it passes
+`/UPDATE`.
+
 | Exit code | Meaning |
 |---|---|
-| 0 | Installed |
+| 0 | Installed, or with `/UPDATE` this version already is |
 | 4 | Failed and taken back. The log says why |
 | 5 | No administrator rights |
 | 6 | A file stayed in use, for example by antivirus. Taken back |
-| 7 | Nothing was changed: Archicad is running, another setup is running, no Archicad 25 to 30 was found, or `/WORKSPACE` is not valid. The log says which |
+| 7 | Nothing was changed: no Archicad 25 to 30 was found, `/WORKSPACE` is not valid, or with `/UPDATE` nothing is installed or `/WORKSPACE` was given. The log says which |
 | 9 | The disk is full. Nothing was changed |
 | 20 | Installed, but a Tapir that is not version 3 was already there. It was left alone and must be updated before the connection works |
+| 1618 | Nothing was changed: Archicad or another setup is running. Intune and Configuration Manager try again later by themselves |
 
 The window speaks the language of the newest Archicad it finds, German for the
 `germanEditions` in `addon.json` as the palette does, and that of Windows when
-none is known. `remove.exe` in the installation folder takes the same switches, and ends with 1
+none is known. `remove.exe` in the installation folder takes the same switches, and ends with 1618
 while Archicad runs. An interrupted run is repaired by the next one.
 
 A Tapir of version 3 that is already installed, for everyone or for one person,
@@ -105,3 +111,65 @@ reason, and also names a Tapir that is not version 3. Tapir is treated as on
 Windows, where `sudo touch "$support/renew-tapir"` stands for `/RENEWTAPIR`; its settings are in `~/Documents/Tapir/config.json`, and the script for
 everyone else is run with
 `osascript -l JavaScript "$support/set_tapir_online_checks.js"`.
+
+## Updates on the computer
+
+The installation brings an updater that acts for the whole computer: on Windows the task
+`<product> in Archicad updater` in the Task Scheduler, running `updater.exe` from the program folder as SYSTEM; on macOS
+the LaunchDaemon `<package id>.updater`, running the connector as root. It runs at start-up, every hour, and as soon as
+a person's connection leaves it an offer or Archicad closes. The removal takes it away with its folders.
+
+A person's connection learns of a newer release from the workspace and leaves it as an offer, a file per person, in a
+folder anyone may add to: `%ProgramData%\WorkspacePanel\Offers`, or `/Library/Application Support/WorkspacePanel/offers`.
+The updater trusts no offer and no folder, only the release's signature, so an offer can at most name a genuinely
+signed release later than the installed one. Before it installs anything it checks
+
+- the signature of the release with the key built into it,
+- that the release is later than the installed version and nobody withdrew it,
+- the installer's size and sha256 against the release, after downloading it over https into a folder only SYSTEM or
+  root and the administrators write,
+- on Windows, once the installed version was signed, that the new installer is signed by the same publisher; on macOS
+  `pkgutil --check-signature` and the installed package's team,
+- what IT set (below), and that neither Archicad nor another setup runs.
+
+Then it runs the whole installer silently with `/UPDATE` (`installer -pkg … -target /` on macOS). It replaces only what
+belongs to the computer: each person's settings, `installation.json` and connection stay. While Archicad is open the
+release waits, downloaded; a release that failed is tried again after an hour, then after ever longer, at most a day.
+
+What it did is in `Updater\outcomes.jsonl` beside the offers (`updater/outcomes.jsonl` on macOS), readable by everyone,
+the last 20, one line each: `{"version", "part": "installer", "outcome", "reason", "at"}`, with the outcomes and reasons
+of `contracts/cad-machine-update.json`. Each person's connection tells the workspace of them, so the office sees which
+computer took which version. The updater writes its own log, `updater.log`, and the installer's as `setup.log`, in the
+same folder.
+
+### What IT sets
+
+Three settings, the same on both systems, in `contracts/cad-machine-policy.json`. What IT sets for the computer, a
+person cannot undo; a setting that is missing or not valid counts as its default.
+
+| Setting | Values | Default |
+|---|---|---|
+| `Updates` | `automatic`: the updater installs a newer version; `notify`: the office is told and a person installs it; `off`: nothing is fetched and nothing is said | `automatic` |
+| `UpdateDelayDays` | 0 to 365: days a release must have been out before the updater takes it | 0 |
+| `Telemetry` | `on`, `errors`, `off`: what the connection reports of itself | `on` |
+
+On Windows they are values in `HKLM\SOFTWARE\Policies\<product>\WorkspacePanel` (or under `HKCU` for one person),
+`REG_SZ` for text and `REG_DWORD` for numbers. The Group Policy template for them, an `.admx` with English and German
+`.adml`, is in the `policy` folder of the installation and in the build's `deployment-templates` artifact: copy it into
+the `PolicyDefinitions` of the domain, or import it into Intune as an imported administrative template.
+
+On macOS they are managed preferences in the domain `<package id>`, as a configuration profile delivers them. The
+package brings an example with every setting at its default, `policy/<package id>.mobileconfig` beside the offers;
+upload it to Jamf or another device management and change the values there.
+
+### Deploying with Intune, Configuration Manager or Jamf
+
+On Windows, install with the command line above and remove with
+`"%ProgramFiles%\<product> in Archicad\remove.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. Detect the installation
+by the uninstall entry `{5C0F6B0E-92B7-4B52-8E0F-3A9D1B7E4C26}_is1` and its `DisplayVersion`. Return codes 0 and 20 are
+success, 1618 is "retry" (the default in Intune and Configuration Manager), and every other is a failure. With the
+updater on, a computer runs a later version than the one deployed; detect "this version or later" so that the
+deployment does not take it back.
+
+On macOS, deploy the package with Jamf as it is, and the address as in "Installing silently on macOS". A computer is
+recognised by the receipt `pkgutil --pkg-info <package id>`.

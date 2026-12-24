@@ -48,6 +48,7 @@ class ScriptedMachine:
                     archive.writestr(name, contents)
         for processor in ("arm64", "x86_64"):
             write_all(scratch / "connector" / processor, {"cad-connector/cad-connector": processor.encode()})
+            (scratch / "connector" / processor / "cad-connector" / "cad-connector").chmod(0o755)
         build = [sys.executable, FOLDER / "tools" / "build_macos_installer.py", "--stage-only"]
         inputs = ["--panels", scratch / "panels", "--tapir", self.tapir, "--connector", scratch / "connector"]
         subprocess.run([*build, "--out", self.built, *inputs], check=True)
@@ -71,6 +72,9 @@ class ScriptedMachine:
 
     def install_unattended(self) -> int:
         return self.install(COMMAND_LINE_INSTALL="1")
+
+    def installs_unattended(self) -> bool:
+        return False
 
     def uninstall(self) -> int:
         return self._run(self.root / SUPPORT / "uninstall.sh")
@@ -115,6 +119,10 @@ class RealMachine:
 
     def install_unattended(self) -> int:
         return self.install()
+
+    def installs_unattended(self) -> bool:
+        """`installer -pkg` from a shell is how IT deploys: the record says nobody was asked."""
+        return True
 
     def uninstall(self) -> int:
         return self._run(self.root / SUPPORT / "uninstall.sh")

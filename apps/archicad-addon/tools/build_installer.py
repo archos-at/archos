@@ -7,10 +7,14 @@ from pathlib import Path
 
 from build_version import add_build_argument
 from build_version import version_of_build
+from machine_contract import csharp
+from machine_contract import release_key_argument
+from policy_templates import write_group_policy
 
 FOLDER = Path(__file__).resolve().parent.parent
 IDENTITY = FOLDER.parent.parent / "packages" / "brand" / "identity.json"
 PROJECT = FOLDER / "installer" / "windows" / "Setup.csproj"
+UPDATER = FOLDER / "installer" / "windows" / "updater" / "Updater.csproj"
 
 
 def facts(pins: dict, version: str, archicads: list[str], marks: list[str], registered: bool) -> str:
@@ -44,10 +48,11 @@ def facts(pins: dict, version: str, archicads: list[str], marks: list[str], regi
     )
 
 
-def compile_program(stage: Path, version: str, name: str, **more: str | Path) -> Path:
+def compile_program(stage: Path, version: str, name: str, project: Path = PROJECT, **more: str | Path) -> Path:
     out = stage / name
     properties = {
         "Facts": stage / "Facts.g.cs",
+        "Contract": stage / "Contract.g.cs",
         "Version": version,
         **more,
         "GenerateAssemblyTitleAttribute": "false",
@@ -58,15 +63,17 @@ def compile_program(stage: Path, version: str, name: str, **more: str | Path) ->
     named = [f"-p:{key}={value}" for key, value in properties.items()]
     # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args  # noqa: E501
     subprocess.run(
-        ["dotnet", "build", PROJECT, "-c", "Release", "-v", "quiet", "-nologo", "-o", out, *named], check=True
+        ["dotnet", "build", project, "-c", "Release", "-v", "quiet", "-nologo", "-o", out, *named], check=True
     )
     return next(out.glob("*.exe"))
 
 
-def pack(target: Path, archicads: list[str], panels: Path, tapir: Path, connector: Path | None, remover: Path) -> None:
+def pack(
+    target: Path, archicads: list[str], panels: Path, tapir: Path, connector: Path | None, app: dict[str, Path]
+) -> None:
     files = {f"panels/WorkspacePanel_AC{one}.apx": panels / f"WorkspacePanel_AC{one}.apx" for one in archicads}
     files |= {f"tapir/TapirAddOn_AC{one}_Win.apx": tapir / f"TapirAddOn_AC{one}_Win.apx" for one in archicads}
-    files["app/remove.exe"] = remover
+    files |= {f"app/{name}": source for name, source in app.items()}
     files["app/NOTICE"] = FOLDER / "NOTICE"
     files["app/set_tapir_online_checks.ps1"] = FOLDER / "installer" / "set_tapir_online_checks.ps1"
     for one in sorted(connector.rglob("*")) if connector else ():
@@ -92,6 +99,14 @@ def main() -> None:
     parser.add_argument("--registered", action="store_true", help="the add-on carries an id registered with Graphisoft")
     parser.add_argument("--sign-with", type=Path, help="a PowerShell script that signs the file it is given")
     parser.add_argument("--pictures", action="store_true", help="also build a program that draws every screen")
+    parser.add_argument(
+        "--release-key",
+        type=release_key_argument,
+        action="append",
+        default=[],
+        metavar="KEYID=PEM",
+        help="for a build that tests take: its updater also trusts releases signed with this key",
+    )
     add_build_argument(parser)
     args = parser.parse_args()
 
@@ -106,11 +121,18 @@ def main() -> None:
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
     (stage / "Facts.g.cs").write_text(facts(pins, version, archicads, marks, args.registered), encoding="utf-8")
+    (stage / "Contract.g.cs").write_text(csharp(args.release_key), encoding="utf-8")
 
     remover = compile_program(stage, version, "remover")
-    sign(signing, remover)
+    updater = compile_program(stage, version, "updater", UPDATER)
+    for program in (remover, updater):
+        sign(signing, program)
+    policy = stage / "policy"
+    write_group_policy(policy)
+    app = {"remove.exe": remover, "updater.exe": updater}
+    app |= {f"policy/{one.relative_to(policy).as_posix()}": one for one in sorted(policy.rglob("*")) if one.is_file()}
     payload = stage / "payload.zip"
-    pack(payload, archicads, args.panels, args.tapir, args.connector, remover)
+    pack(payload, archicads, args.panels, args.tapir, args.connector, app)
     program = compile_program(stage, version, "full", Payload=payload)
     if args.pictures:
         shutil.copy(compile_program(stage, version, "pictures", Pictures="true"), args.out / "pictures.exe")

@@ -3,6 +3,7 @@ state="$root/Library/Application Support/WorkspacePanel"
 tapir_record="$state/tapir-installed-here"
 workspace_file="$state/workspace-address"
 replaced="$state/replaced-tapir"
+updater_label="$package_id.updater"
 
 lowercase() {
     LC_ALL=C tr '[:upper:]' '[:lower:]'

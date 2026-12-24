@@ -11,6 +11,7 @@ from cad_connector.credentials import CredentialStore, NoCredentialStore
 from cad_connector.enrolment import Enrolment, NotEnrolled
 from cad_connector.failures import note_failure
 from cad_connector.machine_files import for_workspace, log_to_file, remember_workspace, remembered_workspace
+from cad_connector.machine_offer import wake
 from cad_connector.official_server_process import ARGUMENT, run_official_server
 from cad_connector.process_guard import end_children_with_this_process
 from cad_connector.product import CONNECTOR_VERSION, PRODUCT_NAME
@@ -19,12 +20,15 @@ from cad_connector.session import Status
 from cad_connector.workspace import NotSecure, Workspace, workspace_origin
 
 log = logging.getLogger("cad_connector")
+MACHINE_UPDATE = "machine-update"
 
 
 def main() -> None:
     if sys.argv[1:2] == [ARGUMENT]:
         run_official_server(sys.argv[2:])
         return
+    if sys.argv[1:] == [MACHINE_UPDATE]:
+        _machine_update()
     given = _arguments()
     try:
         origin = workspace_origin(given.workspace or remembered_workspace())
@@ -53,7 +57,14 @@ def _arguments() -> argparse.Namespace:
     status.set_defaults(action=_status)
     disconnect = actions.add_parser("disconnect", parents=[shared], help="end the connection of this computer")
     disconnect.set_defaults(action=_disconnect)
+    actions.add_parser(MACHINE_UPDATE, help="as root on macOS: install the release offered to this computer")
     return parser.parse_args()
+
+
+def _machine_update() -> None:
+    from cad_connector.machine_updater import run_machine_update
+
+    raise SystemExit(run_machine_update())
 
 
 def _connect(origin: str, given: argparse.Namespace) -> None:
@@ -98,6 +109,8 @@ def _run(origin: str, given: argparse.Namespace) -> None:
     del job
     if newer:
         raise SystemExit(NEWER_EXIT_CODE)
+    if given.parent == "addon":
+        wake()
 
 
 async def _run_in_terminal(origin: str) -> None:

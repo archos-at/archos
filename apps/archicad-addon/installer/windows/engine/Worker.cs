@@ -22,6 +22,15 @@ namespace PanelSetup
         public const string RemovalGoesAhead = "removing";
         public const string OwnConnectionEnded = "signed-out";
 
+        /// <summary>As Intune, Configuration Manager and the computer's updater run it: no person's settings are reached from here.</summary>
+        public static bool IsSystem
+        {
+            get
+            {
+                using (WindowsIdentity me = WindowsIdentity.GetCurrent()) return me.IsSystem;
+            }
+        }
+
         public static bool IsAdministrator
         {
             get
@@ -102,7 +111,7 @@ namespace PanelSetup
                 }
                 Result result = Work.Run(options, new ProgressForWindow(Say, () => watched, Ask));
                 Say("ended " + result.Outcome + " " + result.Detail);
-                return result.ExitCode(options.Remove);
+                return result.ExitCode();
             }
         }
 
@@ -111,7 +120,7 @@ namespace PanelSetup
         {
             using (Process? process = Start(arguments))
             {
-                if (process == null) return new Result(Outcome.NoRights).ExitCode(false);
+                if (process == null) return new Result(Outcome.NoRights).ExitCode();
                 process.WaitForExit();
                 return process.ExitCode;
             }

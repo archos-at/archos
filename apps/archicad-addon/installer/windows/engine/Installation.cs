@@ -29,6 +29,8 @@ namespace PanelSetup
         public Result Run()
         {
             if (options.Workspace != null && !Options.IsWorkspaceAddress(options.Workspace)) return new Result(Outcome.BadAddress);
+            Result? nothingToUpdate = options.Update ? NothingToUpdate() : null;
+            if (nothingToUpdate != null) return nothingToUpdate;
             IReadOnlyList<Archicad> archicads = ArchicadSearch.Run().Supported;
             if (archicads.Count == 0) return new Result(Outcome.NoArchicad);
             if (!progress.WaitUntilClosed(archicads)) return new Result(Outcome.ArchicadOpen);
@@ -50,10 +52,49 @@ namespace PanelSetup
             }
             foreach (Archicad archicad in archicads) DemoShortcut.Renew(archicad);
             Tapir.DropUnneeded();
+            PrepareUpdates();
             progress.Report(1);
             return archicads.SelectMany(Tapir.Foreign).Any(one => Tapir.IsTooOld(one) || Tapir.IsTooNew(one))
                 ? new Result(Outcome.UnsuitableTapir)
                 : new Result(Outcome.Done);
+        }
+
+        private Result? NothingToUpdate()
+        {
+            DottedVersion? installed = DottedVersion.Parse(UninstallEntry.InstalledVersion);
+            if (options.Workspace != null)
+            {
+                Log.Write("An update keeps every workspace address, so /WORKSPACE does not go with /UPDATE");
+                return new Result(Outcome.BadAddress);
+            }
+            if (installed == null)
+            {
+                Log.Write("Nothing is installed here that this could update");
+                return new Result(Outcome.NothingToUpdate);
+            }
+            if (DottedVersion.Parse(Facts.Version)!.IsLaterThan(installed)) return null;
+            Log.Write(installed + " is installed, so there is nothing to update");
+            return new Result(Outcome.UpToDate);
+        }
+
+        /// <summary>
+        /// The computer's updater, its folders and the publisher it holds later installers to. They come after the work
+        /// succeeded and never take it back: without them, updates only stop coming by themselves.
+        /// </summary>
+        private static void PrepareUpdates()
+        {
+            try
+            {
+                MachinePlaces.Secure();
+                UpdaterTask.Register(Path.Combine(UninstallEntry.Folder, UpdaterTask.Program));
+                Publisher.Remember(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            }
+            catch (Exception error) when (error is System.Runtime.InteropServices.COMException || error is System.Reflection.TargetInvocationException ||
+                error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException ||
+                error is System.Security.SecurityException || error is System.Security.AccessControl.PrivilegeNotHeldException)
+            {
+                Log.Write("Updates will not come by themselves: " + error);
+            }
         }
 
         private void Install(IReadOnlyList<Archicad> archicads)
@@ -110,8 +151,11 @@ namespace PanelSetup
             bool first = !Directory.Exists(UninstallEntry.Folder);
             undo.Push(UninstallEntry.Keep());
             if (first) undo.Push(() => Disk.DeleteFolder(UninstallEntry.Folder));
+            if (!first)
+                foreach (string program in Directory.GetFiles(UninstallEntry.Folder, "*.exe")) Disk.SetAsideWhenRunning(program);
             payload.Extract("app/", UninstallEntry.Folder);
             foreach (string old in Directory.GetFiles(UninstallEntry.Folder, "unins*")) Disk.Patiently(() => File.Delete(old));
+            Disk.DeleteSetAside(UninstallEntry.Folder);
             UninstallEntry.Write(total, archicads);
         }
 

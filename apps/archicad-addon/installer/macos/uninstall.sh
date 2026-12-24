@@ -49,6 +49,10 @@ main() {
         as_person "$person" osascript -l JavaScript "$state/set_tapir_online_checks.js" restore ||
             echo "Tapir's onlineChecks could not be set back for $person"
     fi
+    if [ -z "$root" ]; then
+        launchctl bootout "system/$updater_label" 2> /dev/null || true
+    fi
+    rm -f "$root/Library/LaunchDaemons/$updater_label.plist"
     rm -rf "$state"
     if [ -z "$root" ]; then
         pkgutil --forget "$package_id"

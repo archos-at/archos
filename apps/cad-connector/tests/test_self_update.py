@@ -12,6 +12,7 @@ import pytest
 from cad_connector import release, self_update, staged_versions, wire
 from cad_connector.connector_archive import Unpackable, folder_in_archive, unpack_connector
 from cad_connector.download import may_fetch
+from cad_connector.machine_outcomes import InstallerOutcome
 from cad_connector.machine_policy import MachinePolicy
 from cad_connector.release import NotGenuine, is_later, keys_from, verified
 from cad_connector.self_update import SelfUpdate
@@ -311,6 +312,33 @@ def test_a_withdrawn_or_bad_version_is_never_taken(tmp_path, key):
     updating.versions.mark_bad("0.1.0.148", "no_status")
     assert updating._offer_of(offered) is None
     assert updating.outbox.pending() == []
+
+
+def test_the_computer_s_updater_is_handed_the_installer_and_what_it_installed_is_told_as_ours(tmp_path, key):
+    handed = []
+    installed = InstallerOutcome(version="0.1.0.148", outcome="installed", reason=None, at="2026-12-24T22:00:00Z")
+    updating = updater(
+        tmp_path,
+        key,
+        hand_to_computer=lambda one, policy: handed.append((one, policy.updates)) is None,
+        computer_outcomes=lambda: [installed],
+    )
+    offered = offer(tmp_path, key).model_copy(
+        update={"installer": "https://downloads.example.com/setup.exe", "withdrawn": ["0.1.0.139"]}
+    )
+    updating._offer_to_the_computers_updater(offered)
+    updating._offer_to_the_computers_updater(None)
+    (given, updates), (taken_back, _) = handed
+    assert (given.installer, list(given.withdrawn), updates) == (
+        "https://downloads.example.com/setup.exe",
+        ["0.1.0.139"],
+        "automatic",
+    )
+    assert given.release == offered.release.model_dump(by_alias=True)
+    assert taken_back is None
+    assert [(one.version, one.part, one.outcome) for one in updating.outbox.pending()] == [
+        ("0.1.0.148", "installer", "installed")
+    ]
 
 
 def test_a_genuine_later_offer_is_taken(tmp_path, key):

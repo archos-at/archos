@@ -72,14 +72,14 @@ Assert ((Install '/WORKSPACE=https://office.example.com/path') -eq 7) 'an addres
 Assert (Recorded 'bad_address') 'and records that the address is not one'
 
 $running = Start-Process (Join-Path (Split-Path $first) 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
-Assert ((Install) -eq 7) 'while Archicad runs the setup ends with 7'
+Assert ((Install) -eq 1618) 'while Archicad runs the setup ends with 1618, which deployment tools try again'
 Assert (Recorded 'archicad_open') 'and records that Archicad was open'
 Assert (-not (Test-Path $panel)) 'and installs nothing'
 Stop-Process $running -Force
 $running.WaitForExit()
 
 $other = New-Object Threading.Mutex $true, 'Global\WorkspacePanelSetup'
-Assert ((Install) -eq 7) 'while another setup runs it ends with 7'
+Assert ((Install) -eq 1618) 'while another setup runs it ends with 1618'
 Assert (Recorded 'archicad_open') 'and leaves the record of the run before it'
 $other.ReleaseMutex()
 $other.Dispose()
@@ -149,7 +149,7 @@ function SignedIn { (cmdkey.exe /list:cad-connector | Out-String) -match 'office
 if ($WithConnector) { cmdkey.exe /generic:cad-connector /user:https://office.example.com /pass:stand-in | Out-Null }
 
 $running = Start-Process (Join-Path (Split-Path $first) 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
-Assert ((Uninstall) -eq 1) 'while Archicad runs the removal ends with 1'
+Assert ((Uninstall) -eq 1618) 'while Archicad runs the removal ends with 1618'
 Assert (Recorded 'archicad_open' 'remove') 'and records why'
 Assert (Test-Path $apx) 'and removes nothing'
 if ($WithConnector) { Assert (SignedIn) 'and keeps the sign-in of the person' }

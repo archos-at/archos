@@ -18,6 +18,8 @@ import truststore
 from cad_connector.connector_archive import Unpackable, folder_in_archive, this_processor, unpack_connector
 from cad_connector.download import DownloadFailed, download, may_fetch
 from cad_connector.machine_files import data_folder, place_of
+from cad_connector.machine_offer import MachineOffer, hand_over, installer_outcomes, offer_from
+from cad_connector.machine_outcomes import InstallerOutcome
 from cad_connector.machine_policy import MachinePolicy, machine_policy
 from cad_connector.product import CONNECTOR_VERSION
 from cad_connector.release import Artifact, Keys, Manifest, NotGenuine, is_later, pinned_keys, verified
@@ -65,6 +67,8 @@ class SelfUpdate:
     outbox: UpdateOutbox = field(default_factory=lambda: UpdateOutbox(data_folder() / "updates.json"))
     keys: Keys = field(default_factory=pinned_keys)
     policy_read: Callable[[], MachinePolicy] = machine_policy
+    hand_to_computer: Callable[[MachineOffer | None, MachinePolicy], bool] = hand_over
+    computer_outcomes: Callable[[], list[InstallerOutcome]] = installer_outcomes
     started_at: float = field(default_factory=time.time)
     offer: Update | None = None
     news: asyncio.Event = field(default_factory=asyncio.Event)
@@ -105,6 +109,7 @@ class SelfUpdate:
                     raise RestartForNewer
 
     async def _consider(self, client: httpx.AsyncClient, update: Update | None, running: Path | None) -> bool:
+        await asyncio.to_thread(self._offer_to_the_computers_updater, update)
         if update is None:
             return False
         if await asyncio.to_thread(self._honour_withdrawn, update.withdrawn, running):
@@ -113,6 +118,15 @@ class SelfUpdate:
         if offer is not None:
             await self._stage(client, offer, running)
         return self._newer_waits()
+
+    def _offer_to_the_computers_updater(self, update: Update | None) -> None:
+        offer = None
+        if update is not None:
+            release = update.release.model_dump(by_alias=True) if update.release else None
+            offer = offer_from(release, update.installer, update.withdrawn)
+        self.hand_to_computer(offer, self.policy())
+        for one in self.computer_outcomes():
+            self.outbox.add(one.version, "installer", one.outcome, one.reason)
 
     def _look_back(self, running: Path | None) -> None:
         if running is not None:

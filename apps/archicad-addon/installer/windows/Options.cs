@@ -10,6 +10,9 @@ namespace PanelSetup
         public bool Quiet { get; private set; }
         public bool Remove { get; private set; }
         public bool RenewTapir { get; private set; }
+
+        /// <summary>Installs only over an earlier version, as the computer's updater does: every address and everything of a person stays.</summary>
+        public bool Update { get; private set; }
         public string? Workspace { get; private set; }
         public string? LogFile { get; private set; }
         public string? WorkFor { get; private set; }
@@ -31,6 +34,7 @@ namespace PanelSetup
                     case "/VERYSILENT": options.Quiet = true; break;
                     case "/REMOVE": options.Remove = true; break;
                     case "/RENEWTAPIR": options.RenewTapir = true; break;
+                    case "/UPDATE": options.Update = true; break;
                     case "/WORKSPACE": options.Workspace = Address(value); break;
                     case "/LOG": options.LogFile = value.Length > 0 ? value : null; break;
                     case "/WORK": options.WorkFor = value; break;
@@ -55,6 +59,7 @@ namespace PanelSetup
             var arguments = new List<string> { "/WORK=" + pipe };
             if (Remove) arguments.Add("/REMOVE");
             if (RenewTapir) arguments.Add("/RENEWTAPIR");
+            if (Update) arguments.Add("/UPDATE");
             if (Workspace != null) arguments.Add("\"/WORKSPACE=" + Workspace.Replace("\"", "") + "\"");
             if (LogFile != null) arguments.Add("\"/LOG=" + LogFile + "\"");
             return string.Join(" ", arguments);
