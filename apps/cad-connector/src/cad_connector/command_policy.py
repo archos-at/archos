@@ -32,6 +32,7 @@ class Command:
     rehearsed: bool = True
     makes: str | None = None
     undo: Undo | None = None
+    stand_in: str | None = None
     withheld: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     presets: Mapping[str, Any] = field(default_factory=dict)
     touches: Mapping[str, Reach] = field(default_factory=dict)
@@ -54,7 +55,16 @@ class Policy:
         command = self.commands[name]
         if command.access == "refused":
             return f"{name} is refused: it {self.reasons[command.reason]}."
-        return None if command.runs_in(version) else _wrong_version(command, version)
+        return None if self._offered_in(command, version) else _wrong_version(command, version)
+
+    def stands_in(self, command: Command, version: int) -> bool:
+        """Where Tapir lacks a read, the connector answers it through its stand-in, a command Tapir has there."""
+        if command.stand_in is None or command.runs_in(version):
+            return False
+        return self.commands[command.stand_in].runs_in(version)
+
+    def _offered_in(self, command: Command, version: int) -> bool:
+        return command.runs_in(version) or self.stands_in(command, version)
 
     def allowed(self, name: str, access: tuple[Access, ...], version: int) -> Command:
         command = self.commands.get(name)
@@ -66,7 +76,7 @@ class Policy:
             raise CallFailed(
                 "refused", f"{name} has access {command.access}, which this call does not run. {WHERE[command.access]}"
             )
-        if not command.runs_in(version):
+        if not self._offered_in(command, version):
             raise CallFailed("refused", _wrong_version(command, version))
         return command
 

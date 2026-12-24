@@ -52,9 +52,18 @@ def office(tmp_path, workspace) -> Iterator[Office]:
     yield from _open_office(tmp_path, workspace, 30)
 
 
-@pytest.fixture(scope="module", params=[25, 30], ids=lambda version: f"archicad-{version}")
-def shared_office(request, tmp_path_factory) -> Iterator[Office]:
+def _one_office_a_module(request, tmp_path_factory) -> Iterator[Office]:
     fake = FakeWorkspace()
     yield from _open_office(tmp_path_factory.mktemp("office"), fake, request.param)
     fake.close()
     assert fake.faults == []
+
+
+@pytest.fixture(scope="module", params=[25, 30], ids=lambda version: f"archicad-{version}")
+def shared_office(request, tmp_path_factory) -> Iterator[Office]:
+    yield from _one_office_a_module(request, tmp_path_factory)
+
+
+@pytest.fixture(scope="module", params=range(25, 31), ids=lambda version: f"archicad-{version}")
+def office_of_each_version(request, tmp_path_factory) -> Iterator[Office]:
+    yield from _one_office_a_module(request, tmp_path_factory)

@@ -114,6 +114,7 @@ class Archicad:
     layer_states: dict[int, dict] = field(default_factory=shown_layers)
     layers_after_renaming: dict[int, dict] = field(default_factory=dict)
     zoomed_to: tuple[str, ...] = ()
+    image_files: list[str] = field(default_factory=list)
     areas: dict[str, dict[str, float]] = field(default_factory=dict)
     camera: dict[str, Any] = field(default_factory=lambda: dict(PERSONS_CAMERA))
     drawn_camera: dict[str, Any] = field(default_factory=lambda: dict(PERSONS_CAMERA))

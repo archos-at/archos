@@ -752,7 +752,7 @@
     "project_get_auto_text_name": {"access": "read", "title": "GetAutoTextName", "reviewed": "c88dd23b60dfeccd"},
     "project_get_calculation_units": {"access": "read", "title": "GetCalculationUnits", "reviewed": "b2693551ca01c4e1"},
     "project_get_coordinate_origins": {"access": "read", "title": "GetCoordinateOrigins", "reviewed": "87a7f91b4ac5b57b"},
-    "project_get_current_view_image": {"access": "read", "title": "GetCurrentViewImage", "reviewed": "f9f53ca663114e52", "since": 30},
+    "project_get_current_view_image": {"access": "read", "title": "GetCurrentViewImage", "reviewed": "f9f53ca663114e52", "since": 30, "stand_in": "project_save_current_window_as_image"},
     "project_get_dimension_standards": {"access": "read", "title": "GetDimensionStandards", "reviewed": "9a70e6c4f11a5a65", "since": 27},
     "project_get_export_tolerance": {"access": "read", "title": "GetExportTolerance", "reviewed": "944eead78bbf2548"},
     "project_get_geo_location": {"access": "read", "title": "GetGeoLocation", "reviewed": "3e6f1d795e1ce9ec"},

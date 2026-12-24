@@ -343,13 +343,12 @@ def test_what_does_not_fit_is_said_plainly(shared_office, kind, asked, code, sai
 
 
 def test_a_command_newer_than_this_archicad_is_refused(shared_office):
-    asked = {"name": "project_get_current_view_image", "params": {"source": "3DWindow"}}
-    outcome = shared_office.workspace.ask("call", asked)
+    outcome = shared_office.workspace.ask("call", {"name": "ifc_get_ifc_spatial_structure", "params": {}})
     if shared_office.archicad.version == 30:
-        assert outcome["result"]["answer"]["images"][0]["mimeType"] == "image/png"
+        assert "result" in outcome, outcome
         return
     assert outcome["error"]["code"] == "refused"
-    assert "needs Archicad 30 or later; this is Archicad 25" in outcome["error"]["message"]
+    assert "needs Archicad 28 or later; this is Archicad 25" in outcome["error"]["message"]
 
 
 def test_an_answer_over_the_limit_is_refused_not_cut(shared_office):
