@@ -81,6 +81,27 @@ def test_what_an_element_is_comes_from_archicad(open_office):
     assert preview["fields"][BEARING] == {"name": "Tragfunktion", "measure": None}
 
 
+def test_a_value_archicad_refuses_only_after_the_steps_costs_only_itself(open_office, monkeypatch):
+    def refused_after_the_steps(archicad, given):
+        answered = writing.set_property_values(archicad, given)
+        if not given.get("dryRun"):
+            return answered
+        named = [writing.property_for(one["propertyId"]["guid"]).name for one in given["elementPropertyValues"]]
+        failed = {"success": False, "error": {"code": 1, "message": "Property value is read-only for element"}}
+        results = answered["executionResults"]
+        return answered | {
+            "executionResults": [
+                failed if "Projekt-Nullpunkt" in one else result for one, result in zip(named, results, strict=True)
+            ]
+        }
+
+    monkeypatch.setitem(batch.BATCHABLE, "SetPropertyValuesOfElements", refused_after_the_steps)
+    preview = open_office.workspace.result("rehearse", raised(open_office, first(open_office, "Window", 1)))
+    assert (HEAD, 2.3, 2.6, True) in rows(preview)
+    assert not [one for one in preview["changes"] if one["field"] in ELEVATIONS]
+    assert "valuesRead" not in preview
+
+
 def test_a_read_back_archicad_refuses_in_the_rehearsal_leaves_the_card_as_asked(open_office, monkeypatch):
     def refused(archicad, given):
         if given.get("dryRun"):

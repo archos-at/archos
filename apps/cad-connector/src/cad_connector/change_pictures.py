@@ -5,7 +5,7 @@ from typing import Any
 from cad_connector.attribute_names import COMPOSITE, COMPOSITE_KEY
 from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow
-from cad_connector.element_details import same
+from cad_connector.element_details import leaves_of, same
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.hosted_openings import HOSTED, hosted_openings
 from cad_connector.instances import Instance
@@ -20,6 +20,7 @@ from cad_connector.story_plans import (
 )
 from cad_connector.values_after import NOTHING_READ, ValuesAfter
 from cad_connector.wall_sections import section_after, section_of
+from cad_connector.zone_areas import FaceMove, area_change, face_moves
 
 SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMaterialId", "structureType")
 THICK = ("thickness", "begThickness", "endThickness", "offsetFromOutside")
@@ -63,7 +64,26 @@ async def zones_left_behind(instance: Instance, plan: Plan, rows: Sequence[Annou
     ]
     if not walls:
         return None
-    return await unless_it_fails("the zones behind a wall", zones_behind(instance, walls))
+    found = await unless_it_fails("the zones behind a wall", zones_behind(instance, walls))
+    if found is None:
+        return None
+    moves = _face_moves(plan, rows)
+    return {guid: one | _area(leaves_of(one), moves) for guid, one in found.items()}
+
+
+def _area(zone: Mapping[str, Any], moves: Sequence[FaceMove]) -> dict[str, Any]:
+    told = area_change(zone, moves)
+    return {"area": told} if told else {}
+
+
+def _face_moves(plan: Plan, rows: Sequence[AnnouncedRow]) -> list[FaceMove]:
+    gone = {one.row.guid for one in rows if one.row.action == "delete"}
+    built = {one.row.guid: one.row.section["after"] for one in rows if one.row.section and one.row.section.get("after")}
+    walls = [
+        guid for guid in dict.fromkeys([*(one.guid for one in _displaced(plan, rows)), *built]) if guid not in gone
+    ]
+    drafts = [(plan.drafts[guid], built.get(guid)) for guid in walls if guid in plan.drafts]
+    return [move for draft, section in drafts for move in face_moves(draft.before, draft.after, section)]
 
 
 def _displaced(plan: Plan, rows: Sequence[AnnouncedRow]) -> list[ElementDraft]:

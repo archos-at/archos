@@ -110,11 +110,35 @@ def test_a_wall_put_elsewhere_brings_the_rooms_on_both_its_sides_along(office):
     assert (guids(found["updatedZones"]), found["outdatedZones"]) == (moved, [])
 
 
+def areas(office) -> dict[str, float]:
+    return {one.guid: one.area for one in of_kind(office, "Zone")}
+
+
+@pytest.mark.parametrize("wanted", ["moved", "rebuilt"])
+def test_each_room_says_its_area_before_and_after_and_the_update_measures_it(office, wanted):
+    between = next(one for one in of_kind(office, "Wall") if one.details["begThickness"] <= 0.2)
+    asked = change(steps=[moving(between.guid, 0.3)]) if wanted == "moved" else rebuilt(office)
+    was = areas(office)
+    preview = office.workspace.result("rehearse", asked)
+    told = {one["guid"]: one["area"] for one in preview["outdatedZones"]}
+    found = followed(office, office.workspace.result("apply", {**asked, "basis": preview["basis"]}))
+    now = areas(office)
+    assert told and {guid: one["before"] for guid, one in told.items()} == pytest.approx(
+        {guid: was[guid] for guid in told}
+    )
+    assert {guid: one["after"] for guid, one in told.items()} == pytest.approx({guid: now[guid] for guid in told})
+    assert {one["guid"]: one["area"]["after"] for one in found["updatedZones"]} == pytest.approx(
+        {guid: now[guid] for guid in told}
+    )
+    assert any(one["before"] != pytest.approx(one["after"]) for one in told.values())
+
+
 def test_a_wall_that_goes_leaves_the_rooms_beside_it_out_of_date(office):
     south = rebuilt(office)["properties"][0]["guid"]
     removal = {"command": "elements_delete_elements", "params": {"elements": [{"elementId": {"guid": south}}]}}
     preview = office.workspace.result("rehearse", change(steps=[removal]))
     assert guids(preview["outdatedZones"]) == rooms_beside_it(office)
+    assert {one["area"]["after"] for one in preview["outdatedZones"]} == {None}
 
 
 def test_taking_the_change_back_takes_the_rooms_back_too(office):

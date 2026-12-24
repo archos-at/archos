@@ -97,9 +97,9 @@ async def rehearse_steps(
             tried.left_out[step.number] = why
     batch = [one for one in plan.run if one.number not in tried.left_out]
     if batch:
-        last = values.command if values.reads else None
-        tried.answers, refusals, tried.values_answer = await _batch(instance, batch, title, remaining, True, last)
-        tried.values = values
+        last = values if values.reads else None
+        tried.answers, refusals, read = await _batch(instance, batch, title, remaining, True, last)
+        tried.values, tried.values_answer = read or (values, None)
         if refusals:
             first = refusals[0]
             before = [one for one in tried.left_out if one < first.step.number]
@@ -229,10 +229,11 @@ async def _batch(
     name: str,
     remaining: Remaining,
     dry: bool = False,
-    last: dict | None = None,
+    last: ValuesAfter | None = None,
     before: Mapping[int, dict] = {},
-) -> tuple[dict[int, dict], list[Refusal], dict | None]:
-    commands = [*_together(steps, before), *([last] if last else [])]
+    narrowed: bool = False,
+) -> tuple[dict[int, dict], list[Refusal], tuple[ValuesAfter, dict] | None]:
+    commands = [*_together(steps, before), *([last.command] if last else [])]
     asked = {"commands": commands, "undoName": name} | ({DRY_RUN: True} if dry else {})
     try:
         answer = dict((await instance.archicad.send(EXECUTE, asked, None, remaining())).content)
@@ -251,10 +252,12 @@ async def _batch(
     results = {step.number: one["response"] for step, one in zip(steps, answer["results"], strict=False)}
     read = answer["results"][len(steps)]["response"] if last and len(answer["results"]) > len(steps) else None
     if answer["success"]:
-        return results, [], read
+        return results, [], (last, read) if last and read is not None else None
     failure = answer["failure"]
     if last and failure.get("commandIndex", -1) >= len(steps):
-        return await _batch(instance, steps, name, remaining, dry, None, before)
+        kept = None if narrowed or read is None else last.without_refused(read)
+        again = kept if kept and kept.reads and len(kept.reads) < len(last.reads) else None
+        return await _batch(instance, steps, name, remaining, dry, again, before, narrowed=True)
     if not answer.get("rolledBack"):
         raise CallFailed("invalid", failure["message"])
     step = steps[failure["commandIndex"]]
