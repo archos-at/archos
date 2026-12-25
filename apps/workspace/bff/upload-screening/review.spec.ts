@@ -9,6 +9,7 @@ vi.mock('@/lib/authz/folder-access', () => ({
 }))
 vi.mock('@/lib/documents/repository', () => ({
   findDocumentInOrg: vi.fn(),
+  folderIsInBin: vi.fn().mockResolvedValue(false),
   listQuarantinedDocuments: vi.fn(),
   markScreeningReleased: vi.fn(),
   QUARANTINE_LIST_LIMIT: 3,
@@ -358,6 +359,11 @@ describe('quarantineReviewAccess (what the Files preview offers)', () => {
 
   it('offers the uploader who may not decide the request instead', async () => {
     await expect(quarantineReviewAccess(uploader, 'doc-q')).resolves.toEqual({ canReview: false, canAskForReview: true })
+  })
+
+  it('offers the owner of a personal upload no request, since nobody else may see it', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...quarantined, scope: 'personal' as const, projectId: null, ownerUserId: uploader.userId })
+    await expect(quarantineReviewAccess(uploader, 'doc-q')).resolves.toEqual({ canReview: false, canAskForReview: false })
   })
 
   it('does not let a reviewer who may only read the folder decide, as release would refuse them (ADR-0088)', async () => {

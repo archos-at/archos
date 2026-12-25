@@ -159,7 +159,7 @@ export async function quarantineReviewAccess(
   const canReview =
     (await mayReviewQuarantine(session, doc)) &&
     (doc.scope !== 'project' || !doc.projectId || (await canWriteFolder(session, doc.projectId, doc.folderId)))
-  return { canReview, canAskForReview: !canReview && doc.createdBy === session.userId }
+  return { canReview, canAskForReview: !canReview && doc.scope !== 'personal' && doc.createdBy === session.userId }
 }
 
 export interface QuarantineQueueItem {
