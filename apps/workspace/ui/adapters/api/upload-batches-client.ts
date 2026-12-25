@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { verdictSchema } from '@/lib/upload-screening/quarantine'
-import { ApiRequestError } from './api-error'
+import { refusalOf } from './api-error'
 
 export const UPLOAD_OUTCOMES = ['ready', 'reading', 'quarantined', 'failed', 'stored'] as const
 export type UploadOutcome = (typeof UPLOAD_OUTCOMES)[number]
@@ -86,24 +86,15 @@ export type UploadScope = UploadSummary['scope']
 export type UploadHistoryEntry = z.infer<typeof UploadHistoryEntrySchema>
 export type UploadHistoryPage = z.infer<typeof UploadHistorySchema>
 
-async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
-  return new ApiRequestError(
-    typeof message === 'string' && message ? message : `${fallback}: ${response.status}`,
-    response.status
-  )
-}
-
 export async function getUploadSummary(batchId: string, signal?: AbortSignal): Promise<UploadSummary> {
   const response = await fetch(`/api/upload-batches/${encodeURIComponent(batchId)}`, { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the upload summary')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the upload summary')
   return UploadSummarySchema.parse(await response.json())
 }
 
 export async function listArrivingUploads(signal?: AbortSignal): Promise<ArrivingUpload[]> {
   const response = await fetch('/api/upload-batches', { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the uploads still being read')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the uploads still being read')
   return z.object({ arriving: z.array(ArrivingUploadSchema) }).parse(await response.json()).arriving
 }
 
@@ -113,7 +104,7 @@ export async function listProjectUploads(
 ): Promise<UploadHistoryPage> {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
   const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/uploads${query}`, { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the upload history')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the upload history')
   return UploadHistorySchema.parse(await response.json())
 }
 

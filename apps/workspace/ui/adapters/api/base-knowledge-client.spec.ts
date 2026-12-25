@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { shelfGet } from '@/test-utils/shelf-handlers'
-import { listShelfCandidates } from './base-knowledge-client'
+import { onDocumentsChanged } from '@/lib/documents/document-changes'
+import { listShelfCandidates, removeBaseKnowledge } from './base-knowledge-client'
 
 const normsOnPages = (...pages: string[][]) =>
   http.get('*/api/base-knowledge', ({ request }) => {
@@ -48,5 +49,18 @@ describe('listShelfCandidates', () => {
     )
 
     expect(await listShelfCandidates()).toEqual([{ id: 'a1', name: 'Detail.pdf' }])
+  })
+})
+
+describe('removeBaseKnowledge', () => {
+  it('tells what remembers documents that one is gone', async () => {
+    server.use(http.delete('*/api/base-knowledge/:id', () => HttpResponse.json({})))
+    const changed = vi.fn()
+    const stop = onDocumentsChanged(changed)
+
+    await removeBaseKnowledge('entry-1')
+    stop()
+
+    expect(changed).toHaveBeenCalledOnce()
   })
 })

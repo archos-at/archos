@@ -11,7 +11,7 @@ import {
   type ConnectorSignInResponse,
   type ConnectorView,
 } from '@/lib/connectors/wire'
-import { ApiRequestError } from './api-error'
+import { ApiRequestError, refusalOf } from './api-error'
 
 const CONNECTORS_PATH = '/api/connectors'
 const connectorPath = (id: string): string => `${CONNECTORS_PATH}/${encodeURIComponent(id)}`
@@ -23,9 +23,7 @@ async function request(path: string, method: string, body?: unknown, signal?: Ab
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (response.ok) return response
-  const details = ((await response.json().catch(() => null)) as { details?: { reason?: unknown } } | null)?.details
-  const reason = typeof details?.reason === 'string' ? details.reason : null
-  throw new ApiRequestError(`Connector request failed: ${response.status}`, response.status, reason)
+  throw await refusalOf(response, 'Connector request failed')
 }
 
 const connectorOf = async (response: Response): Promise<ConnectorView> =>
