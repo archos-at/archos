@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-25
+improvements:
+  - >
+    An assistant you connect gets its answer on the first try more often: a read
+    it asks for in slightly different words now runs, and building-model and
+    drawing answers lead with what you asked for and set the office shelf's
+    models apart from your project's.

@@ -61,7 +61,7 @@ export const bimOperations = [
       'what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. ' +
       '`properties` the property names and values the model uses; read it before filtering on a property you have ' +
       'not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by ' +
-      'GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per ' +
+      'GlobalId, with sizes and the standard property sets (`sets` adds the authoring software’s others). `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per ' +
       'element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum ' +
       'and avg skip elements without the quantity and say "of X of Y elements", so report both. `profile` ' +
       'project facts the model implies, as proposals. `compliance` the rule catalogue over published ' +

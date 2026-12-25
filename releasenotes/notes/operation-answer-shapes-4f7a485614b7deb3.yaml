@@ -1,0 +1,7 @@
+---
+# area: agents
+# date: 2026-12-25
+improvements:
+  - >
+    An agent you connect to the workspace now sees which fields each step answers
+    before it runs it, so it gets to the result with fewer tries.

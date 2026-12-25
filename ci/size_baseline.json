@@ -1,6 +1,6 @@
 {
   "files": {
-    "packages/agent/src/agent/common/wire_v2.py": 695
+    "packages/agent/src/agent/common/wire_v2.py": 670
   },
   "functions": {
     "apps/agent-host/src/agent_host/jobs/conversation_output.py::write_job_turn": 66,
@@ -11,7 +11,7 @@
     "apps/agent-host/src/agent_host/routes/job_data_sources.py::validate_data_sources_for_agent": 61,
     "apps/agent-host/src/agent_host/routes/job_event_cleanup.py::run_event_cleanup": 71,
     "apps/agent-host/src/agent_host/routes/lesson_distill.py::add_lesson_distill_routes": 66,
-    "apps/agent-host/src/agent_host/routes/norms.py::add_norm_routes": 93,
+    "apps/agent-host/src/agent_host/routes/norms.py::add_norm_routes": 70,
     "apps/agent-host/src/agent_host/routes/skill_review.py::add_skill_review_routes": 62,
     "apps/agent-host/start_web.py::main": 74,
     "evals/decisions/office.py::evaluate_hits": 62,
@@ -24,7 +24,7 @@
     "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 91,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,
     "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 88,
-    "packages/ifc-spatial-py/src/ifc_spatial/accessibility_approach.py::clear_approach": 66,
+    "packages/ifc-spatial-py/src/ifc_spatial/accessibility_approach.py::clear_approach": 62,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_balustrade.py::balustrade_check": 142,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_fall.py::_fall_through": 70,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_threshold.py::threshold_height": 83,
