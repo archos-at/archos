@@ -38,7 +38,7 @@ import {
 import { type AgentOperation, annotationsOf } from './operation'
 import { type AgentDoor, doorOfPrincipal } from './policy'
 import type { AgentPrincipal } from './principal'
-import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersInboxResource, offersListening, readableUris, registerDoorGuide } from './door'
+import { GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersInboxResource, offersListening, readableUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
 import { withinOpenStreams } from './door/open-streams'
 import { inboxEvents } from './door/inbox-events'
@@ -68,15 +68,14 @@ import { ONBOARDING_GUIDE_URI, offersOnboardingGuide, registerOnboardingGuide } 
 export const MCP_INSTRUCTIONS = [
   `${PRODUCT_NAME} is the workspace for architects: a planning office runs its projects and processes in it, and ${PRODUCT_NAME}, the agent, is a colleague in that office.`,
   'Through this server you act for the signed-in person, with exactly the rights they have.',
-  `Read the resource ${GUIDE_URI} once: how the workspace fits together and how ids flow; ${CATALOG_URI} lists every operation you may run, ${GLOSSARY_URI} the office's German words.`,
+  `${GUIDE_URI} says how the workspace fits together and how ids flow, ${GLOSSARY_URI} what the office’s German words mean.`,
   'project-list with `nameContains` finds a project, search-operations everything else.',
-  'People write pages here, as in Notion. A Notion page moves over as a page, never a file: fetch it, then document-upload `as: page` with the fetched text as it came.',
   "Skills (office procedures; PowerPoint, Word, Excel, PDF) are at skill://<name>/SKILL.md, or skill-get `view: search`: load the one for the work.",
   'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
 
-export const CODE_MODE_FIRST = `More than one call? Load skill code-mode, write one ${SCRIPT_RUN} script.`
+export const CODE_MODE_FIRST = `More than one call? Write one ${SCRIPT_RUN} script.`
 
 export const PLATFORM_MCP_INSTRUCTIONS = [
   `This is the ${PRODUCT_NAME} platform console: the platform operator runs ${PRODUCT_NAME} for every planning office here, and you act for a platform operator with exactly the platform permissions they hold.`,

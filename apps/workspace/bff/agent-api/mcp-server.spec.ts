@@ -121,11 +121,6 @@ describe('the office door’s instructions', () => {
     expect(`${CODE_MODE_FIRST}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
   })
 
-  it('say before anything about files that a Notion page moves over as a page', () => {
-    expect(MCP_INSTRUCTIONS).toMatch(/A Notion page moves over as a page, never a file: .*`as: page`/)
-    expect(MCP_INSTRUCTIONS.indexOf('Notion')).toBeLessThan(MCP_INSTRUCTIONS.indexOf('Word'))
-  })
-
   it('name no domain of the platform door', () => {
     expect(capabilityLines().some((line) => line.startsWith('- platform:'))).toBe(false)
   })

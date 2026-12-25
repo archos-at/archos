@@ -9,6 +9,7 @@ import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
 import { printValue, quoted } from './print'
+import { LIMITED_PAGE_CHARS } from './print/page'
 import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -68,7 +69,8 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'format skill’s own script, and its SKILL.md there says how to use it (a run can read and return it). Each file the run writes under /workspace comes back ' +
     `in content as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
     `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes; the text names each. ` +
-    'What the default export returns is printed as text, a list of objects as a table. A linked file is kept unfiled for the person: ' +
+    `What the default export returns is printed as text, a list of objects as a table, up to ${LIMITED_PAGE_CHARS} characters. ` +
+    'A linked file is kept unfiled for the person: ' +
     'document-upload `as: file` with `fields.stagedFileId` and `name` files it without sending it again. ' +
     'At most 50 calls and 180 s, and two runs at a time per person.',
   inputSchema: {
