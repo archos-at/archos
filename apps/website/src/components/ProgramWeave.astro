@@ -1,8 +1,9 @@
 ---
+import { PROJECT_TASKS } from '../lib/office-programs';
 import { NARROW, SAMPLE_HEIGHT, SAMPLE_WIDTH, sample, weave, WIDE, WIDTH, type Cover } from '../lib/program-weave';
 
 interface Props {
-  words: { label: string; whole: string; partly: string; tasks: Record<string, string> };
+  words: { label: string; together: string; whole: string; partly: string; coming: string; tasks: Record<string, string> };
 }
 
 const { words } = Astro.props;
@@ -12,6 +13,7 @@ const left = (x: number) => `left:${((x / WIDTH) * 100).toFixed(2)}%`;
 const keyed: { cover: Cover; word: string }[] = [
   { cover: 'whole', word: words.whole },
   { cover: 'partly', word: words.partly },
+  { cover: 'coming', word: words.coming },
 ];
 const drawings = [
   { name: 'wide', drawn: wide },
@@ -30,7 +32,7 @@ const drawings = [
     {keyed.map(({ cover, word }) => {
       const { weft, warp } = sample(cover);
       return (
-        <li>
+        <li class:list={[cover === 'coming' && 'weave-own']}>
           <svg viewBox={`0 0 ${SAMPLE_WIDTH} ${SAMPLE_HEIGHT}`} width={SAMPLE_WIDTH} height={SAMPLE_HEIGHT}>
             <path class="weave-warp" d={warp} />
             <path class="weave-weft" d={weft} />
@@ -56,6 +58,7 @@ const drawings = [
       ))}
     </ol>
     <div class="weave-cloth">
+      <p class="weave-together small" style={`width:${((PROJECT_TASKS.length / wide.warps.length) * 100).toFixed(2)}%`}>{words.together}</p>
       {drawings.map(({ name, drawn }) => (
         <svg class={`weave-drawing weave-${name}`} viewBox={`0 0 ${WIDTH} ${drawn.height}`} preserveAspectRatio="none" aria-hidden="true">
           <g class="weave-warps">
@@ -103,6 +106,8 @@ const drawings = [
   .weave-programs { position: relative; }
   .weave-programs li { position: absolute; right: 0; top: var(--wide-y); transform: translateY(-50%); max-width: 100%; text-align: right; color: var(--ink); text-wrap: balance; }
   .weave-programs .weave-own { color: var(--markup); }
+
+  .weave-together { position: absolute; top: 0; left: 0; margin: 0; padding-bottom: var(--space-1); border-bottom: var(--stroke-strong) solid var(--markup); color: var(--markup); white-space: nowrap; }
 
   .weave-tasks li { position: absolute; top: var(--wide-label); width: calc(2 * var(--column) - var(--warp) - var(--space-4)); transform: translate(-50%, -100%); text-align: center; color: var(--ink); text-wrap: balance; }
   .weave-tasks .weave-number { display: none; }

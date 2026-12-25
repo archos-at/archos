@@ -13,6 +13,7 @@ import revisions from '../i18n/pages/revisions';
 import security from '../i18n/pages/security';
 import { ROUTES, type Locale } from '../i18n/paths';
 import { TOPICS, topicPath, type Topic } from '../i18n/knowledge-paths';
+import { twinPath } from '../lib/comparison-data';
 import identity, { withName } from '../lib/identity';
 import { getBlogPosts, postPath } from '../lib/posts';
 import { topicCopy } from '../lib/topics';
@@ -40,7 +41,7 @@ const PRODUCT_PAGES: Entry[] = [
 const KNOWLEDGE_PAGES: Entry[] = [
   { path: ROUTES.glossary, copy: glossary },
   { path: ROUTES.architectureAi, copy: architectureAi },
-  { path: ROUTES.comparison, copy: comparison },
+  { path: { de: twinPath('de', 'md'), en: twinPath('en', 'md') }, copy: comparison },
 ];
 
 export const GET: APIRoute = async ({ site }) => {

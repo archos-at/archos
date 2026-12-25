@@ -54,7 +54,7 @@ const de = {
   faq: [
     {
       q: 'Was macht ein KI-Agent im Architekturbüro?',
-      a: 'Er beantwortet Fragen und erledigt Aufgaben. {name} sucht die Unterlagen dazu heraus, vergleicht Planstände, schreibt Protokolle und legt Aufgaben an. Die Quellen stehen dabei, die Entscheidung bleibt bei Ihnen.',
+      a: 'Er beantwortet Fragen und erledigt Aufgaben. {name} sucht die Unterlagen dazu heraus, vergleicht Planstände, schreibt Protokolle und Berichte, auch als Word-, Excel-, PowerPoint- oder PDF-Datei, zeichnet Skizzen und Diagramme und legt Aufgaben an. Die Quellen stehen dabei, die Entscheidung bleibt bei Ihnen.',
     },
     {
       q: 'Müssen wir unsere Ablage umstellen?',
@@ -70,7 +70,7 @@ const de = {
     },
     {
       q: 'Welche Unterlagen kann {name} lesen?',
-      a: 'PDF, Word, Excel und PowerPoint sowie IFC-Modelle, einzeln, als Ordner oder als ZIP-Archiv.',
+      a: 'PDF, Word, Excel und PowerPoint, DXF-Zeichnungen sowie IFC-Modelle, einzeln, als Ordner oder als ZIP-Archiv.',
     },
     {
       q: 'Wird mit unseren Daten ein KI-Modell trainiert?',
@@ -143,7 +143,7 @@ const en: typeof de = {
   faq: [
     {
       q: 'What does an AI agent do in an architecture firm?',
-      a: 'It answers questions and gets tasks done. {name} finds the documents, compares drawing revisions, writes minutes and creates tasks. It names its sources, and the decision stays with you.',
+      a: 'It answers questions and gets tasks done. {name} finds the documents, compares drawing revisions, writes minutes and reports, also as Word, Excel, PowerPoint or PDF files, draws sketches and diagrams, and creates tasks. It names its sources, and the decision stays with you.',
     },
     {
       q: 'Do we have to reorganise our files?',
@@ -159,7 +159,7 @@ const en: typeof de = {
     },
     {
       q: 'Which documents can {name} read?',
-      a: 'PDF, Word, Excel and PowerPoint files, and IFC models, one by one, as folders or as ZIP archives.',
+      a: 'PDF, Word, Excel and PowerPoint files, DXF drawings and IFC models, one by one, as folders or as ZIP archives.',
     },
     {
       q: 'Is an AI model trained on our data?',
