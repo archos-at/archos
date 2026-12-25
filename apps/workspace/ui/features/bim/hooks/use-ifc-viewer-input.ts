@@ -38,6 +38,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     placeMeasureAnchor,
     placeMeasurePoint,
     endMeasureChain,
+    raycastAt,
     ready,
     rendererRef,
     requestFrame,
@@ -176,22 +177,16 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }, [setHovering, onHoverRef, outline])
 
   const testHover = useCallback((clientX: number, clientY: number) => {
-    const renderer = rendererRef.current
     const canvas = canvasRef.current
-    if (!renderer?.raycastScene || !canvas || !hoverAffordableRef.current) return
+    if (!rendererRef.current || !canvas || !hoverAffordableRef.current) return
     if (hoverFrameRef.current !== null) return
     hoverFrameRef.current = requestAnimationFrame(() => {
       hoverFrameRef.current = null
-      const active = rendererRef.current
-      if (!active?.raycastScene) return
+      if (!rendererRef.current) return
       const rect = canvas.getBoundingClientRect()
       const started = performance.now()
       try {
-        const hit = active.raycastScene(clientX - rect.left, clientY - rect.top, {
-          isolatedIds: isolatedRef.current,
-          ...hiddenPickOption(),
-        })
-        const expressId = hit?.intersection?.expressId
+        const expressId = raycastAt(clientX, clientY)?.intersection.expressId
         const found = expressId === undefined ? null : elementsRef.current.find((candidate) => candidate.expressId === expressId)
         const element = found && !quietUnderfoot(found.ifcType, planarRef.current) ? found : null
         setHovering(element !== null)
@@ -206,7 +201,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
         endHover()
       }
     })
-  }, [hiddenPickOption, endHover, outline])
+  }, [raycastAt, endHover, outline])
 
   useEffect(() => {
     hoverAffordableRef.current = !compact
@@ -318,20 +313,9 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }, [hiddenPickOption])
 
   const surfaceAt = useCallback((clientX: number, clientY: number): Vec3 | null => {
-    const renderer = rendererRef.current
-    const canvas = canvasRef.current
-    if (!renderer?.raycastScene || !canvas) return null
-    const rect = canvas.getBoundingClientRect()
-    try {
-      const hit = renderer.raycastScene(clientX - rect.left, clientY - rect.top, {
-        isolatedIds: isolatedRef.current,
-        ...hiddenPickOption(),
-      })
-      return hit ? { ...hit.intersection.point } : null
-    } catch {
-      return null
-    }
-  }, [hiddenPickOption])
+    const hit = raycastAt(clientX, clientY)
+    return hit ? { ...hit.intersection.point } : null
+  }, [raycastAt])
 
   const handlePointerUp = async (event: React.PointerEvent<HTMLCanvasElement>) => {
     const wasPinching = pinchRef.current !== null
@@ -393,23 +377,15 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }
 
   const stageContextTarget = (clientX: number, clientY: number): void => {
-    const renderer = rendererRef.current
     const canvas = canvasRef.current
     const stage = onContextTargetRef.current
-    if (!renderer || !canvas || !stage) return
+    if (!rendererRef.current || !canvas || !stage) return
     const rect = canvas.getBoundingClientRect()
-    const x = clientX - rect.left
-    const y = clientY - rect.top
-    let hit: ReturnType<NonNullable<typeof renderer.raycastScene>> = null
-    try {
-      hit = renderer.raycastScene(x, y, { isolatedIds: isolatedRef.current, ...hiddenPickOption() })
-    } catch {
-      hit = null
-    }
+    const hit = raycastAt(clientX, clientY)
     const expressId = hit?.intersection.expressId
     stage({
-      x,
-      y,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
       element: expressId === undefined ? null : (elementsRef.current.find((candidate) => candidate.expressId === expressId) ?? null),
       atMetres: hit ? hit.intersection.point.y : null,
     })

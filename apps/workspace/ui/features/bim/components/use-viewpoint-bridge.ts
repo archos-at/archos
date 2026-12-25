@@ -47,20 +47,14 @@ function capturePin(
       }
   }
   const canvas = controller.canvasRef.current
-  if (!canvas || !renderer.raycastScene) return null
-  try {
-    const hit = renderer.raycastScene(canvas.clientWidth / 2, canvas.clientHeight / 2, {
-      isolatedIds: controller.isolatedRef.current,
-      ...controller.hiddenPickOption(),
-    })
-    if (!hit) return null
-    const element = byExpressId.get(hit.intersection.expressId)
-    return {
-      point: worldPoint(hit.intersection.point, frame),
-      ...(element ? { globalId: element.globalId } : {}),
-    }
-  } catch {
-    return null
+  if (!canvas) return null
+  const stage = canvas.getBoundingClientRect()
+  const hit = controller.raycastAt(stage.left + canvas.clientWidth / 2, stage.top + canvas.clientHeight / 2)
+  if (!hit) return null
+  const element = byExpressId.get(hit.intersection.expressId)
+  return {
+    point: worldPoint(hit.intersection.point, frame),
+    ...(element ? { globalId: element.globalId } : {}),
   }
 }
 
