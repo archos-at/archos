@@ -2170,6 +2170,19 @@
             "description": "Only what the person has to confirm."
           },
           {
+            "name": "asFiles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere.",
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,

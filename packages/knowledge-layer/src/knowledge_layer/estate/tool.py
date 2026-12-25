@@ -11,6 +11,7 @@ from agent.common.door_operations import lists_by_filter
 from agent.common.estate_paths import MOUNT_SHELVES
 from agent.common.estate_paths import OFFICE_ROOTS
 from agent.common.estate_paths import PathRefused
+from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
@@ -148,12 +149,18 @@ SHELF_BY_PATH = (
 )
 
 
+DECISIONS_BY_PATH = (
+    'Decisions are listed with `how="list"` and a path, found with `"glob"` and `"grep"`. What was done to one stands '
+    "in project-get `view: decision`."
+)
+
+
 def shelf_of_path(path: str | None) -> str | None:
     try:
         mount = parse_estate_path(path, directory=True).mount
     except PathRefused:
         return None
-    return MOUNT_SHELVES[mount] if mount else None
+    return MOUNT_SHELVES.get(mount) if mount else None
 
 
 class FilesBrowseConfig(FunctionBaseConfig, name=FILES_BROWSE_TOOL):
@@ -184,6 +191,11 @@ async def files_browse(config: FilesBrowseConfig, builder: Builder):
         given = arguments.model_dump(exclude_none=True)
         if arguments.how == "revisions" and not (arguments.path or "").strip():
             return NEEDS_PATH.format(how="revisions"), False
+        if mount_of_path(arguments.path) == "decisions" and arguments.how in ("list", "tree", "revisions"):
+            if arguments.how == "revisions" or lists_by_filter(given):
+                return DECISIONS_BY_PATH, False
+            output = await estate.ls(arguments.path, depth=arguments.depth or (2 if arguments.how == "tree" else 1))
+            return output.text, True
         if arguments.how in LISTED or lists_by_filter(given):
             return await listing(search_config, **listing_arguments(given)), True
         if arguments.shelf is not None:

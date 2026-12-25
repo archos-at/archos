@@ -161,13 +161,14 @@ const ENTRIES = [
     tool: 'files_browse',
     domain: 'documents',
     summary:
-      'Read pages of the documents stored in the project and the office as files by path: browse folders and revisions, find files by name pattern, grep wording across documents',
+      'Read pages of the documents stored in the project and the office, and the project’s decisions, as files by path: browse folders and revisions, find files by name pattern, grep wording across documents',
     description:
       'Work through the office’s documents as files under mounts, the way a coding agent works through a repository: ' +
       'list a folder, see its tree and a document’s revisions, find files by name, grep the wording inside documents, read a ' +
       'document by its path. `/project/` holds ' +
       'the project’s documents (pass `projectId`), `/office/` the office shelf, `/personal/` the person’s own shelf, `/chat/` the files dropped into the ' +
-      'conversation and `/law/…` the shared building-law corpus; `how: "list"` with `path: "/"` shows the mounts there are. ' +
+      'conversation, `/law/…` the shared building-law corpus and `/decisions/` what the project decided, one Markdown file per ' +
+      'decision in its folder, written as it is read, read-only, never cited as a document; `how: "list"` with `path: "/"` shows the mounts there are. ' +
       '`how` picks what it does. `list`: one folder (`path`), its subfolders with document counts and its files with pages, ' +
       'document type, revision mark and date; `depth` 2 to 4 returns the tree below, each folder with its summary. `shelf`, ' +
       '`name_contains` (words all in the name or title), `doc_class`, an upload date (YYYY-MM-DD), `topic` and `sort: "newest"` ' +

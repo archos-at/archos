@@ -104,7 +104,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
           />
           {change.internal && <Note>{t('cards.decisionProposal.internal')}</Note>}
           {change.decidedByName && !change.source?.documentId && !change.documentIds?.length && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
-          {!change.open && !change.byThePerson && <Note>{decider && change.decidedByUserId ? t('cards.decisionProposal.askedFirst', { name: decider }) : t('cards.decisionProposal.leadFirst')}</Note>}
+          {!change.open && <WhenItHolds of={change} decider={decider} />}
         </>
       )
     }
@@ -115,6 +115,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
           <Before label="question" decision={stored.get(change.decisionId)} />
           <Sentence>{change.statement}</Sentence>
           <Facts rows={[['decidedBy', decider], ['decidedOn', change.decidedOn ? day(change.decidedOn) : null], ['reason', change.reason]]} />
+          <WhenItHolds of={change} decider={decider} />
         </>
       )
     }
@@ -189,8 +190,12 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
   const decision = stored.get(answer.decisionId)
   if (!decision) return null
   const yes = answer.answer === 'yes'
+  const another = answer.answer === 'someone_else'
+  /** With both it can hold from now on, so both show all of it. */
+  const stands = yes || another
+  const documents = decision.sources.filter((source) => source.state !== null)
   /** What stands after the answer: null only where the answer itself takes it away. */
-  const after = <T,>(given: T | null | undefined, stored: T | null) => (given === undefined && yes ? (stored ?? undefined) : given)
+  const after = <T,>(given: T | null | undefined, stored: T | null) => (given === undefined && stands ? (stored ?? undefined) : given)
   const decidedOn = after(answer.decidedOn, decision.decidedOn)
   const added = (answer.replaces ?? []).flatMap((id) => stored.get(id) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
   const orNothing = (value: string | null | undefined) => (value === null ? t('cards.decisionProposal.nothing') : value)
@@ -199,7 +204,7 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
   return (
     <>
       <p className="text-foreground text-sm font-medium">
-        {answer.answer === 'someone_else' && decider
+        {another && decider
           ? t('cards.decisionProposal.answers.someone_else', { name: decider })
           : t(`cards.decisionProposal.answers.${answer.answer === 'yes' ? 'yes' : 'no'}`)}
       </p>
@@ -209,26 +214,33 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
           ['decidedBy', yes ? decision.decidedByName : null],
           ['decidedOn', orNothing(decidedOn && day(decidedOn))],
           ['newStatement', answer.statement],
-          ['appliesTo', yes ? decision.appliesTo : null],
-          ['folder', yes ? decision.folder : null],
-          ['reason', yes ? decision.reason : null],
-          ['source', yes ? decision.sources.flatMap(({ label }) => label ?? []).join(', ') : null],
-          ['quote', yes ? quotes : null],
+          ['appliesTo', stands ? decision.appliesTo : null],
+          ['folder', stands ? decision.folder : null],
+          ['reason', stands ? decision.reason : null],
+          ['source', stands ? decision.sources.flatMap(({ label }) => label ?? []).join(', ') : null],
+          ['quote', stands ? quotes : null],
           [
             'replaces',
-            yes
+            stands
               ? [...decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))), ...added.map((one) => named(t, one))].join(', ') || null
               : null,
           ],
-          ['alongside', yes ? decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one)).join(', ') : null],
-          ['documents', yes ? decision.sources.filter((source) => source.state !== null).map((source) => lying(t, source)).join(', ') : null],
+          ['alongside', stands ? decision.alongside.filter(({ decisionId }) => !added.some(({ id }) => id === decisionId)).map((one) => named(t, one)).join(', ') : null],
+          ['documents', stands ? documents.map((source) => lying(t, source)).join(', ') : null],
         ]}
       />
-      {yes && decision.internal && <Note>{t('cards.decisionProposal.internal')}</Note>}
-      {yes && decision.withoutProof && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
+      {another && <WhenItHolds of={answer} decider={decider} />}
+      {stands && decision.internal && <Note>{t('cards.decisionProposal.internal')}</Note>}
+      {(yes ? decision.withoutProof : another && answer.decidedByName && documents.length === 0) && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
       {reopened && <Note>{t('cards.decisionProposal.reopened', { question: reopened })}</Note>}
     </>
   )
+}
+
+function WhenItHolds({ of, decider }: { of: { decidedByUserId?: string | null }; decider: string | null }) {
+  const t = useTranslations(chatCopy)
+  if (of.decidedByUserId === 'me') return <Note>{t('cards.decisionProposal.holdsNow')}</Note>
+  return <Note>{of.decidedByUserId && decider ? t('cards.decisionProposal.askedFirst', { name: decider }) : t('cards.decisionProposal.leadFirst')}</Note>
 }
 
 const Sentence = ({ children }: { children: ReactNode }) => <p className="text-foreground text-sm font-medium [overflow-wrap:anywhere]">{children}</p>

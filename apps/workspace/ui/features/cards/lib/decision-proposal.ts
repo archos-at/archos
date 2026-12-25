@@ -23,7 +23,7 @@ interface About {
 
 export type ProposedDecisionChange = About &
   (
-    | ({ act: 'record'; replaces: SetReplacedRequest['replaces']; byThePerson: boolean } & Omit<RecordDecisionRequest, 'replaces'>)
+    | ({ act: 'record'; replaces: SetReplacedRequest['replaces'] } & Omit<RecordDecisionRequest, 'replaces'>)
     | ({ act: 'decide'; decisionId: string } & DecideQuestionRequest)
     | ({ act: 'correct'; decisionId: string } & CorrectDecisionRequest)
     | ({ act: 'replaces'; decisionId: string } & SetReplacedRequest)
@@ -49,7 +49,7 @@ export function proposedDecisionChange(operation: string, input: Record<string, 
     const given = parsed(recordDecisionSchema, body)
     if (!given) return null
     const replaces = given.replaces ?? []
-    return { ...given, act: 'record', replaces, byThePerson: given.decidedByUserId === 'me', decisionIds: replaces, read: [] }
+    return { ...given, act: 'record', replaces, decisionIds: replaces, read: [] }
   }
   if (operation === DECISION_OPERATIONS.answer) {
     const given = parsed(answerDecisionsSchema, body)

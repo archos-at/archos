@@ -4,19 +4,21 @@ import {
   correctDecisionSchema,
   decideQuestionSchema,
   listDecisionsQuerySchema,
+  mixesFolders,
   recordDecisionSchema,
   renameDecisionFolderSchema,
   setAttachedSchema,
   setReplacedSchema,
+  type RenameDecisionFolderRequest,
 } from '@/lib/project-decisions/wire'
-import { DECISION_OPERATIONS, type DecisionOperation } from '@/lib/project-decisions/operations'
+import { DECISION_OPERATIONS, MOVE_FOLDER_OPERATION, type DecisionOperation } from '@/lib/project-decisions/operations'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const decisionParams = projectParams.extend({ decisionId: z.guid().describe('The decision id, from project-get `view: decisions`.') })
 
 const inWords =
-  (operation: DecisionOperation): NonNullable<AgentOperation['askedInWords']> =>
+  (operation: DecisionOperation | typeof MOVE_FOLDER_OPERATION): NonNullable<AgentOperation['askedInWords']> =>
   async (session, input) =>
     (await import('@/lib/project-decisions/asked-in-words')).decisionChangeInWords(session, operation, input)
 /** Read before the person is asked as well: a decision that moved on, or that they may not read, is refused and not put to them. */
@@ -144,17 +146,18 @@ export const projectDecisionOperations = [
     load: () => import('@/app/api/projects/[id]/decisions/folders/route'),
   },
   {
-    name: 'project-decision-folder-rename',
+    name: MOVE_FOLDER_OPERATION,
     domain: 'projects',
     summary: 'Rename a folder of the decision log, or put two together',
     description:
-      'Moves every decision of the project from folder `from` to `to`; `to: null` takes them out of it. A name already taken needs `join: true`, which ' +
-      'only the person decides. Each keeps the change in its history. Answers `{ moved }`. Only a project lead; one decision moves with `folder` of decision-correct.',
+      'Moves every decision of the project from folder `from` to `to`; `to: null` takes them out of it. A name already taken needs `join: true`. ' +
+      'What puts decisions together that lay apart (`join`, or `from` or `to` null) only the person decides. Each keeps the change in its history. Answers `{ moved }`. Only a project lead; one decision moves with `folder` of decision-correct.',
     method: 'PATCH',
     path: '/api/projects/[id]/decisions/folders',
     params: projectParams,
     body: renameDecisionFolderSchema,
-    personDecidesWhen: ({ body }) => (body as { join?: unknown } | undefined)?.join === true,
+    personDecidesWhen: ({ body }) => mixesFolders(body as Partial<RenameDecisionFolderRequest>),
+    askedInWords: inWords(MOVE_FOLDER_OPERATION),
     load: () => import('@/app/api/projects/[id]/decisions/folders/route'),
   },
 ] as const satisfies readonly AgentOperation[]

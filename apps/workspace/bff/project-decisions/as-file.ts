@@ -1,4 +1,5 @@
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
+import { linesOf, onOneLine } from './one-line'
 import type { DecisionSourceView, DecisionStanding, DecisionView, LinkedDecision } from './wire'
 
 /** What a reader may rely on, said first and in the same words everywhere the agent meets a decision. */
@@ -11,11 +12,10 @@ export const STANDING_IN_WORDS: Readonly<Record<DecisionStanding, string>> = {
 }
 
 /** Whatever somebody wrote stays on its line and between its quotes, so no name or reason can pass for a line of the file. */
-const quoted = (text: string): string => JSON.stringify(text.replace(/\s+/g, ' ').trim())
+const quoted = (text: string): string => JSON.stringify(onOneLine(text))
 const onDay = (instant: string): string => calendarDayIn(OFFICE_TIME_ZONE, new Date(instant))
 const block = (text: string): string =>
-  text
-    .split(/\r\n|[\n\r\u2028\u2029]/)
+  linesOf(text)
     .map((line) => `> ${line}`.trimEnd())
     .join('\n')
 
@@ -62,7 +62,7 @@ export function decisionAsFile(decision: DecisionView): string {
   ].filter((line) => line !== false)
   return [
     `---\n${head.join('\n')}\n---`,
-    `# ${decision.statement.replace(/\s+/g, ' ').trim()}`,
+    `# ${quoted(decision.statement)}`,
     decision.question !== null && decision.standing !== 'open' && section('The question it answers', [block(decision.question)]),
     decision.reason !== null && section('Why', [block(decision.reason)]),
     section('What it rests on', decision.sources.map(source)),

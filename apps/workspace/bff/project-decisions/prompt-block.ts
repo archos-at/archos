@@ -6,9 +6,9 @@ import { countDecisions, listDecisionFolders } from './repository'
 import { sharedDecisions, type SharedDecision } from './shared-log'
 
 export const DECISION_LOG_HEADER = 'DECISION_LOG v2'
-const FOLDERS_MAX_CHARS = 600
-const HOLDING_MAX_CHARS = 1300
-const WAITING_MAX_CHARS = 700
+const FOLDERS_MAX_CHARS = 450
+const HOLDING_MAX_CHARS = 1100
+const WAITING_MAX_CHARS = 500
 const LINE_MAX_CHARS = 180
 const MASKED_AT_ONCE = 8
 const FOLDERS_SHOWN = 20
@@ -55,7 +55,7 @@ export async function buildDecisionLogBlock(projectId: string, organizationId: s
   }))
   return [
     DECISION_LOG_HEADER,
-    `${counts.holds} hold, ${counts.unconfirmed} not confirmed, ${counts.open} open, ${counts.replaced} replaced. The newest of each stand here; all of them are files under /decisions/.`,
+    `${counts.holds} hold, ${counts.unconfirmed} not confirmed, ${counts.open} open, ${counts.replaced} replaced. The newest of each stand here; all of them are files under /decisions/. One only for a part goes before one for the whole project.`,
     formatBoundedDigest('Folders:', folderLines, FOLDERS_MAX_CHARS),
     formatBoundedDigest('What holds:', await linesOf(holding), HOLDING_MAX_CHARS),
     formatBoundedDigest('What does not hold yet:', await linesOf([...waiting, ...open]), WAITING_MAX_CHARS),

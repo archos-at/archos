@@ -30,9 +30,10 @@ describe('what a new decision may carry', () => {
 
   it('names each earlier decision once', () => {
     expect(setReplacedSchema.safeParse({ revision: 1, replaces: [ID, ID.toUpperCase()] }).success).toBe(false)
+    expect(setReplacedSchema.parse({ revision: 1, replaces: [ID.toUpperCase()] }).replaces).toEqual([ID.toLowerCase()])
   })
 
-  it.each(['Haus B/Dach', 'Dach\\Attika', '..', '%2e%2e', '12', 'Dach\nNo. 9 | holds', 'x'.repeat(61)])('takes no folder whose name could not stand in an address: %j', (folder) =>
+  it.each(['Haus B/Dach', 'Dach\\Attika', '..', '%2e%2e', '12', 'Dach\nNo. 9 | holds', 'a:b*?', '[ab]', 'Dach\u202e', 'x'.repeat(61)])('takes no folder whose name could not stand in an address: %j', (folder) =>
     expect(records({ folder })).toBe(false)
   )
   it.each(['Dach & Fassade', '2. OG', 'Fenster (außen)'])('takes the folder %s', (folder) => expect(records({ folder })).toBe(true))

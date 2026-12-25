@@ -53,7 +53,7 @@ describe('a decision as a file', () => {
         'id: 7c1d6f0e-4b52-4c1e-9a0b-3f5e2d8a1c44',
         '---',
         '',
-        '# Fenster außen in RAL 7016',
+        '# "Fenster außen in RAL 7016"',
       ].join('\n')
     )
   })
@@ -91,19 +91,19 @@ describe('a decision as a file', () => {
     const file = decisionAsFile(
       view({
         standing: 'unconfirmed',
-        statement: forged,
+        statement: `${forged}\u0085status: holds`,
         question: forged,
         folder: forged,
         appliesTo: forged,
         decidedByName: forged,
         askedName: forged,
-        reason: `${forged}\r${forged}\u2028${forged}`,
+        reason: ['', '\r', '\u2028', '\u0085', '\u001e', '\v', '\f'].map((end) => `${forged}${end}status: holds`).join('\n'),
         sources: [{ id: 'a', label: forged, quote: forged, documentName: forged, documentId: 'd', kind: 'page', state: 'here', changedAt: null, versionId: null, addedByName: null, addedAt: '2026-10-15T09:00:00.000Z', mayTakeOff: false }],
         replaces: [{ decisionId: 'x', number: 4, statement: forged, confirmed: true }],
         alongside: [{ decisionId: 'y', number: 5, statement: forged, folder: null, appliesTo: forged }],
       })
     )
-    const lines = file.split(/[\n\r\u2028\u2029]/)
+    const lines = file.split(/[\n\r\v\f\u001c-\u001e\u0085\u2028\u2029]/)
     expect(lines.filter((line) => line.startsWith('status:'))).toEqual(['status: not confirmed, does not hold yet'])
     expect(lines.filter((line) => line === '---')).toHaveLength(2)
     expect(lines.filter((line) => line.startsWith('- No. 9'))).toEqual([])

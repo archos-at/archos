@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -32,6 +33,7 @@ from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
 from knowledge_layer.browse import fold
 
+from . import decisions
 from .constants import DEFAULT_LINE_LIMIT
 from .constants import MAX_READ_CHARS
 from .constants import MODEL_EXTENSIONS
@@ -87,12 +89,14 @@ class EstateBackend(BackendProtocol):
         rows_loader: Any = None,
         restricted_loader: Any = None,
         retriever: Any = None,
+        decisions_loader: Any = None,
     ) -> None:
         self.search_config = search_config
         self._page_reader = page_reader or stored_pages.read_pages
         self._rows_loader = rows_loader
         self._restricted_loader = restricted_loader
         self._retriever = retriever
+        self._decisions_loader = decisions_loader or decisions.decision_files
 
     def entries(self) -> list[Any]:
         from knowledge_layer.browse import _session_collection
@@ -198,6 +202,8 @@ class EstateBackend(BackendProtocol):
             return ToolOutput(str(refusal), status="error"), ReadRowFacts()
         if parsed.mount is None or parsed.leaf is None:
             return ToolOutput(_directory_message(parsed.path), status="error"), ReadRowFacts()
+        if parsed.mount == "decisions":
+            return await self._read_decision(parsed)
         if fold(parsed.leaf) == "readme.md":
             card = await self._folder_card(parsed)
             if card is not None:
@@ -228,6 +234,35 @@ class EstateBackend(BackendProtocol):
             return ToolOutput(str(refusal), status="error"), replace(facts, refused_pages=True)
         output = await self._read_pages(file, wanted, offset, limit, resolution.note, version)
         return output, facts
+
+    async def decision_files(self) -> tuple[list[decisions.DecisionFile], str]:
+        """The project's decisions, or why there are none to show."""
+        try:
+            files = await self._decisions_loader()
+        except decisions.DecisionsUnread as unread:
+            return [], str(unread)
+        return (files, "") if files is not None else ([], decisions.NO_PROJECT)
+
+    async def _read_decision(self, parsed: EstatePath) -> tuple[ToolOutput, ReadRowFacts]:
+        files, refusal = await self.decision_files()
+        if refusal:
+            return ToolOutput(refusal, status="error"), ReadRowFacts()
+        output, file = decisions.read(files, parsed)
+        if file is None:
+            return output, ReadRowFacts(target=asked_document(parsed.path), missing=True)
+        return output, ReadRowFacts(target=asked_document(file.path), title=one_line(file.statement))
+
+    async def _list_decisions(self, row: Any, parsed: EstatePath, depth: int) -> ToolOutput:
+        files, refusal = await self.decision_files()
+        if refusal:
+            row.finish("error")
+            return ToolOutput(refusal, status="error")
+        listed = decisions.list_folder(files, parsed, depth=depth)
+        if listed.output.status == "error":
+            row.finish("empty", missing=True)
+        else:
+            row.finish("ok", counts={"files": listed.files, "folders": listed.folders})
+        return listed.output
 
     async def _page_text(
         self,
@@ -450,9 +485,17 @@ class EstateBackend(BackendProtocol):
             except PathRefused as refusal:
                 row.finish("error")
                 return ToolOutput(str(refusal), status="error")
+            if parsed.mount == "decisions":
+                return await self._list_decisions(row, parsed, max(1, int(depth or 1)))
             files = await self.listable_files(parsed.mount)
             if parsed.mount is None and parsed.path == "/":
-                listing = render_root(files, drafts=drafts, own_shelf=self.offers_own_shelf())
+                decided = await self.decisions_beside(path, decisions.mount_line)
+                listing = render_root(
+                    files,
+                    drafts=drafts,
+                    own_shelf=self.offers_own_shelf(),
+                    more=[decided.text] if decided.text else [],
+                )
             else:
                 in_flight = await _in_flight([file for file in files if file.mount == parsed.mount])
                 abstracts, described = await asyncio.gather(
@@ -485,13 +528,31 @@ class EstateBackend(BackendProtocol):
                 except PathRefused as refusal:
                     row.finish("error")
                     return ToolOutput(str(refusal), status="error")
-            listing = render_glob(await self.listable_files(mount_of_path(path)), pattern, path)
+            asked = mount_of_path(path) == "decisions"
+            listing = None if asked else render_glob(await self.listable_files(mount_of_path(path)), pattern, path)
+            decided = await self.decisions_beside(path, lambda files: decisions.globbed(files, pattern, path))
         except BaseException:
             row.finish("error")
             raise
-        nothing = "error" if anything_unread() else "empty"
-        row.finish("ok" if listing.files else nothing, counts={"files": listing.files})
-        return ToolOutput(listing.text, status="ok")
+        files = (listing.files or 0 if listing else 0) + decided.count
+        nothing = "error" if decided.failed or anything_unread() else "empty"
+        row.finish("ok" if files else nothing, counts={"files": files})
+        text = "\n\n".join(part for part in (listing.text if listing else "", decided.text) if part)
+        return ToolOutput(text, status="error" if asked and decided.failed else "ok")
+
+    async def decisions_beside(
+        self, path: str | None, answer: Callable[[list[decisions.DecisionFile]], tuple[str, int]]
+    ) -> decisions.Beside:
+        """What a call finds among the decisions: asked for by path, or because it named no place at all."""
+        asked = mount_of_path(path) == "decisions"
+        if not asked and (path or "").strip() not in ("", "/"):
+            return decisions.Beside()
+        files, refusal = await self.decision_files()
+        if refusal:
+            unanswered = asked or refusal == decisions.UNREAD
+            return decisions.Beside(refusal if unanswered else "", failed=unanswered)
+        text, count = answer(files)
+        return decisions.Beside(text if count or asked else "", count)
 
     async def grep(
         self,

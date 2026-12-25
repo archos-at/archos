@@ -106,6 +106,15 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(yes).toHaveTextContent('Internal: only the people named read it.')
   })
 
+  it('shows the same before somebody else is named, and when it then holds', async () => {
+    const [first] = (demo('answer').payload.input as { body: { answers: { decisionId: string; revision: number }[] } }).body.answers
+    const { container } = showBody('answer', { answers: [{ decisionId: first.decisionId, revision: first.revision, answer: 'someone_else', decidedByName: 'Bauherrin' }] })
+    expect(await screen.findByText('Decided by Bauherrin')).toBeInTheDocument()
+    expect(container).toHaveTextContent('ReplacesNo. 4: Die Fassade wird mit Klinker verkleidet.')
+    expect(container).toHaveTextContent('Internal: only the people named read it.')
+    expect(container).toHaveTextContent('If you lead the project, it holds at once.')
+  })
+
   it('names what is attached and what is taken off', async () => {
     show('attach')
     expect((await screen.findByText('Added')).parentElement).toHaveTextContent('Variantenvergleich Fassade')

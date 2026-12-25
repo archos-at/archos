@@ -38,7 +38,7 @@ export {
 } from './vocabulary'
 
 /** A name is one line wherever it is written out. */
-const oneLine = (value: string): boolean => !/[\p{Cc}\u2028\u2029]/u.test(value)
+const oneLine = (value: string): boolean => !/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(value)
 const ONE_LINE = 'Keep it on one line.'
 
 const sentence = z.string().trim().min(1).max(MAX_DECISION_STATEMENT)
@@ -51,7 +51,7 @@ const folderName = z
   .min(1)
   .max(MAX_DECISION_FOLDER)
   .refine(oneLine, ONE_LINE)
-  .refine((name) => !/[/\\]|%[0-9a-f]{2}/i.test(name) && !/^(\.{1,2}|\d+)$/.test(name), 'A folder’s name holds no slash and is more than a number.')
+  .refine((name) => !/[/\\*?[\]{}\p{Cf}]|%[0-9a-f]{2}/iu.test(name) && !/^(\.{1,2}|\d+)$/.test(name), 'A folder’s name holds no slash and none of * ? [ ] { }, and is more than a number.')
 const folder = folderName
   .nullable()
   .describe('The folder it lies in, by name, such as "Fenster": one the project already has where one fits, else a new name makes the folder. Null: in none.')
@@ -95,10 +95,13 @@ const attachedDocuments = z
 const oneDecider = (value: { decidedByUserId?: string | null; decidedByName?: string | null }) => !value.decidedByUserId || !value.decidedByName
 const ONE_DECIDER = 'Name who decided once: `decidedByUserId` or `decidedByName`.'
 
+/** Compared with what is stored, so in the one spelling that is stored. */
+const decisionId = z.guid().toLowerCase()
+
 const replaces = z
-  .array(z.guid())
+  .array(decisionId)
   .max(MAX_REPLACED_AT_ONCE)
-  .refine((all) => new Set(all.map((id) => id.toLowerCase())).size === all.length, 'Name each earlier decision once.')
+  .refine((all) => new Set(all).size === all.length, 'Name each earlier decision once.')
   .describe('Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands.')
 
 export const recordDecisionSchema = z
@@ -175,7 +178,7 @@ export const answerDecisionsSchema = z
       .array(
         z
           .object({
-            decisionId: z.guid(),
+            decisionId,
             revision,
             answer: z
               .enum(DECISION_ANSWERS)
@@ -212,6 +215,7 @@ export const listDecisionsQuerySchema = z.object({
     .optional()
     .describe('Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`.'),
   waitingForMe: z.enum(['true']).optional().describe('Only what the person has to confirm.'),
+  asFiles: z.enum(['true']).optional().describe('Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere.'),
   ...pageQueryShape,
 })
 export type ListDecisionsQuery = z.infer<typeof listDecisionsQuerySchema>
@@ -298,7 +302,7 @@ export const decisionFolderSchema = z.object({ name: z.string(), holds: z.number
 export type DecisionFolder = z.infer<typeof decisionFolderSchema>
 
 export const decisionListSchema = z.object({
-  decisions: z.array(decisionViewSchema),
+  decisions: z.array(decisionViewSchema.extend({ file: z.string().optional() })),
   nextCursor: z.string().nullable(),
   /** Every folder of the log, by name, whatever the list is narrowed to. */
   folders: z.array(decisionFolderSchema),
@@ -359,6 +363,8 @@ export const renameDecisionFolderSchema = z
   .strict()
   .refine(({ from, to }) => from !== null || to !== null, 'Name the folder.')
 export type RenameDecisionFolderRequest = z.infer<typeof renameDecisionFolderSchema>
+/** Afterwards nobody can tell what lay where, so an agent never does it alone. */
+export const mixesFolders = ({ from, to, join }: Partial<RenameDecisionFolderRequest>): boolean => join === true || from === null || to === null
 
 export const DECISION_PARAM = 'decision'
 export const decisionsHref = (projectId: string): string => `/app/projects/${encodeURIComponent(projectId)}/files/decisions`

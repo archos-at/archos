@@ -200,7 +200,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       )
       expect(await ask('project-decision-correct', { revision: 1, reason: 'Leiser' })).toBe(`- ${now}, a correction of the reason to "Leiser".`)
       expect(await ask('project-decision-record', { statement: 'Bad mit Fenster', decidedByName: 'Bauherrin' })).toBe(
-        '- A new decision: "Bad mit Fenster", decided by Bauherrin. No document shows it.'
+        '- A new decision: "Bad mit Fenster", decided by Bauherrin. It does not hold until Lena confirms it. No document shows it.'
       )
       await expect(ask('project-decision-answer', { answers: [{ ...yes, revision: 2 }] })).rejects.toMatchObject(refusedWith('decision-moved-on'))
     })
@@ -256,6 +256,24 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const waiting = await record('timo', { statement: 'Türen in Eiche', decidedByUserId: 'nora' })
       const { answered } = await answer('nora', waiting, { answer: 'someone_else', decidedByName: 'Bauherrin' })
       expect(answered[0].decision).toMatchObject({ standing: 'unconfirmed', askedUserId: 'lena', decidedByName: 'Bauherrin', decidedByUserId: null })
+    })
+
+    it('says all it does before a lead agrees that somebody else decided, since it then holds at once', async () => {
+      const old = await record('timo', { statement: 'Heizung Gas', decidedByUserId: 'me', appliesTo: 'Haus B' })
+      const given = { statement: 'Heizung Pellets', decidedByUserId: 'lena', appliesTo: 'Haus B', reason: 'Billiger', replaces: [old.id], internal: true }
+      const waiting = await record('timo', given)
+      const words = (userId: string, decider: object) =>
+        decisionChangeInWords(sessionOf(userId), 'project-decision-answer', {
+          params: { id: context.projectId },
+          body: { answers: [{ decisionId: waiting.id, revision: waiting.revision, answer: 'someone_else', ...decider }] },
+        })
+      const said = await words('lena', { decidedByName: 'Bauherrin' })
+      expect(said).toContain(`no. ${waiting.number} "Heizung Pellets": Bauherrin decided it, not you. With this yes it holds.`)
+      for (const part of [`takes the place of no. ${old.number} "Heizung Gas" (only for "Haus B").`, 'Reason: "Billiger".', 'No document shows it.', 'It is internal']) expect(said).toContain(part)
+      expect(await words('lena', { decidedByUserId: 'me' })).toContain('you decided it. With this yes it holds.')
+      expect(await words('lena', { decidedByUserId: 'nora' })).toMatch(/It does not hold until .+ confirms it\./)
+      expect((await answer('lena', waiting, { answer: 'someone_else', decidedByName: 'Bauherrin' })).answered[0].decision?.standing).toBe('confirmed')
+      expect((await seenBy('timo', old.id)).standing).toBe('replaced')
     })
 
     it('goes through although the person no longer reads an internal decision they passed on', async () => {
@@ -436,9 +454,16 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       expect(await standing(whole.id)).toBe('replaced')
     })
 
+    it('is corrected by whoever confirmed it, whatever somebody only proposes, and a hidden proposal is never told', async () => {
+      const part = await record('nora', { statement: 'Dämmung Hanf', decidedByUserId: 'me', appliesTo: 'Haus B' })
+      for (const internal of [false, true]) await record('timo', { statement: 'Dämmung Kork', decidedByUserId: 'lena', appliesTo: 'Haus B', replaces: [part.id], internal })
+      const { decision } = await correctDecision(sessionOf('nora'), context.projectId, part.id, { revision: 1, appliesTo: 'Haus C' })
+      expect(decision).toMatchObject({ appliesTo: 'Haus C', standing: 'confirmed' })
+    })
+
     it('says so to the person asked, before they agree', async () => {
       const body = { statement: 'Geländer in Stahl', decidedByUserId: 'me', appliesTo: 'Haus C' }
-      expect(await decisionChangeInWords(sessionOf('timo'), 'project-decision-record', { params: { id: context.projectId }, body })).toContain('It applies only to "Haus C".')
+      expect(await decisionChangeInWords(sessionOf('timo'), 'project-decision-record', { params: { id: context.projectId }, body })).toContain('With this yes it holds. It applies only to "Haus C".')
     })
   })
 
@@ -526,6 +551,8 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       expect((await listDecisions(sessionOf('timo'), context.projectId, { limit: 200, folder: 'Bäder' })).decisions.map(({ path }) => path)).toEqual([
         expect.stringMatching(/^\/decisions\/Bäder\/\d+-bad-in-feinsteinzeug\.md$/),
       ])
+      const asFiles = await listDecisions(sessionOf('timo'), context.projectId, { limit: 200, folder: 'Bäder', asFiles: 'true' })
+      expect(asFiles.decisions[0].file).toContain('# "Bad in Feinsteinzeug"')
     })
 
     it('are renamed by a project lead only, and joined only when that is said, by a person', async () => {
@@ -540,7 +567,21 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const { folders } = await readDecisionFolders(sessionOf('timo'), context.projectId)
       expect(folders.map(({ name }) => name)).not.toContain('Sanitär')
       expect(folders).toContainEqual({ name: 'Bäder', holds: 2, unconfirmed: 0, open: 0, replaced: 0 })
+      for (const mixing of [{ from: 'Bäder', to: null }, { from: null, to: 'Rest' }]) {
+        const words = decisionChangeInWords(sessionOf('lena'), 'project-decision-folder-rename', { params: { id: context.projectId }, body: mixing })
+        expect(await words).toContain(mixing.from === null ? 'into the folder "Rest"' : 'Every decision in the folder "Bäder"')
+        await expect(asAgentOf('lena', () => renameDecisionFolder(sessionOf('lena'), context.projectId, mixing))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+      }
       expect(await rename('lena', { from: 'Bäder', to: null })).toEqual({ moved: 2 })
+    })
+
+    it('keep one spelling and one name however many write at once', async () => {
+      const made = await Promise.all(['Estrich', 'ESTRICH', 'estrich'].map((folder) => record('timo', { statement: `${folder} 6 cm`, decidedByUserId: 'me', folder })))
+      expect(new Set(made.map(({ folder }) => folder)).size).toBe(1)
+      await record('timo', { statement: 'Lüftung zentral', decidedByUserId: 'me', folder: 'Lüftung' })
+      const both = await Promise.allSettled([made[0].folder, 'Lüftung'].map((from) => renameDecisionFolder(sessionOf('lena'), context.projectId, { from, to: 'Haustechnik' })))
+      expect(both.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected'])
+      expect(both.find(({ status }) => status === 'rejected')).toMatchObject({ reason: refusedWith('folder-exists') })
     })
   })
 
@@ -593,7 +634,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
     it('is read by the people it names, and neither listed, counted nor hinted at for anybody else, the lead included', async () => {
       const limit = await record('nora', { statement: 'Preisgrenze 1,2 Mio.', decidedByUserId: 'me', folder: 'Kosten', internal: true })
       for (const userId of ['timo', 'lena']) {
-        const list = await listDecisions(sessionOf(userId), context.projectId, { limit: 200 })
+        const list = await listDecisions(sessionOf(userId), context.projectId, { limit: 200, asFiles: 'true' })
         expect(JSON.stringify(list)).not.toMatch(/Preisgrenze|Kosten/)
         await expect(seenBy(userId, limit.id)).rejects.toMatchObject({ status: 404 })
       }

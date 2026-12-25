@@ -7,6 +7,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import replace
 from typing import Any
 
 from agent.common.estate_paths import MOUNT_ROOTS
@@ -35,6 +36,7 @@ from .backend import _page_hit
 from .backend import _render
 from .backend import estate_file
 from .backend import pages_label
+from .decisions import grepped
 from .glob import limited_to
 from .narrowing import FilesByDocument
 from .narrowing import Narrowing
@@ -44,6 +46,7 @@ from .narrowing import searched_files_of
 logger = logging.getLogger(__name__)
 
 OUTPUT_MODES: tuple[str, ...] = ("files_with_matches", "content", "count")
+OUTPUT_MODE_REFUSED = '`output_mode` is "files_with_matches", "content" or "count".'
 
 MAX_STORED_VERIFY = 20
 STORED_VERIFY_SECONDS = 3.0
@@ -162,9 +165,17 @@ async def search(
     outcome = ActionOutcome()
     try:
         with lane_tool_scope("grep"):
-            result = await _search(
-                backend, pattern, path, glob, output_mode, max_count, mode, stemmed, context, retriever, outcome
+            result = (
+                ToolOutput("")
+                if mount_of_path(path) == "decisions"
+                else await _search(
+                    backend, pattern, path, glob, output_mode, max_count, mode, stemmed, context, retriever, outcome
+                )
             )
+            if result.status != "error":
+                result = await _with_decisions(
+                    backend, result, pattern, path, glob, output_mode, max_count, mode, stemmed, context, outcome
+                )
     except GrepRefused as refusal:
         result = ToolOutput(str(refusal), status="error")
     except BaseException:
@@ -173,6 +184,37 @@ async def search(
     outcome.failed = outcome.failed or result.status == "error"
     outcome.settle(row, default="ok")
     return result
+
+
+async def _with_decisions(
+    backend: Any,
+    result: ToolOutput,
+    pattern: str,
+    path: str | None,
+    glob: str | None,
+    output_mode: str,
+    max_count: int | None,
+    mode: str,
+    stemmed: bool,
+    context: int,
+    outcome: Any,
+) -> ToolOutput:
+    if output_mode not in OUTPUT_MODES:
+        return ToolOutput(OUTPUT_MODE_REFUSED, status="error")
+    asked = _asked_query(pattern, path, mode, stemmed, context)
+    if isinstance(asked, str):
+        return ToolOutput(asked, status="error")
+    query, around = asked
+    beside = await backend.decisions_beside(
+        path,
+        lambda files: grepped(
+            files, query, path=path, glob=glob, output_mode=output_mode, context=around, max_count=max_count
+        ),
+    )
+    outcome.hits = (outcome.hits or 0) + beside.count if beside.count or not result.text else outcome.hits
+    outcome.incomplete = outcome.incomplete or (beside.failed and bool(beside.text))
+    text = "\n\n".join(part for part in (result.text, beside.text) if part)
+    return replace(result, text=text, status="error" if beside.failed and not result.text else result.status)
 
 
 def _asked_query(pattern: str, path: str | None, mode: str, stemmed: bool, context: int) -> tuple[Query, int] | str:
@@ -201,7 +243,7 @@ async def _search(
     outcome: Any,
 ) -> ToolOutput:
     if output_mode not in OUTPUT_MODES:
-        return ToolOutput('`output_mode` is "files_with_matches", "content" or "count".', status="error")
+        return ToolOutput(OUTPUT_MODE_REFUSED, status="error")
     asked = _asked_query(pattern, path, mode, stemmed, context)
     if isinstance(asked, str):
         return ToolOutput(asked, status="error")

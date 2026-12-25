@@ -31,13 +31,15 @@ describe('being asked to confirm', () => {
     waits(1)
     await onConfirmationAsked(DECISION, 'timo')
     expect(sent()[0]).toMatchObject({ recipientUserId: 'nora', actorUserId: 'timo' })
-    expect([copyOf('de'), copyOf('en')]).toMatchSnapshot()
+    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ wartet eine Entscheidung auf Ihre Bestätigung', body: 'Fenster in Holz-Alu' })
+    expect(copyOf('en')).toEqual({ title: 'A decision in “Lindengasse” is waiting for you to confirm it', body: 'Fenster in Holz-Alu' })
     const [first] = sent()
     vi.mocked(emitInboxItems).mockClear()
     waits(7)
     await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
     expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, actorUserId: null })
-    expect([copyOf('de'), copyOf('en')]).toMatchSnapshot()
+    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ warten 7 Entscheidungen auf Ihre Bestätigung', body: 'Solange Sie nicht antworten, gelten sie nicht.' })
+    expect(copyOf('en')).toEqual({ title: '7 decisions in “Lindengasse” are waiting for you to confirm them', body: 'Until you answer, they do not hold.' })
   })
 
   it('names the sentence and who waits for it when reminded, however many others wait there', async () => {
@@ -47,7 +49,8 @@ describe('being asked to confirm', () => {
     vi.mocked(emitInboxItems).mockClear()
     await onReminded(DECISION, 'timo')
     expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, recipientUserId: 'nora', actorUserId: 'timo', payload: { excerpt: 'Fenster in Holz-Alu', waiting: 7 } })
-    expect([copyOf('de'), copyOf('en')]).toMatchSnapshot()
+    expect(copyOf('de')).toEqual({ title: 'Nora erinnert Sie an eine Entscheidung in „Lindengasse“', body: 'Fenster in Holz-Alu' })
+    expect(copyOf('en')).toEqual({ title: 'Nora reminds you of a decision in “Lindengasse”', body: 'Fenster in Holz-Alu' })
     vi.mocked(emitInboxItems).mockClear()
     await onReminded({ ...DECISION, internal: true }, 'timo')
     expect(sent()[0]!.payload).toMatchObject({ excerpt: null })
@@ -79,9 +82,13 @@ describe('being asked to confirm', () => {
 })
 
 describe('what the author hears', () => {
-  it.each(['confirmed', 'passed_on', 'denied'] as const)('says that it was %s', async (outcome) => {
+  it.each([
+    ['confirmed', 'Nora hat bestätigt, was Sie festgehalten haben', 'Nora confirmed what you recorded'],
+    ['passed_on', 'Nora sagt, jemand anderer hat das entschieden', 'Nora says somebody else decided this'],
+    ['denied', 'Nora sagt, das wurde nicht entschieden', 'Nora says this was not decided'],
+  ] as const)('says that it was %s', async (outcome, de, en) => {
     await onDecisionAnswered(DECISION, outcome, 'nora')
     expect(sent()[0]).toMatchObject({ recipientUserId: 'timo', anchorId: 'd1', payload: { variant: outcome } })
-    expect([said('de'), said('en')]).toMatchSnapshot()
+    expect([said('de'), said('en')]).toEqual([de, en])
   })
 })

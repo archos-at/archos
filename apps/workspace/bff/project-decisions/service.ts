@@ -14,7 +14,8 @@ import type { DirectoryPerson } from '@/lib/sharing/types'
 import { inPool } from '@/lib/utils/in-pool'
 import { decisionPath } from './address'
 import { holdingAlongside } from './alongside'
-import { confirmingOf } from './confirming'
+import { decisionAsFile } from './as-file'
+import { confirmingOf, type NamedDecider } from './confirming'
 import { onConfirmationAsked, onDecisionAnswered, keepAskedOf, promisesIn } from './notices'
 import {
   changeDecision,
@@ -215,8 +216,9 @@ export async function listDecisions(session: AuthorizedSession, projectId: strin
     listDecisionFolders(desk.scope, desk.reader),
     loadOrganizationDirectory(session.organizationId),
   ])
+  const decisions = await viewsOf(desk, rows.slice(0, page.limit), directory)
   return {
-    decisions: await viewsOf(desk, rows.slice(0, page.limit), directory),
+    decisions: query.asFiles ? decisions.map((decision) => ({ ...decision, file: decisionAsFile(decision) })) : decisions,
     nextCursor: nextOffsetCursor(page, rows.length),
     folders,
     mayRecord: desk.writes,
@@ -287,15 +289,6 @@ async function sourcesOf(desk: Desk, { source, documentIds = [] }: Pick<RecordDe
   }
 }
 
-/** One spelling for a name the project uses already, whoever types it. */
-export const knownSpelling = (name: string, known: readonly { name: string }[]): string | undefined => {
-  const folded = name.toLocaleLowerCase('de')
-  return known.find((one) => one.name.toLocaleLowerCase('de') === folded)?.name
-}
-const folderFor = async ({ scope, reader }: Desk, folder: string | null | undefined): Promise<string | null> =>
-  folder ? (knownSpelling(folder, await listDecisionFolders(scope, reader)) ?? folder) : null
-const partFor = async ({ scope, reader }: Desk, part: string | null | undefined): Promise<string | null> =>
-  part ? (knownSpelling(part, await countParts(scope, reader)) ?? part) : null
 
 function refuseReplacement(error: unknown): never {
   if (error instanceof NothingToReplaceError) {
@@ -341,8 +334,8 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
       ...decided,
       statement: input.statement,
       question: input.open ? input.statement : null,
-      folder: await folderFor(desk, input.folder),
-      appliesTo: await partFor(desk, input.appliesTo),
+      folder: input.folder ?? null,
+      appliesTo: input.appliesTo ?? null,
       decidedOn: input.open ? null : (input.decidedOn ?? null),
       reason: input.reason ?? null,
       internal,
@@ -361,6 +354,12 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
   void keepMeaningOf(session.organizationId, row.id)
   if (row.status === 'unconfirmed') await onConfirmationAsked(row, session.userId)
   return { decision: await viewOf(desk, row.id) }
+}
+
+/** Who stands behind it once the person says yes, by the rule that then stores it. */
+export async function confirmingWith(session: AuthorizedSession, projectId: string, named: NamedDecider) {
+  const { reader } = await deskOf(session, projectId, 'read')
+  return confirmingOf(session, projectId, named, { leads: reader.leads, personSaysSo: true })
 }
 
 /** The decisions a change is about, as they stand, read before a person is asked to agree to it. */
@@ -392,7 +391,7 @@ async function change(
   replaces?: readonly string[] | 'nothing-any-more'
 ): Promise<void> {
   const replaced = replaces && (replaces === 'nothing-any-more' ? replaces : { replaces, reader: desk.reader })
-  const done = await changeDecision(row, act, actorOf(desk.session), changes, { replaced }).catch(refuseReplacement)
+  const done = await changeDecision(row, act, actorOf(desk.session), changes, { replaced, reader: desk.reader }).catch(refuseReplacement)
   if (!done) throw movedOn()
   if (changes.statement !== undefined) void keepMeaningOf(row.organizationId, row.id)
 }
@@ -417,8 +416,8 @@ export async function correctDecision(
   await change(desk, row, 'corrected', {
     ...input,
     ...(row.status === 'open' && input.statement !== undefined && { question: input.statement }),
-    ...(folder !== undefined && { folder: await folderFor(desk, folder) }),
-    ...(appliesTo !== undefined && { appliesTo: await partFor(desk, appliesTo) }),
+    ...(folder !== undefined && { folder }),
+    ...(appliesTo !== undefined && { appliesTo }),
   })
   if (row.status === 'unconfirmed' && row.askedUserId) await keepAskedOf(desk.scope, row.askedUserId)
   return { decision: await viewOf(desk, decisionId) }
@@ -539,7 +538,7 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
         ...(answer.statement !== undefined && { statement: answer.statement }),
         ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
       },
-      answer.replaces && [...new Set([...(await replacedBy(desk, row.id)), ...answer.replaces.map((id) => id.toLowerCase())])]
+      answer.replaces && [...new Set([...(await replacedBy(desk, row.id)), ...answer.replaces])]
     )
     await onDecisionAnswered(row, 'confirmed', session.userId)
   } else if (answer.answer === 'no') {

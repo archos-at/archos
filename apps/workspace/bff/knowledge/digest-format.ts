@@ -6,8 +6,8 @@ export interface DigestLineItem {
 }
 
 /** Tags are often named by somebody: one stays one tag on one line, whatever it holds. */
-const TAG_MARKS: Readonly<Record<string, string>> = { '|': '/', '[': '(', ']': ')', '"': "'" }
-const asTag = (tag: string): string => tag.replace(/\s+/g, ' ').trim().replace(/[|[\]"]/g, (mark) => TAG_MARKS[mark])
+const TAG_MARKS: Readonly<Record<string, string>> = { '|': '/', '[': '(', ']': ')' }
+const asTag = (tag: string): string => tag.replace(/\s+/g, ' ').trim().replace(/[|[\]]/g, (mark) => TAG_MARKS[mark])
 
 export function formatBoundedDigest(
   header: string,

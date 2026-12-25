@@ -1076,6 +1076,7 @@
         "folder",
         "query",
         "waitingForMe",
+        "asFiles",
         "limit",
         "cursor"
       ],
