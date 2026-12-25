@@ -297,7 +297,8 @@ async function foundHitsOf(
 
 interface SearchedPage {
   found: FoundHit[]
-  searched: number
+  covered: number
+  searched: Project[]
 }
 
 async function searchPage(
@@ -315,8 +316,8 @@ async function searchPage(
   }
   const collectionsOf = (plan: ProjectSearchPlan) =>
     reach.restrictedFolders ? plan.collections : [plan.project.collectionName]
-  const searched = projectsWithinCollectionCap(planned.map((plan) => (plan ? collectionsOf(plan).length : 0)))
-  const plans = planned.slice(0, searched).filter((plan): plan is ProjectSearchPlan => plan !== null)
+  const covered = projectsWithinCollectionCap(planned.map((plan) => (plan ? collectionsOf(plan).length : 0)))
+  const plans = planned.slice(0, covered).filter((plan): plan is ProjectSearchPlan => plan !== null)
   const hits = await fetchGroupedSemanticHits(
     session.organizationId,
     plans.flatMap(collectionsOf).slice(0, BACKEND_SEARCH_MAX_COLLECTIONS),
@@ -337,7 +338,7 @@ async function searchPage(
     })
     return foundHitsOf(plan.project, found, request, reach, async () => plan.access)
   })
-  return { found: perProject.flat(), searched }
+  return { found: perProject.flat(), covered, searched: page.slice(0, covered).filter((_, at) => planned[at] !== null) }
 }
 
 function tagFiltersOf(request: CrossProjectSearchRequest): GroupedSearchFilters | undefined {
@@ -417,10 +418,9 @@ export async function searchAcrossProjects(
     request,
     current ?? (caller.currentProjectId ? { id: caller.currentProjectId, profile: null } : null)
   )
-  const candidates = scope.slice(request.offset, request.offset + CROSS_PROJECT_PAGE_PROJECTS)
-  const { found: documents, searched } = await searchPage(caller.session, candidates, request, reach, current)
-  const page = candidates.slice(0, searched)
-  const memoryScopes = decisionScopes(caller.session, page, reach)
+  const page = scope.slice(request.offset, request.offset + CROSS_PROJECT_PAGE_PROJECTS)
+  const { found: documents, covered, searched } = await searchPage(caller.session, page, request, reach, current)
+  const memoryScopes = decisionScopes(caller.session, searched, reach)
   const [decided, permitted] = await Promise.all([
     memoryScopes.then((scopes) => searchProjectDecisions(caller.session.organizationId, scopes, request.query)),
     memoryScopes.then(async (scopes) =>
@@ -434,7 +434,7 @@ export async function searchAcrossProjects(
       )
     ),
   ])
-  const byId = new Map(page.map((project) => [project.id, project]))
+  const byId = new Map(searched.map((project) => [project.id, project]))
   const decisions = decided.flatMap((found) => {
     const decision = asDecision(found, byId)
     return decision ? [{ decision, folderIds: found.restrictedFolderIds ?? [] }] : []
@@ -460,13 +460,13 @@ export async function searchAcrossProjects(
     },
     reach.version
   )
-  const next = request.offset + page.length
+  const next = request.offset + covered
   return {
     decisions: decisions.map(({ decision }) => decision),
     permits: permits.map(({ permit }) => permit),
     hits: kept.map((found) => found.hit),
     projectsInScope: scope.length,
-    projectsSearched: page.length,
+    projectsSearched: searched.length,
     nextOffset: next < scope.length ? next : null,
     handOut: handOutNote([
       ...decisions.map(({ decision }) => ({ ...decision, status: decision.project.status })),
