@@ -11,13 +11,14 @@ import type { DecisionView } from '@/lib/project-decisions/view'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
 
-export function WithdrawDialog({ open, projectId, decision: now, readAgain, onClose }: { open: boolean; projectId: string; decision: DecisionView; readAgain: () => Promise<void>; onClose: () => void }): JSX.Element {
+export function WithdrawDialog({ open, projectId, decision: now, readAgain, onWithdrawn, onClose }: { open: boolean; projectId: string; decision: DecisionView; readAgain: () => Promise<void>; onWithdrawn: () => void; onClose: () => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const { busy, refused, run } = useDecisionWrite(readAgain)
   const { seen: decision } = useSeenDecision(now, refused)
   const withdraw = async (): Promise<void> => {
     const done = await run(() => answerDecisions(projectId, { answers: [{ decisionId: decision.id, revision: decision.revision, answer: 'no' }] }))
     if (!done) return
+    onWithdrawn()
     onClose()
     void readAgain()
   }

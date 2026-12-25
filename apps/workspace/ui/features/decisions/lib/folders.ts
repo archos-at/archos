@@ -4,9 +4,9 @@ import { renameDecisionFolderSchema, type DecisionFolder } from '@/lib/project-d
 export const sizeOf = ({ holds, unconfirmed, open }: DecisionFolder): number => holds + unconfirmed + open
 
 /** Whoever opens one of these came for the past, so it is there. */
-export const holdsOnlyPast = (folder: DecisionFolder): boolean => sizeOf(folder) === 0 && folder.replaced > 0
+export const holdsOnlyPast = (folder: DecisionFolder): boolean => sizeOf(folder) === 0 && folder.replaced + folder.outdated > 0
 
-export const emptyFolder = (name: string): DecisionFolder => ({ name, holds: 0, unconfirmed: 0, open: 0, replaced: 0 })
+export const emptyFolder = (name: string): DecisionFolder => ({ name, holds: 0, unconfirmed: 0, open: 0, replaced: 0, outdated: 0 })
 
 export const isFolderName = (name: string): boolean => renameDecisionFolderSchema.safeParse({ from: null, to: name }).success
 

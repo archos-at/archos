@@ -12,11 +12,11 @@ export interface LogFolder {
   entries: LogEntry[]
 }
 
-const READING_ORDER: Record<DecisionView['standing'], number> = { confirmed: 0, unconfirmed: 1, open: 2, replaced: 3, not_decided: 4 }
+const READING_ORDER: Record<DecisionView['standing'], number> = { confirmed: 0, unconfirmed: 1, open: 2, replaced: 3, outdated: 4, not_decided: 5 }
 
 const inReadingOrder = (a: DecisionView, b: DecisionView): number => READING_ORDER[a.standing] - READING_ORDER[b.standing] || a.number - b.number
 
-export const isPast = ({ standing }: DecisionView): boolean => standing === 'replaced' || standing === 'not_decided'
+export const isPast = ({ standing }: DecisionView): boolean => standing === 'replaced' || standing === 'outdated' || standing === 'not_decided'
 
 export const waitingForReader = (decisions: readonly DecisionView[]): DecisionView[] =>
   decisions.filter((decision) => decision.waitsForMe).sort((a, b) => Number(b.replaces.length > 0) - Number(a.replaces.length > 0) || a.number - b.number)
@@ -54,6 +54,24 @@ const byName = (a: LogFolder, b: LogFolder): number => {
 export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecision[] =>
   standing === 'replaced' ? replacedBy.filter(({ confirmed }) => confirmed) : []
 
+export const stillReplacing = ({ replaces }: DecisionView): { replaces?: string[] } =>
+  replaces.some(({ confirmed }) => !confirmed) ? { replaces: replaces.flatMap(({ decisionId, confirmed }) => (confirmed && decisionId !== null ? [decisionId] : [])) } : {}
+
+export type LinkRole = 'nowHolds' | 'mayGiveWayTo' | 'replaced' | 'wouldReplace'
+export interface DecisionLink {
+  role: LinkRole
+  link: LinkedDecision
+}
+
+export function linksAround(decision: DecisionView): DecisionLink[] {
+  const holds = decision.standing === 'confirmed'
+  return [
+    ...successors(decision).map((link) => ({ role: 'nowHolds', link }) as const),
+    ...(holds ? decision.replacedBy.filter(({ confirmed }) => !confirmed).map((link) => ({ role: 'mayGiveWayTo', link }) as const) : []),
+    ...decision.replaces.filter(({ confirmed }) => confirmed || decision.standing !== 'unconfirmed').map((link) => ({ role: holds || decision.standing === 'replaced' ? 'replaced' : 'wouldReplace', link }) as const),
+  ]
+}
+
 export const holdingAgain = (log: readonly DecisionView[], taken: DecisionView): DecisionView[] =>
   log.filter((one) => {
     const after = successors(one)
@@ -71,10 +89,10 @@ const sentenceAbove = ({ folder, replaces }: DecisionView, byId: ReadonlyMap<str
 
 export function readLog(
   decisions: readonly DecisionView[],
-  { query, openedId, fits = () => true, past = false }: { query: string; openedId: string | null; fits?: (decision: DecisionView) => boolean; past?: boolean }
+  { query, fits = () => true, past = false }: { query: string; fits?: (decision: DecisionView) => boolean; past?: boolean }
 ): LogFolder[] {
   const searching = query.trim() !== ''
-  const readable = decisions.filter((decision) => (fits(decision) && (past || searching || !isPast(decision))) || decision.id === openedId)
+  const readable = decisions.filter((decision) => fits(decision) && (past || searching || !isPast(decision)))
   const shown = new Set(readable.map(({ id }) => id))
   const byId = new Map(decisions.map((decision) => [decision.id, decision]))
   const entries = new Map<string, LogEntry>()
@@ -96,7 +114,7 @@ export function readLog(
   }
   for (const entry of entries.values()) {
     const group = [entry.decision, ...entry.under]
-    if (searching && !group.some((decision) => isFound(decision, query)) && !group.some(({ id }) => id === openedId)) continue
+    if (searching && !group.some((decision) => isFound(decision, query))) continue
     entry.under.sort(inReadingOrder)
     folderOf(entry.decision.folder).entries.push(entry)
   }

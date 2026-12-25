@@ -15,7 +15,7 @@ interface Place {
 
 export interface DecisionPlace extends Place {
   openFolder: (folder: string | null) => void
-  /** Opening a sentence changes the address and adds no step to go back through. */
+  /** An opened decision is a page: going back leads to where it was opened. */
   show: (decision: Named | null, folder: string | null) => void
 }
 
@@ -53,6 +53,12 @@ export function usePlace(projectId: string): DecisionPlace {
   }, [])
   const folderHref = useCallback((folder: string | null) => (folder === null ? base : `${base}/${encodeURIComponent(folder)}`), [base])
   const openFolder = useCallback((folder: string | null) => go(folderHref(folder), 'pushState'), [go, folderHref])
-  const show = useCallback((decision: Named | null, folder: string | null) => go(decision ? decisionHref(projectId, decision) : folderHref(folder), 'replaceState'), [go, folderHref, projectId])
+  const show = useCallback(
+    (decision: Named | null, folder: string | null) => {
+      const next = decision ? decisionHref(projectId, decision) : folderHref(folder)
+      go(next, decision && next !== window.location.pathname ? 'pushState' : 'replaceState')
+    },
+    [go, folderHref, projectId]
+  )
   return { ...placeOf(base, address), openFolder, show }
 }

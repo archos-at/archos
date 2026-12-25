@@ -3,7 +3,7 @@ import { decisionFixture as decision, linkTo, waitingFixture } from './decision-
 import { countRead, coversAll, readLog, unsaidPart, waitingForReader } from './log'
 
 const read = (decisions: Parameters<typeof readLog>[0], given: Partial<Parameters<typeof readLog>[1]> = {}) =>
-  readLog(decisions, { query: '', openedId: null, ...given }).map(({ folder, entries }) => [folder, entries.map(({ decision: { number }, under }) => [number, under.map((one) => one.number)])])
+  readLog(decisions, { query: '', ...given }).map(({ folder, entries }) => [folder, entries.map(({ decision: { number }, under }) => [number, under.map((one) => one.number)])])
 
 describe('readLog', () => {
   it('reads what holds first, then what waits, then what is open, and leaves out what is over', () => {
@@ -48,14 +48,9 @@ describe('readLog', () => {
 
   it('finds what is over when somebody searches, by folder, part, reason or person as well', () => {
     const log = [decision(1, 'Kupfer', { standing: 'replaced', folder: 'Dach', appliesTo: 'Haus B' }), decision(2, 'Eiche', { reason: 'Pflege', decidedByName: 'Moser' })]
-    expect(countRead(readLog(log, { query: 'haus dach kupf', openedId: null }))).toBe(1)
-    expect(countRead(readLog(log, { query: 'moser pflege', openedId: null }))).toBe(1)
-    expect(countRead(readLog(log, { query: 'zink', openedId: null }))).toBe(0)
-  })
-
-  it('shows the one a link opens, whatever its standing', () => {
-    const past = decision(1, 'Kupfer', { standing: 'replaced' })
-    expect(read([past], { openedId: past.id })).toEqual([[null, [[1, []]]]])
+    expect(countRead(readLog(log, { query: 'haus dach kupf' }))).toBe(1)
+    expect(countRead(readLog(log, { query: 'moser pflege' }))).toBe(1)
+    expect(countRead(readLog(log, { query: 'zink' }))).toBe(0)
   })
 })
 

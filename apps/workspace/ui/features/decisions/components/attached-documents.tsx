@@ -2,6 +2,8 @@
 
 import { useState, type JSX } from 'react'
 import Link from 'next/link'
+import { X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { WhileOpen } from '@/components/ui/while-open'
 import { documentFilesHref, withBack } from '@/features/documents'
@@ -17,7 +19,7 @@ import { PageAsAttached } from './page-as-attached'
 const LINK = cn('rounded-control underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground', FOCUS_RING)
 
 /** What lies with a decision. One that changed since offers both: as it was attached, and as it is today. */
-export function AttachedDocuments({ projectId, sources, back }: { projectId: string; sources: readonly DecisionSourceView[]; /** Where closing the document leads. Null: it opens beside what the person is in the middle of. */ back: string | null }): JSX.Element | null {
+export function AttachedDocuments({ projectId, sources, back, onTakeOff }: { projectId: string; sources: readonly DecisionSourceView[]; /** Where closing the document leads. Null: it opens beside what the person is in the middle of. */ back: string | null; onTakeOff?: (source: DecisionSourceView) => void }): JSX.Element | null {
   const t = useTranslations(decisionsCopy)
   const words = useDecisionWords()
   const [page, setPage] = useState<{ name: string; url: string } | null>(null)
@@ -56,6 +58,11 @@ export function AttachedDocuments({ projectId, sources, back }: { projectId: str
                   {now && [' · ', <span key="now">{documentId && url ? today(documentId, now) : now}</span>]}
                 </span>
               </span>
+              {onTakeOff && source.mayTakeOff && (
+                <Button type="button" variant="ghost" size="icon" className="text-muted-foreground -my-1 -ml-1 shrink-0" aria-label={t('menu.takeOff', { name })} onClick={() => onTakeOff(source)} data-attr="decision-page-take-off" data-testid="decision-page-take-off">
+                  <X aria-hidden />
+                </Button>
+              )}
             </li>
           )
         })}

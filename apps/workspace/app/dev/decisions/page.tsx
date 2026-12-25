@@ -7,7 +7,7 @@ import { DecisionsPanel } from '@/features/decisions/components/decisions-panel'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 
-const folder = (name: string, holds: number, unconfirmed: number, open: number) => ({ name, holds, unconfirmed, open, replaced: 0 })
+const folder = (name: string, holds: number, unconfirmed: number, open: number) => ({ name, holds, unconfirmed, open, replaced: 0, outdated: 0 })
 const MAY_ALL = { correct: true, sort: true, replace: true, attach: true }
 
 const attika = decisionFixture(3, 'Attika 1,10 m über Dachbelag.', { folder: 'Dach', may: MAY_ALL, reason: 'Absturzsicherung ohne Geländer.' })

@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { answerDecisions, decideQuestion, recordDecision } from '@/lib/project-decisions/client'
+import { decideQuestion, recordDecision } from '@/lib/project-decisions/client'
 import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import type { DecisionView } from '@/lib/project-decisions/view'
 import { DECISION_REFUSAL, MAX_DECISION_REASON } from '@/lib/project-decisions/wire'
@@ -24,7 +24,7 @@ import { DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, Fol
 import { WhichHolds } from './which-holds'
 
 /** Something new, the answer to an open question, or the sentence that takes an earlier one's place. */
-export type Recording = { kind: 'new'; folder: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
+export type Recording = { kind: 'new'; folder: string | null; /** What no longer holds, for the one who says what does. */ after?: DecisionView } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
 
 interface Draft {
   statement: string
@@ -41,15 +41,16 @@ interface Draft {
 
 const draftOf = (recording: Recording): Draft => {
   const earlier = recording.kind === 'change' ? recording.earlier : null
+  const about = recording.kind === 'new' ? recording.after : earlier
   return {
     statement: earlier?.statement ?? '',
     decider: null,
     folder: recording.kind === 'new' ? recording.folder : (earlier?.folder ?? null),
-    appliesTo: earlier?.appliesTo ?? null,
+    appliesTo: about?.appliesTo ?? null,
     changes: earlier?.id ?? null,
     decidedOn: null,
     reason: '',
-    internal: earlier?.internal ?? false,
+    internal: about?.internal ?? false,
     attached: [],
   }
 }
@@ -122,12 +123,6 @@ export function RecordDialog({
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
   const write = async (replaced: string | null, inFolder: string | null): Promise<DecisionView> => {
-    if (earlier?.standing === 'unconfirmed') {
-      const { answered } = await answerDecisions(projectId, { answers: [{ decisionId: earlier.id, revision: earlier.revision, answer: 'yes' }] })
-      const confirmed = answered[0]?.decision
-      if (confirmed) setRead(confirmed)
-      void readAgain()
-    }
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = draft.appliesTo?.trim()
     const folder = inFolder?.trim()
@@ -162,7 +157,8 @@ export function RecordDialog({
     return t(holdsWhen(decider, leads) === 'holdsOnceLead' ? 'record.leadReads' : 'record.onlyYouRead')
   }
   const decidedOnRow = <DecidedOnRow value={draft.decidedOn} onChange={(decidedOn) => set({ decidedOn })} />
-  const about = question ? question.statement : earlier ? t('record.insteadOf', { statement: earlier.statement }) : null
+  const before = recording.kind === 'new' ? recording.after : earlier
+  const about = question ? question.statement : before ? t('record.insteadOf', { statement: before.statement }) : null
   return (
     <DecisionWindow
       open={open}
@@ -232,7 +228,7 @@ export function RecordDialog({
           )}
         </div>
         <p className="text-muted-foreground pt-4 text-sm" data-testid="decision-will-hold">
-          {whoReads()} {willHold} {earlier?.standing === 'unconfirmed' && t(holdsWhen(decider, leads) === 'holdsNow' ? 'record.confirmsEarlier' : 'record.confirmsEarlierUntil')} {earlier && changes === null && t('record.bothHold')}
+          {whoReads()} {willHold} {earlier && changes === null && t('record.bothHold')}
         </p>
       </div>
       <WhileOpen value={attaching || null}>

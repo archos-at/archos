@@ -11,6 +11,7 @@ export const NO_FILTERS: DecisionFilters = { folder: [], standing: [], decider: 
 
 export const FILTER_STANDINGS = ['confirmed', 'unconfirmed', 'open', 'replaced'] as const satisfies readonly DecisionStanding[]
 const LAST_DAYS: Readonly<Record<string, number>> = { last7: 7, last30: 30 }
+const filedUnder = ({ standing }: DecisionView): DecisionStanding => (standing === 'outdated' ? 'replaced' : standing)
 export const LAST_SPANS = Object.keys(LAST_DAYS)
 
 export const isFiltering = (filters: DecisionFilters): boolean => FILTER_GROUPS.some((group) => filters[group].length > 0)
@@ -35,7 +36,7 @@ export function partSearched(query: string, parts: readonly string[]): string | 
 
 /** Only words that lead somewhere in this log. */
 export function filterChoices(decisions: readonly DecisionView[]): DecisionFilters {
-  const standings = new Set(decisions.map(({ standing }) => standing))
+  const standings = new Set(decisions.map(filedUnder))
   const days = decisions.map(dayOf)
   const today = localCalendarDay()
   return {
@@ -59,7 +60,7 @@ export function matchesFilters(decision: DecisionView, filters: DecisionFilters,
   const any = (group: FilterGroup, fits: (value: string) => boolean): boolean => filters[group].length === 0 || filters[group].some(fits)
   return (
     any('folder', (folder) => decision.folder === folder) &&
-    any('standing', (standing) => decision.standing === standing) &&
+    any('standing', (standing) => filedUnder(decision) === standing) &&
     any('decider', (name) => decision.decidedByName === name) &&
     any('part', (part) => decision.appliesTo === null || decision.appliesTo === part) &&
     any('when', (span) => isWithin(dayOf(decision), span, today))

@@ -50,7 +50,7 @@ const pages: Record<string, string> = {}
 const foldersIn = (decisions: readonly DecisionView[]): DecisionList['folders'] =>
   [...new Set(decisions.flatMap(({ folder }) => folder ?? []))].sort().map((name) => {
     const count = (standing: DecisionView['standing']): number => decisions.filter((one) => one.folder === name && one.standing === standing).length
-    return { name, holds: count('confirmed'), unconfirmed: count('unconfirmed'), open: count('open'), replaced: count('replaced') }
+    return { name, holds: count('confirmed'), unconfirmed: count('unconfirmed'), open: count('open'), replaced: count('replaced'), outdated: count('outdated') }
   })
 const ok = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 })
 const refuse = (status: number, reason: string): Response => new Response(JSON.stringify({ error: 'x', code: 'CONFLICT', details: { reason } }), { status })
@@ -99,7 +99,9 @@ const choose = async (user: UserEvent, item: string): Promise<void> => {
   await user.click(screen.getByTestId('decision-menu'))
   await user.click(await screen.findByTestId(`decision-menu-${item}`))
 }
-const statements = (): string[] => screen.queryAllByTestId('decision').map((one) => one.textContent ?? '')
+const press = (user: UserEvent, action: string): Promise<void> => user.click(screen.getByTestId(`decision-page-${action}`))
+const statements = (): string[] => screen.queryAllByTestId('decision-state').map((state) => state.previousElementSibling?.textContent ?? '')
+const heading = (): HTMLElement => within(screen.getByTestId('decision-page')).getByRole('heading')
 
 describe('folders', () => {
   beforeEach(() => {
@@ -115,26 +117,33 @@ describe('folders', () => {
   it('opens a folder, says so in the address, and goes back', async () => {
     const user = show()
     await user.click(screen.getByRole('button', { name: /Open.*Dach/ }))
-    expect(statements()).toEqual(['Zink', 'Unconfirmed Blech'])
+    expect(statements()).toEqual(['Zink', 'Blech'])
+    expect(screen.getAllByTestId('decision-state')[1]).toHaveTextContent('Unconfirmed · waits for Anna')
     expect(window.location.pathname).toBe('/app/projects/p1/files/decisions/Dach')
     expect(screen.queryByTestId('decision-folders')).toBeNull()
   })
 
-  it('opens the folder a linked decision lies in', () => {
-    show(log[2])
-    expect(statements()).toHaveLength(1)
-    expect(statements()[0]).toContain('Eiche')
+  it('opens a decision on a page of its own, and goes back to its folder', async () => {
+    const user = show()
+    await user.click(screen.getByRole('button', { name: /Open.*Dach/ }))
+    await user.click(screen.getAllByTestId('decision')[0])
+    expect(heading()).toHaveTextContent('Zink')
+    expect(statements()).toEqual([])
+    expect(window.location.pathname).toBe('/app/projects/p1/files/decisions/Dach/1')
+    await user.click(screen.getByRole('button', { name: 'Back to “Dach”' }))
+    expect(statements()).toEqual(['Zink', 'Blech'])
+    await waitFor(() => expect(screen.getAllByTestId('decision')[0]).toHaveFocus())
   })
 
   it('opens a link that knows only the id, and one whose folder has another name by now', () => {
     nav.params = new URLSearchParams({ decision: log[2].id })
     const { unmount } = open()
-    expect(statements()[0]).toContain('Eiche')
+    expect(heading()).toHaveTextContent('Eiche')
     unmount()
     nav.params = new URLSearchParams()
     nav.path = '/app/projects/p1/files/decisions/Parkett/3'
     open()
-    expect(statements()[0]).toContain('Eiche')
+    expect(heading()).toHaveTextContent('Eiche')
   })
 
   it('says so when the linked decision is gone', () => {
@@ -146,7 +155,7 @@ describe('folders', () => {
   it('opens a link to a replaced decision even where nothing else is left in its folder', () => {
     log = [decision(1, 'Linoleum', { folder: 'Böden', standing: 'replaced' })]
     show(log[0])
-    expect(statements()[0]).toContain('Linoleum')
+    expect(heading()).toHaveTextContent('Linoleum')
   })
 
   it('shows the past in a folder that holds nothing else', () => {
@@ -163,15 +172,17 @@ describe('folders', () => {
     expect(screen.getAllByTestId('decision-folder-section').map((one) => within(one).getByRole('heading').textContent)).toEqual(['Böden', 'Dach', 'No folder'])
   })
 
-  it('shows all folders again after a filter, also when a sentence was opened in between', async () => {
+  it('leads from an opened decision back to what a filter found, and from there to all folders', async () => {
     log = [waits(1, 'Zink', { folder: 'Dach', askedName: 'Karim' }), decision(2, 'Eiche', { folder: 'Boden' })]
     const user = show()
     await user.click(document.querySelector('[data-testid=decisions-search] input')!)
     await user.click(await screen.findByText('Unconfirmed', { selector: '[data-testid=decision-filters] *' }))
-    expect(await screen.findByTestId('decision-asked')).toHaveTextContent('waits for Karim')
+    await waitFor(() => expect(statements()).toEqual(['Zink']))
     await user.keyboard('{Escape}')
-    await user.click(within(screen.getByTestId('decision')).getAllByRole('button')[0])
+    await user.click(screen.getByTestId('decision'))
     expect(window.location.pathname).toBe('/app/projects/p1/files/decisions/Dach/1')
+    await user.click(screen.getByRole('button', { name: 'Back to what was found' }))
+    expect(statements()).toEqual(['Zink'])
     await user.click(screen.getByTestId('decisions-filter-reset'))
     expect(window.location.pathname).toBe('/app/projects/p1/files/decisions')
     expect(screen.getAllByTestId('decision-folder')).toHaveLength(2)
@@ -255,12 +266,35 @@ describe('answering', () => {
     expect(toast.success).toHaveBeenLastCalledWith('Confirmed.', { action: { label: 'Take back', onClick: expect.any(Function) } })
   })
 
-  it('says of whom an unconfirmed one tells, and offers the answer beside it', async () => {
+  it('says of whom an unconfirmed one tells, and offers the answer only to whom it waits for', async () => {
     const claim = { askedUserId: 'user_ben', askedName: 'Ben', decidedByUserId: 'user_ben', decidedByName: 'Ben', createdByName: 'Mia', decidedOn: null }
     log = [waits(1, 'Fliesen hell', { ...claim, waitsForMe: false })]
     show(log[0])
     expect(screen.getByTestId('decision-told')).toHaveTextContent(/Mia wrote down on .* that Ben decided this\. That is not confirmed yet\./)
-    expect(screen.queryByTestId('decision-answer-here')).toBeNull()
+    expect(screen.queryByTestId('decision-page-yes')).toBeNull()
+  })
+
+  it('takes the yes on the page of the decision', async () => {
+    const [gone, holds] = [decision(2, 'Kies', { standing: 'replaced' }), decision(3, 'Gründach')]
+    log = [waits(1, 'Fliesen hell', { replaces: [linkTo(gone, false), linkTo(holds)] }), gone, holds]
+    write = () => answered(log[0])
+    const user = show(log[0])
+    expect(screen.getByTestId('decision-around')).not.toHaveTextContent('Kies')
+    await press(user, 'yes')
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
+    expect(screen.queryByTestId('decision-answer')).toBeNull()
+  })
+
+  it('asks on the page too what becomes of the one that holds', async () => {
+    const wood = decision(2, 'Schneefang als Rundholz')
+    log = [waits(1, 'Schneefang aus Stahl statt Rundholz'), wood]
+    write = () => answered(log[0])
+    const user = show(log[0])
+    await press(user, 'yes')
+    expect(sent).toEqual([])
+    await user.click(await screen.findByTestId('decision-which-replaces'))
+    await waitFor(() => expect(sent[0]?.body.answers?.[0]).toMatchObject({ answer: 'yes', replaces: [wood.id] }))
   })
 
   it('keeps what the person chose to replace when they correct the wording', async () => {
@@ -310,31 +344,29 @@ describe('answering', () => {
     expect(sent[1].body.answers?.[0]).toEqual({ decisionId: asked.id, revision: 1, answer: 'yes' })
   })
 
-  it('confirms what was so once together with what holds now, and only once', async () => {
-    const once = waits(1, 'Holzwolldecke', { folder: 'Decken' })
-    log = [once]
-    let refuseNext = true
-    write = ({ path }) => {
-      if (path.endsWith('/answers')) return answered(decision(1, 'Holzwolldecke', { folder: 'Decken', revision: 2 }))
-      if (!refuseNext) return ok({ decision: decision(2, 'Gipsdecke', { folder: 'Decken' }) })
-      refuseNext = false
-      return refuse(500, 'x')
-    }
+  it('ends what was so once with one press, goes on, and offers to say what holds now', async () => {
+    const once = waits(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B' })
+    log = [once, waits(2, 'Zink')]
+    write = () => answered(decision(1, once.statement, { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated', revision: 2 }))
     const user = show()
     await user.click(screen.getByTestId('decisions-waiting'))
     await user.click(screen.getByTestId('decision-answer-wrong'))
     await user.click(screen.getByTestId('decision-answer-outdated'))
-    expect(await screen.findByTestId('decision-will-hold')).toHaveTextContent('The earlier one is confirmed along with it and holds until then.')
-    expect(sent).toEqual([])
-    await user.clear(screen.getByTestId('decision-statement'))
-    await user.type(screen.getByTestId('decision-statement'), 'Gipsdecke')
-    await user.click(screen.getByTestId('decision-record-save'))
-    await waitFor(() => expect(sent).toHaveLength(2))
-    await user.click(screen.getByTestId('decision-record-save'))
-    await waitFor(() => expect(sent).toHaveLength(3))
-    expect(sent.map(({ path }) => path.split('/').at(-1))).toEqual(['answers', 'decisions', 'decisions'])
-    expect(sent[0].body.answers).toEqual([{ decisionId: once.id, revision: 1, answer: 'yes' }])
-    expect(sent[2].body).toMatchObject({ statement: 'Gipsdecke', folder: 'Decken', replaces: [once.id] })
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Zink' })).toBeInTheDocument())
+    expect(sent.map(({ body }) => body.answers)).toEqual([[{ decisionId: once.id, revision: 1, answer: 'outdated' }]])
+    await user.click(screen.getByTestId('decision-answer-later'))
+    expect(toast.success).toHaveBeenCalledWith('Noted: this no longer holds.', { action: { label: 'What holds now?', onClick: expect.any(Function) } })
+  })
+
+  it('says on the page of one that no longer holds what does, in the same folder and for the same part', async () => {
+    log = [decision(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated' })]
+    write = () => ok({ decision: decision(2, 'Gipsdecke', { folder: 'Decken' }) })
+    const user = show(log[0])
+    expect(screen.getByTestId('decision-standing')).toHaveTextContent('No longer holds')
+    await press(user, 'instead')
+    await user.type(await screen.findByTestId('decision-statement'), 'Gipsdecke{Enter}')
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Gipsdecke', decidedByUserId: 'me', folder: 'Decken', appliesTo: 'Haus B' })
   })
 
   it('gives the focus back to what opened a window', async () => {
@@ -365,8 +397,7 @@ describe('answering', () => {
     log = [waits(1, 'Eichenparkett')]
     const user = show(log[0])
     write = ({ body }) => (body.answers?.[0].revision === log[0].revision ? answered(log[0]) : refuse(409, 'decision-moved-on'))
-    await choose(user, 'answer')
-    await user.click(await screen.findByTestId('decision-answer-wrong'))
+    await press(user, 'wrong')
     await user.click(screen.getByTestId('decision-decider'))
     await user.click(await screen.findByRole('option', { name: 'Ben' }))
     log = [waits(1, 'Lärchenparkett', { revision: 2 })]
@@ -383,7 +414,8 @@ describe('correcting', () => {
     log = [decision(1, 'Eichenparkett', { may: { correct: true } })]
     const user = show(log[0])
     write = ({ body }) => (body.revision === log[0].revision ? ok({ decision: log[0] }) : refuse(409, 'decision-moved-on'))
-    await choose(user, 'correct')
+    await press(user, 'change')
+    await user.click(screen.getByTestId('decision-changing-right'))
     await user.type(screen.getByTestId('decision-reason-edit'), 'Pflege')
     log = [decision(1, 'Lärchenparkett', { revision: 2, may: { correct: true } })]
     await user.click(screen.getByTestId('decision-correct-save'))
@@ -399,7 +431,8 @@ describe('correcting', () => {
     log = [decision(1, 'Parkett', { may }), first, second]
     const user = show(log[0])
     write = () => refuse(409, 'decision-moved-on')
-    await choose(user, 'correct')
+    await press(user, 'change')
+    await user.click(screen.getByTestId('decision-changing-right'))
     await user.click(screen.getByTestId('decision-changes'))
     await user.click(await screen.findByRole('option', { name: 'Teppich' }))
     log = [decision(1, 'Parkett', { may, revision: 2, replaces: [linkTo(first)] }), first, second]
@@ -413,7 +446,7 @@ describe('correcting', () => {
     log = [waits(1, 'Geländer Stahl', { replaces: [linkTo(earlier)], may: { correct: true, replace: true } }), earlier, decision(3, 'Tor', { appliesTo: 'Haus B' })]
     write = ({ method }) => ok({ decision: { ...log[0], revision: method === 'PATCH' ? 3 : 2 } })
     const user = show(log[0])
-    await choose(user, 'correct')
+    await choose(user, 'change')
     await user.click(screen.getByTestId('decision-changes'))
     await user.click(await screen.findByRole('option', { name: 'nothing' }))
     await user.click(screen.getByTestId('decision-part'))
@@ -443,7 +476,7 @@ it('lets both hold when the new sentence is about a part only', async () => {
   log = [earlier, decision(2, 'Tor', { appliesTo: 'Haus B' })]
   write = () => ok({ decision: decision(3, 'Attika 1,00 m', { folder: 'Dach', appliesTo: 'Haus B' }) })
   const user = show(earlier)
-  await choose(user, 'change')
+  await press(user, 'change')
   expect(screen.getByTestId('decision-statement')).toHaveValue('Attika 1,10 m')
   await user.clear(screen.getByTestId('decision-statement'))
   await user.type(screen.getByTestId('decision-statement'), 'Attika 1,00 m')
@@ -485,7 +518,7 @@ it('says what already holds while a new sentence is written, and replaces it', a
 it('leaves open who decided the change of somebody else’s decision', async () => {
   log = [decision(1, 'Zaun 1,20 m', { decidedByUserId: 'user_ben', decidedByName: 'Ben' })]
   const user = show(log[0])
-  await choose(user, 'change')
+  await press(user, 'change')
   expect(screen.getByTestId('decision-will-hold')).toHaveTextContent('It holds once the project lead agrees.')
 })
 
@@ -512,7 +545,7 @@ it('starts a change of my own decision with me as the one who decided', async ()
   log = [decision(1, 'Zaun 1,20 m', { decidedByUserId: 'user_me', decidedByName: 'Mia' })]
   write = () => ok({ decision: log[0] })
   const user = show(log[0])
-  await choose(user, 'change')
+  await press(user, 'change')
   expect(screen.getByTestId('decision-record-save')).toBeDisabled()
   await waitFor(() => expect(screen.getByTestId('decision-will-hold')).toHaveTextContent('It holds right away.'))
   await user.type(screen.getByTestId('decision-statement'), ' hoch')
@@ -536,7 +569,7 @@ it('takes a confirmation back and says that it waits again', async () => {
   expect(sent[0].body.answers).toEqual([{ decisionId: log[0].id, revision: 3, answer: 'take_back' }])
 })
 
-it('says what holds again, and keeps the focus on the sentence that moved', async () => {
+it('says what holds again, and stays on the page', async () => {
   const link = (one: DecisionView, confirmed: boolean) => ({ decisionId: one.id, number: one.number, statement: one.statement, confirmed })
   const slate = decision(1, 'Schiefer', { folder: 'Dach' })
   const zinc = decision(2, 'Zink', { folder: 'Dach', may: { takeBack: true } })
@@ -550,7 +583,7 @@ it('says what holds again, and keeps the focus on the sentence that moved', asyn
   await choose(user, 'takeBack')
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith('The confirmation is taken back. “Schiefer” holds again.'))
   await waitFor(() => expect(screen.getByTestId('decision-told')).toHaveTextContent('Waits for'))
-  await waitFor(() => expect(screen.getByTestId('decision-menu')).toHaveFocus())
+  expect(heading()).toHaveTextContent('Zink')
 })
 
 it('says who reads an internal decision once it is passed on, and leaves it', async () => {
@@ -561,8 +594,7 @@ it('says who reads an internal decision once it is passed on, and leaves it', as
     return ok({ answered: [{ decisionId: passedOn.id, decision: null, refused: null }] })
   }
   const user = show(passedOn)
-  await choose(user, 'answer')
-  await user.click(screen.getByTestId('decision-answer-wrong'))
+  await press(user, 'wrong')
   await user.click(screen.getByTestId('decision-decider'))
   await user.click(await screen.findByRole('option', { name: 'Ben' }))
   expect(screen.getByTestId('decision-otherwise-holds')).toHaveTextContent('It holds once Ben agrees. After that only Renate and Ben read it. You no longer do.')
@@ -578,7 +610,7 @@ describe('reminding', () => {
     log = [waits(1, 'Blech', { waitsForMe: false, may: { remind: true } })]
     const user = show(log[0])
     write = () => ok({ reminded: 1 })
-    await choose(user, 'remind')
+    await press(user, 'remind')
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Anna was reminded.'))
     expect(sent[0].path).toContain(`${log[0].id}/remind`)
   })
@@ -587,7 +619,7 @@ describe('reminding', () => {
     log = [waits(1, 'Blech', { waitsForMe: false, may: { remind: true } })]
     const user = show(log[0])
     write = () => refuse(409, 'reminded-today')
-    await choose(user, 'remind')
+    await press(user, 'remind')
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('They were already reminded today.'))
   })
 })
@@ -597,7 +629,7 @@ describe('attaching', () => {
   const attachWindow = async (): Promise<UserEvent> => {
     log = [decision(1, 'Zink', { may: { attach: true } })]
     const user = show(log[0])
-    await choose(user, 'attach')
+    await press(user, 'attach')
     return user
   }
 

@@ -5,8 +5,7 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useLocale, useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { formatCalendarDay, formatDate, officeDay } from '@/lib/format'
-import type { DecisionSourceView, DecisionView, LinkedDecision } from '@/lib/project-decisions/view'
-import { successors } from './log'
+import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/view'
 
 export interface DecisionWords {
   day: (iso: string) => string
@@ -59,7 +58,6 @@ export function useDecisionWords(): DecisionWords {
     }
     const replaces = (decision: DecisionView): string[] =>
       decision.replaces.map(({ statement }) => (statement === null ? t('told.replacesInternal') : t('told.replaces', { statement })))
-    const replacedBy = (link: LinkedDecision): string => (link.statement === null ? t('told.replacedByInternal') : t('told.replacedBy', { statement: link.statement }))
     const told = (decision: DecisionView): string[] => {
       const reason = decision.reason ? [decision.reason] : []
       if (decision.standing === 'open') return [decision.byAgent ? recorded(decision) : t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
@@ -69,7 +67,7 @@ export function useDecisionWords(): DecisionWords {
       if (claims(decision)) return [claimed(decision), ...unproven(decision), ...reason, ...answers, unanswered(decision)]
       const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason, ...answers]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
-      return [...lines, ...successors(decision).map(replacedBy)]
+      return lines
     }
     const found = ({ label, quote, documentName }: DecisionView['sources'][number]): string[] => {
       const place = label ?? documentName
