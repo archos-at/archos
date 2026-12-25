@@ -25,6 +25,15 @@ export function UndoButton({ number, busy, onClick }: { number: number; busy: bo
   )
 }
 
+export function ShowButton({ label, onClick }: { label: string; onClick: () => void }): JSX.Element {
+  const t = useTranslations(chatCopy)
+  return (
+    <Button type="button" variant="ghost" size="sm" onClick={onClick} aria-label={label}>
+      {t('cards.canvasActivity.show')}
+    </Button>
+  )
+}
+
 export function UndoMessages({ notice, error }: { notice: string | null; error: string | null }): JSX.Element {
   return (
     <>

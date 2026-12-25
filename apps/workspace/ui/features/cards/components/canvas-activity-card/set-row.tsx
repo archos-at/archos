@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useTranslations } from '@/i18n'
@@ -20,7 +19,7 @@ import { answerMark } from './answer-mark'
 import { ForPerson, MarkStateLabel, SkippedNote, UndoneLabel } from './row-labels'
 import { PageSilhouette } from './page-silhouette'
 import { ThreadGlance } from './thread-glance'
-import { UndoButton, UndoMessages } from './undo-controls'
+import { ShowButton, UndoButton, UndoMessages } from './undo-controls'
 
 export function SetRow({
   documentId,
@@ -103,14 +102,7 @@ export function SetRow({
         </p>
         <ClampedText className="card-body text-foreground">{item.body}</ClampedText>
         <ThreadGlance mark={current} />
-        <Arrival>
-          {error && (
-            <p className="card-caption text-destructive" role="alert">
-              {error}
-            </p>
-          )}
-        </Arrival>
-        <UndoMessages notice={serverUndo.notice} error={serverUndo.error} />
+        <UndoMessages notice={serverUndo.notice} error={error ?? serverUndo.error} />
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {mayAnswer && (
             <>
@@ -145,15 +137,10 @@ export function SetRow({
           )}
           {mayUndo && <UndoButton number={item.number} busy={serverUndo.busy} onClick={() => void serverUndo.undo()} />}
           {state !== 'gone' && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
+            <ShowButton
+              label={t('cards.canvasActivity.showMarkLabel', { number: item.number })}
               onClick={() => onShow(item.annotation_id)}
-              aria-label={t('cards.canvasActivity.showMarkLabel', { number: item.number })}
-            >
-              {t('cards.canvasActivity.show')}
-            </Button>
+            />
           )}
         </div>
       </div>
