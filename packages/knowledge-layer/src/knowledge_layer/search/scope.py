@@ -61,9 +61,6 @@ def resolve_scoped_collections(
 
     base = base_collection if base_collection is not None else config.collection_name
 
-    if config.use_fixed_collection:
-        return [ScopedCollection(base, Shelf.BASE)]
-
     session_collection = _normalize_session_collection_name(session_id)
 
     targets: list[ScopedCollection] = []

@@ -35,14 +35,6 @@ def _result(chunks, success=True, error=None, backend="llamaindex", query="q") -
 
 
 class TestResolveTargetCollections:
-    def test_legacy_fixed_collection_ignores_session(self):
-        config = KnowledgeRetrievalConfig(
-            collection_name="base_corpus",
-            use_fixed_collection=True,
-            include_session_collection=True,
-        )
-        assert _resolve_target_collections(config, "s_abc") == ["base_corpus"]
-
     def test_raw_conversation_id_is_normalized_to_session_collection(self):
         config = KnowledgeRetrievalConfig(
             collection_name="base_corpus",
