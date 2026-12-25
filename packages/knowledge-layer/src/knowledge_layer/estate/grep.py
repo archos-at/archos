@@ -103,6 +103,13 @@ class Query:
 class GrepRefused(ValueError): ...
 
 
+_TOO_COSTLY = (
+    "`pattern` is too costly: the regex backtracks on a passage (nested repetition such as `(a+)+`), "
+    "and the search was stopped. This is NOT a result, neither a hit nor a no. Rewrite it without "
+    'nested repetition, or use mode="exact".'
+)
+
+
 def compile_query(pattern: str, mode: str, stemmed: bool) -> Query:
     from knowledge_layer.vector_store import USER_REGEX_TIMEOUT
 
@@ -163,6 +170,8 @@ async def search(
             result = await _search(
                 backend, pattern, path, glob, output_mode, max_count, mode, stemmed, context, retriever, outcome
             )
+    except GrepRefused as refusal:
+        result = ToolOutput(str(refusal), status="error")
     except BaseException:
         row.finish("error")
         raise
@@ -365,12 +374,7 @@ async def _candidates(
         mount = _mount_of_entry(entry)
         if isinstance(result, PatternTooCostly):
             if not result.scan:
-                return ToolOutput(
-                    "`pattern` is too costly: the regex backtracks on a passage (nested repetition such as `(a+)+`), "
-                    "and the search was stopped. This is NOT a result, neither a hit nor a no. Rewrite it without "
-                    'nested repetition, or use mode="exact".',
-                    status="error",
-                ), []
+                raise GrepRefused(_TOO_COSTLY)
             gaps.append(Gap(mount, "deadline"))
             continue
         if isinstance(result, BaseException):
@@ -403,6 +407,14 @@ def _merged(gaps: list[Gap]) -> list[Gap]:
 async def _verify(
     chunks: list[Any], query: Query, searchable: Sequence[EstateFile], backend: Any
 ) -> list[DocumentMatches]:
+    try:
+        docs = _matched_documents(chunks, query, searchable)
+    except TimeoutError:
+        raise GrepRefused(_TOO_COSTLY) from None
+    return docs if query.stemmed else await _verify_on_stored(docs, query, backend)
+
+
+def _matched_documents(chunks: list[Any], query: Query, searchable: Sequence[EstateFile]) -> list[DocumentMatches]:
     files = FilesByDocument(searchable)
     groups = group_matches(
         chunks, query.compiled, timeout=query.timeout, store_decides=query.stemmed, collect_strings=False
@@ -427,8 +439,6 @@ async def _verify(
         doc.pages = {page: n for page, n in doc.pages.items() if n}
         if doc.pages:
             docs.append(doc)
-    if not query.stemmed:
-        docs = await _verify_on_stored(docs, query, backend)
     return docs
 
 
@@ -456,7 +466,10 @@ async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: 
         pages: dict[int | None, int] = {}
         texts: dict[int | None, str] = {}
         for page in text.pages:
-            found = _count(query, page.text)
+            try:
+                found = _count(query, page.text)
+            except GrepRefused:
+                return
             if found:
                 pages[page.number] = found
                 texts[page.number] = page.text
@@ -473,7 +486,7 @@ def _count(query: Query, text: str) -> int:
     try:
         return sum(1 for match in query.compiled.finditer(text, timeout=query.timeout) if match.end() > match.start())
     except TimeoutError:
-        return 0
+        raise GrepRefused(_TOO_COSTLY) from None
 
 
 def _display_path(doc: DocumentMatches) -> str:
@@ -591,12 +604,19 @@ def _content(
     return _render(tuple(hits), preamble="\n".join(lines), notices=[], trailer=trailer, tool="grep")
 
 
+def _on_line(query: Query, line: str) -> bool:
+    try:
+        return _count(query, line) > 0
+    except GrepRefused:
+        return False
+
+
 def _around(doc: DocumentMatches, page: int | None, query: Query, context: int) -> list[str]:
     lines = doc.texts.get(page, "").split("\n")
     return [
         "\n".join(lines[max(0, number - context) : number + context + 1])
         for number, line in enumerate(lines)
-        if _count(query, line)
+        if _on_line(query, line)
     ]
 
 
