@@ -163,9 +163,9 @@ export function SubjectRow({
     <Topic
       id={subject.ruleId}
       glyph={isConfirmed ? 'confirmed' : subject.unread > 0 ? 'gaps' : 'measured'}
-      title={read}
+      title={about}
       about={[
-        about,
+        read,
         first && last && (first === last ? first : t('compliance.range', { first, last })),
         subject.unread > 0 && t('compliance.gaps', { count: subject.unread }),
         isConfirmed && t('compliance.signed'),

@@ -57,6 +57,7 @@ CARD_EXAMPLES: dict[str, dict] = {
                 "global_ids": ["1kTvXnbbzCWw8lcMd1dR4o", "0RSwXnbbzCWw8lcMd1dR9z"],
                 "label": "REI 90 erfüllt",
                 "status": "pass",
+                "rule_id": "oib2-fire-resistance-load-bearing",
             },
         ],
         "note": "Die hervorgehobenen Wände stammen aus der Modellabfrage, nicht aus dem Plan.",

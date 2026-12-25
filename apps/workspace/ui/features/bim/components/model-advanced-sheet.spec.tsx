@@ -86,7 +86,7 @@ describe('ModelAdvancedSheet — signed rules', () => {
     render(sheet())
 
     expect(await screen.findByText(/confirmations recorded for this project could not be read/)).toBeInTheDocument()
-    expect(await screen.findByText('Feuerwiderstand')).toBeInTheDocument()
+    expect(await screen.findByText('Tragende Bauteile')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Confirm manually' })).not.toBeInTheDocument()
 
     served.signOffs = () => answer({ confirmations: [SIGNED] })

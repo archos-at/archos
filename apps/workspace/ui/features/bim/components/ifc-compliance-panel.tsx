@@ -3,7 +3,6 @@
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Download } from 'lucide-react'
-import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
@@ -11,7 +10,7 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { hasElements, hasGaps } from '@/lib/bim/reading-summary'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import type { BimViewerElement } from '../lib/model-index'
-import { judgedFindings, measuredValues, subjectFindings, topicName, type CheckFinding } from '../lib/check-stage'
+import { judgedFindings, subjectFindings, topicName, type CheckFinding } from '../lib/check-stage'
 import type { JudgedGroup } from '../lib/judgement'
 import { NO_STAGE, type CheckStage } from '../hooks/use-model-check'
 import { CheckWalk } from './check-walk'
@@ -67,7 +66,7 @@ export function IfcCompliancePanel({
   const missing = t('compliance.walk.missing')
 
   const verdicts = useMemo(
-    () => judgedFindings(judged, new Map(elements.map((element) => [element.globalId, element])), measuredValues(rules ?? [])),
+    () => judgedFindings(judged, new Map(elements.map((element) => [element.globalId, element])), rules ?? []),
     [judged, elements, rules],
   )
   const findingsOf = (topic: string | null): readonly CheckFinding[] => {

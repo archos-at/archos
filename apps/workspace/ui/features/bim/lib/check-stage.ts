@@ -5,18 +5,15 @@ import type { JudgedGroup } from './judgement'
 import type { BimHighlightStatus } from './model-index'
 import { cutOverFloor, type BimSection, type BimViewerCameraState } from './viewer-camera'
 
-const MOST_NAMED = 25
+const MOST_NAMED_PER_JUDGEMENT = 25
 const LISTED_LINES = 6
-/** A line with more elements than this gets its dots once it is chosen; before that they would bury the building. */
-const DOTTED_AT_ONCE = 6
+const MOST_DOTTED_BEFORE_CHOSEN = 6
 
-/** One element the check points at, with the number of its line in the list. */
 export interface CheckFinding extends BimReadElement {
   topic: string
   number: number
   value: string | null
   words: string
-  /** What a person would write down to hand this on: the element and what is said about it. */
   note: string
   status: BimHighlightStatus
   dotted: boolean
@@ -33,7 +30,6 @@ export interface ReadingLine {
 export const nameOf = ({ name, globalId }: BimReadElement): string => name ?? globalId
 const placeOf = (element: BimReadElement): string => [nameOf(element), element.storeyName].filter(Boolean).join(', ')
 
-/** A title names its subject and what is read of it; a list reads better by the second. */
 export function topicName(title: string): { subject: string; read: string } {
   const at = title.indexOf(': ')
   if (at < 0) return { subject: title, read: title }
@@ -41,7 +37,6 @@ export function topicName(title: string): { subject: string; read: string } {
   return { subject: title.slice(0, at), read: read.charAt(0).toLocaleUpperCase() + read.slice(1) }
 }
 
-/** The values of one subject, smallest first, and after them what carries none. */
 export function readingLines(subject: BimConfirmedReadings): ReadingLine[] {
   const gaps = Map.groupBy(subject.unknowns, ({ reading }) => reading)
   const unlisted = subject.unread - subject.unknowns.length
@@ -75,29 +70,23 @@ export function subjectFindings(subject: BimConfirmedReadings, missing: string):
   const lines = readingLines(subject)
   const { low, high } = listedLines(lines)
   const listed = new Set([...low, ...high].map(({ number }) => number))
-  return lines.flatMap((line) => lineFindings(subject.ruleId, line, missing, listed.has(line.number) && line.total <= DOTTED_AT_ONCE))
+  return lines.flatMap((line) => lineFindings(subject.ruleId, line, missing, listed.has(line.number) && line.total <= MOST_DOTTED_BEFORE_CHOSEN))
 }
 
-/** The figure of every element only one subject reads; where several do, none of them is the one a judgement is about. */
-export function measuredValues(subjects: readonly BimConfirmedReadings[]): ReadonlyMap<string, string> {
-  const values = new Map<string, string | null>()
-  for (const { value, elements } of subjects.flatMap(({ readings }) => readings)) {
-    for (const { globalId } of elements) values.set(globalId, values.has(globalId) ? null : value)
-  }
-  return new Map([...values].filter((entry): entry is [string, string] => entry[1] !== null))
-}
+const valuesOf = (subjects: readonly BimConfirmedReadings[], ruleId: string | null): ReadonlyMap<string, string> =>
+  new Map(subjects.filter((subject) => subject.ruleId === ruleId).flatMap(({ readings }) => readings.flatMap(({ value, elements }) => elements.map(({ globalId }) => [globalId, value] as const))))
 
-/** Every element ARCHOS judged, numbered through in the order of its judgements. */
 export function judgedFindings(
   groups: readonly JudgedGroup[],
   elements: ReadonlyMap<string, BimReadElement>,
-  values: ReadonlyMap<string, string>,
+  subjects: readonly BimConfirmedReadings[],
 ): CheckFinding[] {
   return groups
-    .flatMap(({ id, label, status, globalIds }) =>
-      globalIds
+    .flatMap(({ id, label, status, globalIds, ruleId }) => {
+      const values = valuesOf(subjects, ruleId)
+      return globalIds
         .flatMap((globalId) => elements.get(globalId) ?? [])
-        .slice(0, MOST_NAMED)
+        .slice(0, MOST_NAMED_PER_JUDGEMENT)
         .map(({ globalId, name, storeyName }) => {
           const value = values.get(globalId) ?? null
           const element = { globalId, name, storeyName }
@@ -110,8 +99,8 @@ export function judgedFindings(
             status,
             dotted: true,
           }
-        }),
-    )
+        })
+    })
     .map((finding, index) => ({ ...finding, number: index + 1 }))
 }
 
@@ -123,3 +112,9 @@ export function checkCut(findings: readonly Pick<CheckFinding, 'storeyName'>[], 
 }
 
 export const checkCamera = (section: BimSection | null): BimViewerCameraState => ({ view: 'iso', orthographic: false, section })
+
+/** What is coloured in the model: what carries a dot, and all of it only where nothing stands out. */
+export function coloured(findings: readonly CheckFinding[]): readonly CheckFinding[] {
+  const dotted = findings.filter((finding) => finding.dotted)
+  return dotted.length > 0 ? dotted : findings
+}

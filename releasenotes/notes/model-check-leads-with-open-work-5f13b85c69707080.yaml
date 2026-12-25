@@ -3,13 +3,13 @@
 # date: 2026-12-25
 improvements:
   - >
-    The requirement check of a building model lists each requirement on one
-    line, open ones first. Each opens to the elements concerned and their
-    measured values, so that you see at once what is left to do.
+    The requirement check of a building model and the 3D model are one
+    picture: numbers tie each line of the list to its place, and the building
+    opens at the storey you look at.
   - >
-    An open requirement and the 3D model are one picture: the building opens
-    at the storey concerned, and numbers tie each line to its place. Arrows
-    walk through every open place.
+    When you open the model from an answer in which ARCHOS judged elements,
+    what it judged stands on top, unmet requirements first. Arrows walk
+    through every place, each with its measured value.
   - >
-    An open place in the requirement check becomes an annotation with one
-    click. Element, measured value and clause are already written in.
+    Below stand the values the model itself holds, smallest first, and the
+    elements without one. A place becomes an annotation with one click.

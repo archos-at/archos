@@ -8,6 +8,7 @@ export interface JudgedGroup {
   status: BimHighlightStatus
   globalIds: readonly string[]
   total: number
+  ruleId: string | null
 }
 
 const ORDER: readonly BimHighlightStatus[] = ['fail', 'warning', 'info', 'pass']
@@ -16,6 +17,6 @@ const ORDER: readonly BimHighlightStatus[] = ['fail', 'warning', 'info', 'pass']
 export function judgementIn({ highlights = [] }: BimModelView): JudgedGroup[] {
   if (!highlights.some(({ label, status }) => label && status !== 'info')) return []
   return highlights
-    .flatMap(({ label, status, globalIds, total }, index) => (label ? [{ id: `judged-${index}`, label, status, globalIds, total: total ?? globalIds.length }] : []))
+    .flatMap(({ label, status, globalIds, total, ruleId }, index) => (label ? [{ id: `judged-${index}`, label, status, globalIds, total: total ?? globalIds.length, ruleId: ruleId ?? null }] : []))
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status))
 }

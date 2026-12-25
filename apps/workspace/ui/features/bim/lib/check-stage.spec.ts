@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
-import { checkCut, judgedFindings, listedLines, measuredValues, readingLines, subjectFindings, topicName } from './check-stage'
+import { checkCut, judgedFindings, listedLines, readingLines, subjectFindings, topicName } from './check-stage'
 import { judgementIn } from './judgement'
 
 const element = (globalId: string, storeyName = 'EG') => ({ globalId, name: globalId, storeyName })
@@ -57,7 +57,7 @@ describe('the lines of a subject', () => {
 })
 
 describe('a judgement', () => {
-  const doors = { status: 'fail' as const, label: 'Türen unter 0,80 m', globalIds: ['a', 'gone'] }
+  const doors = { ruleId: 'doors', status: 'fail' as const, label: 'Türen unter 0,80 m', globalIds: ['a', 'gone'] }
   const walls = { status: 'warning' as const, label: 'Feuerwiderstand fehlt', globalIds: ['w'] }
 
   it('is what carries words and a verdict, what fails first', () => {
@@ -66,10 +66,10 @@ describe('a judgement', () => {
     expect(judgementIn({ highlights: [{ status: 'info', label: 'Tragende Wände', globalIds: ['w'] }] })).toEqual([])
   })
 
-  it('counts its elements through, with the measured value where only one subject reads the element', () => {
-    const subjects = [subject({ readings: [line('0,70 m', 'a'), line('0,18', 'w')] }), subject({ ruleId: 'sound', readings: [line('53 dB', 'w')] })]
+  it('counts its elements through, with the value of the reading the verdict is about and no other', () => {
+    const subjects = [subject({ readings: [line('0,70 m', 'a'), line('0,18', 'w')] }), subject({ ruleId: 'sound', readings: [line('53 dB', 'w', 'a')] })]
     const elements = new Map([element('a'), element('w', 'OG')].map((one) => [one.globalId, one]))
-    const found = judgedFindings(judgementIn({ highlights: [walls, doors] }), elements, measuredValues(subjects))
+    const found = judgedFindings(judgementIn({ highlights: [walls, doors] }), elements, subjects)
     expect(found.map(({ number, words, note }) => [number, words, note])).toEqual([
       [1, 'a · 0,70 m', 'a, EG: Türen unter 0,80 m, 0,70 m.'],
       [2, 'w · Feuerwiderstand fehlt', 'w, OG: Feuerwiderstand fehlt.'],

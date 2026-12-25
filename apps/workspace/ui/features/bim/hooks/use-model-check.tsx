@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { AnnotationView } from '@/lib/annotations/types'
 import { FindingDots } from '../components/finding-dots'
 import { ModelPins } from '../components/model-pins'
-import { checkCamera, checkCut, type CheckFinding } from '../lib/check-stage'
+import { checkCamera, checkCut, coloured, type CheckFinding } from '../lib/check-stage'
 import type { BimHighlightStatus } from '../lib/model-index'
 import { withModelView, type BimModelView } from '../lib/model-link'
 import type { ViewerBridge, ViewerPin } from '../lib/viewpoint-bridge'
@@ -43,13 +43,12 @@ export const NO_STAGE: CheckStage = {
 const NONE: readonly CheckFinding[] = []
 const pinId = (globalId: string): string => `finding:${globalId}`
 
-/** A question stands out by its dot; in the model it takes the calm tint, not a second warning colour. */
-const STAGE_TINT: Record<BimHighlightStatus, BimHighlightStatus> = { fail: 'fail', warning: 'info', info: 'info', pass: 'pass' }
+const TINT_IN_MODEL: Record<BimHighlightStatus, BimHighlightStatus> = { fail: 'fail', warning: 'info', info: 'info', pass: 'pass' }
 
 const grouped = (findings: readonly CheckFinding[]): BimModelView['highlights'] => {
   const groups = (['fail', 'info', 'pass'] as const).map((status: BimHighlightStatus) => ({
     status,
-    globalIds: findings.filter((finding) => STAGE_TINT[finding.status] === status).map(({ globalId }) => globalId),
+    globalIds: findings.filter((finding) => TINT_IN_MODEL[finding.status] === status).map(({ globalId }) => globalId),
   }))
   const filled = groups.filter(({ globalIds }) => globalIds.length > 0)
   return filled.length > 0 ? filled : undefined
@@ -96,7 +95,7 @@ export function useModelCheck({ open, view, viewRef, showView, floorOf, fit, mar
         withModelView(viewRef.current, {
           element: one?.globalId,
           storey: undefined,
-          highlights: grouped(besideChosen(next, one ?? null, floorOf)),
+          highlights: grouped(coloured(besideChosen(next, one ?? null, floorOf))),
           xray: next.length > 0 && cut === null ? true : undefined,
           camera: checkCamera(cut),
         }),
