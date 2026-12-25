@@ -243,7 +243,7 @@ def get_zdr_only_from_context() -> bool:
 
 def _rebind_instance_method_patches(original: object, copy_obj: object) -> None:
     try:
-        attrs = list(vars(copy_obj).items())
+        attrs = list(vars(original).items())
     except TypeError:
         return
     for name, attr in attrs:

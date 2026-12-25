@@ -138,6 +138,7 @@ def apply_org_credential(llm: object, credential: OrgLLMCredential | None = None
         logger.warning("Cannot apply BYOK credential to %s: no credential fields", type(llm).__name__)
         return llm
 
+    from agent.common.model_overrides import _rebind_instance_method_patches
     from agent.common.model_reach import office_http_clients
 
     try:
@@ -152,7 +153,9 @@ def apply_org_credential(llm: object, credential: OrgLLMCredential | None = None
         data[key_field] = credential.api_key
         data[base_field] = credential.base_url
         data.update(office_http_clients(fields))
-        return type(llm)(**data)
+        rebuilt = type(llm)(**data)
+        _rebind_instance_method_patches(llm, rebuilt)
+        return rebuilt
     except Exception:
         logger.warning(
             "Failed to apply BYOK credential (fingerprint=%s) to %s; using platform credential",
