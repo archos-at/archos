@@ -276,6 +276,16 @@ describe('importing a BCF file onto a model', () => {
     expect(db.replies).toEqual([expect.objectContaining({ createdBy: 'user-anna', sourceAuthor: 'max@other.example' })])
   })
 
+  it('dismisses an open mark whose topic comes back rejected later, in the words of the file', async () => {
+    const existing = { id: '3f2504e0-4f89-11d3-9a0c-0305e82c3301', number: 4, anchor: 'view', status: 'open', updatedAt: new Date('2026-12-01T08:00:00Z'), sourceTopicGuid: null, replies: [] } as unknown as AnnotationRecord
+    mocks.marks.mockResolvedValue([existing])
+    mocks.updateAnnotation.mockResolvedValue({})
+    mocks.readBcf.mockReturnValue(fileOf([topicWith({ topicStatus: 'Rejected', modifiedDate: new Date('2026-12-02T09:00:00Z'), viewpoints: [] })]))
+    const result = await importAnnotationsBcf(session, 'doc-1', upload)
+    expect(mocks.updateAnnotation).toHaveBeenCalledWith(session, 'doc-1', existing.id, { status: 'dismissed', expectedStatus: 'open' }, { kind: 'person', fromBcfFile: true })
+    expect(result.topics[0]).toMatchObject({ outcome: 'updated', status: 'dismissed', notes: [] })
+  })
+
   it('keeps who wrote a new topic, when, and the words of the file it could not take as they were', async () => {
     const written = new Date('2026-11-20T09:30:00Z')
     mocks.readBcf.mockReturnValue(fileOf([topicWith({ creationDate: written, topicType: 'Coordination', assignedTo: 'eva@other.example' })]))

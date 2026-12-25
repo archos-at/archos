@@ -426,6 +426,22 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     expect(updateDocumentAnnotation).not.toHaveBeenCalled()
   })
 
+  it('dismisses an open one only when a BCF file rejected it, and never a finding that way', async () => {
+    const session = { userId: 'user_1', organizationId: 'org_1', featureFlags: null } as unknown as Parameters<typeof service.updateAnnotation>[0]
+    const rejected = { status: 'dismissed', expectedStatus: 'open' } as const
+    const fromFile = { kind: 'person', fromBcfFile: true } as const
+    await expect(updateAnnotation('doc_1', 'ann_1', rejected, { run })).rejects.toMatchObject({ status: 409 })
+    expect(updateDocumentAnnotation).not.toHaveBeenCalled()
+
+    await service.updateAnnotation(session, 'doc_1', 'ann_1', rejected, fromFile)
+    expect(vi.mocked(updateDocumentAnnotation).mock.calls[0][4]).toEqual({
+      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date), ...NOT_DONE },
+    })
+
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...RECORD, finding: 'deviation' })
+    await expect(service.updateAnnotation(session, 'doc_1', 'ann_1', rejected, fromFile)).rejects.toMatchObject({ status: 409 })
+  })
+
   it('loses to a colleague who moved it first, rather than overwriting them', async () => {
     vi.mocked(updateDocumentAnnotation).mockResolvedValue(null)
 

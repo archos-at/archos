@@ -312,7 +312,7 @@ async function updateMark(topic: BcfTopicRead, mark: AnnotationRecord, context: 
   let statusChanged: Exclude<AnnotationStatus, 'proposed'> | null = null
   if (news.status && 'to' in news.status) {
     const to = news.status.to
-    statusChanged = await updateAnnotation(session, doc.id, mark.id, { status: to, expectedStatus: mark.status }).then(
+    statusChanged = await updateAnnotation(session, doc.id, mark.id, { status: to, expectedStatus: mark.status }, { ...PERSON, fromBcfFile: true }).then(
       () => to,
       (error: unknown) => {
         console.warn('[bcf import] a status was not applied:', error)

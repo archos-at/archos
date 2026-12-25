@@ -276,12 +276,13 @@ export function transition(
   to: 'open' | 'resolved' | 'dismissed',
   record: Pick<AnnotationRecord, 'acceptedBy' | 'authorKind'>,
   userId: string,
-  now: Date
+  now: Date,
+  byFile = false
 ): NonNullable<AnnotationChanges['transition']> {
   const closed = { closedBy: userId, closedAt: now }
   const reopened = { closedBy: null, closedAt: null }
   const acceptance = record.acceptedBy ? {} : { acceptedBy: userId, acceptedAt: now }
-  if (!ANNOTATION_LIFECYCLE.canTransition(from, to) || (to === 'dismissed' && !dismissesByUpdate(from))) {
+  if (!ANNOTATION_LIFECYCLE.canTransition(from, to) || (to === 'dismissed' && !dismissesByUpdate(from, byFile))) {
     throw new ConflictError(`An Anmerkung cannot go from ${from} to ${to}.`)
   }
   if (to === 'resolved') return { status: to, ...closed }
@@ -352,7 +353,7 @@ export async function updateAnnotation(
   }
   const moves = parsed.status !== undefined && parsed.status !== existing.status
   if (moves && parsed.status) {
-    const moved = transition(existing.status, parsed.status, existing, session.userId, now)
+    const moved = transition(existing.status, parsed.status, existing, session.userId, now, Boolean(actor.fromBcfFile) && !existing.finding)
     changes.transition = existing.setAsideReason ? { ...moved, setAsideReason: null, setAsideNote: null } : moved
   }
   const delegation = delegationOf(session, existing, { ...parsed, status: moves ? parsed.status : undefined }, actor, now)
