@@ -78,4 +78,11 @@ describe('Ausmisten by rule', () => {
     expect(versionOf('Rev 3 Plan.pdf')).toBeNull()
     expect(versionOf('Bescheid.pdf')).toBeNull()
   })
+
+  it('takes the last letters of a numbered word for no version marker', () => {
+    const numbered = ['Fenster 1.pdf', 'Fenster 2.pdf', 'Zimmer 11.pdf', 'Zimmer 12.pdf', 'Protokoll Nr 1.pdf', 'Protokoll Nr 2.pdf', 'Bestand 1.pdf', 'Bestand 2.pdf']
+    expect(proposed(numbered.map((name) => doc(name)))).toEqual({})
+    expect(versionOf('Rev 2.pdf')).toBeNull()
+    expect(versionOf('Protokoll Nr 1 Rev 2.pdf')).toEqual({ base: 'protokoll nr 1', version: 2 })
+  })
 })
