@@ -71,7 +71,7 @@ def test_a_file_open_in_a_personal_chat_is_read_from_meine_ablage_not_a_project_
     block = _open_file_block([COLLECTIONS[0]], sent_shelf)
 
     assert block is not None
-    assert "(Meine Ablage)" in block and 'knowledge_search(shelf="personal")' in block
+    assert "(Meine Ablage)" in block and "`knowledge-search` with `shelf: personal`" in block
     assert "/project" not in block
 
 

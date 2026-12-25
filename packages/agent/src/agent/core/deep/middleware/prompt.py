@@ -186,7 +186,9 @@ def _user_line(user: dict[str, Any] | None) -> str | None:
 
 
 _OUTSIDE_MEINE_ABLAGE = frozenset({Shelf.SESSION, Shelf.OFFICE_SHELF})
-_IN_MEINE_ABLAGE = '\nIt is in Meine Ablage: `knowledge_search(shelf="personal")` reads it; it has no path to read.'
+_IN_MEINE_ABLAGE = (
+    "\nIt is in Meine Ablage: `knowledge-search` with `shelf: personal` reads it; it has no path to read."
+)
 
 
 def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
