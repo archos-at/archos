@@ -21,6 +21,7 @@ from agent.common.merged_routes import as_route_call
 from agent.common.merged_routes import merged_call
 from agent.common.merged_routes import only_reads
 from agent.common.merged_routes import route_of
+from agent.common.merged_routes import starts_model
 from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
@@ -203,10 +204,14 @@ def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> Non
     emit_step_span(f"workspace.{step}", request, outcome)
 
 
+def _operation_called(arguments: dict[str, Any]) -> tuple[str, Any]:
+    return str(arguments.get("name") or "").strip(), arguments.get("input")
+
+
 def _may_have_written(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> bool:
     if step != "call" or not error.outcome_unknown:
         return False
-    return not only_reads(str(arguments.get("name") or "").strip(), arguments.get("input"))
+    return not only_reads(*_operation_called(arguments))
 
 
 def _unreached(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> str:
@@ -216,6 +221,11 @@ def _unreached(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> s
         return (
             f"Error reaching the workspace: {error}. The change may have been made: read the current state before "
             "you say whether it worked, and do not repeat the call."
+        )
+    if error.outcome_unknown and step == "call" and starts_model(*_operation_called(arguments)):
+        return (
+            f"Error reaching the workspace: {error}. Nothing was changed. Do not repeat the call: it starts a model "
+            "the office pays for, and that may still be running."
         )
     if error.outcome_unknown:
         return f"Error reaching the workspace: {error}. Nothing was changed. You may try once more."

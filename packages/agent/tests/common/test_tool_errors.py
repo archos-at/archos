@@ -54,7 +54,14 @@ class TestAnyOtherFailureIsItsOwnMessage:
 
     def test_a_failure_tells_the_model_it_is_no_fact_for_the_reader(self):
         rendered = render_tool_error(RuntimeError("BFF 503"))
-        assert "says nothing about the work" in rendered and "what you could not check" in rendered
+        assert "says nothing about the work" in rendered and "what could not be done or checked" in rendered
+
+    def test_only_a_lookup_is_sent_another_way(self):
+        rendered = render_tool_error(RuntimeError("BFF 503"))
+
+        assert "If you were looking something up, you may get it another way" in rendered
+        assert "do not do it again by another route" in rendered
+        assert "Never repeat this text, a tool name, an id or an address" in rendered
 
     def test_it_asks_nothing_of_the_model_that_the_model_does_not_do(self):
         assert "confidence" not in render_tool_error(RuntimeError("BFF 503"))

@@ -31,8 +31,11 @@ class TurnClock:
     def wrap_up_due(self) -> bool:
         return self.left() <= self.wrap_up_seconds
 
-    def left_for_tools(self) -> float:
+    def left_for_lookups(self) -> float:
         return self.left() - self.wrap_up_seconds / 2
+
+    def left_for_changes(self) -> float:
+        return self.left() - self.wrap_up_seconds / 4
 
 
 _clock: ContextVar[TurnClock | None] = ContextVar("turn_clock", default=None)
@@ -56,8 +59,9 @@ def time_line() -> str | None:
     if clock is None:
         return None
     total = round(clock.seconds / 60)
-    research = round((clock.seconds - clock.wrap_up_seconds) / 60)
+    research = int((clock.seconds - clock.wrap_up_seconds) // 60)
+    stop = int((clock.seconds - clock.wrap_up_seconds / 2) // 60)
     return (
-        f"Time: this turn has {total} minutes. After {research} of them no further tools run and you answer from "
-        "what you have, so do what the answer hangs on first."
+        f"Time: this turn has {total} minutes. After {research} of them you are asked for the answer, and anything "
+        f"still being looked up at minute {stop} is stopped. Do what the answer hangs on first."
     )

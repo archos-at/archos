@@ -79,8 +79,8 @@ PageAddress = Annotated[str, Field(description="The address of a web search resu
 PagePart = Annotated[int, Field(ge=1, description="Which part of a long page, from 1.")]
 
 NOT_FOUND_BY_A_SEARCH = (
-    "Error: no web search in this conversation returned this address, so it is not read. Search for the page "
-    "first and pass the address of a result."
+    "Error: this address is not among the web search results on record for this conversation, so it is not read. "
+    "Search for the page and pass the address of a result."
 )
 
 
@@ -110,6 +110,28 @@ async def _extract(url: str, config: TavilyWebPageToolConfig) -> str:
     return str((answer.get("results") or [{}])[0].get("raw_content") or "")
 
 
+async def _text_of(url: str, config: TavilyWebPageToolConfig) -> str:
+    try:
+        from agent.citations.turn_pages import turn_pages
+    except ImportError:
+        return await _extract(url, config)
+    pages = turn_pages()
+    if url not in pages:
+        text = await _extract(url, config)
+        if not text.strip():
+            return text
+        pages[url] = text
+    return pages[url]
+
+
+def _record_consulted(found: Any) -> None:
+    try:
+        from agent.common.turn_status import record_lane_hit
+    except ImportError:
+        return
+    record_lane_hit(found.url, title=found.title or None)
+
+
 def _part(doc: dict, text: str, part: int, config: TavilyWebPageToolConfig) -> str:
     size = config.part_chars
     parts = max(1, -(-len(text) // size))
@@ -132,7 +154,7 @@ async def _read(url: str, part: int, config: TavilyWebPageToolConfig) -> str:
     if not kept:
         return header
     try:
-        text = await _extract(found.url, config)
+        text = await _text_of(found.url, config)
     except TimeoutError:
         return "Error: the page did not answer in time. Use the search excerpt, or another result."
     except Exception as exc:  # noqa: BLE001 - whatever the provider raises, the model is told
@@ -140,6 +162,7 @@ async def _read(url: str, part: int, config: TavilyWebPageToolConfig) -> str:
         return "Error: the page could not be read. Use the search excerpt, or another result."
     if not text.strip():
         return "Error: the page has no readable text. Use the search excerpt, or another result."
+    _record_consulted(found)
     return _part(kept[0], text, part, config)
 
 

@@ -25,12 +25,15 @@ from agent.common.door_operations import handle_of
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import record_grounding_block
 from agent.common.law_gate import law_sources_withheld
+from agent.common.merged_routes import only_reads
 from agent.common.model_vision import chat_model_scope
 from agent.common.model_vision import model_name_of
+from agent.common.steering import DOOR_CALL
 from agent.common.steering import HELD_FOR_STEER
 from agent.common.steering import current_steer_inbox
 from agent.common.steering import is_write_call
 from agent.common.tool_call_scope import tool_call_scope
+from agent.common.tool_calls import tool_basename
 from agent.common.tool_errors import render_tool_error
 from agent.common.turn_budget import turn_budget_line
 from agent.common.turn_notices import emit_refused_source
@@ -183,8 +186,13 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
 
 
 OUT_OF_TIME = (
-    "Error: this call was stopped because the time for this turn is nearly over. If it was to change something, "
-    "the change may have been made: do not repeat it, and do not say it worked without having read it."
+    "Error: this call was stopped because the time for this turn is nearly over. Answer from what you have and "
+    "say what you could not check."
+)
+CHANGE_OUT_OF_TIME = (
+    "Error: this call was stopped because the time for this turn is nearly over. What it was to change may be "
+    "changed already, or may be waiting for the person's yes in this conversation or their inbox. Tell them that, "
+    "and to look there before asking for it again. Do not say it worked, and do not repeat the call."
 )
 NO_TIME_LEFT = "Not run: the time for this turn is nearly over. Answer from what you have."
 
@@ -194,16 +202,23 @@ def _stopped(request: ToolCallRequest, text: str) -> ToolMessage:
     return ToolMessage(content=text, name=call.get("name"), tool_call_id=call.get("id"), status="error")
 
 
+def _may_change(call: dict[str, Any]) -> bool:
+    if tool_basename(str(call.get("name") or "")) != DOOR_CALL:
+        return is_write_call(call)
+    given = call.get("args") or {}
+    return not only_reads(str(given.get("name") or "").strip(), given.get("input"))
+
+
 async def _within_the_turn(
     request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
 ) -> ToolMessage | Command:
     clock = turn_clock.current()
     if clock is None:
         return await handler(request)
-    left = clock.left_for_tools()
-    if left <= 0:
+    if clock.left_for_lookups() <= 0:
         return _stopped(request, NO_TIME_LEFT)
-    budget = asyncio.timeout(left)
+    changes = _may_change(request.tool_call)
+    budget = asyncio.timeout(clock.left_for_changes() if changes else clock.left_for_lookups())
     try:
         async with budget:
             return await handler(request)
@@ -211,7 +226,7 @@ async def _within_the_turn(
         if not budget.expired():
             raise
         logger.warning("Tool %s stopped: the turn's time is nearly over", request.tool_call.get("name"))
-        return _stopped(request, OUT_OF_TIME)
+        return _stopped(request, CHANGE_OUT_OF_TIME if changes else OUT_OF_TIME)
 
 
 def _tool_error(exc: Exception, request: ToolCallRequest) -> str:

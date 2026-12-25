@@ -6,6 +6,7 @@
 import { resolve } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
+import { BACKEND_OPERATIONS } from './backend-operations'
 import { AGENT_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { flatFieldsOf } from './flat-input'
 import { type AgentOperation, isShelfRoutes, shelvesOf, annotationsOf } from './operation'
@@ -19,6 +20,19 @@ function routesOf(op: (typeof MERGED_OPERATIONS)[number]): Record<string, string
       isShelfRoutes(routes) ? Object.fromEntries(shelvesOf(routes).map(([shelf, route]) => [shelf, route.name])) : routes.name,
     ]),
   )
+}
+
+const namesOf = (operations: readonly { name: string }[]) => operations.map((op) => op.name).sort()
+
+function reads(): string[] {
+  return namesOf([
+    ...AGENT_OPERATIONS.filter((op) => annotationsOf(op).readOnlyHint),
+    ...BACKEND_OPERATIONS.filter((op) => op.annotations.readOnlyHint),
+  ])
+}
+
+function startsModel(): string[] {
+  return namesOf([...AGENT_OPERATIONS, ...BACKEND_OPERATIONS].filter((op) => op.startsModel))
 }
 
 function placesOf(op: AgentOperation): { params?: string[]; query?: string[]; body?: true; renamed?: Record<string, string> } {
@@ -48,9 +62,8 @@ describe('the route each value of a merged operation runs, as the in-product age
             'Written by apps/workspace/bff/agent-api/merged-routes-fixture.spec.ts from MERGED_OPERATIONS. Read by agent/common/merged_routes.py. Regenerate with `task generate`.',
           operations,
           places: Object.fromEntries(AGENT_OPERATIONS.map((op) => [op.name, placesOf(op)])),
-          reads: AGENT_OPERATIONS.filter((op) => annotationsOf(op).readOnlyHint)
-            .map((op) => op.name)
-            .sort(),
+          reads: reads(),
+          startsModel: startsModel(),
         },
         null,
         2,

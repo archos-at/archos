@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -9,6 +10,7 @@ from typing import NotRequired
 
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware import AgentState
+from langchain.agents.middleware import ExtendedModelResponse
 from langchain.agents.middleware import ModelRequest
 from langchain.agents.middleware import ModelResponse
 from langchain.agents.middleware.types import OmitFromInput
@@ -17,6 +19,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 from langgraph.runtime import Runtime
+from langgraph.types import Command
 
 from agent.common import content_to_text
 from agent.common import turn_clock
@@ -138,9 +141,12 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         out_of_tokens = 0 < self.max_input_tokens <= spent
         if not out_of_time and not out_of_tokens:
             return None
+        return self._cut_short(state, CUTOFF_TIME if out_of_time else CUTOFF_INPUT_TOKENS)
+
+    def _cut_short(self, state: RoundState, cutoff: str) -> dict[str, Any]:
         rounds = state.get("rounds", 0)
         shape = tool_call_shape(this_turn(state["messages"]))
-        cutoff = CUTOFF_TIME if out_of_time else CUTOFF_INPUT_TOKENS
+        spent = turn_input_tokens()
         logger.warning(
             "Forcing synthesis: out of %s, input %d of %d, rounds=%d shape=%s",
             cutoff,
@@ -149,7 +155,8 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             rounds,
             ">".join(shape) or "-",
         )
-        if out_of_time:
+        clock = turn_clock.current()
+        if cutoff == CUTOFF_TIME and clock is not None:
             emit_time_budget_exhausted(
                 limit=round(clock.seconds), spent=round(clock.spent()), rounds=rounds, shape=shape
             )
@@ -163,10 +170,30 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         self,
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
-    ) -> ModelResponse:
+    ) -> ModelResponse | ExtendedModelResponse:
         cutoff = request.state.get("synthesis")
-        if not cutoff:
+        if cutoff:
+            return await self._answer_now(request, handler, cutoff)
+        clock = turn_clock.current()
+        if clock is None:
             return await handler(request)
+        budget = asyncio.timeout(clock.left_for_lookups())
+        try:
+            async with budget:
+                return await handler(request)
+        except TimeoutError:
+            if not budget.expired():
+                raise
+        update = self._cut_short(request.state, CUTOFF_TIME)
+        response = await self._answer_now(request, handler, CUTOFF_TIME)
+        return ExtendedModelResponse(model_response=response, command=Command(update=update))
+
+    async def _answer_now(
+        self,
+        request: ModelRequest,
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+        cutoff: str,
+    ) -> ModelResponse:
         anchored = request.override(
             messages=[*request.messages, HumanMessage(content=_ANCHORS[cutoff])], tool_choice=NO_TOOL_CALLS
         )

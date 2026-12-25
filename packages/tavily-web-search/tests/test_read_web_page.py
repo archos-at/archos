@@ -16,6 +16,8 @@ from agent.citations.extraction import extract_sources_from_tool_result
 from agent.citations.registry import SourceRegistry
 from agent.citations.session import reset_session_registry
 from agent.citations.session import set_session_registry
+from agent.common import turn_status
+from agent.turn.registries import turn_registries
 
 FOUND = "https://maker.example.com/data-sheet"
 
@@ -119,3 +121,31 @@ async def test_a_page_that_does_not_answer_is_given_up(tavily, registry):
     tavily.side_effect = never
 
     assert "did not answer in time" in await _read(FOUND, timeout_seconds=0.05)
+
+
+async def test_the_next_part_of_a_page_is_not_fetched_again_in_the_same_turn(tavily, registry):
+    _found(registry, await _search())
+
+    async with turn_registries("conv-pages", registry):
+        await _read(FOUND)
+        second = await _read(FOUND, part=2)
+
+    assert "END" in second
+    tavily.assert_awaited_once()
+
+
+async def test_a_page_read_counts_as_a_source_consulted_as_a_search_result_does(tavily, registry, monkeypatch):
+    _found(registry, await _search())
+    consulted = []
+    monkeypatch.setattr(turn_status, "record_lane_hit", lambda name, **fields: consulted.append((name, fields)))
+
+    await _read(FOUND)
+
+    assert consulted == [(FOUND, {"title": "Data sheet"})]
+
+
+async def test_an_address_no_longer_on_record_is_not_called_unsearched(tavily, registry):
+    answer = await _read(FOUND)
+
+    assert answer == NOT_FOUND_BY_A_SEARCH
+    assert "on record" in answer and "no web search" not in answer

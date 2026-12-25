@@ -451,6 +451,7 @@ export const reviewOperations = [
 
   {
     name: 'document-revision-compare',
+    startsModel: true,
     domain: 'review',
     summary: 'Compare a document visually with the one it replaces',
     description:

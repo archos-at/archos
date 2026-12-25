@@ -40,6 +40,7 @@ export interface JsonSchemaObject {
 export type BackendAnnotations = Omit<ToolAnnotations, 'openWorldHint'> & { readonly openWorldHint: boolean }
 
 export interface BackendOperation {
+  readonly startsModel?: true
   readonly name: string
   readonly domain: Extract<AgentDomain, 'knowledge' | 'bim' | 'documents'>
   readonly summary: string
@@ -197,6 +198,7 @@ const ENTRIES = [
   },
   {
     name: 'document-look',
+    startsModel: true,
     tool: 'look',
     domain: 'knowledge',
     summary: 'Look at a page, a region of a page or an embedded image of a stored document',
@@ -261,6 +263,7 @@ const ENTRIES = [
   },
   {
     name: 'drawing-measure',
+    startsModel: true,
     tool: 'drawing_measure',
     feature: FEATURE_FLAGS.drawingMeasure,
     statedKinds: ['pdf'],

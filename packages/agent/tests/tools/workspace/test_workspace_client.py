@@ -282,6 +282,32 @@ async def test_a_read_that_did_not_get_through_may_be_tried_again(monkeypatch, s
     assert "do not repeat" not in text
 
 
+def _answer_lost(request: Any, timeout: float) -> _Response:
+    raise TimeoutError("timed out")
+
+
+@pytest.mark.parametrize(
+    "name", ["project-cleanup-propose", "project-consistency-check", "skill-review", "document-look"]
+)
+async def test_a_read_that_starts_a_model_is_not_offered_again(monkeypatch, sent, name) -> None:
+    monkeypatch.setattr(bff_http._opener, "open", _answer_lost)
+    bind(monkeypatch, turn_of("anna"))
+
+    text = await workspace.run_call(name, {})
+
+    assert "Do not repeat the call" in text
+    assert "try once more" not in text
+    assert "may have been made" not in text
+
+
+@pytest.mark.parametrize("name", ["knowledge-search", "passage-read", "files-browse"])
+async def test_a_search_of_the_office_knowledge_is_a_read(monkeypatch, sent, name) -> None:
+    monkeypatch.setattr(bff_http._opener, "open", _answer_lost)
+    bind(monkeypatch, turn_of("anna"))
+
+    assert "You may try once more" in await workspace.run_call(name, {})
+
+
 async def test_an_unknown_operation_is_treated_as_one_that_writes(monkeypatch, sent) -> None:
     def _lost(request: Any, timeout: float) -> _Response:
         raise TimeoutError("timed out")

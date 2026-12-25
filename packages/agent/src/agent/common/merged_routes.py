@@ -79,8 +79,17 @@ def _reads() -> frozenset[str]:
     return frozenset(_generated()["reads"])
 
 
+@cache
+def _model_starting() -> frozenset[str]:
+    return frozenset(_generated()["startsModel"])
+
+
 def only_reads(name: str, given: Any) -> bool:
     return route_of(name, given) in _reads()
+
+
+def starts_model(name: str, given: Any) -> bool:
+    return route_of(name, given) in _model_starting()
 
 
 def route_of(name: str, given: Any) -> str:

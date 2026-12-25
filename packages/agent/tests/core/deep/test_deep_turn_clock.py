@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 
 from agent.common import turn_clock
+from agent.core.deep.middleware.guards import CHANGE_OUT_OF_TIME
 from agent.core.deep.middleware.guards import NO_TIME_LEFT
 from agent.core.deep.middleware.guards import OUT_OF_TIME
 from agent.core.deep.middleware.rounds import TIME_ANCHOR
@@ -94,6 +95,60 @@ async def test_a_tool_that_outlasts_the_turn_is_stopped_and_the_answer_still_com
     assert run.messages[-1].content == _ANSWER.content
 
 
+def _door_call(operation: str, seconds: float, done: list[str]):
+    @tool(description="Run an operation.")
+    async def call_operation(name: str) -> str:
+        await asyncio.sleep(seconds)
+        done.append(name)
+        return "Vorschlag angelegt"
+
+    asked = {"name": "call_operation", "args": {"name": operation}, "id": "c"}
+    model = ScriptedChatModel(script=[AIMessage(content="", tool_calls=[asked]), _ANSWER])
+    return DeepRounds(model, [call_operation])
+
+
+async def test_a_change_under_way_finishes_after_a_search_would_be_stopped():
+    done: list[str] = []
+    turn = _door_call("something-that-writes", 0.93, done)
+
+    with turn_clock.running(1.0):
+        run = await turn.turn()
+
+    assert done == ["something-that-writes"]
+    assert run.answer_for("c") == "Vorschlag angelegt"
+
+
+async def test_a_change_the_turn_cannot_wait_for_may_be_waiting_for_the_person():
+    turn = _door_call("something-that-writes", 30, [])
+
+    with turn_clock.running(0.5):
+        run = await turn.turn()
+
+    assert run.answer_for("c") == CHANGE_OUT_OF_TIME
+    assert run.messages[-1].content == _ANSWER.content
+
+
+async def test_a_model_call_that_would_run_past_the_turn_makes_way_for_the_answer():
+    class Hanging(ScriptedChatModel):
+        hung: bool = False
+
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            if not self.hung:
+                self.hung = True
+                await asyncio.sleep(30)
+            return await super()._agenerate(messages, stop, run_manager, **kwargs)
+
+    model = Hanging(script=[_ANSWER])
+
+    with turn_clock.running(0.5):
+        async with asyncio.timeout(5):
+            run = await DeepRounds(model, []).turn()
+
+    assert model.calls[-1]["messages"][-1].content == TIME_ANCHOR
+    assert run.values["research_truncated"] is True
+    assert run.messages[-1].content == _ANSWER.content
+
+
 def test_the_time_is_stated_once_where_the_turn_is_planned():
     state = ConversationState(messages=[])
 
@@ -101,4 +156,5 @@ def test_the_time_is_stated_once_where_the_turn_is_planned():
         note = rendered_note(state)
 
     assert "this turn has 45 minutes. After 36 of them" in note
+    assert "still being looked up at minute 40 is stopped" in note
     assert "Time:" not in rendered_note(state)
