@@ -1,5 +1,6 @@
 import type { TurnView } from '@/lib/turns/turn-fold'
 import type { UnseenEnd } from '@/lib/turns/conversation-activity'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import type { ComposerExcerpt, ComposerPrefill } from '../types'
 import type { ChatSendFn, MessagesStateCreator } from './messages-slice-types'
 import { createTurnActions } from './turn-actions'
@@ -27,6 +28,7 @@ export const initialMessagesState = {
   composerTemporary: false,
   composerExcerpt: null as ComposerExcerpt | null,
   composerDrafts: {} as Record<string, string>,
+  composerMentions: {} as Record<string, DraftMention[]>,
   chatSendFn: null as ChatSendFn | null,
 }
 

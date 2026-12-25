@@ -1,4 +1,5 @@
 import 'server-only'
+import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 import {
@@ -59,6 +60,15 @@ export async function fetchDraftFromBackend(
   const encodedPath = encodedDraftPath(path)
   const query = options.raw ? '?raw=true' : ''
   return callBackend(`${draftsUrl(conversationId)}/${encodedPath}${query}`, { method: 'GET', headers: backendHeaders() })
+}
+
+const draftListSchema = z.object({ drafts: z.array(z.object({ path: z.string() })) })
+
+export async function listDraftPathsInBackend(conversationId: string): Promise<string[]> {
+  const response = await callBackend(draftsUrl(conversationId), { method: 'GET', headers: backendHeaders() })
+  const parsed = draftListSchema.safeParse(await response.json().catch(() => null))
+  if (!parsed.success) throw new UpstreamError('Draft preview answered unexpectedly')
+  return parsed.data.drafts.map((draft) => draft.path)
 }
 
 export interface DraftFilingRecord {

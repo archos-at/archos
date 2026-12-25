@@ -152,7 +152,6 @@ export function FilingStep({
           area, the footer and the folder card open them. */}
       <div hidden>
         <ProjectUppyUpload
-          projectId={projectId}
           onUpload={choose}
           isUploading={uploading}
           allowFolders

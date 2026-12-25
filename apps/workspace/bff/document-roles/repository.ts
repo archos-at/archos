@@ -22,34 +22,8 @@ export interface DocumentRoleBinding {
   displayName: string | null
 }
 
-interface RoleRowShape {
-  id: string
-  projectId: string
-  documentId: string
-  role: string
-  scopeInstanceId: string | null
-  confidence: string
-  source: string
-  createdBy: string
-  createdAt: Date
-  filename: string
-  displayName: string | null
-}
-
-function toBinding(row: RoleRowShape): DocumentRoleBinding {
-  return {
-    id: row.id,
-    projectId: row.projectId,
-    documentId: row.documentId,
-    role: row.role as DocumentRole,
-    scopeInstanceId: row.scopeInstanceId === null ? null : normalizeBuildingId(row.scopeInstanceId),
-    confidence: row.confidence as RoleConfidence,
-    source: row.source as RoleSource,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt,
-    filename: row.filename,
-    displayName: row.displayName,
-  }
+function toBinding(row: DocumentRoleBinding): DocumentRoleBinding {
+  return { ...row, scopeInstanceId: row.scopeInstanceId === null ? null : normalizeBuildingId(row.scopeInstanceId) }
 }
 
 const SELECTION = {
@@ -125,15 +99,6 @@ export interface InsertBindingInput {
   createdBy: string
 }
 
-export async function insertBinding(input: InsertBindingInput): Promise<string> {
-  const db = getDb()
-  const [inserted] = await db
-    .insert(documentRoles)
-    .values(input)
-    .returning({ id: documentRoles.id })
-  return inserted.id
-}
-
 export async function replaceSlotBinding(
   input: InsertBindingInput,
   displacedIds: readonly string[],
@@ -158,19 +123,6 @@ export async function replaceSlotBinding(
       .returning({ id: documentRoles.id })
     return inserted.id
   })
-}
-
-export async function confirmBinding(
-  projectId: string,
-  bindingId: string,
-  confidence: RoleConfidence,
-  source: RoleSource
-): Promise<void> {
-  const db = getDb()
-  await db
-    .update(documentRoles)
-    .set({ confidence, source, updatedAt: new Date() })
-    .where(and(eq(documentRoles.projectId, projectId), eq(documentRoles.id, bindingId)))
 }
 
 export async function deleteBindings(projectId: string, ids: readonly string[]): Promise<number> {

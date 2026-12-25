@@ -18,11 +18,12 @@ const sheet = (documentId: string, drawingNumber: string | null, revisionIndex: 
 })
 
 describe('a drawing number is one sheet however it is spelled', () => {
-  it('drops case, spaces and punctuation, as the agent does (title_block.document_key)', () => {
+  it('drops case, spaces and punctuation, and takes a short number too', () => {
     expect(drawingKey('EP-03')).toBe('ep03')
     expect(drawingKey('ep 03')).toBe('ep03')
     expect(drawingKey('Grundriss')).toBeNull()
-    expect(drawingKey('A1')).toBeNull()
+    expect(drawingKey('A 1')).toBe('a1')
+    expect(drawingKey('01')).toBe('01')
     expect(drawingKey(null)).toBeNull()
   })
 
@@ -55,6 +56,10 @@ describe('a sheet names the later index another document prints', () => {
     ])
 
     expect(listed.every((entry) => entry.laterIndex === null)).toBe(true)
+  })
+
+  it('does not take two short numbers for the same sheet', () => {
+    expect(withLaterIndexes([sheet('a', '01', 'A'), sheet('b', '01', 'B')]).every((entry) => entry.laterIndex === null)).toBe(true)
   })
 
   it('never names a page of the same document', () => {

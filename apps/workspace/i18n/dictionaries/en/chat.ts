@@ -95,9 +95,6 @@ export const chat = {
     placeholderPersonal: 'Ask {productName} anything …',
     placeholderSubject: 'Ask a question …',
     placeholderResting: 'Ask a follow-up …',
-    sources: 'Data basis',
-    sourcesAria: 'Data basis — {enabled} of {total} sources enabled. Opens the data sources panel.',
-    sourcesActiveMobile: '{count, plural, one {# source} other {# sources}} active',
   },
   dictation: {
     start: 'Dictate',
@@ -415,6 +412,10 @@ export const chat = {
     replaceDescription: 'The view proposes this question: "{text}". Your message box already holds a draft.',
     replace: 'Replace draft',
     keep: 'Keep draft',
+  },
+  draftKept: {
+    title: 'Your message box still holds a draft',
+    description: 'This was not inserted: "{text}"',
   },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
@@ -1040,17 +1041,12 @@ export const chat = {
         someone: 'someone',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'high confidence',
-      confidenceMedium: 'medium confidence',
-      confidenceLow: 'low confidence',
-    },
     schematics: {
       daylight: {
         glassArea: 'Glazed area',
         window: 'Window',
         obstruction: '45° daylight angle — {label}',
-        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² (10 %).',
+        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² ({share} %).',
         obstructionPierces: 'The obstruction pierces the 45° daylight cone.',
       },
       egress: {
@@ -2561,6 +2557,7 @@ export const chat = {
     expectedLabel: 'What should a good answer have contained?',
     expectedPlaceholder: 'e.g. parapet height 1.00 m per OIB-RL 4',
     commentSubmit: 'Send note',
+    noteNotSaved: 'Your note could not be saved. The text is still here, please send it again.',
   },
   retryThorough: {
     action: 'Answer again, more thoroughly',

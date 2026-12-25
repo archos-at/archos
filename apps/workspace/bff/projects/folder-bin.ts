@@ -289,22 +289,32 @@ export interface FolderBinListing {
 }
 
 const PURGEABLE_STATUSES: readonly string[] = DELETION_LIFECYCLE.statesThatMayBecome('purging')
+const RESTORABLE_STATUSES: readonly string[] = DELETION_LIFECYCLE.sourcesOf('restore')
 const ENTRY_SCAN_LIMIT = BIN_ENTRY_RUN_MAX * 5
 
-export async function listReadableBinEntries(
+type BinEntryState = Pick<BinEntryRoot, 'status' | 'purgeStarted'>
+
+const mayBePurged = (entry: BinEntryState) => PURGEABLE_STATUSES.includes(entry.status)
+const mayBeRestored = (entry: BinEntryState) => RESTORABLE_STATUSES.includes(entry.status) && !entry.purgeStarted
+
+async function listReadableBinEntries(
   organizationId: string,
   shelf: DocumentShelf,
   access: ShelfBinAccess,
-  statuses: readonly string[]
+  wanted: (entry: BinEntryState) => boolean
 ): Promise<BinEntryRoot[]> {
   const roots = await listBinEntryRoots(organizationId, shelf, ENTRY_SCAN_LIMIT)
   return roots
-    .filter((root) => statuses.includes(root.status) && atLeast(access.levelOf(root.folderId), 'read'))
+    .filter((root) => wanted(root) && atLeast(access.levelOf(root.folderId), 'read'))
     .slice(0, BIN_ENTRY_RUN_MAX)
 }
 
 export function listPurgeableBinEntries(organizationId: string, shelf: DocumentShelf, access: ShelfBinAccess): Promise<BinEntryRoot[]> {
-  return listReadableBinEntries(organizationId, shelf, access, PURGEABLE_STATUSES)
+  return listReadableBinEntries(organizationId, shelf, access, mayBePurged)
+}
+
+export function listRestorableBinEntries(organizationId: string, shelf: DocumentShelf, access: ShelfBinAccess): Promise<BinEntryRoot[]> {
+  return listReadableBinEntries(organizationId, shelf, access, mayBeRestored)
 }
 
 export async function listFolderBin(
@@ -326,19 +336,19 @@ export async function listFolderBin(
     loadOrganizationDirectory(session.organizationId),
     access.mayPurge().then((may) => (may ? listPurgeableBinEntries(session.organizationId, shelf, access) : [])),
   ])
-  const entries = page.rows.flatMap((row): FolderBinEntry[] => {
+  const entries = page.rows.flatMap(({ purgeStarted, ...row }): FolderBinEntry[] => {
     const level = access.levelOf(row.folderId)
     if (!atLeast(level, 'read')) return []
     const person = row.deletedBy ? directory.get(row.deletedBy) : undefined
-    const pending = row.status === 'pending'
+    const restorable = mayBeRestored({ status: row.status, purgeStarted })
     const mayRestore = row.document?.isPage ? mayRestorePage : mayRestoreAny
     return [
       {
         ...row,
         ...(row.document ? { name: nameWithoutMarkdownEnding(row.document.name), path: nameWithoutMarkdownEnding(row.path) } : {}),
         deletedBy: { userId: row.deletedBy, name: person?.name ?? person?.email ?? null },
-        canRestore: pending && level === 'write' && mayRestore,
-        restoreBlocked: !pending ? null : level !== 'write' ? 'folder_read_only' : mayRestore ? null : access.restoreBlocked,
+        canRestore: restorable && level === 'write' && mayRestore,
+        restoreBlocked: !restorable ? null : level !== 'write' ? 'folder_read_only' : mayRestore ? null : access.restoreBlocked,
       },
     ]
   })

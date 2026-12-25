@@ -30,12 +30,12 @@ import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
 import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { POST } from './route'
 
-const post = (fields: Record<string, string>) => {
+const post = (fields: Record<string, string>, headers: Record<string, string> = {}) => {
   const form = new FormData()
   form.set('file', new File(['x'], 'EG_Grundriss_Index_C.pdf', { type: 'application/pdf' }))
   form.set('projectId', 'proj-1')
   for (const [key, value] of Object.entries(fields)) form.set(key, value)
-  return POST(new NextRequest('https://grid.test/api/documents/upload', { method: 'POST', body: form }), {
+  return POST(new NextRequest('https://grid.test/api/documents/upload', { method: 'POST', body: form, headers }), {
     params: Promise.resolve({}),
   })
 }
@@ -77,5 +77,15 @@ describe('POST /api/documents/upload — a folder that holds the name', () => {
 
     expect(response.status).toBe(200)
     expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ onConflict: choice }), expect.any(Request))
+  })
+})
+
+describe('POST /api/documents/upload — sent again under one key', () => {
+  it('passes the key on, and nothing that is no UUID', async () => {
+    const key = '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11'
+    await post({}, { 'Idempotency-Key': key })
+    await post({}, { 'Idempotency-Key': 'upload 1' })
+
+    expect(vi.mocked(uploadDocument).mock.calls.map(([, input]) => input.uploadKey)).toEqual([key, null])
   })
 })

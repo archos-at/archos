@@ -8,9 +8,10 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { pageIconIn } from '@/lib/pages/page-icon'
+import { CALLOUT_TONES, type CalloutTone } from '@/lib/text/page-directives'
 import { CALLOUT_LOOK, CalloutSign } from '@/shared/components/MarkdownRenderer/page-elements'
 import { IconPicker } from '../components/page-icon'
-import { CALLOUT_TONES, isCalloutTone, type CalloutTone } from '../lib/page-elements'
+import { isCalloutTone } from '../lib/page-elements'
 
 export function CalloutBlock({ node, editor, updateAttributes }: ReactNodeViewProps): JSX.Element {
   const t = useTranslations(pagesCopy)

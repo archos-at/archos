@@ -3,10 +3,8 @@ import type { ComposerSubject } from '@/features/chat/composer-types'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { documentTitle } from '@/lib/documents/display-name'
 import type { FileItem } from '../components/project-file-workspace'
-import { documentAskQuestion, documentQuestionHref, type DocumentShelfPlace } from './document-question'
+import { documentQuestionHref, type DocumentShelfPlace } from './document-question'
 import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-preview-store'
-
-export { documentAskQuestion }
 
 export type AskAboutFileOptions = DocumentShelfPlace & {
   file: FileItem

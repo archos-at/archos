@@ -3,17 +3,12 @@ import { describe, expect, test, vi } from 'vitest'
 import { cleanup, render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import { proposalResponseSchema } from '@/lib/proposals/types'
-import { InboxItemRow } from '@/features/collaboration/components/InboxItemRow'
+import { InboxNormActions } from '@/features/collaboration/components/InboxNormNotice'
 import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
-import { NORM_NOTICE_TYPES } from '@/features/collaboration/lib/inbox-norm-notice'
+import { NORM_NOTICE_TYPES, normNoticeOf } from '@/features/collaboration/lib/inbox-norm-notice'
 import { ITEMS, normProposal } from './inbox-items'
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/dev/inbox',
-  useSearchParams: () => new URLSearchParams(),
-}))
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -30,9 +25,7 @@ describe('/dev/inbox', () => {
       render(
         <I18nProvider initialLocale="de" fixedLocale>
           <NormDialogProvider dialog={NormDialog}>
-            <ul>
-              <InboxItemRow item={item} />
-            </ul>
+            <InboxNormActions item={item} notice={normNoticeOf(item)!} />
           </NormDialogProvider>
         </I18nProvider>,
       )

@@ -49,8 +49,6 @@ import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 
 const SUMMARY_LINE_MAX = 200
 
-const SETTLE_LOOKUP_LIMIT = 50
-
 export interface NewRevisionAnnouncement {
   organizationId: string
   actorUserId: string | null
@@ -360,7 +358,7 @@ export async function announceSettledVersions(
   documentIds: readonly string[]
 ): Promise<void> {
   const settled: Document[] = []
-  for (const documentId of documentIds.slice(0, SETTLE_LOOKUP_LIMIT)) {
+  for (const documentId of documentIds) {
     const document = await findDocumentInOrg(documentId, organizationId, SCREENED_ONLY)
     if (document && document.authoredBy === 'user' && document.scope !== 'session')
       settled.push(document)

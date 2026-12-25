@@ -167,6 +167,17 @@ describe('QuarantineQueue', () => {
     expect(await screen.findByTestId('quarantine-empty')).toHaveTextContent('Nothing is waiting for review')
   })
 
+  it('brings up the next held files once the listed ones are decided, instead of saying that nothing waits', async () => {
+    const pages = [{ items: [ITEMS[0]], more: true }, { items: [ITEMS[1]], more: false }]
+    stubApi(ITEMS, (url) => (url === '/api/quarantine' ? Response.json(pages.length > 1 ? pages.shift() : pages[0]) : undefined))
+    render(<QuarantineQueue />)
+    expect(await screen.findByTestId('quarantine-more')).toHaveTextContent('More files are held back')
+    fireEvent.click(screen.getByTestId('quarantine-release-doc-1'))
+    fireEvent.click(await screen.findByTestId('quarantine-release-confirm'))
+    expect(await screen.findByTestId('quarantine-row-doc-2')).toBeInTheDocument()
+    expect(screen.queryByTestId('quarantine-more')).toBeNull()
+  })
+
   describe('several at once', () => {
     const CARD: QuarantineReason = { kind: 'credit_card', sample: '•••• 4444', count: 1 }
     const cardRow = (id: string) => ({ ...ITEMS[0], id, filename: `${id}.pdf`, verdict: { reasons: [CARD], checked: 'full' } })

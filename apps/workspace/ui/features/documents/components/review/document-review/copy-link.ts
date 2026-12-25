@@ -8,9 +8,9 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { clearReviewParams, setReviewParams, type ReviewSpot } from '../../../lib/open-review'
 import { reviewToast } from '../review-toaster'
 
-export function useCopyLink({ popoutHref, documentId }: { popoutHref: string | null; documentId: string }) {
+export function useCopyText(): (text: string) => void {
   const t = useTranslations(filesCopy)
-  const copyText = useCallback(
+  return useCallback(
     (text: string) => {
       if (!navigator.clipboard) {
         toast.error(t('review.linkCopyFailed'), reviewToast())
@@ -23,6 +23,10 @@ export function useCopyLink({ popoutHref, documentId }: { popoutHref: string | n
     },
     [t]
   )
+}
+
+export function useCopyLink({ popoutHref, documentId }: { popoutHref: string | null; documentId: string }) {
+  const copyText = useCopyText()
   const copyLink = useCallback(
     (target: AnnotationView | ReviewSpot) => {
       const url = new URL(popoutHref ?? window.location.href, window.location.href)

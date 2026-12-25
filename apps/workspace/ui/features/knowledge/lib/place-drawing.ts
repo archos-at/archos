@@ -1,3 +1,4 @@
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import type { PageRegion } from '@/shared/page-region'
 import { maxCanvasPixels, rasterFor, type Box } from './pdf-raster'
 import { draftPictureUrl, placeBox, placeClip, placeFileUrl, placePreviewUrl, type PagePlace } from './page-place'
@@ -129,12 +130,11 @@ export async function drawPlace(options: {
     const aspect = crop.width / crop.height
     const width = fittedWidth(fit, aspect)
     const scale = width / crop.width
-    const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true
     const raster = rasterFor({
       width,
       height: crop.height * scale,
       dpr: typeof window === 'undefined' ? 1 : window.devicePixelRatio,
-      maxPixels: maxCanvasPixels(coarse),
+      maxPixels: maxCanvasPixels(isCoarsePointer()),
     })
     const pixels = scale * raster.ratio
     const viewport = page.getViewport({ scale: pixels, offsetX: -crop.x * pixels, offsetY: -crop.y * pixels })

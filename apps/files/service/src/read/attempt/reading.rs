@@ -23,7 +23,7 @@ const KNOWN_TOPICS: i64 = 200;
 
 pub(super) async fn read(document: &Document, hands: &Hands, own_key: Option<&Org>, observed: &mut Vec<Observation>) -> Result<Outcome, Outcome> {
     let check = check(document)?;
-    let Opened { pages: read, count, pictures, bytes: _held } = opened(document, hands, own_key).await?;
+    let Opened { pages: read, count, pictures, bytes: _held, capture } = opened(document, hands, own_key).await?;
     let unreadable = u32::try_from(count.saturating_sub(read.len())).unwrap_or(u32::MAX);
     let settled = read.iter().all(|page| look::settled_by_rule(page).is_some());
     if let Check::Rules(rules) = &check {
@@ -94,7 +94,7 @@ pub(super) async fn read(document: &Document, hands: &Hands, own_key: Option<&Or
     };
 
     let passages = cut(document, read, &understanding.pages).await?;
-    let learned = understanding.learned(unreadable);
+    let learned = understanding.learned(unreadable, &passages, capture);
     indexed(document, hands, &passages, Some((shown.passages, shown.vectors)), Some(&learned)).await?;
     Ok(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned) })
 }

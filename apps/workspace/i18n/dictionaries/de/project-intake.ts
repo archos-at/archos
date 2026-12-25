@@ -58,17 +58,11 @@ export const projectIntake: typeof en.projectIntake = {
     discardAria: '{value} für {label} verwerfen',
   },
   questions: {
-    heading: 'Rückfragen',
-    description: 'Diese Angaben ändern die Gebäudeklasse, und keines der bisher gelesenen Dokumente nennt sie.',
     foundIn: 'Steht meist in: {documents}',
     answer: 'Übernehmen',
     answerAria: 'Antwort für {label} übernehmen',
     unknown: 'Nicht bekannt',
     unknownAria: '{label}: nicht bekannt',
-    dropTitle: 'Dokument nachreichen',
-    dropHint: 'Hier ablegen oder auswählen. {productName} liest es und schließt die Rückfrage, sobald der Wert darin steht.',
-    pick: 'Auswählen',
-    pickAria: 'Ein Dokument auswählen, das beantwortet: {label}',
   },
   review: {
     heading: 'Prüfen',

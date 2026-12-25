@@ -10,7 +10,6 @@ import {
   summarizeTransfer,
   uploadPercent,
   uploadPhase,
-  type UploadPhase,
 } from '../lib/upload-progress'
 import { useElapsedSeconds, useTransferRate } from '../hooks/use-transfer-rate'
 import { useOnline } from '@/hooks/use-online'
@@ -48,17 +47,6 @@ interface UploadTrayProps {
   className?: string /* its plane where it lies: in Dateien a sheet on the column (`UPLOAD_TRAY_SHEET`) */
 }
 
-const VISIBLE_PHASES = new Set<UploadPhase>([
-  'queued',
-  'uploading',
-  'processing',
-  'ready',
-  'held',
-  'stored',
-  'failed',
-  'canceled',
-])
-
 const SUCCESS_LINGER_MS = 6_000
 
 const ROW_NAME_TAIL = 20
@@ -69,11 +57,10 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
   const { locale } = useLocale()
   const [isExpanded, setIsExpanded] = useState(true)
 
-  const visible = useMemo(() => files.filter((file) => VISIBLE_PHASES.has(uploadPhase(file))), [files])
-  const summary = useMemo(() => summarizeTransfer(visible), [visible])
+  const summary = useMemo(() => summarizeTransfer(files), [files])
   const documentIds = useMemo(
-    () => visible.flatMap((file) => (file.serverFileId ? [file.serverFileId] : [])),
-    [visible]
+    () => files.flatMap((file) => (file.serverFileId ? [file.serverFileId] : [])),
+    [files]
   )
 
   const isTransferring = summary.stage === 'transferring'
@@ -92,13 +79,13 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
 
   const dismissAll = useMemo(() => {
     if (!onDismiss) return undefined
-    return () => onDismiss(visible.map((file) => file.id))
-  }, [onDismiss, visible])
+    return () => onDismiss(files.map((file) => file.id))
+  }, [onDismiss, files])
 
   const [isHeld, setIsHeld] = useState(false)
   useEffect(() => {
-    if (visible.length === 0) setIsHeld(false)
-  }, [visible.length])
+    if (files.length === 0) setIsHeld(false)
+  }, [files.length])
 
   const isQuietSuccess =
     summary.isSettled && summary.failed === 0 && summary.held === 0 && summary.canceled === 0
@@ -114,10 +101,10 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
   }, [canRetire])
 
   const retryAll = useMemo(() => {
-    const failed = visible.filter((file) => uploadPhase(file) === 'failed' && mayRetryUpload(file))
+    const failed = files.filter((file) => uploadPhase(file) === 'failed' && mayRetryUpload(file))
     if (failed.length === 0) return null
     return () => failed.forEach((file) => onRetry(file.id))
-  }, [visible, onRetry])
+  }, [files, onRetry])
 
   const headline = trayHeadline(summary, t)
   const hasHeaderActions =
@@ -130,7 +117,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
 
   return (
     <AnimatePresence initial={false}>
-      {visible.length > 0 && (
+      {files.length > 0 && (
     // eslint-disable-next-line grid/motion-vocabulary -- the tray's arrival and retirement above the listing, a fold at the reading point; instant under reduced motion
     <motion.section
       key="upload-tray"
@@ -148,13 +135,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsHeld(false)
       }}
     >
-      {/* `flex-wrap`: the settled-with-failures state puts "Retry all",
-          "Dismiss all" and the expander in this row, all `shrink-0`, so on a
-          phone the summary — which is the only thing that says WHAT happened —
-          took what was left of the width. Measured 33px: both its lines
-          truncated to an ellipsis while three buttons sat beside them at full
-          size. The summary now holds a readable floor and the actions drop to a
-          second line when they no longer fit beside it. */}
+      {/* `flex-wrap`: the summary keeps a readable floor, and the actions, all `shrink-0`, wrap below it. */}
       <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 phone:gap-2">
         <TrayGlyph summary={summary} offline={isWaitingForNetwork} />
 
@@ -170,20 +151,13 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
           <p aria-live="polite" className="text-pretty text-sm font-medium leading-tight text-foreground" /* wraps, never cuts: „2 Dokumente werden hochgeladen“ lost its end at 768px */>
             {headline}
           </p>
-          {/* Two lines, not one: on a phone the sentence that says why nothing
-              is moving („Wird gelesen…", „Keine Verbindung…") is the part that
-              was being cut off. */}
+          {/* Two lines: on a phone the sentence that says why nothing is moving does not fit one. */}
           <p aria-hidden className="line-clamp-2 text-xs leading-snug text-muted-foreground tabular-nums">
             {detail}
           </p>
         </button>
 
-        {/* On a phone the actions take a line of their own under the
-            headline, and the expander stays beside the headline it folds:
-            wrapped in DOM order, it used to land alone on a third line. Even
-            one action goes down: „Alle abbrechen" beside the headline's
-            160px floor and the expander does not fit 390px, and the
-            expander is what wrapped. */}
+        {/* On a phone the actions stand on a line of their own, so the expander stays beside the headline it folds. */}
         {hasHeaderActions && (
           <div className={cn('flex items-center justify-end gap-3', summary.isSettled ? 'order-3 basis-full sm:order-2 sm:basis-auto' : 'order-2')}>
           {isTransferring && onCancelAll && (
@@ -254,7 +228,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
             {/* A dismissed row folds away rather than vanishing, so the rows
                 under it slide up instead of jumping. */}
             <AnimatePresence initial={false}>
-              {visible.map((file) => (
+              {files.map((file) => (
                 <UploadRow
                   key={file.id}
                   file={file}
@@ -353,8 +327,7 @@ function UploadRow({
         {/* Glyph, word and ink from one table (`ingestion-atoms`): waiting,
             sending, reading, filed and cancelled all write in muted ink, and
             the glyph is what tells them apart at a glance. No shimmer on a
-            reading row: the header's sweep is the batch's one loop, and a
-            shimmer per row made a batch of twelve twelve loops. */}
+            reading row: the header's sweep is the batch's one loop. */}
         <span
           className={cn(
             unchanged ? 'sm:min-w-28' : 'sm:w-28',
@@ -416,11 +389,8 @@ function UploadRow({
         </span>
       </div>
 
-      {/* The bytes of THIS file, on the row's bottom edge rather than under it:
-          a track that took its own line made every row taller while it sent
-          and shorter when it finished, and the listing below jumped with each
-          one. Only while bytes move; reading has no position, and the row says
-          so with its word and the header's sweep. */}
+      {/* The bytes of this file, on the row's bottom edge, so the row keeps its height. Only while bytes move: reading
+          has no position. */}
       {isDeterminate(phase) && (
         <TrackBar percent={percent} sweeping={false} className="absolute inset-x-4 bottom-0 h-0.5 w-auto rounded-full" />
       )}

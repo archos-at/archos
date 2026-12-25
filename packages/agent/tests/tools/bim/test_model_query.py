@@ -159,6 +159,29 @@ class TestWhichModelIsQueried:
         assert "verarbeitet" in text
         assert "returns this same result" in text
 
+    @pytest.mark.parametrize(
+        ("others", "sentence"),
+        [
+            ([], "konnte kein IFC-Modell gelesen werden"),
+            ([header(CASTLE, "Castle.ifc", shelf="office")], "could not be read"),
+        ],
+    )
+    async def test_a_model_that_could_not_be_read_is_never_called_still_processing(
+        self, listing, others, sentence
+    ) -> None:
+        listing[:] = [header(HAUS_A, "Haus-A.ifc", status="failed"), *others]
+
+        text = await refused(query_arguments({"op": "overview"}))
+
+        assert sentence in text
+        assert "verarbeitet" not in text
+        assert "being processed" not in text
+
+    async def test_one_failed_model_beside_one_still_being_read_is_worth_waiting_for(self, listing) -> None:
+        listing[:] = [header(HAUS_A, "Haus-A.ifc", status="failed"), header(HAUS_B, "Haus-B.ifc", status="extracting")]
+
+        assert "verarbeitet" in await refused(query_arguments({"op": "overview"}))
+
     async def test_the_office_shelf_is_not_read_unasked(self, listing) -> None:
         listing[:] = [header(CASTLE, "Castle.ifc", shelf="office")]
 

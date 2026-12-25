@@ -13,7 +13,7 @@ import { PageSheet } from '@/features/knowledge/components/pdf-viewer-atoms'
 import { CalibrationPageLayer } from '@/features/documents/components/review/calibration-page-layer'
 import { ScaleControl } from '@/features/documents/components/review/measure/scale-control'
 import { useReviewCalibration } from '@/features/documents/hooks/use-review-calibration'
-import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import type {
   CalibrationPoint,
   CalibrationRegion,

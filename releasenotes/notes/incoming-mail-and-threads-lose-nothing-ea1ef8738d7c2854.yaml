@@ -1,0 +1,23 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A mail thread whose name contains a word your office's name check stops now takes further mails.
+    Until now every reply went back to waiting, and a new revision of a drawing with a released name was refused the same way.
+  - >
+    Moving a mail to another thread changes nothing if the move is refused.
+    Until now the mail could already be missing from the document of the thread it came from.
+  - >
+    An Outlook import gets past a mail with very many or very large attachments; it used to start on that mail again and again.
+    Cancelling an import no longer shows an error when the import was in fact cancelled.
+  - >
+    Project mail names every document and folder in a long list, and suggests the folder that most of a sender's files went to even if it is not among the last four.
+    The notice that a mail address is almost full now reaches every project of an office with many addresses.
+improvements:
+  - >
+    The privacy policy, the terms and the list of subprocessors now say where questions and documents go when your office uses its own AI key.
+operators:
+  - >
+    In the base knowledge, only OIB guidelines and the OIB definitions count as binding.
+    Guides, explanatory notes, reference and amendment documents no longer carry the badge.

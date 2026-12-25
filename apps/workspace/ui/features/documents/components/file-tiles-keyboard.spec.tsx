@@ -45,7 +45,7 @@ function renderLevel(onOpen = vi.fn()) {
     <RovingGrid>
       <FileGrid>
         {FOLDERS.map((folder) => (
-          <FolderCard key={folder.id} folder={folder} itemCount={1} onOpen={onOpen} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} />
+          <FolderCard key={folder.id} folder={folder} itemCount={1} onOpen={onOpen} onRenameFolder={vi.fn()} actions={null} editing={false} onEditingChange={vi.fn()} />
         ))}
       </FileGrid>
       <FileGrid>

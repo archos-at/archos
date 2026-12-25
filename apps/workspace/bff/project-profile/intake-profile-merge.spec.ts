@@ -130,6 +130,19 @@ describe('mergeIntakeProfile', () => {
       expect(answersFromProfile(merged, definition).buildings).toEqual(buildings)
     })
 
+    it('leaves a suggested number as the reading left it when the wizard is saved without touching it', () => {
+      const previous = previousWith({
+        facts: { 'building_type@bldg1': fact('building') },
+        assumptions: { 'storeys_above_ground@bldg1': suggestion(3, { readingId: 'intake-job-1', alternatives: [alternative(4)] }) },
+      })
+      const { answers, buildings } = answersFromProfile(previous, definition)
+      expect(answers[modeKeyFor('C3@bldg1')]).toBe('estimated')
+
+      const merged = mergeIntakeProfile(buildIntakeProfile(answers, definition, { buildings }), previous, definition, { buildings })
+
+      expect(merged.assumptions).toEqual(previous.assumptions)
+    })
+
     it('drops a suggestion the save estimates instead', () => {
       const previous = previousWith({ assumptions: { 'storeys_above_ground@bldg1': suggestion(3) } })
       const built = buildIntakeProfile(

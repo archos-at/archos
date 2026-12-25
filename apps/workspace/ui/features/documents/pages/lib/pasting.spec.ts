@@ -54,6 +54,7 @@ describe('what is pasted into a cell', () => {
     ['paragraphs', { html: '<p>eins</p><p>zwei</p>' }, ['Aulaeins', 'zwei']],
     ['a heading and nested points', { html: '<h2>Offen</h2><ul><li>Keller<ul><li>Pumpe</li></ul></li></ul>' }, ['AulaOffen', '• Keller', '\u00a0\u00a0\u00a0• Pumpe']],
     ['to-dos', { text: '- [ ] Statik\n- [x] Gerüst' }, ['Aula☐ Statik', '☑ Gerüst']],
+    ['a check with its title', { text: ':::check[Stellplätze]\nZwei fehlen.\n:::' }, ['AulaStellplätze', 'Zwei fehlen.']],
     ['a table of one cell', { html: '<table><tr><td>eins<br>zwei</td></tr></table>' }, ['Aulaeins', 'zwei']],
   ])('stays in it, a line each: %s', (_, clipboard, lines) => {
     const page = pasted(TABLE, 'Aula', clipboard)

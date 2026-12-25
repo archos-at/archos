@@ -140,6 +140,13 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
     root.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [named])
 
+  const soughtUpdates = useRef(false)
+  useEffect(() => {
+    if (deskLoading || soughtUpdates.current) return
+    soughtUpdates.current = true
+    if (window.location.hash === '#inbox-changed') document.getElementById('inbox-changed')?.scrollIntoView()
+  }, [deskLoading])
+
   const readingId = onePane ? (named?.id ?? upload) : null
   const lastRead = useRef<string | null>(null)
   useEffect(() => {

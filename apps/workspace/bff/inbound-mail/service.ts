@@ -11,7 +11,7 @@ import { contentDisposition } from '@/lib/documents/content-disposition'
 import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { requesterOf } from '@/lib/jobs-queue/types'
 import { publishProjectChanged } from '@/lib/realtime/door-events'
-import { maskText } from '@/lib/upload-screening/content-screen'
+import { maskText, type ContentScreenRules } from '@/lib/upload-screening/content-screen'
 import { screenUploadName } from '@/lib/upload-screening/name-screen'
 import { gatePolicy } from '@/lib/upload-screening/service'
 import { requireMailReviewer } from './access'
@@ -20,7 +20,6 @@ import { auditDecisions } from './audit'
 import { partStatesOf } from './notice-repository'
 import { candidatesFor } from './candidates'
 import { mailIfMatch, planMailDecision, refusal, requireDecisionRights, requireThreadsHoldBatch, type DecisionContext } from './decision'
-import { forwardedOrigin } from './forwarded'
 import { INBOUND_MAIL_RESTORE_DAYS } from './inbound-mail-vocabulary'
 import type { DismissInboundMailsBody, FileInboundMailsBody, InboundMailDecisionResultView, InboundMailListQuery, InboundMailListView, InboundMailTextView, InboundMailView } from './inbound-mail-wire'
 import { scanForStorage } from './malware-scan'
@@ -29,6 +28,7 @@ import { dismissMails, findCandidateDocuments, findLiveFolders, findMailParts, f
 import { onlySenderReleases } from './sender-class'
 import { senderFactsOf, senderRiskLevel } from './sender-risk'
 import { readStagedObject } from './staging'
+import { isForwardSubject } from './subject'
 import { scoreMailDecision } from './suggest-scores'
 import { threadGroupsOf } from './thread-groups'
 import { groupParts, loadMailViews, mailViews, masked, maskRulesFor, summaryView } from './mail-views'
@@ -98,9 +98,6 @@ export async function getInboundMailText(session: AuthorizedSession, projectId: 
   const own = maskText(read.ownText, rules)
   const quoted = read.quoted.map((block) => ({ header: maskText(block.header, rules), text: maskText(block.text, rules) }))
   const anyMasked = own.findings.length > 0 || quoted.some((block) => block.header.findings.length + block.text.findings.length > 0)
-  const forwardedFrom = forwardedOrigin(masked(mail.subject, rules), {
-    quoted: quoted.map((block) => ({ header: block.header.text, text: block.text.text })),
-  })
   return {
     ownText: own.text,
     ownTextTruncated: read.ownTextTruncated,
@@ -115,8 +112,13 @@ export async function getInboundMailText(session: AuthorizedSession, projectId: 
     })),
     masked: anyMasked,
     unreadable: read.unreadable,
-    forwardedFrom,
+    forwardedFrom: forwardedFromOf(mail, rules),
   }
+}
+
+function forwardedFromOf(mail: InboundMailRow, rules: ContentScreenRules | null): InboundMailTextView['forwardedFrom'] {
+  if (!isForwardSubject(mail.subject) || !(mail.originalAuthorName || mail.originalAuthorAddress)) return null
+  return { name: masked(mail.originalAuthorName, rules), address: masked(mail.originalAuthorAddress, rules) }
 }
 
 const SERVED_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'])

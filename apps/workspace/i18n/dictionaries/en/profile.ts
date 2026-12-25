@@ -23,7 +23,6 @@ export const profile = {
     organization: 'Organization',
     role: 'Role',
     noName: 'Not set',
-    noOrganization: 'No organization',
     roles: {
       'org-platform-owner': 'Platform owner',
       admin: 'Administrator',

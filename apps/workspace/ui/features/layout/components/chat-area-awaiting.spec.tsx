@@ -246,6 +246,11 @@ describe('ChatArea — the hand-back offer', () => {
         return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
       }
     )
+    useChatStore.getState = () =>
+      asStoreState<ChatStoreWithHydration>({
+        currentConversation: { id: 's_conv_1', messages },
+        getComposerDraft: () => '',
+      })
   }
 
   const userMessage = (

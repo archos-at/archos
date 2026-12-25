@@ -2,6 +2,7 @@
 
 import type { CSSProperties, JSX } from 'react'
 import { useEffect, useRef } from 'react'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { cn } from '@/lib/utils'
 import { detailCovers, detailPlan, devicePixelRatioOf, maxCanvasPixels, visiblePart, type Box } from '@/features/knowledge/lib/pdf-raster'
 import type { PageSize, PageSource } from './types'
@@ -108,13 +109,12 @@ export function PageCanvas({
         { x: view.left, y: view.top, width: frame.clientWidth, height: frame.clientHeight },
       )
       const dpr = devicePixelRatioOf(typeof window === 'undefined' ? 1 : window.devicePixelRatio)
-      const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
       const plan = detailPlan({
         page: { width, height },
         visible,
         base: pageRaster(size, scale, dpr),
         dpr,
-        maxPixels: maxCanvasPixels(coarse),
+        maxPixels: maxCanvasPixels(isCoarsePointer()),
       })
       if (!plan) return drop()
       if (drawn && detailCovers({ drawn, drawnWidth: width, pageWidth: width, visible })) return

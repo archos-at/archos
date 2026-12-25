@@ -54,7 +54,7 @@ export function WalkMap({
       const renderer = rendererRef.current
       if (!renderer) return
       drawnFor = feet
-      drawPlan(renderer, feet + CUT_ABOVE_FEET_METRES, hidden, openingsRef.current).then(
+      drawPlan(renderer, feet + CUT_ABOVE_FEET_METRES, { hidden }, openingsRef.current).then(
         (drawing) => alive && setMap(walkMapOf(drawing)),
         (error: unknown) => capturePosthogException(error, { source: 'ifc-viewer-walk-map' })
       )

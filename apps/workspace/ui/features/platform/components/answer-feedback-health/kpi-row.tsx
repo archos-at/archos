@@ -24,14 +24,7 @@ export function KpiRow({
   const total = data.totals.up + data.totals.down
   const rateReadable = total >= MIN_RATE_VOTES
   const helpfulRate = total > 0 ? (data.totals.up / total) * 100 : 0
-  const coverage =
-    data.coverage !== undefined
-      ? data.coverage === null
-        ? null
-        : Math.min(100, data.coverage * 100)
-      : data.answers > 0
-        ? Math.min(100, (total / data.answers) * 100)
-        : null
+  const coverage = data.coverage === null ? null : Math.min(100, data.coverage * 100)
   const percent = (value: number, decimals: number): string =>
     t('answerFeedback.percent', { value: formatCount(value, locale, decimals) })
 

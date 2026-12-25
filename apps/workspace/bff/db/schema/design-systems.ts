@@ -82,4 +82,3 @@ export const designSystemFiles = pgTable(
 
 export type DesignSystemRow = typeof designSystems.$inferSelect
 export type NewDesignSystemRow = typeof designSystems.$inferInsert
-export type DesignSystemFileRow = typeof designSystemFiles.$inferSelect

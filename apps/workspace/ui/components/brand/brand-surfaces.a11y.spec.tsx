@@ -37,7 +37,7 @@ describe('brand surfaces, accessibility', () => {
   })
 
   it('a status screen with its drawing keeps one heading; the drawing is decoration', async () => {
-    for (const kind of ['missing', 'closed', 'fault'] as const) {
+    for (const kind of ['missing', 'fault'] as const) {
       const { container, unmount } = render(
         <StatusScreen
           art={<StatusDrawing kind={kind} />}

@@ -385,7 +385,7 @@ async function applySlice(session: AuthorizedSession, run: RootSortRun): Promise
       ...run.movedDocuments,
       ...outcomes.flatMap((o) => {
         const folderId = folderOf.get(o.documentId)
-        return o.ok && o.changed !== false && folderId ? [{ documentId: o.documentId, folderId }] : []
+        return o.ok && folderId ? [{ documentId: o.documentId, folderId }] : []
       }),
     ],
     moveFailures: [

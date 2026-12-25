@@ -2,13 +2,13 @@ import type { Translator } from '@/i18n'
 import type { DimensionCheckData } from '@/shared/cards/schemas'
 import { DimensionArrow, fitScale } from '../../schematics/kit'
 import { sketchRect } from '../../schematics/rough'
-import { label, pick } from '../../lib/diagram-dimensions'
+import { label, pick, toCentimetres } from '../../lib/diagram-dimensions'
 import { POCHE } from './hatch-styles'
 import type { Template } from './template'
 
 export const corridorTemplate = (dims: DimensionCheckData[], t: Translator): Template => {
   const widthDim = pick(dims, ['breite', 'width'])
-  const w = widthDim?.value ?? 120
+  const w = toCentimetres(widthDim) ?? 120
   const wallCm = 25
   const Lc = Math.max(w * 2.6, 280)
   const k = fitScale(Lc, w + 2 * wallCm, 330, 132)

@@ -12,8 +12,8 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
 }))
 
-vi.mock('@/features/documents/hooks/use-office-shelf-documents', () => ({
-  useOfficeShelfDocuments: () => ({
+vi.mock('@/features/documents/hooks/use-document-upload', () => ({
+  useDocumentUpload: () => ({
     uploadFiles: vi.fn(),
     cancelUpload: vi.fn(),
     retryFile: vi.fn(),
@@ -31,7 +31,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,

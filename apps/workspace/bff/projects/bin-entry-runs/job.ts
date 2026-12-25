@@ -12,12 +12,10 @@ import { restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { shelfOfRun } from '@/lib/projects/document-bin-runs/job'
 import { purgeFolderFromBinNow, restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
-import { findActiveBinEntry, type FolderBinPayload } from '@/lib/projects/folder-bin-repository'
+import { findActiveBinEntry, findLatestBinEntry, type FolderBinPayload } from '@/lib/projects/folder-bin-repository'
+import { sliceOf } from '@/lib/projects/run-slice'
 import { findBinEntryRun, updateBinEntryRun } from './repository'
 import type { BinEntryRefusal, BinEntryRefusalReason, BinEntryRunKind } from './types'
-
-export const BIN_ENTRY_SLICE = 10
-export const BIN_ENTRY_SLICE_BUDGET_MS = 120_000
 
 export function binEntryRefusalOf(error: unknown): BinEntryRefusalReason {
   if (!isApiError(error)) return 'failed'
@@ -38,6 +36,14 @@ async function restoreEntry(session: AuthorizedSession, shelf: DocumentShelf, fo
   else await restoreFolderFromBin(session, { shelf, folderId })
 }
 
+async function alreadyWorked(session: AuthorizedSession, kind: BinEntryRunKind, folderId: string): Promise<boolean> {
+  const entry = await withTenant({ organizationId: session.organizationId }, () =>
+    findLatestBinEntry(getDb(), session.organizationId, folderId)
+  )
+  if (kind === 'restore') return entry?.status === 'restored'
+  return entry?.status === 'purged' || Boolean((entry?.payload as Partial<FolderBinPayload> | null)?.purged)
+}
+
 async function workEntry(
   session: AuthorizedSession,
   shelf: DocumentShelf,
@@ -50,6 +56,7 @@ async function workEntry(
     return null
   } catch (error) {
     const reason = binEntryRefusalOf(error)
+    if (reason === 'gone' && (await alreadyWorked(session, kind, folderId))) return null
     if (reason === 'failed') console.warn(`[bin-entry-run] ${kind} of ${folderId} failed:`, error)
     return reason
   }
@@ -61,17 +68,15 @@ async function workSlice(
   shelf: DocumentShelf,
   payload: BinEntryRunPayload
 ): Promise<JobSliceResult<BinEntryRunPayload>> {
-  const started = Date.now()
   const doneIds = [...run.doneIds]
   const refusals: BinEntryRefusal[] = [...run.refusals]
-  let cursor = run.cursor
-  while (cursor < run.entryIds.length && cursor - run.cursor < BIN_ENTRY_SLICE && Date.now() - started <= BIN_ENTRY_SLICE_BUDGET_MS) {
-    const folderId = run.entryIds[cursor]
-    cursor += 1
+  const slice = sliceOf(run.entryIds, run.cursor)
+  for (let folderId = slice.take(); folderId !== undefined; folderId = slice.take()) {
     const reason = await workEntry(session, shelf, run.kind, folderId)
     if (reason) refusals.push({ folderId, reason })
     else doneIds.push(folderId)
   }
+  const cursor = slice.next()
   const finished = cursor >= run.entryIds.length
   const saved = await updateBinEntryRun(
     session.organizationId,

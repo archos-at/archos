@@ -26,7 +26,7 @@ import { scanForStorage } from './malware-scan'
 import { INBOUND_MAIL_ADDRESS_STAGED_BYTES, INBOUND_MAIL_ORGANIZATION_STAGED_BYTES } from './receive'
 import { rereadHeldText } from './receive-reread'
 import { queueSenderFiling } from './receive-sender'
-import { queueReceiveJob } from './repository'
+import { findMailForReceive, queueReceiveJob } from './repository'
 import { eraseStagedObjects, readStagedObject } from './staging'
 import * as sweeps from './sweep-repository'
 
@@ -133,7 +133,7 @@ export async function sweepStalledMoves(now: Date): Promise<SweepCounts> {
   const before = new Date(now.getTime() - STALLED_MOVE_MS)
   const rows = await discover('stalled original moves', () => sweeps.findStalledMoves(before, SWEEP_BATCH))
   await eachRow(rows, result, (row) => `the original move of mail ${row.id}`, async (row) => {
-    const mail = await sweeps.findMailRow(row.id)
+    const mail = await findMailForReceive(row.id)
     if (!mail?.originalMovePendingAt) return
     const entry = await findEntryOfMail(row.projectId, row.id)
     if (entry) {
@@ -237,7 +237,7 @@ export async function sweepEndedParts(now: Date): Promise<SweepCounts> {
 
   const mails = await discover('mail to settle', () => sweeps.findMailsToSettle(now, SWEEP_BATCH))
   await eachRow(mails, result, (row) => `the settle of mail ${row.id}`, async (row) => {
-    const mail = await sweeps.findMailRow(row.id)
+    const mail = await findMailForReceive(row.id)
     if (!mail || mail.status !== 'waiting') return
     if (!(await sweeps.settleEndedMail(mail, row.held, now))) return
     result.settled += 1
@@ -391,19 +391,24 @@ const rank = (notice: InboundMailCapNotice | null) => (notice ? CAP_RANK[notice]
 export async function sweepCaps(now: Date): Promise<SweepCounts> {
   const result = counts('told', 'settled')
   const caps = { address: INBOUND_MAIL_ADDRESS_STAGED_BYTES, organization: INBOUND_MAIL_ORGANIZATION_STAGED_BYTES }
-  const rows = await discover('addresses near their caps', () => sweeps.findAddressCapStates(caps, SWEEP_BATCH))
-  await eachRow(rows, result, (row) => `the cap notice of address ${row.id}`, async (row) => {
-    const notice = capNoticeFor(row)
-    if (notice === row.capNotice) return
-    if (!(await sweeps.setCapNotice(row.id, row.capNotice, notice, now))) return
-    if (rank(notice) > rank(row.capNotice) && notice) {
-      await announceCapReached({ organizationId: row.organizationId, projectId: row.projectId, addressId: row.id, notice })
-      result.told += 1
-    } else if (notice === null) {
-      await settleCapReached(row.organizationId, row.id)
-      result.settled += 1
-    }
-  })
+  let after: string | null = null
+  do {
+    const page: string | null = after
+    const rows: sweeps.AddressCapState[] = await discover('addresses near their caps', () => sweeps.findAddressCapStates(caps, SWEEP_BATCH, page))
+    await eachRow(rows, result, (row) => `the cap notice of address ${row.id}`, async (row) => {
+      const notice = capNoticeFor(row)
+      if (notice === row.capNotice) return
+      if (!(await sweeps.setCapNotice(row.id, row.capNotice, notice, now))) return
+      if (rank(notice) > rank(row.capNotice) && notice) {
+        await announceCapReached({ organizationId: row.organizationId, projectId: row.projectId, addressId: row.id, notice })
+        result.told += 1
+      } else if (notice === null) {
+        await settleCapReached(row.organizationId, row.id)
+        result.settled += 1
+      }
+    })
+    after = rows.length === SWEEP_BATCH ? rows[rows.length - 1].id : null
+  } while (after !== null)
   return result
 }
 

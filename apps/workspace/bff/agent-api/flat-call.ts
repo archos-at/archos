@@ -1,6 +1,6 @@
 import type { OperationInput } from './dispatch'
 import { type FlatField, PROJECT_ID, flatFieldsOf, laidFlat } from './flat-input'
-import { isObject } from './input-fields'
+import { isRecord } from './json-record'
 import {
   type AgentOperation,
   type DoorOperation,
@@ -47,7 +47,7 @@ export function shownFieldsOf(route: AgentOperation, place: Place, input: Operat
 function withoutOldShelf(flat: Flat, route: AgentOperation): Flat {
   const { scope: _scope, projectId: _projectId, ...rest } = flat
   if (route.shelfSelector?.in !== 'fields') return rest
-  if (!isObject(flat.fields)) return flat
+  if (!isRecord(flat.fields)) return flat
   const fields = withoutOldShelf(flat.fields, { ...route, shelfSelector: { ...route.shelfSelector, in: 'body' } })
   const { fields: _fields, ...others } = flat
   return Object.keys(fields).length > 0 ? { ...others, fields } : others

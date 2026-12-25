@@ -72,8 +72,8 @@ CARD_EXAMPLES: dict[str, dict] = {
         "room_floor_area_m2": 25,
         "glass_area": {
             "label": "Lichteintrittsfläche",
-            "value": 3.0,
-            "required": 2.5,
+            "value": 3.2,
+            "required": 3.0,
             "unit": "m²",
             "comparator": ">=",
             "status": "pass",

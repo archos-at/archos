@@ -81,7 +81,7 @@ function createLimiter(rule, storeClient) {
  *
  * `rate-limiter-flexible` signals three different things by rejecting:
  * a refusal (a `RateLimiterRes`, or a map of them from a union), and a store
- * failure (a real `Error`). Collapsing them here is what lets every caller —
+ * failure (an `Error`, or a map of them from a union). Collapsing them here is what lets every caller —
  * TypeScript route, CommonJS socket proxy — handle one shape.
  *
  * **Store failures fail open** (`degraded: true`). These are abuse bounds; a
@@ -100,8 +100,9 @@ async function consumeLimiter(limiter, key, points = 1) {
     const result = await limiter.consume(key, points)
     return { allowed: true, retryAfterMs: 0, remaining: minRemaining(result), degraded: false }
   } catch (rejection) {
-    if (rejection instanceof Error) {
-      console.warn('[limits] store unavailable, allowing:', rejection.message)
+    const storeFailure = storeFailureOf(rejection)
+    if (storeFailure) {
+      console.warn('[limits] store unavailable, allowing:', storeFailure.message)
       return { allowed: true, retryAfterMs: 0, remaining: 0, degraded: true }
     }
     const wait = maxMsBeforeNext(rejection)
@@ -112,6 +113,11 @@ async function consumeLimiter(limiter, key, points = 1) {
       degraded: false,
     }
   }
+}
+
+function storeFailureOf(rejection) {
+  const causes = rejection instanceof Error ? [rejection] : Object.values(rejection ?? {})
+  return causes.every((cause) => cause instanceof Error) ? causes[0] : undefined
 }
 
 /**

@@ -4,7 +4,7 @@ import { UserRoundPlus } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { OfficeConnectors } from '@/features/connectors'
-import { MemberConnectorsCard } from '@/features/organization/components/member-connectors-card'
+import { OfficeSwitchCard } from '@/features/organization/components/office-switch-card'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { withPageSession } from '@/lib/auth/require-auth'
@@ -38,7 +38,8 @@ export default async function OrganizationConnectorsPage(): Promise<JSX.Element>
             <CardDescription>{t('memberConnectors.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <MemberConnectorsCard
+            <OfficeSwitchCard
+              kind="memberConnectors"
               canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
               initial={await memberConnectorsAllowed(session.organizationId)}
             />

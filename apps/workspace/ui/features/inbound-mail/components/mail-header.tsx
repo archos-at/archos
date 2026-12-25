@@ -10,9 +10,8 @@ import { Toggletip, TooltipContent, TooltipTrigger } from '@/components/ui/toolt
 import { useLocale, useTranslations } from '@/i18n'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { downloadFetched } from '@/lib/browser-download'
-import type { InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { formatAbsoluteTime, formatCalendarDate } from '@/lib/format'
-import type { ForwardedOrigin } from '@/lib/inbound-mail/forwarded'
+import type { InboundMailTextView, InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
+import { formatAbsoluteTime, formatDate } from '@/lib/format'
 import { displaySubject } from '@/lib/inbound-mail/subject'
 import { cn } from '@/lib/utils'
 import { expiryShownInline } from '../lib/evidence'
@@ -23,7 +22,7 @@ import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
 export interface MailHeaderProps {
   view: InboundMailView
-  forwarded: ForwardedOrigin | null
+  forwarded: InboundMailTextView['forwardedFrom']
   originalUrl: string
   now?: number
 }
@@ -35,7 +34,7 @@ export function MailHeader({ view, forwarded, originalUrl, now }: MailHeaderProp
   const [detailsOpen, setDetailsOpen] = useState(false)
   const subject = displaySubject(view.subject) ?? view.parts.find((part) => part.kind === 'message')?.filedAs?.name ?? t('row.noSubject')
   const recipients = view.participants.filter((participant) => participant.role !== 'from')
-  const expiry = formatCalendarDate(view.expiresAt, locale)
+  const expiry = formatDate(view.expiresAt, locale)
   const expirySoon = expiryShownInline(view, now ?? Date.now())
 
   const download = async (): Promise<void> => {
@@ -65,8 +64,7 @@ export function MailHeader({ view, forwarded, originalUrl, now }: MailHeaderProp
           {subject}
         </h2>
         {/* Who on the first line; how far the domain is confirmed, when it arrived and the way to the rest on the second,
-            all muted. One line of six facts was the densest on the page, and a date at the far edge was 600px from its
-            name (on a phone a line of its own). Both wrap on a phone, never truncate. */}
+            all muted. Both wrap on a phone, never truncate. */}
         <div className="flex flex-col gap-1" data-testid="mail-header-line">
           {view.sender && (
             <span className="text-foreground min-w-0 text-sm [overflow-wrap:anywhere]" data-testid="mail-header-from">
@@ -77,7 +75,7 @@ export function MailHeader({ view, forwarded, originalUrl, now }: MailHeaderProp
           <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs">
             {/* Trust is never folded away. */}
             {view.sender && <SenderTrustLine sender={view.sender} impersonation={view.impersonation} claim={mailClaimOf(view)} />}
-            {/* On a phone the time starts its own line: a dot left at the end of the trust's line read as a fault. */}
+            {/* On a phone the time starts its own line, so no dot is left at the end of the trust's line. */}
             {view.sender && <MetaDot className="max-sm:hidden" />}
             {/* The time and „Details“ keep together, so on a phone „Details“ never stands on a line of its own. */}
             <span className="inline-flex items-center gap-x-1 whitespace-nowrap max-sm:basis-full">

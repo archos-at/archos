@@ -41,6 +41,20 @@ describe('writeAtStart', () => {
     editor.view.dispatch(editor.state.tr.insertText(' bleibt.'))
     expect(editor.state.doc.textContent).toBe('Die Attika bleibt.')
   })
+
+  it.each([
+    ['Anwesend: alle\nThema: Dach', ['Anwesend: alle', 'Thema: Dach und']],
+    ['Anwesend: alle\n\nThema: Dach', ['Anwesend: alle', 'Thema: Dach und']],
+    ['Anwesend: alle\n', ['Anwesend: alle', ' und']],
+  ])('keeps the lines that were typed ahead apart, and goes on in the last: %j', (carried, lines) => {
+    open('# Stand\n')
+    writeAtStart(editor.view, carried, 'after')
+    editor.view.dispatch(editor.state.tr.insertText(' und'))
+    expect(editor.state.doc.children.map(({ textContent }) => textContent)).toEqual([...lines, 'Stand'])
+    editor.commands.undo()
+    editor.commands.undo()
+    expect(editor.state.doc.children.map(({ textContent }) => textContent)).toEqual(['Stand'])
+  })
 })
 
 describe('leavesTop', () => {

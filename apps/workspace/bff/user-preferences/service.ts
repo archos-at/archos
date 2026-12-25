@@ -1,17 +1,15 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { findUserPreferences, upsertUserPreferences } from './repository'
+import { changeUserPreferences, findUserPreferences } from './repository'
 
 export async function getUserPreferences(session: AuthorizedSession): Promise<Record<string, unknown>> {
   return (await findUserPreferences(session.userId, session.organizationId)) ?? {}
 }
 
+/** `patch` may be worked out from what is stored; it then replaces the top-level keys it names. */
 export async function mergeUserPreferences(
   session: AuthorizedSession,
-  patch: Record<string, unknown>,
+  patch: Record<string, unknown> | ((current: Record<string, unknown>) => Record<string, unknown>),
 ): Promise<Record<string, unknown>> {
-  const existing = (await findUserPreferences(session.userId, session.organizationId)) ?? {}
-  const merged = { ...existing, ...patch }
-  await upsertUserPreferences(session.userId, session.organizationId, merged)
-  return merged
+  return changeUserPreferences(session.userId, session.organizationId, typeof patch === 'function' ? patch : () => patch)
 }

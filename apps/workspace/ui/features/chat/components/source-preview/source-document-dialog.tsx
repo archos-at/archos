@@ -8,13 +8,11 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { LawTextDialog } from '@/features/knowledge/components/ris-document-dialog'
 import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 import type { SourceTint } from '@/lib/source-kinds'
-import { citedAndOpenedPage, citedFileName, resolveCitationTarget, type CitationRef } from '../../lib/citations'
-import { useChatStore } from '../../store'
+import { citedAndOpenedPage, type CitationRef } from '../../lib/citations'
 import { CopySourceCitationButton } from '../CopyCitation'
 import { CopyCitationLinkButton } from '../CopyCitationLink'
-import { documentProjectId } from './citation-label'
-import { useConversationId, useSourcePreviewIndex } from './use-source-preview-index'
 import { useCitationDownload } from './use-citation-download'
+import { useCitationTarget } from './use-citation-target'
 import { useDocumentPreview } from './use-document-preview'
 import { EMPTY_DOCUMENT_TARGET } from './document-target'
 
@@ -23,20 +21,7 @@ export const SourceDocumentDialog: FC<{
   citation: CitationRef
   onClose: () => void
 }> = ({ open = true, citation, onClose }) => {
-  const projectId = useChatStore((s) => s.projectId)
-  const conversationId = useConversationId()
-  const previewIndex = useSourcePreviewIndex(
-    documentProjectId(citation.document, projectId),
-    conversationId,
-    !citation.document.url,
-    citedFileName(citation.document),
-    citation.document.storedDocumentId ?? null
-  )
-  const target = resolveCitationTarget(citation.document, {
-    locus: citation.locus,
-    storedDocuments: previewIndex?.storedDocuments,
-    baseCorpusFiles: previewIndex?.baseCorpusFiles,
-  })
+  const { target, previewIndex } = useCitationTarget(citation)
   const isDocument = target.kind === 'document'
   const isRis = target.kind === 'ris'
   const downloadTarget = target.kind === 'download' ? target : null

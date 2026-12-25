@@ -41,10 +41,10 @@ const SHARED_ENTRIES: ResourceAccessEntry[] = [
 const PROJECT_ENTRIES: ResourceAccessEntry[] = [
   entry(ME, 'Matthias Bigl', 'owner', 'creator'),
   entry('u-sabine', 'Sabine Gruber', 'owner', 'grant', ME),
-  entry('u-anna', 'Anna Weber', 'collaborator', 'visibility-project'),
-  entry('u-markus', 'Markus Hofer', 'collaborator', 'visibility-project'),
-  entry('u-klaus', 'Klaus Berger', 'collaborator', 'visibility-project'),
-  entry('u-eva', 'Eva Ritter', 'viewer', 'visibility-project'),
+  entry('u-anna', 'Anna Weber', 'collaborator', 'grant', ME),
+  entry('u-markus', 'Markus Hofer', 'collaborator', 'grant', ME),
+  entry('u-klaus', 'Klaus Berger', 'collaborator', 'grant', ME),
+  entry('u-eva', 'Eva Ritter', 'viewer', 'grant', ME),
   entry('u-jonas', 'Jonas Steiner', 'viewer', 'grant', 'u-sabine'),
 ]
 

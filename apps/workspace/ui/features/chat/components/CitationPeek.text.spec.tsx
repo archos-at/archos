@@ -12,7 +12,9 @@ const lifecycle = vi.hoisted(() => ({ listVersions: vi.fn() }))
 vi.mock('@/lib/documents/lifecycle-client', () => ({ documentLifecycleClient: lifecycle }))
 
 const openCurrent = vi.hoisted(() => vi.fn())
-vi.mock('../hooks/use-open-current-revision', () => ({ useOpenCurrentRevision: () => openCurrent }))
+vi.mock('../hooks/use-open-current-revision', () => ({
+  useOpenCurrentRevision: (projectId: string | null) => (current: unknown) => openCurrent(current, projectId),
+}))
 
 const V2 = 'cccccccc-0000-4000-8000-000000000002'
 const V4 = 'cccccccc-0000-4000-8000-000000000004'
@@ -123,15 +125,16 @@ describe('a citation of an earlier version of a page', () => {
     expect(openCurrent).not.toHaveBeenCalled()
   })
 
-  test('opens the current file by itself where the cited one is a PDF, which opens the version it quoted', async () => {
+  test('opens the current file by itself, from the project it lies in, where the cited one is a PDF, which opens the version it quoted', async () => {
     const documentId = 'bbbbbbbb-0000-4000-8000-0000000000b2'
     lifecycle.listVersions.mockResolvedValue(listing(documentId, version(V2, 2, 'superseded')))
     const onOpen = vi.fn()
     const user = userEvent.setup()
-    render(<CitationPeek citation={refOf(cited({ line, storedDocumentId: documentId, fileName: 'Plan.pdf' }))} onOpen={onOpen} />)
+    const project = { id: 'dddddddd-0000-4000-8000-000000000001', name: 'Haus am Park', status: 'active' as const }
+    render(<CitationPeek citation={refOf(cited({ line, storedDocumentId: documentId, fileName: 'Plan.pdf', project }))} onOpen={onOpen} />)
 
     await user.click(await screen.findByRole('button', { name: 'v4 is current, open this version' }))
-    expect(openCurrent).toHaveBeenCalledWith({ id: documentId, filename: 'Plan.pdf' })
+    expect(openCurrent).toHaveBeenCalledWith({ id: documentId, filename: 'Plan.pdf' }, project.id)
     expect(onOpen).not.toHaveBeenCalled()
   })
 

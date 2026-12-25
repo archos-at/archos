@@ -1,12 +1,14 @@
+import threading
+from unittest.mock import MagicMock
+
 import pytest
+from knowledge_layer.catalog import KnowledgeCatalog
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import _resolve_target_collections
 from knowledge_layer.search import merge_results
 from knowledge_layer.search import restrict_scope_to_turn
 
-from agent.knowledge.base import TTLCleanupMixin
 from agent.knowledge.schema import Chunk
-from agent.knowledge.schema import CollectionInfo
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 
@@ -322,45 +324,10 @@ class TestMergeDiversity:
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.9), ("a.pdf", 0.8)]
 
 
-class _FakeReaper(TTLCleanupMixin):
-    backend_name = "fake"
-
-    def __init__(self, collections):
-        self._collections = collections
-        self.deleted = []
-        self._ttl_hours = 24
-
-    def list_collections(self):
-        return self._collections
-
-    def delete_collection(self, name):
-        self.deleted.append(name)
-        return True
-
-
-def _expired_collection(name: str) -> CollectionInfo:
-    from datetime import UTC
-    from datetime import datetime
-    from datetime import timedelta
-
-    return CollectionInfo(
-        name=name,
-        backend="fake",
-        updated_at=datetime.now(UTC) - timedelta(days=30),
-    )
-
-
-class TestTTLSessionExclusion:
-    def test_only_session_collections_reaped(self):
-        reaper = _FakeReaper(
-            [
-                _expired_collection("s_session1"),
-                _expired_collection("base_corpus"),
-                _expired_collection("project_corpus"),
-            ]
-        )
-        reaper._cleanup_expired_collections()
-        assert reaper.deleted == ["s_session1"]
+def test_a_collection_lasts_until_someone_deletes_it() -> None:
+    running = set(threading.enumerate())
+    KnowledgeCatalog({"generate_summary": False, "summary_llm": MagicMock()})
+    assert set(threading.enumerate()) == running
 
 
 if __name__ == "__main__":

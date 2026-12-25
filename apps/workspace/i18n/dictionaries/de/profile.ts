@@ -25,7 +25,6 @@ export const profile: typeof en.profile = {
     organization: 'Organisation',
     role: 'Rolle',
     noName: 'Nicht festgelegt',
-    noOrganization: 'Keine Organisation',
     roles: {
       'org-platform-owner': 'Plattform-Inhaber',
       admin: 'Administrator',

@@ -38,7 +38,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('./audience-reach', () => ({
-  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7, ownProjectId: null })),
+  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7 })),
 }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   recordCrossProjectHandOut: vi.fn(
@@ -308,6 +308,17 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
 
     expect(state.groupedCalls[0].collections).not.toContain('proj_1')
     expect(result.hits.map((found) => found.filename)).toEqual(['b.pdf'])
+  })
+
+  it('counts a project it could not read as not searched, looks up nothing in it, and does not page back to it', async () => {
+    const [one, two, three] = state.reachable
+    state.failing.add(one.id)
+
+    const result = await searchAcrossProjects(caller(), search({}))
+
+    expect(result).toMatchObject({ projectsInScope: 3, projectsSearched: 2, nextOffset: null })
+    expect(state.decisionScopes.map((scope) => scope.projectId)).toEqual([two.id, three.id])
+    expect(state.permitScopes.map((scope) => scope.projectId)).toEqual([two.id, three.id])
   })
 
   it('reports a page no project of which could be authorized as an upstream error, not as searched and empty', async () => {

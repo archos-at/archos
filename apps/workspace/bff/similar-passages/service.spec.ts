@@ -64,6 +64,7 @@ vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
 })
 
 import { ServiceUnavailableError } from '@/lib/api/errors'
+import { getAccessibleDocument } from '@/lib/documents/access'
 import { findDocumentsByFilenames, findDocumentsByIds } from '@/lib/documents/repository'
 import { toListedDocuments } from '@/lib/documents/shelf-listing'
 import type { ListedDocument } from '@/lib/documents/shelf-listing'
@@ -227,6 +228,39 @@ describe('a Bürobibliothek hit that names its document by id', () => {
     expect(findDocumentsByFilenames).not.toHaveBeenCalled()
     expect(JSON.stringify(response)).toContain(SUBMISSION_ID)
     expect(JSON.stringify(response)).not.toContain(DRAFT_ID)
+  })
+})
+
+describe('a hit on the reader’s own shelf', () => {
+  it('is listed as the reader, who sees the newer Fassung there that replaces it', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValueOnce({
+      id: 'd-own',
+      collectionName: 'personal_org_1__u1',
+      filename: 'quelle.pdf',
+      projectId: null,
+      scope: 'personal',
+      status: 'completed',
+      screeningOutcome: 'clean',
+    } as never)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              documents: [{ collection: 'personal_org_1__u1', file_name: 'Skizze v1.pdf', passages: [{ chunk_id: 'c1', snippet: 'Attika', page_number: 1, score: 0.9 }] }],
+              origin: 'point',
+            }),
+            { status: 200 }
+          )
+      )
+    )
+    vi.mocked(findDocumentsByFilenames).mockResolvedValueOnce([{ id: 'v1' } as never])
+    vi.mocked(toListedDocuments).mockResolvedValue([])
+
+    await findSimilarPassages(session, request)
+
+    expect(toListedDocuments).toHaveBeenCalledWith(session, [{ id: 'v1' }], { kind: 'screened-only', userId: 'u1' })
   })
 })
 

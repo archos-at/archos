@@ -41,7 +41,7 @@ describe('WalkMap', () => {
     const walker = walkerInTheFirstFrame()
     stage()
     expect(await walker).toBe('translate(100.0 60.0) rotate(0.0)')
-    expect(drawPlan).toHaveBeenLastCalledWith(renderer, expect.closeTo(4), null, null)
+    expect(drawPlan).toHaveBeenLastCalledWith(renderer, expect.closeTo(4), { hidden: null }, null)
   })
 
   it('walks to the point clicked on the map, on the same storey', async () => {

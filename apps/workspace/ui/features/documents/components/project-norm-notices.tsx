@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type JSX } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Archive } from 'lucide-react'
 import { toast } from 'sonner'
@@ -31,15 +31,31 @@ export interface ProjectNormNoticesProps {
   onAwaited?: (documentIds: readonly string[]) => void
 }
 
-export function ProjectNormNotices({ projectId, folderId, revision, run, awaiting, onAwaited }: ProjectNormNoticesProps): JSX.Element | null {
+export function ProjectNormNotices(props: ProjectNormNoticesProps): JSX.Element {
+  return <FolderNormNotices key={`${props.projectId}/${props.folderId ?? ''}`} {...props} />
+}
+
+function FolderNormNotices({ projectId, folderId, revision, run, awaiting, onAwaited }: ProjectNormNoticesProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const [norms, setNorms] = useState<ProjectNormsResponse | null>(null)
   const [asked, setAsked] = useState<readonly NormOffer[] | null>(null)
   const [blocked, setBlocked] = useState<string | null>(null)
 
+  const latestRead = useRef(0)
+  const left = useRef(false)
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+    }
+  }, [])
+
   const load = useCallback(async () => {
+    const read = ++latestRead.current
+    const overtaken = () => left.current || read !== latestRead.current
     try {
       const listed = await fetchProjectNorms(projectId, folderId, run)
+      if (overtaken()) return
       setNorms(listed)
       const arrived = listed.canWrite && awaiting ? listed.offers.filter((offer) => awaiting.has(offer.documentId)) : []
       if (arrived.length > 0) {
@@ -47,7 +63,7 @@ export function ProjectNormNotices({ projectId, folderId, revision, run, awaitin
         onAwaited?.(arrived.map((offer) => offer.documentId))
       }
     } catch {
-      setNorms(null)
+      if (!overtaken()) setNorms(null)
     }
   }, [projectId, folderId, run, awaiting, onAwaited])
 

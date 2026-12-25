@@ -9,8 +9,8 @@
  * calls the same routes on the same cadences. The backend, the CronJobs and this
  * clock each have a test holding them to `contracts/housekeeping-routes.json`.
  *
- * Failures follow the scheduler's rule (`failure-streak.js`): a transient one is
- * a WARN, a streak escalates once, and anything else is an ERROR.
+ * A transient failure is a WARN, a streak of them escalates once
+ * (`failure-streak.js`), and anything else is an ERROR.
  */
 
 const {

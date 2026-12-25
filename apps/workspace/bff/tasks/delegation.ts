@@ -23,10 +23,7 @@ import type { Locale } from '@/i18n/config'
 import * as repository from './repository'
 import { recordSubmission } from './run-moves'
 import { submittedRunStatus } from './task-vocabulary'
-import { TASK_GOAL_MAX_CHARS } from './wire'
 import { PRODUCT_NAME } from '@/lib/brand'
-
-export { TASK_GOAL_MAX_CHARS }
 
 export const COMMISSION_PERMISSIONS = ['project:edit', 'project:documents:write'] as const
 
@@ -132,9 +129,6 @@ export async function delegateTask(
 
   const goal = input.goal.trim()
   if (!goal) throw new UnprocessableError('A task needs a goal')
-  if (goal.length > TASK_GOAL_MAX_CHARS) {
-    throw new UnprocessableError(`A goal is at most ${TASK_GOAL_MAX_CHARS} characters`)
-  }
   if (input.kind === 'revision' && !input.subject) {
     throw new UnprocessableError('A revision task needs the version it is revising')
   }
@@ -157,7 +151,7 @@ export async function delegateTask(
 
   const engine = TASK_ENGINES[input.kind]
   const instruction = engine.instruction(goal)
-  const source = quoteSource(instruction, input.sourceText)
+  const source = quoteSource(input.kind, instruction, input.sourceText)
   const prompt = source.block ? `${instruction}${PROMPT_SEPARATOR}${source.block}` : instruction
   if (source.refusal && input.cadence) throw new UnprocessableError(source.refusal)
   const requester = input.requester ?? { userId: session.userId, email: session.email }
@@ -311,9 +305,9 @@ interface QuotedSource {
   refusal: string | null
 }
 
-function quoteSource(instruction: string, text: string | null | undefined): QuotedSource {
+function quoteSource(kind: DelegatableTaskKind, instruction: string, text: string | null | undefined): QuotedSource {
   const body = (text ?? '').trim()
-  if (!body) return { block: '', refusal: null }
+  if (!body) return { block: '', refusal: kind === 'revision' ? NOTHING_TO_REVISE : null }
   const block = ['Die bisherige Fassung, wörtlich:', '', '```markdown', body, '```'].join('\n')
   const room = AGENT_RUN_INPUT_MAX_CHARS - instruction.length - PROMPT_SEPARATOR.length
   if (block.length <= room) return { block, refusal: null }
@@ -321,10 +315,15 @@ function quoteSource(instruction: string, text: string | null | undefined): Quot
   return { block: '', refusal: tooLongToRevise(body.length, budget) }
 }
 
+const NOTHING_TO_REVISE = [
+  'Der Text der zurückgegebenen Fassung ließ sich nicht lesen, deshalb wurde sie nicht überarbeitet. Sie bleibt unverändert;',
+  'über „Mit ' + PRODUCT_NAME + ' besprechen“ am Dokument lässt sie sich überarbeiten.',
+].join(' ')
+
 function tooLongToRevise(length: number, budget: number): string {
   return [
     `Das Dokument ist mit ${formatCount(length, 'de-AT')} Zeichen zu lang für einen Überarbeitungsauftrag`,
     `(höchstens ${formatCount(budget, 'de-AT')} Zeichen). Die zurückgegebene Fassung bleibt unverändert;`,
-    'über „Mit ' + PRODUCT_NAME + ' besprechen“ am Dokument lässt sie sich abschnittsweise überarbeiten.',
+    'über „' + PRODUCT_NAME + ' fragen“ am Dokument lässt sie sich abschnittsweise überarbeiten.',
   ].join(' ')
 }

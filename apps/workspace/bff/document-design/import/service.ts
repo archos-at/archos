@@ -5,37 +5,22 @@ import { DESIGN_FILE, type DesignJson } from '../compile'
 import { DESIGN_SYSTEM_MAX_BYTES, PLATFORM_DEFAULT_ID, type DesignSystemImportInput, type TakenFile } from '../design-system-wire'
 import { platformDesignSystem } from '../resolve'
 import { type Material, sentFile, storedDocument } from './material'
-import { propose, type ProposedFace, type SlotSource } from './propose'
+import { propose, type Proposal } from './propose'
 import { OFFICE_EXTENSIONS, readOfficeFile } from './read-office'
 import { readPdfFile } from './read-pdf'
 import type { FoundFile, Reading } from './reading'
 
-export interface ImportedFile {
-  readonly kind: FoundFile['kind']
-  readonly path: string | null
-  readonly slot: string | null
-  readonly source: string
-  readonly mediaType: string
+export interface ImportedFile extends Omit<FoundFile, 'bytes' | 'slot' | 'documentId'> {
   readonly bytes: number
-  readonly family?: string
-  readonly weight?: number
-  readonly italic?: boolean
-  readonly embedding?: FoundFile['embedding']
-  readonly subset?: boolean
+  readonly slot: string | null
   /** Named for a stored document: a save takes the file by it (`fromDocuments`), so its bytes are not answered. */
   readonly documentId: string | null
   readonly contentBase64: string | null
 }
 
-export interface DesignSystemImport {
+export interface DesignSystemImport extends Omit<Proposal, 'files'> {
   readonly from: typeof PLATFORM_DEFAULT_ID
-  readonly design: DesignJson
-  readonly readme: string
-  readonly sources: SlotSource[]
-  readonly lifted: { slot: string; from: string; to: string }[]
-  readonly faces: ProposedFace[]
   readonly files: ImportedFile[]
-  readonly notes: string[]
 }
 
 const READABLE = [...OFFICE_EXTENSIONS, '.pdf']
@@ -103,14 +88,5 @@ export async function importDesignSystem(session: AuthorizedSession, input: Desi
   const text = (path: string) => Buffer.from(brand.files.get(path) ?? new Uint8Array()).toString('utf8')
   const proposal = propose({ design: JSON.parse(text(DESIGN_FILE)) as DesignJson }, readings)
   await Promise.all(material.map((file) => file.handedOver()))
-  return {
-    from: PLATFORM_DEFAULT_ID,
-    design: proposal.design,
-    readme: proposal.readme,
-    sources: proposal.sources,
-    lifted: proposal.lifted,
-    faces: proposal.faces,
-    files: proposal.files.map(asImported),
-    notes: proposal.notes,
-  }
+  return { from: PLATFORM_DEFAULT_ID, ...proposal, files: proposal.files.map(asImported) }
 }

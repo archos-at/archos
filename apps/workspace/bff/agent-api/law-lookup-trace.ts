@@ -1,12 +1,10 @@
 import type { OperationResult } from './dispatch'
+import { isRecord } from './json-record'
 
 export interface ObservedCall {
   readonly input: Record<string, unknown>
   readonly output: Record<string, unknown>
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function firstLine(body: Record<string, unknown>): string {
   const result = body.result

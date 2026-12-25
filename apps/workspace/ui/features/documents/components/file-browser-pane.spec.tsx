@@ -6,6 +6,8 @@ import { FileSearchField } from './file-search-bar'
 import { useFileSearch } from '../hooks/use-file-search'
 import { projectSearchScope } from '../lib/file-shelf'
 import { documentSearchAnswer, fileSearchHit } from '@/test-utils/search-answers'
+import { SectionPlaceLine, SectionPlaceScope, useSectionPlace } from '@/components/shell/section-place'
+import { SectionLevelTools, SectionToolRowScope } from '@/components/shell/section-tool-row'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { FileItem, FolderItem } from './project-file-workspace'
@@ -54,29 +56,42 @@ type HarnessProps = Omit<Partial<PaneProps>, 'search'> & {
   projectId?: string
 }
 
+function ShelfHeadRows() {
+  const place = useSectionPlace()
+  return (
+    <>
+      <SectionLevelTools />
+      {place && <SectionPlaceLine place={place} />}
+    </>
+  )
+}
+
 function Harness({ projectId, ...paneProps }: HarnessProps) {
   const t = useTranslations(filesCopy)
   const search = useFileSearch(projectId ? projectSearchScope(projectId) : undefined)
   return (
-    <>
-      <FileSearchField
-        value={search.query}
-        onChange={search.setQuery}
-        onSubmit={search.run}
-        onClear={search.clear}
-        placeholder={search.canSearch ? t('browser.semantic.searchPlaceholder') : t('browser.searchPlaceholder')}
-        searchLabel={t('browser.searchLabel')}
-        resetLabel={t('browser.resetSearch')}
-      />
-      <FileBrowserPane
-        files={files}
-        selectedFileId={null}
-        onSelectFile={vi.fn()}
-        isLoading={false}
-        {...paneProps}
-        search={search}
-      />
-    </>
+    <SectionPlaceScope root="Documents">
+      <SectionToolRowScope enabled>
+        <ShelfHeadRows />
+        <FileSearchField
+          value={search.query}
+          onChange={search.setQuery}
+          onSubmit={search.run}
+          onClear={search.clear}
+          placeholder={search.canSearch ? t('browser.semantic.searchPlaceholder') : t('browser.searchPlaceholder')}
+          searchLabel={t('browser.searchLabel')}
+          resetLabel={t('browser.resetSearch')}
+        />
+        <FileBrowserPane
+          files={files}
+          selectedFileId={null}
+          onSelectFile={vi.fn()}
+          isLoading={false}
+          {...paneProps}
+          search={search}
+        />
+      </SectionToolRowScope>
+    </SectionPlaceScope>
   )
 }
 
@@ -155,7 +170,7 @@ describe('FileBrowserPane — folder drill-down', () => {
     expect(within(breadcrumb).getByText('EG')).toBeInTheDocument()
     await user.click(within(breadcrumb).getByRole('button', { name: 'Pläne' }))
     expect(onNavigate).toHaveBeenCalledWith('root-1')
-    await user.click(within(breadcrumb).getByRole('button', { name: 'All Files' }))
+    await user.click(within(breadcrumb).getByRole('button', { name: 'Documents' }))
     expect(onNavigate).toHaveBeenCalledWith(null)
   })
 
@@ -533,7 +548,7 @@ describe('FileBrowserPane — search zero-match', () => {
     renderPane()
 
     await user.type(screen.getByRole('textbox', { name: /search files/i }), 'zzzz')
-    await user.click(screen.getByRole('button', { name: /clear search/i }))
+    await user.click(screen.getByText('Clear search'))
 
     expect(screen.getByText('site-plan.pdf')).toBeInTheDocument()
     expect(screen.getByText('permit.pdf')).toBeInTheDocument()

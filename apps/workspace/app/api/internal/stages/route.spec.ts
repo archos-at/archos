@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workos/feature-flags', () => ({
   enabledPostAnswerStages: vi.fn().mockResolvedValue([]),
-  isDeepResearchEnabledForOrg: vi.fn().mockResolvedValue(true),
   isTaskAutomationEnabledForOrg: vi.fn().mockResolvedValue(true),
   isOrgFeatureEnabled: vi.fn(),
 }))

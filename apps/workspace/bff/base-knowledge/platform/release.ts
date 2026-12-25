@@ -18,6 +18,7 @@ export interface PublishOutcome {
   channel: ReleaseChannel
   moved: number
   indexRuns: string[]
+  unreleasedFiles: string[]
 }
 
 async function headsOf(tx: Tx, recordIds: readonly string[]): Promise<Map<string, string | null>> {
@@ -80,6 +81,22 @@ async function openIndexRuns(tx: Tx, requestId: string, revisionIds: readonly st
   return runs.map((run) => run.id)
 }
 
+async function textsNoHeadNames(tx: Tx, revisionIds: readonly (string | null)[]): Promise<{ revisionId: string; corpusFile: string }[]> {
+  const ids = revisionIds.filter((id) => id !== null)
+  if (ids.length === 0) return []
+  const rows = await tx.execute<{ revision_id: string; corpus_file: string }>(sql`
+    SELECT m.revision_id, m.corpus_file FROM knowledge_manifestation_revisions m
+    WHERE m.revision_id::text = ANY(${sqlTextArray(ids)}) AND m.corpus_file IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM knowledge_records r JOIN knowledge_manifestation_revisions h ON h.revision_id = r.head_revision_id
+        WHERE r.organization_id IS NULL AND h.corpus_file = m.corpus_file)`)
+  return rows.map((row) => ({ revisionId: row.revision_id, corpusFile: row.corpus_file }))
+}
+
+async function unreleasedFiles(tx: Tx, revisionIds: readonly (string | null)[]): Promise<string[]> {
+  return [...new Set((await textsNoHeadNames(tx, revisionIds)).map((text) => text.corpusFile))]
+}
+
 export async function publishChangeRequest(requestId: string, channel: ReleaseChannel, actor: ReleaseActor): Promise<PublishOutcome> {
   return platformTransaction(async (tx) => {
     const request = await lockChangeRequest(tx, requestId)
@@ -111,14 +128,14 @@ export async function publishChangeRequest(requestId: string, channel: ReleaseCh
         await tx.update(knowledgeRecords).set({ headRevisionId: revision.revisionId }).where(eq(knowledgeRecords.id, revision.recordId))
       }
     }
-    if (channel === 'preview') return { channel, moved: revisions.length, indexRuns: [] }
+    if (channel === 'preview') return { channel, moved: revisions.length, indexRuns: [], unreleasedFiles: [] }
     await setChangeRequestStatus(tx, requestId, 'published', 'publishedAt')
     const indexRuns = await openIndexRuns(
       tx,
       requestId,
       revisions.filter((revision) => revision.type === 'manifestation').map((revision) => revision.revisionId),
     )
-    return { channel, moved: revisions.length, indexRuns }
+    return { channel, moved: revisions.length, indexRuns, unreleasedFiles: await unreleasedFiles(tx, [...heads.values()]) }
   })
 }
 
@@ -155,6 +172,7 @@ export async function retractPreview(tx: Tx, requestId: string, actor: ReleaseAc
 export interface RollbackOutcome {
   restored: number
   unreleasedFiles: string[]
+  indexRuns: string[]
 }
 
 export async function rollbackChangeRequest(requestId: string, reason: string, actor: ReleaseActor): Promise<RollbackOutcome> {
@@ -183,6 +201,10 @@ export async function rollbackChangeRequest(requestId: string, reason: string, a
         throw new ConflictError(`${move.recordId} was released again after this request; roll that release back first.`)
       }
     }
+    const withdrawn = await textsNoHeadNames(
+      tx,
+      published.map((move) => move.fromRevisionId),
+    )
     for (const move of published) {
       for (const channel of ['stable', 'preview'] as const) {
         await tx.insert(knowledgeReleaseMoves).values({
@@ -200,16 +222,17 @@ export async function rollbackChangeRequest(requestId: string, reason: string, a
       await tx.update(knowledgeRecords).set({ headRevisionId: move.fromRevisionId }).where(eq(knowledgeRecords.id, move.recordId))
     }
     await setChangeRequestStatus(tx, requestId, 'rolled_back', 'decidedAt')
-    const released = published.flatMap((move) => (move.toRevisionId ? [move.toRevisionId] : []))
-    const unreleased =
-      released.length === 0
-        ? []
-        : await tx.execute<{ corpus_file: string }>(sql`
-            SELECT DISTINCT m.corpus_file FROM knowledge_manifestation_revisions m
-            WHERE m.revision_id::text = ANY(${sqlTextArray(released)}) AND m.corpus_file IS NOT NULL
-              AND NOT EXISTS (
-                SELECT 1 FROM knowledge_records r JOIN knowledge_manifestation_revisions h ON h.revision_id = r.head_revision_id
-                WHERE r.organization_id IS NULL AND h.corpus_file = m.corpus_file)`)
-    return { restored: published.length, unreleasedFiles: unreleased.map((row) => row.corpus_file) }
+    return {
+      restored: published.length,
+      unreleasedFiles: await unreleasedFiles(
+        tx,
+        published.map((move) => move.toRevisionId),
+      ),
+      indexRuns: await openIndexRuns(
+        tx,
+        requestId,
+        withdrawn.map((text) => text.revisionId),
+      ),
+    }
   })
 }

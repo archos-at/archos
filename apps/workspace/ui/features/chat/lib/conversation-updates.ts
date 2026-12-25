@@ -1,12 +1,5 @@
 import type { ChatMessage, Conversation } from '../types'
 
-export const updateConversationInList = (
-  conversations: Conversation[],
-  updatedConversation: Conversation
-): Conversation[] => {
-  return conversations.map((c) => (c.id === updatedConversation.id ? updatedConversation : c))
-}
-
 export const patchConversationMessageById = (
   conversation: Conversation,
   messageId: string,

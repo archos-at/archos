@@ -13,6 +13,8 @@ mod proof;
 mod tests;
 
 use crate::outside::provider::{AskError, Call, Observation, Provider};
+use crate::read::capture::Capture;
+use crate::read::references::{Reference, references};
 use crate::storage::store::Held;
 use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
@@ -20,6 +22,7 @@ use futures::{FutureExt, StreamExt, stream};
 use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageLook, Reading, SettledBy};
 use memory::{Claim, Room, Stopped};
 use model::{Asked, Models};
+use passages::Passage;
 use reader::{Footprint, Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -192,6 +195,16 @@ pub(crate) struct Learned {
     pub(crate) sheet: Option<SheetFacts>,
     pub(crate) document: Option<Understood>,
     pub(crate) permit: Option<PermitRecord>,
+    #[serde(default)]
+    pub(crate) references: Vec<Reference>,
+    pub(crate) capture: Option<Capture>,
+}
+
+impl Learned {
+    pub(crate) fn naming(self, passages: &[Passage]) -> Self {
+        let own_type = self.document.as_ref().map(|understood| understood.facts.document_type);
+        Self { references: references(passages, own_type), ..self }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -202,9 +215,10 @@ pub(crate) struct SheetFacts {
 }
 
 impl Understanding {
-    pub(crate) fn learned(self, unreadable: u32) -> Learned {
+    pub(crate) fn learned(self, unreadable: u32, passages: &[Passage], capture: Option<Capture>) -> Learned {
         let coverage = Coverage { unreadable, ..self.coverage() };
-        Learned { coverage, sheet: self.sheet_facts(), document: self.document, permit: self.permit }
+        let learned = Learned { coverage, sheet: self.sheet_facts(), document: self.document, permit: self.permit, references: Vec::new(), capture };
+        learned.naming(passages)
     }
 
     pub(crate) fn coverage(&self) -> Coverage {

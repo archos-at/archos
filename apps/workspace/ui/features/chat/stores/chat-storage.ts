@@ -16,6 +16,7 @@ export const PERSISTED_CHAT_FIELDS = [
   'conversations',
   'currentConversation',
   'composerDrafts',
+  'composerMentions',
   'lastChatBySide',
 ] as const satisfies readonly (keyof ChatStore)[]
 
@@ -157,6 +158,7 @@ export const readStoredChat = (name: string): PersistedChatStorageValue | null =
       conversations: conversations as Conversation[],
       currentConversation: (index.state.currentConversation ?? null) as unknown as Conversation | null,
       composerDrafts: index.state.composerDrafts ?? {},
+      composerMentions: index.state.composerMentions ?? {},
       lastChatBySide: index.state.lastChatBySide ?? {},
     },
   }
@@ -263,6 +265,7 @@ class ChatStorageArea {
         currentUserId: state.currentUserId ?? null,
         currentConversation: state.currentConversation?.id ?? null,
         composerDrafts: state.composerDrafts ?? {},
+        composerMentions: state.composerMentions ?? {},
         lastChatBySide: state.lastChatBySide ?? {},
         conversations: (state.conversations ?? []).map(entryOf),
         awaitingServerMessages: (state.conversations ?? [])
@@ -379,6 +382,7 @@ const dropCachedMessages = (name: string, from: StoredIndex): void => {
       currentUserId: from.state.currentUserId ?? null,
       currentConversation: typeof open === 'string' ? open : ((open as { id?: string } | null)?.id ?? null),
       composerDrafts: from.state.composerDrafts ?? {},
+      composerMentions: from.state.composerMentions ?? {},
       lastChatBySide: from.state.lastChatBySide ?? {},
       conversations: entries,
       awaitingServerMessages: entries.map((entry) => entry.id),
@@ -479,6 +483,7 @@ export const createResilientStorage = (): PersistStorage<PersistedChatState> | u
         conversations,
         currentConversation: index.state.currentConversation as unknown as Conversation | null,
         composerDrafts: index.state.composerDrafts ?? {},
+        composerMentions: index.state.composerMentions ?? {},
         lastChatBySide: index.state.lastChatBySide ?? {},
       },
     }

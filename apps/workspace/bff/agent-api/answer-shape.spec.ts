@@ -113,7 +113,7 @@ describe('the answer of every read', () => {
       expect(first.length, route.name).toBeLessThanOrEqual(PAGE_CHARS)
       const count = Number(/^Page 1 of (\d+) of this answer\.$/m.exec(first)?.[1] ?? 1)
       const pages = [first, ...Array.from({ length: count - 1 }, (_, at) => printed(route, body, {}, at + 2))]
-      expect(pages.flatMap(ids).filter((id, at, all) => all.indexOf(id) === at).length, route.name).toBe(900)
+      expect(new Set(pages.flatMap(ids)).size, route.name).toBe(900)
       expect(pages.flatMap(ids).length, route.name).toBe(900)
       expect(pages.slice(0, -1).every((page) => /^More: call-operation \{.*"answerPage":\d+\}\}$/m.test(page)), route.name).toBe(true)
       expect(pages.at(-1), route.name).not.toMatch(/^More:/m)

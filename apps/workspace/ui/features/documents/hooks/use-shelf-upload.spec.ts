@@ -125,6 +125,20 @@ describe('useShelfUpload — where a drop lands', () => {
     expect(decision.propose.mock.calls[0][0]).toMatchObject({ currentFolderId: 'f1', screeningBasePath: 'Planung' })
   })
 
+  it('names the folder the files go to, not the one on screen, also after the person moves on', async () => {
+    const { result, rerender } = setup()
+    act(() => result.current.handleUpload([pdf('a.pdf')], { folderId: 'f1' }))
+    await flush()
+    expect(result.current.plannedFolderName).toBe('Planung')
+
+    rerender({ selectedFolderId: null })
+    expect(result.current.plannedFolderName).toBe('Planung')
+
+    act(() => result.current.handleUpload([pdf('b.pdf')]))
+    await flush()
+    expect(result.current.plannedFolderName).toBeNull()
+  })
+
   it('plans with the uploader\'s own refusals, so the plan skips what the upload would refuse', async () => {
     const refusalOf = vi.fn(() => ({ code: 'INVALID_TYPE' as const }))
     const { result } = setup({ upload: { uploadFiles: vi.fn(async () => 0), refusalOf } })

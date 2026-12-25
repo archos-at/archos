@@ -67,10 +67,6 @@ export function computeCollectionScope(
   return [...new Set(scope)]
 }
 
-export function buildCollectionScopeHeader(scope: string[]): string {
-  return Buffer.from(JSON.stringify(scope)).toString('base64url')
-}
-
 export function encodeCollectionScopeHeader(collections: ScopedCollection[]): string {
   return Buffer.from(JSON.stringify(collections)).toString('base64url')
 }

@@ -4,7 +4,7 @@ mod fields;
 
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
-use crate::read::references::references;
+use crate::read::references::{Reference, references};
 use crate::read::understanding::Learned;
 use crate::read::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
@@ -52,7 +52,8 @@ const TENANT_PREFIXES: [&str; 5] = ["office_shelf_", "archiv_", "proj_", "s_", "
 const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6f3f_1c0e_8a7d_5b8e_9a51_3c1d_2f7e_4b60);
 const WRITE_BATCH: usize = 64;
 const READ_PAGE: u32 = 256;
-const EMBEDDED_FROM: [&str; 9] = [TEXT_FIELD, "file_name", "doc_class", "page_label", "content_type", "chunking", "clause_id", "clause_title", "clause_path"];
+const EMBEDDED_FROM: [&str; 10] =
+    [TEXT_FIELD, "file_name", "doc_class", "page_label", "content_type", "chunking", "clause_id", "clause_ids", "clause_title", "clause_path"];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const VERSION_WITHIN: Duration = Duration::from_secs(3);
 const PAYLOAD_M: u64 = 16;
@@ -384,8 +385,9 @@ impl Index {
         let collection = Collection::of(entry.scope.as_str());
         let bm25 = self.opened(collection, dense_size as u64).await?;
         let mut shared = written(document_fields(entry, OffsetDateTime::now_utc().unix_timestamp()));
-        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).and_then(|understood| said_as(&understood.facts.document_type));
-        shared.insert("references".to_owned(), json!(references(passages.iter().map(|passage| passage.text.as_str()), own_type.as_deref())));
+        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).map(|understood| understood.facts.document_type);
+        let named: Vec<String> = references(passages, own_type).iter().map(Reference::indexed).collect();
+        shared.insert("references".to_owned(), json!(named));
         let document = entry.id.0.to_string();
         let version = hex::encode(&entry.sha256.0);
         let content_hash = content_hash_of(entry);
@@ -891,6 +893,18 @@ mod index_rules {
                 assert!(EMBEDDED_FROM.contains(&field), "{field} is part of what a passage is embedded from, so a vector kept for it is compared on it");
             }
         }
+    }
+
+    #[test]
+    fn a_vector_is_not_kept_for_a_heading_that_names_other_clauses() {
+        let under = |ids: &[&str]| {
+            let ids = ids.iter().map(|id| (*id).to_owned()).collect();
+            let heading = passages::Heading { id: "2.1".to_owned(), ids, title: "Wände".to_owned(), path: "2.1 Wände".to_owned(), depth: 1 };
+            let place = passages::Place::Clause { pages: passages::Pages { first: 1, last: 1 }, heading };
+            embedded_from(&embedded_fields(&Passage { text: "Die Wände.".to_owned(), page: 1, place, changes: None }, &Map::new()))
+        };
+        assert_eq!(under(&["2.1", "2.2"]), under(&["2.1", "2.2"]));
+        assert_ne!(under(&["2.1", "2.2"]), under(&["2.1", "2.3"]), "the header names every clause of the heading");
     }
 
     #[test]

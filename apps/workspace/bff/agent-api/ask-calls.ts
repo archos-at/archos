@@ -27,6 +27,7 @@ import { offersScriptRun } from './script-run-offer'
 import { cancelScriptTask, isScriptTask, nextOfScriptTask } from './script-tasks'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { PROGRESS_STEP_SECONDS, sendProgress } from './progress'
+import { isRecord } from './json-record'
 
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks'
 
@@ -63,10 +64,6 @@ export function declaresTasks(call: Pick<ServerContext, 'mcpReq'>): boolean {
   const capabilities = envelope[CLIENT_CAPABILITIES_META_KEY]
   const extensions = isRecord(capabilities) ? capabilities.extensions : undefined
   return isRecord(extensions) && isRecord(extensions[TASKS_EXTENSION])
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isAskView(body: unknown): body is AskView {

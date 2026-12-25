@@ -11,16 +11,8 @@ vi.mock('./repository', () => ({
   replacePermitRecord: vi.fn(),
   deletePermitRecord: vi.fn(),
 }))
-vi.mock('@/lib/authz/folder-access', () => ({ sourceFoldersOfCollections: vi.fn() }))
 vi.mock('@/lib/knowledge/embeddings', () => ({ embedNotes: vi.fn() }))
-vi.mock('@/lib/projects/memory-service', () => ({
-  canonicalRestriction: (ids: readonly string[]) => {
-    const unique = [...new Set(ids.map((id) => id.trim().toLowerCase()).filter(Boolean))].sort()
-    return unique.length > 0 ? unique : null
-  },
-}))
 
-import { sourceFoldersOfCollections } from '@/lib/authz/folder-access'
 import { embedNotes } from '@/lib/knowledge/embeddings'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import { deletePermitRecord, findPermitDocument, replacePermitRecord } from './repository'
@@ -30,10 +22,8 @@ import type { StorePermitRecordRequest } from './types'
 const ORG = 'org_1'
 const DOC = '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
 const PROJECT = '11111111-1111-4111-8111-111111111111'
-const FOLDER_A = 'bbbbbbbb-0000-4000-8000-00000000000b'
-const FOLDER_B = 'aaaaaaaa-0000-4000-8000-00000000000a'
 
-const document = { documentId: DOC, projectId: PROJECT, projectCollection: 'proj_1', fileName: 'Bescheid.pdf' }
+const document = { documentId: DOC, projectId: PROJECT, fileName: 'Bescheid.pdf' }
 
 const requirement = (content: string, evidence: string | null = null) => ({
   kind: 'condition' as const,
@@ -47,7 +37,6 @@ const body = (overrides: Partial<StorePermitRecordRequest> = {}): StorePermitRec
   organizationId: ORG,
   documentId: DOC,
   collection: 'proj_1',
-  fileName: 'ignored-name.pdf',
   model: 'summary-model',
   record: {
     kind: 'approval',
@@ -64,7 +53,6 @@ const body = (overrides: Partial<StorePermitRecordRequest> = {}): StorePermitRec
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(findPermitDocument).mockResolvedValue(document)
-  vi.mocked(sourceFoldersOfCollections).mockResolvedValue(new Map())
   vi.mocked(embedNotes).mockImplementation(async (texts) => texts.map(() => ({ vector: [1, 0], fingerprint: 'm' })))
 })
 
@@ -75,20 +63,7 @@ describe('storePermitRecord', () => {
     expect(await storePermitRecord(body())).toEqual({ stored: false, requirements: 0 })
     expect(replacePermitRecord).not.toHaveBeenCalled()
     expect(deletePermitRecord).not.toHaveBeenCalled()
-    expect(findPermitDocument).toHaveBeenCalledWith(ORG, { collectionName: 'proj_1', documentId: DOC, fileName: 'ignored-name.pdf' })
-  })
-
-  it('finds the document by collection and file name when the body carries no id, and stores under the row’s id', async () => {
-    expect(await storePermitRecord(body({ documentId: undefined }))).toEqual({ stored: true, requirements: 2 })
-
-    expect(findPermitDocument).toHaveBeenCalledWith(ORG, { collectionName: 'proj_1', documentId: undefined, fileName: 'ignored-name.pdf' })
-    expect(replacePermitRecord).toHaveBeenCalledWith(expect.objectContaining({ documentId: DOC, fileName: 'Bescheid.pdf' }))
-  })
-
-  it('deletes by the row’s id when a null record names the document by file name', async () => {
-    await storePermitRecord(body({ documentId: undefined, record: null }))
-
-    expect(deletePermitRecord).toHaveBeenCalledWith(ORG, DOC)
+    expect(findPermitDocument).toHaveBeenCalledWith(ORG, 'proj_1', DOC)
   })
 
   it('deletes the document’s record for a null record, and embeds nothing', async () => {
@@ -122,7 +97,6 @@ describe('storePermitRecord', () => {
         documentId: DOC,
         collectionName: 'proj_1',
         fileName: 'Bescheid.pdf',
-        restrictedFolderIds: null,
         model: 'summary-model',
         kind: 'approval',
         authority: 'Stadtgemeinde Mödling',
@@ -133,23 +107,6 @@ describe('storePermitRecord', () => {
         ],
       })
     )
-  })
-
-  it('restricts the record to the folder whose collection the document sits in, canonically', async () => {
-    vi.mocked(sourceFoldersOfCollections).mockResolvedValue(new Map([['proj_1_restricted', FOLDER_A.toUpperCase()]]))
-
-    await storePermitRecord(body({ collection: 'proj_1_restricted' }))
-
-    expect(sourceFoldersOfCollections).toHaveBeenCalledWith(ORG, PROJECT, 'proj_1', ['proj_1_restricted'])
-    expect(replacePermitRecord).toHaveBeenCalledWith(expect.objectContaining({ restrictedFolderIds: [FOLDER_A] }))
-  })
-
-  it('sorts and de-duplicates when a collection resolves to several folders', async () => {
-    vi.mocked(sourceFoldersOfCollections).mockResolvedValue(new Map([['c1', FOLDER_A], ['c2', FOLDER_B], ['c3', FOLDER_A]]))
-
-    await storePermitRecord(body())
-
-    expect(replacePermitRecord).toHaveBeenCalledWith(expect.objectContaining({ restrictedFolderIds: [FOLDER_B, FOLDER_A] }))
   })
 
   it('still stores when the embedder is down: the requirements carry no vector', async () => {

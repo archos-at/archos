@@ -1,7 +1,6 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Button } from '@/components/ui/button'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -15,7 +14,7 @@ import type { TurnChanges } from '../../hooks/use-turn-changes'
 import { ClampedText } from '../ClampedText'
 import { ForPerson, UndoneLabel } from './row-labels'
 import { ThreadGlance } from './thread-glance'
-import { UndoButton, UndoMessages } from './undo-controls'
+import { ShowButton, UndoButton, UndoMessages } from './undo-controls'
 
 export function RepliedRow({
   item,
@@ -53,15 +52,10 @@ export function RepliedRow({
           {change?.canUndo && !undone && (
             <UndoButton number={item.number} busy={serverUndo.busy} onClick={() => void serverUndo.undo()} />
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
+          <ShowButton
+            label={t('cards.canvasActivity.showThreadLabel', { number: item.number })}
             onClick={() => onShow(item.annotation_id)}
-            aria-label={t('cards.canvasActivity.showThreadLabel', { number: item.number })}
-          >
-            {t('cards.canvasActivity.show')}
-          </Button>
+          />
         </div>
       </div>
     </li>

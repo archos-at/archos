@@ -23,7 +23,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { CLAUSE_JOIN, formatCalendarDate } from '@/lib/format'
+import { CLAUSE_JOIN, formatDate } from '@/lib/format'
 import type { DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_LIST_DELETED_REASON, FOLDER_NAME_TAKEN_REASON, RESTORE_FOLDER_FIRST_REASON } from '@/lib/projects/folder-bin-codes'
 import { binPathOf } from '@/lib/projects/folder-bin-wire'
@@ -48,7 +48,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
   const [purging, setPurging] = useState<FolderBinEntry | null>(null)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
 
-  const date = (iso: string): string => formatCalendarDate(iso, locale)
+  const date = (iso: string): string => formatDate(iso, locale)
 
   const [loadingMore, setLoadingMore] = useState(false)
 
@@ -78,7 +78,15 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
     setLoadingMore(true)
     try {
       const next = await listFolderBin(binPath, listing.nextCursor)
-      setListing({ ...next, entries: [...listing.entries, ...next.entries] })
+      setListing((now) => {
+        if (!now) return next
+        const shown = new Set(now.entries.map((entry) => entry.folderId))
+        return {
+          ...now,
+          entries: [...now.entries, ...next.entries.filter((entry) => !shown.has(entry.folderId))],
+          nextCursor: next.nextCursor,
+        }
+      })
     } catch {
       toast.error(t('bin.loadError'))
     } finally {
@@ -86,13 +94,13 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
     }
   }
 
-  const whyNotRestored = (error: unknown, name: string): string => {
+  const whyNotRestored = (error: unknown, { name, document }: FolderBinEntry): string => {
     const { reason = null, folderName = null } = error instanceof FolderBinRequestError ? error : {}
     if (reason === FOLDER_NAME_TAKEN_REASON) return t('bin.restoreNameTaken', { name })
     if (reason === 'folder-read-only') return t('bin.restoreReadOnly')
     if (reason === RESTORE_FOLDER_FIRST_REASON) return t('bin.restoreFolderFirst', { name, folder: folderName ?? '' })
     if (reason === FOLDER_LIST_DELETED_REASON) return t('bin.restoreListDeleted', { name, folder: folderName ?? '' })
-    return t('bin.restoreError')
+    return t(document ? 'bin.forDocument.restoreError' : 'bin.restoreError')
   }
 
   const restore = async (entry: FolderBinEntry): Promise<void> => {
@@ -109,7 +117,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
       documentsRestored()
       await reload()
     } catch (error) {
-      toast.error(whyNotRestored(error, entry.name))
+      toast.error(whyNotRestored(error, entry))
     } finally {
       setBusyId(null)
     }
@@ -124,7 +132,8 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
       await reload()
     } catch (error) {
       const held = error instanceof FolderBinRequestError && error.reason === 'legal_hold'
-      toast.error(held ? t('bin.held') : t('bin.purgeError'))
+      const reason = held ? 'held' : 'purgeError'
+      toast.error(t(entry.document ? `bin.forDocument.${reason}` : `bin.${reason}`))
       throw error
     }
   }
@@ -292,7 +301,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
         open={purging !== null}
         onOpenChange={(open) => (open ? undefined : setPurging(null))}
         title={t('bin.purgeTitle', { name: purging?.name ?? '' })}
-        description={t(binShelfCopyKey(shelf, 'purgeDescription'), { documents: purging?.documents ?? 0 })}
+        description={purging ? purgeDescription(purging, shelf, t) : ''}
         confirmLabel={t('bin.purge')}
         cancelLabel={t('bin.cancel')}
         onConfirm={purge}
@@ -300,6 +309,15 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
       />
     </div>
   )
+}
+
+function purgeDescription(entry: FolderBinEntry, shelf: DocumentShelf, t: Translator): string {
+  if (!entry.document) return t(binShelfCopyKey(shelf, 'purgeDescription'), { documents: entry.documents })
+  const gone =
+    entry.subpages > 0
+      ? t('bin.forDocument.purgeWithSubpages', { count: entry.subpages })
+      : t('bin.forDocument.purgeDescription')
+  return shelf.kind === 'project' ? `${gone} ${t('bin.forDocument.purgeDerived')}` : gone
 }
 
 function binMetaLine(

@@ -1,3 +1,6 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+import { oneOf, trimmedText } from './metadata-values'
+
 const CONFIDENCE_PENDING_MS = 2 * 60_000
 
 export const gradeMayStillLand = (answeredAt: Date, now: number = Date.now()): boolean =>
@@ -57,30 +60,19 @@ export const isDoubt = (finding: ConfidenceFinding): boolean => finding.problem 
 
 const MAX_FINDINGS = 8
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
-  typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : undefined
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.trim().length > 0 ? value.trim().slice(0, max) : undefined
-
 const MAX_FINDING_STATEMENT_CHARS = 300
 const MAX_FINDING_REASON_CHARS = 1000
 
 function sanitizeFinding(input: unknown): ConfidenceFinding | undefined {
   if (!isRecord(input)) return undefined
-  const statement = cap(input.statement, MAX_FINDING_STATEMENT_CHARS)
+  const statement = trimmedText(input.statement, MAX_FINDING_STATEMENT_CHARS)
   const problem = oneOf(input.problem, PROBLEMS)
   if (!statement || !problem) return undefined
   return {
     statement,
     problem,
-    reason: cap(input.reason, MAX_FINDING_REASON_CHARS) ?? '',
-    source: cap(input.source, 200) ?? 'none',
+    reason: trimmedText(input.reason, MAX_FINDING_REASON_CHARS) ?? '',
+    source: trimmedText(input.source, 200) ?? 'none',
   }
 }
 
@@ -91,8 +83,8 @@ function sanitizeUnavailableReason(input: unknown): ConfidenceUnavailableReason 
   if (!isRecord(input)) return undefined
   const cause = oneOf(input.cause, CAUSES)
   if (!cause) return undefined
-  const errorType = cap(input.errorType ?? input.error_type, 100)
-  const finishReason = cap(input.finishReason ?? input.finish_reason, 40)
+  const errorType = trimmedText(input.errorType ?? input.error_type, 100)
+  const finishReason = trimmedText(input.finishReason ?? input.finish_reason, 40)
   const elapsedMs = count(input.elapsedMs ?? input.elapsed_ms)
   const evidenceChars = count(input.evidenceChars ?? input.evidence_chars)
   const answerChars = count(input.answerChars ?? input.answer_chars)

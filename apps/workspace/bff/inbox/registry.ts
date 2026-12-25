@@ -161,6 +161,14 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     email: IN_APP_ONLY,
     push: { category: 'results', urgency: 'normal' },
   },
+  'drawing_review.minutes_sent': {
+    actionable: false,
+    grouping: 'per-anchor',
+    retentionDays: 60,
+    gate: 'operational',
+    email: IN_APP_ONLY,
+    push: { category: 'results', urgency: 'normal' },
+  },
   'mail_import.completed': {
     actionable: false,
     grouping: 'per-anchor',

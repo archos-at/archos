@@ -4,7 +4,6 @@ import type { JSX } from 'react'
 import { useRef } from 'react'
 import { FileUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { DEFAULT_ACCEPTED_FILE_TYPES } from '@/features/documents/constants'
 import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { withZipAccepted } from '@/features/documents/lib/zip-types'
 import { useTranslations } from '@/i18n'
@@ -29,7 +28,7 @@ export function HandInRow({
 }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
   const input = useRef<HTMLInputElement>(null)
-  const accepted = withZipAccepted(useAppConfig().fileUpload?.acceptedTypes ?? DEFAULT_ACCEPTED_FILE_TYPES)
+  const accepted = withZipAccepted(useAppConfig().fileUpload.acceptedTypes)
   const take = (files: File[], info?: DropInfo): void => {
     if (info) onFiles(files, info)
     else onFiles(files)

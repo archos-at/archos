@@ -35,8 +35,6 @@ export const CAPTURE_REFUSAL_CODES = [
   'pdf_reader_failed',
 ] as const
 
-export const TEXT_REFUSAL_CODES = ['not_a_pdf', 'name_taken'] as const
-
 export const CAPTURE_TIMEOUT_MS = 150_000
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null

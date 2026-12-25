@@ -357,7 +357,7 @@ export function TasksPanel({
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="tasks-panel">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden" data-testid="tasks-panel">
       <AutomationPlaces
         projectId={projectId}
         basePath={basePath}

@@ -41,7 +41,7 @@ export default function InboundMailDetailDevPage({ searchParams }: { searchParam
             folders={FOLDERS}
             client={client}
             onChanged={() => {}}
-            onFiled={() => {}}
+            onHold={() => {}}
             now={FIXTURE_NOW}
             decidedByOther={fixture.decidedByOther}
             pollMs={600}

@@ -76,6 +76,11 @@ describe('the original of a forward', () => {
     expect(original?.from?.address).toBe('jane.doe@contractor.example.com')
   })
 
+  it('leaves the asterisks of a bold name out of it', () => {
+    const forwarded = '---------- Forwarded message ---------\nFrom: *Karl Bauer* <k@bauer.at>\nDate: Mon, Nov 2, 2026 at 3:04 PM\nSubject: Plan\nTo: Anna Bauer <a@bauer.at>\n\nHallo'
+    expect(inlineOriginal(forwarded, null)?.from).toEqual({ name: 'Karl Bauer', address: 'k@bauer.at' })
+  })
+
   it('finds no original in a mail that forwards nothing', async () => {
     expect(inlineOriginal('Sehr geehrte Frau Bauer,\n\nanbei die Pläne.\n', 'Pläne')).toBeNull()
     expect(inlineOriginal('', null)).toBeNull()
@@ -93,6 +98,10 @@ describe('a forward date line', () => {
     expect(parseForwardDate('Mon, 3 Nov 2026 10:15:00 +0000')?.toISOString()).toBe('2026-11-03T10:15:00.000Z')
   })
 
+  it('finds the day behind a short weekday, and keeps the time beside it', () => {
+    expect(parseForwardDate('Mo., 2. Nov. 2026 um 15:04 Uhr')?.toISOString()).toBe('2026-11-02T14:04:00.000Z')
+  })
+
   it('gives null for a line without a day', () => {
     expect(parseForwardDate('irgendwann')).toBeNull()
   })
@@ -105,6 +114,8 @@ describe('a mailbox as a mail program writes it', () => {
     ['Thomas Müller [mailto:t.mueller@statik-mueller.de]', 'Thomas Müller', 't.mueller@statik-mueller.de'],
     ['bauamt@musterstadt.de', null, 'bauamt@musterstadt.de'],
     ['Anna Bauer', 'Anna Bauer', null],
+    ['*Karl Bauer* <k@bauer.at>', 'Karl Bauer', 'k@bauer.at'],
+    ['*Karl Bauer*', 'Karl Bauer', null],
   ])('%s', (value, name, address) => {
     expect(parseMailbox(value)).toEqual({ name, address })
   })

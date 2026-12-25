@@ -12,6 +12,7 @@ const recordAuditEvent = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent }))
 const getOrgSettings = vi.hoisted(() => vi.fn())
 vi.mock('./service', () => ({ getOrgSettings }))
+vi.mock('@/i18n/server', () => ({ getLocale: async () => 'de' }))
 
 import { inviteToOrganization, listInvitations } from './invitations'
 import { inviteSchema } from './invitation-wire'
@@ -39,14 +40,16 @@ beforeEach(() => {
 })
 
 describe('inviting a colleague to the office', () => {
-  it('sends the mail in the language of the office, or else of the person inviting', async () => {
-    await inviteToOrganization(MANAGER, { ...MARIA, locale: 'de' }, request)
+  it('sends the mail in the language asked for, or else of the office, or else of the person inviting', async () => {
+    await inviteToOrganization(MANAGER, MARIA, request)
     expect(workos.sendInvitation).toHaveBeenLastCalledWith({
       email: MARIA.email, organizationId: 'org_1', inviterUserId: 'user_1', roleSlug: 'member', locale: 'de',
     })
     getOrgSettings.mockResolvedValue({ defaultLocale: 'en' })
-    await inviteToOrganization(MANAGER, { ...MARIA, locale: 'de' }, request)
+    await inviteToOrganization(MANAGER, MARIA, request)
     expect(workos.sendInvitation).toHaveBeenLastCalledWith(expect.objectContaining({ locale: 'en' }))
+    await inviteToOrganization(MANAGER, { ...MARIA, locale: 'de' }, request)
+    expect(workos.sendInvitation).toHaveBeenLastCalledWith(expect.objectContaining({ locale: 'de' }))
     expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'org.invitation.sent' }))
   })
 

@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
-const download = vi.hoisted(() => ({ start: vi.fn() }))
-vi.mock('@/lib/browser-download', () => ({ startBrowserDownload: download.start, downloadFetched: vi.fn() }))
+vi.mock('@/lib/browser-download', () => ({ saveBlob: vi.fn(), downloadFetched: vi.fn() }))
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
 import { toast } from 'sonner'
@@ -25,8 +24,6 @@ const APP_CONFIG: AppConfig = { authRequired: false, fileUpload: getFileUploadCo
 
 beforeEach(() => {
   vi.clearAllMocks()
-  URL.createObjectURL = vi.fn(() => 'blob:card')
-  URL.revokeObjectURL = vi.fn()
 })
 
 function ready(variant: string): AddressState {

@@ -20,7 +20,6 @@ const shiftSchema = z.object({ x: finite, y: finite })
 const lineChange = z.enum(['changed', 'added', 'removed'])
 
 export const ENGINE_CHANGE_KINDS = ['added', 'removed', 'changed', 'moved', 'markup'] as const
-export type EngineChangeKind = (typeof ENGINE_CHANGE_KINDS)[number]
 
 const figureSchema = z.object({
   kind: lineChange,
@@ -62,7 +61,6 @@ export const declaredSchema = z.object({
   index: z.object({ before: z.string().max(40).nullable(), after: z.string().max(40).nullable() }).nullable(),
   lines: z.array(z.string()).transform((lines) => lines.slice(0, MAX_DECLARED_LINES).map((line) => line.slice(0, 120))),
 })
-export type Declared = z.infer<typeof declaredSchema>
 
 const UNREADABLE = { reason: 'unreadable', side: null, count: null } as const
 

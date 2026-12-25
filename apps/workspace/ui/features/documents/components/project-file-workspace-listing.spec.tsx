@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -7,12 +6,12 @@ import { server } from '@/mocks/server'
 import { act } from 'react'
 import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload } from '../hooks/use-document-upload'
 import { ProjectFileWorkspace } from './project-file-workspace'
 import type { DocumentWireRow } from '../lib/file-item'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { findFileButton, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { findFileButton, openFileFilter, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
 const mockUploadFiles = vi.fn()
 
@@ -59,8 +58,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     retryFile: vi.fn(),
     isUploading: false,
@@ -70,26 +69,12 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
-}))
-
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -227,7 +212,7 @@ describe('ProjectFileWorkspace — the authorship filter', () => {
     await waitFor(() => expect(searches.length).toBeGreaterThan(0))
     expect(searches[0]).not.toContain('authoredBy')
 
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
+    await openFileFilter()
     const check = await screen.findByLabelText(`By ${PRODUCT_NAME}`)
     await userEvent.click(check)
     await waitFor(() => expect(searches.at(-1)).toContain('authoredBy=agent'))
@@ -271,14 +256,10 @@ describe('ProjectFileWorkspace — a filter keeps what it matches', () => {
     )
   })
 
-  const openMenu = async () => {
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
-  }
-
   it('keeps listing the files a kind filter matches, instead of the empty-filter panel', async () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
     await findFileButton(/foto\.jpg/i)
-    await openMenu()
+    await openFileFilter()
     await userEvent.click(await screen.findByLabelText('Photo'))
 
     expect(await findFileButton(/foto\.jpg/i)).toBeInTheDocument()
@@ -289,7 +270,7 @@ describe('ProjectFileWorkspace — a filter keeps what it matches', () => {
   it('says a filter emptied the level only when the level really is empty, and clearing restores it', async () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
     await findFileButton(/foto\.jpg/i)
-    await openMenu()
+    await openFileFilter()
     await userEvent.click(await screen.findByLabelText('3D model (IFC)'))
     await userEvent.keyboard('{Escape}')
 
@@ -462,7 +443,7 @@ describe('ProjectFileWorkspace — a folder larger than one page', () => {
     expect(await findFileButton(/Neu-Plan\.pdf/)).toBeInTheDocument()
     expect(requests).toBe(0)
 
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
+    await openFileFilter()
     await userEvent.click(await screen.findByTestId('file-filter-sort'))
     await userEvent.click(await screen.findByRole('option', { name: /^status$/i }))
 
@@ -498,7 +479,7 @@ describe('ProjectFileWorkspace — norms that could go to the Bürobibliothek', 
     expect(await screen.findByTestId('project-norm-offer')).toBeInTheDocument()
     expect(screen.queryByTestId('norm-dialog')).not.toBeInTheDocument()
 
-    const onStored = vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onStored
+    const onStored = vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]?.onStored
     act(() => onStored?.([{ documentId: 'doc-norm', fileName: 'OENORM_B_1600.pdf' }]))
 
     const dialog = await screen.findByTestId('norm-dialog')

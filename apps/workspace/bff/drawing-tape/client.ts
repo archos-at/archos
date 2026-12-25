@@ -1,4 +1,4 @@
-import { ROOM_PEER_HEADER } from '@/lib/annotations/peer-header'
+import { json, request, type JsonFetch } from '@/lib/api/json-client'
 import {
   keepRoomsPath,
   keepRoomsResponseSchema,
@@ -10,50 +10,17 @@ import {
   type MeasureResponse,
 } from './wire'
 
-export type TapeFetch = (path: string, init?: RequestInit) => Promise<Response>
+const fetched: JsonFetch = (path, init) => fetch(path, init)
 
-export class TapeRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string
-  ) {
-    super(message)
-    this.name = 'TapeRequestError'
-  }
+export function measureOnSheet(documentId: string, body: MeasureRequest, run: JsonFetch = fetched): Promise<MeasureResponse> {
+  return request(run, measurePath(documentId), json('POST', body), (value) => measureResponseSchema.parse(value))
 }
 
-async function posted(run: TapeFetch, path: string, body: unknown, peerId?: string | null): Promise<unknown> {
-  const response = await run(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(peerId ? { [ROOM_PEER_HEADER]: peerId } : {}) },
-    body: JSON.stringify(body),
-  })
-  const answer: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = (answer ?? {}) as { error?: string; code?: string }
-    throw new TapeRequestError(
-      response.status,
-      error.code ?? 'UNKNOWN',
-      error.error ?? `Request failed with ${response.status}`
-    )
-  }
-  return answer
-}
-
-export async function measureOnSheet(
-  documentId: string,
-  body: MeasureRequest,
-  run: TapeFetch = (path, init) => fetch(path, init)
-): Promise<MeasureResponse> {
-  return measureResponseSchema.parse(await posted(run, measurePath(documentId), body))
-}
-
-export async function keepDetectedRooms(
+export function keepDetectedRooms(
   documentId: string,
   body: KeepRoomsRequest,
   peerId: string | null = null,
-  run: TapeFetch = (path, init) => fetch(path, init)
+  run: JsonFetch = fetched
 ): Promise<KeepRoomsResponse> {
-  return keepRoomsResponseSchema.parse(await posted(run, keepRoomsPath(documentId), body, peerId))
+  return request(run, keepRoomsPath(documentId), json('POST', body, peerId), (value) => keepRoomsResponseSchema.parse(value))
 }

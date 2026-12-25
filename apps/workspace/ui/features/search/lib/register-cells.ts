@@ -1,6 +1,6 @@
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { DocumentHit } from '@/lib/search/search-wire'
-import type { RegisterColumn } from './search-sort'
+import type { RegisterColumn } from '@/lib/search/saved-search-wire'
 
 export function registerCellEmpty(column: RegisterColumn, hit: DocumentHit): boolean {
   switch (column) {
@@ -19,7 +19,7 @@ export function registerCellEmpty(column: RegisterColumn, hit: DocumentHit): boo
     case 'author':
       return !hit.author
     case 'project':
-      return hit.shelf !== 'office_shelf' && !hit.projectName
+      return hit.shelf === 'project' && !hit.projectName
     case 'folder':
       return !hit.folderName
     case 'uploaded':

@@ -1,0 +1,21 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    A suggested question no longer vanishes when a draft is already in the message box: you are told so and can let it
+    take the draft's place.
+  - >
+    The views {productName} shows in Claude and ChatGPT now say what is missing from them: a building cut short, places
+    a plan comparison does not mark, sheets a count did not look at, and open points that sit on no document.
+  - >
+    In the building view a click along the edge of two elements no longer opens a third one that is not there.
+  - >
+    A setback you try "on every side" in the site plan now holds at every neighbour. Until now a side that had its own
+    distance kept it.
+  - >
+    Quarantine shows held files past the first 200 as you decide on the ones before, and says that there are more.
+operators:
+  - >
+    A platform change request can be approved in the platform pages as counsel or privacy reviewer, and says which
+    approval is still missing. The pages also say when the connection is lost or a re-index is no longer followed.

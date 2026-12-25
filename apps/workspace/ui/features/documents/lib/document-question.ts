@@ -1,21 +1,8 @@
 import type { ComposerSubject } from '@/features/chat/composer-types'
 import { PERSONAL_CHAT_PATH } from '@/components/shell/rail-mode'
 import { isUuid } from '@/lib/ids'
-import type { DocumentAuthor } from '@/lib/db/schema/documents'
-import type { PhotoCapture } from '@/lib/documents/photo-capture'
-import type { RevisionFacts } from '@/lib/documents/revision-facts'
-import type { RevisionLinks } from '@/lib/documents/revision-links'
-
-export function documentAskQuestion(name: string, kind: 'open' | 'keyPoints' | 'oib' = 'open'): string {
-  switch (kind) {
-    case 'keyPoints':
-      return `Was sind die Kernaussagen in „${name}“?`
-    case 'oib':
-      return `Welche OIB-Stellen gelten für „${name}“?`
-    default:
-      return `Was steht in „${name}“?`
-  }
-}
+import type { FileItem } from '../file-types'
+import { toFileItem, type DocumentWireRow } from './file-item'
 
 export type OutsideProjectShelf = 'office_shelf' | 'personal'
 
@@ -60,80 +47,18 @@ export function documentFilesHref(projectId: string, documentId: string): string
   return `/app/projects/${encodeURIComponent(projectId)}/files?doc=${encodeURIComponent(documentId)}`
 }
 
-export function projectIdFromDocumentHref(href: string | null | undefined): string | null {
-  if (!href) return null
-  const match = /^\/app\/projects\/([^/?#]+)\/files(?:[/?#]|$)/.exec(href)
-  return match ? decodeURIComponent(match[1]) : null
-}
+type DocumentStatusBody = Pick<DocumentWireRow, 'id' | 'filename'> &
+  Partial<Omit<DocumentWireRow, 'authoredBy'>> & { authoredBy?: DocumentWireRow['authoredBy'] | null }
 
-export function fileItemFromStatus(body: {
-  id: string
-  filename: string
-  displayName?: string | null
-  fileSize?: number | null
-  contentType?: string | null
-  contentHash?: string | null
-  status?: string | null
-  createdAt?: string | Date
-  errorMessage?: string | null
-  summary?: string | null
-  pageCount?: number | null
-  chunkCount?: number | null
-  contentTypes?: string[] | null
-  tags?: string[] | null
-  topics?: string[] | null
-  capture?: PhotoCapture | null
-  authoredBy?: DocumentAuthor | null
-  versionCount?: number | null
-  revisionFacts?: RevisionFacts | null
-  revision?: RevisionLinks | null
-}): {
-  id: string
-  filename: string
-  displayName: string | null
-  fileSize: number | null
-  contentType: string | null
-  contentHash?: string | null
-  status: string | null
-  folderId: null
-  createdAt: string
-  errorMessage: string | null
-  summary: string | null
-  pageCount: number | null
-  chunkCount: number | null
-  contentTypes: string[] | null
-  tags: string[] | null
-  topics: string[] | null
-  capture: PhotoCapture | null
-  authoredBy?: DocumentAuthor
-  versionCount: number | null
-  revisionFacts: RevisionFacts | null
-  revision: RevisionLinks | null
-} {
-  return {
-    id: body.id,
-    filename: body.filename,
-    displayName: body.displayName ?? null,
+export function fileItemFromStatus(body: DocumentStatusBody): FileItem {
+  const authoredBy = body.authoredBy ?? undefined
+  const row: DocumentWireRow = {
+    ...body,
+    authoredBy,
     fileSize: body.fileSize ?? null,
     contentType: body.contentType ?? null,
-    ...(body.contentHash !== undefined ? { contentHash: body.contentHash } : {}),
     status: body.status ?? null,
-    folderId: null,
-    createdAt:
-      typeof body.createdAt === 'string'
-        ? body.createdAt
-        : (body.createdAt?.toISOString() ?? new Date().toISOString()),
-    errorMessage: body.errorMessage ?? null,
-    summary: body.summary ?? null,
-    pageCount: body.pageCount ?? null,
-    chunkCount: body.chunkCount ?? null,
-    contentTypes: body.contentTypes ?? null,
-    tags: body.tags ?? null,
-    topics: body.topics ?? null,
-    capture: body.capture ?? null,
-    versionCount: body.versionCount ?? null,
-    revisionFacts: body.revisionFacts ?? null,
-    revision: body.revision ?? null,
-    ...(body.authoredBy ? { authoredBy: body.authoredBy } : {}),
+    createdAt: body.createdAt ?? new Date().toISOString(),
   }
+  return { ...toFileItem(row), authoredBy, pageFacts: body.pageFacts }
 }

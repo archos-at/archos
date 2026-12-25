@@ -1,5 +1,6 @@
 import type { HtmlViewAppearance } from '@/lib/html-views/protocol'
 import { HTML_VIEW_DEFAULT_COLORS, type HtmlViewColors } from '@/lib/html-views/theme'
+import { cssColorHex } from '@/shared/utils/css-color-hex'
 
 type ColorRole = Exclude<keyof HtmlViewColors, 'chart'>
 
@@ -29,30 +30,6 @@ const ROLE_TOKENS: Readonly<Record<ColorRole, string>> = {
 
 const CHART_TOKENS = ['--data-series-2', '--data-series-3', '--data-series-4', '--data-series-5', '--data-series-7'] as const
 
-const SENTINELS = ['#010203', '#040506'] as const
-
-function assignFill(context: CanvasRenderingContext2D, value: string): boolean {
-  for (const sentinel of SENTINELS) {
-    context.fillStyle = sentinel
-    context.fillStyle = value
-    if (context.fillStyle !== sentinel) return true
-  }
-  return false
-}
-
-function toHex(context: CanvasRenderingContext2D, value: string, over: string | null): string | null {
-  if (!value) return null
-  context.clearRect(0, 0, 1, 1)
-  if (over) {
-    if (!assignFill(context, over)) return null
-    context.fillRect(0, 0, 1, 1)
-  }
-  if (!assignFill(context, value)) return null
-  context.fillRect(0, 0, 1, 1)
-  const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
-}
-
 export function readAppColors(appearance: HtmlViewAppearance, scope?: Element): HtmlViewColors {
   const fallback = HTML_VIEW_DEFAULT_COLORS[appearance]
   if (typeof document === 'undefined') return fallback
@@ -68,13 +45,13 @@ export function readAppColors(appearance: HtmlViewAppearance, scope?: Element): 
   if (!context) return fallback
   const computed = window.getComputedStyle(scope ?? document.documentElement)
   const token = (name: string): string => computed.getPropertyValue(name).trim()
-  const background = toHex(context, token(ROLE_TOKENS.background), null)
+  const background = cssColorHex(context, token(ROLE_TOKENS.background), null)
   if (!background) return fallback
   const colors: Record<ColorRole, string> = { ...fallback, background }
   for (const [role, name] of Object.entries(ROLE_TOKENS) as [ColorRole, string][]) {
     if (role === 'background') continue
-    colors[role] = toHex(context, token(name), background) ?? fallback[role]
+    colors[role] = cssColorHex(context, token(name), background) ?? fallback[role]
   }
-  const chart = CHART_TOKENS.map((name, index) => toHex(context, token(name), background) ?? fallback.chart[index])
+  const chart = CHART_TOKENS.map((name, index) => cssColorHex(context, token(name), background) ?? fallback.chart[index])
   return { ...colors, chart: [chart[0], chart[1], chart[2], chart[3], chart[4]] }
 }

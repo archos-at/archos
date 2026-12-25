@@ -16,6 +16,7 @@ export interface SnapshotPlace {
 export interface CaptureNotices {
   selectionCut: boolean
   visibilityDropped: boolean
+  boxDropped: boolean
   noSnapshot: boolean
 }
 
@@ -50,10 +51,10 @@ export function snapshotPlace(
   return { x: unit(x), y: unit(y) }
 }
 
-/** A cut isolation is not the picture the person saw, so the mark shows the whole model and says so. */
+/** A cut isolation or a box a viewpoint cannot hold is not the picture the person saw, so the mark shows the whole model and says so. */
 export function finalizeCapture(
   captured: CapturedViewpoint,
-  extras: { pin: ViewpointPin | null; snapshot: Blob | null; place: SnapshotPlace }
+  extras: { pin: ViewpointPin | null; snapshot: Blob | null; place: SnapshotPlace; boxed: boolean }
 ): ViewpointCapture {
   const { truncated, ...view } = captured
   const components = truncated.exceptions
@@ -66,6 +67,7 @@ export function finalizeCapture(
     notices: {
       selectionCut: truncated.selection,
       visibilityDropped: truncated.exceptions,
+      boxDropped: extras.boxed,
       noSnapshot: !extras.snapshot,
     },
   }

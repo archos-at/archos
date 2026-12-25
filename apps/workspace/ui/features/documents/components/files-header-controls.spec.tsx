@@ -17,7 +17,7 @@ function german(ui: ReactElement): ReturnType<typeof render> {
 function controls(
   search: { placeholder?: string; onSubmit: () => void; value?: string },
   phone = false,
-  neighbours: { filter?: (compact: boolean) => ReactElement; add?: ReactElement } = {}
+  neighbours: { filter?: () => ReactElement; add?: ReactElement } = {}
 ): ReactElement {
   return (
     <FilesHeaderControls

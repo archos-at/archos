@@ -7,29 +7,8 @@ import { projects } from './projects'
 export const PERMIT_RECORD_KINDS = ['approval', 'information_request', 'refusal', 'other'] as const
 export type PermitRecordKind = (typeof PERMIT_RECORD_KINDS)[number]
 
-export const LEGACY_PERMIT_RECORD_KINDS: Readonly<Record<string, PermitRecordKind>> = {
-  bewilligung: 'approval',
-  nachforderung: 'information_request',
-  ablehnung: 'refusal',
-  sonstiges: 'other',
-}
-
 export const PERMIT_REQUIREMENT_KINDS = ['condition', 'information_request', 'note'] as const
 export type PermitRequirementKind = (typeof PERMIT_REQUIREMENT_KINDS)[number]
-
-export const LEGACY_PERMIT_REQUIREMENT_KINDS: Readonly<Record<string, PermitRequirementKind>> = {
-  auflage: 'condition',
-  nachforderung: 'information_request',
-  hinweis: 'note',
-}
-
-export const canonicalPermitRecordKind = (value: unknown): unknown =>
-  typeof value === 'string' ? (LEGACY_PERMIT_RECORD_KINDS[value] ?? value) : value
-
-export const canonicalPermitRequirementKind = (value: unknown): unknown =>
-  typeof value === 'string' ? (LEGACY_PERMIT_REQUIREMENT_KINDS[value] ?? value) : value
-
-export const PERMIT_MAX_RESTRICTED_FOLDERS = 20
 
 export const PERMIT_REQUIREMENT_MAX_CHARS = 1000
 
@@ -110,8 +89,3 @@ export const permitRequirements = pgTable(
     ),
   })
 )
-
-export type PermitRecordRow = typeof permitRecords.$inferSelect
-export type NewPermitRecordRow = typeof permitRecords.$inferInsert
-export type PermitRequirementRow = typeof permitRequirements.$inferSelect
-export type NewPermitRequirementRow = typeof permitRequirements.$inferInsert

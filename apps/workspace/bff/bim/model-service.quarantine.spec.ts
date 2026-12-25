@@ -44,6 +44,7 @@ const MODEL = {
   errorMessage: null,
   summary: null,
   searchKeysIndexed: false,
+  arrivedAt: new Date('2026-08-01T00:00:00.000Z'),
   updatedAt: new Date('2026-08-01T00:00:00.000Z'),
 }
 
@@ -87,7 +88,7 @@ const quarantinedOfficeShelfIfc = (): Document =>
     filename: 'Haus-A.ifc',
     createdBy: 'uploader-1',
     status: 'quarantined',
-    errorMessage: 'quarantined:{"reasons":[{"kind":"term","term":"Honorar"}]}',
+    quarantine: { reasons: [{ kind: 'term', term: 'Honorar' }] },
   })
 
 beforeEach(() => {

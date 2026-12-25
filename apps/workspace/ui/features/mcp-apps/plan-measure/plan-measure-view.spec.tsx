@@ -80,6 +80,20 @@ describe('PlanMeasureView', () => {
     expect([...marks.querySelectorAll('path')].map((path) => path.dataset.tone)).toEqual(['plain', 'open'])
   })
 
+  it('says what a count left out instead of passing it off as the count of the sheet', () => {
+    shows(answerOf({ count: { total: 7, withExample: 7, example: null, boxes: [[0.1, 0.1, 0.05, 0.05]], unsure: [], lookedFor: 'Door', read: false, leftOut: 3, unread: [[0.5, 0, 0.5, 1]] } }))
+    expect(screen.getByRole('heading')).toHaveTextContent('Door: at least 7')
+    expect(screen.getByTestId('measured-count')).toHaveTextContent('One part of the sheet was not read in time')
+    expect(screen.getByTestId('measured-count')).toHaveTextContent('3 more symbols were not looked at')
+    expect(screen.queryByText('Every place counted is drawn.')).toBeNull()
+  })
+
+  it('gives no number for a sheet nobody looked at', () => {
+    shows(answerOf({ count: { total: 0, withExample: 0, example: null, boxes: [], unsure: [], lookedFor: 'Door', read: false } }))
+    expect(screen.getByRole('heading')).toHaveTextContent('No count yet')
+    expect(screen.getByTestId('measured-count')).toHaveTextContent('That does not mean there is none')
+  })
+
   it('gives the reason and no number where nothing could be measured', () => {
     shows(answerOf({ noNumber: { code: 'uncalibrated', reason: 'x', remedy: 'y', scaleState: 'uncalibrated', candidates: [] } }))
     expect(screen.getByTestId('measured-no-number')).toHaveTextContent('No scale is known')

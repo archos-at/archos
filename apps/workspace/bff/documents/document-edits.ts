@@ -194,6 +194,7 @@ export async function deleteDocument(
     actor: { userId: session.userId, email: session.email },
     action: 'document.deleted',
     targetType: 'document',
+    targetId: documentId,
     filedIn: filedInOf(doc),
     metadata: {
       projectId: doc.projectId,

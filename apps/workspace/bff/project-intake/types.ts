@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { geocodeResultSchema } from '@/lib/geocoding/types'
-import { SETUP_DETERMINANTS, type SetupDeterminant } from '@/lib/base-knowledge/wire/vocab'
+import { SETUP_DETERMINANTS } from '@/lib/base-knowledge/wire/vocab'
 import { projectLawSchema } from '@/lib/base-knowledge/wire/project-law'
 import {
   DERIVATION_RULES,
@@ -18,30 +18,7 @@ import { isMonth, type Month } from '@/lib/projects/month'
 import { PROJECT_OUTCOMES } from '@/lib/projects/project-status'
 import { STARTER_COUNT, STARTER_KINDS } from '@/lib/projects/project-starters-types'
 
-export {
-  DERIVATION_RULES,
-  MAX_DERIVATION_INPUTS,
-  MAX_EVIDENCE_QUOTE_LENGTH,
-  MAX_PROFILE_ALTERNATIVES,
-  MAX_PROFILE_EVIDENCE,
-  PROFILE_EVIDENCE_KINDS,
-  derivationEvidenceSchema,
-  derivationInputSchema,
-  documentEvidenceSchema,
-  geocoderEvidenceSchema,
-  personEvidenceSchema,
-  profileAlternativeSchema,
-  profileEvidenceSchema,
-} from '@/lib/project-profile/evidence-schema'
-export type {
-  DerivationEvidence,
-  DerivationInput,
-  DerivationRule,
-  DocumentEvidence,
-  ProfileAlternative,
-  ProfileEvidence,
-  ProfileEvidenceKind,
-} from '@/lib/project-profile/evidence-schema'
+export type { DocumentEvidence, ProfileEvidence } from '@/lib/project-profile/evidence-schema'
 
 export const INTAKE_STATUSES = ['waiting', 'reading', 'ready', 'failed', 'completed'] as const
 export type IntakeStatus = (typeof INTAKE_STATUSES)[number]
@@ -72,8 +49,6 @@ export type NeedState = (typeof NEED_STATES)[number]
 export const SUGGESTION_STATES = ['suggested', 'confirmed', 'contested'] as const
 export type SuggestionState = (typeof SUGGESTION_STATES)[number]
 
-export const INTAKE_DECISION_ACTIONS = ['confirm', 'dismiss', 'answer', 'unknown'] as const
-
 export const RECORD_OUTCOMES = ['suggested', 'corroborated', 'contradiction', 'refused'] as const
 
 export const RECORD_REFUSAL_REASONS = ['vocabulary', 'unknown-key', 'dismissed', 'unreadable-file'] as const
@@ -100,7 +75,6 @@ export const PROPOSAL_DISMISSED_KEY = 'building_proposal'
 
 export const PROPOSE_OUTCOMES = ['proposed', 'merged', 'refused'] as const
 export const PROPOSE_REFUSAL_REASONS = ['dismissed', 'exists', 'too-many', 'unreadable-file'] as const
-export type ProposeRefusalReason = (typeof PROPOSE_REFUSAL_REASONS)[number]
 export const PROPOSAL_VALUE_REFUSAL_REASONS = [...RECORD_REFUSAL_REASONS, 'too-many'] as const
 export type ProposalValueRefusalReason = (typeof PROPOSAL_VALUE_REFUSAL_REASONS)[number]
 
@@ -199,6 +173,9 @@ export const unreadableSourceSchema = z.object({
 })
 export type UnreadableSource = z.infer<typeof unreadableSourceSchema>
 
+/** A longer answer is shown cut; the value beside it is whole. */
+export const MAX_DISPLAY_LENGTH = 1000
+
 export const needSchema = z.object({
   key,
   baseKey: key,
@@ -211,7 +188,7 @@ export const needSchema = z.object({
   foundIn: z.array(z.string().min(1).max(100)).max(20),
   sourceDocuments: z.array(z.enum(SOURCE_DOCUMENT_KINDS)).max(20).optional(),
   unreadable: z.array(unreadableSourceSchema).max(MAX_UNREADABLE_SOURCES).optional(),
-  display: z.string().max(1000).optional(),
+  display: z.string().max(MAX_DISPLAY_LENGTH).optional(),
   decisive: z.boolean(),
   state: z.enum(NEED_STATES),
 })
@@ -223,7 +200,7 @@ export const suggestionSchema = z.object({
   buildingId: z.string().min(1).max(32).nullable(),
   label: z.string().min(1).max(300),
   value: ProjectPrimitiveValueSchema,
-  display: z.string().max(1000),
+  display: z.string().max(MAX_DISPLAY_LENGTH),
   state: z.enum(SUGGESTION_STATES),
   evidence: z.array(profileEvidenceSchema).max(MAX_PROFILE_EVIDENCE),
   alternatives: z.array(profileAlternativeSchema).max(MAX_PROFILE_ALTERNATIVES),
@@ -283,14 +260,12 @@ export const proposedBuildingViewSchema = z.object({
 export type ProposedBuildingView = z.infer<typeof proposedBuildingViewSchema>
 
 export const LOCATION_DETERMINANTS = SETUP_DETERMINANTS
-export type LocationDeterminant = SetupDeterminant
 
 export const registerSourceSchema = z.object({
   title: z.string().min(1).max(300),
   reference: z.string().min(1).max(300).optional(),
   needsReview: z.boolean(),
 })
-export type RegisterSource = z.infer<typeof registerSourceSchema>
 
 export const documentRequestSchema = z.object({
   determinant: z.enum(LOCATION_DETERMINANTS),
@@ -468,7 +443,6 @@ export const recordValueSchema = z
 export type RecordValue = z.infer<typeof recordValueSchema>
 
 export const intakeReadingNeedsQuerySchema = z.object({ jobId }).strict()
-export type IntakeReadingNeedsQuery = z.infer<typeof intakeReadingNeedsQuerySchema>
 
 export const intakeReadingRecordRequestSchema = z
   .object({
@@ -476,7 +450,6 @@ export const intakeReadingRecordRequestSchema = z
     values: z.array(recordValueSchema).min(1).max(MAX_RECORD_VALUES),
   })
   .strict()
-export type IntakeReadingRecordRequest = z.infer<typeof intakeReadingRecordRequestSchema>
 
 export const intakeReadingWithdrawRequestSchema = z
   .object({
@@ -484,7 +457,6 @@ export const intakeReadingWithdrawRequestSchema = z
     keys: z.array(key).min(1).max(MAX_RECORD_VALUES),
   })
   .strict()
-export type IntakeReadingWithdrawRequest = z.infer<typeof intakeReadingWithdrawRequestSchema>
 
 export const intakeReadingProposeRequestSchema = z
   .object({
@@ -494,7 +466,6 @@ export const intakeReadingProposeRequestSchema = z
     values: z.array(recordValueSchema).max(MAX_RECORD_VALUES),
   })
   .strict()
-export type IntakeReadingProposeRequest = z.infer<typeof intakeReadingProposeRequestSchema>
 
 export const internalIntakeRequestSchema = z.discriminatedUnion('op', [
   z
@@ -580,7 +551,6 @@ export type InternalIntakeProgressResponse = z.infer<typeof internalIntakeProgre
 export const internalIntakeFinishResponseSchema = z.object({
   status: z.enum(INTAKE_STATUSES),
 })
-export type InternalIntakeFinishResponse = z.infer<typeof internalIntakeFinishResponseSchema>
 
 export const INTERNAL_INTAKE_RESPONSE_SCHEMAS = {
   progress: internalIntakeProgressResponseSchema,

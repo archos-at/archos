@@ -29,7 +29,7 @@ function subscribeToVerdict(messageId: string, listener: VerdictListener): () =>
 }
 
 const newestPress = new Map<string, symbol>()
-const lastSent = new Map<string, Promise<void>>()
+const lastSent = new Map<string, Promise<boolean>>()
 
 export const REASON_GRACE_MS = 20_000
 
@@ -140,7 +140,8 @@ function updateCache(conversationId: string | null | undefined, messageId: strin
 
 export interface UseAnswerFeedbackResult {
   state: AnswerFeedbackState | null
-  setFeedback: (next: AnswerFeedbackState | null) => void
+  /** Resolves to whether the server kept it. */
+  setFeedback: (next: AnswerFeedbackState | null) => Promise<boolean>
 }
 
 export function useAnswerFeedback(
@@ -172,12 +173,12 @@ export function useAnswerFeedback(
   useEffect(() => subscribeToVerdict(messageId, setState), [messageId])
 
   const setFeedback = useCallback(
-    (next: AnswerFeedbackState | null): void => {
+    (next: AnswerFeedbackState | null): Promise<boolean> => {
       const previous = state
       const press = Symbol(messageId)
       newestPress.set(messageId, press)
       const isNewest = () => newestPress.get(messageId) === press
-      const send = async () => {
+      const send = async (): Promise<boolean> => {
         try {
           const res = next
             ? await fetch('/api/feedback/answers', {
@@ -209,13 +210,17 @@ export function useAnswerFeedback(
           } else if (isNewest()) {
             setState(previous)
           }
+          return res.ok
         } catch {
           if (isNewest()) setState(previous)
+          return false
         }
       }
       setState(next)
       const before = lastSent.get(messageId)
-      lastSent.set(messageId, before ? before.then(send) : send())
+      const saved = before ? before.then(send) : send()
+      lastSent.set(messageId, saved)
+      return saved
     },
     [state, messageId, conversationId, projectId],
   )

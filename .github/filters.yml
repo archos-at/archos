@@ -81,6 +81,8 @@ backend:
   - 'apps/workspace/bff/site-resolution/parse.ts'
   - 'apps/workspace/bff/site-resolution/normalize.ts'
   - 'apps/workspace/bff/site-resolution/unit.ts'
+  - 'apps/workspace/bff/agent-api/json-record.ts'
+  - 'apps/workspace/bff/text/graphemes.ts'
   - 'apps/workspace/shared/lifecycle/define-lifecycle.ts'
   # tests/test_product_name_parity.py's rename drill runs packages/brand/sync.mjs,
   # which compiles the brand default's design system with this package.

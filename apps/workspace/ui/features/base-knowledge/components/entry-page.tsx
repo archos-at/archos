@@ -16,7 +16,6 @@ import {
   setBaseKnowledgeLicence,
   settleNorms,
   updateBaseKnowledge,
-  type BaseKnowledgeRemovalReceipt,
   type BaseKnowledgeEntry,
   type BaseKnowledgeFolder,
 } from '@/adapters/api/base-knowledge-client'
@@ -45,26 +44,15 @@ import { EntryForm, type TerritoryChoice } from './entry-form'
 import { editionReplaced, standFromBinding } from '@/lib/base-knowledge/office/listing'
 
 interface EntryPageProps {
-  entry: BaseKnowledgeEntry | null
-  onClose?: () => void
+  entry: BaseKnowledgeEntry
   canManage: boolean
   rootId: string | null
   folders: readonly BaseKnowledgeFolder[]
   territories: readonly TerritoryChoice[]
   onChanged: (entry: BaseKnowledgeEntry | null) => void
-  adding?: { position: number; count: number }
 }
 
 type Run = (action: () => Promise<BaseKnowledgeEntry | null>, done?: string | null) => Promise<void>
-
-function leftBehind(receipt: BaseKnowledgeRemovalReceipt): ('search' | 'objects' | 'caches')[] {
-  const { search, objects, caches } = receipt.stores
-  return [
-    ...(search === 'failed' ? (['search'] as const) : []),
-    ...(objects !== 'removed' ? (['objects'] as const) : []),
-    ...(caches !== 'removed' ? (['caches'] as const) : []),
-  ]
-}
 
 function useRun(onChanged: EntryPageProps['onChanged']): { busy: boolean; run: Run } {
   const t = useTranslations(baseKnowledgeCopy)
@@ -164,7 +152,8 @@ function LicenceSection({
 }): JSX.Element | null {
   const t = useTranslations(baseKnowledgeCopy)
   if (!ASK_FOR_LICENCE) return null
-  if (values.licenceClass !== 'licensed') {
+  const { licenceClass } = entry.status === 'proposed' ? values : entry.values
+  if (licenceClass !== 'licensed') {
     return entry.status === 'confirmed' && canManage ? <BoughtAfterAll entry={entry} busy={busy} run={run} /> : null
   }
   const aiAllowed = entry.textUse === 'used'
@@ -351,8 +340,7 @@ function SheetBody({
   folders,
   territories,
   onChanged,
-  adding,
-}: Omit<EntryPageProps, 'entry' | 'onClose'> & { entry: BaseKnowledgeEntry }): JSX.Element {
+}: EntryPageProps): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
   const router = useRouter()
   const [values, setValues] = useState<EntryValues>(entry.values)
@@ -448,7 +436,7 @@ function SheetBody({
             onClick={() => everyFieldReads(valuesSection.current) && void save()}
             data-testid="base-knowledge-save"
           >
-            {!proposed ? t('detail.save') : adding && adding.position < adding.count ? t('adding.confirmNext') : t('detail.confirm')}
+            {proposed ? t('detail.confirm') : t('detail.save')}
           </Button>
         </div>
       )}
@@ -493,12 +481,9 @@ function SheetBody({
             cancelLabel={t('detail.cancel')}
             onConfirm={() =>
               run(async () => {
-                const receipt = await removeBaseKnowledge(entry.id)
-                const left = leftBehind(receipt)
-                if (left.length === 0) toast.success(t('detail.removed'))
-                else toast.warning(t('detail.removeIncomplete', { stores: left.map((store) => t(`detail.store.${store}`)).join(', ') }))
+                await removeBaseKnowledge(entry.id)
                 return null
-              }, null)
+              }, t('detail.removed'))
             }
           />
         </div>
@@ -549,8 +534,7 @@ export function EntryPage({
   onOpenEdition,
   onOpenFile,
   ...rest
-}: Omit<EntryPageProps, 'onClose'> & {
-  entry: BaseKnowledgeEntry
+}: EntryPageProps & {
   onBack: () => void
   onOpenEdition: (entryId: string) => void
   onOpenFile?: () => void
@@ -559,11 +543,6 @@ export function EntryPage({
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="base-knowledge-entry-page">
       <BackControl label={t('detail.back')} onClick={onBack} className="self-start" testId="base-knowledge-back" />
-      {rest.adding && rest.adding.count > 1 && (
-        <p className="text-muted-foreground text-sm" data-testid="base-knowledge-adding">
-          {t('adding.step', rest.adding)}
-        </p>
-      )}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h2 className="text-xl font-semibold">{entry.values.designation ?? entry.values.title}</h2>
@@ -578,8 +557,7 @@ export function EntryPage({
         )}
       </header>
       <Editions entry={entry} onOpen={onOpenEdition} />
-      {/* Keyed by id and state, so a saved change or another entry starts a fresh form. */}
-      <SheetBody key={`${entry.id}:${entry.status}:${entry.freshness.lastCheck?.checkedAt ?? ''}:${entry.textUse}:${entry.values.licenceClass}`} entry={entry} {...rest} />
+      <SheetBody key={`${entry.id}:${entry.status}`} entry={entry} {...rest} />
     </article>
   )
 }
