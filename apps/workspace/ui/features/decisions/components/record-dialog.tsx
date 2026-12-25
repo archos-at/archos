@@ -121,15 +121,16 @@ export function RecordDialog({
 
   const typed = useDeferredValue(statement)
   const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
+  const folderToAskAbout = recording.kind === 'new' && recording.after ? null : draft.folder
   const beside = useMemo(() => {
     if (recording.kind !== 'new' || typed === '') return []
-    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null, folder: draft.folder })
+    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null, folder: folderToAskAbout })
     const chosen = holding.find(({ id }) => id === draft.changes)
     return chosen && !near.some(({ id }) => id === chosen.id) ? [chosen, ...near] : near
-  }, [recording.kind, typed, holding, newDecisionId, draft.changes, draft.folder])
+  }, [recording.kind, typed, holding, newDecisionId, draft.changes, folderToAskAbout])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
-  const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>): Promise<DecisionView> => {
+  const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>, besides: readonly SameMatter[] = []): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = place.appliesTo?.trim()
     const folder = place.folder?.trim()
@@ -141,17 +142,18 @@ export function RecordDialog({
       ...(appliesTo && { appliesTo }),
       ...reason,
       ...(!isQuestion && replaced && { replaces: [replaced] }),
+      ...(besides.length > 0 && { beside: besides.map(({ id }) => id) }),
       ...((draft.internal || readersAsked) && { internal: draft.internal }),
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),
     })
   }
   const ready = statement !== '' && (statement !== earlier?.statement || draft.appliesTo !== earlier.appliesTo) && !deciderMissing(decider) && isFolderChoice(draft.folder)
   const holdsAtOnce = !isQuestion && holdsWhen(decider, leads) === 'holdsNow'
-  const unsettled = recording.kind === 'new' && holdsAtOnce && changes === null ? sameMatter(holding, { id: newDecisionId, statement, appliesTo: draft.appliesTo, folder: draft.folder }) : []
+  const unsettled = recording.kind === 'new' && holdsAtOnce && changes === null ? sameMatter(holding, { id: newDecisionId, statement, appliesTo: draft.appliesTo, folder: folderToAskAbout }) : []
   const save = async (answered?: { replaced: SameMatter | null }): Promise<void> => {
     if (!ready || busy) return
     if (!answered && unsettled.length > 0) return setAsking(true)
-    const saved = await run(() => write(answered?.replaced?.id ?? changes, answered?.replaced ? placedLike(answered.replaced) : draft))
+    const saved = await run(() => write(answered?.replaced?.id ?? changes, answered?.replaced ? placedLike(answered.replaced) : draft, answered?.replaced === null ? unsettled : []))
     setAsking(false)
     if (!saved) return
     onRecorded(saved)

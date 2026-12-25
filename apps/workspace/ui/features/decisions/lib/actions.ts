@@ -1,6 +1,6 @@
 import type { DecisionView } from '@/lib/project-decisions/view'
 
-export type DecisionAction = 'yes' | 'wrong' | 'unsure' | 'askAgain' | 'putRight' | 'answerAfterAll' | 'answer' | 'decide' | 'instead' | 'change' | 'withdraw' | 'history' | 'attach' | 'remind' | 'takeBack' | 'holdsAgain'
+export type DecisionAction = 'yes' | 'wrong' | 'unsure' | 'askAgain' | 'putRight' | 'answerAfterAll' | 'answer' | 'decide' | 'instead' | 'change' | 'withdraw' | 'history' | 'attach' | 'remind' | 'takeBack' | 'holdsAgain' | 'end' | 'stillHolds'
 
 export interface OfferedActions {
   /** What somebody comes for, as buttons. The first is the likely one. */
@@ -29,6 +29,8 @@ export function offeredActions(decision: DecisionView, mayRecord: boolean): Offe
       ['decide', may.decide],
       ['instead', mayRecord && decision.standing === 'outdated' && decision.nowHolds.length === 0],
       ['holdsAgain', may.takeBack && decision.standing === 'outdated'],
+      ['end', may.stillHolds && may.outdate],
+      ['stillHolds', may.stillHolds],
       ['change', change && !mine && !may.putRight],
       ['remind', may.remind && !returned],
     ]),

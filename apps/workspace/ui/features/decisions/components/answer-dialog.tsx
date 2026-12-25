@@ -24,6 +24,7 @@ import { AfterAnswers } from './after-answers'
 import { AlreadyHolds } from './already-holds'
 import { AttachedDocuments } from './attached-documents'
 import { STANDS_STILL } from './decision-window'
+import { StillHolds } from './still-holds'
 import { DecidedOnRow, DeciderRow, SentenceField } from './form-rows'
 import { Statement } from './statement'
 import { WhichHolds } from './which-holds'
@@ -106,7 +107,8 @@ export function AnswerDialog({
       toast.success(t('answer.outOfSight'))
       onOutOfSight(decision)
     }
-    confirmed.current.push(...done.answered.flatMap((one) => (one.decision?.may.takeBack ? [one.decision] : [])))
+    if (said.answer === 'still_holds') toast.success(t('stillHolds', { statement: decision.statement }))
+    else confirmed.current.push(...done.answered.flatMap((one) => (one.decision?.standing === 'confirmed' && one.decision.may.takeBack ? [one.decision] : [])))
     const [after] = done.answered
     if (said.answer === 'someone_else' && after?.decision?.standing === 'unconfirmed' && after.decision.askedName) toast.success(t('nowAsked', { name: after.decision.askedName }))
     if (said.answer === 'unsure') toast.success(t('answer.sentBack', { name: decision.createdByName ?? t('told.someone') }))
@@ -115,7 +117,7 @@ export function AnswerDialog({
     next()
     void readAgain()
   }
-  const settled = decision !== undefined && !decision.may.answer && !decision.may.putRight && !answered.has(decision.id)
+  const settled = decision !== undefined && !decision.may.answer && !decision.may.putRight && !decision.may.stillHolds && !answered.has(decision.id)
   return (
     <Dialog open={open} onOpenChange={(stays) => !stays && (finished ? onClose() : leave())}>
       <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => {
@@ -196,10 +198,11 @@ function Question({
     !given.replaces?.length && decision.may.replace && decision.replaces.every(({ confirmed }) => !confirmed) ? sameMatter(decisions, { ...decision, statement: given.statement ?? decision.statement }) : []
   const settle = (given: Answer, confirms: boolean): Promise<void> | void => (confirms && beside(given).length > 0 ? setAsked(given) : onAnswer(given))
   const pick = async (replaced: string | null): Promise<void> => {
-    if (asked) await onAnswer({ ...asked, ...(replaced && { replaces: [replaced] }) })
+    if (asked) await onAnswer({ ...asked, ...(replaced ? { replaces: [replaced] } : { beside: beside(asked).map(({ id }) => id) }) })
     setAsked(null)
   }
   const which = asked && <WhichHolds statement={asked.statement ?? decision.statement} already={beside(asked)} busy={busy} onPick={(replaced) => void pick(replaced?.id ?? null)} onBack={() => (start === 'yes' ? onLeave() : setAsked(null))} />
+  if (decision.saidOver) return <StillHolds decision={decision} place={place} sentence={sentence} busy={busy} refused={refused} onAnswer={(answer) => void onAnswer({ revision: decision.revision, answer })} onLater={onLater} />
   if (wrong) {
     return (
       <>
