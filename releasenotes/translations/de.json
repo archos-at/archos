@@ -6404,6 +6404,10 @@
     "de": "Das Messen auf einer PDF-Zeichnung funktioniert jetzt überall auf dem Blatt, sodass Sie mehrere Bereiche hintereinander messen können. Punkte rasten weiterhin in der Nähe von Ecken und Linien ein. Wenn Sie Strg (Cmd auf einem Mac) gedrückt halten, setzen Sie einen Punkt genau an der Position des Mauszeigers."
   },
   {
+    "en": "Measuring rooms and walls on a plan with very dense hatching or thousands of dimensions is now several times faster.",
+    "de": "Das Messen von Räumen und Wänden auf Plänen mit sehr dichter Schraffur oder Tausenden von Maßangaben ist jetzt um ein Vielfaches schneller."
+  },
+  {
     "en": "Measuring snaps to the lines of a plan again when the drawing runs past the edge of its page.",
     "de": "Beim Messen rastet die Messung wieder an den Planlinien ein, wenn die Zeichnung über den Seitenrand hinausragt."
   },
