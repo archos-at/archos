@@ -1,0 +1,32 @@
+---
+import '../../styles/pictures/phone.css';
+import added from '../../assets/pictures/module-plan-new.webp';
+import plan from '../../assets/pictures/module-plan.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import PhonePlace from './PhonePlace.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { revision: c } = copy[locale];
+const PLACES = [
+  { at: [482, 526], side: 'above' },
+  { at: [586, 790], side: 'above' },
+  { at: [752, 1036], side: 'right' },
+] as const;
+---
+
+<div class="phone-stage" data-stage>
+  <div class="phone-plane" data-plane style="--width: 1376">
+    <img class="phone-base" src={plan.src} width={plan.width} height={plan.height} alt={c.drawing} draggable="false" />
+    {c.items.map((_, i) => <img class="phone-added fades" data-new={i} src={added.src} width={added.width} height={added.height} alt="" draggable="false" />)}
+    {c.items.map((item, i) => <PhonePlace index={i} words={item.mark} {...PLACES[i]} />)}
+  </div>
+</div>
+<div class="phone-sheet takes-turns">
+  <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
+  <ol>{c.items.map((item, i) => <li><button type="button" class="phone-row fades" data-shows={i} aria-pressed="false"><span class="app-dot" aria-hidden="true">{i + 1}</span>{item.title}</button></li>)}</ol>
+</div>

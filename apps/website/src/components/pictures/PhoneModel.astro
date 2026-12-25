@@ -1,0 +1,33 @@
+---
+import '../../styles/pictures/phone.css';
+import marked from '../../assets/pictures/model-marked.webp';
+import model from '../../assets/pictures/model.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import ModelWalls from './ModelWalls.astro';
+import PhonePlace from './PhonePlace.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { model: c, phone } = copy[locale];
+---
+
+<div class="phone-stage is-model" data-stage>
+  <div class="phone-plane" data-plane style="--width: 2800">
+    <img class="phone-base" src={model.src} width={model.width} height={model.height} alt={c.drawing} draggable="false" />
+    <img class="model-marked fades" data-marked src={marked.src} width={marked.width} height={marked.height} alt="" draggable="false" />
+    <svg class="model-shapes" viewBox="0 0 2800 725" aria-hidden="true"><ModelWalls /></svg>
+    <PhonePlace index={0} words={phone.module} at={[1236, 238]} side="left" />
+  </div>
+</div>
+<div class="phone-sheet takes-turns">
+  <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
+  <div class="fades" data-finding>
+    <p class="phone-title">{c.finding}</p>
+    <p class="phone-text">{phone.missing}</p>
+    <div class="phone-sides">{phone.sides.map((side, i) => <button type="button" data-shows={i} data-words={c.walls[i]} aria-pressed="false">{side}</button>)}</div>
+  </div>
+</div>

@@ -42,24 +42,32 @@ export const toggle = (element: Element, on: boolean): void => {
 
 type Direct = (player: Player, takePart: () => void) => Scene
 
-export function mountPicture(root: HTMLElement, director: () => Promise<Direct>): void {
-  const template = root.querySelector('template')
+/** A phone has a picture of its own, composed for it; every wider screen shares one. */
+export interface Directors {
+  desk: () => Promise<Direct>
+  phone: () => Promise<Direct>
+}
+
+export function mountPicture(root: HTMLElement, directors: Directors): void {
   const name = root.dataset.picture as PictureName
-  if (!template || !(name in PICTURES)) return
+  if (!(name in PICTURES)) return
 
   let stop: () => void = () => undefined
-  const build = (crop: Crop, direct: Direct): void => {
+  const build = async (crop: Crop): Promise<void> => {
+    const kind = crop === 'narrow' ? 'phone' : 'desk'
+    const direct = await directors[kind]()
+    const template = root.querySelector<HTMLTemplateElement>(`template[data-${kind}]`)
+    if (!template || !matchMedia(CROPS[crop]).matches) return
     stop()
     stop = play(root, template, name, crop, direct)
   }
-  const near = new IntersectionObserver(async ([entry]) => {
+  const near = new IntersectionObserver(([entry]) => {
     if (!entry?.isIntersecting) return
     near.disconnect()
-    const direct = await director()
     for (const [crop, media] of Object.entries(CROPS) as [Crop, string][]) {
       const query = matchMedia(media)
-      query.addEventListener('change', () => query.matches && build(crop, direct))
-      if (query.matches) build(crop, direct)
+      query.addEventListener('change', () => query.matches && void build(crop))
+      if (query.matches) void build(crop)
     }
   }, { rootMargin: '300px' })
   near.observe(root)

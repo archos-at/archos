@@ -11,7 +11,7 @@ const DOT = 12
 const AIR = 8
 
 export function directRevision(player: Player, takePart: () => void): Scene {
-  const { one, all, wait, crop } = player
+  const { one, all, wait } = player
   const { peek, isOpen } = peeksOf(player)
   const [pane, sheet, composer, typed] = ['pane', 'sheet', 'composer', 'typed'].map((part) => one(`[data-${part}]`))
   const frame = one('.app-window')
@@ -48,7 +48,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
     : [(mark.offsetLeft + mark.offsetWidth / 2) * zoom, mark.offsetTop * zoom - 5 - DOT]
   const standsFree = (x: number, y: number): boolean => {
     const room = DOT + AIR
-    const box = [legend.offsetLeft - (crop === 'narrow' ? 0 : legend.offsetWidth / 2), legend.offsetTop]
+    const box = [legend.offsetLeft - legend.offsetWidth / 2, legend.offsetTop]
     const inside = x > room && y > room && x < pane.offsetWidth - room && y < pane.offsetHeight - room
     return inside && (y < box[1] - room || x < box[0] - room || x > box[0] + legend.offsetWidth + room)
   }
@@ -57,12 +57,12 @@ export function directRevision(player: Player, takePart: () => void): Scene {
     hand.place(over(list, frame, [0.86, 1.5]))
     hand.away(false)
     for (const index of marks.keys()) {
-      if (crop !== 'narrow') await hand.go(over(one(`[data-item="${index}"]`), frame, [0.8 - index * 0.05, 0.55]))
+      await hand.go(over(one(`[data-item="${index}"]`), frame, [0.8 - index * 0.05, 0.55]))
       show(index)
       await wait(2100)
     }
     show(null)
-    if (crop !== 'narrow') await hand.go(over(list, frame, [0.9, 1.45]))
+    await hand.go(over(list, frame, [0.9, 1.45]))
     hand.away(true)
   }
   const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
@@ -87,7 +87,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
     const card = one(`[data-peek="${index}"]`)
     const [left, below] = over(chip, chat, [0, 1])
     const fits = below + card.offsetHeight + 16 < chat.offsetHeight
-    const above = crop === 'narrow' ? over(one('.revision-list'), chat, [0, 0])[1] : below - chip.offsetHeight - card.offsetHeight - 8
+    const above = below - chip.offsetHeight - card.offsetHeight - 8
     card.style.setProperty('--peek-top', `${fits ? below + 8 : above}px`)
     card.style.setProperty('--peek-left', `${Math.max(10, Math.min(left, chat.offsetWidth - PEEK_WIDTH - 12))}px`)
     peek(index)
@@ -159,14 +159,12 @@ export function directRevision(player: Player, takePart: () => void): Scene {
     },
     story: async () => {
       const asked = question.textContent ?? ''
-      if (crop !== 'narrow') {
-        await wait(200)
-        for (let count = 1; count <= asked.length; count += 1) {
-          types(asked.slice(Math.max(0, count - 52), count))
-          await wait(TYPED_MS)
-        }
-        await wait(200)
+      await wait(200)
+      for (let count = 1; count <= asked.length; count += 1) {
+        types(asked.slice(Math.max(0, count - 52), count))
+        await wait(TYPED_MS)
       }
+      await wait(200)
       types(null)
       toggle(question, true)
       await wait(200)

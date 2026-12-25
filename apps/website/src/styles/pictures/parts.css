@@ -39,6 +39,7 @@
 .picture-hold svg { width: 11px; height: 11px; fill: currentColor; }
 .picture:is(:hover, :focus-within, [data-held]) > .picture-hold { opacity: 1; }
 @media (hover: none) { .picture-hold { right: 6px; bottom: 6px; background: none; opacity: 1; } }
+@media (max-width: 767px) { .picture-hold { right: 10px; top: 10px; bottom: auto; border-radius: 50%; background: color-mix(in oklch, var(--app-paper) 88%, transparent); box-shadow: 0 0 0 1px var(--app-line); } .picture-hold::after { inset: -10px; } }
 .picture-hold .is-play, .picture[data-held] .is-pause { display: none; }
 .picture[data-held] .is-play { display: inline; }
 .picture[data-held] .picture-scene * { animation-play-state: paused !important; }

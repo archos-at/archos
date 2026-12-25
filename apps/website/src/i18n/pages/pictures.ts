@@ -79,7 +79,7 @@ const de = {
       { text: '.', sources: [] },
     ],
     sources: sources(
-      { shelf: 'law', title: 'OIB-Richtlinie 3, Ausgabe Mai 2023', page: 'S. 10', quote: 'In Räumen … (insbesondere in Küchen …) ist eine natürliche oder mechanische Be- oder Entlüftung einzurichten.' },
+      { shelf: 'law', title: 'OIB-Richtlinie 3, Ausgabe Mai 2023', page: 'S. 10', quote: 'In Räumen … (insbesondere in Küchen …) ist eine natürliche oder mechanische Be- oder Entlüftung einzurichten.' },
       { shelf: 'project', title: 'Protokoll Nr. 14, Jour fixe Küche', page: 'S. 1, 2', quote: 'Lage der Ausgabe mit dem Küchenplaner klären.' },
       { shelf: 'project', title: 'Raumprogramm 2024‑118', page: 'S. 6', quote: 'Cafeteria mit 60 bis 80 Sitzplätzen.' },
       { shelf: 'office', title: 'Schulbau Simmering, Küche', page: 'S. 3', quote: 'Ausgabe und Geschirrrückgabe liegen getrennt.' },
@@ -122,6 +122,19 @@ const de = {
     walls: ['Außenwand Nord', 'Außenwand Ost', 'Außenwand Süd', 'Außenwand West'],
     empty: 'leer',
     checks: ['Geschoßzuordnung vollständig', 'Keine Kollisionen im Tragwerk', 'Räume und Flächen vollständig'],
+  },
+  /** What the pictures say on a phone, where only one thing fits in view. */
+  phone: {
+    asks: 'Was ist zur Cafeteria noch offen?',
+    answer: [
+      { text: 'Zwei Punkte: der Weg der Abluft', sources: [0] },
+      { text: ' und auf welcher Seite die Ausgabe liegt', sources: [1, 3] },
+      { text: '.', sources: [] },
+    ],
+    module: 'Modul M2',
+    missing: 'Bei 4 Wänden ist kein Wert eingetragen.',
+    sides: ['Nord', 'Ost', 'Süd', 'West'],
+    required: 'Ja. Gefordert sind mindestens 1,20 m.',
   },
 }
 
@@ -245,6 +258,18 @@ const en: typeof de = {
     walls: ['North wall', 'East wall', 'South wall', 'West wall'],
     empty: 'empty',
     checks: ['Every element has a storey', 'No clashes in the structure', 'Rooms and areas complete'],
+  },
+  phone: {
+    asks: 'What is still open for the cafeteria?',
+    answer: [
+      { text: 'Two points: where the exhaust air goes', sources: [0] },
+      { text: ' and which side the serving counter is on', sources: [1, 3] },
+      { text: '.', sources: [] },
+    ],
+    module: 'Module M2',
+    missing: 'No value is entered for 4 walls.',
+    sides: ['North', 'East', 'South', 'West'],
+    required: 'Yes. At least 1.20 m is required.',
   },
 }
 

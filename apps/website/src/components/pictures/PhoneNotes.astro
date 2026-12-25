@@ -1,0 +1,37 @@
+---
+import '../../styles/pictures/phone.css';
+import plan from '../../assets/pictures/plan.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import Cursor from './Cursor.astro';
+import Peek from './Peek.astro';
+import PhonePlace from './PhonePlace.astro';
+import Source from './Source.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { notes: c, phone } = copy[locale];
+const source = c.sources[1];
+---
+
+<div class="phone-stage" data-stage>
+  <div class="phone-plane" data-plane style="--width: 1740">
+    <img class="phone-base" src={plan.src} width={plan.width} height={plan.height} alt={c.drawing} draggable="false" />
+    <span class="phone-area" data-area></span>
+    <PhonePlace index={0} words={c.agent.mark} at={[1176, 370]} side="above" />
+    <Cursor person="jonathan" name={c.people.jonathan} />
+    <Cursor person="lena" name={c.people.lena} />
+  </div>
+</div>
+<div class="phone-sheet">
+  <p class="phone-text fades" data-question>{c.agent.question}</p>
+  <div class="takes-turns">
+    <p class="app-status fades" data-working-line><span class="app-shimmer">{c.agent.working}</span></p>
+    <p class="phone-title" data-spoken data-text={phone.required}>{phone.required}</p>
+  </div>
+  <p class="app-sources fades" data-sources><Source index={0} source={source} /></p>
+</div>
+<Peek index={0} source={source} locale={locale} />

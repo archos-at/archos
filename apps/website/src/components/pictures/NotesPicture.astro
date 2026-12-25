@@ -9,6 +9,7 @@ import Face from './Face.astro';
 import Icon from './Icon.astro';
 import Mark from './Mark.astro';
 import MovingPicture from './MovingPicture.astro';
+import PhoneNotes from './PhoneNotes.astro';
 import Peek from './Peek.astro';
 import Source from './Source.astro';
 
@@ -92,4 +93,5 @@ const threads = [
       <div class="app-thread" hidden><div class="app-message"><div><strong>{c.you}</strong> <small>{c.now}</small><p data-body></p></div></div></div>
     </div>
   </template>
+  <PhoneNotes slot="phone" locale={locale} />
 </MovingPicture>

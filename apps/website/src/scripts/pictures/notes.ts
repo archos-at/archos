@@ -2,13 +2,13 @@ import { cursorOf, type Point } from './cursors'
 import { peeksOf } from './peeks'
 import { say, toggle, type Player, type Scene } from './player'
 
-const AREA = { wide: [1160, 376], middle: [1160, 376], narrow: [940, 376] } as const
+const AREA = [1160, 376] as const
 const AREA_SIZE = [170, 66] as const
 const HOMES = {
   wide: { lena: [250, 395], jonathan: [1420, 335] },
   middle: { lena: [560, 398], jonathan: [1350, 335] },
-  narrow: { lena: [622, 296], jonathan: [780, 396] },
 } as const satisfies Record<string, Record<'lena' | 'jonathan', Point>>
+const CLEAR_OF_SECOND = { wide: [330, 345], middle: [404, 362] } as const satisfies Record<string, Point>
 const CARD_WIDTH = 272
 const CARD_HEIGHT = 100
 const TYPED_MS = 26
@@ -29,16 +29,16 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const reply = one('[data-answer] p').textContent ?? ''
   const answer = spoken.dataset.text ?? ''
   const words = frame.dataset
-  const homes = HOMES[crop]
-  const clearOfSecond: Point = { wide: [330, 345], middle: [404, 362], narrow: [470, 352] }[crop] as unknown as Point
-  const aside: Point = crop === 'narrow' ? [622, 296] : [560, 420]
+  const width = crop === 'wide' ? 'wide' : 'middle'
+  const homes = HOMES[width]
+  const clearOfSecond = CLEAR_OF_SECOND[width]
+  const aside: Point = [560, 420]
   const cursors = all('[data-cursor]')
 
   const open = (number: number | null): void => {
     for (const pin of all('[data-covered]')) pin.removeAttribute('data-covered')
     for (const card of all('[data-card]')) toggle(card, card.dataset.card === String(number))
     for (const pin of all('[data-pin]')) pin.setAttribute('aria-expanded', String(pin.dataset.pin === String(number)))
-    if (crop === 'narrow' && number !== null && number < 3) frame.classList.toggle('is-panned', number === 2)
   }
   const { peek, isOpen } = peeksOf(player)
   const draw = (share: number): void => {
@@ -84,9 +84,9 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
 
   const asks = async (): Promise<void> => {
-    const [x, y] = AREA[crop]
+    const [x, y] = AREA
     const [w, h] = AREA_SIZE
-    const [from, to]: [Point, Point] = crop === 'narrow' ? [[x + w, y + h], [x, y]] : [[x, y], [x + w, y + h]]
+    const [from, to]: [Point, Point] = [[x, y], [x + w, y + h]]
     await jonathan.go(from)
     await jonathan.press()
     await tween(700, (share) => {
@@ -98,7 +98,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     works(true)
     toggle(agent, true)
     await wait(300)
-    await jonathan.go(crop === 'narrow' ? [x - 40, y + 20] : [x + w * 0.45, y + h + 14])
+    await jonathan.go([x + w * 0.45, y + h + 14])
     await wait(1100)
     works(false)
     answers(true)
@@ -113,13 +113,13 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
   const replies = async (): Promise<void> => {
     await wait(700)
-    const [x, y] = crop === 'narrow' ? [656, 188] : [655, 190]
+    const [x, y] = [655, 190]
     await lena.go([x, y])
     await lena.press()
     open(1)
     await lena.go(aside)
     await wait(300)
-    await lena.go(crop === 'narrow' ? [780, 215] : [800, 330])
+    await lena.go([800, 330])
     await lena.press()
     void lena.go(aside).catch(() => undefined)
     for (let typed = 1; typed <= reply.length; typed += 1) {
@@ -133,10 +133,6 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
   const picksUp = async (): Promise<void> => {
     open(null)
-    if (crop === 'narrow') {
-      frame.classList.add('is-panned')
-      await wait(1000)
-    }
     await lena.go([450, 252])
     await lena.press()
     void lena.go(clearOfSecond).catch(() => undefined)
@@ -227,15 +223,14 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     const [form, input] = [draft.querySelector('form'), draft.querySelector('input')]
     if (!pin || !card || !form || !input) return
     const pan = Number(getComputedStyle(frame).getPropertyValue('--pan')) * k
-    const right = crop === 'narrow' ? pan + frame.offsetWidth - 8 : (agent.offsetLeft - plan.offsetLeft) + pan - 12
+    const right = (agent.offsetLeft - plan.offsetLeft) + pan - 12
     const beside = x + 40 + CARD_WIDTH > right ? x - CARD_WIDTH - 14 : x + 40
     const at = (element: HTMLElement, left: number, top: number): void => {
       element.style.setProperty('--x', String(left / k))
       element.style.setProperty('--y', String(top / k))
     }
     at(pin, x, y)
-    if (crop === 'narrow') at(card, Math.max(pan + 8, Math.min(x - CARD_WIDTH / 2, right - CARD_WIDTH)), y < 200 ? y + 10 : y - CARD_HEIGHT - 32)
-    else at(card, Math.max(pan + 8, beside), Math.max(8, Math.min(y - 40, 330 - CARD_HEIGHT)))
+    at(card, Math.max(pan + 8, beside), Math.max(8, Math.min(y - 40, 330 - CARD_HEIGHT)))
     for (const element of [pin, card]) element.addEventListener('click', (event) => event.stopPropagation())
     open(3)
     const covers = card.getBoundingClientRect()
@@ -273,7 +268,6 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       draw(0)
       types(null)
       open(null)
-      frame.classList.remove('is-panned')
       toggle(agent, false)
       toggle(one('[data-sources]'), false)
       toggle(one('[data-answer]'), false)
@@ -291,7 +285,6 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       mark.removeAttribute('data-open')
       toggle(mark, false)
       area.dataset.leaving = ''
-      frame.classList.remove('is-panned')
       await wait(700)
     },
     story: async () => {

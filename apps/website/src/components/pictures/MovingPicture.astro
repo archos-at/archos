@@ -52,7 +52,8 @@ const ratios = Object.fromEntries(crops.map((crop) => [`--${crop}`, PICTURES[nam
       decoding="async"
     />
   </picture>}
-  <template><slot /></template>
+  <template data-desk><slot /></template>
+  <template data-phone><slot name="phone" /></template>
   <button type="button" class="picture-hold" data-hold data-pause={hold.pause} data-resume={hold.resume} aria-label={hold.pause} hidden>
     <svg viewBox="0 0 12 12" aria-hidden="true"><path class="is-pause" d="M2 1h3v10H2zM7 1h3v10H7z" /><path class="is-play" d="M2 1l9 5-9 5z" /></svg>
   </button>
@@ -60,6 +61,13 @@ const ratios = Object.fromEntries(crops.map((crop) => [`--${crop}`, PICTURES[nam
     import { mountPicture } from '../../scripts/pictures/player';
     import type { PictureName } from '../../lib/pictures';
 
+    const PHONE_DIRECTORS = {
+      revision: async () => (await import('../../scripts/pictures/phone/revision')).directRevision,
+      notes: async () => (await import('../../scripts/pictures/phone/notes')).directNotes,
+      sources: async () => (await import('../../scripts/pictures/phone/sources')).directSources,
+      clearance: async () => (await import('../../scripts/pictures/phone/clearance')).directClearance,
+      model: async () => (await import('../../scripts/pictures/phone/model')).directModel,
+    };
     const DIRECTORS = {
       revision: async () => (await import('../../scripts/pictures/revision')).directRevision,
       notes: async () => (await import('../../scripts/pictures/notes')).directNotes,
@@ -67,6 +75,9 @@ const ratios = Object.fromEntries(crops.map((crop) => [`--${crop}`, PICTURES[nam
       clearance: async () => (await import('../../scripts/pictures/clearance')).directClearance,
       model: async () => (await import('../../scripts/pictures/model')).directModel,
     };
-    document.querySelectorAll<HTMLElement>('[data-picture]').forEach((root) => mountPicture(root, DIRECTORS[root.dataset.picture as PictureName]));
+    document.querySelectorAll<HTMLElement>('[data-picture]').forEach((root) => {
+      const name = root.dataset.picture as PictureName;
+      mountPicture(root, { desk: DIRECTORS[name], phone: PHONE_DIRECTORS[name] });
+    });
   </script>
 </div>

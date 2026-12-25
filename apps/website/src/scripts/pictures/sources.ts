@@ -36,7 +36,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
     passage.style.minHeight = `${bottom - top + 2 * EDGE}px`
     const lowest = answer.offsetTop - passage.offsetHeight - EDGE
     const right = frame.offsetWidth - passage.offsetWidth - (crop === 'wide' ? 24 : EDGE)
-    passage.style.setProperty('--peek-left', `${Math.max(crop === 'narrow' ? EDGE : panel.offsetLeft, Math.min(left - passage.offsetWidth / 2, right))}px`)
+    passage.style.setProperty('--peek-left', `${Math.max(panel.offsetLeft, Math.min(left - passage.offsetWidth / 2, right))}px`)
     const coversHeading = Math.min(top - EDGE, lowest) < over(cards[0], frame, [0, 0])[1] - EDGE
     if (coversHeading) passage.style.minHeight = `${bottom + EDGE - panel.offsetTop}px`
     passage.style.setProperty('--peek-top', `${coversHeading ? panel.offsetTop : Math.min(top - EDGE, lowest)}px`)
@@ -46,14 +46,12 @@ export function directSources(player: Player, takePart: () => void): Scene {
   const looksUp = async (index: number): Promise<void> => {
     hand.place(over(answer, frame, [0.9, 1.25]))
     hand.away(false)
-    if (crop !== 'narrow') {
-      await hand.go(over(one(`[data-cites="${index}"]`), frame, [0.5, 0.6]))
-      cites([index])
-      await wait(400)
-      await hand.press()
-    }
+    await hand.go(over(one(`[data-cites="${index}"]`), frame, [0.5, 0.6]))
+    cites([index])
+    await wait(400)
+    await hand.press()
     opensPassage(index)
-    if (crop !== 'narrow') await hand.go(over(answer, frame, [0.7, 1.15]))
+    await hand.go(over(answer, frame, [0.7, 1.15]))
     await wait(2600)
     peek(null)
     cites([])

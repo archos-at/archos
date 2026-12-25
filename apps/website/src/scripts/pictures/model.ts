@@ -158,7 +158,7 @@ export function directModel(player: Player, takePart: () => void): Scene {
       finds(true)
       await wait(1500)
 
-      const resting = crop === 'narrow' ? ([200, 240] as const) : ([crop === 'wide' ? 760 : 420, 290] as const)
+      const resting = [crop === 'wide' ? 760 : 420, 290] as const
       pointer.enter(resting)
       await wait(200)
       await pointer.press(finding, 0.5)

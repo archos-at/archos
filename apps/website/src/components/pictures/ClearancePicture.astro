@@ -7,6 +7,7 @@ import { withName } from '../../lib/identity';
 import Cursor from './Cursor.astro';
 import Icon from './Icon.astro';
 import MovingPicture from './MovingPicture.astro';
+import PhoneClearance from './PhoneClearance.astro';
 import Peek from './Peek.astro';
 import Place from './Place.astro';
 import Source from './Source.astro';
@@ -51,4 +52,5 @@ const { clearance: c } = withName(copy[locale]);
     {c.sources.map((source, i) => <Peek index={i} source={source} locale={locale} />)}
   </div>
   <Cursor />
+  <PhoneClearance slot="phone" locale={locale} />
 </MovingPicture>

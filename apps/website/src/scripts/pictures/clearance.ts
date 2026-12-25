@@ -125,7 +125,7 @@ export function directClearance(player: Player, takePart: () => void): Scene {
       words(true)
       await wait(1900)
 
-      const beside = crop === 'narrow' ? ([300, 180] as const) : ([crop === 'wide' ? 640 : 520, 270] as const)
+      const beside = [crop === 'wide' ? 640 : 520, 270] as const
       pointer.enter(beside)
       await wait(200)
       await pointer.press(chip, 0.6)

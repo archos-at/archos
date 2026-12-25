@@ -8,6 +8,7 @@ import Answer from './Answer.astro';
 import Cursor from './Cursor.astro';
 import Icon from './Icon.astro';
 import MovingPicture from './MovingPicture.astro';
+import PhoneSources from './PhoneSources.astro';
 import Peek from './Peek.astro';
 
 interface Props {
@@ -51,4 +52,5 @@ const { derivation: c, shelves } = withName(copy[locale]);
     {c.sources.map((source, i) => <Peek index={i} source={source} locale={locale} />)}
     <Cursor />
   </div>
+  <PhoneSources slot="phone" locale={locale} />
 </MovingPicture>

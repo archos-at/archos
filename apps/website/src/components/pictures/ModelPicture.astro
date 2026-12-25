@@ -7,7 +7,9 @@ import type { Locale } from '../../i18n/paths';
 import { withName } from '../../lib/identity';
 import Cursor from './Cursor.astro';
 import Icon from './Icon.astro';
+import ModelWalls from './ModelWalls.astro';
 import MovingPicture from './MovingPicture.astro';
+import PhoneModel from './PhoneModel.astro';
 import Place from './Place.astro';
 
 interface Props {
@@ -29,12 +31,6 @@ const MODULES = [
   'M1426 199 1697 43 1776 89 1782 100V179L1551 309 1515 321 1426 271Z',
 ].join('');
 const VEILS = [BUILDING + MODULES, MODULES, BUILDING];
-const WALLS = [
-  { hidden: true, shape: 'M1144 339 1322 237V311L1144 412Z' },
-  { hidden: true, shape: 'M1322 237 1407 288V358L1322 311Z' },
-  { hidden: false, shape: 'M1230 393 1407 291V358L1230 460Z' },
-  { hidden: false, shape: 'M1144 339 1226 385 1230 393V460L1144 412Z' },
-];
 ---
 
 <MovingPicture name="model" locale={locale} alt={alt} class={className}>
@@ -43,7 +39,7 @@ const WALLS = [
       <img src={model.src} width={model.width} height={model.height} alt={c.drawing} draggable="false" />
       <img class="model-marked fades" data-marked src={marked.src} width={marked.width} height={marked.height} alt="" draggable="false" />
       <svg class="model-shapes" viewBox="0 0 2800 725" aria-hidden="true">
-        {WALLS.map(({ hidden, shape }, i) => <path class:list={['model-wall fades', { 'is-hidden': hidden }]} data-wall-shape={i} d={shape} />)}
+        <ModelWalls />
         {VEILS.map((shape, i) => <path class="model-veil fades" data-veil={i} fill-rule="evenodd" d={shape} />)}
       </svg>
       <Place index={0} words={c.finding} left />
@@ -68,4 +64,5 @@ const WALLS = [
     </div>
   </div>
   <Cursor />
+  <PhoneModel slot="phone" locale={locale} />
 </MovingPicture>

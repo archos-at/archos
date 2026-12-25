@@ -24,15 +24,3 @@ button.sources-card::before { content: ""; position: absolute; left: 50%; bottom
 [data-crop="middle"] .sources-cards { gap: 10px; }
 [data-crop="middle"] .sources-line { right: calc((100% - 40px) / 4.94 * 1.44 + 10px); }
 [data-crop="middle"] .sources-card { height: 124px; }
-[data-picture="sources"] [data-crop="narrow"] .app-window { left: 12px; right: 12px; padding: 14px 12px 0; border-radius: 14px 14px 0 0; }
-[data-picture="sources"] [data-crop="narrow"] .app-bubble { max-width: 306px; font-size: 13px; line-height: 20px; }
-[data-crop="narrow"] .sources-panel { padding: 10px; }
-[data-crop="narrow"] .sources-cards { grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; }
-[data-crop="narrow"] :is(.sources-line, .sources-card.is-passing) { display: none; }
-[data-crop="narrow"] button.sources-card::before { display: none; }
-[data-crop="narrow"] .sources-card { height: 94px; padding: 9px 10px !important; }
-[data-crop="narrow"] .sources-cards > .takes-turns { grid-column: 1 / -1; }
-[data-crop="narrow"] .sources-unused { padding: 2px 4px !important; }
-[data-crop="narrow"] .sources-unused > :is(span:first-child, strong) { display: inline; margin-right: 6px; font-size: 12px; }
-[data-crop="narrow"] .sources-answer { width: auto; margin-top: 10px !important; padding: 10px 12px; font-size: 13px; line-height: 21px; }
-[data-picture="sources"] [data-crop="narrow"] .app-cursor { display: none; }

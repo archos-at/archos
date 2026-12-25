@@ -14,6 +14,7 @@ import Face from './Face.astro';
 import Icon from './Icon.astro';
 import Mark from './Mark.astro';
 import MovingPicture from './MovingPicture.astro';
+import PhoneRevision from './PhoneRevision.astro';
 import Peek from './Peek.astro';
 import Source from './Source.astro';
 
@@ -84,4 +85,5 @@ const person = notes.people.jonathan;
     </section>
     <Cursor />
   </div>
+  <PhoneRevision slot="phone" locale={locale} />
 </MovingPicture>
