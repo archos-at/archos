@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ViewerSurface } from './viewer-surface'
 
-export function ViewerSectionHeader({ className, ...props }: ComponentProps<'div'>): JSX.Element {
+function ViewerSectionHeader({ className, ...props }: ComponentProps<'div'>): JSX.Element {
   return (
     <div
       className={cn('sticky top-0 z-10 flex items-center gap-2 bg-card px-3 py-2.5', className)}
@@ -20,32 +20,6 @@ export function ViewerSectionBody({ className, ...props }: ComponentProps<'div'>
   return <div className={cn('p-3', className)} {...props} />
 }
 
-export interface ViewerSectionProps extends Omit<ComponentProps<'section'>, 'title'> {
-  label: string
-  action?: ReactNode
-  children: ReactNode
-  bodyClassName?: string
-}
-
-export function ViewerSection({
-  label,
-  action,
-  children,
-  bodyClassName,
-  className,
-  ...rest
-}: ViewerSectionProps): JSX.Element {
-  return (
-    <section aria-label={label} className={cn('shrink-0 border-b border-border last:border-b-0', className)} {...rest}>
-      <ViewerSectionHeader className="justify-between">
-        <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
-        {action}
-      </ViewerSectionHeader>
-      <ViewerSectionBody className={bodyClassName}>{children}</ViewerSectionBody>
-    </section>
-  )
-}
-
 export interface ViewerPanelProps {
   title: string
   subtitle?: ReactNode
@@ -53,7 +27,6 @@ export interface ViewerPanelProps {
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
-  bodyClassName?: string
   className?: string
 }
 
@@ -64,7 +37,6 @@ export function ViewerPanel({
   onClose,
   children,
   footer,
-  bodyClassName,
   className,
 }: ViewerPanelProps): JSX.Element {
   return (
@@ -97,9 +69,7 @@ export function ViewerPanel({
           <X className="size-4" aria-hidden="true" />
         </Button>
       </ViewerSectionHeader>
-      <ViewerSectionBody className={cn('min-h-0 flex-1 overflow-y-auto', bodyClassName)}>
-        {children}
-      </ViewerSectionBody>
+      <ViewerSectionBody className="min-h-0 flex-1 overflow-y-auto">{children}</ViewerSectionBody>
       {/* Footer keeps the panel scale (`p-3` like header and body) — a tighter
           `p-2` here was a second padding hiding in the same card. */}
       {footer && <div className="border-t border-border p-3">{footer}</div>}

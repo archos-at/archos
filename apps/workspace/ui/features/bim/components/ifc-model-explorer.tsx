@@ -113,7 +113,6 @@ export function IfcModelOverview({ summary, filename }: IfcModelOverviewProps): 
 
 export interface IfcModelHealthPanelProps {
   health: BimHealth
-  compact?: boolean
   onShowElements?: (globalIds: string[]) => void
 }
 
@@ -136,14 +135,11 @@ function healthBadgeVariant(score: number): 'destructive' | 'warning' | 'success
 
 export function IfcModelHealthPanel({
   health,
-  compact = false,
   onShowElements,
 }: IfcModelHealthPanelProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const order = { error: 0, warning: 1, info: 2 } as const
-  const issues = [...health.issues]
-    .filter((issue) => !compact || issue.severity !== 'info')
-    .sort((a, b) => order[a.severity] - order[b.severity])
+  const issues = [...health.issues].sort((a, b) => order[a.severity] - order[b.severity])
 
   return (
     <section aria-labelledby="bim-health-heading" className="space-y-2">

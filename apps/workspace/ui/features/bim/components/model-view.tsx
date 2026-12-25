@@ -60,7 +60,7 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
       ref={model.stageRef}
       tabIndex={-1}
       data-testid="model-view"
-      className="group/stage bg-desk relative size-full min-h-0"
+      className="bg-desk relative size-full min-h-0"
       onKeyDown={(event) => {
         if (!opensSearch(event) || model.viewport.status.phase !== 'ready') return
         event.preventDefault()
@@ -469,7 +469,6 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
   if (toolTab && modelId && shown) {
     return (
       <ModelAdvancedSheet
-        open
         onClose={model.closeTool}
         projectId={model.projectId}
         model={shown}

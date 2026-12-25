@@ -238,12 +238,6 @@ describe('IfcModelHealthPanel', () => {
     expect(items[0]).toHaveTextContent('Elements in no storey')
   })
 
-  it('hides notes in the compact variant but never the error', () => {
-    render(<IfcModelHealthPanel health={HEALTH} compact />)
-    expect(screen.getByText('Elements in no storey — missing from every per-storey figure')).toBeInTheDocument()
-    expect(screen.queryByText('No element carries a classification')).not.toBeInTheDocument()
-  })
-
   it('explains beside the score what falling below the error-free minimum means', () => {
     render(<IfcModelHealthPanel health={HEALTH} />)
     expect(HEALTH.score).toBeLessThan(ERROR_FREE_MINIMUM_SCORE)

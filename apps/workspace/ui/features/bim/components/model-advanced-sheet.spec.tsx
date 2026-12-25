@@ -67,7 +67,6 @@ afterEach(() => vi.unstubAllGlobals())
 function sheet(overrides: Partial<ModelAdvancedSheetProps> = {}) {
   return (
     <ModelAdvancedSheet
-      open
       onClose={vi.fn()}
       projectId="p1"
       model={model()}

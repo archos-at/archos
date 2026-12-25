@@ -38,7 +38,6 @@ let compareRequests = 0
 const compareToken = (): number => (compareRequests += 1)
 
 export interface ModelAdvancedSheetProps {
-  open: boolean
   onClose: () => void
   projectId: string | null
   model: BimModelHeaderView
@@ -58,7 +57,6 @@ export interface ModelAdvancedSheetProps {
 }
 
 export function ModelAdvancedSheet({
-  open,
   onClose,
   projectId,
   model,
@@ -75,23 +73,20 @@ export function ModelAdvancedSheet({
   onSelectElement,
   onShowElements,
   onOpenModel,
-}: ModelAdvancedSheetProps): JSX.Element | null {
+}: ModelAdvancedSheetProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const modelId = model.status === 'ready' ? model.id : null
 
   const headingRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (open) headingRef.current?.focus()
-  }, [open])
+  useEffect(() => headingRef.current?.focus(), [])
 
   const [takeoffQuantity, setTakeoffQuantity] = useState<string>('NetSideArea')
   const [takeoffByMaterial, setTakeoffByMaterial] = useState(false)
   const [visited, setVisited] = useState<ReadonlySet<BimModelTab>>(() => new Set())
   useEffect(() => {
-    if (!open) return
     setVisited((seen) => (seen.has(tab) ? seen : new Set(seen).add(tab)))
-  }, [open, tab])
-  const opened = (candidate: BimModelTab): boolean => open && visited.has(candidate)
+  }, [tab])
+  const opened = (candidate: BimModelTab): boolean => visited.has(candidate)
 
   const quantitiesOpen = opened('quantities')
   const schedule = useBimRoomSchedule(quantitiesOpen ? modelId : null)
@@ -149,8 +144,6 @@ export function ModelAdvancedSheet({
     const question = `Übernimm die aus dem Modell ${model.filename} ableitbaren Projektangaben in die Projektdaten.`
     return `/app/projects/${projectId}/chat?${new URLSearchParams({ ask: question }).toString()}`
   }, [model.filename, projectId])
-
-  if (!open) return null
 
   return (
     <ViewerSurface

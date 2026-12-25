@@ -18,7 +18,6 @@ import { CopyableValue } from '@/components/ui/copyable-value'
 import {
   ViewerField,
   ViewerFieldGroup,
-  ViewerPanel,
   ViewerSheet,
   type ViewerSheetCollapse,
 } from './viewer'
@@ -34,8 +33,7 @@ export interface ModelInspectorProps {
   onHide?: () => void
   onIsolate?: () => void
   isolated?: boolean
-  sheet?: { placement: 'bottom' | 'side'; collapse: ViewerSheetCollapse }
-  className?: string
+  sheet: { placement: 'bottom' | 'side'; collapse: ViewerSheetCollapse }
 }
 
 export function ModelInspector({
@@ -50,7 +48,6 @@ export function ModelInspector({
   onIsolate,
   isolated = false,
   sheet,
-  className,
 }: ModelInspectorProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
@@ -178,33 +175,18 @@ export function ModelInspector({
     </>
   )
 
-  if (sheet) {
-    return (
-      <ViewerSheet
-        placement={sheet.placement}
-        collapse={sheet.collapse}
-        title={title}
-        subtitle={subtitle}
-        closeLabel={t('stage.selection.close')}
-        onClose={onClose}
-        className={className}
-        footer={footer}
-      >
-        {body}
-      </ViewerSheet>
-    )
-  }
   return (
-    <ViewerPanel
+    <ViewerSheet
+      placement={sheet.placement}
+      collapse={sheet.collapse}
       title={title}
       subtitle={subtitle}
       closeLabel={t('stage.selection.close')}
       onClose={onClose}
-      className={className}
       footer={footer}
     >
       {body}
-    </ViewerPanel>
+    </ViewerSheet>
   )
 }
 
