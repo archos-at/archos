@@ -100,8 +100,41 @@ def test_an_exactly_pinned_agent_runtime_waits_for_a_person_even_on_a_patch(mod,
     assert "person" in reason
 
 
-def test_dependabot_proposes_the_agent_runtime_as_its_own_pull_request():
+def test_dependabot_keeps_the_agent_runtime_out_of_what_merges_itself():
     config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
     uv = next(update for update in config["updates"] if update["package-ecosystem"] == "uv")
     assert "deepagents" not in [rule["dependency-name"] for rule in uv["ignore"]]
-    assert "deepagents" in uv["groups"]["python-minor-patch"]["exclude-patterns"]
+    assert "deepagents" in uv["groups"]["python-routine"]["exclude-patterns"]
+
+
+UPDATES = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))["updates"]
+EVERY_VERSION = {f"version-update:semver-{level}" for level in ("major", "minor", "patch")}
+
+
+def directories(update: dict) -> list[str]:
+    return update.get("directories") or [update["directory"]]
+
+
+@pytest.mark.parametrize(
+    "update", UPDATES, ids=lambda update: f"{update['package-ecosystem']} {directories(update)[0]}"
+)
+def test_no_version_update_comes_as_a_pull_request_of_its_own(update):
+    groups = [group for group in update["groups"].values() if group["applies-to"] == "version-updates"]
+    assert groups[-1] == {"applies-to": "version-updates", "patterns": ["*"]}
+    assert update["open-pull-requests-limit"] == 2
+    assert update["schedule"]["interval"] == "monthly"
+
+
+def test_a_package_we_patch_ourselves_stays_out_of_the_groups():
+    for update in UPDATES:
+        for directory in directories(update):
+            manifest = ROOT / directory.strip("/") / "package.json"
+            if update["package-ecosystem"] != "bun" or not manifest.exists():
+                continue
+            patched = json.loads(manifest.read_text(encoding="utf-8")).get("patchedDependencies", {})
+            held = {
+                rule["dependency-name"]
+                for rule in update["ignore"]
+                if EVERY_VERSION <= set(rule.get("update-types", []))
+            }
+            assert {name.rsplit("@", 1)[0] for name in patched} <= held, directory
