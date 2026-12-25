@@ -217,6 +217,16 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     ).rejects.toThrow()
   })
 
+  it('notes when a batch last took a file, within the organization', async () => {
+    const batch = '7c1f0f8e-0b6a-4f41-9d3b-5a0b2f9e1a04'
+    await repo.insertUploadBatch({ id: batch, organizationId: ORG, createdBy: USER, scope: 'project', projectId, expectedCount: 1 })
+    const at = new Date('2026-10-01T12:00:00Z')
+    await repo.markUploadBatchActive(OTHER_ORG, batch, at)
+    expect((await repo.findUploadBatch(ORG, batch))?.lastActivityAt).toBeNull()
+    await repo.markUploadBatchActive(ORG, batch, at)
+    expect((await repo.findUploadBatch(ORG, batch))?.lastActivityAt).toEqual(at)
+  })
+
   it('deletes the spent decisions, on the platform role only, and keeps what is still owed', async () => {
     const decide = async (label: string, decidedAt: string, auditedAt: string | null): Promise<string> => {
       const rows = await inTenant(ORG, () =>

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./repository', () => ({
+  markUploadBatchActive: vi.fn(),
   addUploadBatchExclusions: vi.fn().mockResolvedValue(true),
   countBatchDocumentsByStatus: vi.fn(),
   findUploadBatch: vi.fn(),
@@ -36,14 +37,13 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { DEFAULT_UPLOAD_BATCH_EFFECTS, type UploadBatch } from '@/lib/db/schema/upload-batches'
-import { InProcessStore, setCacheStore } from '@/lib/cache'
-import { tookAFileLately } from './activity'
 import { openUploadBatchSchema } from './batch-wire'
 import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { findFolderPathsInProject } from '@/lib/documents/repository'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { makeDocument, makeProject } from '@/test-utils/db-fixtures'
 import {
+  markUploadBatchActive,
   addUploadBatchExclusions,
   countBatchDocumentsByStatus,
   findUploadBatch,
@@ -96,6 +96,7 @@ const batch = (overrides: Partial<UploadBatch> = {}): UploadBatch => ({
   sealedAt: null,
   completedAt: null,
   createdAt: new Date('2026-10-01T10:00:00Z'),
+  lastActivityAt: null,
   ...DEFAULT_UPLOAD_BATCH_EFFECTS,
   ...overrides,
 })
@@ -205,10 +206,8 @@ describe('acceptedUploadBatchId', () => {
   })
 
   it('keeps the batch from counting as abandoned with every file sent to it, whatever becomes of the file', async () => {
-    setCacheStore(new InProcessStore())
-    expect(await tookAFileLately(batch())).toBe(false)
     await acceptedUploadBatchId(session, BATCH_ID, project)
-    expect(await tookAFileLately(batch())).toBe(true)
+    expect(markUploadBatchActive).toHaveBeenCalledWith(batch().organizationId, BATCH_ID, expect.any(Date))
   })
 
   it.each([

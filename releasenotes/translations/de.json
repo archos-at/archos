@@ -3540,6 +3540,10 @@
     "de": "Ein Upload, dessen Dokument inzwischen gelöscht wurde, wird aus der Upload-Liste entfernt, und bei einem zurückgehaltenen Upload wird der Grund angezeigt."
   },
   {
+    "en": "An upload you are still working on is no longer closed early when the server's short-term memory is lost, for example on a restart.",
+    "de": "Ein Upload, an dem Sie noch arbeiten, wird nicht mehr vorzeitig abgeschlossen, wenn der Zwischenspeicher des Servers verloren geht, etwa bei einem Neustart."
+  },
+  {
     "en": "An uploaded document can be searched within seconds, while its drawings and scans are still being read, and the upload list shows when that point is reached. Long plans and scanned documents are read many times faster than before.",
     "de": "Ein hochgeladenes Dokument lässt sich innerhalb von Sekunden durchsuchen, während seine Zeichnungen und Scans noch eingelesen werden. Die Upload-Liste zeigt an, sobald dieser Punkt erreicht ist. Lange Pläne und gescannte Dokumente werden um ein Vielfaches schneller als bisher eingelesen."
   },

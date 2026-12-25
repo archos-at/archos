@@ -25,8 +25,7 @@ import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { pruneSpentQuarantines, sweepOwedQuarantines } from '@/lib/upload-screening/quarantine-audit'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { latestBatchDocumentAt, listInFlightBatchDocuments, listOpenBatchesBetween, sealAbandonedBatch } from './repository'
-import { InProcessStore, setCacheStore } from '@/lib/cache'
-import { ABANDONED_AFTER_MS, recordBatchActivity } from './activity'
+import { ABANDONED_AFTER_MS } from './activity'
 import { sendOwedQuarantineNotices, settleUploadBatches } from './settle'
 import { sweepUploadBatches } from './sweep'
 
@@ -45,13 +44,13 @@ const batch = (id: string, ageMs: number, sealed: boolean): UploadBatch => ({
   failedCount: 0,
   sealedAt: sealed ? new Date(NOW.getTime() - ageMs + 1000) : null,
   completedAt: null,
+  lastActivityAt: null,
   createdAt: new Date(NOW.getTime() - ageMs),
   ...DEFAULT_UPLOAD_BATCH_EFFECTS,
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  setCacheStore(new InProcessStore())
   vi.mocked(listInFlightBatchDocuments).mockResolvedValue([])
   vi.mocked(latestBatchDocumentAt).mockResolvedValue(null)
   vi.mocked(settleUploadBatches).mockResolvedValue([])
@@ -87,10 +86,9 @@ describe('sweepUploadBatches', () => {
 
   it('leaves an old batch open while only unchanged files still come into it', async () => {
     vi.mocked(listOpenBatchesBetween).mockResolvedValue([
-      batch('sent-again', 3 * ABANDONED_AFTER_MS, false),
-      batch('stopped', 3 * ABANDONED_AFTER_MS, false),
+      { ...batch('sent-again', 3 * ABANDONED_AFTER_MS, false), lastActivityAt: new Date(NOW.getTime() - 60_000) },
+      { ...batch('stopped', 3 * ABANDONED_AFTER_MS, false), lastActivityAt: new Date(NOW.getTime() - ABANDONED_AFTER_MS - 60_000) },
     ])
-    await recordBatchActivity(batch('sent-again', 0, false))
 
     await sweepUploadBatches(NOW)
 
