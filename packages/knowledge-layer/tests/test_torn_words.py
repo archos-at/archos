@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -17,6 +19,7 @@ from knowledge_layer_testing.vector_store import TEST_OFFICE
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import write
 
+TORN_WORDS = json.loads((Path(__file__).parent / "fixtures" / "torn_words.json").read_text(encoding="utf-8"))
 SCOPE = "proj_torn"
 PAGES = {
     "torn.pdf": "Der Nachweis Stell-\nplatz Anzahl liegt bei. Die Gän-\nge sind breit.",
@@ -26,22 +29,7 @@ PAGES = {
 }
 
 
-@pytest.mark.parametrize(
-    ("stored", "searched"),
-    [
-        ("Die Gän-\nge sind breit.", "Die Gänge sind breit."),
-        ("Die Gän- \n  ge sind breit.", "Die Gänge sind breit."),
-        ("Die Gän-\r\nge", "Die Gänge"),
-        ("Die Gän\u00adge sind breit.", "Die Gänge sind breit."),
-        ("Die Gän\u00ad\nge", "Die Gänge"),
-        ("nach OIB-\nRichtlinie 2", "nach OIB-\nRichtlinie 2"),
-        ("nach OIB-Richtlinie 2", "nach OIB-Richtlinie 2"),
-        ("Brand-\nund Schallschutz", "Brand-\nund Schallschutz"),
-        ("Ein-\noder Ausgang", "Ein-\noder Ausgang"),
-        ("Stufe 1-\n2", "Stufe 1-\n2"),
-        ("Absatz -\nneu", "Absatz -\nneu"),
-    ],
-)
+@pytest.mark.parametrize(("stored", "searched"), [(case["stored"], case["searched"]) for case in TORN_WORDS])
 def test_the_searched_text_joins_a_word_torn_at_a_line_end_and_keeps_a_compound(stored: str, searched: str) -> None:
     assert searched_text(stored) == searched
 
