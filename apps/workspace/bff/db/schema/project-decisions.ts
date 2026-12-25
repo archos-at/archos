@@ -65,7 +65,7 @@ export const projectDecisions = pgTable(
     statusKnown: check('project_decisions_status_known', sql`${table.status} IN (${list(DECISION_STATUSES)})`),
     confirmedByAPerson: check(
       'project_decisions_confirmed_by_a_person',
-      sql`(${table.status} = 'confirmed') = (${table.confirmedBy} IS NOT NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL)`
+      sql`CASE ${table.status} WHEN 'confirmed' THEN ${table.confirmedBy} IS NOT NULL WHEN 'outdated' THEN true ELSE ${table.confirmedBy} IS NULL END AND (${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL)`
     ),
     onePersonAsked: check('project_decisions_one_person_asked', sql`${table.status} <> 'unconfirmed' OR ${table.askedUserId} IS NOT NULL`),
     returnedWhileAsked: check('project_decisions_returned_while_asked', sql`${table.returnedAt} IS NULL OR ${table.status} = 'unconfirmed'`),

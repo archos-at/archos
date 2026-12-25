@@ -3,15 +3,15 @@ import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 export const DECISION_STATUSES = ['open', 'unconfirmed', 'confirmed', 'outdated', 'not_decided'] as const
 export type DecisionStatus = (typeof DECISION_STATUSES)[number]
 
-export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 'record' | 'confirm' | 'reopen' | 'deny' | 'outdate' | 'takeBack'>({
+export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 'record' | 'confirm' | 'reopen' | 'deny' | 'outdate' | 'takeBack' | 'holdAgain'>({
   id: 'project-decision',
   initial: 'unconfirmed',
   bornAs: ['open', 'confirmed'],
   states: {
     open: { on: { decide: 'confirmed', record: 'unconfirmed', deny: 'not_decided' } },
     unconfirmed: { on: { confirm: 'confirmed', reopen: 'open', deny: 'not_decided', outdate: 'outdated' } },
-    confirmed: { on: { takeBack: 'unconfirmed' } },
-    outdated: { type: 'final' },
+    confirmed: { on: { takeBack: 'unconfirmed', outdate: 'outdated' } },
+    outdated: { on: { holdAgain: 'confirmed' } },
     not_decided: { type: 'final' },
   },
 })
@@ -63,6 +63,7 @@ export const DECISION_REFUSAL = {
   nothingToReplace: 'nothing-to-replace',
   circle: 'replaces-each-other',
   replacedMovedOn: 'replaced-no-longer-holds',
+  replacementNotHolding: 'replacement-does-not-hold',
   deciderCannotAnswer: 'decider-cannot-answer',
   sayWhoReads: 'say-who-reads-it',
   tooMany: 'too-many-decisions',

@@ -61,6 +61,13 @@ it('names one of the same folder even where another folder uses the same words',
   expect(near('Brüstung Lärche natur', holding, { folder: 'Geländer' })).toEqual(['h1', 'h2'])
 })
 
+it('keeps room for its own folder beside one from elsewhere, or a boiler and the heat pump that ends it both hold', () => {
+  const holding = [holds(1, 'Gaskessel bleibt.', 'Heizung'), holds(2, 'Heizkörper in den Zimmern.', 'Heizung'), holds(3, 'Mühlbach bleibt offen.', 'Außenanlagen')]
+  expect(near('Wir nehmen eine Wärmepumpe mit Wasser aus dem Mühlbach.', holding, { folder: 'Heizung' })).toEqual(['h2', 'h1', 'h3'])
+  const full = [...holding, holds(4, 'Kamin wird saniert.', 'Heizung')]
+  expect(near('Wir nehmen eine Wärmepumpe mit Wasser aus dem Mühlbach.', full, { folder: 'Heizung' })).toContain('h3')
+})
+
 it('leaves out another folder that shares one word, where its own folder knows the matter', () => {
   const holding = [holds(1, 'Zaun Pausenhof 1,20 m', 'Außenanlagen'), holds(2, 'Briefkasten im Zaun'), holds(3, 'Zaun Pausenhof bleibt grün')]
   expect(near('Zaun Pausenhof 1,40 m', holding, { folder: 'Außenanlagen' })).toEqual(['h1', 'h3'])

@@ -1377,7 +1377,7 @@
                             "no",
                             "take_back"
                           ],
-                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds; it is never confirmed, replaces nothing and stays as history, and what holds instead is a decision of its own. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision."
+                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision."
                         },
                         "statement": {
                           "description": "With `yes` or `someone_else`: the wording as it was decided, where it differs.",
@@ -1393,6 +1393,11 @@
                             "type": "string",
                             "format": "uuid"
                           }
+                        },
+                        "replacedBy": {
+                          "description": "With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. The ended one then reads as replaced by it. Only where a person said so.",
+                          "type": "string",
+                          "format": "uuid"
                         },
                         "decidedByUserId": {
                           "description": "The colleague who decided: `me`, or a user id from people-list `of: issue-assignees`. That colleague is asked to confirm.",
@@ -46881,8 +46886,8 @@
     "/api/release-notes/notice-preference": {
       "get": {
         "operationId": "release-summary-notice-get",
-        "summary": "Read whether the person wants the weekly summary notice",
-        "description": "Whether the app shows the person the newest weekly summary once, in a notice, as `{ enabled }`.",
+        "summary": "Read whether the person wants new weeks marked in the account menu",
+        "description": "Whether the account menu marks a week of release notes as new until the person opens it, as `{ enabled }`.",
         "tags": [
           "organization"
         ],
@@ -46912,7 +46917,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Read whether the person wants the weekly summary notice",
+          "title": "Read whether the person wants new weeks marked in the account menu",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -46921,8 +46926,8 @@
       },
       "put": {
         "operationId": "release-summary-notice-set",
-        "summary": "Turn the weekly summary notice on or off for the person",
-        "description": "Sets `enabled`. Turning it back on records the newest summary as seen, so the notice resumes with the next week published. Returns `{ enabled }`.",
+        "summary": "Turn the mark for new weeks of release notes on or off for the person",
+        "description": "Sets `enabled`. Turning it back on records the newest summary as seen, so the mark resumes with the next week published. Returns `{ enabled }`.",
         "tags": [
           "organization"
         ],
@@ -46971,7 +46976,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Turn the weekly summary notice on or off for the person",
+          "title": "Turn the mark for new weeks of release notes on or off for the person",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -46983,7 +46988,7 @@
       "post": {
         "operationId": "release-summary-seen-mark",
         "summary": "Record that the person has seen a weekly summary",
-        "description": "Records `week` (from preference-get `view: release-unseen`) as seen, so the app’s notice does not show it again on any device; `stop: true` also turns the notice off, as preference-change `act: release-notice` does. Never moves back to an older week; a week without a published summary is refused.",
+        "description": "Records `week` (from preference-get `view: release-unseen`) as seen, so the app no longer marks it as new on any device; `stop: true` also turns the mark off, as preference-change `act: release-notice` does. Never moves back to an older week; a week without a published summary is refused.",
         "tags": [
           "organization"
         ],
@@ -47049,7 +47054,7 @@
       "get": {
         "operationId": "release-summary-unseen-get",
         "summary": "Read the newest weekly summary the person has not seen",
-        "description": "The newest week’s release-notes summary, in English and German, when the person has not seen it yet; `{ summary: null }` once they have, or when the newest week has no summary. What the app’s notice shows. To read the summaries themselves, use preference-get `view: release-notes`.",
+        "description": "The newest week’s release-notes summary, in English and German, when the person has not seen it yet; `{ summary: null }` once they have, or when the newest week has no summary. What the app marks as new in the account menu. To read the summaries themselves, use preference-get `view: release-notes`.",
         "tags": [
           "organization"
         ],

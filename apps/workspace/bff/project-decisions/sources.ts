@@ -115,7 +115,7 @@ export function sourceView(source: ProjectDecisionSourceRow, seen: Seen, row: Pr
   const { state, document, versionId } = seen
   const reads = readsWords(source, seen, row, reader.userId)
   const opens = state === 'here' || state === 'changed'
-  const answersFor = [source.addedBy, row.confirmedBy, ...(row.status === 'confirmed' ? [] : [row.writtenBy])]
+  const answersFor = [source.addedBy, row.confirmedBy, ...(row.confirmedBy !== null ? [] : [row.writtenBy])]
   return {
     id: source.id,
     label: source.label,

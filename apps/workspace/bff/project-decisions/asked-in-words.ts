@@ -119,12 +119,20 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
   if (answer.answer === 'unsure') {
     return `${called(decision)}${factsOf(decision, nameOf)}: you cannot say whether that was decided. ${decision.createdByName ?? 'Whoever wrote it down'} is asked where it comes from. Until it is confirmed it does not hold.`
   }
+  if (answer.answer === 'outdated' && decision.standing === 'confirmed') {
+    const newer = earlier.get(answer.replacedBy ?? '')
+    const instead = newer ? ` ${calledWithPart(newer)} takes its place.` : ' Nothing recorded takes its place.'
+    return `${called(decision)}${factsOf(decision, nameOf)}: it holds today and no longer does from now on.${instead}${besideIt(decision)} What it had replaced stays replaced.`
+  }
   if (answer.answer === 'outdated') {
     const still = decision.replaces.filter(({ holds }) => holds)
     return `${called(decision)}${factsOf(decision, nameOf)}: it was decided so once and no longer holds. It is not confirmed, takes the place of nothing and stays in the log as history.${still.length > 0 ? ` Still holding: ${still.map(linkedIn(earlier)).join(', ')}.` : ''}`
   }
+  if (answer.answer === 'take_back' && decision.standing === 'outdated') {
+    return `${called(decision)}${factsOf(decision, nameOf)}: ending it was a mistake. It holds again.${besideIt(decision)}`
+  }
   if (answer.answer === 'take_back') {
-    const freed = decision.replaces.filter(({ decisionId }) => !earlier.get(decisionId ?? '')?.replacedBy.some((newer) => newer.confirmed && newer.decisionId !== decision.id))
+    const freed = decision.replaces.filter(({ decisionId }) => earlier.get(decisionId ?? '')?.standing !== 'outdated' && !earlier.get(decisionId ?? '')?.replacedBy.some((newer) => newer.confirmed && newer.decisionId !== decision.id))
     const again = freed.length > 0 ? ` In its place holds again: ${freed.map(linkedIn(earlier)).join(', ')}.` : ''
     return `${called(decision)}${factsOf(decision, nameOf)}: your yes was a mistake. It no longer holds, and waits to be confirmed.${again}`
   }
@@ -168,7 +176,7 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
     requireMayAnswer(decisions[index], answer)
   }
   const [added, nameOf, confirming] = await Promise.all([
-    decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => one.replaces ?? []))].map((decisionId) => ({ decisionId }))),
+    decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => [...(one.replaces ?? []), ...(one.replacedBy ? [one.replacedBy] : [])]))].map((decisionId) => ({ decisionId }))),
     namesFor(session),
     Promise.all(given.map(async (one) => (one.answer === 'someone_else' ? await confirmingWith(session, projectId, one) : null))),
   ])

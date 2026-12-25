@@ -7720,7 +7720,7 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "whether the person wants the weekly summary notice; their own setting"
+    "reason": "whether the person wants a mark on the weekly summary; their own setting"
    },
    "reason": null,
    "routes": [
@@ -7737,7 +7737,7 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "which summary the notice still owes this person; preference-get `view: release-notes` reads them"
+    "reason": "which summary this person has not opened yet; preference-get `view: release-notes` reads them"
    },
    "reason": null,
    "routes": [
@@ -7918,7 +7918,7 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "whether the person wants the weekly summary notice; theirs to set"
+    "reason": "whether the person wants a mark on the weekly summary; theirs to set"
    },
    "reason": null,
    "routes": [
@@ -7935,7 +7935,7 @@
    "platform": false,
    "withheld": {
     "category": "ui-state",
-    "reason": "whether this person has closed the weekly summary notice; their own screen"
+    "reason": "whether this person has closed the mark on the weekly summary; their own screen"
    },
    "reason": null,
    "routes": [

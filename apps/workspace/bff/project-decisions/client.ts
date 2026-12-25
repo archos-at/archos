@@ -61,8 +61,8 @@ export const answerDecisions = (projectId: string, input: AnswerDecisionsRequest
 export const takeBackConfirmation = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
   answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'take_back' }] })
 
-export const sayOutdated = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
-  answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'outdated' }] })
+export const sayOutdated = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>, replacedBy?: string): Promise<AnsweredDecisions> =>
+  answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'outdated', replacedBy }] })
 
 export const sayUnsure = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
   answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'unsure' }] })

@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
     FOREIGN KEY ("project_id", "organization_id") REFERENCES "projects"("id", "organization_id") ON DELETE CASCADE,
   CONSTRAINT project_decisions_status_known CHECK ("status" IN ('open', 'unconfirmed', 'confirmed', 'outdated', 'not_decided')),
   CONSTRAINT project_decisions_confirmed_by_a_person
-    CHECK (("status" = 'confirmed') = ("confirmed_by" IS NOT NULL) AND ("confirmed_by" IS NULL) = ("confirmed_at" IS NULL)),
+    CHECK (CASE "status" WHEN 'confirmed' THEN "confirmed_by" IS NOT NULL WHEN 'outdated' THEN true ELSE "confirmed_by" IS NULL END AND ("confirmed_by" IS NULL) = ("confirmed_at" IS NULL)),
   CONSTRAINT project_decisions_one_person_asked CHECK ("status" <> 'unconfirmed' OR "asked_user_id" IS NOT NULL),
   CONSTRAINT project_decisions_returned_while_asked CHECK ("returned_at" IS NULL OR "status" = 'unconfirmed'),
   CONSTRAINT project_decisions_one_decider CHECK ("decided_by_user_id" IS NULL OR "decided_by_name" IS NULL),

@@ -9,7 +9,7 @@ import { excerptAround } from '@/lib/text/excerpt'
 import type { DecisionScope } from './repository'
 import { waitingDecisionsOf, type WaitingDecisions } from './waiting-repository'
 
-export type NoticedDecision = Pick<ProjectDecisionRow, 'id' | 'organizationId' | 'projectId' | 'statement' | 'askedUserId' | 'writtenBy' | 'internal'>
+export type NoticedDecision = Pick<ProjectDecisionRow, 'id' | 'organizationId' | 'projectId' | 'statement' | 'askedUserId' | 'writtenBy' | 'confirmedBy' | 'internal'>
 
 const EXCERPT_LENGTH = 160
 const ONE_OF_SEVERAL_LENGTH = 70
@@ -86,13 +86,14 @@ export const onReturned = (decision: NoticedDecision, actorUserId: string): Prom
 
 export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirmed' | 'passed_on' | 'denied' | 'outdated' | 'taken_back', actorUserId: string): Promise<void> =>
   bestEffortInbox(`answer to decision ${decision.id}`, decision.organizationId, async () => {
-    const { id, organizationId, projectId, writtenBy } = decision
-    if (writtenBy === actorUserId) return
+    const { id, organizationId, projectId, writtenBy, confirmedBy } = decision
+    const told = [...new Set([writtenBy, ...(outcome === 'outdated' && confirmedBy ? [confirmedBy] : [])])].filter((userId) => userId !== actorUserId)
+    if (told.length === 0) return
     const project = await findProjectInOrg(projectId, organizationId)
-    await emitInboxItems([
-      {
+    await emitInboxItems(
+      told.map((recipientUserId) => ({
         organizationId,
-        recipientUserId: writtenBy,
+        recipientUserId,
         type: 'decision.answered',
         resourceType: 'project',
         resourceId: projectId,
@@ -100,8 +101,8 @@ export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirme
         actorUserId,
         groupKey: inboxGroupKey('decision.answered', 'project', projectId, id),
         payload: { subject: project?.name ?? null, excerpt: excerptOf(decision), variant: outcome },
-      },
-    ])
+      }))
+    )
   })
 
 export const keepAskedOf = (scope: DecisionScope, userId: string): Promise<void> =>

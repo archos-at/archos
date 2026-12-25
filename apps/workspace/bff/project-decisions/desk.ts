@@ -58,12 +58,14 @@ export function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): 
   const waits = !closed && row.status === 'unconfirmed' && (row.askedUserId === userId || leads)
   const withdraws = writes && ((row.status === 'open' && (row.createdBy === userId || leads)) || (row.status === 'unconfirmed' && row.writtenBy === userId))
   const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.writtenBy, row.askedUserId], confirmed: [row.confirmedBy], outdated: [], not_decided: [] }[row.status]
+  const standsBehind = !closed && row.confirmedBy !== null && (row.confirmedBy === userId || row.decidedByUserId === userId || leads)
   const correct = writes && corrects.includes(userId)
   return {
     answer: waits,
     unsure: waits && row.returnedAt === null && row.askedUserId === userId && row.writtenBy !== userId && row.decidedByUserId !== userId,
     putRight: writes && row.returnedAt !== null && row.writtenBy === userId,
-    takeBack: !closed && row.standing === 'confirmed' && row.confirmedBy === userId,
+    takeBack: (!closed && row.standing === 'confirmed' && row.confirmedBy === userId) || (standsBehind && row.standing === 'outdated'),
+    outdate: standsBehind && row.standing === 'confirmed',
     withdraw: withdraws,
     correct,
     sort: writes && row.status !== 'not_decided',
