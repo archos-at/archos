@@ -294,9 +294,7 @@ class ChatSocket:
             await self.on_user_message(*reply_turn(message))
             return
         self.registry.set_socket(message.conversation_id, self.socket)
-        refusal = turn.answer(message, subject=self.subject, internal=self.internal)
-        if refusal is not None:
-            await self._reject(message.model_dump(), "interaction_response", refusal)
+        await self._reject(message.model_dump(), "interaction_response", "no_pending_interaction")
 
     async def on_cancel(self, message: CancelTurn) -> None:
         turn = self.registry.running(message.conversation_id, message.turn_id)

@@ -13,7 +13,6 @@ from starlette.websockets import WebSocketDisconnect
 
 from agent.common.wire_v2 import CLIENT_MESSAGE
 from agent.common.wire_v2 import CancelTurn
-from agent.common.wire_v2 import InteractionResponse
 from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
@@ -275,14 +274,11 @@ class ChatRegistry(ConversationFencing):
         except ValidationError, KeyError:
             logger.warning("Dropping a malformed relayed message", exc_info=True)
             return
-        subject, internal = payload.get("subject"), bool(payload.get("internal"))
         turn = self.running(message.conversation_id, message.turn_id)
-        if turn is None or not isinstance(message, InteractionResponse | CancelTurn):
+        if turn is None or not isinstance(message, CancelTurn):
             return
-        refusal = (
-            turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
-            if isinstance(message, CancelTurn)
-            else turn.answer(message, subject=subject, internal=internal)
+        refusal = turn.cancel(
+            subject=payload.get("subject"), internal=bool(payload.get("internal")), shown=_relayed_shown(payload)
         )
         if refusal is not None:
             logger.warning("Refused a relayed %s for turn %s: %s", message.type, message.turn_id, refusal)

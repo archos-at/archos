@@ -51,7 +51,6 @@ from agent_host.auth.middleware import user_context
 from agent_host.auth.request_trace import request_trace_tag_context
 from agent_host.chat_auth import external_hostnames
 from agent_host.chat_registry import ChatRegistry
-from agent_host.chat_turn import InteractionExpired
 from agent_host.chat_turn import RunningTurn
 from agent_host.chat_turn import TurnDeadlineExceeded
 from agent_host.chat_wire import TurnWire
@@ -163,7 +162,6 @@ async def _run_in_session(
             user_message_id=request.message_id,
             conversation_id=request.conversation_id,
             http_connection=socket,
-            user_input_callback=turn.ask,
         ) as session:
             await _relay_workflow(turn, request, session)
 
@@ -175,8 +173,6 @@ _ACCESS_REFUSED = frozenset({403, 404})
 
 
 def _error_for(exc: Exception) -> RunErrorBody:
-    if isinstance(exc, InteractionExpired):
-        return RunErrorBody(code="interaction_expired", message="The question was not answered in time.")
     if isinstance(exc, AuthError):
         return RunErrorBody(code="auth_error", message=exc.error_code, details=str(exc))
     if isinstance(exc, TurnContextError) and exc.status in _ACCESS_REFUSED:
