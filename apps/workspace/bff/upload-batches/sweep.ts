@@ -14,7 +14,6 @@ import { settleUploadBatches } from './settle'
 const SETTLE_GRACE_MS = 60_000
 export const ABANDONED_AFTER_MS = 30 * 60_000
 const SWEEP_WINDOW_MS = 7 * 24 * 60 * 60_000
-export const MAX_SWEEP_WINDOW_DAYS = 60
 export const SWEEP_BATCH = 25
 
 export interface UploadSweepResult {
@@ -26,12 +25,9 @@ export interface UploadSweepResult {
   pruned: number
 }
 
-export async function sweepUploadBatches(
-  now: Date = new Date(),
-  windowMs: number = SWEEP_WINDOW_MS
-): Promise<UploadSweepResult> {
+export async function sweepUploadBatches(now: Date = new Date()): Promise<UploadSweepResult> {
   const open = await listOpenBatchesBetween(
-    new Date(now.getTime() - windowMs),
+    new Date(now.getTime() - SWEEP_WINDOW_MS),
     new Date(now.getTime() - SETTLE_GRACE_MS),
     SWEEP_BATCH
   )
