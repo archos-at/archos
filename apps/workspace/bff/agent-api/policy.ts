@@ -137,6 +137,38 @@ export interface RouteRefusal extends CallRefusal {
   readonly feature?: KnownFeatureFlag
 }
 
+function nounAndVerb(name: string): { noun: string; verb: string } {
+  const at = name.lastIndexOf('-')
+  return { noun: name.slice(0, at), verb: name.slice(at + 1) }
+}
+
+type Effect = 'read' | 'change' | 'delete'
+
+function effectOf(principal: AgentPrincipal, op: DoorOperation, variant?: string): Effect {
+  const routes = isMerged(op) ? (variant ? [variant] : visibleVariants(principal, op)).flatMap((shown) => routesOf(op.variants[shown])) : [op]
+  const annotations = routes.map((route) => annotationsOf(route))
+  if (annotations.some((each) => each.destructiveHint)) return 'delete'
+  return annotations.every((each) => each.readOnlyHint) ? 'read' : 'change'
+}
+
+/** Which operation of the same noun does what a refused value asked this one for, read from the names in the catalogue. */
+function doneElsewhere(principal: AgentPrincipal, op: MergedOperation, input: OperationInput): string {
+  const value = (input as Readonly<Record<string, unknown>>)[op.discriminator]
+  const { noun, verb } = nounAndVerb(op.name)
+  if (value === verb) return ''
+  const asked: Effect = effectOf(principal, op) === 'read' ? 'read' : 'change'
+  const siblings = visibleOperations(principal).filter((other) => other.name !== op.name && nounAndVerb(other.name).noun === noun)
+  if (typeof value === 'string') {
+    const named = siblings.find((other) => other.name === `${noun}-${value}` && effectOf(principal, other) === asked)
+    if (named) return ` ${named.name} does that.`
+    for (const other of siblings) {
+      if (isMerged(other) && visibleVariants(principal, other).includes(value) && effectOf(principal, other, value) === asked) return ` ${other.name} ${other.discriminator} ${value} does that.`
+    }
+  }
+  const list = siblings.find((other) => other.name === `${noun}-list`)
+  return list && verb === 'find' ? ` To list them, call ${list.name}.` : ''
+}
+
 export function visibleRoute(
   principal: AgentPrincipal,
   op: DoorOperation,
@@ -149,7 +181,10 @@ export function visibleRoute(
     if (feature) return { refusal: featureValueRefusal(principal, op, value as string, feature), about: 'value', code: 'UNKNOWN_OPERATION', feature }
   }
   const routed = routeCall(op, input, shown && ((value) => shown.has(value)))
-  if ('refusal' in routed) return { ...routed, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
+  if ('refusal' in routed) {
+    const named = routed.about === 'value' && isMerged(op) ? { refusal: `${routed.refusal}${doneElsewhere(principal, op, input)}` } : {}
+    return { ...routed, ...named, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
+  }
   if (!isMerged(op) || canSee(principal, routed.op)) return routed
   return {
     refusal: `${op.name} has no ${op.discriminator} "${routed.variant}" here. search-operations finds the right name`,
