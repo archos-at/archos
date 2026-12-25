@@ -1,26 +1,36 @@
 #!/usr/bin/env bash
 # drop after release 2027-W12: 0374. The copy into issues, tried on a throwaway copy of a database: what every
 # annotation and reply says, who reads it and what hangs on it, before and after, and once more after the down
-# migration. Prints counts, never a text, and drops the copy when it ends, also when it fails.
+# migration. Prints counts, never a text.
 #
-#   TRIAL_SOURCE_URL  the database to copy; pg_dump only reads it
-#   TRIAL_SERVER_URL  a superuser on the server that takes the copy, with the roles of the source
+#   TRIAL_SOURCE_URL  the database to copy, as a role that reads every row; pg_dump only reads it
 #
-# Nothing but this script connects to the copy, so no mail, reminder or agent goes out from it.
+# The copy is in a server of its own, in a temporary directory, that nothing but this script reaches and that goes when
+# it ends, also when it fails. Needs the server programs of the source's version, and not to be root: an official
+# postgres image, as its user postgres.
 set -euo pipefail
 
-: "${TRIAL_SOURCE_URL:?the database to copy}" "${TRIAL_SERVER_URL:?a superuser on the server that takes the copy}"
+: "${TRIAL_SOURCE_URL:?the database to copy}"
 runtime=${TRIAL_RUNTIME_ROLE:-app_rw}
 here=$(cd "$(dirname "$0")" && pwd)
 migration=$here/../../migrations/0374_annotations_are_issues
-copy=annotations_trial_$(date +%s)_$$
+own=$(mktemp -d)
+trap 'pg_ctl -D "$own/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$own"; echo "copy deleted"' EXIT
 
-server() { psql "$TRIAL_SERVER_URL" -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
-trial() { PGOPTIONS='-c client_min_messages=warning' psql "$TRIAL_SERVER_URL" -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -v "runtime=$runtime" -c "\\connect $copy" "$@"; }
+initdb -D "$own/data" -U postgres --auth=trust --encoding=UTF8 --locale=C >/dev/null
+pg_ctl -D "$own/data" -o "-k $own -c listen_addresses='' -c fsync=off" -l "$own/log" -w start >/dev/null
+trial() {
+  PGOPTIONS='-c client_min_messages=warning' psql -h "$own" -U postgres -d postgres -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -v "runtime=$runtime" "$@"
+}
 
-server -c "CREATE DATABASE $copy"
-trap 'server -c "DROP DATABASE $copy WITH (FORCE)" && echo "copy dropped"' EXIT
-server -c "REVOKE ALL ON DATABASE $copy FROM PUBLIC"
+psql "$TRIAL_SOURCE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c "
+  SELECT format('CREATE ROLE %I NOLOGIN %s;', rolname, CASE WHEN rolbypassrls OR rolsuper THEN 'BYPASSRLS' ELSE 'NOBYPASSRLS' END)
+    FROM pg_roles WHERE rolname !~ '^pg_' AND rolname <> 'postgres'
+  UNION ALL
+  SELECT format('GRANT %I TO %I;', r.rolname, m.rolname)
+    FROM pg_auth_members a JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+   WHERE r.rolname !~ '^pg_' AND r.rolname <> 'postgres' AND m.rolname <> 'postgres'
+   ORDER BY 1" | trial -f -
 pg_dump --no-publications --no-subscriptions "$TRIAL_SOURCE_URL" | trial -f - >/dev/null
 echo "copied"
 

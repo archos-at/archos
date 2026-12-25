@@ -90,8 +90,8 @@ copy_0374 >/dev/null || { echo "FAIL: the copy does not bring a reply back to th
 check_in sf_0374 "SELECT count(*) FROM project_issue_replies WHERE issue_id IS NULL" "2" "0374: a reply where nobody settles anything has a place alone"
 refused_in sf_0374 "UPDATE document_annotations SET issue_id = (SELECT id FROM project_issues LIMIT 1) WHERE number = 18" "document_annotations_nobody_settles" "0374: a measurement has no issue"
 refused_in sf_0374 "UPDATE project_issues SET home_document_id = NULL WHERE body = 'alone'" "project_issues_one_home" "0374: an issue has a home"
-trial_0374="$(PATH="$PGBIN:$PATH" TRIAL_SOURCE_URL="postgresql://postgres@127.0.0.1:$PORT/sf_0374" TRIAL_SERVER_URL="postgresql://postgres@127.0.0.1:$PORT/postgres" \
-  TRIAL_RUNTIME_ROLE="$RUNTIME" bash backfills/annotations-into-issues/trial.sh 2>&1)" || { echo "$trial_0374" >&2; echo "FAIL: the trial found differences on sf_0374" >&2; exit 1; }
+trial_0374="$(run_pg "PATH='$PGBIN':\$PATH TRIAL_SOURCE_URL='postgresql://postgres@127.0.0.1:$PORT/sf_0374' TRIAL_RUNTIME_ROLE='$RUNTIME' bash backfills/annotations-into-issues/trial.sh" 2>&1)" ||
+  { echo "$trial_0374" >&2; echo "FAIL: the trial found differences on sf_0374" >&2; exit 1; }
 echo "$trial_0374" | tail -2
 apply_in sf_0374 0374_annotations_are_issues.down.sql
 check_in sf_0374 "SELECT count(*) FROM annotations_before b LEFT JOIN document_annotations a ON a.id = (b.said ->> 'id')::uuid WHERE b.said IS DISTINCT FROM to_jsonb(a)" "0" "0374 down: every annotation as it was"
