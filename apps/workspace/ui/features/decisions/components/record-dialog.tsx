@@ -86,6 +86,7 @@ export function RecordDialog({
   const [newDecisionId] = useState(() => crypto.randomUUID())
   const [first] = useState(() => draftOf(recording))
   const [draft, setDraft] = useState(first)
+  const [picked, setPicked] = useState<Partial<Pick<Draft, 'folder' | 'appliesTo'>>>({})
   const [more, setMore] = useState(first.internal)
   const [attaching, setAttaching] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -95,6 +96,12 @@ export function RecordDialog({
     setMore(true)
   }
   const set = (change: Partial<Draft>): void => setDraft((was) => ({ ...was, ...change }))
+
+  const pick = (own: typeof picked): void => {
+    setPicked((was) => ({ ...was, ...own }))
+    set(own)
+  }
+  const placedLike = (earlier: Pick<SameMatter, 'folder' | 'appliesTo'> | undefined): Pick<Draft, 'folder' | 'appliesTo'> => ({ folder: earlier?.folder ?? first.folder, appliesTo: earlier ? earlier.appliesTo : first.appliesTo, ...picked })
 
   const answers = recording.kind === 'answer'
   const [read, setRead] = useState(recording.kind === 'answer' ? recording.question : recording.kind === 'change' ? recording.earlier : null)
@@ -122,10 +129,10 @@ export function RecordDialog({
   }, [recording.kind, typed, holding, newDecisionId, draft.changes, draft.folder])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
-  const write = async (replaced: string | null, inFolder: string | null): Promise<DecisionView> => {
+  const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
-    const appliesTo = draft.appliesTo?.trim()
-    const folder = inFolder?.trim()
+    const appliesTo = place.appliesTo?.trim()
+    const folder = place.folder?.trim()
     return recordDecision(projectId, {
       newDecisionId,
       statement,
@@ -144,7 +151,7 @@ export function RecordDialog({
   const save = async (answered?: { replaced: SameMatter | null }): Promise<void> => {
     if (!ready || busy) return
     if (!answered && unsettled.length > 0) return setAsking(true)
-    const saved = await run(() => write(answered?.replaced?.id ?? changes, draft.folder ?? answered?.replaced?.folder ?? null))
+    const saved = await run(() => write(answered?.replaced?.id ?? changes, answered?.replaced ? placedLike(answered.replaced) : draft))
     setAsking(false)
     if (!saved) return
     onRecorded(saved)
@@ -187,15 +194,15 @@ export function RecordDialog({
             appliesTo={draft.appliesTo}
             mayReplace
             replaced={changes}
-            onReplace={(next) => set({ changes: next, ...(next && draft.folder === null && { folder: beside.find(({ id }) => id === next)?.folder ?? null }) })}
+            onReplace={(next) => set({ changes: next, ...placedLike(beside.find(({ id }) => id === next)) })}
           />
         )}
       </Arrival>
       <div className="mt-8 flex flex-col">
         <DeciderRow people={people} names={namesOutside(decisions)} value={decider} onChange={(next) => set({ decider: next })} mayStayOpen={recording.kind === 'new'} />
         {decider.kind === 'outside' && decidedOnRow}
-        {!answers && <FolderChoiceRow names={folders} value={draft.folder} onChange={(folder) => set({ folder })} />}
-        {!answers && (more || parts.length > 0 || draft.changes !== null) && <PartRow names={parts} value={draft.appliesTo} onChange={(appliesTo) => set({ appliesTo })} />}
+        {!answers && <FolderChoiceRow names={folders} value={draft.folder} onChange={(folder) => pick({ folder })} />}
+        {!answers && (more || parts.length > 0 || draft.changes !== null) && <PartRow names={parts} value={draft.appliesTo} onChange={(appliesTo) => pick({ appliesTo })} />}
         {more ? (
           <>
             {!isQuestion && decider.kind !== 'outside' && decidedOnRow}

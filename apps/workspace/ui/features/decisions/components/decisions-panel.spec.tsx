@@ -433,8 +433,30 @@ describe('answering', () => {
     await user.click(screen.getByTestId('decision-answer-outdated'))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Zink' })).toBeInTheDocument())
     expect(sent.map(({ body }) => body.answers)).toEqual([[{ decisionId: once.id, revision: 1, answer: 'outdated' }]])
-    await user.click(screen.getByTestId('decision-answer-later'))
-    expect(toast.success).toHaveBeenCalledWith('Noted: this no longer holds.', { description: 'Still holds: “Gipsdecke”.', action: { label: 'What holds now?', onClick: expect.any(Function) } })
+    await user.keyboard('{Escape}')
+    expect(toast.success).toHaveBeenCalledWith('“Holzwolldecke” no longer holds.', { description: 'Still holds: “Gipsdecke”.', action: { label: 'What holds now?', onClick: expect.any(Function) } })
+  })
+
+  it('ends the queue with what now holds side by side in the folders that changed', async () => {
+    const gas = decision(1, 'Gaskessel bleibt.', { folder: 'Heizung', may: { outdate: true } })
+    const pump = waits(2, 'Wärmepumpe aus dem Mühlbach', { folder: 'Heizung' })
+    log = [gas, pump, waits(3, 'Zink', { folder: 'Dach' }), decision(4, 'Eiche', { folder: 'Böden' })]
+    write = () => {
+      log = log.map((one) => (one.id === pump.id ? decision(2, pump.statement, { folder: 'Heizung', revision: 2, may: { takeBack: true, outdate: true } }) : one))
+      return answered(log[1])
+    }
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    await user.click(screen.getByTestId('decision-answer-yes'))
+    await user.click(await screen.findByTestId('decision-answer-later'))
+    const end = await screen.findByTestId('decision-after-answers')
+    expect(end).toHaveTextContent('1 answered')
+    expect(end).toHaveTextContent('1 still waits.')
+    const folder = await within(end).findByTestId('decision-after-folder')
+    expect(within(folder).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['Gaskessel bleibt.No longer holds', 'Wärmepumpe aus dem Mühlbachnew'])
+    await user.click(within(folder).getByTestId('decision-after-end'))
+    expect(screen.getByTestId('decision-end')).toHaveTextContent('Gaskessel bleibt.')
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it('says on the page of one that no longer holds what does, in the same folder and for the same part', async () => {
@@ -543,11 +565,66 @@ it('records one sentence in the opened folder, with nothing else to fill in', as
   log = [decision(1, 'Zink', { folder: 'Dach' })]
   const saved = decision(2, 'Rinne außen', { folder: 'Dach' })
   write = () => ok({ decision: saved })
-  const user = show(log[0])
+  const user = show()
+  await user.click(screen.getByRole('button', { name: /Open.*Dach/ }))
   await user.click(screen.getByTestId('decision-new'))
   await user.type(screen.getByTestId('decision-statement'), 'Rinne außen{Enter}')
   await waitFor(() => expect(sent).toHaveLength(1))
   expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach' })
+})
+
+it('does not take the folder from the decision that is open, but from the one it replaces, with its part', async () => {
+  const floor = decision(1, 'Boden Haupthaus Lärche geölt', { folder: 'Böden', appliesTo: 'Haupthaus' })
+  log = [floor, decision(2, 'Zink', { folder: 'Dach' }), decision(3, 'Tor', { appliesTo: 'Stadel' })]
+  write = () => ok({ decision: decision(4, 'Boden Haupthaus Eiche geölt') })
+  const user = show(log[1])
+  await user.click(screen.getByTestId('decision-new'))
+  expect(screen.getByTestId('decision-folder-choice')).toHaveTextContent('none')
+  await user.type(screen.getByTestId('decision-statement'), 'Boden Haupthaus Eiche geölt')
+  await user.click(await screen.findByTestId('decision-answer-replace'))
+  expect(screen.getByTestId('decision-folder-choice')).toHaveTextContent('Böden')
+  expect(screen.getByTestId('decision-part')).toHaveTextContent('Haupthaus')
+  await user.click(screen.getByTestId('decision-answer-replace'))
+  expect(screen.getByTestId('decision-folder-choice')).toHaveTextContent('none')
+  await user.click(screen.getByTestId('decision-folder-choice'))
+  await user.click(await screen.findByRole('option', { name: 'Dach' }))
+  const offered = screen.getAllByRole('listitem').find(({ textContent }) => textContent?.includes('Lärche'))!
+  await user.click(within(offered).getByTestId('decision-answer-replace'))
+  await user.click(screen.getByTestId('decision-record-save'))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).toMatchObject({ folder: 'Dach', appliesTo: 'Haupthaus', replaces: [floor.id] })
+})
+
+it('ends one that holds without a new sentence, names what took its place, and takes that back', async () => {
+  const [gas, pump] = [decision(1, 'Gaskessel bleibt.', { folder: 'Heizung', may: { outdate: true } }), decision(2, 'Wärmepumpe aus dem Mühlbach', { folder: 'Heizung' })]
+  log = [gas, pump]
+  write = () => answered(decision(1, gas.statement, { folder: 'Heizung', standing: 'outdated', revision: 2, may: { takeBack: true } }))
+  const user = show(gas)
+  for (const instead of [null, pump]) {
+    sent = []
+    await press(user, 'change')
+    await user.click(screen.getByTestId('decision-changing-over'))
+    if (instead) {
+      await user.click(screen.getByTestId('decision-changes'))
+      await user.click(await screen.findByRole('option', { name: instead.statement }))
+    }
+    await user.click(screen.getByTestId('decision-end-save'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body.answers).toEqual([{ decisionId: gas.id, revision: 1, answer: 'outdated', ...(instead && { replacedBy: instead.id }) }])
+    await waitFor(() => expect(screen.queryByTestId('decision-end')).toBeNull())
+  }
+  expect(toast.success).toHaveBeenCalledWith('“Gaskessel bleibt.” no longer holds.', { action: { label: 'Take back', onClick: expect.any(Function) } })
+})
+
+it('shows with a filter how many of these no longer hold', async () => {
+  log = [decision(1, 'Kalkputz', { decidedByName: 'Frau Eder' }), decision(2, 'Blaue Läden', { decidedByName: 'Frau Eder', standing: 'replaced' }), decision(3, 'Zink')]
+  const user = show()
+  await user.click(document.querySelector('[data-testid=decisions-search] input')!)
+  await user.click(within(screen.getByTestId('decision-filter-decider')).getByText('Frau Eder'))
+  expect(statements()).toEqual(['Kalkputz'])
+  await user.click(screen.getByTestId('decisions-filter-over'))
+  expect(statements()).toEqual(['Blaue Läden'])
+  expect(screen.queryByTestId('decisions-filter-over')).toBeNull()
 })
 
 it('lets both hold when the new sentence is about a part only', async () => {

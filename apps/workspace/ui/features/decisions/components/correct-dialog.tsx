@@ -108,7 +108,7 @@ export function CorrectDialog({
       )}
       <div className="mt-8 flex flex-col">
         {may.sort && <FolderChoiceRow names={folders} value={value('folder')} onChange={(folder) => edit({ folder })} />}
-        {may.replace && !question && <ChangesRow candidates={[...named, ...candidates]} value={changes} onChange={(to) => setRelinked({ to, from: linksOf(seen) })} />}
+        {may.replace && !question && <ChangesRow label={t('fields.changes')} none={t('fields.changesNothing')} candidates={[...named, ...candidates]} value={changes} onChange={(to) => setRelinked({ to, from: linksOf(seen) })} />}
         {may.correct && <PartRow names={parts} value={value('appliesTo')} onChange={(appliesTo) => edit({ appliesTo })} />}
         {may.correct && !question && <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />}
         {may.correct && <TextRow label={t('fields.reason')} value={value('reason') ?? ''} onChange={(reason) => edit({ reason })} maxLength={MAX_DECISION_REASON} testId="decision-reason-edit" />}

@@ -23,7 +23,7 @@ import { leadsTo, usePlace } from '../hooks/use-place'
 import { filterChoices, isFiltering, matchesFilters, NO_FILTERS, partSearched, type DecisionFilters } from '../lib/filters'
 import { emptyFolder, holdsOnlyPast, sizeOf } from '../lib/folders'
 import { refusalOf } from '../lib/refusals'
-import { countRead, holdingAgain, readLog, sameMatter, sentBackToReader, stillReplacing, namesOutside, waitingForReader } from '../lib/log'
+import { countRead, holdingAgain, isPast, readLog, sameMatter, sentBackToReader, stillReplacing, namesOutside, waitingForReader } from '../lib/log'
 import { useDecisionWords } from '../lib/use-decision-words'
 import { AnswerDialog, type AnswerStart } from './answer-dialog'
 import { AskAgainDialog } from './ask-again-dialog'
@@ -32,6 +32,7 @@ import { CorrectDialog } from './correct-dialog'
 import { DecisionPage } from './decision-page'
 import { WhatChangedDialog } from './what-changed-dialog'
 import { mayDecideAnew, mayPutRight, type DecisionAction } from '../lib/actions'
+import { EndDialog } from './end-dialog'
 import { FolderSection } from './folder-section'
 import { ActiveFilters, DecisionsSearch } from './decisions-search'
 import { DecisionFolders, useFolderCount } from './decision-folders'
@@ -49,14 +50,14 @@ type Showing =
   | { window: 'rename'; folder: DecisionFolder }
   | { window: 'answer'; ids: readonly string[]; start?: AnswerStart }
   | { window: 'take-off'; decision: DecisionView; source: DecisionSourceView }
-  | { window: 'attach' | 'correct' | 'history' | 'withdraw' | 'what-changed' | 'ask-again'; decision: DecisionView }
+  | { window: 'attach' | 'correct' | 'history' | 'withdraw' | 'what-changed' | 'ask-again' | 'end'; decision: DecisionView }
 
-const windowOf = (action: Exclude<DecisionAction, 'remind' | 'takeBack' | 'yes' | 'unsure' | 'instead'>, decision: DecisionView, mayRecord: boolean): Showing => {
+const windowOf = (action: Exclude<DecisionAction, 'remind' | 'takeBack' | 'holdsAgain' | 'yes' | 'unsure' | 'instead'>, decision: DecisionView, mayRecord: boolean): Showing => {
   if (action === 'answer' || action === 'answerAfterAll' || action === 'wrong' || action === 'putRight') return { window: 'answer', ids: [decision.id], start: action === 'wrong' || action === 'putRight' ? 'wrong' : 'read' }
   if (action === 'decide') return { window: 'record', recording: { kind: 'answer', question: decision } }
   if (action === 'change') {
     if (!mayDecideAnew(decision, mayRecord)) return { window: 'correct', decision }
-    return mayPutRight(decision) ? { window: 'what-changed', decision } : { window: 'record', recording: { kind: 'change', earlier: decision } }
+    return mayPutRight(decision) || decision.may.outdate ? { window: 'what-changed', decision } : { window: 'record', recording: { kind: 'change', earlier: decision } }
   }
   if (action === 'askAgain') return { window: 'ask-again', decision }
   return { window: action, decision }
@@ -152,6 +153,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     await log.refresh().finally(() => setSending((was) => new Map([...was].filter(([one]) => one !== id))))
   }
   const takeBack = async (decision: DecisionView): Promise<void> => {
+    if (decision.standing === 'outdated') return atOnce('holdsAgain', decision, () => takeBackConfirmation(projectId, decision), t('holdsAgain', { statement: decision.statement }))
     const again = holdingAgain(log.decisions, decision).map(({ statement }) => t('quoted', { statement }))
     await atOnce('takeBack', decision, () => takeBackConfirmation(projectId, decision), again.length > 0 ? t('takenBackAndHolds', { count: again.length, statements: words.listed(again) }) : t('takenBack'))
   }
@@ -166,11 +168,11 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     if (action === 'yes') void sayYes(decision)
     else if (action === 'unsure') void atOnce(action, decision, () => sayUnsure(projectId, decision), t('answer.sentBack', { name: decision.createdByName ?? t('told.someone') }))
     else if (action === 'remind') void atOnce(action, decision, () => remindOfDecision(decision.id), t('reminded', { name: decision.askedName ?? '' }))
-    else if (action === 'takeBack') void takeBack(decision)
+    else if (action === 'takeBack' || action === 'holdsAgain') void takeBack(decision)
     else if (action === 'instead') sayInstead(decision)
     else setShowing(windowOf(action, decision, log.mayRecord))
   }
-  const record = (): void => setShowing({ window: 'record', recording: { kind: 'new', folder: folder?.name ?? null } })
+  const record = (): void => setShowing({ window: 'record', recording: { kind: 'new', folder: linked ? null : (folder?.name ?? null) } })
   const recording = log.mayRecord && (
     <Button variant={phone ? 'default' : 'secondary'} size="default" onClick={record} aria-label={phone ? t('record.title') : undefined} data-attr="decision-new" data-testid="decision-new">
       <Plus className="size-4" aria-hidden />
@@ -194,7 +196,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
             {(searching || filtering) && log.load === 'ready' ? t('search.results', { count: found }) : ''}
           </p>
           {(folder || linked) && <OpenPlace folder={lies} number={linked?.number ?? null} count={folder && !linked ? counted(folder) : ''} onOpenFolder={leaveTo} onBackToFound={linked && across ? backToFound : null} />}
-          {!linked && <ActiveFilters filters={filters} found={found} all={countRead(readLog(log.decisions, { query: '' }))} onFilters={narrowBy} />}
+          {!linked && <ActiveFilters filters={filters} found={found} all={countRead(readLog(log.decisions, { query: '' }))} over={filters.standing.length > 0 ? 0 : log.decisions.filter((one) => one.standing !== 'not_decided' && isPast(one) && matchesFilters(one, filters)).length} onFilters={narrowBy} />}
           {log.load === 'loading' && (
             <div className="flex justify-center py-12" role="status" aria-label={t('loading')}>
               <Spinner size="sm" />
@@ -292,8 +294,9 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} folders={names} parts={choices.part} onCorrected={written} />
           if (now.window === 'what-changed') {
             const { decision } = now
-            return <WhatChangedDialog open={open} decision={decision} onDecidedAnew={() => setShowing({ window: 'record', recording: { kind: 'change', earlier: decision } })} onPutRight={() => setShowing({ window: 'correct', decision })} onClose={close} />
+            return <WhatChangedDialog open={open} decision={decision} onDecidedAnew={() => setShowing({ window: 'record', recording: { kind: 'change', earlier: decision } })} onPutRight={() => setShowing({ window: 'correct', decision })} onOver={() => setShowing({ window: 'end', decision })} onClose={close} />
           }
+          if (now.window === 'end') return <EndDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} onHoldsAgain={(ended) => void takeBack(ended)} />
           if (now.window === 'ask-again') return <AskAgainDialog {...window} decision={asItStands(now.decision)} />
           if (now.window === 'attach') return <AttachToDecision {...window} collectionName={collectionName} decision={asItStands(now.decision)} onAttached={written} />
           if (now.window === 'take-off') return <TakeOffDialog {...window} decision={asItStands(now.decision)} source={now.source} />

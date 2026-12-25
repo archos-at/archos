@@ -7,16 +7,18 @@ import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import type { DecisionView } from '@/lib/project-decisions/view'
+import { mayPutRight } from '../lib/actions'
 import { cn } from '@/lib/utils'
 import { STANDS_STILL } from './decision-window'
 import { Statement } from './statement'
 
 /** A new decision and a slip of the pen look the same from outside, so the person says which it is. */
-export function WhatChangedDialog({ open, decision, onDecidedAnew, onPutRight, onClose }: { open: boolean; decision: DecisionView; onDecidedAnew: () => void; onPutRight: () => void; onClose: () => void }): JSX.Element {
+export function WhatChangedDialog({ open, decision, onDecidedAnew, onPutRight, onOver, onClose }: { open: boolean; decision: DecisionView; onDecidedAnew: () => void; onPutRight: () => void; onOver: () => void; onClose: () => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const choices = [
     { id: 'anew', title: t('changing.anew'), told: t('changing.anewTold'), choose: onDecidedAnew },
-    { id: 'right', title: t(decision.may.correct ? 'changing.slip' : 'changing.misplaced'), told: t(decision.may.correct ? 'changing.slipTold' : 'changing.misplacedTold'), choose: onPutRight },
+    ...(decision.may.outdate ? [{ id: 'over', title: t('changing.over'), told: t('changing.overTold'), choose: onOver }] : []),
+    ...(mayPutRight(decision) ? [{ id: 'right', title: t(decision.may.correct ? 'changing.slip' : 'changing.misplaced'), told: t(decision.may.correct ? 'changing.slipTold' : 'changing.misplacedTold'), choose: onPutRight }] : []),
   ]
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>

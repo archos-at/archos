@@ -27,6 +27,10 @@ export const sentBackToReader = (decisions: readonly DecisionView[]): DecisionVi
 export const inForce = (decisions: readonly DecisionView[], folder: string | null): DecisionView[] =>
   decisions.filter((decision) => decision.standing === 'confirmed' && decision.folder === folder).sort(inReadingOrder)
 
+export function foldersTouched(decisions: readonly DecisionView[], settled: readonly DecisionView[]): { folder: string | null; holding: DecisionView[] }[] {
+  return [...new Set(settled.map(({ folder }) => folder))].map((folder) => ({ folder, holding: inForce(decisions, folder) })).filter(({ holding }) => holding.length > 0)
+}
+
 export const isContested = ({ standing, replacedBy }: DecisionView): boolean => standing === 'confirmed' && replacedBy.some(({ confirmed }) => !confirmed)
 
 export const namesOutside = (decisions: readonly DecisionView[]): string[] => [

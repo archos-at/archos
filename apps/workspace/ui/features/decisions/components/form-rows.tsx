@@ -204,14 +204,13 @@ export function PartRow(props: OneNameRowProps): JSX.Element {
   return <NameRow {...props} words={{ label: t('fields.part'), none: t('fields.noPart'), another: t('fields.newPart'), anotherName: t('fields.newPartName') }} maxLength={MAX_DECISION_PART} testId="decision-part" />
 }
 
-export function ChangesRow({ candidates, value, onChange }: { candidates: readonly Pick<DecisionView, 'id' | 'statement'>[]; value: string | null; onChange: (decisionId: string | null) => void }): JSX.Element | null {
-  const t = useTranslations(decisionsCopy)
+export function ChangesRow({ label, none, candidates, value, onChange }: { label: string; none: string; candidates: readonly Pick<DecisionView, 'id' | 'statement'>[]; value: string | null; onChange: (decisionId: string | null) => void }): JSX.Element | null {
   const id = useId()
   if (candidates.length === 0) return null
   return (
-    <FormRow label={t('fields.changes')} htmlFor={id}>
+    <FormRow label={label} htmlFor={id}>
       <RowSelect id={id} value={value ?? NONE} onChange={(next) => onChange(next === NONE ? null : next)} testId="decision-changes">
-        <SelectItem value={NONE}>{t('fields.changesNothing')}</SelectItem>
+        <SelectItem value={NONE}>{none}</SelectItem>
         {candidates.map((one) => (
           <SelectItem key={one.id} value={one.id}>
             {one.statement}

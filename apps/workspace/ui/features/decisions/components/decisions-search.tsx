@@ -103,7 +103,7 @@ export function DecisionsSearch({
 }
 
 /** Which words narrow the log, each gone with one press, and how much of it is left. */
-export function ActiveFilters({ filters, found, all, onFilters }: { filters: DecisionFilters; found: number; all: number; onFilters: (filters: DecisionFilters) => void }): JSX.Element | null {
+export function ActiveFilters({ filters, found, all, over, onFilters }: { filters: DecisionFilters; found: number; all: number; /** How many more these words find among what no longer holds. */ over: number; onFilters: (filters: DecisionFilters) => void }): JSX.Element | null {
   const t = useTranslations(decisionsCopy)
   const words = useFilterWords()
   if (!isFiltering(filters)) return null
@@ -125,6 +125,11 @@ export function ActiveFilters({ filters, found, all, onFilters }: { filters: Dec
         ))
       )}
       <span className="text-muted-foreground text-sm tabular-nums">{t('filters.found', { count: found, all })}</span>
+      {over > 0 && (
+        <Button variant="ghost" size="sm" onClick={() => onFilters({ ...filters, standing: ['replaced'] })} data-attr="decisions-filter-over" data-testid="decisions-filter-over">
+          {t('filters.over', { count: over })}
+        </Button>
+      )}
       <Button variant="ghost" size="sm" onClick={() => onFilters(NO_FILTERS)} data-attr="decisions-filter-reset" data-testid="decisions-filter-reset">
         {t('filters.reset')}
       </Button>

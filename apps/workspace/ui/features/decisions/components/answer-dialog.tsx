@@ -20,6 +20,7 @@ import { deciderFields, deciderOf, deciderMissing, holdsWhen, UNSAID, type Decid
 import { sameMatter, stillReplacing } from '../lib/log'
 import { LEAD, readersAfter, YOU } from '../lib/readers'
 import { useDecisionWords } from '../lib/use-decision-words'
+import { AfterAnswers } from './after-answers'
 import { AlreadyHolds } from './already-holds'
 import { AttachedDocuments } from './attached-documents'
 import { STANDS_STILL } from './decision-window'
@@ -69,6 +70,8 @@ export function AnswerDialog({
   const shown = useRef(false)
   const confirmed = useRef<DecisionView[]>([])
   const outdated = useRef<{ over: DecisionView; holdOn: DecisionView['replaces'] }[]>([])
+  const [finished, setFinished] = useState<'reading' | 'read' | null>(null)
+  const given = useRef(0)
   const write = useDecisionWrite(readAgain)
   const id = ids[at]
   const decision = decisions.find((one) => one.id === id)
@@ -79,7 +82,7 @@ export function AnswerDialog({
     const [first] = outdated.current
     if (first) {
       const holdOn = outdated.current.flatMap((one) => one.holdOn.flatMap(({ statement }) => (statement === null ? [] : [t('quoted', { statement })])))
-      toast.success(t('answer.noLonger', { count: outdated.current.length }), {
+      toast.success(t('answer.noLonger', { count: outdated.current.length, statements: words.listed(outdated.current.map(({ over }) => t('quoted', { statement: over.statement }))) }), {
         ...(holdOn.length > 0 && { description: t('answer.holdsOn', { count: holdOn.length, statements: words.listed(holdOn) }) }),
         ...(outdated.current.length === 1 && onInstead && { action: { label: t('answer.instead'), onClick: () => onInstead(first.over) } }),
       })
@@ -89,20 +92,24 @@ export function AnswerDialog({
   const next = (): void => {
     write.forget()
     if (at + 1 < ids.length) setAt(at + 1)
-    else leave()
+    else if (ids.length > 1 && given.current > 0) {
+      setFinished('reading')
+      void readAgain().finally(() => setFinished('read'))
+    } else leave()
   }
-  const answer = async (given: Answer): Promise<void> => {
+  const answer = async (said: Answer): Promise<void> => {
     if (!decision) return
-    const done = await write.run(() => answerDecisions(projectId, { answers: [{ decisionId: decision.id, ...given }] }))
+    const done = await write.run(() => answerDecisions(projectId, { answers: [{ decisionId: decision.id, ...said }] }))
     if (!done) return
+    given.current += 1
     if (done.answered.some((one) => one.decision === null && one.refused === null)) {
       toast.success(t('answer.outOfSight'))
       onOutOfSight(decision)
     }
     confirmed.current.push(...done.answered.flatMap((one) => (one.decision?.may.takeBack ? [one.decision] : [])))
     const [after] = done.answered
-    if (given.answer === 'someone_else' && after?.decision?.standing === 'unconfirmed' && after.decision.askedName) toast.success(t('nowAsked', { name: after.decision.askedName }))
-    if (given.answer === 'unsure') toast.success(t('answer.sentBack', { name: decision.createdByName ?? t('told.someone') }))
+    if (said.answer === 'someone_else' && after?.decision?.standing === 'unconfirmed' && after.decision.askedName) toast.success(t('nowAsked', { name: after.decision.askedName }))
+    if (said.answer === 'unsure') toast.success(t('answer.sentBack', { name: decision.createdByName ?? t('told.someone') }))
     outdated.current.push(...done.answered.flatMap((one) => (one.decision?.standing === 'outdated' ? [{ over: one.decision, holdOn: decision.replaces.filter(({ holds }) => holds) }] : [])))
     setAnswered((was) => new Set(was).add(decision.id))
     next()
@@ -110,14 +117,27 @@ export function AnswerDialog({
   }
   const settled = decision !== undefined && !decision.may.answer && !decision.may.putRight && !answered.has(decision.id)
   return (
-    <Dialog open={open} onOpenChange={(stays) => !stays && leave()}>
+    <Dialog open={open} onOpenChange={(stays) => !stays && (finished ? onClose() : leave())}>
       <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => {
           event.preventDefault()
           shown.current = true
           const panel = event.currentTarget as HTMLElement
           ;(panel.querySelector<HTMLElement>('textarea, h2[tabindex]') ?? panel).focus()
         }} data-testid="decision-answer">
-        {decision && !settled ? (
+        {finished ? (
+          <AfterAnswers
+            projectId={projectId}
+            answered={given.current}
+            waiting={decisions.filter((one) => ids.includes(one.id) && one.waitsForMe && one.returnedAt === null).length}
+            settled={[...confirmed.current, ...outdated.current.map(({ over }) => over)]}
+            decisions={decisions}
+            reading={finished === 'reading'}
+            readAgain={readAgain}
+            onInstead={onInstead}
+            onHoldsAgain={onTakeBack}
+            onClose={onClose}
+          />
+        ) : decision && !settled ? (
           <Question key={decision.id} start={start} onLeave={leave} shown={shown} projectId={projectId} decision={decision} names={names} leads={leads} decisions={decisions} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onLater={ids.length > 1 ? next : null} />
         ) : (
           <div className="flex flex-col gap-6">
