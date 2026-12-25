@@ -183,10 +183,6 @@ export function flatVariantSchemaOf(op: MergedOperation, value: string): JsonSch
   return cachedSchema(`flat ${op.name}#${value}`, () => flatSchema(variantSchemaOf(op, value), names))
 }
 
-export function agentInputSchemaOf(op: AgentOperation): JsonSchemaNode {
-  return op.agentBody ? schemaOf({ ...op, body: op.agentBody }) : inputSchemaOf(op)
-}
-
 const OLD_SHELF_FIELDS = ['scope', 'projectId'] as const
 
 function withoutOldShelf(node: JsonSchemaNode): JsonSchemaNode {

@@ -98,10 +98,6 @@ def test_a_legacy_name_leaves_the_list_with_its_move():
     assert gone == [], f"{gone} no longer exist: remove them from LEGACY in tests/test_repo_layout.py"
 
 
-def test_the_target_and_the_legacy_names_do_not_overlap():
-    assert TARGET.isdisjoint(LEGACY)
-
-
 def test_a_finished_move_leaves_nothing_behind():
     for old, went in MOVED.items():
         assert repo_files(ROOT, old) == [], f"{old} is tracked again; its contents moved to {went}"

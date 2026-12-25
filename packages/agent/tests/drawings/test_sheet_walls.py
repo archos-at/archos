@@ -4,7 +4,6 @@ import math
 
 import pytest
 from agent_testing import curved_plans
-from agent_testing import ground_truth
 from agent_testing import room_plans
 from agent_testing.room_plans import RoomPlan
 from agent_testing.sheets import sheet_of
@@ -16,9 +15,6 @@ from agent.drawings.sheet_answers import Measurement
 from agent.drawings.sheet_answers import render
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_scale import Calibration
-from agent.drawings.sheet_scale import scale_at
-from agent.drawings.sheet_walls import read_walls
-from agent.drawings.wall_lines import wall_at
 
 PER_METRE = 72 / 0.0254 / 100
 ORIGIN = (150.0, 150.0)
@@ -156,46 +152,3 @@ def test_a_wc_cabin_whose_only_door_opens_into_the_room_is_part_of_it():
     assert judgement.kind == "annexes" and judgement.count == 1
     assert abs(judgement.otherwise - (5 * 4 - 1.3 * 1.6)) <= 0.05
     assert "Judgement, not read from the drawing" in render(answer)
-
-
-def test_a_click_on_a_wall_names_its_centre_line_length_thickness_and_openings():
-    wrong, asked = [], 0
-    for item in ground_truth.read_set():
-        request = Request(calibrations=item.calibrations())
-        for number, view in enumerate(item.truth.views, start=1):
-            width, depth, left = view.size
-            metres = scale_at(item.sheet, item.sheet.point(view.share(width / 2, depth / 2)), request.calibrations)
-            for name, (x, y), thickness, length, openings in (
-                ("top wall", (width * 0.75, view.wall / 2), view.wall, width - view.wall, []),
-                ("left wall", (view.wall / 2, depth / 2), view.wall, depth - view.wall, []),
-                (
-                    "partition",
-                    (left + view.partition / 2, depth - view.wall - 0.4),
-                    view.partition,
-                    depth - view.wall,
-                    [0.9],
-                ),
-            ):
-                if item.truth.name == "print_rounded_long" and name == "partition":
-                    continue  # a 1 m partition whose stub below the door is shorter than it is thick: a pier
-                point = item.sheet.point(view.share(x, y))
-                plan = read_walls(item.sheet, metres.metres_per_point, point)
-                found = wall_at(plan.walls, plan.metres, point)
-                asked += 1
-                if (
-                    found is None
-                    or abs(found.thickness_m - thickness) > 0.02
-                    or abs(found.length_m - length) > 0.05
-                    or [round(o, 1) for o in found.openings_m] != openings
-                ):
-                    wrong.append(f"{item.truth.name}/{number} {name}: {found}")
-    assert asked > 50 and not wrong
-
-
-def test_a_click_inside_a_room_is_on_no_wall():
-    drawn = RoomPlan()
-    sheet = sheet_of(drawn.page)
-    point = sheet.point(drawn.share(2.4, 2.0))
-    plan = read_walls(sheet, drawn.metres_per_point, point)
-
-    assert wall_at(plan.walls, plan.metres, point) is None

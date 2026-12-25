@@ -231,8 +231,6 @@ export const SURFACE_CAPABILITIES = {
   },
 } as const satisfies Readonly<Record<string, SurfaceCapability>>
 
-export type SurfaceCapabilityName = keyof typeof SURFACE_CAPABILITIES
-
 export const CANVAS_RELATED_OPERATIONS = [
   'document-look',
   'document-revision-compare',

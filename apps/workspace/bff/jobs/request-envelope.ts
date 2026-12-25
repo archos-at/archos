@@ -23,15 +23,9 @@ export function jobScopeOf(scope: ConversationScope): AuthorizedJobScope {
   }
 }
 
-export type JobSubmitContext = Pick<
-  RequestContextInput,
-  'modelOverrides' | 'orgInstructions' | 'federalState'
->
-
 export function signJobRequestContext(
   session: UserSession | null,
   scope: AuthorizedJobScope,
-  submit: JobSubmitContext = {},
   now: number = Date.now()
 ): Record<string, string> {
   const signsProject = !scope.projectReadOnly
@@ -46,7 +40,6 @@ export function signJobRequestContext(
     issuedAt: now,
     requester: requesterOf(session),
     contextKind: 'run',
-    ...submit,
   }
   return buildRequestContextWireHeaders(input, process.env.INTERNAL_API_TOKEN)
 }

@@ -46,7 +46,9 @@ MAX_WEIGHTS_TRIED = 4
 MAX_SEGMENTS_IN_WINDOW = 40_000
 _REACH_PT = 0.5
 _SIMPLIFY_PT = (0.05, 0.25, 0.5, 1.0, 2.0, 4.0)
-AREA_TEXT = re.compile(r"(\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE)
+AREA_TEXT = re.compile(
+    r"(?<!\d)(?<!\d[.,'’])(\d{1,3}(?:[.'’ \u00a0\u202f]\d{3})+|\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)", re.IGNORECASE
+)
 
 NO_ROOM_REMEDY = (
     "click inside a room whose walls are drawn closed, or measure its corners with 'area' (an opening wider than "
@@ -167,15 +169,30 @@ def page_stamps(sheet: Sheet) -> list[tuple[Stamp, tuple[Point, ...]]]:
 def _stamp(sheet: Sheet, block: Sequence[int]) -> tuple[Stamp, tuple[Point, ...]]:
     figures = [sheet.figures[index] for index in block]
     area = next((figure for figure in figures if AREA_TEXT.search(figure.text)), None)
-    parsed = AREA_TEXT.search(area.text) if area is not None else None
+    value, resolution = _printed_value(area.text) if area is not None else (None, 0.0)
     stamp = Stamp(
         tuple(inert(figure.text) for figure in figures if figure is not area),
         inert(area.text) if area is not None else None,
-        float(f"{parsed.group(1)}.{parsed.group(2)}") if parsed else None,
-        10.0 ** -len(parsed.group(2)) if parsed else 0.0,
+        value,
+        resolution,
         figures[0].centre,
     )
     return stamp, tuple(figure.centre for figure in figures)
+
+
+def _printed_value(text: str) -> tuple[float | None, float]:
+    """The area a stamp prints and its last digit's worth; no value where the digits can be read two ways."""
+    found = AREA_TEXT.search(text)
+    if found is None:
+        return None, 0.0
+    whole, decimals = found.group(1), found.group(2)
+    # "Büro 1 105,23" may be room 1 or a thousand, and "1.250" a thousand or three decimals
+    spaced = " " in whole and text[: found.start()].rstrip()[-1:].isalnum()
+    dotted = len(whole) == 1 and len(decimals) == 3 and found.group(0)[1] == "."
+    if spaced or dotted:
+        return None, 0.0
+    digits = "".join(filter(str.isdigit, whole))
+    return float(f"{digits}.{decimals}"), 10.0 ** -len(decimals)
 
 
 def stamps_in(sheet: Sheet, polygon: Polygon, point: Point) -> list[Stamp]:
@@ -213,7 +230,7 @@ def room(sheet: Sheet, share: Sequence[float], request: Request) -> Answer:
     point = sheet.point(share)
     scale = scale_at(sheet, point, request.calibrations)
     if scale.metres_per_point is None:
-        return unscaled(sheet, [point], scale, request, span=False)
+        return unscaled(sheet, [point], scale, request)
     outline = walled_outline(sheet, point, scale.metres_per_point) or outline_at(sheet, point, scale.metres_per_point)
     if outline is None:
         return _no_room(request)
@@ -234,7 +251,7 @@ def measured_outline(
     if isinstance(scale, NoNumber):
         return scale
     if scale.metres_per_point is None:
-        return unscaled(sheet, points, scale, request, span=False)
+        return unscaled(sheet, points, scale, request)
     metres = scale.metres_per_point
     drawn = Polygon(points)
     value = (drawn.area - _piers_pt2(outline) if outline.walls is None else outline.walls.area_pt2) * metres * metres

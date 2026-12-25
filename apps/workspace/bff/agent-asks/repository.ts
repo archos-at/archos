@@ -8,15 +8,14 @@ import { agentAsks, type AgentAskRow } from '@/lib/db/schema/piloti-asks'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import { ASK_LIFECYCLE, type AskDocument, type AskState } from './ask-wire'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export const ASK_DOCUMENT_LIMIT = 20
 
 const MAX_REASON_CHARS = 500
 
-const clipReason = (reason: string): string => {
-  const flat = reason.replace(/\s+/g, ' ').trim() || 'no reason given'
-  return flat.length <= MAX_REASON_CHARS ? flat : `${flat.slice(0, MAX_REASON_CHARS - 1)}…`
-}
+const clipReason = (reason: string): string =>
+  excerptAround(reason, null, MAX_REASON_CHARS) || 'no reason given'
 
 export async function insertAsk(values: {
   id: string

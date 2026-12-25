@@ -64,6 +64,15 @@ class Literal:
     start: int
 
 
+PLAIN = re.compile(r"[^/'\"`]+")
+STOPS = {
+    "'": re.compile(r"[\\'\n]"),
+    '"': re.compile(r'[\\"\n]'),
+    "`": re.compile(r"[\\`$}]"),
+    "/": re.compile(r"[\\/\[\]\n]"),
+}
+
+
 def _regex_allowed(before: str) -> bool:
     before = before.rstrip()
     if not before:
@@ -96,8 +105,9 @@ def scan(source: str) -> tuple[str, list[Literal]]:
             out.append(ch + re.sub(r"[^\n]", " ", source[i + 1 : end - 1]) + source[end - 1 : end])
             i = end
         else:
-            out.append(ch)
-            i += 1
+            run = PLAIN.match(source, i)
+            out.append(run.group() if run else ch)
+            i += len(out[-1])
     return "".join(out), literals
 
 
@@ -106,8 +116,8 @@ def _literal_end(source: str, start: int) -> int:
     i, n = start + 1, len(source)
     depth = 0
     in_class = False
-    while i < n:
-        ch = source[i]
+    while stop := STOPS[quote].search(source, i):
+        i, ch = stop.start(), stop.group()
         if ch == "\\":
             i += 2
             continue

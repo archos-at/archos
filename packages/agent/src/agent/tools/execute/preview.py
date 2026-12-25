@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from agent.observability.direct_trace import observed_span
 
+from ..documents.media_types import FILE_CONTENT_TYPES
 from .design import DESIGN_DIR
 from .design import DesignSystem
 from .run import SKILLS_DIR
@@ -16,13 +17,6 @@ SAMPLE_SCRIPTS = {
     "docx": "scripts/report.js",
     "xlsx": "scripts/room-schedule.js",
     "pptx": "scripts/deck.js",
-}
-
-MEDIA_TYPES = {
-    "pdf": "application/pdf",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 
 SAMPLE_TIMEOUT_MS = 60_000
@@ -72,4 +66,4 @@ async def make_sample(
             raise SampleFailed(result.stderr or f"the sample run ended {result.status}")
         path, body = _made(result.files, fmt)
         recorder.finish({"status": "ok", "durationMs": result.duration_ms, "file": path, "bytes": len(body)})
-    return Sample(format=fmt, name=path.rsplit("/", 1)[-1], media_type=MEDIA_TYPES[fmt], body=body)
+    return Sample(format=fmt, name=path.rsplit("/", 1)[-1], media_type=FILE_CONTENT_TYPES[f".{fmt}"], body=body)

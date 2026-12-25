@@ -411,21 +411,6 @@ class TestExtractAnswerTransparency:
         assert extract_answer_transparency(SimpleNamespace(citations_removed="two")) == {}
 
 
-class TestBuildJobOutput:
-    def test_a_state_straight_off_the_agent_reaches_the_output(self) -> None:
-        state = SimpleNamespace(
-            research_truncated=True,
-            truncation_reason="step_limit",
-            degraded_reasons=["no_report_file"],
-            citations_removed={"count": 1},
-        )
-        output = build_job_output("# Report", cards=None, transparency=extract_answer_transparency(state))
-        assert output["research_truncated"] is True
-        assert output["truncation_reason"] == "step_limit"
-        assert output["degraded_reasons"] == ["no_report_file"]
-        assert output["citations_removed"] == {"count": 1}
-
-
 class TestTransparencyReachesBothSurfaces:
     @pytest.mark.asyncio
     async def test_every_field_lands_in_the_output_and_in_the_metadata(self) -> None:

@@ -22,16 +22,17 @@ export type ProposalNoticeVariant = (typeof PROPOSAL_NOTICE_VARIANTS)[number]
 
 export const MAX_FILE_OPERATION_ITEMS = 8
 
+export const PROPOSAL_CURSOR = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
+
+export const proposalCursorOf = (row: { createdAt: Date; id: string }): string => `${row.createdAt.toISOString()}_${row.id}`
+
 const text = (max: number) => z.string().trim().min(1).max(max)
 
 export const fileOperationItemSchema = z
   .object({
     document: text(512).nullish(),
     document_id: z.guid().nullish(),
-    source: z.preprocess(
-      (value) => (value === 'project' ? 'project' : value === 'office' ? 'office' : value),
-      z.enum(['project', 'office']).nullish()
-    ),
+    source: z.enum(['project', 'office']).nullish(),
     current: z.string().max(512).nullish(),
     target_folder: z.string().max(1024).nullish(),
     new_display_name: text(512).nullish(),
@@ -258,7 +259,10 @@ export const proposalListQueryShape = z.object({
     .max(MAX_LISTED_PROPOSALS)
     .default(MAX_LISTED_PROPOSALS)
     .describe(`Page size (default and most ${MAX_LISTED_PROPOSALS}).`),
-  cursor: z.guid().optional().describe('The previous `nextCursor`.'),
+  cursor: z
+    .union([z.guid(), z.string().regex(PROPOSAL_CURSOR)])
+    .optional()
+    .describe('The previous `nextCursor`.'),
 })
 
 export const proposalListQuerySchema = proposalListQueryShape.refine(

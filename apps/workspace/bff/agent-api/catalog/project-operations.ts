@@ -6,7 +6,7 @@ import { knowledgeContextOperations } from './knowledge-context'
 import { MERGED_ROUTES } from './merged-routes'
 import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 
 const ROUTES = [
   ...projectsOperations,
@@ -16,16 +16,6 @@ const ROUTES = [
   ...knowledgeContextOperations,
   ...baseKnowledgeOperations,
 ] as const
-
-type ProjectRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends ProjectRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const LIST = MERGED_ROUTES['project-list']
-const PROJECT_GET = MERGED_ROUTES['project-get']
-const UPDATE = MERGED_ROUTES['project-update']
-const CHECK = MERGED_ROUTES['project-check']
-const INTAKE = MERGED_ROUTES['project-intake-change']
 
 export const projectList = mergeOperations({
   name: 'project-list',
@@ -39,11 +29,7 @@ export const projectList = mergeOperations({
     'project-create to avoid a duplicate.',
   discriminator: 'list',
   defaultValue: 'projects',
-  variants: {
-    projects: route(LIST.projects),
-    'same-address': route(LIST['same-address']),
-    'other-projects': route(LIST['other-projects']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['project-list']),
 })
 
 export const projectGet = mergeOperations({
@@ -65,19 +51,7 @@ export const projectGet = mergeOperations({
     'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.',
   discriminator: 'view',
   defaultValue: 'row',
-  variants: {
-    row: route(PROJECT_GET.row),
-    overview: route(PROJECT_GET.overview),
-    profile: route(PROJECT_GET.profile),
-    record: route(PROJECT_GET.record),
-    intake: route(PROJECT_GET.intake),
-    'intake-definition': route(PROJECT_GET['intake-definition']),
-    'intake-needs': route(PROJECT_GET['intake-needs']),
-    base: route(PROJECT_GET.base),
-    findings: route(PROJECT_GET.findings),
-    'document-roles': route(PROJECT_GET['document-roles']),
-    brief: route(PROJECT_GET.brief),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['project-get']),
 })
 
 export const projectUpdate = mergeOperations({
@@ -98,20 +72,7 @@ export const projectUpdate = mergeOperations({
     '`person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, ' +
     'its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first.',
   discriminator: 'set',
-  variants: {
-    name: route(UPDATE.name),
-    status: route(UPDATE.status),
-    'start-month': route(UPDATE['start-month']),
-    site: route(UPDATE.site),
-    'profile-patch': route(UPDATE['profile-patch']),
-    summary: route(UPDATE.summary),
-    'person-add': route(UPDATE['person-add']),
-    'person-change': route(UPDATE['person-change']),
-    'person-erase': route(UPDATE['person-erase']),
-    'base-confirm': route(UPDATE['base-confirm']),
-    delete: route(UPDATE.delete),
-    restore: route(UPDATE.restore),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['project-update']),
 })
 
 export const projectCheck = mergeOperations({
@@ -127,11 +88,7 @@ export const projectCheck = mergeOperations({
     'proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model ' +
     'call, so call it once, show the proposal, and bin the person’s choice with document-update `act: cleanup`.',
   discriminator: 'check',
-  variants: {
-    classification: route(CHECK.classification),
-    consistency: route(CHECK.consistency),
-    cleanup: route(CHECK.cleanup),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['project-check']),
 })
 
 export const projectIntakeChange = mergeOperations({
@@ -147,15 +104,7 @@ export const projectIntakeChange = mergeOperations({
     'for the last one); `complete` ends the setup so work can start, with open points left open and nothing confirmed, and closes a past project created to be ' +
     'closed. Follow it with project-get `view: intake`.',
   discriminator: 'act',
-  variants: {
-    start: route(INTAKE.start),
-    decide: route(INTAKE.decide),
-    building: route(INTAKE.building),
-    complete: route(INTAKE.complete),
-    'reading-record': route(INTAKE['reading-record']),
-    'reading-withdraw': route(INTAKE['reading-withdraw']),
-    'reading-propose': route(INTAKE['reading-propose']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['project-intake-change']),
 })
 
 export const projectMergedOperations = [projectList, projectGet, projectUpdate, projectCheck, projectIntakeChange] as const

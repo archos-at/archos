@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import tokenize
+from collections.abc import Iterator
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
@@ -67,12 +68,24 @@ def _parsed(source: str) -> ast.Module:
     return ast.parse(source)
 
 
+def statements_in(node: ast.AST) -> Iterator[ast.AST]:
+    return (child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.expr))
+
+
+def every_statement(tree: ast.Module) -> Iterator[ast.AST]:
+    pending: list[ast.AST] = [tree]
+    while pending:
+        node = pending.pop()
+        yield node
+        pending.extend(statements_in(node))
+
+
 def function_lengths(source: str) -> dict[str, int]:
     lengths: dict[str, int] = {}
     seen: dict[str, int] = {}
 
     def visit(node: ast.AST, prefix: str) -> None:
-        for child in ast.iter_child_nodes(node):
+        for child in statements_in(node):
             if not isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
                 visit(child, prefix)
                 continue
@@ -106,7 +119,7 @@ def import_lines(path: str, source: str) -> set[int]:
             return set()
         return {
             line
-            for node in ast.walk(tree)
+            for node in every_statement(tree)
             if isinstance(node, ast.Import | ast.ImportFrom)
             for line in range(node.lineno, (node.end_lineno or node.lineno) + 1)
         }
@@ -133,7 +146,7 @@ def _python_comment_lines(source: str) -> set[int]:
     except SyntaxError:
         return set()
     covered: set[int] = set()
-    for node in ast.walk(tree):
+    for node in every_statement(tree):
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             covered |= _docstring_lines(node)
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
@@ -195,10 +208,10 @@ def measure(root: Path, paths: list[str]) -> Sizes:
     sizes = Sizes()
     for path in paths:
         source = (root / path).read_text(encoding="utf-8", errors="replace")
-        lines = counted_lines(path, source)
-        if lines > FILE_LIMIT:
+        rows = source.count("\n") + 1
+        if rows > FILE_LIMIT and (lines := counted_lines(path, source)) > FILE_LIMIT:
             sizes.files[path] = lines
-        if not path.endswith(".py"):
+        if rows <= FUNCTION_LIMIT or not path.endswith(".py"):
             continue
         try:
             spans = function_lengths(source)

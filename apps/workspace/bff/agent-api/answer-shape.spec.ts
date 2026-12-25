@@ -193,6 +193,31 @@ describe('the receipt of every write', () => {
     )
   })
 
+  const PROJECT = '11111111-1111-4111-8111-111111111111'
+  const changedBy = (name: string, params: Record<string, string>, body: object, before: Record<string, unknown>): string => {
+    const answer = fromOperationResult(op(name), { status: 200, ok: true, body: {} }, { params, body }, null, { before })
+    return answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+  }
+
+  it('sends every field back where the route replaces the whole entry', () => {
+    const person = { name: 'Anna Amt', function: 'ÖBA', company: null, startedOn: null, endedOn: null, userId: null }
+    const text = changedBy('project-person-update', { id: PROJECT, personId: PROJECT }, { ...person, name: 'Berta Bau' }, { id: PROJECT, ...person })
+    expect(text).toContain('Undo: call-operation {')
+    expect(text).toContain('"name":"Anna Amt"')
+  })
+
+  it('never says the old value is unknown below the old value it prints', () => {
+    const text = changedBy('annotation-update', { id: 'doc-1', annotationId: PROJECT }, { status: 'resolved', note: 'Erledigt' }, { id: PROJECT, status: 'open' })
+    expect(text).toContain('Undo: the same call with the old values shown here.')
+  })
+
+  it('does not call a repeated change unchanged because it reads its own result as the value before', () => {
+    const input = { params: { id: 'doc-1' }, body: { displayName: 'New.pdf' } }
+    const answer = fromOperationResult(op('document-rename'), { status: 200, ok: true, replayed: true, body: { id: 'doc-1', displayName: 'New.pdf' } }, input, null)
+    const text = answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+    expect(text).toMatch(/^Done before under this key, not run again: /)
+  })
+
   it('says so when nothing changed', () => {
     expect(renamed('Same.pdf', 'Same.pdf')).toBe('Nothing changed: displayName was "Same.pdf" already.')
   })

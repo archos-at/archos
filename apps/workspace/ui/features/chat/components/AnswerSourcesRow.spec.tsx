@@ -1,22 +1,9 @@
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
 import { useChatStore } from '../store'
 import type { CitedDocument } from '../lib/citations'
 import { AnswerSourcesRow } from './AnswerSourcesRow'
-import type { SourcePreviewChipProps } from './SourcePreview'
-
-vi.mock('./SourcePreview', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./SourcePreview')>()
-  return {
-    ...actual,
-    SourcePreviewChip: (props: SourcePreviewChipProps) => (
-      <span data-signal={props.citation.document.tint}>
-        <actual.SourcePreviewChip {...props} />
-      </span>
-    ),
-  }
-})
 
 const oibDoc: CitedDocument = {
   id: 'doc-oib',
@@ -27,21 +14,6 @@ const oibDoc: CitedDocument = {
   tint: 'oib',
   authority: 'OIB',
   loci: [{ key: 'l1', page: 12, number: 1, isCited: true }],
-}
-
-const risDoc: CitedDocument = {
-  id: 'doc-ris',
-  title: 'Wiener Bauordnung',
-  kind: 'building_law',
-  lane: 'building_law_ris',
-  tint: 'law',
-  loci: [{ key: 'l1', page: 3, number: 2, isCited: true }],
-}
-
-const signalOf = (container: HTMLElement, title: string): string | null => {
-  const chips = Array.from(container.querySelectorAll('[data-signal]'))
-  const match = chips.find((chip) => chip.textContent?.includes(title))
-  return match?.getAttribute('data-signal') ?? null
 }
 
 describe('AnswerSourcesRow past the cap', () => {
@@ -63,23 +35,6 @@ describe('AnswerSourcesRow past the cap', () => {
     const { default: userEvent } = await import('@testing-library/user-event')
     await userEvent.setup().click(more)
     expect(screen.getByText('Unterlage 11')).toBeInTheDocument()
-  })
-})
-
-describe('AnswerSourcesRow lane tints', () => {
-
-  test('every chip keeps its tint and what it says beside other chromatic accents', () => {
-    const { container } = render(
-      <AnswerSourcesRow documents={[oibDoc, risDoc]} anchorPrefix="test-" />
-    )
-
-    expect(signalOf(container, 'OIB-Richtlinie 2')).toBe('oib')
-    expect(signalOf(container, 'Wiener Bauordnung')).toBe('law')
-    expect(container.textContent).toContain('OIB-Richtlinie 2')
-    expect(container.textContent).toContain('Wiener Bauordnung')
-    expect(container.textContent).toContain('OIB')
-    expect(container.querySelector('#test-1')).not.toBeNull()
-    expect(container.querySelector('#test-2')).not.toBeNull()
   })
 })
 

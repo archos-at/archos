@@ -447,6 +447,14 @@ describe('one word for the shelf: every operation that targets one takes `shelf`
   })
 })
 
+describe('a new memory note', () => {
+  it('offers no `pinned`, which every shelf refuses from an agent', () => {
+    const create = variantSchemaOf(MERGED_OPERATIONS.find((op) => op.name === 'memory-change')!, 'create')
+    expect(create.properties).toHaveProperty('body.properties.content')
+    expect(create.properties).not.toHaveProperty('body.properties.pinned')
+  })
+})
+
 describe('the old form and `shelf` reach the same route with the same input', () => {
   const documentList = MERGED_OPERATIONS.find((op) => op.name === 'document-list')!
   const documentFind = MERGED_OPERATIONS.find((op) => op.name === 'document-find')!

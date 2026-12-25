@@ -21,6 +21,7 @@ import { isAgentMentionId } from '@/lib/mentions/types'
 import { describeResource } from '@/lib/sharing/registry'
 import { isAgentKind } from '@/lib/agent-kind'
 import { raiserOf } from '@/lib/drawing-reviews/holder'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export interface MarkRef {
   organizationId: string
@@ -35,9 +36,7 @@ const QUOTE_KEYS = ['excerpt', 'mentions'] as const
 const EXCERPT_LENGTH = 160
 
 function excerptOf(text: string | null | undefined): string | null {
-  const trimmed = text?.replace(/\s+/g, ' ').trim()
-  if (!trimmed) return null
-  return trimmed.length > EXCERPT_LENGTH ? `${trimmed.slice(0, EXCERPT_LENGTH - 1)}…` : trimmed
+  return excerptAround(text ?? '', null, EXCERPT_LENGTH) || null
 }
 
 async function documentName(ref: MarkRef): Promise<string | null> {

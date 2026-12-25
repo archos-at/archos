@@ -78,18 +78,11 @@ class IfcHighlight(CardModel):
                 "One set of model elements to call out, with a verdict.\n"
                 "\n"
                 "EXACTLY ONE of ``match`` or ``global_ids`` — never both, never neither.\n"
-                "(Stated here because the rendered card catalogue lists a model's fields\n"
-                "from ``model_fields`` and never sees a ``model_validator``: both selectors\n"
-                "therefore appear as plain optionals, and the worked example — one group of\n"
-                "each kind — reads as permission to supply both. A highlight that does is\n"
-                "dropped, taking its whole card with it.)\n"
+                "A highlight with both is dropped, taking its whole card with it.\n"
                 "\n"
-                "Prefer ``match`` whenever the\n"
-                "answer is about a set rather than about elements you named. An id list has\n"
-                'to travel through the model\'s context, so "the 420 external walls" arrived\n'
-                "as whatever fitted and the card highlighted a fraction of the answer while\n"
-                "the legend claimed all of it. A filter is re-run in the browser: the whole\n"
-                "set lights up, and it costs the model a filter it has already written."
+                "Prefer ``match`` whenever the answer is about a set rather than about\n"
+                "elements you named: the filter is re-run in the browser, so the whole set\n"
+                "lights up."
             )
         }
     )
@@ -280,16 +273,11 @@ class IfcModelPickerCard(CardModel):
                 "A clickable list of the project's IFC models — pick one to open in the viewer.\n"
                 "\n"
                 'Emit for "zeig mir das Modell" / "welches Modell" when the user wants to SEE\n'
-                "or OPEN the building and the project may hold several models. The old answer\n"
-                "to that was a prose bullet list of file names the user had to read and retype;\n"
-                "this card renders each model as a tile that opens the BIM viewer on click,\n"
-                "client-side, with no second turn.\n"
+                "or OPEN the building and the project may hold several models. Each model is\n"
+                "a tile that opens the BIM viewer on click.\n"
                 "\n"
-                "It carries only WHICH view to offer — never a list of file names. The renderer\n"
-                "reads the project's actual models from the live model list (the same source\n"
-                "the viewer resolves against), so the model here cannot name a file that does\n"
-                "not exist: there is nothing to invent. An empty project renders nothing and\n"
-                "the written answer stands on its own, which is the fail-open the prose gave."
+                "It carries only WHICH view to offer — never a list of file names: the\n"
+                "renderer reads the project's models itself."
             )
         }
     )

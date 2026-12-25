@@ -1015,7 +1015,6 @@
   "bff/inbound-mail/sweep.integration.spec.ts": 23,
   "bff/inbound-mail/sweep.spec.ts": 23,
   "bff/inbound-mail/thread-groups.spec.ts": 62,
-  "bff/inbox/delivery.spec.ts": 24,
   "bff/inbox/inbound-mail-copy.spec.ts": 255,
   "bff/inbox/inbox-shelf-chats.spec.ts": 57,
   "bff/inbox/item-copy.spec.ts": 70,

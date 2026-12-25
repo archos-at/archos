@@ -76,10 +76,10 @@ UNREACHABLE = (
 
 
 def envelope() -> SignedEnvelope:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not header or not signature:
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         raise Refused(NO_ENVELOPE, "no_envelope")
-    return SignedEnvelope(header=header, signature=signature)
+    return signed
 
 
 def _with_answer(payload: dict[str, Any]) -> dict[str, Any]:

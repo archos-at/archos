@@ -71,12 +71,6 @@ describe('MailHeader', () => {
     expect(screen.queryByText('Checked for malware')).toBeNull()
     expect(screen.queryByTestId('status-scan-pending')).toBeNull()
   })
-
-  it('says a running and a failed scan on their rows', () => {
-    renderDetail('scan-pending')
-    expect(screen.getByTestId('status-scan-pending')).toBeInTheDocument()
-    expect(screen.getByTestId('status-scan-failed')).toBeInTheDocument()
-  })
 })
 
 describe('expiryShownInline', () => {

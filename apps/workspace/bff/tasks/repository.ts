@@ -15,8 +15,6 @@ import { isUuid } from '@/lib/ids'
 
 export const REJECTED_REVIEWS_CARRIED = 3
 
-export const RUN_LIST_LIMIT = 100
-
 export async function insertDefinition(values: NewTaskDefinition): Promise<TaskDefinition> {
   const db = getDb()
   const [row] = await db.insert(taskDefinitions).values(values).returning()
@@ -309,22 +307,6 @@ export async function findRunInProject(
     )
     .limit(1)
   return row ?? null
-}
-
-export async function listRunsInProject(
-  projectId: string,
-  organizationId: string,
-  limit = RUN_LIST_LIMIT,
-): Promise<TaskRun[]> {
-  const db = getDb()
-  return db
-    .select()
-    .from(taskRuns)
-    .where(
-      and(eq(taskRuns.projectId, projectId), eq(taskRuns.organizationId, organizationId)),
-    )
-    .orderBy(desc(taskRuns.createdAt))
-    .limit(limit)
 }
 
 export async function countActiveRunsInProject(projectId: string, organizationId: string): Promise<number> {

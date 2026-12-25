@@ -252,8 +252,7 @@ describe('a date after an at sign', () => {
   it('is offered above a new page and written out when picked', async () => {
     const { write, written } = open('Frist:')
     await write(' @15. Jänner')
-    await waitFor(() => expect(screen.queryByTestId('page-menu-create')).not.toBeNull())
-    expect(groups()).toEqual(['page-menu-date-2027-01-15', 'page-menu-create'])
+    await waitFor(() => expect(groups()).toEqual(['page-menu-date-2027-01-15', 'page-menu-create']))
     await act(async () => void fireEvent.click(screen.getByTestId('page-menu-date-2027-01-15')))
     expect(written()).toBe('Frist: 15. Jänner 2027')
   })

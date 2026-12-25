@@ -62,16 +62,11 @@ async def show_reading(
         logger.info("Showing what Piloti reads failed: %s", exc)
 
 
-def _envelope() -> SignedEnvelope | None:
-    header, signature = project_context.get_request_envelope_from_context()
-    return SignedEnvelope(header=header, signature=signature) if header and signature else None
-
-
 async def leave_canvas(presence: CanvasPresence | None) -> None:
     settle_thread_reply()
     if presence is None or not presence.documents:
         return
-    envelope = _envelope()
+    envelope = project_context.get_signed_envelope_from_context()
     if envelope is None:
         return
     for document in sorted(presence.documents):

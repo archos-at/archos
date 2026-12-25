@@ -102,7 +102,6 @@ export type SymbolKind = NonNullable<TapeCount['symbol']>['kind']
 export interface SymbolCount {
   kind: SymbolKind | null
   lookedFor: string | null
-  meaning: string | null
   example: ShareBox
   hits: CountHit[]
   kinds: TapeCount['kinds']
@@ -117,7 +116,6 @@ export function symbolCountOf(count: TapeCount): SymbolCount {
   return {
     kind: count.symbol?.kind ?? null,
     lookedFor: count.lookedFor ?? null,
-    meaning: count.symbol?.meaning ?? null,
     example: count.example,
     hits: [
       ...(count.pointed && !count.exampleInLegend ? [{ box: count.example, sure: true }] : []),

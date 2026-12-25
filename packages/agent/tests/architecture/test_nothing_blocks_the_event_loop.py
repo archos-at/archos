@@ -18,6 +18,7 @@ BLOCKING = {
     "httpx.post",
 }
 BLOCKING_ENDINGS = ("_sync_engine.connect", "_sync_engine.begin")
+LAST_NAMES = {target.rpartition(".")[2] for target in (*BLOCKING, *BLOCKING_ENDINGS)}
 WHY = (
     "A synchronous BFF, HTTP or SQL call inside an async function stops every turn on the replica. "
     "Hand the function to a thread, `await asyncio.to_thread(fn, *args)`: "
@@ -31,22 +32,23 @@ def _keyword(call: ast.Call, name: str) -> bool:
     )
 
 
-def _waits(function: Function, call: ast.Call) -> bool:
-    if _keyword(call, "cached_only"):
-        return False
-    guards = [
-        node
-        for node in ast.walk(function)
-        if isinstance(node, ast.If) and ast.unparse(node.test) == "wait"
-        for statement in node.body
-        if call in ast.walk(statement)
-    ]
-    return not guards
+def _waiting_calls(function: Function) -> list[ast.Call]:
+    under_wait = {
+        id(node)
+        for guard in ast.walk(function)
+        if isinstance(guard, ast.If) and isinstance(guard.test, ast.Name) and guard.test.id == "wait"
+        for statement in guard.body
+        for node in ast.walk(statement)
+    }
+    return [call for call in own_calls(function) if id(call) not in under_wait and not _keyword(call, "cached_only")]
 
 
-def _blocks(function: Function) -> bool:
-    targets = (ast.unparse(call.func) for call in own_calls(function) if _waits(function, call))
-    return any(target in BLOCKING or target.endswith(BLOCKING_ENDINGS) for target in targets)
+def _target(call: ast.Call) -> str:
+    return ast.unparse(call.func) if called_name(call) in LAST_NAMES else ""
+
+
+def _blocks(call: ast.Call) -> bool:
+    return _target(call) in BLOCKING or _target(call).endswith(BLOCKING_ENDINGS)
 
 
 def loop_blockers(modules: dict[str, ast.Module]) -> list[str]:
@@ -54,17 +56,18 @@ def loop_blockers(modules: dict[str, ast.Module]) -> list[str]:
     single = {
         name: found[0] for name, found in functions.items() if len(found) == 1 and isinstance(found[0], ast.FunctionDef)
     }
+    waiting = {name: _waiting_calls(node) for name, node in single.items()}
     reaching = paths_to(
-        {name for name, node in single.items() if _blocks(node)},
-        {name: {called_name(call) for call in own_calls(node) if _waits(node, call)} for name, node in single.items()},
+        {name for name, found in waiting.items() if any(map(_blocks, found))},
+        {name: {called_name(call) for call in found} for name, found in waiting.items()},
     )
     return sorted(
         f"{path}:{call.lineno} {node.name}: {reaching.get(called_name(call), ast.unparse(call.func))}"
         for path, tree in modules.items()
         for node in ast.walk(tree)
         if isinstance(node, ast.AsyncFunctionDef)
-        for call in own_calls(node)
-        if _waits(node, call) and (called_name(call) in reaching or ast.unparse(call.func) in BLOCKING)
+        for call in _waiting_calls(node)
+        if called_name(call) in reaching or _target(call) in BLOCKING
     )
 
 

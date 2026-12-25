@@ -34,16 +34,9 @@ import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wir
 import { setCalibrationRequestSchema } from '@/lib/drawing-calibrations/wire'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { keepRoomsRequestSchema, measureRequestSchema } from '@/lib/drawing-tape/wire'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams, versionParams } from './document-params'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
-
-const versionParams = documentParams.extend({
-  versionId: z.string().describe('The version id, from document-version-get `view: list`.'),
-})
 
 const calibrationParams = documentParams.extend({
   calibrationId: z.string().describe('The calibration id, from document-read `how: calibrations`.'),
@@ -347,7 +340,6 @@ export const reviewOperations = [
     method: 'DELETE',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
-    destructive: true,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/route'),
   },
   {
@@ -384,7 +376,6 @@ export const reviewOperations = [
     method: 'DELETE',
     path: '/api/documents/[id]/annotations/[annotationId]/replies/[replyId]',
     params: replyParams,
-    destructive: true,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/replies/[replyId]/route'),
   },
   {

@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import os
 from datetime import date
-from typing import TYPE_CHECKING
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -15,12 +14,7 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common import norm_registry
-from agent.common.norm_registry import BUNDESLAENDER
-from agent.common.norm_registry import KNOWN_APPLICATIONS
 from agent.common.norm_registry import NormsFile
-
-if TYPE_CHECKING:
-    from agent.knowledge.norm_store import NormRegistryStore
 
 logger = logging.getLogger(__name__)
 
@@ -34,11 +28,6 @@ def _require_admin_token(x_admin_token: str | None = Header(default=None)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin token")
 
 
-class NormsPutRequest(BaseModel):
-    version: int
-    registry: NormsFile
-
-
 class NormsVerifyRequest(BaseModel):
     title_query: str
     application: str
@@ -48,45 +37,10 @@ class NormsVerifyRequest(BaseModel):
     statute_number: str = Field("", validation_alias=AliasChoices("statute_number", "gesetzesnummer"))
 
 
-def _rejection_reasons(norms_file: NormsFile) -> list[str]:
-    problems: list[str] = []
-    seen: set[str] = set()
-    for entry in norms_file.entries:
-        if entry.id in seen:
-            problems.append(f"duplicate entry id '{entry.id}'")
-        seen.add(entry.id)
-        if entry.application and entry.application not in KNOWN_APPLICATIONS:
-            problems.append(f"entry '{entry.id}': unknown RIS application '{entry.application}'")
-        if entry.rank in ("federal_law", "state_law", "ordinance") and not entry.is_ris:
-            problems.append(
-                f"entry '{entry.id}': rank '{entry.rank}' requires a RIS pointer "
-                "(application + document number) — use rank 'authority_info' or "
-                "'external_standard' for non-RIS sources"
-            )
-        if entry.federal_state and entry.federal_state not in BUNDESLAENDER:
-            problems.append(f"entry '{entry.id}': unknown Bundesland '{entry.federal_state}'")
-    return problems
-
-
 def _fallback_registry() -> tuple[NormsFile, int]:
     registry = norm_registry.load_registry()
     entries = registry.entries if registry is not None else []
     return NormsFile(entries=entries), 0
-
-
-def _write_registry(store: NormRegistryStore, body: NormsPutRequest) -> int:
-    from agent.knowledge.norm_store import NormStoreUnavailable
-
-    try:
-        new_version = store.put(body.registry, expected_version=body.version)
-    except NormStoreUnavailable as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-    if new_version is None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Version conflict: the registry was modified since you last read it",
-        )
-    return new_version
 
 
 def add_norm_routes(router: APIRouter) -> None:
@@ -105,29 +59,6 @@ def add_norm_routes(router: APIRouter) -> None:
                 return {"version": version, "registry": norms_file.model_dump()}
         norms_file, version = _fallback_registry()
         return {"version": version, "registry": norms_file.model_dump()}
-
-    @router.put(
-        "/v1/admin/norms",
-        tags=["norms"],
-        summary="Replace the curated norm registry (admin)",
-    )
-    async def put_norms(body: NormsPutRequest, _: None = Depends(_require_admin_token)) -> dict:
-        from agent.knowledge.norm_store import get_norm_store
-
-        problems = _rejection_reasons(body.registry)
-        if problems:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=problems)
-
-        store = get_norm_store()
-        if store is None:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Norm store is not configured",
-            )
-
-        new_version = _write_registry(store, body)
-        norm_registry.reset_registry_cache()
-        return {"version": new_version}
 
     @router.post(
         "/v1/admin/norms/verify",

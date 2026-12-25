@@ -169,12 +169,6 @@ def admit(use: RestrictedUse, collections: Sequence[str]) -> set[str]:
     return admitted
 
 
-def _request_envelope(request: Any) -> SignedEnvelope | None:
-    header = getattr(request, "envelope_header", None)
-    signature = getattr(request, "envelope_signature", None)
-    return SignedEnvelope(header=header, signature=signature) if header and signature else None
-
-
 def restricted_use_from_decision(
     decision: TurnDecision, request: Any, *, answer_message_id: str | None = None
 ) -> RestrictedUse | None:
@@ -188,7 +182,7 @@ def restricted_use_from_decision(
         drawable=set(decision.restricted_collections),
         confined=decision.recorded_restricted,
         answer_message_id=answer_message_id,
-        envelope=_request_envelope(request),
+        envelope=getattr(request, "signed_envelope", None),
     )
 
 
@@ -202,7 +196,7 @@ def nothing_drawable(
         project_id=getattr(request, "project_id", None),
         confined=True,
         answer_message_id=answer_message_id,
-        envelope=_request_envelope(request),
+        envelope=getattr(request, "signed_envelope", None),
     )
 
 

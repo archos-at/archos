@@ -208,7 +208,24 @@ describe('the last-owner invariant (spec SH-11)', () => {
     expect(deleteGrant).not.toHaveBeenCalled()
   })
 
+  it('refuses to give the creator a lesser role, which would change nothing', async () => {
+    stubGrants([
+      { subjectUserId: 'user_owner', role: 'owner' },
+      { subjectUserId: 'user_other', role: 'owner' },
+    ])
+
+    const refusal = await changeResourceRole(session, 'conversation', 'conv_1', {
+      subjectUserId: 'user_owner',
+      role: 'viewer',
+    }).catch((error: unknown) => error)
+
+    expect((refusal as ConflictError).details).toEqual({ reason: 'creator-stays-owner' })
+    expect(upsertGrant).not.toHaveBeenCalled()
+    expect(recordAuditEvent).not.toHaveBeenCalled()
+  })
+
   it('allows demoting an owner while another owner remains', async () => {
+    stubConversation('user_creator')
     stubGrants([
       { subjectUserId: 'user_owner', role: 'owner' },
       { subjectUserId: 'user_other', role: 'owner' },

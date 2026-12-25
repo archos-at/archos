@@ -163,7 +163,7 @@ function orgToListItem(skill: Skill, canEdit: boolean): SkillListItem {
 
 function markShadows(items: SkillListItem[], alwaysNames: ReadonlySet<string>): SkillListItem[] {
   const winner = new Map<string, SkillHolderScope>()
-  const officeNames = new Set(items.filter((item) => item.scope === 'organization').map((item) => item.name))
+  const officeNames = new Set(items.filter((item) => item.scope === 'organization' && item.enabled).map((item) => item.name))
   for (const item of items) {
     if (!item.enabled) continue
     const current = winner.get(item.name)
