@@ -14,42 +14,7 @@ import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import type { IntakeDecision, Need } from '@/lib/project-intake/types'
 import { usePressed } from '../hooks/use-pressed'
 import { questionOfNeed } from '../lib/display'
-import { DocumentHandIn } from './document-hand-in'
 import { IntakeSection } from './intake-atoms'
-import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
-
-export function QuestionSection({
-  questions,
-  canDecide,
-  busy,
-  onDecide,
-  onFiles,
-}: {
-  questions: readonly Need[]
-  canDecide: boolean
-  busy: boolean
-  onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  onFiles: (files: File[], info?: DropInfo) => void
-}): JSX.Element | null {
-  const t = useTranslations(projectIntakeCopy)
-  if (questions.length === 0) return null
-  return (
-    <IntakeSection
-      label={t('questions.heading')}
-      count={questions.length}
-      description={t('questions.description')}
-      testId="intake-questions"
-    >
-      <ul className="space-y-3">
-        {questions.map((need) => (
-          <li key={need.key}>
-            <QuestionCard need={need} canDecide={canDecide} busy={busy} onDecide={onDecide} onFiles={onFiles} />
-          </li>
-        ))}
-      </ul>
-    </IntakeSection>
-  )
-}
 
 export function NeedAnswer({
   need,
@@ -123,12 +88,11 @@ export function NeedAnswer({
   )
 }
 
-export function QuestionCard({
+function QuestionCard({
   need,
   canDecide,
   busy,
   onDecide,
-  onFiles,
   onSkip,
   position,
 }: {
@@ -136,7 +100,6 @@ export function QuestionCard({
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  onFiles?: (files: File[], info?: DropInfo) => void
   onSkip?: () => void
   position?: string
 }): JSX.Element {
@@ -161,11 +124,6 @@ export function QuestionCard({
             }
           />
         </div>
-        {onFiles && (
-          <div className="px-2 py-1.5">
-            <DocumentHandIn label={need.label} onFiles={onFiles} disabled={!canDecide} />
-          </div>
-        )}
       </RaisedCardBody>
     </RaisedCard>
   )

@@ -56,17 +56,11 @@ export const projectIntake = {
     discardAria: 'Discard {value} for {label}',
   },
   questions: {
-    heading: 'Questions',
-    description: 'These answers change the Gebäudeklasse, and none of the documents read so far states them.',
     foundIn: 'Usually found in: {documents}',
     answer: 'Use answer',
     answerAria: 'Use this answer for {label}',
     unknown: 'Not known',
     unknownAria: '{label}: not known',
-    dropTitle: 'Hand in a document',
-    dropHint: 'Drop it here or choose it. {productName} reads it and closes the question when the value is in it.',
-    pick: 'Choose',
-    pickAria: 'Choose a document that answers: {label}',
   },
   review: {
     heading: 'Review',

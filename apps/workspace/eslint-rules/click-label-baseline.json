@@ -274,7 +274,6 @@
   "ui/features/product-feedback/components/feedback-triage.tsx": 6,
   "ui/features/product-feedback/components/feedback-triage/status-filter-chip.tsx": 1,
   "ui/features/project-intake/components/completed-note.tsx": 1,
-  "ui/features/project-intake/components/document-hand-in.tsx": 1,
   "ui/features/project-intake/components/filing/access-panel.tsx": 3,
   "ui/features/project-intake/components/filing/folder-choice-tree.tsx": 1,
   "ui/features/project-intake/components/filing/screening-panel.tsx": 4,
