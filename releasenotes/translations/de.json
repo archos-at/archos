@@ -2652,6 +2652,10 @@
     "de": "Ein Nutzungslimit lässt sich erneut speichern, nachdem ein Büro auf den eigenen Schlüssel oder wieder zurück gewechselt hat. Es ersetzt dann das zuvor festgelegte Limit. Auf der Nutzungsseite wird Diktat nicht mehr mitgezählt, da es nie auf ein Limit angerechnet wurde."
   },
   {
+    "en": "A usage limit stays when your office changes the unit its usage is counted in. It rests while the other unit counts, and holds again as soon as you change back.",
+    "de": "Ein Nutzungslimit bleibt bestehen, wenn Ihr Büro die Einheit ändert, in der die Nutzung erfasst wird. Es pausiert, solange in der anderen Einheit gezählt wird, und wird wieder aktiv, sobald Sie zurückwechseln."
+  },
+  {
     "en": "A version can be submitted for approval: the reviewer gets an inbox entry and can approve, ask for changes or reject, the latter two with a reason. Whoever submitted a version cannot approve it.",
     "de": "Eine Fassung lässt sich zur Freigabe einreichen: Die prüfende Person bekommt einen Eintrag im Posteingang und kann freigeben, Änderungen anfordern oder ablehnen, die beiden Letzteren mit Begründung. Wer eingereicht hat, kann nicht selbst freigeben."
   },
