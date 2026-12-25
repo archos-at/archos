@@ -14,7 +14,7 @@ export function makeSession(overrides: Partial<AuthorizedSession> = {}): Authori
     role: 'admin',
     permissions: [],
     get featureFlags() {
-      return featureGrants.collaboration ? ['collaboration'] : []
+      return featureGrants.collaboration ? ['collaboration', 'decision-log'] : []
     },
     ...overrides,
   }
@@ -76,6 +76,8 @@ export const ALL_TYPES = [
   'drawing_review.minutes_sent',
   'document.review_decided',
   'document.mentioned',
+  'decision.confirm_requested',
+  'decision.answered',
 ] as const satisfies readonly InboxItemType[]
 
 export const OPERATIONAL_TYPES = [

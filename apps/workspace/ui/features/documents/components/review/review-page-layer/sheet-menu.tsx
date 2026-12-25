@@ -102,7 +102,7 @@ const LOOKING: FileViewState = { tool: null, wait: null, layers: [] }
 
 export function reviewMenuView(review: DocumentReview, calibration: ReviewCalibration, page: number): SheetMenuView {
   const { tape } = review
-  const selected = { frame: false, annotation: review.selectedId !== null, room: false }
+  const selected = { frame: false, annotation: review.selectedId !== null, room: false, place: false }
   return {
     state: fileViewOf({ tool: review.tool, tape, draft: review.draft, scale: calibration, unscaled: tape.unscaled(tape.page ?? page), frameHeld: false, selected }),
     measures: tape.available,

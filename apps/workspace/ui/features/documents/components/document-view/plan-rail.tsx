@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { cn } from '@/lib/utils'
 import { AnnotateHelp } from '../review/annotate-help'
 import { MeasureHelp } from '../review/measure/measure-help'
 import { ArmedStatus, HintChip } from './plan-hint'
@@ -15,7 +16,10 @@ export function PlanRail({ state, footPx }: { state: DocumentViewState; footPx: 
     <>
       <div
         data-testid="plan-rail"
-        className="pointer-events-none absolute top-0 right-5 z-10 flex items-center phone:right-[max(0.5rem,env(safe-area-inset-right))]"
+        className={cn(
+          'pointer-events-none absolute top-0 right-5 z-10 flex items-center phone:right-[max(0.5rem,env(safe-area-inset-right))]',
+          state.comparison && 'right-3 items-end pb-3',
+        )}
         style={{ bottom: footPx }}
       >
         <PlanTools

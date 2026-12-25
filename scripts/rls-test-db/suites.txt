@@ -33,6 +33,7 @@ run          bff/documents/shelf-folders.integration.spec.ts
 run          bff/documents/name-per-folder.integration.spec.ts
 run          bff/documents/agent-document-next-version.integration.spec.ts
 run          bff/documents/retry-policy.integration.spec.ts
+run          bff/documents/stuck-processing.integration.spec.ts
 run          bff/project-profile/profile-bindings.integration.spec.ts
 run          bff/compliance/legal-hold.integration.spec.ts
 run          bff/conversations/erasure-queue.integration.spec.ts
@@ -65,6 +66,8 @@ run          bff/pages/pages.integration.spec.ts
 run          bff/pages/page-rows.integration.spec.ts
 run          bff/person-inks/repository.integration.spec.ts
 run          bff/annotations/project-repository.integration.spec.ts
+run          bff/project-decisions/repository.integration.spec.ts
+run          bff/project-decisions/service.integration.spec.ts
 run          bff/project-issues/repository.integration.spec.ts
 run          bff/annotations/site-photo-repository.integration.spec.ts
 run          bff/annotations/set-aside-repository.integration.spec.ts

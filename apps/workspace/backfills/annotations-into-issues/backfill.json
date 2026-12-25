@@ -1,6 +1,7 @@
 {"expires": "drop after release 2027-W12",
-  "kind": "count",
+  "kind": "sql",
   "phase": "after-switch",
   "database": "app",
-  "count": "count.sql"
+  "dryRun": "dry-run.sql",
+  "apply": "apply.sql"
 }

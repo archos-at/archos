@@ -30,6 +30,7 @@ vi.mock('./repository', () => ({
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
+  findInboxItemForRecipient: vi.fn(async () => null),
   markResourceItemsRead: vi.fn(),
   markItemsInertAnchoredOn: vi.fn(),
   markItemsInertForResource: vi.fn(),

@@ -41,6 +41,7 @@ export const nav = {
   sections: {
     chat: 'Chat',
     files: 'Documents',
+    'open-points': 'Open points',
     knowledge: 'Knowledge',
     research: 'Research',
     automation: 'Automation',
@@ -80,8 +81,8 @@ export const nav = {
     'files/bin': {
       title: 'Bin',
     },
-    'files/open-points': {
-      title: 'Open points',
+    'files/decisions': {
+      title: 'Decisions',
     },
   },
   filesPlaces: 'Document places',
@@ -150,6 +151,7 @@ export const nav = {
     switchOrganizationFailed: 'Could not switch. Please try again.',
     settings: 'Settings',
     whatsNew: "What's new",
+    whatsNewUnseen: 'New',
     productTour: 'Product tour',
   },
 }

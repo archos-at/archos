@@ -1,4 +1,4 @@
-use super::{Collection, Country, Entry, Facts, Index, IndexError, Others, Servers, passage_id};
+use super::{Collection, Country, Entry, Facts, Index, IndexError, Others, Servers, passage_id, searched_text::searched_text};
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::embedding::{DEFAULT_MODEL, Embedder, Embedding};
 use crate::outside::provider::{AskError, AtOnce, Provider, Secret};
@@ -308,7 +308,8 @@ async fn index_embedding_tells_the_outcomes_apart() -> Fallible<()> {
 async fn index_replace_writes_what_the_readers_expect() -> Fallible<()> {
     let world = World::open().await?;
     let file = a_file(&scope("proj_"), "Brandschutzkonzept.pdf", "Brandschutz/Fluchtwege")?;
-    let passages = passages_of(&THREE_PAGES)?;
+    let mut passages = passages_of(&THREE_PAGES)?;
+    passages.last_mut().ok_or("no passage to tear")?.text = "Feuerloescher stehen in jedem Ge-\nschoss bereit.".to_owned();
     let before = world.version(file.scope.as_str()).await?;
     assert_eq!(world.write(&file, &Facts::default(), &passages).await?, passages.len());
     let written = world.written(&file).await?;
@@ -320,7 +321,7 @@ async fn index_replace_writes_what_the_readers_expect() -> Fallible<()> {
         assert_eq!(point.dense, DENSE_SIZE);
         assert!(point.lexical > 0, "the server made no BM25 vector for {:?}", passage.text);
         let expected = json!({
-            "scope": file.scope.as_str(), "chunk_id": id, "text": passage.text, "text_stem": passage.text, "file_name": "Brandschutzkonzept.pdf",
+            "scope": file.scope.as_str(), "chunk_id": id, "text": passage.text, "text_stem": searched_text(&passage.text), "file_name": "Brandschutzkonzept.pdf",
             "file_size": 4711, "document_id": file.id.0.to_string(), "office_id": ORG, "reading_order": passage.page, "chunk_ordinal": ordinal,
             "folder_ancestors": ["brandschutz", "brandschutz/fluchtwege"], "chunk_doc_class": "", "paragraph_refs": [],
             "content_hash": format!("sha256:{version}"),
@@ -336,6 +337,8 @@ async fn index_replace_writes_what_the_readers_expect() -> Fallible<()> {
             assert_eq!(point.payload.get(absent), None, "{absent}");
         }
     }
+    let torn = written.last().ok_or("no passage was written")?;
+    assert_eq!(read(&torn.payload, "text_stem"), &json!("Feuerloescher stehen in jedem Geschoss bereit."));
     assert!(world.version(file.scope.as_str()).await? > before);
     Ok(())
 }

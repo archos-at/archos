@@ -14,6 +14,7 @@ import {
   givenUpCallScene,
   mockupCitations,
   mockupScene,
+  nothingWorkedScene,
   retriedCallScene,
   singleReadCitations,
   singleReadScene,
@@ -41,17 +42,17 @@ describe('ChatThinking', () => {
       )
       const trigger = screen.getByRole('button')
       expect(within(trigger).getByText(/^Reasoning ·/)).toHaveTextContent(
-        'Reasoning · 2 steps · 3 sources cited'
+        'Reasoning · 5 steps · 3 sources cited'
       )
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent(
         plain(tEn('thinking.derivationWarning.open', { count: 1 }))
       )
       expect(trigger).toHaveAccessibleName(
         new RegExp(
-          `^Done · Reasoning\u00A0· 2\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
+          `^Done · Reasoning\u00A0· 5\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
         )
       )
-      expect(within(trigger).getByText(/^Reasoning/).textContent).toMatch(/^Reasoning\u00A0· 2\ssteps\u00A0· /)
+      expect(within(trigger).getByText(/^Reasoning/).textContent).toMatch(/^Reasoning\u00A0· 5\ssteps\u00A0· /)
     })
 
     test('a failed call outranks an open point', () => {
@@ -87,6 +88,13 @@ describe('ChatThinking', () => {
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 calls failed')
     })
 
+    test('a turn whose every call failed shows a warning, never the green tick', () => {
+      const { container } = render(<ChatThinking steps={foldScene(nothingWorkedScene())} isThinking={false} />)
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('2 calls failed')
+      expect(container.querySelector('.text-success')).toBeNull()
+      expect(container.querySelector('.text-warning')).not.toBeNull()
+    })
+
     test('a call just refused shows no failure while the turn works', () => {
       render(<ChatThinking steps={foldScene(correctingLiveScene())} isThinking defaultOpen />)
       expect(screen.getAllByTestId('work-row')).toHaveLength(2)
@@ -108,9 +116,26 @@ describe('ChatThinking', () => {
       sourcesChecked: 2,
       findings: ['Ausgabe April 2019 gilt seit 10. April 2021.', 'Mai 2023 ist nicht verbindlich.']
         .slice(0, count)
-        .map((statement) => ({ statement, problem, reason: '', source: 'none' })),
+        .map((statement) => ({ statement, problem, reason: '', source: problem === 'contradicted' ? 'OIB-RL 4, 2.1' : 'none' })),
     })
     const contradicted = () => check('low', 2, 'contradicted')
+
+    test('names each contradicted statement and what it was checked against once opened', () => {
+      render(<ChatThinking steps={foldScene(mockupScene())} citations={mockupCitations()} confidenceCheck={contradicted()} isThinking={false} defaultOpen />)
+      const named = within(screen.getByTestId('derivation-contradictions')).getAllByRole('listitem').map(({ textContent }) => textContent)
+      expect(named).toEqual([
+        `„Ausgabe April 2019 gilt seit 10. April 2021.“${tEn('confidence.againstRead.problems.contradicted')}${tEn('confidence.againstRead.checkedAgainst', { source: 'OIB-RL 4, 2.1' })}`,
+        `„Mai 2023 ist nicht verbindlich.“${tEn('confidence.againstRead.problems.contradicted')}${tEn('confidence.againstRead.checkedAgainst', { source: 'OIB-RL 4, 2.1' })}`,
+      ])
+    })
+
+    test('a contradiction held against nothing a reader could open is no warning', () => {
+      const unnamed: ConfidenceCheck = { ...contradicted(), findings: contradicted().findings.map((finding) => ({ ...finding, source: 'none' })) }
+      render(<ChatThinking steps={foldScene(mockupScene())} citations={mockupCitations()} confidenceCheck={unnamed} isThinking={false} defaultOpen />)
+      expect(screen.queryByTestId('derivation-warning')?.textContent ?? '').not.toContain(plain(tEn('thinking.derivationWarning.contradicted', { count: 2 })))
+      expect(trigger().querySelector('.text-success')).not.toBeNull()
+      expect(screen.queryByTestId('derivation-contradictions')).toBeNull()
+    })
     const trigger = () => document.querySelector('[data-derivation-trigger]')!
 
     test('an answer whose sources say something else is a warning, not a green check', () => {
