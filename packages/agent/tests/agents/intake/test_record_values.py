@@ -110,6 +110,18 @@ class TestTheQuoteMustHaveBeenRead:
         assert wire_errors(intake_schema, fake) == []
         assert "storeys_above_ground@bldg1 = 3: suggested" in text
 
+    @pytest.mark.parametrize(
+        ("written", "sent_value"), [("0.500", 0.5), ("-0.125", -0.125), ("2.500", 2500), ("12.500,5", 12500.5)]
+    )
+    async def test_a_written_number_is_grouped_only_when_it_does_not_start_with_zero(
+        self, signed_run, route, session, pages_read, written, sent_value
+    ):
+        fake = route(record=recorded_all())
+        await record_values(session, [_value("storeys_above_ground@bldg1", written, "drei oberirdische Geschoße")])
+
+        (sent,) = fake.bodies("record")[0]["values"]
+        assert sent["value"] == sent_value
+
     async def test_the_quote_is_clipped_to_what_a_person_reads(self, signed_run, route, session, read_log):
         long_text = "Holzbau " * 80
         read_log.log("Baubeschreibung.pdf", 2, long_text)

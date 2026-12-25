@@ -46,7 +46,7 @@ _CLASS_REFUSAL = (
 )
 
 
-_GROUPED_THOUSANDS = re.compile(r"^-?\d{1,3}(\.\d{3})+$")
+_GROUPED_THOUSANDS = re.compile(r"^-?[1-9]\d{0,2}(\.\d{3})+$")
 
 
 def _number(text: str) -> int | float | None:

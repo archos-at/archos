@@ -195,6 +195,9 @@ class TestTraps:
 
 
 class TestSummary:
+    def test_a_point_groups_thousands_only_behind_a_digit_other_than_zero(self):
+        assert scoring.summary_numbers("1.250 Stück, 0.500 W, 12.500,5 kWh") == [1250, 0.5, 12500.5]
+
     def test_a_number_the_run_recorded_is_grounded(self):
         records = [_record("gfa_above_ground@bldg1", 1148.6), _record("storeys_above_ground@bldg1", 4)]
         check = scoring.summary_check("Vier Geschoße: 4, BGF 1.148,60 m².", records, [10])
