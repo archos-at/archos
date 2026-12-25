@@ -191,7 +191,7 @@ export const useDocumentsStore = create<DocumentsStore>()(
             const otherFiles = state.trackedFiles.filter((f) => f.collectionName !== collectionName)
 
             const excludedIds = new Set(
-              preservedFiles.flatMap((f) => [f.serverFileId ?? '', f.id, f.fileName])
+              preservedFiles.flatMap((f) => [f.serverFileId ?? '', f.id, ...(f.status === 'canceled' ? [] : [f.fileName])])
             )
 
             const serverFiles: TrackedFile[] = files

@@ -1299,6 +1299,7 @@ export const files = {
     scopeFolder: 'in this folder',
     scopeFolderTree: 'in this folder and its subfolders',
     scopeProject: 'in this project',
+    attachmentsNotLoaded: 'The attachments of this chat could not be loaded. Trying again.',
     scopePersonal: 'in My files',
     scopeOffice: 'in Office library',
     headlineAll: '{count, plural, one {The document is read} other {All # documents read}}',

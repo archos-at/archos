@@ -236,7 +236,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
 
       let taken = 0
       try {
-        markSessionHasCollection(targetCollection)
+        if (shelf === 'session') markSessionHasCollection(targetCollection)
         setCurrentCollection(targetCollection)
 
         const carried = options?.continueBatch

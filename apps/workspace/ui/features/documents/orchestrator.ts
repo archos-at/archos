@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { getStoreTranslator } from '@/i18n/store-translator'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { listSessionDocuments } from '@/adapters/api/session-documents-client'
 import { wasMintedHere } from '@/features/chat/conversation-on-server'
 import { useDocumentsStore } from './store'
@@ -14,12 +15,20 @@ const MAX_SESSION_POLL_ATTEMPTS = 420
 export const FALLBACK_POLL_MS = 60_000
 const STILL_READING_TOAST_ID = 'upload-still-reading'
 
+const attachmentsNotLoaded = (): string => getStoreTranslator(filesCopy)('errors.attachmentsNotLoaded')
+
+const WORTH_ANOTHER_TRY = new Set([408, 429])
+
+const isRefusal = (error: unknown): boolean =>
+  error instanceof ApiRequestError && error.status >= 400 && error.status < 500 && !WORTH_ANOTHER_TRY.has(error.status)
+
 export type OrchestratorShelf = 'session' | 'corpus'
 
 interface SessionPollState {
   conversationId: string
   timeoutId: NodeJS.Timeout | null
   pollCount: number
+  answered: boolean
   abortController: AbortController
 }
 
@@ -29,8 +38,8 @@ export interface OrchestratorCallbacks {
 
 class UploadOrchestratorImpl {
   private sessionPoll: SessionPollState | null = null
-  private currentShelf: OrchestratorShelf = 'corpus'
   private currentSessionId: string | null = null
+  private currentCorpusId: string | null = null
   private lastLoadedSessionId: string | null = null
   private subscribers = new Set<OrchestratorCallbacks>()
   private documentWatch = createDocumentWatch({
@@ -66,31 +75,34 @@ class UploadOrchestratorImpl {
     newSessionId: string | undefined,
     shelf: OrchestratorShelf = 'corpus'
   ): Promise<void> {
-    const previousSessionId = this.currentSessionId
-
-    if (newSessionId === previousSessionId) {
+    if (shelf === 'corpus') {
+      this.changeCorpus(newSessionId ?? null)
       return
     }
-    this.currentShelf = shelf
+    const sessionId = newSessionId ?? null
+    if (sessionId === this.currentSessionId && this.currentCorpusId === null) return
 
-    this.stopSessionPolling()
-
-    this.getStore().clearError()
-
-    if (previousSessionId) {
-      this.getStore().clearFilesForCollection(previousSessionId)
-    }
-
-    this.currentSessionId = newSessionId ?? null
+    this.changeCorpus(null)
+    if (sessionId !== this.currentSessionId) this.changeSession(sessionId)
     this.lastLoadedSessionId = null
 
-    if (newSessionId && sessionHasKnownCollection(newSessionId)) {
-      this.getStore().setLoadingFiles(true)
-    }
+    if (sessionId === null) return
+    if (sessionHasKnownCollection(sessionId)) this.getStore().setLoadingFiles(true)
+    await this.loadFilesForSession(sessionId)
+  }
 
-    if (newSessionId && this.currentSessionId === newSessionId) {
-      await this.loadFilesForSession(newSessionId)
-    }
+  private changeCorpus(corpusId: string | null): void {
+    if (corpusId === this.currentCorpusId) return
+    this.getStore().clearError()
+    if (this.currentCorpusId) this.getStore().clearFilesForCollection(this.currentCorpusId)
+    this.currentCorpusId = corpusId
+  }
+
+  private changeSession(sessionId: string | null): void {
+    this.stopSessionPolling()
+    this.getStore().clearError()
+    if (this.currentSessionId) this.getStore().clearFilesForCollection(this.currentSessionId)
+    this.currentSessionId = sessionId
   }
 
   async loadFilesForSession(sessionId: string): Promise<void> {
@@ -119,7 +131,7 @@ class UploadOrchestratorImpl {
       return
     }
 
-    if (this.currentShelf !== 'session' || (wasMintedHere(sessionId) && !sessionHasKnownCollection(sessionId))) {
+    if (wasMintedHere(sessionId) && !sessionHasKnownCollection(sessionId)) {
       this.lastLoadedSessionId = sessionId
       store.setLoadingFiles(false)
       return
@@ -134,6 +146,7 @@ class UploadOrchestratorImpl {
     try {
       const files = await listSessionDocuments(conversationId)
       if (conversationId !== this.currentSessionId) return
+      this.clearLoadError()
 
       if (files === null) {
         unmarkSessionCollection(conversationId)
@@ -145,8 +158,14 @@ class UploadOrchestratorImpl {
           this.pollSessionDocuments(conversationId)
       }
       this.lastLoadedSessionId = conversationId
-    } catch {
-      this.lastLoadedSessionId = conversationId
+    } catch (error) {
+      if (conversationId !== this.currentSessionId) return
+      if (isRefusal(error)) {
+        this.lastLoadedSessionId = conversationId
+        return
+      }
+      if (this.currentCorpusId === null) store.setError(attachmentsNotLoaded())
+      this.pollSessionDocuments(conversationId)
     } finally {
       store.setLoadingFiles(false)
     }
@@ -159,6 +178,7 @@ class UploadOrchestratorImpl {
       conversationId,
       timeoutId: null,
       pollCount: 0,
+      answered: false,
       abortController: new AbortController(),
     }
     this.getStore().setPolling(true)
@@ -186,13 +206,16 @@ class UploadOrchestratorImpl {
     if (this.sessionPoll !== poll) return
     const store = this.getStore()
 
-    if (poll.pollCount === MAX_SESSION_POLL_ATTEMPTS) this.announceStillReading()
+    if (poll.answered && poll.pollCount === MAX_SESSION_POLL_ATTEMPTS) this.announceStillReading()
     poll.pollCount++
 
     try {
       const files = await listSessionDocuments(poll.conversationId, poll.abortController.signal)
       if (this.sessionPoll !== poll) return
+      poll.answered = true
+      this.clearLoadError()
       if (files === null) {
+        unmarkSessionCollection(poll.conversationId)
         this.stopSessionPolling()
         return
       }
@@ -224,6 +247,11 @@ class UploadOrchestratorImpl {
     this.documentWatch.watch(trackedIds)
   }
 
+  private clearLoadError(): void {
+    const store = this.getStore()
+    if (store.error === attachmentsNotLoaded()) store.clearError()
+  }
+
   private announceStillReading(): void {
     toast.info(getStoreTranslator(filesCopy)('uploads.stillReading'), { id: STILL_READING_TOAST_ID })
   }
@@ -232,6 +260,7 @@ class UploadOrchestratorImpl {
     this.stopSessionPolling()
     this.documentWatch.stop()
     this.currentSessionId = null
+    this.currentCorpusId = null
     this.lastLoadedSessionId = null
   }
 }

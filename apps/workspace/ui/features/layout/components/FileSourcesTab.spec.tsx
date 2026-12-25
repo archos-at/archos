@@ -311,4 +311,24 @@ describe('FileSourcesTab', () => {
     expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
     expect(screen.getByText('No Attached Files')).toBeInTheDocument()
   })
+
+  test('offers uploading to a project one has uploaded to before, whatever the chat’s files are doing', async () => {
+    mockProjectId = 'project-1'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ collectionName: 'proj_1' }) })
+    )
+    localStorage.setItem('documents_sessions_with_collections', JSON.stringify(['proj_1']))
+    vi.mocked(useDocumentsStore).mockImplementation((selector) => {
+      const state = { currentCollectionName: null, loadedSessionId: 'session-1', isLoadingFiles: true }
+      return (selector as unknown as (s: typeof state) => unknown)(state)
+    })
+
+    render(<FileSourcesTab />)
+
+    expect(await screen.findByText('Upload Zone')).toBeInTheDocument()
+    expect(screen.queryByText('Checking for files...')).not.toBeInTheDocument()
+    localStorage.clear()
+    vi.unstubAllGlobals()
+  })
 })

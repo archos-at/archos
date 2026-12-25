@@ -178,6 +178,7 @@ describe('useFileUpload — upload batches', () => {
     const [sealUrl, sealInit] = fetchMock.mock.calls[1] as [string, RequestInit]
     expect(sealUrl).toBe(`/api/upload-batches/${String(opened.id)}/seal`)
     expect(JSON.parse(String(sealInit.body))).toEqual({ unchanged: 1, failed: 0 })
+    expect(mockMarkSessionHasCollection).not.toHaveBeenCalled()
   })
 
   test('seals a file held because the document it replaces is held as neither failed nor arrived', async () => {

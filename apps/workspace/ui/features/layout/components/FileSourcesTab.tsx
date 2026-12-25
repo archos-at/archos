@@ -119,15 +119,16 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
   })
 
   const activeCollection = useDocumentsStore((state) => state.currentCollectionName)
-  const isLoadingFiles = useDocumentsStore((state) => state.isLoadingFiles)
+  const isLoadingChatFiles = useDocumentsStore((state) => state.isLoadingFiles)
+  const isLoadingFiles = isLoadingChatFiles && !isProjectTarget
   const loadedSessionId = useDocumentsStore((state) => state.loadedSessionId)
   const isThisSessionProcessing =
-    activeCollection === targetCollectionName && (isUploading || isPolling)
+    activeCollection === targetCollectionName && (isUploading || (isPolling && !isProjectTarget))
 
   const sessionId = targetCollectionName
   const hasLoadedForSession = loadedSessionId === sessionId
   const sessionExpectsFiles =
-    !!sessionId && !hasLoadedForSession && sessionHasKnownCollection(sessionId)
+    !isProjectTarget && !!sessionId && !hasLoadedForSession && sessionHasKnownCollection(sessionId)
   const isAwaitingFiles =
     isLoadingFiles || (isThisSessionProcessing && targetFiles.length === 0) || sessionExpectsFiles
 

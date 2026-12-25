@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { AWAITING_DECLARATION } from '@/lib/documents/document-status'
 import { surfaceStateOf, type SurfaceState } from '@/lib/documents/surface-state'
 import { verdictSchema } from '@/lib/upload-screening/quarantine'
+import { ApiRequestError } from './api-error'
 import type { FileInfo, ListedFileStatus } from './documents-schemas'
 
 const SessionDocumentRowSchema = z.object({
@@ -69,7 +70,7 @@ export async function listSessionDocuments(
     { signal }
   )
   if (response.status === 404) return null
-  if (!response.ok) throw new Error(await errorMessage(response, 'Failed to list attachments'))
+  if (!response.ok) throw new ApiRequestError(await errorMessage(response, 'Failed to list attachments'), response.status)
   const { documents } = SessionDocumentListSchema.parse(await response.json())
   return documents.map(sessionDocumentToFileInfo)
 }

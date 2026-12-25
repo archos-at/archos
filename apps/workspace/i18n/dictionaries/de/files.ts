@@ -1315,6 +1315,7 @@ export const files: typeof en.files = {
   brief: {
     scopeFolder: 'in diesem Ordner',
     scopeFolderTree: 'in diesem Ordner und seinen Unterordnern',
+    attachmentsNotLoaded: 'Die Anhänge dieses Chats konnten nicht geladen werden. Es wird erneut versucht.',
     scopeProject: 'in diesem Projekt',
     scopePersonal: 'in Meine Ablage',
     scopeOffice: 'in der Bürobibliothek',

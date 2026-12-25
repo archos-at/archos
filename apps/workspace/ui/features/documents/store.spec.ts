@@ -254,6 +254,25 @@ describe('useDocumentsStore', () => {
       expect(files[0].serverFileId).toBe('server-xyz')
     })
 
+    test('a cancelled upload leaves the stored file of the same name in the list', () => {
+      const row = { fileName: 'a.pdf', fileSize: 100, progress: 0, collectionName: 'session-1' }
+      useDocumentsStore.setState({
+        trackedFiles: [
+          { ...row, id: 'server-a', serverFileId: 'server-a', status: 'success', progress: 100 },
+          { ...row, id: 'cancelled-a', status: 'canceled' },
+        ],
+      })
+
+      useDocumentsStore.getState().setFilesFromServer('session-1', [
+        { file_id: 'server-a', file_name: 'a.pdf', file_size: 100, collection_name: 'session-1', status: 'success', chunk_count: 3 },
+      ])
+
+      expect(useDocumentsStore.getState().trackedFiles.map((file) => [file.id, file.status])).toEqual([
+        ['server-a', 'success'],
+        ['cancelled-a', 'canceled'],
+      ])
+    })
+
     test('re-upload with same file name is visible when tombstone holds old ids (not fileName)', () => {
       useDocumentsStore.setState({
         trackedFiles: [],
