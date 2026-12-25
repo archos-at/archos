@@ -4,6 +4,7 @@ import { AnswerExcerptAsk } from '@/features/chat/answer-excerpt'
 import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { FollowUpsRail } from '@/features/chat/components/FollowUpsRail'
 import { offersFileNote } from '@/features/chat/lib/file-note-chip'
+import { proposesModelChange } from '@/shared/cards/model-change'
 import { endsOnApproval, endsOnPrompt } from '@/features/chat/turn-rows'
 import { previousRunFindings } from '@/features/runs/lib/carry-forward'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
   if (typingAtMount && !controller.showTypingPlaceholder) setTypingAtMount(false)
   const handback = controller.handback
   const spectatedTurn = controller.spectatedTurn
+  const saidByNotice = new Set<string>()
   const welcome = welcomeEntrance({
     readerActed: controller.readerActed.current,
     reducedMotion: controller.prefersReducedMotion,
@@ -117,6 +119,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                 >
                 <AnimatePresence initial={false} presenceAffectsLayout={false}>
                   {controller.displayableMessages.map((message) => {
+                    if (saidByNotice.has(message.id)) return null
                     const isUserMessage = message.messageType === 'user' || message.role === 'user'
                     const turn = controller.threadLayout.byRow.get(message.id)
                     const messageSteps = turn ? controller.getStepsForUserMessage(message.id) : []
@@ -187,6 +190,11 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                       (hasThinkingSteps ||
                         controller.liveShownIdsRef.current.has(message.id) ||
                         (isInterrupted && askedAgent && message.id === controller.threadLayout.lastRowId))
+                    if (showDerivation && isInterrupted) {
+                      for (const { id, errorData } of turnMessages) {
+                        if (errorData?.errorCode === 'agent.response_interrupted') saidByNotice.add(id)
+                      }
+                    }
                     const isStopped =
                       shouldCheckPostState &&
                       !restarted &&
@@ -207,7 +215,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         body: message.content,
                       })
 
-                    const isAnchorTarget = isUserMessage && message.id === controller.anchorId
+                    const isAnchorTarget = message.id === controller.anchorId
 
                     const messageAuthorship = controller.authorship.get(message.id)
 
@@ -293,6 +301,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               answerId={agentMsg?.id}
                               escalationReason={agentMsg?.escalationReason}
                               retrievalLedger={agentMsg?.retrievalLedger}
+                              besideModelChange={proposesModelChange(agentMsg?.cards)}
                             />
                           </div>
                         )}

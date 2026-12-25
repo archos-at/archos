@@ -80,9 +80,9 @@ describe('fingerprintOf', () => {
     expect(facts.construction_method.editable).toBe(true)
   })
 
-  it('reads a class set on the project, as an accepted proposal writes it', () => {
+  it('reads a class set on a building, as an accepted proposal writes it', () => {
     const profile = built({ A2_land: 'vienna', 'C1@bldg1': 'building' })
-    profile.facts.building_class = { value: 'GK4', confidence: 'confirmed', source: 'user_confirmed', updatedAt: '' }
+    profile.facts['building_class@bldg1'] = { value: 'GK4', confidence: 'confirmed', source: 'user_confirmed', updatedAt: '' }
 
     expect(byKey(fingerprintOf(profile)).building_class.value).toBe('GK 4')
   })
@@ -96,7 +96,7 @@ describe('fingerprintOf', () => {
 describe('a value only the documents suggest', () => {
   const withSuggestion = () => {
     const profile = built({ A2_country: 'at', A2_land: 'lower_austria' })
-    profile.assumptions.building_class = {
+    profile.assumptions['building_class@bldg1'] = {
       value: 4,
       status: 'unconfirmed',
       reason: 'Baubeschreibung.pdf, S. 2: „Gebäudeklasse 4"',

@@ -15,10 +15,11 @@ import { useTranslations } from '@/i18n'
 import { presenceCopy } from '@/i18n/namespaces/presence'
 import { holdSignedOutRequests } from '@/shared/session/hold-signed-out-requests'
 import { endSignInWait, signInWait } from '@/shared/session/sign-in-wait'
+import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { useSignInWait } from '@/shared/hooks/use-sign-in-wait'
 import { isSamePerson, setPageOwner } from '@/shared/session/page-owner'
 import { whoIsSignedIn } from '@/shared/session/who-is-signed-in'
-import { SIGNED_IN_CHANNEL, SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
+import { SIGNED_IN_CHANNEL } from '@/shared/session/sign-in-beside'
 
 function focusTheDialogItself(event: Event): void {
   event.preventDefault()
@@ -29,6 +30,7 @@ export function SignedOutDialog(): JSX.Element {
   const t = useTranslations(presenceCopy)
   const wait = useSignInWait()
   const signedOut = wait !== 'none'
+  const { inside, ...link } = useSignInLink(wait === 'asking')
   const { authRequired, user, organizationId } = useAuth()
   const userId = user?.id
 
@@ -64,14 +66,14 @@ export function SignedOutDialog(): JSX.Element {
       <DialogContent onOpenAutoFocus={focusTheDialogItself}>
         <DialogHeader>
           <DialogTitle>{t('signedOut.title')}</DialogTitle>
-          <DialogDescription>{t('signedOut.description')}</DialogDescription>
+          <DialogDescription>{t(inside ? 'signedOut.descriptionInside' : 'signedOut.description')}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="secondary" data-attr="signed-out-sign-in-postpone" onClick={() => endSignInWait('postponed')}>
             {t('signedOut.later')}
           </Button>
           <Button asChild data-attr="signed-out-sign-in-open">
-            <a href={SIGN_IN_BESIDE_THE_PAGE} target="_blank" rel="opener">
+            <a {...link}>
               {t('signedOut.signIn')}
             </a>
           </Button>

@@ -244,6 +244,8 @@ export const collaboration = {
       nobody: 'Nobody is waiting for you',
       one: '{name} is waiting for you',
       many: '{count} are waiting for you',
+      oneWithMatters: '{name} is waiting for you with {matters} requests',
+      manyWithMatters: '{count} are waiting for you with {matters} requests',
       numbers: { 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine', 10: 'Ten', 11: 'Eleven', 12: 'Twelve' },
     },
     askers: {
@@ -523,6 +525,10 @@ export const collaboration = {
             bodyNoExcerpt: 'Edition {related} is binding, under {via}.',
           },
         },
+      },
+      cadComputerOutdated: {
+        title: 'A computer still has the old version of {productName} in Archicad: {subject}',
+        body: 'It runs an older version. The new one is version {related}. What to do is in the list beside the computer. If the version waits for the office’s approval, whoever manages the office’s settings approves it. If your IT installs it, send them the ready text again: it always has the link to the newest file. This message comes once per computer and version.',
       },
       storageQuotaWarning: {
         title: 'Your organization is running out of storage',

@@ -3,7 +3,9 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { profileFactNames } from '@/lib/project-intake/fact-names'
 import { buildProjectBriefView } from './brief-view'
+import { projectIntakeDefinitionV1 } from './intake-definition'
 import {
   normalizeProfilePatchOperations,
   pruneResolvedAssumptions,
@@ -82,6 +84,24 @@ describe('buildProjectBriefView', () => {
     const view = buildProjectBriefView(profile)
     expect(view.missing).toEqual([
       { key: 'escape_level_m@bldg1', label: 'Fluchtniveau (Zielzustand)' },
+    ])
+  })
+
+  it('files every fact the intake writes under its stage, per use and per procedure too', () => {
+    const { facts } = profileFactNames(projectIntakeDefinitionV1)
+    const shown = facts.filter((entry) => entry.name !== 'building_name' && entry.name !== 'project_name')
+    const view = buildProjectBriefView({ ...profile, facts: Object.fromEntries(shown.map((entry) => [entry.key, fact(1)])) })
+    expect(view.groups.find((group) => group.id === 'other')).toBeUndefined()
+    expect(view.groups.flatMap((group) => group.facts.map((entry) => entry.key)).sort()).toEqual(shown.map((entry) => entry.key).sort())
+  })
+
+  it('names the use a per-use fact is about', () => {
+    const view = buildProjectBriefView({
+      ...profile,
+      facts: { 'building_name@bldg1': fact('Haupthaus'), 'dwelling_units@bldg1@residential': fact(12) },
+    })
+    expect(view.groups.find((group) => group.id === 'D')?.facts).toEqual([
+      expect.objectContaining({ key: 'dwelling_units@bldg1@residential', label: 'Anzahl Wohneinheiten · Haupthaus · Wohnen', value: '12' }),
     ])
   })
 

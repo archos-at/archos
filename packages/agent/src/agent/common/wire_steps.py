@@ -10,6 +10,7 @@ from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionFailure
 from agent.common.wire_action import ActionVerb
 from agent.common.wire_action import MeasuredShape
+from agent.common.wire_action import OpenModelSeen
 from agent.common.wire_model import WireModel as _Model
 
 _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
@@ -198,9 +199,14 @@ class ActionStep(_StepBase):
         description=(
             "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may "
             "not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call "
-            "refused before it ran because its input did not fit."
+            "refused before it ran because its input did not fit, `not_open` and `not_answering` the program on the "
+            "person's machine that holds the model, `other_model` a model of another project, or of none, open there "
+            "instead."
         ),
         json_schema_extra=_UNKNOWN_AS_NULL,
+    )
+    open_model: OpenModelSeen | None = Field(
+        default=None, description="With `other_model`: the model that was open instead, and what it is linked to."
     )
     counts: ActionCounts | None = None
     measure: MeasuredShape | None = Field(default=None, description="What a measuring call measured, to draw.")

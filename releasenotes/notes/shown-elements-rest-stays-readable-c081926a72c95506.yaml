@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    While ARCHOS colours elements in your Archicad model to show them, the rest of the plan used to fade almost to
+    white. It now stays a readable grey, so you can compare the coloured elements with the others beside them.

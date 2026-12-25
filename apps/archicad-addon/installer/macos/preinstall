@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="${3%/}"
+. "$here/settings.sh"
+. "$here/archicad.sh"
+. "$here/install_record.sh"
+
+installed="$(installed_package_version)"
+if [ -n "$installed" ] && is_later_version "$installed" "$package_version"; then
+    if ! is_unattended; then
+        tell_person "A newer version of $product_name is already installed here, so nothing was changed." \
+            "Hier ist schon eine neuere Version von $product_name installiert, deshalb wurde nichts geändert."
+        exit 1
+    fi
+    echo "The newer version $installed installed here is replaced by $package_version, as the command line asks."
+fi
+if [ -f "$workspace_file" ] && ! is_workspace_address "$(given_workspace)"; then
+    tell_person "The address in $workspace_file is not valid. Use an address such as https://office.example.com, without a path." \
+        "Die Adresse in $workspace_file ist ungültig. Verwenden Sie eine Adresse wie https://office.example.com, ohne Pfad."
+    exit 1
+fi
+find_archicads
+if [ "${#folders[@]}" -eq 0 ] && [ -n "$unsuitable_archicad" ]; then
+    tell_person "Archicad $unsuitable_archicad does not fit. $product_name works with Archicad $first_archicad to $last_archicad. Nothing was changed." \
+        "Archicad $unsuitable_archicad passt nicht. $product_name arbeitet mit Archicad $first_archicad bis $last_archicad. Es wurde nichts geändert."
+    exit 1
+fi
+if [ "${#folders[@]}" -eq 0 ]; then
+    tell_person "No Archicad from $first_archicad to $last_archicad was found on this computer." \
+        "Auf diesem Computer wurde kein Archicad von $first_archicad bis $last_archicad gefunden."
+    exit 1
+fi
+if is_any_archicad_running && ! wait_until_closed; then
+    echo "Archicad is running, so nothing was changed."
+    exit 1
+fi

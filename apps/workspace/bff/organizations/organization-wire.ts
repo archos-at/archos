@@ -32,6 +32,16 @@ export const usageQuerySchema = z.object({
   projectId: z.string().optional(),
 })
 
+export const modelSharingSchema = z.object({ on: z.boolean() })
+
+/** Who set the office's switch for copying CAD models and when: never set, set before that was kept, or kept. */
+export type ModelSharingChoice = { kind: 'default' } | { kind: 'unrecorded' } | { kind: 'recorded'; at: string; by: string | null }
+
+export interface ModelSharingStanding {
+  on: boolean
+  choice: ModelSharingChoice
+}
+
 export const confidentialReleaseSchema = z.object({
   forbidden: z.boolean(),
 })

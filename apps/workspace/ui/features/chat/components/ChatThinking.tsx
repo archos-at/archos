@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type ReactNode, memo, useId, useMemo, useRef, useState, useTransition } from 'react'
+import { type FC, type ReactNode, memo, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
@@ -42,22 +42,22 @@ import { SubagentGroups } from './reasoning/SubagentGroups'
 import { TodoList } from './reasoning/TodoList'
 import { derivationOverview } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
-import { isConnectorStep } from '../lib/workspace-operations'
 import { answerSourceAnchorPrefix } from '../lib/citations'
 import { CitationScope } from './CitationScope'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
   JOIN,
-  SHORT_WARNING,
   type HeaderStatus,
   type ThinkingEnding,
   answerAsksBack,
   headerStatus,
   headerWarning,
   isSettledAnswer,
+  wordedWarning,
   worstFinding,
 } from '../lib/derivation-header'
 import { splitCount } from '../lib/split-count-label'
+import { isConnectorStep } from '../lib/workspace-operations'
 import { ROLL_OFFSET, type RollMotion } from './chat-thinking/roll-motion'
 import { WidthGlide } from './chat-thinking/width-glide'
 import { contentVariants } from './chat-thinking/disclosure-motion'
@@ -89,6 +89,7 @@ export interface ChatThinkingProps {
   answerId?: string
   escalationReason?: string
   retrievalLedger?: RetrievalLedger
+  besideModelChange?: boolean
   answering?: boolean
   since?: ElapsedSince
   answerDurationMs?: number
@@ -98,6 +99,7 @@ export interface ChatThinkingProps {
 const PHASE_NOTE_MIN_GAP_MS = 3000
 const ACTIVITY_MIN_HOLD_MS = 1200
 const CLOCK_FROM_SECONDS = 15
+const NARROW_PANEL_PX = 480
 
 interface Activity {
   text: string
@@ -144,6 +146,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   answerId,
   escalationReason,
   retrievalLedger,
+  besideModelChange = false,
   answering = false,
   since,
   answerDurationMs,
@@ -159,6 +162,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const [open, setOpen] = useState(defaultOpen)
   useMorph(panelRef, open, '[data-derivation-trigger]')
+  const wasThinking = useRef(isThinking)
+  useEffect(() => {
+    const settled = wasThinking.current && !isThinking
+    wasThinking.current = isThinking
+    const width = panelRef.current?.clientWidth ?? 0
+    if (settled && width > 0 && width < NARROW_PANEL_PX) setOpen(false)
+  }, [isThinking])
   const [opening, startOpening] = useTransition()
   const handleOpenChange = (next: boolean) => {
     if (next && !isThinking) startOpening(() => setOpen(next))
@@ -248,6 +258,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       : t('thinking.derivationSummary'))
 
   const worst = worstFinding(confidenceCheck)
+  const filesFailed = works.filter((work) => work.file && work.outcome === 'failed').length
   const status = headerStatus({
     isThinking,
     isWaiting,
@@ -258,6 +269,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     asksBack: answerAsksBack(answerText, citedCount),
     worst,
     nothingWorked: overview.nothingWorked,
+    someFailed: overview.failedBy.length > 0 || filesFailed > 0,
   })
   const statusLabel: Record<HeaderStatus, string> = {
     live: answering ? t('thinking.working') : t('thinking.inProgress'),
@@ -280,15 +292,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     : countParts
       ? `summary:${countParts.before}#${countParts.after}`
       : `summary:${label}`
-  const pill = headerWarning(status, worst, {
-    ...overview,
-    files: works.filter((work) => work.file && work.outcome === 'failed').length,
-  })
-  const warning = pill && {
-    ...pill,
-    text: t(`thinking.derivationWarning.${pill.kind}`, { count: pill.count }),
-    short: t(SHORT_WARNING[pill.kind], { count: pill.count }),
-  }
+  const pill = headerWarning(status, worst, { ...overview, files: filesFailed }, besideModelChange)
+  const warning = pill && wordedWarning(t, pill)
   const phaseWord = statusLabel[status]
   const endingWord = status === 'live' || status === 'done' || status === 'flagged' ? null : statusLabel[status]
 
@@ -326,7 +331,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     if (besidePrompt && status === 'done') return null
     return (
       <SettleFrame variant="no-research">
-        <NoResearchLine status={status} warning={warning?.text} />
+        <NoResearchLine status={status} warning={warning?.text} readOpenWork={overview.readOpenWork} />
       </SettleFrame>
     )
   }
@@ -338,7 +343,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     todos.length === 0 &&
     !showTechnicalSteps
   ) {
-    if (besidePrompt && overview.single.action.proposed && isConnectorStep(overview.single.action)) return null
+    if (overview.single.action.proposed && (besidePrompt || !isConnectorStep(overview.single.action))) return null
     return citationScope(<SingleStepLine step={overview.single} card={sourceCards[0]} />, 'single')
   }
 
@@ -361,7 +366,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             type="button"
             data-derivation-trigger
             className={cn(
-              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left transition-colors duration-snap ease-out motion-reduce:transition-none',
+              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left @max-xs:px-3 transition-colors duration-snap ease-out motion-reduce:transition-none',
               FOCUS_RING_INSET
             )}
           >
@@ -375,7 +380,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 the reader's eye. The label gives way (ellipsis) instead; the
                 trigger's `sr-only` name above carries it whole. */}
             <span
-              className="relative flex min-w-0 flex-nowrap items-center gap-x-2"
+              className="relative flex min-w-0 flex-nowrap items-center gap-x-2 @max-xs:gap-x-1.5"
               aria-hidden="true"
             >
               {/* Fixed icon slot, shared by every state: without it the text
@@ -386,13 +391,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               </AnimatePresence>
               {/* `popLayout` so the slot is never blank. Keyed by the words: a new
                   count rolls only its digits. */}
-              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
+              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip @max-xs:max-w-[calc(100%-1.625rem)]">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
                     data-derivation-label
                     className={cn(
-                      'block truncate text-sm font-medium',
+                      'block truncate text-sm font-medium @max-xs:text-[13px]/5',
                       shimmer
                         ? undefined
                         : 'text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out motion-reduce:transition-none'
@@ -421,7 +426,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               {warning && (
                 <span
                   data-testid="derivation-warning"
-                  className="bg-card text-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-px text-[13px] font-medium"
+                  title={warning.text}
+                  className="bg-card text-foreground inline-flex min-w-0 shrink-0 items-center gap-1.5 rounded-full @sm:max-w-[60%] border px-2 py-px text-[13px] font-medium"
                 >
                   {warning.kind !== 'open' ? (
                     <TriangleAlert aria-hidden strokeWidth={2.4} className="size-3" />
@@ -429,7 +435,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     <Circle aria-hidden strokeWidth={2.4} className="size-3" />
                   )}
                   <span className="@sm:hidden">{warning.short}</span>
-                  <span className="hidden @sm:inline">{warning.text}</span>
+                  <span className="hidden min-w-0 truncate @sm:block">{warning.text}</span>
                 </span>
               )}
             </span>

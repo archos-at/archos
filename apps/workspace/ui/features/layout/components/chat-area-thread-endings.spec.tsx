@@ -291,6 +291,30 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
     expect(mockChatThinking).not.toHaveBeenCalled()
   })
 
+  const lost: MessageFixture = {
+    id: 'err-lost',
+    role: 'assistant',
+    content: '',
+    messageType: 'error',
+    errorData: { errorCode: 'agent.response_interrupted', errorMessage: 'Send it again' },
+  }
+
+  test('an answer that was cut off offers one way on: the line under its question, no card beside it', () => {
+    use(thread([question(), lost]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation()).toMatchObject({ isInterrupted: true, onContinue: expect.any(Function) })
+    expect(screen.queryByTestId('error-card')).not.toBeInTheDocument()
+  })
+
+  test('the card stays where no line says so: under half an answer that was kept', () => {
+    use(thread([question(), answer('Halber Satz', { failed: true }), lost]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation().isInterrupted).toBe(false)
+    expect(screen.getByTestId('error-card')).toBeInTheDocument()
+  })
+
   test('a turn the queue refused is not handled, not failed and not done', () => {
     use(
       thread([

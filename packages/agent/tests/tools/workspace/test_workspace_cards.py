@@ -92,7 +92,8 @@ async def test_a_proposed_write_puts_the_card_in_the_chat_with_the_servers_propo
     text = await workspace.run_call("folder-rename", CALL_INPUT)
 
     assert text.startswith(f"{PROPOSED_TEXT} Proposal {PROPOSAL_ID}: Rename (folder-rename).")
-    assert "already sees this proposal under your answer" in text and "finish now with one sentence" in text
+    assert "already sees this proposal with your answer" in text and "finish now with one sentence" in text
+    assert "card" not in text.lower()
     (card,) = registry.snapshot()
     assert card == {
         "type": "operation_proposal",
@@ -205,6 +206,13 @@ async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is
     assert text.startswith(PROPOSED_TEXT)
     assert "could not be shown" in text
     assert "inbox" in text
+
+
+def test_a_prepared_write_is_shown_with_its_own_input() -> None:
+    asked = {"params": {"id": "p", "changeId": "c"}, "query": None, "body": None}
+    stated = {"id": PROPOSAL_ID, "operation": "cad-change", "summary": "Apply", "input": asked}
+    shown = cards.proposal_from({"proposal": stated}, None)
+    assert shown is not None and shown.input == {"params": {"id": "p", "changeId": "c"}}
 
 
 def test_proposal_from_reads_only_the_documented_shape() -> None:

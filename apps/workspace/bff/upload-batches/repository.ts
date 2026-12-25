@@ -412,3 +412,20 @@ export async function listInFlightBatchDocuments(organizationId: string, batchId
       .limit(IN_FLIGHT_PER_SWEEP)
   )
 }
+
+/** Takes back a batch that never came to hold a document, so the upload history names no upload that did not happen. */
+export async function forgetEmptyUploadBatch(organizationId: string, batchId: string, createdBy: string): Promise<void> {
+  const db = getDb()
+  await withTenant({ organizationId }, () =>
+    db
+      .delete(uploadBatches)
+      .where(
+        and(
+          eq(uploadBatches.id, batchId),
+          eq(uploadBatches.organizationId, organizationId),
+          eq(uploadBatches.createdBy, createdBy),
+          sql`NOT EXISTS (SELECT 1 FROM ${documents} WHERE ${documents.organizationId} = ${organizationId} AND ${documents.uploadBatchId} = ${batchId}::uuid)`
+        )
+      )
+  )
+}

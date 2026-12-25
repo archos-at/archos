@@ -19,9 +19,10 @@ export function appliesOwnShelf(applied: AppliedProposal): boolean {
 
 export function applierOrigin(applied: AppliedProposal): ActingOrigin {
   if (!applied.proposalId) return {}
+  const decisionSource = actingDecision()?.decisionSource
   return {
     proposalId: applied.proposalId,
-    ...(actingDecision()?.decisionSource === 'elicitation' ? { decisionSource: 'elicitation' as const } : {}),
+    ...(decisionSource ? { decisionSource } : {}),
     ...(appliesOwnShelf(applied) ? { ownShelfApplier: applied.session.userId } : {}),
   }
 }

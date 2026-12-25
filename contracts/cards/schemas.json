@@ -3538,11 +3538,34 @@
           "type": "string"
         },
         "path": {
-          "description": "For a confirmed hard fact use \"/facts/<key>\" with op \"add\" (works for both new and changed values). For an uncertain inference use \"/assumptions/<key>\". Known fact keys and values: main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; building_class: GK1|GK2|GK3|GK4|GK5; escape_level: <=7m|7-11m|11-22m|>22m; existing_or_new: existing|new_build|extension_and_conversion; land_designation: building_land|traffic_area|open_land|core|mixed; development_pattern: open|semi_detached|closed; safety_category: low|medium|high; existing_age: <10|10-30|30-50|>50; storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; high_rise_details: free text",
+          "description": "For a confirmed hard fact use \"/facts/<key>\" with op \"add\" (works for both new and changed values). For an uncertain inference use \"/assumptions/<key>\". The key is a fact the workspace reads, written as it reads it; any other key is refused. Of the project, <name>: project_name, site_address, site_details, plot_register_number, zoning_original, development_plan_notes, parking_regulation, context_description, context_goals, context_conflicts, context_special_solutions: text; country: at|de|ch|other; federal_state: vienna|lower_austria|upper_austria|styria|carinthia|salzburg|tyrol|vorarlberg|burgenland|outside_austria; project_phase: basic_evaluation|preliminary_design|design|submission_planning|execution_planning|tendering|construction|completion_handover|existing_operation; work_type: [new_build|extension|conversion|refurbishment|change_of_use|demolition|external_works]; plot_area, max_building_height, development_density: number; zoning: residential|mixed|core|commercial|special|green_special|other; development_plan, building_lines, build_to_plot_boundary, commercial_facility, water_rights, demolition_concept: true|false; development_pattern: open|semi_detached|closed; hazard_zones: [flood_hq30|flood_hq100|torrent_yellow|torrent_red|landslide|contaminated_land|tree_stock|protected_area|none]; noise_situation: quiet|urban|road|rail|air|commercial; servicing: yes|partial|no; district_heating_status: available|connection_area|unavailable; funding: [housing_subsidy|refurbishment_subsidy|klimaaktiv|oegni_dgnb|leed_breeam|none]. Of a building, <name>@bldgN with N its number: building_type: building|small|other; construction_status: new_build|existing; existing_year_built, existing_storeys_above_ground, existing_storeys_below_ground, existing_gfa_above_ground, existing_escape_level_m, storeys_above_ground, storeys_below_ground, escape_level_m, gfa_above_ground, use_units: number; existing_use, construction_method_description, building_name: text; heritage_protection, structural_intervention, major_renovation, units_over_400, access_three_sides, public_access, workplace, elevator, fireplaces: true|false; existing_measures: [envelope_refurbishment|interior_conversion|storey_addition|extension|change_of_use|core_refurbishment|partial_demolition]; building_position: freestanding|attached|terraced; construction_method: [masonry_solid|reinforced_concrete|timber|steel]; conditioning: heated|heated_cooled|partly_conditioned|unconditioned; uses: [residential|office|retail|catering|lodging|assembly|education|healthcare|production|garage|agriculture|technical]; heat_supply: heat_pump|district_heating|biomass|solar_hybrid|gas; further_technology: [pv|ventilation|cooling|infiltration|none]; fire_safety_systems: [fire_alarm|sprinkler|smoke_extraction|pressurisation|none]. Of a use the building has, <name>@bldgN@<use>: (any use) zone_area: number; zone_position: above_ground|below_ground|both. (residential) dwelling_units: number; residential_form: conventional|assisted|care_home|student. (office) employees: number. (retail) sales_area: number; shopping_centre: true|false. (catering) serving_places: number. (lodging) guest_beds: number. (assembly) persons_max: number. (education) education_type: kindergarten|school|university|after_school_care; children_count: number. (healthcare) healthcare_type: practice|hospital|nursing_home. (production) hazardous_substances, fire_load: true|false. (garage) parking_spaces, garage_area: number; garage_position: underground|above_ground_enclosed|covered_open|open_air; ev_charge_points: true|false. (agriculture) livestock: true|false. (technical) technical_description: text. Of the procedure, <name>@p1: filed_on: YYYY-MM-DD; decided_on: YYYY-MM-DD|pending; works_started_on: YYYY-MM-DD|not_started. Derived by the workspace, so propose what it is derived from: building_class@bldgN (number) from building_type, storeys_above_ground, escape_level_m, gfa_above_ground, use_units, units_over_400, building_position, access_three_sides, uses.",
           "title": "Path",
           "type": "string"
         },
         "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null,
           "description": "The PLAIN value only (e.g. \"GK4\", 3, true) \u2014 never wrap it in an object; the app adds provenance metadata when the user accepts.",
           "title": "Value"
@@ -4477,7 +4500,7 @@
             }
           ],
           "default": null,
-          "description": "'new_build' (Pkt. 4.4.1), 'renovation' (single measures or a renewed component, Pkt. 4.5) or 'major_renovation' (a gr\u00f6\u00dfere Renovierung, held to the energy figures of Pkt. 4.3, which this card does not judge). Read it from the project context (existing_or_new); null when it is not known, and the card then says it cannot judge",
+          "description": "'new_build' (Pkt. 4.4.1), 'renovation' (single measures or a renewed component, Pkt. 4.5) or 'major_renovation' (a gr\u00f6\u00dfere Renovierung, held to the energy figures of Pkt. 4.3, which this card does not judge). Read it from the project context (construction_status@bldgN, major_renovation@bldgN); null when it is not known, and the card then says it cannot judge",
           "title": "Measure"
         },
         "name": {

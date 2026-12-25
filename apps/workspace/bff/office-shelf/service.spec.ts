@@ -201,9 +201,10 @@ describe('listOfficeShelf', () => {
 
   it('strips the internal metadata jsonb from every returned row', async () => {
     vi.mocked(listOfficeShelfDocumentLevel).mockResolvedValue({ rows: [], nextCursor: null })
-    const reconciled: Array<ReconcilableDocument & DocumentMetadata> = [
+    const reconciled: Array<ReconcilableDocument & DocumentMetadata & { filename: string }> = [
       {
         id: 'd1',
+        filename: 'Grundriss.pdf',
         status: 'completed',
         summary: 's',
       },
@@ -292,7 +293,7 @@ describe('uploadOfficeShelfDocument', () => {
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.uploaded', organizationId: 'org-1' }),
     )
-    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf', versionId: 'version_1' })
   })
 
   describe('into a folder', () => {

@@ -16,6 +16,13 @@ export function noteGeometryEvent(renderer: object, event: object): void {
   })
 }
 
+export function copyFrame(from: object, to: object): void {
+  for (const known of [frames, siteHeights] as WeakMap<object, unknown>[]) {
+    if (known.has(from)) known.set(to, known.get(from))
+    else known.delete(to)
+  }
+}
+
 export function frameOf(renderer: object): RenderFrameInfo | null {
   return frames.get(renderer) ?? null
 }

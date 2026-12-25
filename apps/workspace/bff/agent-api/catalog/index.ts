@@ -17,6 +17,7 @@ import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
 import { bimOperations } from './bim'
+import { cadOperations } from './cad'
 import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
@@ -90,6 +91,7 @@ const unordered = [
   ...baseKnowledgeTimeOperations,
   ...knowledgeContextOperations,
   ...bimOperations,
+  ...cadOperations,
   ...modelMarkOperations,
   ...organizationOperations,
   ...organizationInvitationOperations,

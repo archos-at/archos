@@ -44,9 +44,9 @@ export const coversAll = (newer: Reach, earlier: Reach): boolean =>
 
 export type SameMatter = Holding
 
-export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement' | 'folder'>, { folderAlone = false }: { folderAlone?: boolean } = {}): SameMatter[] {
+export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement' | 'folder'>): SameMatter[] {
   const holding = decisions.filter(({ standing }) => standing === 'confirmed')
-  const near = holdingAlongside([{ id: said.id, statement: said.statement, appliesTo: said.appliesTo, folder: said.folder, replaces: [] }], holding, { folderAlone }).get(said.id) ?? []
+  const near = holdingAlongside([{ id: said.id, statement: said.statement, appliesTo: said.appliesTo, folder: said.folder, replaces: [] }], holding).get(said.id) ?? []
   return near.filter((one) => coversAll(said, one))
 }
 
@@ -64,7 +64,7 @@ export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecisi
 export const stillReplacing = ({ replaces }: DecisionView): { replaces?: string[] } =>
   replaces.some(({ confirmed }) => !confirmed) ? { replaces: replaces.flatMap(({ decisionId, confirmed }) => (confirmed && decisionId !== null ? [decisionId] : [])) } : {}
 
-export type LinkRole = 'nowHolds' | 'replacedBy' | 'mayGiveWayTo' | 'replaced' | 'wouldReplace' | 'holdsUntilThen'
+export type LinkRole = 'nowHolds' | 'replacedBy' | 'mayGiveWayTo' | 'waitsBeside' | 'replaced' | 'wouldReplace' | 'holdsUntilThen'
 export interface DecisionLink {
   role: LinkRole
   link: LinkedDecision
@@ -75,12 +75,18 @@ const roleOfEarlier = ({ standing, confirmedByName }: DecisionView, { holds }: L
   return standing === 'unconfirmed' && holds ? 'holdsUntilThen' : 'wouldReplace'
 }
 
-export function linksAround(decision: DecisionView): DecisionLink[] {
+const waitingBeside = ({ id, replacedBy }: DecisionView, log: readonly DecisionView[]): LinkedDecision[] =>
+  log
+    .filter((one) => one.standing === 'unconfirmed' && one.alongside.some(({ decisionId }) => decisionId === id) && !replacedBy.some(({ decisionId }) => decisionId === one.id))
+    .map((one) => ({ decisionId: one.id, number: one.number, statement: one.statement, confirmed: false, holds: false }))
+
+export function linksAround(decision: DecisionView, log: readonly DecisionView[]): DecisionLink[] {
   const instead = decision.nowHolds.length > 0 ? decision.nowHolds.map((link) => ({ role: 'nowHolds', link }) as const) : successors(decision).map((link) => ({ role: 'replacedBy', link }) as const)
   const holds = decision.standing === 'confirmed'
   return [
     ...instead,
     ...(holds ? decision.replacedBy.filter(({ confirmed }) => !confirmed).map((link) => ({ role: 'mayGiveWayTo', link }) as const) : []),
+    ...(holds ? waitingBeside(decision, log).map((link) => ({ role: 'waitsBeside', link }) as const) : []),
     ...decision.replaces.filter(({ confirmed }) => confirmed || decision.standing !== 'unconfirmed').map((link) => ({ role: roleOfEarlier(decision, link), link })),
   ]
 }

@@ -1,0 +1,38 @@
+import pytest
+
+from cad_simulator.archicad import Interruption
+from change_requests import RATED, change, fire_of, rehearsed, setting
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.mark.parametrize("moment", ["before", "after"])
+def test_archicad_quitting_during_an_apply_leaves_it_unknown(office, moment):
+    wanted = rehearsed(office, change(setting()))
+    office.archicad.interruption = Interruption("ExecuteCommands", "quit", after_running=moment == "after")
+    error = office.workspace.error("apply", wanted)
+    assert (error["code"], error["changed"]) == ("unavailable", "unknown")
+    assert office.archicad.commands_run.count("ExecuteCommands") == 2
+
+
+def test_archicad_quitting_during_a_rehearsal_changed_nothing(office):
+    office.archicad.interruption = Interruption("GetTypedPropertyValuesOfElements", "quit", after_running=False)
+    error = office.workspace.error("rehearse", change(setting()))
+    assert (error["code"], error["changed"]) == ("unavailable", "none")
+
+
+def test_an_apply_that_was_sent_and_not_answered_in_time_is_unknown(office):
+    wanted = rehearsed(office, change(setting()))
+    office.archicad.interruption = Interruption("ExecuteCommands", "dialog", after_running=True)
+    error = office.workspace.error("apply", wanted, seconds=8)
+    assert (error["code"], error["changed"]) == ("timeout", "unknown")
+    office.archicad.close_dialog()
+    assert fire_of(office) == RATED
+    assert office.archicad.commands_run.count("ExecuteCommands") == 2
+
+
+def test_a_call_past_its_deadline_runs_nothing(office):
+    ran = office.archicad.commands_run.count("ExecuteCommands")
+    error = office.workspace.error("apply", {**change(setting()), "basis": "0" * 64}, seconds=1)
+    assert (error["code"], error["changed"]) == ("timeout", "none")
+    assert office.archicad.commands_run.count("ExecuteCommands") == ran

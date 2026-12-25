@@ -38,7 +38,7 @@ PAGE_OPERATIONS = frozenset({*CHANGE_OF, PAGE_READ})
 _NAMED_PAGES = "named_page"
 
 _ON_ITS_CARD = (
-    "The person sees the page as a card under your answer and opens it there; its address need not be repeated."
+    "The person sees the page as a card with your answer and opens it there; its address need not be repeated."
 )
 
 

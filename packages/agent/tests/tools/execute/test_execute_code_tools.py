@@ -178,6 +178,10 @@ class TestCodeTools:
         named = ["execute", "ask_user", "show_in_viewer", "ifc_query", "law_lookup"]
         assert sorted(callable_tools([_tool(name, "") for name in named])) == ["ifc_query", "law_lookup"]
 
+    def test_the_description_states_the_proposals_one_run_files(self) -> None:
+        description = execute_description([_tool("call_operation", "")])
+        assert f"At most 50 calls per run, and {code_tools.RUN_PROPOSAL_CAP} proposals" in description
+
     def test_the_description_names_the_callable_tools_and_leaves_their_schemas_to_the_tool_list(self) -> None:
         assert "agent-tools" not in execute_description([])
         description = execute_description([_tool("call_operation", ""), _tool("ifc_query", "")])

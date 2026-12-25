@@ -43,7 +43,7 @@ def _started(emitted, prefix: str) -> list[str]:
 
 class TestDocumentsLoading:
     def test_a_shelf_of_the_readers_own_is_named(self, steps) -> None:
-        step = retrieval_status.documents_loading_step(["office_shelf"])
+        step = retrieval_status.turn_setup_step(["office_shelf"])
         assert step == StatusStep(
             id="status:documents",
             slot="documents",
@@ -53,12 +53,18 @@ class TestDocumentsLoading:
         assert steps == []
 
     def test_several_shelves_collapse_into_one_line(self) -> None:
-        assert retrieval_status.documents_loading_step(["office_shelf", "project"]).key == "status.documents.several"
+        assert retrieval_status.turn_setup_step(["office_shelf", "project"]).key == "status.documents.several"
+
+    @pytest.mark.parametrize("shelves", [["office_shelf", "project"], ["project"], ["base"], None])
+    def test_a_setup_that_reads_the_projects_open_work_says_so_and_not_only_documents(self, shelves) -> None:
+        step = retrieval_status.turn_setup_step(shelves, reads_open_work=True)
+
+        assert step is not None and step.key == "status.documents.openWork"
 
     def test_the_base_corpus_alone_says_nothing(self) -> None:
-        assert retrieval_status.documents_loading_step(["base"]) is None
-        assert retrieval_status.documents_loading_step([]) is None
-        assert retrieval_status.documents_loading_step(None) is None
+        assert retrieval_status.turn_setup_step(["base"]) is None
+        assert retrieval_status.turn_setup_step([]) is None
+        assert retrieval_status.turn_setup_step(None) is None
 
 
 class TestRetrieval:
@@ -426,7 +432,7 @@ class TestChannels:
         )
         retrieval_status.emit_citation_check(source_count=3)
 
-        payloads = [retrieval_status.documents_loading_step(["project"]), *_live(steps)]
+        payloads = [retrieval_status.turn_setup_step(["project"]), *_live(steps)]
         assert [payload.kind for payload in payloads] == ["status", "retrieval", "status"]
         for payload in payloads:
             assert getattr(payload, "channel", "live") == turn_status.CHANNEL_LIVE
@@ -440,10 +446,11 @@ _ECHOED_BACK = {"query", "skill", "document", "clause", "page", "file", "count"}
 
 def _every_live_payload(steps) -> list:
     setup = [
-        retrieval_status.documents_loading_step(["office_shelf"]),
-        retrieval_status.documents_loading_step(["project"]),
-        retrieval_status.documents_loading_step(["session"]),
-        retrieval_status.documents_loading_step(["office_shelf", "project"]),
+        retrieval_status.turn_setup_step(["office_shelf"]),
+        retrieval_status.turn_setup_step(["project"]),
+        retrieval_status.turn_setup_step(["session"]),
+        retrieval_status.turn_setup_step(["office_shelf", "project"]),
+        retrieval_status.turn_setup_step(["project"], reads_open_work=True),
         retrieval_status.documents_waiting_step(file_count=1),
     ]
     retrieval_status.emit_retrieval(

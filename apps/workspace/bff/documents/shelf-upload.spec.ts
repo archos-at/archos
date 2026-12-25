@@ -195,7 +195,7 @@ describe('an upload stores its bytes in the file service and names the file on i
     expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(declareDocuments).mock.invocationCallOrder[0],
     )
-    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf', versionId: 'version_1' })
     expect(result).not.toHaveProperty('jobId')
   })
 
@@ -221,7 +221,7 @@ describe('an upload stores its bytes in the file service and names the file on i
 
     const result = await uploadDocument(session, makeInput(), REQUEST)
 
-    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'plan.pdf', versionId: 'version_1' })
     expect(files.forgetFile).not.toHaveBeenCalled()
     expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.uploaded', targetId: result.documentId }))
     expect(logged).toHaveBeenCalledWith(expect.stringContaining(result.documentId), refused)

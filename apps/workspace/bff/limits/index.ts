@@ -1,5 +1,6 @@
 export { consumeLimit, enforceLimit, rateLimitHeaders } from './enforce'
 export { getLimitStore, setLimitStore, createInProcessStore } from './store'
+export type { LimitStore } from './store'
 export type { LimitBudget, LimitRule, RateLimitDecision } from './types'
 export {
   CHAT_TURN_LIMIT,
@@ -8,6 +9,8 @@ export {
   DEFAULT_MUTATION_LIMIT,
   DICTATION_LIMIT,
   DOCUMENT_UPLOAD_LIMIT,
+  CAD_INSTALLER_REPORT_CLIENT_LIMIT,
+  CAD_INSTALLER_REPORT_INSTALL_LIMIT,
   POSTHOG_SUPPORT_POKE_LIMIT,
   POSTHOG_SUPPORT_POKE_TICKET_LIMIT,
   MCP_REQUEST_LIMIT,

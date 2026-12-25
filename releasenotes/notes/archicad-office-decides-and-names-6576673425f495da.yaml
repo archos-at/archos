@@ -1,0 +1,34 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    Setting up Archicad for the whole office now asks you to decide whether models are copied into their projects,
+    shows what is set now and has the switch right there. The text for your IT says what you decided.
+  - >
+    Each page about Archicad has a name of its own, and every link to it uses that name: "ARCHOS in Archicad", "Archicad
+    on your computers", "Set up for the whole office", "Connected computers of the office" and "What is copied from
+    Archicad to the project".
+  - >
+    The setup says where you see that a computer needs a new version, in the list of connected computers, and that no
+    message comes for it.
+fixes:
+  - >
+    The AI settings name each model as people say it, such as "Claude Opus 5.5", in the list, in the picker and in the
+    version history; the technical name stays in the tooltip and under each choice in the picker.
+  - >
+    A model linked to a new project no longer shows copying as on in the project it left. There it says that no
+    computer sends it any more and offers no switch, and the list of copied models names the project new versions go to.
+  - >
+    The page about Archicad and the AI settings now say the same about what the AI providers keep. When it cannot be
+    checked that every model runs at a provider that keeps nothing, both say so, and both say how many tasks are
+    refused for want of such a provider.
+  - >
+    The date beside a copied model now says it is the day copying into the project began, so it no longer reads like
+    the day the computer was connected.
+  - >
+    In the text for your IT, every checksum and every command stands on a line of its own.
+  - >
+    Removing ARCHOS in Archicad now also deletes the sign-in of the person who removes it, on Windows and on a Mac, so
+    nothing of theirs is left on the computer. The text for your IT says which sign-ins of other user accounts stay, and
+    that they stop working once the office ends the connection of that computer.

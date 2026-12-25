@@ -105,6 +105,12 @@ class TestNeverASilentNo:
         result = await _backend(retriever).grep(r"Flucht\w+", mode="regex")
         assert "INCOMPLETE" in result.text and "incomplete: /office not searched to the end" in result.text
 
+    async def test_a_place_with_no_file_this_turn_can_read_is_no_no(self) -> None:
+        backend = _backend(Retriever({COLLECTION: _chunks()}))
+        result = await backend.grep("Gänge", path="/law/oib/")
+        assert result.text.startswith('Nothing was searched for "Gänge": /law/oib holds no file this turn can read.')
+        assert "NOT a no" in result.text and "solid no" not in result.text
+
     async def test_a_regex_that_backtracks_on_a_passage_is_refused(self, monkeypatch) -> None:
         settled = _settled_searches(monkeypatch)
         result = await _backend(Retriever({COLLECTION: [_passage(f"{SHORT_HIT}\n\n{ENDLESS}")]})).grep(

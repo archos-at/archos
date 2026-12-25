@@ -20,7 +20,7 @@ import { Statement } from './statement'
 
 const TO_WINDOW: ReadonlySet<DecisionAction> = new Set(['answer', 'answerAfterAll', 'change', 'withdraw'])
 
-const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['change', 'remind'])
+const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['change', 'remind', 'holdsAgain'])
 
 /** One decision by itself, like an opened file: what it says, whether it holds, and what one can do with it. */
 export function DecisionPage({
@@ -59,7 +59,7 @@ export function DecisionPage({
     testId: `decision-menu-${action}`,
     attr: `decision-menu-${action}`,
   }))
-  const links = linksAround(decision)
+  const links = linksAround(decision, log)
   const besideRole = links.length > 0 ? ('besides' as const) : ('alongside' as const)
   const beside = decision.alongside.map(({ decisionId, statement, appliesTo }) => ({ role: besideRole, link: { decisionId, statement, appliesTo } }))
   const around = [...links.map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]

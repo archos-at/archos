@@ -4,6 +4,7 @@ import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { PhotoCapture } from '@/lib/documents/photo-capture'
 import type { DocumentReference, Dossier, ReadingCoverage } from '@/lib/documents/dossier'
+import type { ModelCopy } from '@/lib/documents/model-copy'
 import type { InFlight } from '@/lib/documents/in-flight'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
 import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
@@ -64,6 +65,7 @@ export interface FileItem {
   sourceDeletedAt?: string | null
   retryable?: boolean
   marks?: MarkTally | null
+  modelCopy?: ModelCopy | null
   baseKnowledgeEntryId?: string | null
   mailThread?: FileMailThread | null
   pageFacts?: PageShelfFacts | null

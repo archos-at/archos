@@ -188,15 +188,15 @@ export type ColumnWidth = 'value' | 'text' | 'sentence' | 'status'
 export const columnWidth = (value: unknown): ColumnWidth | undefined =>
   value === 'value' || value === 'text' || value === 'sentence' || value === 'status' ? value : undefined
 
-const widthOf = (longest: number, open: boolean): ColumnWidth => {
+const widthOf = (longest: number): ColumnWidth => {
   if (longest > SENTENCE_CHARS) return 'sentence'
-  return open || longest > VALUE_CHARS ? 'text' : 'value'
+  return longest > VALUE_CHARS ? 'text' : 'value'
 }
 
-function markColumnWidths(columns: number, rows: Row[], lengthOf: (cell: Element) => number, open: boolean): void {
+function markColumnWidths(columns: number, rows: Row[], lengthOf: (cell: Element) => number): void {
   for (let column = 0; column < columns; column++) {
     const cells = rows.flatMap((row) => row.cells[column] ?? [])
-    const width = widthOf(cells.reduce((longest, cell) => Math.max(longest, lengthOf(cell)), 0), open)
+    const width = widthOf(cells.reduce((longest, cell) => Math.max(longest, lengthOf(cell)), 0))
     for (const cell of cells) cell.properties = { dataWidth: width, ...cell.properties }
   }
 }
@@ -267,7 +267,7 @@ function shapeTable(table: Element, open: boolean): void {
   const stack = stackFor(labels.length, complete.length > 0 ? shown.slice(0, complete.length) : shown, lengthOf)
   if (stack) table.properties = { ...table.properties, dataStack: stack }
   if (complete.length > 0) table.properties = { ...table.properties, dataSettled: 'true' }
-  markColumnWidths(labels.length, shown, lengthOf, open)
+  markColumnWidths(labels.length, shown, lengthOf)
   for (const { cells } of shown) {
     cells.forEach((cell, index) => {
       cell.properties = { ...cell.properties, dataLabel: labels[index] ?? '' }

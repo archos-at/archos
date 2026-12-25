@@ -55,4 +55,9 @@ describe('fileItemFromStatus', () => {
     expect(file.pageFacts).toBeUndefined()
     expect(fileItemFromStatus({ id: 'doc-1', filename: 'Notiz.md', authoredBy: 'agent' }).authoredBy).toBe('agent')
   })
+
+  it('keeps that a model can be asked about while its text is still read', () => {
+    const file = fileItemFromStatus({ id: 'doc-1', filename: 'Haus.ifc', status: 'pending', inFlight: { stage: 'model-read' } })
+    expect(file.inFlight).toEqual({ stage: 'model-read' })
+  })
 })

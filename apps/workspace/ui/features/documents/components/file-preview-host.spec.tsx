@@ -762,6 +762,41 @@ describe('FilePreviewHost', () => {
     })
   })
 
+  describe('going to another page of the same project', () => {
+    const page = (content: string) => (
+      <FilePreviewBridge side={null}>
+        <div>{content}</div>
+      </FilePreviewBridge>
+    )
+
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    it('leaves the open file, so the page gone to is not covered by it', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      const { rerender } = render(page('files'))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      nav.pathname = '/app/projects/p1/settings'
+      rerender(page('settings'))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByText('settings')).toBeVisible()
+      expect(useFilePreviewStore.getState().file).toBeNull()
+    })
+
+    it('keeps the file the page gone to asks for by its address', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      nav.pathname = '/app/projects/p1/chat'
+      const { rerender } = render(page('chat'))
+
+      window.history.replaceState(null, '', `/app/projects/p1/files?doc=${FILE.id}`)
+      nav.pathname = '/app/projects/p1/files'
+      rerender(page('files'))
+
+      expect(useFilePreviewStore.getState().file?.id).toBe(FILE.id)
+    })
+  })
+
   describe('no gesture on this surface is one-way', () => {
     const renderSplit = () =>
       render(

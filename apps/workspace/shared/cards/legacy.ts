@@ -41,6 +41,11 @@ export const modernizeDraftPath = (path: string): string => {
   return path
 }
 
+const plainPatchValue = (operation: unknown): unknown =>
+  isRecord(operation) && isRecord(operation.value) && Object.hasOwn(operation.value, 'value')
+    ? { ...operation, value: operation.value.value }
+    : operation
+
 export function modernizeAnswerCard(card: unknown): unknown {
   if (!isRecord(card)) return card
   switch (card.type) {
@@ -74,6 +79,8 @@ export function modernizeAnswerCard(card: unknown): unknown {
       return Array.isArray(card.documents) ? { ...card, documents: card.documents.map(modernizeSource) } : card
     case 'file_operation_proposal':
       return Array.isArray(card.operations) ? { ...card, operations: card.operations.map(modernizeSource) } : card
+    case 'project_profile_patch':
+      return Array.isArray(card.patch) ? { ...card, patch: card.patch.map(plainPatchValue) } : card
     case 'document_draft':
       return typeof card.path === 'string' ? { ...card, path: modernizeDraftPath(card.path) } : card
     case 'task_created':

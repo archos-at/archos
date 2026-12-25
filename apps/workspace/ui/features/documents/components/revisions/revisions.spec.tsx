@@ -42,13 +42,23 @@ describe('RevisionsMenu (v14)', () => {
     expect(within(menu).getByText('Revisions')).toBeInTheDocument()
     const rows = within(menu).getAllByTestId('review-revision-row')
     expect(rows.map((row) => row.textContent)).toEqual([
-      'Revision 4· issued 15 Dec · title block: Duploaded by Anna Berger · review until 22 Dec8 changes · 4 corrections done',
-      'Revision 3· issued 27 Nov · title block: Cuploaded by Anna Berger · review closed 11 Dec',
-      'Revision 2· issued 6 Nov · title block: Buploaded by Anna Berger · review closed 20 NovUnit layouts after the client meeting',
-      'Revision 1· issued 16 Oct · title block: Auploaded by Anna Berger · no reviewFirst issue',
+      'Revision 4· issued 15 Dec · title block: Duploaded 16 Oct, 9:00 AM by Anna Berger · review until 22 Dec8 changes · 4 corrections done',
+      'Revision 3· issued 27 Nov · title block: Cuploaded 16 Oct, 9:00 AM by Anna Berger · review closed 11 Dec',
+      'Revision 2· issued 6 Nov · title block: Buploaded 16 Oct, 9:00 AM by Anna Berger · review closed 20 NovUnit layouts after the client meeting',
+      'Revision 1· issued 16 Oct · title block: Auploaded 16 Oct, 9:00 AM by Anna Berger · no reviewFirst issue',
     ])
     expect(within(rows[0]).getByTestId('review-revision-open')).toHaveAttribute('aria-current', 'true')
     expect(within(menu).getByTestId('review-revision-upload')).toHaveTextContent('Upload new revision')
+  })
+
+  it('tells the revisions of one day apart by their time', async () => {
+    const unprinted = { titleBlock: { code: null, issuedOn: null } }
+    const sameDay = [revision(2, { ...unprinted, current: true, uploadedAt: '2026-12-15T14:20:00.000Z' }), revision(1, { ...unprinted, uploadedAt: '2026-12-15T08:05:00.000Z' })]
+    render(<RevisionsMenu revisions={sameDay} shownNumber={2} onOpen={() => {}} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Revision 2' }))
+    const [later, earlier] = await screen.findAllByTestId('review-revision-row')
+    expect(later).toHaveTextContent('uploaded 15 Dec, 2:20 PM')
+    expect(earlier).toHaveTextContent('uploaded 15 Dec, 8:05 AM')
   })
 
   it('opens the row’s revision, and offers the changes since it only where there is a lens to open', async () => {
