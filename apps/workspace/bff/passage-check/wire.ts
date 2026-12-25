@@ -21,7 +21,7 @@ export const passageCheckSchema = z
         z
           .object({
             number: z.number().int().min(1).max(99).optional().describe('The number the answer cites it by; its place in the list when left out.'),
-            documentId: z.guid().describe('The document it is quoted from: `id` from document-list, workspace-search or document-find.'),
+            documentId: z.guid().describe('The document it is quoted from: `id` from document-list, workspace-search, document-find or knowledge-search (base knowledge included).'),
             page: z.number().int().min(1).optional().describe('The page it stands on. Left out, the whole document is searched.'),
             quote: z.string().trim().min(4).max(LONGEST_QUOTE).describe('The words exactly as the document prints them, in its own language; "[...]" for what was left out.'),
           })
@@ -33,7 +33,7 @@ export const passageCheckSchema = z
   .strict()
 export type PassageCheckRequest = z.infer<typeof passageCheckSchema>
 
-/** `verbatim`: the words stand there. `absent`: they do not. `unread`: the text cannot be compared (not read yet, or a licensed copy). `no-document`: the person has no such document. */
+/** `verbatim`: the words stand there. `absent`: they do not. `unread`: the text cannot be compared (not read yet, or a held copy). `no-document`: neither a document of the person nor base knowledge released to their office. */
 export const QUOTE_VERDICTS = ['verbatim', 'absent', 'unread', 'no-document'] as const
 export type QuoteVerdict = (typeof QUOTE_VERDICTS)[number]
 

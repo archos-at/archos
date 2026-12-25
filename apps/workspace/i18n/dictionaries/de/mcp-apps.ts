@@ -154,7 +154,7 @@ export const mcpApps: typeof en = {
     byAssistant: 'Zeichen für Zeichen verglichen. Ob die Zitate die Antwort tragen, beurteilen Sie.',
     verdict: {
       absent: 'Diese Worte stehen nicht im Dokument.',
-      unread: 'Dieses Zitat ließ sich nicht vergleichen: Das Dokument hat keinen lesbaren Text oder ist eine lizenzierte Kopie.',
+      unread: 'Dieses Zitat ließ sich nicht vergleichen: Das Dokument hat keinen lesbaren Text oder ist eine Kopie, deren Lizenz nicht bestätigt ist.',
       'no-document': 'Unter diesem Verweis haben Sie kein Dokument.',
     },
     doubts: 'Nicht durch eine Quelle belegt',

@@ -3,11 +3,18 @@ import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { licensedCopiesForAgent } from '@/lib/base-knowledge/door-guard'
+import { isTextHeld } from '@/lib/base-knowledge/text-guard'
+import { CORPUS_ORGANIZATION, corpusDocumentId, corpusFileId } from '@/lib/knowledge/corpus-files'
 import { files } from '@/lib/files/client'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { checkPassages } from './service'
 
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/base-knowledge/door-guard', () => ({ licensedCopiesForAgent: vi.fn(async () => new Set<string>()) }))
+vi.mock('@/lib/base-knowledge/text-guard', () => ({ isTextHeld: vi.fn(async () => false) }))
+vi.mock('@/lib/base-knowledge/context/corpus-countries', () => ({ corpusCountriesFor: vi.fn(async () => ['AT']) }))
+vi.mock('@/lib/cache', () => ({ getCached: (_key: string, _ttl: number, read: () => unknown) => read() }))
+vi.mock('@/lib/agent-host-fetch', () => ({ agentHostFetch: vi.fn() }))
 vi.mock('@/lib/files/client', () => ({ files: { page: vi.fn(), pages: vi.fn(), pageWords: vi.fn() } }))
 
 const session = { userId: 'user_anna', organizationId: 'org_1' } as AuthorizedSession
@@ -20,6 +27,10 @@ const check = async (quote: object = {}) => {
 }
 
 beforeEach(() => {
+  vi.mocked(isTextHeld).mockReset().mockResolvedValue(false)
+  vi.mocked(files.page).mockClear()
+  vi.mocked(files.pages).mockClear()
+  vi.mocked(agentHostFetch).mockImplementation(async () => Response.json({ files: [] }))
   vi.mocked(getAccessibleDocument).mockReset().mockResolvedValue({ id: DOC, organizationId: 'org_1', projectId: 'p-1', fileId: 'f-1', filename: 'Brandschutz.pdf', scope: 'project' } as never)
   vi.mocked(licensedCopiesForAgent).mockResolvedValue(new Set())
   vi.mocked(files.pages).mockReset().mockResolvedValue([page(1, 'Deckblatt'), page(3, 'Laufbreite mindestens 1,20 m')])
@@ -66,15 +77,56 @@ describe('checkPassages', () => {
     expect(await check({ quote: 'höchstens 40 m' })).toMatchObject({ verdict: 'absent' })
   })
 
-  it('reads no text of a licensed copy', async () => {
+  it('names nothing about a document the person may not read', async () => {
+    vi.mocked(getAccessibleDocument).mockRejectedValue(new NotFoundError('Document not found'))
+    expect(await check()).toEqual({ numbers: [1], documentId: DOC, quote: QUOTE, name: DOC, verdict: 'no-document' })
+  })
+
+  it('says whether a licensed copy’s quote stands and on which page, never where on it', async () => {
     vi.mocked(licensedCopiesForAgent).mockResolvedValue(new Set([DOC]))
+    expect(await check({ page: 3 })).toMatchObject({ verdict: 'verbatim', page: 3 })
+    const source = await check({ quote: 'höchstens 40 m' })
+    expect(source).toMatchObject({ verdict: 'absent' })
+    expect((await check({ page: 3 }))?.regions).toBeUndefined()
+    expect((await check({ page: 3 }))?.storedDocumentId).toBeUndefined()
+  })
+
+  it('compares nothing of a held copy', async () => {
+    vi.mocked(licensedCopiesForAgent).mockResolvedValue(new Set([DOC]))
+    vi.mocked(isTextHeld).mockResolvedValue(true)
     expect(await check({ page: 3 })).toMatchObject({ verdict: 'unread' })
     expect(files.pages).not.toHaveBeenCalled()
     expect(files.page).not.toHaveBeenCalled()
   })
+})
 
-  it('names nothing about a document the person may not read', async () => {
+const released = (name: string, country: string | null) => ({ file_name: name, country_id: country, current_sha256: 'abc', state: 'ingested', display_title: `Titel ${name}` })
+
+describe('checkPassages on base knowledge', () => {
+  const asked = (name: string, quote = QUOTE) => checkPassages(session, { quotes: [{ documentId: corpusDocumentId(name), page: 3, quote }] }).then(({ answer }) => answer.sources[0])
+
+  beforeEach(() => {
     vi.mocked(getAccessibleDocument).mockRejectedValue(new NotFoundError('Document not found'))
-    expect(await check()).toEqual({ numbers: [1], documentId: DOC, quote: QUOTE, name: DOC, verdict: 'no-document' })
+    vi.mocked(agentHostFetch).mockImplementation(async () =>
+      Response.json({ files: [released('oib-4.pdf', 'AT'), released('din-18040.pdf', 'DE'), released('withdrawn.pdf', null)] }),
+    )
+  })
+
+  it('finds a quote in a file released to the office, by the id search hands out', async () => {
+    const source = await asked('oib-4.pdf')
+    expect(source).toMatchObject({ name: 'Titel oib-4.pdf', kind: 'building_law', verdict: 'verbatim', page: 3, storedDocumentId: corpusDocumentId('oib-4.pdf') })
+    expect(source?.url).toContain('/api/knowledge-base/documents/oib-4.pdf')
+    expect(files.page).toHaveBeenCalledWith(CORPUS_ORGANIZATION, corpusFileId('oib-4.pdf', 'abc'), 3)
+  })
+
+  it.each([['din-18040.pdf'], ['withdrawn.pdf'], ['never-there.pdf']])('names nothing about %s: not released to the office', async (name) => {
+    vi.mocked(agentHostFetch).mockClear()
+    expect(await asked(name)).toEqual({ numbers: [1], documentId: corpusDocumentId(name), quote: QUOTE, name: corpusDocumentId(name), verdict: 'no-document' })
+    expect(files.page).not.toHaveBeenCalled()
+  })
+
+  it('says unread, not missing, when the base knowledge could not be read', async () => {
+    vi.mocked(agentHostFetch).mockRejectedValue(new Error('down'))
+    expect(await asked('oib-4.pdf')).toMatchObject({ verdict: 'unread' })
   })
 })

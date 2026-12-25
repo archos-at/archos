@@ -50,7 +50,7 @@ function refuseFileOf(copy: Licence | null): void {
   if (copy.held) throw held()
   throw notSent(
     'LICENSED_COPY_NOT_SENT',
-    'This is the office’s licensed copy of a standard: its file, versions and links are not sent to an agent. ' +
+    'This is the office’s licensed copy of a standard: its file, page pictures, versions and links are not sent to an agent. ' +
       'Search it with knowledge-search to find the place, and name the document, page and clause.'
   )
 }

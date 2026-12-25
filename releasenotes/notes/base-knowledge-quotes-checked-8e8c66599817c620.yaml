@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-25
+fixes:
+  - >
+    A quote from the shared building-law knowledge, such as an OIB guideline, is
+    now checked and shown on its page instead of being reported as a document you
+    do not have. Of your office's licensed copy an assistant learns whether the
+    words stand there and on which page, never more.
