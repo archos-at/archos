@@ -37,7 +37,7 @@ export {
   type BimCheckConfirmation,
   type BimRuleResultWithConfirmation,
 } from './rule-confirmations'
-export { hasOpenWork, outstandingRules, rulesWithOpenWork } from './open-work'
+export { hasOpenWork, rulesWithOpenWork } from './open-work'
 export { renderBimRules } from './rule-report'
 export { diffBimCompliance, renderBimComplianceDiff, type BimComplianceChange, type BimComplianceTrend } from './compliance-diff'
 
