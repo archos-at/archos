@@ -5815,9 +5815,9 @@
   ],
   "project-base-get#Leave": [
     "Leave = {",
-    "  basis: \"jurisdiction\" | \"office\" | \"project\" | \"stated\"; certainty: \"unverified\" | \"verified\";",
-    "  country: string; coverage: \"core\" | \"full\" | \"none\" | \"open\" | null; entitled: boolean;",
-    "  municipalLaw: boolean | null; places: string[]; territoryId: string;",
+    "  basis: \"jurisdiction\" | \"project\" | \"stated\"; certainty: \"unverified\" | \"verified\"; country: string;",
+    "  coverage: \"core\" | \"full\" | \"none\" | \"open\" | null; entitled: boolean; municipalLaw: boolean | null;",
+    "  places: string[]; territoryId: string;",
     "}"
   ],
   "project-base-get#Period": [
