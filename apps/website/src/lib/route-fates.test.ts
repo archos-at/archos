@@ -58,7 +58,7 @@ describe('route fates', () => {
   test('the plan rows, spot-checked', () => {
     const fate = (path: string) => fateOf(path);
     expect(fate('/vergleich/ris-und-google/')).toEqual({ status: 301, location: glossaryPath('de', 'ris') });
-    expect(fate('/en/comparisons/chatgpt/')).toEqual({ status: 301, location: ROUTES.architectureAi.en });
+    expect(fate('/en/comparisons/chatgpt/')).toEqual({ status: 301, location: ROUTES.comparison.en });
     expect(fate('/anwendungen/bueroarchiv/')).toEqual({ status: 301, location: ROUTES.home.de });
     expect(fate('/anwendungen/aufenthaltsraum/')).toEqual({ status: 301, location: glossaryPath('de', 'aufenthaltsraum') });
     expect(fate('/fuer/architekturbueros/')).toEqual({ status: 301, location: ROUTES.firms.de });
@@ -74,7 +74,7 @@ describe('route fates', () => {
   });
 
   test('old aliases resolve straight to the final target', () => {
-    expect(fateOf('/en/vergleich/perplexity/')).toEqual({ status: 301, location: ROUTES.architectureAi.en });
+    expect(fateOf('/en/vergleich/perplexity/')).toEqual({ status: 301, location: ROUTES.comparison.en });
     expect(fateOf('/en/glossar/ris/')).toEqual({ status: 301, location: glossaryPath('en', 'ris') });
     expect(fateOf('/de/glossar/ris/')).toEqual({ status: 301, location: glossaryPath('de', 'ris') });
     expect(fateOf('/en/baurecht/tirol/')).toEqual({ status: 301, location: statePath('en', 'tirol') });
