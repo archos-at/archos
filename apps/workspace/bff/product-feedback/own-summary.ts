@@ -3,15 +3,11 @@ import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
 import type { PosthogSupportConfig, SupportTicket } from '@/lib/posthog-support/types'
 import { plainExcerptText } from './feedback-images'
 import type { OwnProductFeedbackSummary } from './types'
+import { excerptAround } from '@/lib/text/excerpt'
 
 const EXCERPT_LENGTH = 140
 
 const TICKET_SETUP_GRACE_MS = 60_000
-
-function excerptOf(message: string): string {
-  const flat = plainExcerptText(message).replace(/\s+/g, ' ').trim()
-  return flat.length > EXCERPT_LENGTH ? `${flat.slice(0, EXCERPT_LENGTH - 1)}…` : flat
-}
 
 export function hasUpdateSince(row: ProductFeedback, ticket: SupportTicket | null): boolean {
   if (!ticket) return false
@@ -31,7 +27,7 @@ export function toOwnSummary(
   return {
     id: row.id,
     kind: row.kind,
-    excerpt: excerptOf(row.message),
+    excerpt: excerptAround(plainExcerptText(row.message), null, EXCERPT_LENGTH),
     createdAt,
     status: ticket?.status ?? null,
     ticketNumber: ticket?.ticketNumber ?? null,
