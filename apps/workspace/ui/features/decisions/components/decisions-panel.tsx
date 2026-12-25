@@ -142,19 +142,22 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     if (decision.standing === 'unconfirmed' && !decision.waitsForMe && decision.askedName) toast.success(t('nowAsked', { name: decision.askedName }))
   }
   const [sending, setSending] = useState<ReadonlyMap<string, DecisionAction>>(() => new Map())
-  const atOnce = async (action: DecisionAction, { id }: DecisionView, write: () => Promise<unknown>, done: string): Promise<void> => {
+  const atOnce = async <T,>(action: DecisionAction, { id }: DecisionView, write: () => Promise<T>, done: string | ((written: T) => string)): Promise<void> => {
     if (sending.has(id)) return
     setSending((was) => new Map(was).set(id, action))
     try {
-      await write()
-      toast.success(done)
+      const written = await write()
+      toast.success(typeof done === 'string' ? done : done(written))
     } catch (error) {
       toast.error(t(`refused.${refusalOf(error)}`))
     }
     await log.refresh().finally(() => setSending((was) => new Map([...was].filter(([one]) => one !== id))))
   }
   const takeBack = async (decision: DecisionView): Promise<void> => {
-    if (decision.standing === 'outdated') return atOnce('holdsAgain', decision, () => takeBackConfirmation(projectId, decision), t('holdsAgain', { statement: decision.statement }))
+    const { statement } = decision
+    if (decision.standing === 'outdated') {
+      return atOnce('holdsAgain', decision, () => takeBackConfirmation(projectId, decision), ({ answered: [now] }) => t(now?.decision?.standing === 'confirmed' ? 'holdsAgain' : 'staysReplaced', { statement }))
+    }
     const again = holdingAgain(log.decisions, decision).map(({ statement }) => t('quoted', { statement }))
     await atOnce('takeBack', decision, () => takeBackConfirmation(projectId, decision), again.length > 0 ? t('takenBackAndHolds', { count: again.length, statements: words.listed(again) }) : t('takenBack'))
   }

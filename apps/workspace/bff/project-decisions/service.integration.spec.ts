@@ -485,6 +485,17 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
         expect((await seenBy('timo', oil.id)).nowHolds).toMatchObject([{ decisionId: pump.id }])
       })
 
+      it('and names what is recorded for it afterwards, so that undoing the end does not bring it back', async () => {
+        const { gas } = await chain('Tenne')
+        const [{ decision: over }] = (await answer('nora', gas, { answer: 'outdated' })).answered
+        const pump = await record('timo', { statement: 'Tenne Wärmepumpe', decidedByUserId: 'me', replaces: [gas.id] })
+        expect(await seenBy('nora', gas.id)).toMatchObject({ standing: 'outdated', nowHolds: [{ decisionId: pump.id }] })
+        vi.mocked(onDecisionAnswered).mockClear()
+        const [{ decision: undone }] = (await answer('nora', over!, { answer: 'take_back' })).answered
+        expect(undone).toMatchObject({ standing: 'replaced', nowHolds: [{ decisionId: pump.id }] })
+        expect(onDecisionAnswered).not.toHaveBeenCalled()
+      })
+
       it('never lets it hold beside the one that took its place, whichever is said first', async () => {
         const { gas } = await chain('Stall')
         const pump = await record('nora', { statement: 'Stall Wärmepumpe', decidedByUserId: 'me' })

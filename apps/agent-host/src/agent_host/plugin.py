@@ -47,6 +47,7 @@ from .routes.cleanup_proposal import add_cleanup_proposal_routes
 from .routes.collection_routes import add_collection_routes
 from .routes.config_info import add_config_info_routes
 from .routes.consistency_check import add_consistency_check_routes
+from .routes.decision_suggestion import add_decision_suggestion_routes
 from .routes.design_preview import add_design_preview_routes
 from .routes.dictation import add_dictation_routes
 from .routes.document_search import add_document_search_routes
@@ -219,6 +220,7 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
         add_generate_conversation_title_routes,
         add_dictation_routes,
         add_consistency_check_routes,
+        add_decision_suggestion_routes,
         add_feedback_digest_routes,
         add_lesson_distill_routes,
         add_note_embedding_routes,

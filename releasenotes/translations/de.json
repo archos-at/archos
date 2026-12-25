@@ -12420,6 +12420,10 @@
     "de": "Wenn Sie eine Datei bearbeiten, während ARCHOS sie verarbeitet, bleibt Ihre Version erhalten."
   },
   {
+    "en": "When you end a decision and then record what holds now, the ended one names the new one, so nobody records it a second time.",
+    "de": "Wenn Sie eine Entscheidung beenden und anschließend festhalten, was nun gilt, verweist die beendete Entscheidung auf die neue, damit niemand diese ein zweites Mal erfassen muss."
+  },
+  {
     "en": "When you file a draft or a file {productName} made into the project, a small dialog now lets you pick the folder, or start a new one, and change the name while the file keeps its extension. The card then says which folder the draft is in, so you find it again without searching.",
     "de": "Wenn Sie einen Entwurf oder eine mit {productName} erstellte Datei im Projekt ablegen, können Sie jetzt in einem kleinen Dialog den Ordner auswählen oder einen neuen anlegen und den Namen ändern, während die Dateiendung erhalten bleibt. Auf der Karte sehen Sie anschließend, in welchem Ordner sich der Entwurf befindet, damit Sie ihn ohne Suchen wiederfinden."
   },
@@ -12906,6 +12910,10 @@
   {
     "en": "While you walk through a model, a small plan of your storey in the corner shows where you stand and where you look. Click a spot on it to go there without turning.",
     "de": "Während Sie ein Modell begehen, zeigt ein kleiner Grundriss Ihres Geschosses in der Ecke Ihren Standort und Ihre Blickrichtung. Klicken Sie auf eine Stelle darin, um dorthin zu wechseln, ohne sich zu drehen."
+  },
+  {
+    "en": "While you write down a decision, ARCHOS suggests the folder it belongs in and shows an earlier one that can no longer hold beside it, even if the two share no word. You choose what becomes of the earlier one, and a decision you mark as internal before you write it is left out.",
+    "de": "Während Sie eine Entscheidung festhalten, schlägt ARCHOS den passenden Ordner vor und zeigt eine frühere Entscheidung an, die sich damit nicht mehr vereinbaren lässt – auch wenn beide kein Wort gemeinsam haben. Sie entscheiden, was mit der früheren geschieht. Eine Entscheidung, die Sie vor dem Festhalten als intern kennzeichnen, wird nicht berücksichtigt."
   },
   {
     "en": "Whoever commissioned a report can now release it. Piloti files a report under the name of the person who asked for it, and that person was treated as its author and so could not release it.",
