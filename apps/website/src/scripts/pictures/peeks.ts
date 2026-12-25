@@ -10,7 +10,9 @@ export function peeksOf({ one, all }: Player): Peeks {
   return {
     peek: (index) => {
       for (const card of all('[data-peek]')) toggle(card, card.dataset.peek === String(index))
-      for (const chip of all('[data-source]')) chip.setAttribute('aria-expanded', String(chip.dataset.source === String(index)))
+      for (const chip of all('[data-source], [data-cites]')) {
+        chip.setAttribute('aria-expanded', String((chip.dataset.source ?? chip.dataset.cites) === String(index)))
+      }
     },
     isOpen: (index) => one(`[data-peek="${index}"]`).hasAttribute('data-on'),
   }

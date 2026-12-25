@@ -18,6 +18,7 @@
 .revision-item:is(:hover, [aria-pressed="true"]) > svg { opacity: 1; }
 .revision-end { display: grid; gap: 14px; margin-top: 14px; }
 .revision-end > .app-button { width: fit-content; }
+.revision-talk .app-status { align-self: start; }
 .revision-chat > .app-peek { left: var(--peek-left, 62px); top: var(--peek-top, 120px); transform-origin: 20% 0; }
 
 .revision-plan { display: flex; flex-direction: column; min-width: 0; background: var(--app-paper); }
@@ -31,6 +32,8 @@
 .revision-pane:has([data-legend][data-on]) .revision-sheet > img:first-child { opacity: 0.74; }
 .revision-sheet > img { display: block; width: 100%; height: auto; }
 .app-region { position: absolute; left: calc(var(--x) / 1376 * 100%); top: calc(var(--y) / 1656 * 100%); width: calc(var(--w) / 1376 * 100%); height: calc(var(--h) / 1656 * 100%); }
+.app-region { transition: opacity 180ms; }
+.app-region[data-aside] { opacity: 0; pointer-events: none; }
 .app-region > i { position: absolute; inset: 0; border: calc(1.25px / var(--z)) solid var(--app-mark); border-radius: calc(4px / var(--z)); background: none; opacity: 0; transition: opacity 260ms ease-out; }
 .app-region > .app-mark { left: 50%; bottom: 100%; margin: 0 0 calc(5px / var(--z)) -12px; transform: scale(calc(1 / var(--z))); transform-origin: 12px 100%; }
 .app-region > .app-mark[data-on] { transition: opacity 180ms ease-out, scale 360ms cubic-bezier(0.2, 1.5, 0.4, 1), visibility 0ms, transform 900ms cubic-bezier(0.5, 0, 0.1, 1), margin 900ms cubic-bezier(0.5, 0, 0.1, 1); }

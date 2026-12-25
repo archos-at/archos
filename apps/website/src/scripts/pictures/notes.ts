@@ -7,7 +7,7 @@ const AREA_SIZE = [170, 66] as const
 const HOMES = {
   wide: { lena: [250, 395], jonathan: [1420, 335] },
   middle: { lena: [560, 398], jonathan: [1350, 335] },
-  narrow: { lena: [622, 330], jonathan: [780, 396] },
+  narrow: { lena: [622, 296], jonathan: [780, 396] },
 } as const satisfies Record<string, Record<'lena' | 'jonathan', Point>>
 const CARD_WIDTH = 272
 const CARD_HEIGHT = 100
@@ -26,12 +26,12 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const spoken = one('[data-text]')
   const entry = one('[data-entry="1"]')
   const entryText = entry.firstElementChild as HTMLElement
-  const [placeholder, reply] = [entryText.textContent ?? '', one('[data-answer] p').textContent ?? '']
+  const reply = one('[data-answer] p').textContent ?? ''
   const answer = spoken.dataset.text ?? ''
   const words = frame.dataset
   const homes = HOMES[crop]
-  const clearOfSecond: Point = { wide: [330, 345], middle: [560, 420], narrow: [470, 352] }[crop] as unknown as Point
-  const aside: Point = crop === 'narrow' ? [622, 330] : [560, 420]
+  const clearOfSecond: Point = { wide: [330, 345], middle: [404, 362], narrow: [470, 352] }[crop] as unknown as Point
+  const aside: Point = crop === 'narrow' ? [622, 296] : [560, 420]
   const cursors = all('[data-cursor]')
 
   const open = (number: number | null): void => {
@@ -57,7 +57,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   const types = (text: string | null): void => {
     entry.toggleAttribute('data-typing', text !== null)
     entry.toggleAttribute('data-short', (text ?? '').length < SHORT)
-    say(entryText, text ?? placeholder)
+    say(entryText, text ?? '')
   }
   const quiet = (): void => {
     lena.says(null)
@@ -158,9 +158,31 @@ export function directNotes(player: Player, takePart: () => void): Scene {
   }
   for (const card of [...all('.app-card'), area]) card.addEventListener('click', (event) => event.stopPropagation())
   for (const close of all('[data-close]')) {
-    close.addEventListener('click', () => {
+    close.addEventListener('click', (event) => {
+      event.stopPropagation()
       takePart()
       open(null)
+    })
+  }
+  for (const form of all<HTMLFormElement>('form[data-entry]')) {
+    const [input, card] = [form.querySelector('input'), form.closest<HTMLElement>('[data-card]')]
+    const said = scene.querySelector<HTMLTemplateElement>('[data-said-by-you]')
+    if (!input || !card || !said) continue
+    const keepsOpen = (): void => {
+      takePart()
+      open(Number(card.dataset.card))
+    }
+    card.addEventListener('click', keepsOpen)
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const text = input.value.trim()
+      if (!text) return
+      const message = said.content.cloneNode(true) as DocumentFragment
+      say(message.querySelector('p') as HTMLElement, text)
+      for (const earlier of card.querySelectorAll('[data-said]')) earlier.remove()
+      card.querySelector('.app-thread')?.append(message)
+      form.reset()
+      input.blur()
     })
   }
   const shows = (index: number): void => {
@@ -170,7 +192,11 @@ export function directNotes(player: Player, takePart: () => void): Scene {
     peek(was ? null : index)
   }
   for (const chip of all('[data-source]')) chip.addEventListener('click', () => shows(Number(chip.dataset.source)))
-  area.addEventListener('click', () => shows(0))
+  for (const asked of [area, one('[data-ask]')]) asked.addEventListener('click', () => shows(0))
+  one('[data-add]').addEventListener('click', () => {
+    takePart()
+    leaveNote(0.46, 0.34)
+  })
   for (const face of all('[data-show]')) {
     face.addEventListener('click', () => {
       takePart()
@@ -240,6 +266,7 @@ export function directNotes(player: Player, takePart: () => void): Scene {
       rest(!player.still)
     },
     reset: () => {
+      for (const said of all('[data-said]')) said.remove()
       quiet()
       works(false)
       answers(false)

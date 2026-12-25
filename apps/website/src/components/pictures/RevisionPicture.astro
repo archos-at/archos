@@ -55,12 +55,12 @@ const person = notes.people.jonathan;
             <p class="revision-words"><Answer parts={c.answer} sources={c.sources} /></p>
             <ol class="revision-list">
               {c.items.map((item, i) => (
-                <li class="grows" data-item={i}><div><button type="button" class="revision-item" data-shows={i} aria-pressed="false" aria-label={`${item.title}, ${c.shows}`}><span class="app-dot" aria-hidden="true">{i + 1}</span><strong>{item.title}</strong><Icon name="chevron-right" /></button></div></li>
+                <li class="grows" data-item={i}><div><button type="button" class="revision-item" data-shows={i} aria-pressed="false"><span class="app-dot" aria-hidden="true">{i + 1}</span><strong>{item.title}</strong><Icon name="chevron-right" /></button></div></li>
               ))}
             </ol>
             <div class="revision-end fades" data-done>
               <p class="app-evidence">{c.evidence}{c.sources.map((source, i) => <Source index={i} source={source} number={i + 1} />)}</p>
-              <span class="app-button" aria-hidden="true"><Icon name="layers" />{c.open}</span>
+              <button type="button" class="app-button" data-compare><Icon name="layers" />{c.open}</button>
             </div>
           </div>
         </div>
@@ -76,7 +76,7 @@ const person = notes.people.jonathan;
           <img class="revision-new fades" data-dropped src={dropped.src} width={dropped.width} height={dropped.height} alt="" draggable="false" />
           {c.items.map((_, i) => <img class="revision-new fades" data-new={i} src={added.src} width={added.width} height={added.height} alt="" draggable="false" />)}
           {c.items.map((item, i) => (
-            <button type="button" class="app-region" data-mark={i} aria-label={item.title}><i></i><Mark number={i + 1} label={item.mark} /></button>
+            <button type="button" class="app-region" data-mark={i}><i></i><Mark number={i + 1} label={item.mark} /></button>
           ))}
         </div>
         <p class="app-legend fades" data-legend><span>{c.compared}</span><i>{c.added}</i><i class="is-dropped">{c.dropped}</i></p>

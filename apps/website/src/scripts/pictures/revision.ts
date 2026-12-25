@@ -7,6 +7,8 @@ const MIDDLE_OF_MODULE = [700, 800] as const
 const CLOSE = 1.6
 const TYPED_MS = 16
 const PEEK_WIDTH = 268
+const DOT = 12
+const AIR = 8
 
 export function directRevision(player: Player, takePart: () => void): Scene {
   const { one, all, wait, crop } = player
@@ -15,6 +17,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
   const frame = one('.app-window')
   const hand = cursorOf(player, 'visitor')
   const chat = one('.revision-chat')
+  const legend = one('[data-legend]')
   const question = one('[data-question]')
   const words = all('[data-part]')
   const marks = all('[data-mark]')
@@ -33,7 +36,21 @@ export function directRevision(player: Player, takePart: () => void): Scene {
       : [MIDDLE_OF_MODULE[0] * k, MIDDLE_OF_MODULE[1] * k]
     const within = (at: number, room: number, size: number): number => Math.min(0, Math.max(room - size * zoom, room / 2 - at * zoom))
     sheet.style.setProperty('--z', String(zoom))
-    sheet.style.transform = `translate(${within(x, width, PLAN[0] * k)}px, ${within(y, height, PLAN[1] * k)}px) scale(${zoom})`
+    const [across, down] = [within(x, width, PLAN[0] * k), within(y, height, PLAN[1] * k)]
+    sheet.style.transform = `translate(${across}px, ${down}px) scale(${zoom})`
+    for (const other of marks) {
+      const [dotX, dotY] = dotOf(other, zoom)
+      other.toggleAttribute('data-aside', other !== mark && !standsFree(across + dotX, down + dotY))
+    }
+  }
+  const dotOf = (mark: HTMLElement, zoom: number): [number, number] => mark.dataset.mark === '2'
+    ? [(mark.offsetLeft + mark.offsetWidth) * zoom + 6 + DOT, (mark.offsetTop + mark.offsetHeight / 2) * zoom]
+    : [(mark.offsetLeft + mark.offsetWidth / 2) * zoom, mark.offsetTop * zoom - 5 - DOT]
+  const standsFree = (x: number, y: number): boolean => {
+    const room = DOT + AIR
+    const box = [legend.offsetLeft - (crop === 'narrow' ? 0 : legend.offsetWidth / 2), legend.offsetTop]
+    const inside = x > room && y > room && x < pane.offsetWidth - room && y < pane.offsetHeight - room
+    return inside && (y < box[1] - room || x < box[0] - room || x > box[0] + legend.offsetWidth + room)
   }
   const looksAround = async (): Promise<void> => {
     const list = one('.revision-list')
@@ -70,7 +87,8 @@ export function directRevision(player: Player, takePart: () => void): Scene {
     const card = one(`[data-peek="${index}"]`)
     const [left, below] = over(chip, chat, [0, 1])
     const fits = below + card.offsetHeight + 16 < chat.offsetHeight
-    card.style.setProperty('--peek-top', `${fits ? below + 8 : below - chip.offsetHeight - card.offsetHeight - 8}px`)
+    const above = crop === 'narrow' ? over(one('.revision-list'), chat, [0, 0])[1] : below - chip.offsetHeight - card.offsetHeight - 8
+    card.style.setProperty('--peek-top', `${fits ? below + 8 : above}px`)
     card.style.setProperty('--peek-left', `${Math.max(10, Math.min(left, chat.offsetWidth - PEEK_WIDTH - 12))}px`)
     peek(index)
     show(index)
@@ -83,6 +101,22 @@ export function directRevision(player: Player, takePart: () => void): Scene {
       show(was ? null : Number(button.dataset.shows ?? button.dataset.mark))
     })
   }
+  const comparesAgain = async (): Promise<void> => {
+    takePart()
+    const plan = (index: number, on: boolean): void => {
+      toggle(one(`[data-new="${index}"]`), on)
+      toggle(one(`[data-mark="${index}"] > .app-mark`), on)
+    }
+    for (const index of marks.keys()) plan(index, false)
+    toggle(one('[data-dropped]'), false)
+    await wait(900)
+    toggle(one('[data-dropped]'), true)
+    for (const index of marks.keys()) {
+      plan(index, true)
+      await wait(450)
+    }
+  }
+  one('[data-compare]').addEventListener('click', () => void comparesAgain().catch(() => undefined))
   for (const chip of all('[data-source], [data-cites]')) chip.addEventListener('click', () => passage(chip))
   for (const card of all('[data-peek]')) card.addEventListener('click', () => peek(null))
 
@@ -139,6 +173,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
       works(true)
       await wait(1100)
       works(false)
+      await wait(200)
       compares(true)
       for (const index of marks.keys()) {
         toggle(words[index], true)

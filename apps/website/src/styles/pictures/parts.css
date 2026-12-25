@@ -59,6 +59,9 @@
 .app-bar { position: relative; z-index: 9; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 16px; background: var(--app-paper); border-bottom: 1px solid var(--app-line); }
 .app-file { min-width: 0; margin-right: auto; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .app-faces { display: flex; }
+.app-faces > button { position: relative; }
+.app-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-said] > .app-face { font-size: 9px; }
 .app-faces > button { margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: 0 0 0 2px var(--app-paper); }
 .app-faces .app-face { width: 28px; height: 28px; }
 .app-face { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in oklab, var(--tint) 16%, var(--app-paper)); color: color-mix(in oklab, var(--tint) 55%, var(--app-ink)); font-size: 10px; font-weight: 500; line-height: 1; }
@@ -114,8 +117,8 @@ button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 .app-message small { color: var(--app-muted); font-weight: 440; }
 .app-entry { display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 12px 12px; padding: 0 6px 0 10px; border-radius: 8px; background: color-mix(in oklch, var(--app-desk) 55%, var(--app-paper)); box-shadow: 0 0 0 1px var(--app-line); }
 .app-entry > span:first-child, .app-entry > input { flex: 1; min-width: 0; overflow: hidden; color: var(--app-muted); white-space: nowrap; }
-.app-entry[data-typing] > .app-mention { display: none; }
-.app-entry[data-typing] > span:first-child { display: flex; justify-content: flex-end; color: var(--app-ink); mask: linear-gradient(90deg, transparent, black 16px); }
+.app-entry[data-entry] > span:first-child, .app-entry[data-typing] > :is(.app-mention, input), .app-entry:focus-within > .app-mention { display: none; }
+.app-entry[data-typing] > span:first-child { display: flex !important; justify-content: flex-end; color: var(--app-ink); mask: linear-gradient(90deg, transparent, black 16px); }
 .app-entry[data-typing][data-short] > span:first-child { justify-content: flex-start; mask: none; }
 .app-entry[data-typing] > span:first-child::after { content: ""; display: inline-block; width: 1px; height: 14px; margin-left: 1px; vertical-align: -2px; background: var(--app-ink); }
 .app-entry > input { height: 100%; padding: 0; border: 0; outline: 0 !important; background: none; color: var(--app-ink); font: inherit; user-select: text; }

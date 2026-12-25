@@ -23,7 +23,7 @@ const { derivation: c, shelves } = withName(copy[locale]);
 <MovingPicture name="sources" locale={locale} alt={alt} class={className}>
   <div class="app-window">
     <p class="app-bubble app-pops" data-question>{c.question}</p>
-    <div class="sources-panel" data-panel>
+    <div class="sources-panel fades" data-panel>
       <div class="takes-turns sources-head">
         <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.reading}</span></p>
         <p class="app-status fades" data-done><Icon name="circle-check" /><strong>{c.name} · {c.cited}</strong><Icon name="chevron-down" /></p>

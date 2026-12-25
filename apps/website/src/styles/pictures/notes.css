@@ -43,3 +43,7 @@
 [data-crop="narrow"] .notes-area > .app-mark { top: auto; bottom: -13px; }
 [data-crop="middle"] [data-card="2"] { --y: 66; }
 [data-crop="narrow"] [data-cursor="jonathan"] > span { left: auto; right: 100%; transform-origin: 100% 0; }
+[data-crop="narrow"] [data-cursor="jonathan"] > .is-saying { right: -50px; top: 24px; }
+[data-crop="narrow"] .app-faces > button { margin-left: 3px; }
+[data-picture="notes"] .app-pager { transition: opacity 200ms; }
+[data-picture="notes"] .app-desk:has([data-card][data-on] [data-said]) > .app-pager, [data-crop="narrow"] .app-sheet:has([data-card][data-on] [data-said]) > [data-cursor="jonathan"] { opacity: 0; }

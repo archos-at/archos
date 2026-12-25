@@ -35,7 +35,12 @@ export function directSources(player: Player, takePart: () => void): Scene {
     const lowest = answer.offsetTop - passage.offsetHeight - EDGE
     const right = frame.offsetWidth - passage.offsetWidth - (crop === 'wide' ? 24 : EDGE)
     passage.style.setProperty('--peek-left', `${Math.max(crop === 'narrow' ? EDGE : panel.offsetLeft, Math.min(left - passage.offsetWidth / 2, right))}px`)
-    passage.style.setProperty('--peek-top', `${Math.max(panel.offsetTop, Math.min(top - passage.offsetHeight / 2, lowest))}px`)
+    passage.style.minHeight = ''
+    const wanted = Math.min(top - passage.offsetHeight / 2, lowest)
+    const belowHeading = over(card, frame, [0, 0])[1] - EDGE
+    const raised = wanted < belowHeading
+    passage.style.setProperty('--peek-top', `${raised ? panel.offsetTop : wanted}px`)
+    if (raised) passage.style.minHeight = `${over(card, frame, [0, 1])[1] + EDGE - panel.offsetTop}px`
     cites([index])
     peek(index)
   }
@@ -72,7 +77,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
     toggle(passing, false)
   }
   const shows = (on: boolean): void => {
-    for (const shown of [question, unused, answer, ...cards, ...parts]) toggle(shown, on)
+    for (const shown of [question, panel, unused, answer, ...cards, ...parts]) toggle(shown, on)
     done(on)
     draw(on ? 1 : 0)
   }
@@ -95,6 +100,7 @@ export function directSources(player: Player, takePart: () => void): Scene {
     story: async () => {
       toggle(question, true)
       await wait(600)
+      toggle(panel, true)
       works(true)
       await wait(500)
       await Promise.all([
@@ -113,7 +119,6 @@ export function directSources(player: Player, takePart: () => void): Scene {
       await wait(180)
       toggle(unused, true)
       toggle(answer, true)
-      await wait(300)
       for (const part of parts) {
         toggle(part, true)
         if (citedIn(part).length === 0) continue
