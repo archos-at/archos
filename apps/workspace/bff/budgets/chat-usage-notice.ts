@@ -4,14 +4,16 @@ import { canManageBudgets } from '@/lib/authz/organizations'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getBudgetUtilisation } from './budget-utilisation'
 import { decideUsageNotice, type ChatUsageNotice } from './usage-notice'
-import { visibleProjectId } from './visible-project'
 
 export async function getChatUsageNotice(
   session: AuthorizedSession,
   requested: { projectId?: string } = {},
   now: Date = new Date(),
 ): Promise<ChatUsageNotice | null> {
-  const projectId = await visibleProjectId(session, requested.projectId)
+  const projectId =
+    requested.projectId && (await can(session, 'project:view', { type: 'project', id: requested.projectId }))
+      ? requested.projectId
+      : null
   const decision = decideUsageNotice(await getBudgetUtilisation(session.organizationId, session.userId, projectId), now)
   if (!decision) return null
 
