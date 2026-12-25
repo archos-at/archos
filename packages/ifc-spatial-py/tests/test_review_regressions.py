@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import ifcopenshell
@@ -990,3 +991,16 @@ class TestASideIsNotDecidedByTheRoomsWeCouldPlace:
 
         model.geometry = _one_room_on_the_plane  # type: ignore[method-assign]
         assert op._rooms_on_one_side(model, wall, rooms) is True
+
+
+class TestACaveatPointsOnlyAtKeysAnAnswerHas:
+    def test_every_key_it_names_is_written_by_some_answer(self) -> None:
+        sources = {path.name: path.read_text(encoding="utf-8") for path in Path(op.__file__).parent.glob("*.py")}
+        keys = {key for source in sources.values() for key in re.findall(r'"(\w+)":', source)}
+        dangling = [
+            f"{name}: „{named}“"
+            for name, source in sources.items()
+            for named in re.findall(r"unter „(\w+)“", source)
+            if named not in keys
+        ]
+        assert dangling == []

@@ -267,7 +267,7 @@ def _compartment_caveat(
     if duplicates:
         parts.append(
             f"{len(duplicates)} Raum/Räume wurden über mehr als einen Weg erreicht und nur EINMAL gezählt; "
-            "sie stehen unter „doppelt“. Ohne diese Entdopplung wäre die Fläche um deren Größe zu groß."
+            "sie stehen unter „duplicates“. Ohne diese Entdopplung wäre die Fläche um deren Größe zu groß."
         )
     if overlaps:
         overlapping = round(sum(entry["area"] for entry in overlaps), 3)

@@ -64,7 +64,7 @@ def egress_path(model: SpatialModel, space_global_id: str) -> Answer[dict[str, A
             method,
             "egressPath",
             "einen Raum (IfcSpace)",
-            "für eine Tür: opensTo() liefert die Räume, die sie connects",
+            "für eine Tür: opensTo() liefert die Räume, die sie verbindet",
         )
 
     build = _cached_build(model)
@@ -159,7 +159,7 @@ def reachable_from(model: SpatialModel, space_global_id: str) -> Answer[dict[str
             method,
             "reachableFrom",
             "einen Raum (IfcSpace)",
-            "für eine Tür: opensTo() liefert die Räume, die sie connects",
+            "für eine Tür: opensTo() liefert die Räume, die sie verbindet",
         )
 
     build = _cached_build(model)

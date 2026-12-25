@@ -246,7 +246,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
     if unknown:
         caveat += (
             f" Bei {len(unknown)} Öffnung(en) ließ sich außen/innen nicht bestimmen — sie sind WEDER "
-            "eingerechnet noch verworfen und stehen unter „unbestimmt“. Abhilfe: IsExternal an der Wand "
+            "eingerechnet noch verworfen und stehen unter „undetermined“. Abhilfe: IsExternal an der Wand "
             "setzen. Solange das offen ist, ist der Anteil eine Untergrenze."
         )
     if not external:

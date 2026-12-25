@@ -209,7 +209,7 @@ def test_a_door_whose_rooms_cannot_be_resolved_is_reported_not_dropped() -> None
     assert [entry["globalId"] for entry in answer.value.unresolved] == ["2Haus0Raeume00Door0001"]
     assert "Körpergeometrie für" in answer.value.unresolved[0]["why"]
     assert not answer.value.unresolved[0]["why"].startswith("kein")
-    assert "unbestimmt" in answer.caveat
+    assert "„undetermined“" in answer.caveat
     egress = ci.egress_path(model, "2Haus0Raeume00Space001")
     assert not egress.decidable
 

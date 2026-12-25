@@ -175,7 +175,7 @@ FIRE_ASPECTS = {
     ),
     "doorGraph": (
         "the whole building's walkable graph: rooms as nodes, outside as its own node, doors as edges, "
-        "plus the doors that became neither (unbestimmt, ausgeschlossen). A room with no edge has no "
+        "plus the doors that became neither (undetermined, excluded). A room with no edge has no "
         "way out; an unresolved door is a hole in every route. Takes no global_id"
     ),
 }
@@ -185,7 +185,7 @@ ENVELOPE_ASPECTS = {
     "thermalEnvelope": (
         "which elements form the boundary between heated inside and outside, grouped by kind, each "
         "with its area, its declared U-value and which rung decided it (declared IsExternal or inferred "
-        "from room contact), plus interior (decided, left out) and unbestimmt (neither counted nor "
+        "from room contact), plus interior (decided, left out) and undetermined (neither counted nor "
         "discarded)"
     ),
     "areaByOrientation": (
