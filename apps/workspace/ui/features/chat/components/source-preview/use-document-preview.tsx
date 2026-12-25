@@ -97,7 +97,6 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
         page: shown?.page ?? target.page,
         passage: regions?.length ? null : (shown?.snippet ?? target.snippet),
         regions,
-        tint: citation?.document.tint,
       })
       if (inView.outcome === 'shown' || inView.outcome === 'superseded') {
         setIsResolving(false)

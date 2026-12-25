@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, useState, type RefObject } from 'react'
 
 /** How soon after one document left its place another has to come there to take over from it. */
 const TAKES_OVER_WITHIN_MS = 900
@@ -38,9 +38,27 @@ function pageBefore(): HTMLCanvasElement | null {
   return left && isRecent(left.at) ? left.picture : null
 }
 
+export interface LingeringPage {
+  hold: (node: HTMLElement | null) => void
+  lingers: boolean
+}
+
+function usePageBefore(takesOver: boolean): LingeringPage & { picture: HTMLCanvasElement | null } {
+  const [picture] = useState(() => (takesOver ? pageBefore() : null))
+  const hold = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node || !picture || picture.parentElement === node) return
+      picture.style.cssText = 'width:100%;height:auto'
+      node.append(picture)
+    },
+    [picture],
+  )
+  return { picture, hold, lingers: picture !== null }
+}
+
 /** The page that stood here before stays until the one that was asked for can take its place, so going from source to source never empties the view. */
-export function useLingeringPage(frame: RefObject<HTMLElement | null>, { takesOver }: { takesOver: boolean }): { hold: (node: HTMLElement | null) => void; lingers: boolean } {
-  const [before] = useState(() => (takesOver ? pageBefore() : null))
+export function useLingeringPage(frame: RefObject<HTMLElement | null>, { takesOver }: { takesOver: boolean }): LingeringPage {
+  const before = usePageBefore(takesOver)
   useLayoutEffect(() => {
     const node = frame.current
     if (!node) return
@@ -57,13 +75,18 @@ export function useLingeringPage(frame: RefObject<HTMLElement | null>, { takesOv
       if (picture) left = { picture, at: performance.now() }
     }
   }, [frame])
-  const held = useRef(before)
-  return {
-    lingers: before !== null,
-    hold: (node) => {
-      if (!node || !held.current || held.current.parentElement === node) return
-      held.current.style.cssText = 'width:100%;height:auto'
-      node.append(held.current)
-    },
-  }
+  return before
+}
+
+/** The page that stood here before, kept in view and handed on to the document that opens here next. */
+export function useCarriedPage({ takesOver }: { takesOver: boolean }): LingeringPage {
+  const before = usePageBefore(takesOver)
+  const { picture } = before
+  useLayoutEffect(() => {
+    if (!picture) return
+    return () => {
+      left = { picture, at: performance.now() }
+    }
+  }, [picture])
+  return before
 }

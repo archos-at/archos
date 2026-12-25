@@ -3,7 +3,6 @@ import { create } from 'zustand'
 import { MAX_VIEWER_PASSAGE_CHARS, type WireEvent } from '@/adapters/api/wire-v2'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { isTextFile } from '@/lib/documents/preview-types'
-import type { SourceTint } from '@/lib/source-kinds'
 
 export const VIEWER_ACTION_NAMES = [
   'open_document',
@@ -23,7 +22,6 @@ export type CitedRegion = { box: [number, number, number, number]; label?: strin
 export type ViewerActionCall = Omit<WireViewerAction, 'tool_call_name'> & {
   tool_call_name: ViewerActionName
   regions?: readonly CitedRegion[]
-  tint?: SourceTint
 }
 
 const KNOWN: ReadonlySet<string> = new Set(VIEWER_ACTION_NAMES)
@@ -290,7 +288,6 @@ export const citationViewerAction = (cited: {
   page: number | null | undefined
   passage?: string | null
   regions?: readonly CitedRegion[] | null
-  tint?: SourceTint
 }): ViewerActionCall => {
   const isTextual = isTextFile({ contentType: cited.contentType, filename: cited.documentName })
   const page = isTextual ? null : (cited.page ?? null)
@@ -312,7 +309,7 @@ export const citationViewerAction = (cited: {
   const words = cited.passage?.trim()
   const passage = isTextual ? words : words?.slice(0, MAX_VIEWER_PASSAGE_CHARS)
   if ((page || isTextual) && passage) {
-    return { tool_call_id: id, tool_call_name: 'highlight_passage', args: { ...base, passage }, tint: cited.tint }
+    return { tool_call_id: id, tool_call_name: 'highlight_passage', args: { ...base, passage } }
   }
   return { tool_call_id: id, tool_call_name: 'open_document', args: base }
 }

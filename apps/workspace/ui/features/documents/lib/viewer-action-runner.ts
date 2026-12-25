@@ -88,7 +88,6 @@ function openAtPlace(call: ViewerActionCall, row: ReadRow, room: boolean): Viewe
     fileId: row.id,
     page: isTextual ? null : (page ?? null),
     passage: call.tool_call_name === 'highlight_passage' ? passage : null,
-    tint: call.tint,
     regions: call.tool_call_name === 'highlight_region' && !isTextual ? regionsOf(call) : null,
     key: call.tool_call_id,
   })

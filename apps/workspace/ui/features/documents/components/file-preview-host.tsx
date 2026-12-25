@@ -125,12 +125,12 @@ export function FilePreviewHost({
     if (handoff && onChat) endHandoff()
   }, [handoff, onChat, endHandoff])
 
-  const lastArrival = useRef<string | null>(null)
+  const isSeatLent = useSeatBesideChat((state) => state.fileName !== null)
+  const stoodBeside = useRef(false)
   useEffect(() => {
-    const arrival = peeking && fileId ? fileId : null
-    if (arrival && arrival !== lastArrival.current) setArriving(true)
-    lastArrival.current = arrival
-  }, [peeking, fileId])
+    if (peeking && !stoodBeside.current) setArriving(true)
+    stoodBeside.current = peeking || isSeatLent
+  }, [peeking, isSeatLent])
 
   useEffect(() => {
     if (!chromeVisible || !overlay) return

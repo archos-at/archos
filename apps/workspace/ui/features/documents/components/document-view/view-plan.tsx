@@ -8,7 +8,7 @@ import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
-import { PdfDocumentView } from '@/features/knowledge'
+import { PageAhead, PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
 import { PageDocument, type PageDiscussion } from '../../pages'
 import { EVIDENCE_INK } from '@/shared/cards/look'
@@ -33,7 +33,7 @@ import { useMarkAboveSheet } from './mark-above-sheet'
 import { useExtentsFit, usePlanStage, useStageFoot } from './stage-fit'
 import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
-import { PageAhead, PageMock } from './page-mock'
+import { PageMock } from './page-mock'
 import { FileTextPage } from '../file-text-page'
 import { PassagePill } from './passage-pill'
 import { PassageMenu } from './passage-menu'
@@ -46,6 +46,7 @@ import { holds, looking } from '../../lib/file-view-machine'
 import type { ViewMeeting } from './view-round'
 
 const CITED_PLACE_TINT = EVIDENCE_INK
+const seeksPassage = ({ viewerTarget }: DocumentViewState): boolean => Boolean(viewerTarget?.page && viewerTarget.passage)
 const NO_ROOMS: readonly RoomView[] = []
 
 export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewState; meeting: ViewMeeting; fileMenu: readonly ActionMenuEntry[] }): JSX.Element {
@@ -138,7 +139,7 @@ function PlanContent({
   }
   if (state.opensAsPage) return <PlanPage state={state} well={well} />
   if (loading) {
-    if (surface.kind === 'pages' && !surface.converted) return <PageAhead />
+    if (surface.kind === 'pages' && !surface.converted) return <PageAhead takesOver={seeksPassage(state)} />
     return <PageMock skeleton caption={surface.kind === 'pages' ? t('preview.renditionPending') : undefined} />
   }
   if (previewText) return <PlanText state={state} fileMenu={fileMenu} />
@@ -244,7 +245,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     look: plan.look,
   })
   const awaitsSheet = useIsSheetOnItsWay(file.id)
-  if (!state.wellSeen) return awaitsSheet ? <></> : <PageAhead />
+  if (!state.wellSeen) return awaitsSheet ? <></> : <PageAhead takesOver={seeksPassage(state)} />
   return (
     <ReviewStageContext.Provider value={stage}>
       <PdfDocumentView
@@ -257,7 +258,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }
         regions={viewerTarget?.regions ?? null}
-        highlightColor={viewerTarget?.regions?.length ? CITED_PLACE_TINT : viewerTarget?.tint && `var(--source-${viewerTarget.tint})`}
+        highlightColor={viewerTarget?.regions?.length ? CITED_PLACE_TINT : undefined}
         focus={rooms.focus ?? plan.focus}
         onViewport={(viewport) => state.reportPage(viewport.page)}
         onPainted={(paint) => {

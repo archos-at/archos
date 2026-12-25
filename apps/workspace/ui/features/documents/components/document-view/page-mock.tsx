@@ -50,8 +50,3 @@ export function PageMock({
     </div>
   )
 }
-
-/** The first page's place before it is known, as `PdfDocumentView` draws it, so the sheet stands there once and is only written on. */
-export function PageAhead() {
-  return <div aria-hidden className="ring-border absolute inset-x-3 top-4 aspect-[1/1.4142] bg-white shadow-sm ring-1" />
-}

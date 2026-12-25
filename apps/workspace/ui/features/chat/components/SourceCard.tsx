@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type CSSProperties, type FC } from 'react'
+import { useEffect, useRef, useState, type FC } from 'react'
 import { Lock } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -57,8 +57,7 @@ export const SourceCard: FC<{ document: CitedDocument; anchorPrefix: string; num
       data-pointed={isPointed || undefined}
       onPointerMove={() => point(true)}
       onPointerLeave={() => point(false)}
-      style={{ '--card-line': `var(--source-${doc.tint})` } as CSSProperties}
-      className="bg-card border-base duration-quick relative flex h-full min-h-[76px] min-w-0 flex-col rounded-surface border px-2.5 pt-2 pb-2 transition-[border-color,box-shadow] ease-out data-pointed:border-(--card-line) data-open:border-(--card-line) data-lit:border-(--card-line) data-lit:shadow-[0_0_0_1px_var(--card-line)] motion-reduce:transition-none"
+      className="bg-card border-base duration-quick relative flex h-full min-h-[76px] min-w-0 flex-col rounded-surface border px-2.5 pt-2 pb-2 transition-[border-color,box-shadow] ease-out data-pointed:border-foreground/60 data-open:border-foreground/60 data-lit:border-foreground/60 data-lit:ring-1 data-lit:ring-foreground/60 motion-reduce:transition-none"
     >
       {numbers.map((number) => (
         <span key={number} id={`${anchorPrefix}${number}`} className="absolute top-0 scroll-mt-24" />

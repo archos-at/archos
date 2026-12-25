@@ -91,7 +91,7 @@ export const CitedMarker: FC<{
           !inText && OUT_OF_TEXT,
           PRESSABLE,
           'focus-visible:ring-2 focus-visible:ring-ring/50',
-          'data-lit:shadow-[0_0_0_1px_currentColor]',
+          'data-lit:shadow-[0_0_0_1px_color-mix(in_oklch,var(--foreground)_60%,transparent)]',
           'hover:brightness-95 dark:hover:brightness-125',
           !tint && PENDING_LOOK,
           className

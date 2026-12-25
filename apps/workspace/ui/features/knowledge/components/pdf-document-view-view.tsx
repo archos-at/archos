@@ -14,11 +14,10 @@ import { SIMILAR_PASSAGE_TEXT_MIN } from '@/lib/similar-passages/types'
 import { MIN_SEARCH_QUERY, normalizePassage } from '../lib/passage-highlight'
 import { stepZoom } from '../lib/pdf-zoom'
 
-import { PageSheet } from './pdf-viewer-atoms'
+import { PageStand } from './page-ahead'
 import { PdfThumbnailRail } from './pdf-thumbnail-rail'
 import { PdfControls, PdfSearchBar } from './pdf-viewer-toolbar'
 
-import { PLACEHOLDER_PAGE_ASPECT } from './pdf-document-view-helpers'
 import { PdfFailure, PdfPasswordPrompt, QuoteBar } from './pdf-document-view-chrome'
 import { PdfPageCanvas } from './pdf-page-canvas'
 
@@ -73,38 +72,14 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
           />
         )}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          {before.lingers && (
-            <div
-              ref={before.hold}
-              aria-hidden
-              data-testid="pdf-page-before"
-              className={cn('duration-base pointer-events-none absolute inset-0 transition-opacity ease-out motion-reduce:transition-none', isInPlace && 'opacity-0')}
-            />
-          )}
-          {!before.lingers && (
-            <div
-              aria-hidden={isHere || undefined}
-              data-page-ahead=""
-              className={cn(
-                'duration-base pointer-events-none absolute inset-0 flex justify-center overflow-hidden px-3 pt-4 transition-opacity ease-out motion-reduce:transition-none',
-                bleed && 'phone:pt-2 phone:px-1',
-                isHere && 'opacity-0',
-              )}
-            >
-              <PageSheet
-                data-testid={isHere ? undefined : 'pdf-page-placeholder'}
-                className="flex h-fit shrink-0 justify-center pt-16"
-                style={{ width: targetWidth || undefined, aspectRatio: `1 / ${PLACEHOLDER_PAGE_ASPECT}` }}
-              >
-                {!doc && (
-                  <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-muted-foreground delay-700 motion-reduce:animate-none">
-                    <Spinner size="sm" />
-                    {t('viewer.loading')}
-                  </span>
-                )}
-              </PageSheet>
-            </div>
-          )}
+          <PageStand before={before} isHere={isHere} bleed={bleed}>
+            {!doc && (
+              <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-muted-foreground delay-700 motion-reduce:animate-none">
+                <Spinner size="sm" />
+                {t('viewer.loading')}
+              </span>
+            )}
+          </PageStand>
           {/* Focusable on purpose. A bare scrollable div is not reachable by
               keyboard in most engines, so without a tabindex a keyboard-only
               reader could tab to the zoom buttons and still have no way to move
