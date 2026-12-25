@@ -597,7 +597,7 @@ export const cad: typeof en.cad = {
       ahead: 'eine Vorabversion, neuer als die zuletzt erschienene {version}',
       othersMore: 'Meldet Tapir oder Archicad selbst ein Update?',
       others:
-        'Die Version oben gilt nur für {productName} in Archicad. Meldet Tapir in Archicad eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im Text für die IT steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',
+        'Die Version oben gilt nur für {productName} in Archicad. Tapir ist die kostenlose Erweiterung, über die {productName} mit Archicad spricht. Meldet Tapir eine neue Version, hat Tapir von sich aus bei GitHub nachgesehen, der Website, auf der Enzyme APD Tapir veröffentlicht. Lassen Sie dieses Update aus: {productName} bringt das Tapir mit, das es braucht, und Ihre IT kann diese Frage abstellen, wie es im Text für die IT steht. Bietet Archicad selbst ein Update an, kommt das von Graphisoft, dem Hersteller von Archicad, und Ihre IT entscheidet darüber wie bisher. {productName} läuft mit Archicad 25 bis 30.',
       hidden: '{count, plural, one {# Projekt, das Sie nicht öffnen dürfen} other {# Projekte, die Sie nicht öffnen dürfen}}',
       endNamed: 'Verbindung beenden: {computer}, {person}',
     },
@@ -675,7 +675,7 @@ export const cad: typeof en.cad = {
   setup: {
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
     versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
-    copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu und danach, ob Fassungen davon dorthin kopiert werden. Vorher wird nichts kopiert. Sagen Sie ja, kommt von selbst eine neue Fassung in 3D dorthin, wenn sich etwas geändert hat: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Alle mit Zugang zum Projekt können sie öffnen.',
+    copies: 'Beim ersten Mal wählen Sie in Archicad das Projekt dazu und danach, ob Fassungen davon dorthin kopiert werden. Vorher wird nichts kopiert. Sagen Sie ja, kommt von selbst eine neue Fassung in 3D dorthin, wenn sich etwas geändert hat: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Alle mit Zugang zum Projekt können sie öffnen.',
     copiesShort: 'Ihre Archicad-Datei bleibt, wo sie ist. In ein Projekt kopiert wird erst, wenn Sie in Archicad zustimmen.',
     copiesMore: 'Was kopiert wird und wo Sie es ausschalten',
     copiesOff: 'Wird ein Modell kopiert, können Sie das für dieses Modell mit dem Schalter „{switch}“ ausschalten, wenn Sie im Projekt Dateien bearbeiten dürfen. Er steht im Projekt bei der kopierten Datei, wenn Sie diese öffnen, und solange das Modell bei Ihnen in Archicad offen ist, auch in Ihrem Profil unter',

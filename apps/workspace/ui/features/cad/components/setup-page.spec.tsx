@@ -122,6 +122,7 @@ describe('the page that leads into the CAD program', () => {
     const card = 'Archicad auf Ihren Rechnern'
     expect(copies.textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\..*in Ihrem Profil unter /)
     expect(copies.textContent).toContain(`in Ihrem Profil unter ${card}.`)
+    expect(copies.textContent?.split('Ihre Archicad-Datei bleibt, wo sie ist.')).toHaveLength(2)
     expect(copies.textContent).toContain('bei der kopierten Datei, wenn Sie diese öffnen, und solange das Modell bei Ihnen in Archicad offen ist, auch in Ihrem Profil')
     expect(copies.textContent).toContain('für dieses Modell mit dem Schalter „Ins Projekt kopieren“ ausschalten, wenn Sie im Projekt Dateien bearbeiten dürfen')
     expect(within(copies).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')

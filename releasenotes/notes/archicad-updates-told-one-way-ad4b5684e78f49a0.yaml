@@ -11,8 +11,10 @@ improvements:
     you open it, and the longer explanations of new versions and of what is copied wait behind a click.
   - >
     Your profile names every part installed with Archicad, including the connection program in the background and the
-    one that looks for new versions, and the text for your IT names the setting for what a computer reports. When a
-    version waits for approval, the notice points to the inbox with a link.
+    one that looks for new versions.
+  - >
+    The office's Archicad page says what each computer reports about how it is used and what went wrong, who looks at
+    it, and how your IT switches it off. When a version waits for approval, the notice links to the inbox.
   - >
     When you connect Archicad, it says plainly that nothing is copied into a project before you agree in the palette.
 fixes:

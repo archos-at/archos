@@ -13,7 +13,7 @@ export const cadUpdates: typeof en = {
     manual: 'Erst wenn das Büro zustimmt',
     manualHint: 'Freigeben darf, wer die Einstellungen des Büros verwaltet: diese Wahl speichern, dann hier auf den Knopf mit der Versionsnummer und „freigeben“ drücken. Bis dahin bleiben die Rechner bei ihrer Version, und wer die Personen verwaltet, bekommt in {productName} unter „{inbox}“ eine Nachricht je Rechner mit einer älteren, außer Ihre IT hat dort Updates abgeschaltet.',
     off: 'Ganz abschalten lassen sich neue Versionen hier nicht; wer keine will, wählt „{manual}“ und gibt nichts frei. Je Rechner abschalten oder zurückhalten kann sie Ihre IT, wie es im Text für die IT steht. Was Ihre IT einstellt, gilt vor der Wahl hier.',
-    tryFirst: 'Eine neue Version erst an einem Rechner ausprobieren: Wählen Sie „{automatic}“, und lassen Sie Ihre IT an allen anderen Rechnern „UpdateDelayDays“ auf 7 setzen. Dann bekommt der eine Rechner sie sofort, die übrigen eine Woche später.',
+    tryFirst: 'Eine neue Version erst an einem Rechner ausprobieren: Wählen Sie „{automatic}“, und lassen Sie Ihre IT an allen anderen Rechnern eine Woche Verzögerung einstellen, wie es im Text für die IT steht. Dann bekommt der eine Rechner sie sofort, die übrigen eine Woche später.',
     newest: 'Zuletzt erschienen: {version}, {time}',
     newestWithdrawn: 'Zuletzt erschienen: {version}, zurückgezogen, daher nimmt sie kein Rechner',
     none: 'Es gibt keine neuere Version.',

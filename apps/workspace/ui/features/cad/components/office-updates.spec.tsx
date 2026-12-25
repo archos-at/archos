@@ -136,8 +136,9 @@ describe('when the computers of the office take a new version', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Was dabei geschieht' }))
     expect(screen.getByText(/Was Ihre IT einstellt, gilt vor der Wahl hier\.$/)).toBeInTheDocument()
     expect(screen.getByText(/^Eine neue Version erst an einem Rechner ausprobieren/)).toHaveTextContent(
-      'Wählen Sie „Sobald sie erscheint“, und lassen Sie Ihre IT an allen anderen Rechnern „UpdateDelayDays“ auf 7 setzen. Dann bekommt der eine Rechner sie sofort, die übrigen eine Woche später.'
+      'Wählen Sie „Sobald sie erscheint“, und lassen Sie Ihre IT an allen anderen Rechnern eine Woche Verzögerung einstellen, wie es im Text für die IT steht. Dann bekommt der eine Rechner sie sofort, die übrigen eine Woche später.'
     )
+    expect(screen.queryByText(/UpdateDelayDays/)).toBeNull()
   })
 
   it('offers no yes to a version that was taken back', () => {

@@ -13,10 +13,10 @@ import { cadUpdatesCopy } from '@/i18n/namespaces/cad-updates'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import type { CadInstaller, CadSystem, OfficeFacts } from '@/lib/cad/setup-wire'
 import { OfficeCopyingChoice, OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
-import { PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
+import { OFFICE_UPDATES_ANCHOR, PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
 import { contractRequestHref, fileAddress, rolloutText, systemsWithoutFile, unbrokenParts } from '../lib/office-rollout'
 import { InstallerWarning } from './installer-warning'
-import { InboxSentence } from './inbox-sentence'
+import { InboxSentence, LinkInSentence } from './inbox-sentence'
 import { MoreInPlace } from './more-in-place'
 import { HowToStop, More, OfficeQuestion, WhatHappensWhere } from './office-read'
 import { PlaceLink, usePlaceName } from './place-link'
@@ -109,7 +109,14 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
         </Step>
         <Step number={5}>
           <span className="flex flex-col gap-2" data-testid="cad-rollout-updates">
-            <span>{t('install.office.mine.updates', { choice: tUpdates('card.title') })}</span>
+            <span>
+              <LinkInSentence
+                say={(choice) => t('install.office.mine.updates', { choice })}
+                href={`#${OFFICE_UPDATES_ANCHOR}`}
+                label={tUpdates('card.title')}
+                data-attr="cad-rollout-updates-choice"
+              />
+            </span>
             <span>
               <InboxSentence say={(inbox) => t('install.office.mine.updatesTold', { inbox })} />
             </span>

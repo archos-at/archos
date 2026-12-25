@@ -54,6 +54,7 @@ export const cadInstall = {
         name: 'At {productName}, in {place}',
         copied: 'A model only goes into a project as a 3D copy once the person who has it open in Archicad agrees.',
         reported: 'Each computer reports its name, its Archicad version and the names of its open models here, so the office sees who works with what.',
+        usage: 'It also reports how {productName} is used and what went wrong. We look at that with PostHog, a company in the United States, stored in Germany. It is on by default; your IT switches it off per computer, as the text for the IT says.',
         without: 'Without a project nothing is copied. Questions and answers are kept here too, as in every chat.',
         security: 'More about data security',
       },
@@ -81,8 +82,8 @@ export const cadInstall = {
       invite: 'Invite people',
       send: 'Send your IT this finished text. The link to the file is in it.',
       updates:
-        'Later, new versions: they usually arrive by themselves as soon as someone on the computer is signed in to {productName}. Your IT has nothing to do for that. The office chooses from when, under “{choice}”.',
-      updatesTold: 'If a new version waits for the office’s approval or for your IT, everyone who manages the people gets a message in the {inbox}, no e-mail, once per computer and version. No message comes if your IT switched updates off, or if a version just does not get through, for example because Archicad is never closed. That shows only in the list.',
+        'Later, new versions: they usually arrive by themselves as soon as someone on the computer is signed in to {productName}. Your IT has nothing to do for that. The office chooses from when, under {choice}.',
+      updatesTold: 'If a new version waits for the office’s approval or for your IT, everyone who manages the people gets a message in the {inbox}, no e-mail, once per computer and version. No message comes if your IT switched updates off, or if a version gets stuck, for example because Archicad is never closed. That shows only in the list.',
       updatesDo: 'What to do then is in the list beside the computer. If the version waits for approval, approve it. If your IT installs it, send them the same text again: it always has the link to the newest file.',
     },
     its: {

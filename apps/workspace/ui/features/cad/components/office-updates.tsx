@@ -19,6 +19,7 @@ import {
   type CadOfficeUpdatesStanding,
 } from '@/lib/cad/update-wire'
 import { formatMomentNamingToday } from '@/lib/format'
+import { OFFICE_UPDATES_ANCHOR } from '../lib/office'
 import { InboxSentence } from './inbox-sentence'
 import { MoreInPlace } from './more-in-place'
 
@@ -64,7 +65,7 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
   }
 
   return (
-    <Card data-testid="office-updates">
+    <Card id={OFFICE_UPDATES_ANCHOR} className="scroll-mt-6" data-testid="office-updates">
       <CardHeader>
         <CardTitle>{t('card.title')}</CardTitle>
         <CardDescription className="text-pretty">{t('card.description')}</CardDescription>

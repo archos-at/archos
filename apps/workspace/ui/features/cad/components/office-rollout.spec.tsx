@@ -160,7 +160,7 @@ describe('what the office sends its IT', () => {
     const [computer, workspace, provider, ...more] = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem').map((place) => place.textContent)
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
-    expect(workspace).toMatch(/in Wien.*Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt\..*seinen Namen, seine Archicad-Version und die Namen der offenen Modelle.*Ohne Projekt wird nichts kopiert/)
+    expect(workspace).toMatch(/in Wien.*Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt\..*seinen Namen, seine Archicad-Version und die Namen der offenen Modelle.*wie [^ ]+ genutzt wird und was schiefging\. Das werten wir mit PostHog aus, einem Unternehmen in den Vereinigten Staaten, gespeichert in Deutschland\. Voreingestellt ist es an.*Ohne Projekt wird nichts kopiert/)
     expect(provider).toMatch(/auch außerhalb der EU.*Die KI-Anbieter behalten nichts von Ihrem Büro\. Fragen, Dokumente und Antworten werden dort nicht gespeichert/)
     cleanup()
     keeping = { kind: 'allowed' }
@@ -320,7 +320,8 @@ describe('new versions, later', () => {
     expect(updates).toHaveTextContent('Sie kommen in der Regel von selbst')
     expect(updates).toHaveTextContent(`bekommen alle, die die Personen verwalten, eine Nachricht im ${collaborationCopy.messages.de.inbox.navLabel}, keine E-Mail, einmal je Rechner und Version.`)
     expect(within(updates).getByRole('link', { name: collaborationCopy.messages.de.inbox.navLabel })).toHaveAttribute('href', '/app/inbox')
-    expect(updates).toHaveTextContent('Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder eine Version nur nicht durchkommt')
+    expect(updates).toHaveTextContent('Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder wenn eine Version hängen bleibt')
+    expect(within(updates).getByRole('link', { name: 'Neue Versionen' })).toHaveAttribute('href', '#office-updates')
     expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
   })
 

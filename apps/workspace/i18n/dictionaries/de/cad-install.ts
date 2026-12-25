@@ -56,6 +56,7 @@ export const cadInstall: typeof en = {
         name: 'Bei {productName}, in {place}',
         copied: 'Ein Modell kommt erst als 3D-Kopie in ein Projekt, wenn die Person, die es in Archicad offen hat, einmal zustimmt.',
         reported: 'Jeder Rechner meldet hierher seinen Namen, seine Archicad-Version und die Namen der offenen Modelle, damit das Büro sieht, wer womit arbeitet.',
+        usage: 'Dazu meldet er, wie {productName} genutzt wird und was schiefging. Das werten wir mit PostHog aus, einem Unternehmen in den Vereinigten Staaten, gespeichert in Deutschland. Voreingestellt ist es an; Ihre IT schaltet es je Rechner ab, wie es im Text für die IT steht.',
         without: 'Ohne Projekt wird nichts kopiert. Fragen und Antworten liegen auch hier, wie bei jedem Chat.',
         security: 'Mehr zur Datensicherheit',
       },
@@ -83,8 +84,8 @@ export const cadInstall: typeof en = {
       invite: 'Personen einladen',
       send: 'Diesen fertigen Text an Ihre IT schicken. Der Link zur Datei steht darin.',
       updates:
-        'Später, neue Versionen: Sie kommen in der Regel von selbst, sobald an dem Rechner jemand bei {productName} angemeldet ist. Ihre IT braucht dafür nichts zu tun. Ab wann, wählt das Büro unter „{choice}“.',
-      updatesTold: 'Wartet eine neue Version auf die Freigabe des Büros oder auf Ihre IT, bekommen alle, die die Personen verwalten, eine Nachricht im {inbox}, keine E-Mail, einmal je Rechner und Version. Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder eine Version nur nicht durchkommt, etwa weil Archicad nie geschlossen wird. Das steht dann nur in der Liste.',
+        'Später, neue Versionen: Sie kommen in der Regel von selbst, sobald an dem Rechner jemand bei {productName} angemeldet ist. Ihre IT braucht dafür nichts zu tun. Ab wann, wählt das Büro unter {choice}.',
+      updatesTold: 'Wartet eine neue Version auf die Freigabe des Büros oder auf Ihre IT, bekommen alle, die die Personen verwalten, eine Nachricht im {inbox}, keine E-Mail, einmal je Rechner und Version. Keine Nachricht kommt, wenn Ihre IT Updates abgeschaltet hat oder wenn eine Version hängen bleibt, etwa weil Archicad nie geschlossen wird. Das steht dann nur in der Liste.',
       updatesDo: 'Was dann zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe, geben Sie sie frei. Installiert Ihre IT sie, schicken Sie denselben Text noch einmal an Ihre IT: Er hat immer den Link zur neuesten Datei.',
     },
     its: {

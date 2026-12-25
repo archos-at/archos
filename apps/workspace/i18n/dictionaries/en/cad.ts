@@ -580,7 +580,7 @@ export const cad = {
       ahead: 'a preview build, newer than the last release {version}',
       othersMore: 'Tapir or Archicad itself offers an update?',
       others:
-        'The version above is that of {productName} in Archicad only. When Tapir in Archicad reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the text for your IT says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
+        'The version above is that of {productName} in Archicad only. Tapir is the free extension {productName} uses to talk to Archicad. When Tapir reports a new version, Tapir has looked on its own at GitHub, the website where Enzyme APD publishes Tapir. Leave that update out: {productName} brings the Tapir it needs, and your IT can stop the question, as the text for your IT says. When Archicad itself offers an update, it comes from Graphisoft, the maker of Archicad, and your IT decides on it as before. {productName} runs with Archicad 25 to 30.',
       hidden: '{count, plural, one {# project you may not open} other {# projects you may not open}}',
       endNamed: 'End connection: {computer}, {person}',
     },
@@ -658,7 +658,7 @@ export const cad = {
   setup: {
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
-    copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and then whether versions of it are copied there. Nothing is copied before that. If you say yes, a new version goes there by itself in 3D when something has changed: when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
+    copies: 'The first time, you choose its project in Archicad, and then whether versions of it are copied there. Nothing is copied before that. If you say yes, a new version goes there by itself in 3D when something has changed: when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
     copiesShort: 'Your Archicad file stays where it is. Nothing goes into a project until you agree in Archicad.',
     copiesMore: 'What is copied and where you switch it off',
     copiesOff: 'Once a model is being copied, you can switch that off for it with the switch “{switch}”, if you may edit files in the project. It is in the project at the copied file, when you open it, and while the model is open in your Archicad also in your profile under',

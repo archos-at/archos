@@ -43,7 +43,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
     <OfficeQuestion title={t('title')}>
       <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
         <Place icon={Laptop} name={t('computer.name')} lines={[t('computer.stays'), t('computer.changes')]} />
-        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copied'), t('workspace.reported'), t('workspace.without')]}>
+        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copied'), t('workspace.reported'), t('workspace.usage'), t('workspace.without')]}>
           <PlaceLink place="officeCopies" data-attr="cad-rollout-copies" />
           {security && (
             <More href={security} data-attr="cad-rollout-security">
