@@ -30,8 +30,7 @@ export interface CommentPinProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   /** Outside the work the list has open: a 6 px dot at half strength that keeps the pin's fill and edge. */
   outside?: boolean
   onPlan?: boolean
-  /** Which corner of the drop is its tip: the one towards its point. */
-  tip?: PinTip
+  tipCorner?: PinTip
   stack?: number
   as?: 'button' | 'span'
 }
@@ -50,7 +49,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
     forYou,
     outside,
     onPlan,
-    tip = 'bottom-left',
+    tipCorner = 'bottom-left',
     stack,
     as = 'button',
     className,
@@ -64,7 +63,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
   const waiting = forYou && !done && !ghost
   const filled = (active || waiting) && !dashed && !ghost && !pending
   const pressedFill = waiting && dashed
-  const corner = TIP_CORNER[tip]
+  const corner = TIP_CORNER[tipCorner]
   const classes = outside
     ? cn(
         'relative inline-flex size-1.5 rounded-full opacity-50',

@@ -164,7 +164,7 @@ export const PageMarks = memo(function PageMarks({
                 number={pinFace(annotation)}
                 color={ink}
                 onPlan
-                tip={led ? tipTowards(led.end) : undefined}
+                tipCorner={led ? tipTowards(led.end) : undefined}
                 data-led={led ? true : undefined}
                 proposed={proposed}
                 found={found}
@@ -236,7 +236,7 @@ function PinStack({
             stack={marks.length}
             color={ink}
             onPlan
-            tip={led ? tipTowards(led.end) : undefined}
+            tipCorner={led ? tipTowards(led.end) : undefined}
                 data-led={led ? true : undefined}
             forYou={marks.some((annotation) => waitsOn(annotation, reader))}
             unread={marks.some((annotation) => unread.has(annotation.id))}

@@ -64,7 +64,6 @@ export interface NumberedRegion {
   index: number
 }
 
-/** Numbers page by page, and on a page what matters most first, so the markers on the plan and the list agree. */
 export function numberRegions(regions: readonly CompareRegion[]): NumberedRegion[] {
   const given = regions.map((region, index) => ({ region, index }))
   const pages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b)
