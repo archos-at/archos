@@ -4,19 +4,12 @@ import type { ReactElement } from 'react'
 
 import { render, screen, within } from '@/test-utils'
 
-const shown = vi.hoisted(() => ({ pathname: '/app/projects/p1/files', updated: 0, signOut: vi.fn() }))
+const shown = vi.hoisted(() => ({ pathname: '/app/projects/p1/files', signOut: vi.fn() }))
 vi.mock('next/navigation', () => ({ usePathname: () => shown.pathname }))
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({ useAuth: () => ({ switchToOrganization: vi.fn() }) }))
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: null, signOut: shown.signOut }) }))
-vi.mock('@/features/onboarding/components/product-tour', () => ({ useStartProductTour: () => vi.fn() }))
-vi.mock('@/features/product-feedback/components', () => ({
-  useFeedbackAvailable: () => true,
-  useFeedbackUpdatedCount: () => shown.updated,
-  useOpenFeedbackThreads: () => vi.fn(),
-}))
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { useLayoutStore } from '@/features/layout/store'
 import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
 import { I18nProvider } from '@/i18n'
 import { AccountMenu, type AccountMenuProps } from './account-menu'
@@ -29,6 +22,10 @@ const ACCOUNT: AccountMenuProps = {
   authRequired: true,
   canManagePlatform: false,
   organizations: [],
+  theme: 'system',
+  onThemeChange: vi.fn(),
+  onStartTour: vi.fn(),
+  feedback: { updatedCount: 0, onOpen: vi.fn() },
 }
 
 const menuOf = (props: Partial<AccountMenuProps>): ReactElement => (
@@ -44,21 +41,20 @@ const menuOf = (props: Partial<AccountMenuProps>): ReactElement => (
 
 beforeEach(() => {
   shown.pathname = '/app/projects/p1/files'
-  shown.updated = 0
-  useLayoutStore.setState({ theme: 'system' })
 })
 afterEach(() => localStorage.clear())
 
 describe('the account menu', () => {
   test('changes the design in one press and stays open', async () => {
-    render(menuOf({}))
+    const onThemeChange = vi.fn()
+    render(menuOf({ onThemeChange }))
     const design = screen.getByRole('group', { name: 'Design' })
     expect(within(design).getByRole('menuitemradio', { name: 'System' })).toBeChecked()
 
     await userEvent.click(within(design).getByRole('menuitemradio', { name: 'Dunkel' }))
 
-    expect(useLayoutStore.getState().theme).toBe('dark')
-    expect(within(design).getByRole('menuitemradio', { name: 'Dunkel' })).toBeChecked()
+    expect(onThemeChange).toHaveBeenCalledWith('dark')
+    expect(design).toBeInTheDocument()
   })
 
   test('changes the language in one press and stays open in it', async () => {
@@ -110,9 +106,12 @@ describe('the account menu', () => {
     expect(screen.queryByRole('menuitem', { name: 'Abmelden' })).not.toBeInTheDocument()
   })
 
-  test('counts the feedback that has news', () => {
-    shown.updated = 2
-    render(menuOf({}))
+  test('counts the feedback that has news, and leaves the row out where there is none to open', () => {
+    const { unmount } = render(menuOf({ feedback: { updatedCount: 2, onOpen: vi.fn() } }))
     expect(within(screen.getByTestId('user-menu-feedback-threads')).getByLabelText('2 neu')).toHaveTextContent('2')
+    unmount()
+
+    render(menuOf({ feedback: null }))
+    expect(screen.queryByTestId('user-menu-feedback-threads')).not.toBeInTheDocument()
   })
 })

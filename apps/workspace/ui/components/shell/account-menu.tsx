@@ -29,14 +29,6 @@ import {
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
 import { DropdownMenuChoice } from '@/components/ui/dropdown-menu-choice'
-import { useLayoutStore } from '@/features/layout/store'
-import type { ThemeMode } from '@/features/layout/types'
-import { useStartProductTour } from '@/features/onboarding/components/product-tour'
-import {
-  useFeedbackAvailable,
-  useFeedbackUpdatedCount,
-  useOpenFeedbackThreads,
-} from '@/features/product-feedback/components'
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
 import { locales, useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -49,11 +41,13 @@ import { under } from './org-sections'
 import { OrganizationSwitcherMenu } from './organization-switcher'
 import { jumpTargets, LEADER_KEY } from './shortcuts'
 
-const THEMES: readonly { value: ThemeMode; icon: LucideIcon }[] = [
+const THEMES = [
   { value: 'system', icon: Monitor },
   { value: 'light', icon: Sun },
   { value: 'dark', icon: Moon },
-]
+] as const
+
+type Theme = (typeof THEMES)[number]['value']
 
 export interface AccountMenuProps {
   name: string
@@ -64,6 +58,11 @@ export interface AccountMenuProps {
   authRequired: boolean
   canManagePlatform: boolean
   organizations: readonly SwitchableOrganization[]
+  theme: Theme
+  onThemeChange: (theme: Theme) => void
+  onStartTour: () => void
+  /** Null where the office has no feedback to come back to. */
+  feedback: { updatedCount: number; onOpen: () => void } | null
 }
 
 export function AccountMenu({
@@ -74,18 +73,16 @@ export function AccountMenu({
   authRequired,
   canManagePlatform,
   organizations,
+  theme,
+  onThemeChange,
+  onStartTour,
+  feedback,
 }: AccountMenuProps): JSX.Element {
   const t = useTranslations(navCopy)
   const tc = useTranslations(commonCopy)
   const tFeedback = useTranslations(feedbackCopy)
   const { signOut } = useAuth()
-  const theme = useLayoutStore((s) => s.theme)
-  const setTheme = useLayoutStore((s) => s.setTheme)
   const { locale, setLocale, localeNames } = useLocale()
-  const startTour = useStartProductTour()
-  const openFeedbackThreads = useOpenFeedbackThreads()
-  const feedbackUpdatedCount = useFeedbackUpdatedCount()
-  const feedbackAvailable = useFeedbackAvailable()
 
   return (
     <>
@@ -109,7 +106,7 @@ export function AccountMenu({
         label={tc('theme.label')}
         value={theme}
         options={THEMES.map(({ value, icon }) => ({ value, icon, label: tc(`theme.${value}`) }))}
-        onValueChange={setTheme}
+        onValueChange={onThemeChange}
       />
       <DropdownMenuChoice
         className={cn(ACCOUNT_MENU_ROW, 'py-0')}
@@ -122,21 +119,21 @@ export function AccountMenu({
 
       <Divider />
       <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} />
-      <DropdownMenuItem onSelect={() => startTour()} className={ACCOUNT_MENU_ROW}>
+      <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>
         <Compass aria-hidden />
         {t('userMenu.productTour')}
       </DropdownMenuItem>
-      {feedbackAvailable && (
+      {feedback && (
         <DropdownMenuItem
-          onSelect={() => openFeedbackThreads()}
+          onSelect={() => feedback.onOpen()}
           className={ACCOUNT_MENU_ROW}
           data-testid="user-menu-feedback-threads"
         >
           <MessagesSquare aria-hidden />
           <span className="flex-1">{tFeedback('threads.open')}</span>
-          {feedbackUpdatedCount > 0 && (
-            <CountPill tone="attention" aria-label={tFeedback('threads.newCount', { count: feedbackUpdatedCount })}>
-              {feedbackUpdatedCount}
+          {feedback.updatedCount > 0 && (
+            <CountPill tone="attention" aria-label={tFeedback('threads.newCount', { count: feedback.updatedCount })}>
+              {feedback.updatedCount}
             </CountPill>
           )}
         </DropdownMenuItem>

@@ -8,7 +8,13 @@ import { AttentionDot } from '@/components/ui/attention-dot'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { personInitials } from '@/components/ui/avatar-identity'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { useFeedbackUpdatedCount } from '@/features/product-feedback/components'
+import { useLayoutStore } from '@/features/layout/store'
+import { useStartProductTour } from '@/features/onboarding/components/product-tour'
+import {
+  useFeedbackAvailable,
+  useFeedbackUpdatedCount,
+  useOpenFeedbackThreads,
+} from '@/features/product-feedback/components'
 import { useTranslations } from '@/i18n'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -53,6 +59,11 @@ export function SidebarUserMenu({
 }: SidebarUserMenuProps) {
   const { user: authUser } = useAuth()
   const t = useTranslations(navCopy)
+  const theme = useLayoutStore((s) => s.theme)
+  const setTheme = useLayoutStore((s) => s.setTheme)
+  const startTour = useStartProductTour()
+  const openFeedbackThreads = useOpenFeedbackThreads()
+  const feedbackAvailable = useFeedbackAvailable()
   const feedbackUpdatedCount = useFeedbackUpdatedCount()
   const tFeedback = useTranslations(feedbackCopy)
 
@@ -125,6 +136,10 @@ export function SidebarUserMenu({
           authRequired={authRequired}
           canManagePlatform={canManagePlatform}
           organizations={organizations}
+          theme={theme}
+          onThemeChange={setTheme}
+          onStartTour={startTour}
+          feedback={feedbackAvailable ? { updatedCount: feedbackUpdatedCount, onOpen: openFeedbackThreads } : null}
         />
       </DropdownMenuContent>
     </DropdownMenu>
