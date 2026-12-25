@@ -1,8 +1,7 @@
+import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { folderPathKey } from '@/lib/projects/folders'
 import { MAX_FILE_OPERATION_ITEMS, type FileOperationPayload, type FilingBasis } from '@/lib/proposals/types'
 import type { FilingMove } from './types'
-
-export const documentNameKey = (name: string): string => name.normalize('NFC').trim().toLowerCase()
 
 export interface RecordedProposal {
   id: string
@@ -38,11 +37,11 @@ type ProposedItem = FileOperationPayload['operations'][number]
 
 const itemKey = (item: ProposedItem): string | null => {
   if (item.document_id) return `id:${item.document_id}`
-  const name = documentNameKey(item.document ?? '')
+  const name = documentNameMatchKey(item.document ?? '')
   return name ? `name:${name}` : null
 }
 
-const documentKeys = (document: PlannedDocument): string[] => [`id:${document.id}`, `name:${documentNameKey(document.filename)}`]
+const documentKeys = (document: PlannedDocument): string[] => [`id:${document.id}`, `name:${documentNameMatchKey(document.filename)}`]
 
 const pairKey = (key: string, path: string) => `${key}\u0000${folderPathKey(path)}`
 
@@ -59,8 +58,8 @@ function underRestricted(path: string, restrictedPaths: readonly string[]): bool
 
 function batchDocumentOf(item: ProposedItem, batch: readonly PlannedDocument[]): PlannedDocument | null {
   if (item.document_id) return batch.find((document) => document.id === item.document_id) ?? null
-  const name = documentNameKey(item.document ?? '')
-  const named = name ? batch.filter((document) => documentNameKey(document.filename) === name) : []
+  const name = documentNameMatchKey(item.document ?? '')
+  const named = name ? batch.filter((document) => documentNameMatchKey(document.filename) === name) : []
   return named.length === 1 ? named[0] : null
 }
 
