@@ -450,6 +450,28 @@ class TestDeletingAndDeriving:
         assert store.get(draft_namespace(CONVERSATION), path).value[VERSION_KEY] == 2
         assert "was changed while the script ran" in str(said)
 
+    async def test_a_draft_changed_while_the_inputs_were_collected_is_not_written_over(
+        self, store, monkeypatch
+    ) -> None:
+        backend = DraftBackend(store=store, conversation_id=CONVERSATION)
+        path = f"{DRAFT_ROOT}liste.xlsx"
+        assert await backend.awrite_run_file(path, b"PK-alt") is None
+        collect = DraftBackend.afiles
+
+        async def collect_then_edit(self) -> list:
+            files = await collect(self)
+            item = store.get(draft_namespace(CONVERSATION), path)
+            store.put(draft_namespace(CONVERSATION), path, {**item.value, VERSION_KEY: 2, "of": "person"})
+            return files
+
+        monkeypatch.setattr(DraftBackend, "afiles", collect_then_edit)
+        _runner(monkeypatch, _ok({"/workspace/liste.xlsx": b"PK-lauf"}), [])
+
+        said = await run.execute(RUNNER, "export default () => 1")
+
+        assert store.get(draft_namespace(CONVERSATION), path).value["of"] == "person"
+        assert "was changed while the script ran" in str(said)
+
     async def test_nothing_is_kept_when_the_conversation_was_erased_while_the_run_ran(self, store, monkeypatch) -> None:
         from agent.tools.execute import tool_data
 

@@ -219,11 +219,10 @@ class _Sent:
 
 
 async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
-    drafts = {
-        _to_runner(path): data for path, data in await backend.afiles() if not _to_runner(path).startswith(MOUNTED_DIRS)
-    }
+    held = [entry for entry in await backend.afiles() if not _to_runner(entry[0]).startswith(MOUNTED_DIRS)]
+    drafts = {_to_runner(path): data for path, data, _ in held}
     sent = _Sent(dict(drafts), existing={path: len(data) for path, data in drafts.items()})
-    sent.versions = await backend.aversions([_to_drafts(path) for path in drafts])
+    sent.versions = {path: version for path, _, version in held}
     used = sum(len(data) for data in sent.files.values())
     read: set[tuple[str, str, str]] = set()
     sent.not_loaded = list(dict.fromkeys(documents[MAX_DOCUMENTS:]))

@@ -394,14 +394,16 @@ class DraftBackend(StoreBackend):
             await self._arecord(file_path, usage.version + 1, own)
         return result
 
-    async def afiles(self) -> list[tuple[str, bytes]]:
+    async def afiles(self) -> list[tuple[str, bytes, int]]:
         store = self._get_store()
         namespace = self._get_namespace()
-        files: list[tuple[str, bytes]] = []
+        files: list[tuple[str, bytes, int]] = []
         offset = 0
         while True:
             page = await store.asearch(namespace, limit=_PAGE_SIZE, offset=offset)
-            files.extend((str(item.key), stored_bytes(item.value)) for item in page)
+            files.extend(
+                (str(item.key), stored_bytes(item.value), int(item.value.get(VERSION_KEY) or 0)) for item in page
+            )
             if len(page) < _PAGE_SIZE:
                 break
             offset += _PAGE_SIZE
@@ -499,12 +501,6 @@ class DraftBackend(StoreBackend):
         await store.adelete(namespace, file_path)
         show_draft(file_path, existing.value, removed=True)
         return True
-
-    async def aversions(self, paths: list[str]) -> dict[str, int]:
-        store = self._get_store()
-        namespace = self._get_namespace()
-        items = [(path, await store.aget(namespace, path)) for path in paths]
-        return {path: int(item.value.get(VERSION_KEY) or 0) for path, item in items if item is not None}
 
     async def afilings(self, paths: list[str]) -> dict[str, dict[str, str]]:
         store = self._get_store()
