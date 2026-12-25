@@ -1,8 +1,5 @@
 {
   ".devcontainer/devcontainer.json": 2,
-  ".github/ISSUE_TEMPLATE/01-bug.yml": 3,
-  ".github/ISSUE_TEMPLATE/02-enhancement.yml": 1,
-  ".github/ISSUE_TEMPLATE/03-documentation.yml": 1,
   ".github/actions/build-image/action.yml": 1,
   ".github/workflows/turn-shapes-live.yml": 1,
   ".gitleaks.toml": 1,
