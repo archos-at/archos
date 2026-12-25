@@ -224,6 +224,11 @@ _NOT_ACCEPTED = "tell the user that the task was not accepted."
 
 _NO_GOAL = "Error: A task needs a description of what is to be done. Nothing was created."
 
+_GOAL_TOO_LONG = (
+    f"Error: A goal is at most {TASK_GOAL_MAX_CHARS} characters; this one has {{length}}. Nothing was created. "
+    "Shorten it and keep every limit on the work, then call again."
+)
+
 _QUEUED = (
     "The task is created and running; it is NOT done. Say in one sentence that you are "
     "taking care of it and will get back — do not claim the result is already available."
@@ -246,9 +251,11 @@ async def _delegate_prepare(arguments: dict[str, Any]) -> dict[str, Any]:
     if named and named != project_id:
         raise PresenterRefusal(_OTHER_PROJECT)
     body = given.get("body") or {}
-    goal = " ".join(str(body.get("goal") or "").split())[:TASK_GOAL_MAX_CHARS]
+    goal = " ".join(str(body.get("goal") or "").split())
     if not goal:
         raise PresenterRefusal(_NO_GOAL, failure="misfit")
+    if len(goal) > TASK_GOAL_MAX_CHARS:
+        raise PresenterRefusal(_GOAL_TOO_LONG.format(length=len(goal)), failure="misfit")
     prepared = {**given, "params": {"id": project_id}, "body": {**body, "goal": goal}}
     return {**arguments, "input": prepared}
 
