@@ -44,6 +44,7 @@ from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.stack import BuildContext
 from agent.core.models.conversation import ConversationState
 from agent.skills.runtime import bound_skills
+from agent.tools.execute.turn_scope import EXECUTE
 
 from ..head import turn_skills
 from .rounds import DEFAULT_MAX_INPUT_TOKENS_PER_TURN
@@ -194,6 +195,12 @@ CHANGE_OUT_OF_TIME = (
     "changed already, or may be waiting for the person's yes in this conversation or their inbox. Tell them that, "
     "and to look there before asking for it again. Do not say it worked, and do not repeat the call."
 )
+SCRIPT_OUT_OF_TIME = (
+    "Error: this script was stopped because the time for this turn is nearly over. The calls it had made by then "
+    "stand: what they were to change is changed, or is waiting for the person's yes in this conversation or their "
+    "inbox. If it calls anything that changes something, tell them that, and to look there before asking for it "
+    "again. Do not say it worked, and do not run it again."
+)
 NO_TIME_LEFT = "Not run: the time for this turn is nearly over. Answer from what you have."
 
 
@@ -202,11 +209,16 @@ def _stopped(request: ToolCallRequest, text: str) -> ToolMessage:
     return ToolMessage(content=text, name=call.get("name"), tool_call_id=call.get("id"), status="error")
 
 
-def _may_change(call: dict[str, Any]) -> bool:
-    if tool_basename(str(call.get("name") or "")) != DOOR_CALL:
-        return is_write_call(call)
+def _stopped_midway(call: dict[str, Any]) -> str | None:
+    """What a call that may change something answers when it is stopped; None for one that only looks things up."""
+    name = tool_basename(str(call.get("name") or ""))
+    if name == EXECUTE:
+        return SCRIPT_OUT_OF_TIME
+    if name != DOOR_CALL:
+        return CHANGE_OUT_OF_TIME if is_write_call(call) else None
     given = call.get("args") or {}
-    return not only_reads(str(given.get("name") or "").strip(), given.get("input"))
+    reads = only_reads(str(given.get("name") or "").strip(), given.get("input"))
+    return None if reads else CHANGE_OUT_OF_TIME
 
 
 async def _within_the_turn(
@@ -217,8 +229,8 @@ async def _within_the_turn(
         return await handler(request)
     if clock.left_for_lookups() <= 0:
         return _stopped(request, NO_TIME_LEFT)
-    changes = _may_change(request.tool_call)
-    budget = asyncio.timeout(clock.left_for_changes() if changes else clock.left_for_lookups())
+    stopped_midway = _stopped_midway(request.tool_call)
+    budget = asyncio.timeout(clock.left_for_changes() if stopped_midway else clock.left_for_lookups())
     try:
         async with budget:
             return await handler(request)
@@ -226,7 +238,7 @@ async def _within_the_turn(
         if not budget.expired():
             raise
         logger.warning("Tool %s stopped: the turn's time is nearly over", request.tool_call.get("name"))
-        return _stopped(request, CHANGE_OUT_OF_TIME if changes else OUT_OF_TIME)
+        return _stopped(request, stopped_midway or OUT_OF_TIME)
 
 
 def _tool_error(exc: Exception, request: ToolCallRequest) -> str:

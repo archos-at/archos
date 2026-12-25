@@ -8,7 +8,7 @@ from agent.common.merged_routes import MERGED_ROUTES_PATH
 ROUTES = Path(agent_host.routes.__file__).parent
 CALLS_A_MODEL = re.compile(
     r"_llm_call import|resolve_office_vlm_credential|resolve_llm|complete_json|track_llm_costs|"
-    r"record_completion_usage|summary_llm"
+    r"record_completion_usage|summary_llm|decide_many|revision_recheck\.recheck|photos\.check\("
 )
 READS_THAT_START_IT: dict[str, tuple[str, ...]] = {
     "_dictation_polish": (),
@@ -27,6 +27,8 @@ READS_THAT_START_IT: dict[str, tuple[str, ...]] = {
     "lesson_distill": (),
     "project_experience": (),
     "revision_compare": ("document-revision-compare",),
+    "revision_recheck": ("annotation-recheck",),
+    "site_photo_check": (),
     "skill_review": ("skill-review",),
 }
 

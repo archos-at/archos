@@ -318,6 +318,7 @@ export const reviewOperations = [
   },
   {
     name: 'annotation-recheck',
+    startsModel: true,
     domain: 'review',
     summary: 'Recheck an older revision’s open marks here',
     description:

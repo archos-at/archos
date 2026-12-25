@@ -15,6 +15,7 @@ from agent.common import turn_clock
 from agent.core.deep.middleware.guards import CHANGE_OUT_OF_TIME
 from agent.core.deep.middleware.guards import NO_TIME_LEFT
 from agent.core.deep.middleware.guards import OUT_OF_TIME
+from agent.core.deep.middleware.guards import SCRIPT_OUT_OF_TIME
 from agent.core.deep.middleware.rounds import TIME_ANCHOR
 from agent.core.models.conversation import ConversationState
 
@@ -132,6 +133,38 @@ async def test_a_change_the_turn_cannot_wait_for_may_be_waiting_for_the_person()
         run = await turn.turn()
 
     assert run.answer_for("c") == CHANGE_OUT_OF_TIME
+    assert run.messages[-1].content == _ANSWER.content
+
+
+def _script_that_takes(seconds: float, asks_at: tuple[list[float], float] | None = None):
+    @tool(description="Run a script.")
+    async def execute(code: str) -> str:
+        await asyncio.sleep(seconds)
+        return "Zehn Punkte angelegt"
+
+    class AsksAt(ScriptedChatModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            if asks_at is not None:
+                now, at = asks_at
+                now[0] = max(now[0], at)
+            return super()._generate(messages, stop, run_manager, **kwargs)
+
+    model = AsksAt(script=[batch(call("execute", "x", code="await tools.call_operation({})")), _ANSWER])
+    return DeepRounds(model, [execute])
+
+
+async def test_a_script_under_way_gets_the_time_a_change_gets(now):
+    with turn_clock.running(1000):
+        run = await _script_that_takes(0.5, (now, 899.9)).turn()
+
+    assert run.answer_for("x") == "Zehn Punkte angelegt"
+
+
+async def test_a_stopped_script_says_that_what_it_changed_stands():
+    with turn_clock.running(0.5):
+        run = await _script_that_takes(30).turn()
+
+    assert run.answer_for("x") == SCRIPT_OUT_OF_TIME
     assert run.messages[-1].content == _ANSWER.content
 
 
