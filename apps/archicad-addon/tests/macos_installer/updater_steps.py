@@ -16,6 +16,7 @@ from pathlib import Path
 HELPER = Path(__file__).resolve().parent.parent / "release_for_test.py"
 KEY_ID = "ci-test-1"
 PORT = 8443
+NUDGE_SECONDS = 90
 
 
 class UpdaterSteps:
@@ -78,14 +79,32 @@ class UpdaterSteps:
         subprocess.run(["sudo", "cp", package, kept], check=True)
 
     def run_until(self, done, what: str, minutes: float = 6) -> None:
-        """Starts the daemon as launchd would on an offer, and waits for what the run is to bring."""
-        subprocess.run(["sudo", "launchctl", "kickstart", self.label], check=False)
-        until = time.monotonic() + minutes * 60
+        """Starts the daemon as launchd would on an offer, again past its throttle while nothing came of it."""
+        until, started = time.monotonic() + minutes * 60, None
         while not done() and time.monotonic() < until:
+            if started is None or time.monotonic() - started >= NUDGE_SECONDS:
+                if started is not None:
+                    print(f"note: launchd had not run the updater for '{what}' in {NUDGE_SECONDS} s:\n{self.launchd()}")
+                subprocess.run(["sudo", "launchctl", "kickstart", self.label], check=False)
+                started = time.monotonic()
             time.sleep(3)
         if not done():
             print(self.said()[-6000:])
+            print(self.launchd(), self.launchd_said())
         self.scenario.check(done(), what)
+
+    def launchd(self) -> str:
+        asked = ["sudo", "launchctl", "print", self.label]
+        printed = subprocess.run(asked, capture_output=True, text=True, check=False)
+        return printed.stdout[:4000] + printed.stderr
+
+    def launchd_said(self) -> str:
+        asked = ["log", "show", "--last", "15m", "--style", "compact", "--predicate"]
+        asked.append(f'process == "launchd" AND eventMessage CONTAINS "{self.label.removeprefix("system/")}"')
+        try:
+            return subprocess.run(asked, capture_output=True, text=True, check=False, timeout=180).stdout[-6000:]
+        except subprocess.TimeoutExpired:
+            return "launchd's log could not be read in time"
 
     def run(self, older: str, newer: str) -> None:
         self.scratch.mkdir(parents=True)
