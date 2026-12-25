@@ -86,7 +86,6 @@ function longestWaitFirst(a: WaitingOnView, b: WaitingOnView): number {
   return a.since < b.since ? -1 : 1
 }
 
-/** Its inbox entry gathers all that waits in a project and names one author, so each author reads their own from the log. */
 const ONE_FOR_ALL = 'decision.confirm_requested'
 
 function decisionRow(session: AuthorizedSession, decision: Awaited): InboxItem {

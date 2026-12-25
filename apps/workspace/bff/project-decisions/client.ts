@@ -57,6 +57,13 @@ export const setDecisionAttachments = (projectId: string, decisionId: string, in
 export const answerDecisions = (projectId: string, input: AnswerDecisionsRequest): Promise<AnsweredDecisions> =>
   request(run, `${decisionsPath(projectId)}/answers`, sending('POST', input), (value) => answeredDecisionsSchema.parse(value))
 
+export const takeBackConfirmation = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
+  answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'take_back' }] })
+
+/** What already holds for the same matter as a sentence somebody is about to record. */
+export const holdingNear = (projectId: string, given: { nearTo: string; folder?: string }): Promise<DecisionView[]> =>
+  readDecisions(projectId, given).then(({ decisions }) => decisions)
+
 export const readDecisionFolders = (projectId: string): Promise<DecisionFolders> =>
   request(run, `${decisionsPath(projectId)}/folders`, { method: 'GET' }, (value) => decisionFoldersSchema.parse(value))
 

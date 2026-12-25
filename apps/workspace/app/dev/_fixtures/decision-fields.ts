@@ -7,10 +7,7 @@ import type {
 
 type Said<T, Unsaid extends keyof T> = { [K in Exclude<keyof T, Unsaid>]-?: string }
 
-/**
- * Every field a change to the log stores, beside a word the person must read before they say yes.
- * `Required` and `Said` make a new field fail to compile here until it is given and worded.
- */
+/** `Required` and `Said` make a new field of a decision fail to compile here until a person reads it before their yes. */
 export const everyRecordedField = (ids: { document: string; attached: string; earlier: string }) => {
   const body: Required<Omit<RecordDecisionRequest, 'newDecisionId' | 'open' | 'decidedByUserId'>> = {
     statement: 'Fassade in Lärche',

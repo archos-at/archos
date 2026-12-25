@@ -986,6 +986,7 @@ export const collaboration: typeof en.collaboration = {
             titleNoActor: 'Jemand anderer hat das entschieden',
           },
           denied: { title: '{actor} sagt, das wurde nicht entschieden', titleNoActor: 'Das wurde nicht entschieden' },
+          taken_back: { title: '{actor} hat die Bestätigung zurückgenommen', titleNoActor: 'Die Bestätigung wurde zurückgenommen' },
         },
       },
       rootSortReady: {

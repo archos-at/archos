@@ -13,7 +13,7 @@ import type { InboxItemView } from '@/lib/inbox/types'
 import { onConfirmationAsked, onDecisionAnswered, onReminded, keepAskedOf } from './notices'
 import { waitingDecisionsOf } from './repository'
 
-const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', createdBy: 'timo', internal: false }
+const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', writtenBy: 'timo', internal: false }
 const sent = () => vi.mocked(emitInboxItems).mock.calls.flatMap(([items]) => items)
 const waits = (waiting: number, statement = 'Fenster in Holz-Alu', internal = false) =>
   vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting, newest: waiting === 0 ? null : { statement, internal } })
@@ -85,6 +85,7 @@ describe('what the author hears', () => {
   it.each([
     ['confirmed', 'Nora hat bestätigt, was Sie festgehalten haben', 'Nora confirmed what you recorded'],
     ['passed_on', 'Nora sagt, jemand anderer hat das entschieden', 'Nora says somebody else decided this'],
+    ['taken_back', 'Nora hat die Bestätigung zurückgenommen', 'Nora took the confirmation back'],
     ['denied', 'Nora sagt, das wurde nicht entschieden', 'Nora says this was not decided'],
   ] as const)('says that it was %s', async (outcome, de, en) => {
     await onDecisionAnswered(DECISION, outcome, 'nora')

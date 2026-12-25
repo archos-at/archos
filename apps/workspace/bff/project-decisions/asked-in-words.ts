@@ -56,6 +56,7 @@ const besideIt = ({ folder, appliesTo, reason }: Pick<Change, 'folder' | 'applie
     .filter(Boolean)
     .join('')
 const STAYS_INTERNAL = ' It is internal: only the people it names read it. Others can at most notice that something internal exists.'
+const staysInternal = (names: readonly string[]): string => ` It is internal: only ${names.join(', ')} read it. Others can at most notice that something internal exists.`
 const WITHOUT_PROOF = ' No document shows it.'
 type Lying = { label: string | null; quote: string | null; documentName: string | null; hidden?: boolean }
 const lyingWith = (sources: readonly Lying[]): string =>
@@ -107,6 +108,10 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
   if (answer.answer === 'no') {
     return `${called(decision)}${factsOf(decision, nameOf)}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
   }
+  if (answer.answer === 'take_back') {
+    const again = decision.replaces.length > 0 ? ` In its place holds again: ${decision.replaces.map(linkedIn(earlier)).join(', ')}.` : ''
+    return `${called(decision)}${factsOf(decision, nameOf)}: your yes was a mistake. It no longer holds, and waits to be confirmed.${again}`
+  }
   const added = (answer.replaces ?? []).flatMap((id) => earlier.get(id) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
   const taking = [...decision.replaces.map(linkedIn(earlier)), ...added.map(calledWithPart)]
   const changes = changesTo(decision, answer)
@@ -117,7 +122,7 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
     lyingWithStored(decision),
   ]
   const change = changes.length > 0 && ` It changes the ${changes.join(', the ')}.`
-  const internal = decision.internal && STAYS_INTERNAL
+  const internal = decision.readByNames && staysInternal(decision.readByNames)
   if (confirming === null) {
     const agreed = `${called(decision)}${factsOf(decision, nameOf)}: yes, it was decided so.`
     return [agreed, ...says, decision.withoutProof && WITHOUT_PROOF, internal, change].filter(Boolean).join('')
@@ -146,7 +151,7 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
     decisionsAsked(session, projectId, given),
     decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => one.replaces ?? []))].map((decisionId) => ({ decisionId }))),
     namesFor(session),
-    Promise.all(given.map((one) => (one.answer === 'someone_else' ? confirmingWith(session, projectId, one) : null))),
+    Promise.all(given.map(async (one) => (one.answer === 'someone_else' ? await confirmingWith(session, projectId, one) : null))),
   ])
   const earlier = byId([...added, ...(await decisionsNamed(session, projectId, decisions.flatMap(replacedIds)))])
   return decisions.map((decision, index) => `- ${answerInWords(decision, given[index], { nameOf, earlier, confirming: confirming[index] })}`).join('\n')
@@ -214,7 +219,6 @@ function folderMove(body: unknown): string {
   return `- ${what} goes ${to === null ? 'out of it and lies in no folder' : `into the folder ${quoted(to)}, beside what lies there already`}. What came from where can then only be read decision by decision, in its history.`
 }
 
-/** What the person is asked to agree to, in the stored words: the agent asking never words it. */
 export async function decisionChangeInWords(session: AuthorizedSession, operation: string, { params, body }: OperationInput): Promise<string | null> {
   const [projectId, decisionId] = [String(params?.id ?? ''), String(params?.decisionId ?? '')]
   switch (operation) {

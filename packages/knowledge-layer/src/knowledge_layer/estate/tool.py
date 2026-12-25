@@ -163,6 +163,17 @@ def shelf_of_path(path: str | None) -> str | None:
     return MOUNT_SHELVES.get(mount) if mount else None
 
 
+async def _listed(search_config, estate, arguments, given) -> tuple[str, bool]:
+    from knowledge_layer.browse import listing
+
+    if mount_of_path(arguments.path) != "decisions":
+        return await listing(search_config, **listing_arguments(given)), True
+    if arguments.how != "tree":
+        return DECISIONS_BY_PATH, False
+    output = await estate.ls(arguments.path, depth=arguments.depth or 2)
+    return output.text, True
+
+
 class FilesBrowseConfig(FunctionBaseConfig, name=FILES_BROWSE_TOOL):
     knowledge_search: FunctionRef = Field(
         default=FunctionRef("knowledge_search"),
@@ -172,7 +183,6 @@ class FilesBrowseConfig(FunctionBaseConfig, name=FILES_BROWSE_TOOL):
 
 @register_function(config_type=FilesBrowseConfig)
 async def files_browse(config: FilesBrowseConfig, builder: Builder):
-    from knowledge_layer.browse import listing
     from knowledge_layer.browse import unread_here
 
     from .backend import EstateBackend
@@ -191,13 +201,8 @@ async def files_browse(config: FilesBrowseConfig, builder: Builder):
         given = arguments.model_dump(exclude_none=True)
         if arguments.how == "revisions" and not (arguments.path or "").strip():
             return NEEDS_PATH.format(how="revisions"), False
-        if mount_of_path(arguments.path) == "decisions" and arguments.how in ("list", "tree", "revisions"):
-            if arguments.how == "revisions" or lists_by_filter(given):
-                return DECISIONS_BY_PATH, False
-            output = await estate.ls(arguments.path, depth=arguments.depth or (2 if arguments.how == "tree" else 1))
-            return output.text, True
         if arguments.how in LISTED or lists_by_filter(given):
-            return await listing(search_config, **listing_arguments(given)), True
+            return await _listed(search_config, estate, arguments, given)
         if arguments.shelf is not None:
             return SHELF_BY_PATH, False
         pattern = (arguments.pattern or "").strip()

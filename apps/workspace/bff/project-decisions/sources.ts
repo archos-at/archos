@@ -23,10 +23,6 @@ async function documentOfProject(session: AuthorizedSession, { projectId }: Deci
 export const nameToAttach = async (session: AuthorizedSession, scope: DecisionScope, documentId: string): Promise<string> =>
   documentTitle(await documentOfProject(session, scope, documentId))
 
-/**
- * A document as it is attached: its name and the state it is in are kept, so that a later one shows. A page somebody just
- * wrote in is kept as it reads at that moment: the version from two minutes ago would prove something else.
- */
 export async function documentToAttach(session: AuthorizedSession, scope: DecisionScope, documentId: string) {
   const found = await documentOfProject(session, scope, documentId)
   if (isPage(found)) await keepAsItReads(found)
@@ -53,7 +49,6 @@ export type SeenSources = ReadonlyMap<string, Seen>
 
 const WORDS_ALONE: Seen = { state: null, versionId: null }
 
-/** How each document stands now for this reader. */
 export async function seenSources(session: AuthorizedSession, scope: DecisionScope, sources: readonly ProjectDecisionSourceRow[]): Promise<SeenSources> {
   const pointing = sources.flatMap(({ documentId, contentHash }) => (documentId ? [{ documentId, contentHash }] : []))
   if (pointing.length === 0) return new Map(sources.map((source) => [source.id, source.documentName === null ? WORDS_ALONE : { state: 'deleted', versionId: null }]))
@@ -89,12 +84,11 @@ export async function seenSources(session: AuthorizedSession, scope: DecisionSco
 export interface SourceReader {
   readonly userId: string
   readonly nameOf: (userId: string) => string | null
-  /** The decision itself is open to a change of what lies with it. */
   readonly writes: boolean
   readonly leads: boolean
 }
 
-const peopleNamed = (row: ProjectDecisionRow): (string | null)[] => [row.createdBy, row.askedUserId, row.decidedByUserId, row.confirmedBy]
+export const peopleNamed = (row: ProjectDecisionRow): (string | null)[] => [row.createdBy, row.writtenBy, row.askedUserId, row.decidedByUserId, row.confirmedBy]
 
 /** After a deletion the words stay for everybody only if everybody could open it to the end. */
 const readsWords = (source: ProjectDecisionSourceRow, { state }: Seen, row: ProjectDecisionRow, userId: string): boolean => {
@@ -107,7 +101,7 @@ export function sourceView(source: ProjectDecisionSourceRow, seen: Seen, row: Pr
   const { state, document, versionId } = seen
   const reads = readsWords(source, seen, row, reader.userId)
   const opens = state === 'here' || state === 'changed'
-  const answersFor = [source.addedBy, row.confirmedBy, ...(row.status === 'confirmed' ? [] : [row.createdBy])]
+  const answersFor = [source.addedBy, row.confirmedBy, ...(row.status === 'confirmed' ? [] : [row.writtenBy])]
   return {
     id: source.id,
     label: source.label,

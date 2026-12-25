@@ -19,7 +19,6 @@ import { confirmingOf, type NamedDecider } from './confirming'
 import { onConfirmationAsked, onDecisionAnswered, keepAskedOf, promisesIn } from './notices'
 import {
   changeDecision,
-  countParts,
   CoversMoreError,
   findDecision,
   insertDecision,
@@ -43,7 +42,7 @@ import {
   type StandingDecision,
 } from './repository'
 import { keepMeaningOf } from './shared-log'
-import { documentToAttach, liesRestricted, seenSources, sourceView, type SourceReader } from './sources'
+import { documentToAttach, liesRestricted, peopleNamed, seenSources, sourceView, type SourceReader } from './sources'
 import { listDecisionSources } from './sources-repository'
 import { DECISION_REFUSAL, MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct } from './vocabulary'
 import type {
@@ -104,18 +103,18 @@ const wordedByAgent = (): boolean => byAgent() || actingProposalId() !== undefin
 const movedOn = () => new ConflictError('Somebody changed this decision a moment ago. Read it again.', { reason: DECISION_REFUSAL.moved })
 
 const onDay = (at: Date | null): string | null => (at ? calendarDayIn(OFFICE_TIME_ZONE, at) : null)
-/** Whoever wrote it down waits for the answer, and so does whoever leads the project. */
 export const waitsForAnother = (row: ProjectDecisionRow, { reader, writes }: Desk): boolean =>
-  writes && row.status === 'unconfirmed' && row.askedUserId !== reader.userId && (row.createdBy === reader.userId || reader.leads)
+  writes && row.status === 'unconfirmed' && row.askedUserId !== reader.userId && (row.writtenBy === reader.userId || reader.leads)
 
 function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): Omit<DecisionView['may'], 'remind'> {
   const { userId, leads } = reader
   const waits = !closed && row.status === 'unconfirmed' && (row.askedUserId === userId || leads)
-  const withdraws = writes && ((row.status === 'open' && (row.createdBy === userId || leads)) || (row.status === 'unconfirmed' && row.createdBy === userId))
-  const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.createdBy, row.askedUserId], confirmed: [row.confirmedBy], not_decided: [] }[row.status]
+  const withdraws = writes && ((row.status === 'open' && (row.createdBy === userId || leads)) || (row.status === 'unconfirmed' && row.writtenBy === userId))
+  const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.writtenBy, row.askedUserId], confirmed: [row.confirmedBy], not_decided: [] }[row.status]
   const correct = writes && corrects.includes(userId)
   return {
     answer: waits,
+    takeBack: !closed && row.standing === 'confirmed' && row.confirmedBy === userId,
     withdraw: withdraws,
     correct,
     sort: writes && row.status !== 'not_decided',
@@ -183,9 +182,12 @@ async function viewsOf(desk: Desk, rows: readonly StandingDecision[], directory:
     replacedBy: links.filter((link) => link.replacesId === row.id).map((link) => linkTo(linked, link.decisionId)),
     sources: sources.filter((source) => source.decisionId === row.id).map((source) => sourceView(source, seen.get(source.id)!, row, reader)),
     revision: row.revision,
-    createdByName: nameOf(directory, row.createdBy),
+    createdByName: nameOf(directory, row.writtenBy),
     byAgent: row.byAgent,
-    createdAt: row.createdAt.toISOString(),
+    createdAt: row.writtenAt.toISOString(),
+    questionByName: row.question === null ? null : nameOf(directory, row.createdBy),
+    questionAt: row.question === null ? null : row.createdAt.toISOString(),
+    readByNames: row.internal ? [...new Set(peopleNamed(row).flatMap((userId) => nameOf(directory, userId) ?? []))] : null,
     alongside: (beside.get(row.id) ?? []).map(({ id, ...one }) => ({ decisionId: id, ...one })),
     remindedAt: reminding(row).remindedAt,
     promisedFor: reminding(row).promisedFor,
@@ -210,6 +212,15 @@ async function viewOf(desk: Desk, decisionId: string): Promise<DecisionView> {
 export async function listDecisions(session: AuthorizedSession, projectId: string, query: ListDecisionsQuery): Promise<DecisionList> {
   const desk = await deskOf(session, projectId, 'read')
   const page = offsetPageOf(query)
+  if (query.nearTo) {
+    const near = holdingAlongside([{ id: '', statement: query.nearTo, folder: query.folder ?? null, replaces: [] }], await listHolding(desk.scope, desk.reader)).get('') ?? []
+    const [found, folders, directory] = await Promise.all([
+      Promise.all(near.map(({ id }) => findDecision(desk.scope, id, desk.reader))),
+      listDecisionFolders(desk.scope, desk.reader),
+      loadOrganizationDirectory(session.organizationId),
+    ])
+    return { decisions: await viewsOf(desk, found.filter((row) => row !== null), directory), nextCursor: null, folders, mayRecord: desk.writes, leads: desk.reader.leads }
+  }
   const filter = { standing: query.standing, folder: query.folder, words: query.query, askedUserId: query.waitingForMe ? session.userId : undefined }
   const [rows, folders, directory] = await Promise.all([
     listDecisionRows(desk.scope, desk.reader, filter, page),
@@ -270,7 +281,6 @@ export async function readDecision(session: AuthorizedSession, projectId: string
 
 const wordsAlone = { documentId: null, documentName: null, documentKind: null, contentHash: null } as const
 
-/** Where it was said, and what lies with it: a document already named as the place is not listed a second time. */
 async function sourcesOf(desk: Desk, { source, documentIds = [] }: Pick<RecordDecisionRequest, 'source' | 'documentIds'>) {
   const said = source && {
     label: source.label ?? null,
@@ -356,20 +366,17 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
   return { decision: await viewOf(desk, row.id) }
 }
 
-/** Who stands behind it once the person says yes, by the rule that then stores it. */
 export async function confirmingWith(session: AuthorizedSession, projectId: string, named: NamedDecider) {
   const { reader } = await deskOf(session, projectId, 'read')
   return confirmingOf(session, projectId, named, { leads: reader.leads, personSaysSo: true })
 }
 
-/** The decisions a change is about, as they stand, read before a person is asked to agree to it. */
 export async function decisionsAsked(session: AuthorizedSession, projectId: string, at: readonly { decisionId: string; revision?: number }[]): Promise<DecisionView[]> {
   const desk = await deskOf(session, projectId, 'read')
   const rows = await inPool(at, READS_AT_ONCE, ({ decisionId, revision }) => currentAt(desk, decisionId, revision))
   return viewsOf(desk, rows, await loadOrganizationDirectory(desk.scope.organizationId))
 }
 
-/** Those of `decisionIds` this reader may read. */
 export async function decisionsNamed(session: AuthorizedSession, projectId: string, decisionIds: readonly string[]): Promise<DecisionView[]> {
   const desk = await deskOf(session, projectId, 'read')
   const rows = await inPool(decisionIds, READS_AT_ONCE, (decisionId) => findDecision(desk.scope, decisionId, desk.reader))
@@ -435,11 +442,12 @@ export async function decideQuestion(
   const decided = await confirmingOf(session, projectId, input, { leads: desk.reader.leads, personSaysSo: !byAgent() })
   await change(desk, row, 'decided', {
     ...decided,
+    byAgent: wordedByAgent(),
     statement: input.statement,
     decidedOn: input.decidedOn ?? null,
     ...(input.reason !== undefined && { reason: input.reason }),
   })
-  if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided, statement: input.statement }, session.userId)
+  if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided, writtenBy: session.userId, statement: input.statement }, session.userId)
   return { decision: await viewOf(desk, decisionId) }
 }
 
@@ -497,7 +505,6 @@ export async function setAttached(
 
 const notYoursToAnswer = () => new ForbiddenError('Another person is asked about this.', { reason: DECISION_REFUSAL.notYours })
 
-/** A question whose answer was denied is still open; the denied answer stays in the history. */
 async function deny(desk: Desk, row: StandingDecision): Promise<void> {
   const reopens = row.status === 'unconfirmed' && row.question !== null
   await change(
@@ -511,16 +518,24 @@ async function deny(desk: Desk, row: StandingDecision): Promise<void> {
   )
 }
 
-/** What it takes the place of so far, as far as this reader reads it: the rest stays by itself. */
 async function replacedBy({ scope, reader }: Desk, decisionId: string): Promise<string[]> {
   const { links, linked } = await replacementsAround(scope, [decisionId], reader)
   return links.filter((link) => link.decisionId === decisionId && linked.get(link.replacesId)?.readable).map((link) => link.replacesId)
+}
+
+async function takeBack(desk: Desk, row: StandingDecision): Promise<DecisionView> {
+  if (!mayOf(row, desk).takeBack) throw notYoursToAnswer()
+  await change(desk, row, 'taken_back', { status: 'unconfirmed', confirmedBy: null, confirmedAt: null })
+  await onDecisionAnswered(row, 'taken_back', desk.session.userId)
+  await onConfirmationAsked(row, desk.session.userId)
+  return viewOf(desk, row.id)
 }
 
 /** Null for an internal decision passed on to somebody else: whoever is no longer named in it does not read it. */
 async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<DecisionView | null> {
   const { session, scope } = desk
   const row = await currentAt(desk, answer.decisionId, answer.revision)
+  if (answer.answer === 'take_back') return takeBack(desk, row)
   const waits = row.status === 'unconfirmed' || (row.status === 'open' && answer.answer === 'no')
   if (!waits) throw new ConflictError('Nothing is asked about this decision any more.', { reason: DECISION_REFUSAL.notWaiting })
   const may = mayOf(row, desk)
@@ -569,7 +584,6 @@ const reasonOf = (error: { details?: unknown; code: string }): string => {
   return details && typeof details === 'object' && 'reason' in details && typeof details.reason === 'string' ? details.reason : error.code
 }
 
-/** Each answer stands on its own: one somebody else was faster with does not hold up the rest. */
 export async function answerDecisions(session: AuthorizedSession, projectId: string, { answers }: AnswerDecisionsRequest): Promise<AnsweredDecisions> {
   const desk = await deskOf(session, projectId, 'answer')
   const answered: AnsweredDecisions['answered'] = []

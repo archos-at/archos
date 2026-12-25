@@ -191,7 +191,6 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
   if (!decision) return null
   const yes = answer.answer === 'yes'
   const another = answer.answer === 'someone_else'
-  /** With both it can hold from now on, so both show all of it. */
   const stands = yes || another
   const documents = decision.sources.filter((source) => source.state !== null)
   /** What stands after the answer: null only where the answer itself takes it away. */
@@ -206,7 +205,7 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
       <p className="text-foreground text-sm font-medium">
         {another && decider
           ? t('cards.decisionProposal.answers.someone_else', { name: decider })
-          : t(`cards.decisionProposal.answers.${answer.answer === 'yes' ? 'yes' : 'no'}`)}
+          : t(`cards.decisionProposal.answers.${answer.answer === 'someone_else' ? 'no' : answer.answer}`)}
       </p>
       <p className="text-foreground text-sm">{named(t, decision)}</p>
       <Facts
@@ -230,8 +229,9 @@ function Answered({ answer, stored, decider, day }: { answer: Answer; stored: Re
         ]}
       />
       {another && <WhenItHolds of={answer} decider={decider} />}
-      {stands && decision.internal && <Note>{t('cards.decisionProposal.internal')}</Note>}
+      {stands && decision.readByNames && <Note>{t('cards.decisionProposal.internalTo', { names: decision.readByNames.join(', ') })}</Note>}
       {(yes ? decision.withoutProof : another && answer.decidedByName && documents.length === 0) && <Note>{t('cards.decisionProposal.withoutProof')}</Note>}
+      {answer.answer === 'take_back' && <Note>{t('cards.decisionProposal.takenBack')}</Note>}
       {reopened && <Note>{t('cards.decisionProposal.reopened', { question: reopened })}</Note>}
     </>
   )

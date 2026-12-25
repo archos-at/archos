@@ -1,8 +1,8 @@
-// @disk-inputs: ../../packages/agent/src/agent/turn/context_parts.py
 import { expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { buildDecisionLogBlock } from './prompt-block'
 
+/** `DECISION_LOG_MAX_CHARS` of the agent, which cuts what is longer. */
+const ROOM = 2400
 const LONG = 'Fassade '.repeat(40).trim()
 
 vi.mock('@/lib/upload-screening/service', () => ({ maskChatText: async (_org: string, text: string) => ({ text }) }))
@@ -16,10 +16,7 @@ vi.mock('./shared-log', () => ({
 }))
 
 it('stays whole in the room the agent keeps for it, however much was decided', async () => {
-  const { buildDecisionLogBlock } = await import('./prompt-block')
-  const kept = readFileSync(join(__dirname, '../../../../packages/agent/src/agent/turn/context_parts.py'), 'utf8')
-  const room = Number(/^DECISION_LOG_MAX_CHARS = (\d+)$/m.exec(kept)?.[1])
   const block = await buildDecisionLogBlock('project', 'office')
-  expect(block.length).toBeGreaterThan(room / 2)
-  expect(block.length).toBeLessThanOrEqual(room)
+  expect(block.length).toBeGreaterThan(ROOM / 2)
+  expect(block.length).toBeLessThanOrEqual(ROOM)
 })

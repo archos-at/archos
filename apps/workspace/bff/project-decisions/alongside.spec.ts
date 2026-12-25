@@ -5,9 +5,11 @@ const holds = (number: number, statement: string, folder: string | null = null):
 const near = (statement: string, holding: readonly Holding[], { folder = null, replaces = [] }: { folder?: string | null; replaces?: string[] } = {}) =>
   holdingAlongside([{ id: 'w', statement, folder, replaces }], holding).get('w')!.map(({ id }) => id)
 
-it('names what holds for the same folder or in nearly the same words, the nearest first', () => {
+it('names what holds in nearly the same words, the nearest first, and the rest of the folder only where nothing else is near', () => {
   const holding = [holds(1, 'Attika Haus A und B 1,10 m', 'Dach'), holds(2, 'Flachdach extensiv begrünt', 'Dach'), holds(3, 'Attikahöhe Haus B: 1,10 m'), holds(4, 'Türen in Eiche', 'Innenausbau')]
-  expect(near('Attika Haus B 1,00 m', holding, { folder: 'Dach' })).toEqual(['h1', 'h3', 'h2'])
+  expect(near('Attika Haus B 1,00 m', holding, { folder: 'Dach' })).toEqual(['h1', 'h3'])
+  expect(near('Gauben entfallen', holding, { folder: 'Dach' })).toEqual(['h2', 'h1'])
+  expect(near('Gauben entfallen', holding, { folder: 'Dach', replaces: ['h2'] })).toEqual([])
   expect(near('Attika Haus B 1,00 m', holding)).toEqual(['h1', 'h3'])
 })
 

@@ -973,6 +973,7 @@ export const collaboration = {
           confirmed: { title: '{actor} confirmed what you recorded', titleNoActor: 'What you recorded was confirmed' },
           passed_on: { title: '{actor} says somebody else decided this', titleNoActor: 'Somebody else decided this' },
           denied: { title: '{actor} says this was not decided', titleNoActor: 'This was not decided' },
+          taken_back: { title: '{actor} took the confirmation back', titleNoActor: 'The confirmation was taken back' },
         },
       },
       rootSortReady: {

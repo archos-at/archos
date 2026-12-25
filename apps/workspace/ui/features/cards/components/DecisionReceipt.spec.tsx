@@ -103,7 +103,7 @@ describe('a proposed change to the decision log, in the chat', () => {
     show('answer')
     const [yes] = await screen.findAllByRole('listitem')
     expect(yes).toHaveTextContent('Already holdsNo. 5: Das Hofgebäude wird verputzt. (only for Hofgebäude)')
-    expect(yes).toHaveTextContent('Internal: only the people named read it.')
+    expect(yes).toHaveTextContent('Internal: only Mia Huber, Anna Berger read it.')
   })
 
   it('shows the same before somebody else is named, and when it then holds', async () => {
@@ -111,7 +111,7 @@ describe('a proposed change to the decision log, in the chat', () => {
     const { container } = showBody('answer', { answers: [{ decisionId: first.decisionId, revision: first.revision, answer: 'someone_else', decidedByName: 'Bauherrin' }] })
     expect(await screen.findByText('Decided by Bauherrin')).toBeInTheDocument()
     expect(container).toHaveTextContent('ReplacesNo. 4: Die Fassade wird mit Klinker verkleidet.')
-    expect(container).toHaveTextContent('Internal: only the people named read it.')
+    expect(container).toHaveTextContent('Internal: only Mia Huber, Anna Berger read it.')
     expect(container).toHaveTextContent('If you lead the project, it holds at once.')
   })
 

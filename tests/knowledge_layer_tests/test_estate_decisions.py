@@ -192,3 +192,22 @@ async def test_an_answer_that_is_no_list_is_a_failure(asked, monkeypatch, failur
     monkeypatch.setattr(register, "read_operation_result", answer)
     with pytest.raises(DecisionsUnread):
         await decisions.decision_files()
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        ({"how": "list", "path": "/decisions/"}, "Fenster/   3 decisions"),
+        ({"how": "tree", "path": "/decisions/"}, "  4-gruendach.md   holds"),
+        ({"how": "revisions", "path": "/decisions/4-gruendach.md"}, "view: decision"),
+        ({"how": "list", "path": "/decisions/", "doc_class": "plan"}, "view: decision"),
+    ],
+)
+async def test_the_tool_lists_them_like_any_folder(asked, monkeypatch, given, said) -> None:
+    from knowledge_layer.estate import backend as estate
+    from knowledge_layer.estate import tool
+
+    monkeypatch.setattr(estate, "EstateBackend", lambda _config: _backend())
+    builder = SimpleNamespace(get_function_config=lambda _ref: SimpleNamespace())
+    async with tool.files_browse(tool.FilesBrowseConfig(), builder) as browse:
+        assert said in str(await browse.single_fn(tool.FilesBrowseInput(**given)))

@@ -1,14 +1,11 @@
-"""What a project decided, read with the same calls as its documents.
-
-No decision is stored as a file. The workspace writes each one as Markdown for the person asking, at the moment it is
-read, so what stands here is what they may know now, and nothing here can be written to.
-"""
+"""What a project decided, as read-only files the workspace writes for the person asking when they are read."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import replace
 from typing import Any
 
 from agent.common.estate_paths import MOUNT_ROOTS
@@ -90,7 +87,6 @@ def _decision_file(row: dict[str, Any]) -> DecisionFile | None:
 
 
 async def decision_files() -> list[DecisionFile] | None:
-    """Every decision the person asking may read, what holds first. None where the call names no project."""
     from agent.common.merged_routes import merged_call
     from agent.project_context import get_project_id_from_context
     from agent.tools.workspace.client import WorkspaceError
@@ -137,8 +133,6 @@ def _cut(lines: list[str], limit: int) -> list[str]:
 
 @dataclass(frozen=True)
 class Beside:
-    """What the decisions add to a call over everything."""
-
     text: str = ""
     count: int = 0
     failed: bool = False
@@ -188,7 +182,6 @@ def read(files: Sequence[DecisionFile], parsed: EstatePath) -> tuple[ToolOutput,
 
 
 def _below(files: Sequence[DecisionFile], path: str | None) -> list[DecisionFile]:
-    """`path` is a folder, one decision by its number, or nothing for all of them."""
     parsed = parse_estate_path(path, directory=True)
     if not parsed.folders:
         return list(files)
@@ -231,33 +224,34 @@ class Found:
     occurrences: int
 
 
-def search(files: Sequence[DecisionFile], query: Any, *, path: str | None, glob: str | None) -> tuple[list[Found], int]:
-    """The decisions whose file holds the wording, and how many were searched."""
+@dataclass(frozen=True)
+class Looked:
+    query: Any
+    path: str | None
+    glob: str | None
+    output_mode: str
+    context: int
+    max_count: int | None
+
+
+def search(files: Sequence[DecisionFile], looked: Looked) -> tuple[list[Found], int]:
     from .grep import _count as occurrences_in
 
-    searched = _below(files, path)
-    if glob:
-        kept = matching(searched, glob, path)
+    searched = _below(files, looked.path)
+    if looked.glob:
+        kept = matching(searched, looked.glob, looked.path)
         searched = [file for file in searched if file in kept]
     found = []
     for file in searched:
-        counted = [occurrences_in(query, line) for line in file.text.split("\n")]
+        counted = [occurrences_in(looked.query, line) for line in file.text.split("\n")]
         if any(counted):
             found.append(Found(file, tuple(at for at, count in enumerate(counted) if count), sum(counted)))
     return found, len(searched)
 
 
-def grepped(
-    files: Sequence[DecisionFile],
-    query: Any,
-    *,
-    path: str | None,
-    glob: str | None,
-    output_mode: str,
-    context: int,
-    max_count: int | None,
-) -> tuple[str, int]:
-    found, searched = search(files, query, path=path, glob=glob)
+def grepped(files: Sequence[DecisionFile], looked: Looked) -> tuple[str, int]:
+    query, output_mode, context, max_count = looked.query, looked.output_mode, looked.context, looked.max_count
+    found, searched = search(files, looked)
     if not found:
         return f'No match for "{query.pattern}" in {_count(searched, "decision")}.', 0
     limit = min(MAX_SHOWN_MATCHES, max_count or MAX_SHOWN_MATCHES)
@@ -274,3 +268,14 @@ def grepped(
     if len(found) > limit:
         lines.append(f"… {len(found) - limit} more decisions with a match: narrow the path or the pattern.")
     return "\n".join([*lines, HOW_TO_READ]), sum(one.occurrences for one in found)
+
+
+async def beside_documents(backend: Any, looked: Looked, documents: ToolOutput, outcome: Any) -> ToolOutput:
+    if documents.status == "error":
+        return documents
+    beside = await backend.decisions_beside(looked.path, lambda files: grepped(files, looked))
+    if beside.count or not documents.text:
+        outcome.hits = (outcome.hits or 0) + beside.count
+    outcome.incomplete = outcome.incomplete or beside.failed
+    text = "\n\n".join(part for part in (documents.text, beside.text) if part)
+    return replace(documents, text=text, status="error" if beside.failed and not documents.text else documents.status)

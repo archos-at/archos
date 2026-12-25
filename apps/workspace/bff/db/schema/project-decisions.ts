@@ -32,7 +32,6 @@ export const projectDecisions = pgTable(
     number: integer('number').notNull(),
     statement: text('statement').notNull(),
     question: text('question'),
-    /** The folder it lies in, one level deep: a folder is there as long as something lies in it. */
     folder: text('folder'),
     appliesTo: text('applies_to'),
     status: text('status').$type<DecisionStatus>().notNull(),
@@ -41,13 +40,14 @@ export const projectDecisions = pgTable(
     decidedOn: date('decided_on', { mode: 'string' }),
     reason: text('reason'),
     askedUserId: text('asked_user_id'),
-    /** When the person asked was last reminded; a newly asked one starts without. */
     remindedAt: timestamp('reminded_at', { withTimezone: true }),
     confirmedBy: text('confirmed_by'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     internal: boolean('internal').notNull().default(false),
     revision: integer('revision').notNull().default(1),
     createdBy: text('created_by').notNull(),
+    writtenBy: text('written_by').notNull(),
+    writtenAt: timestamp('written_at', { withTimezone: true }).notNull().defaultNow(),
     byAgent: boolean('by_agent').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -107,7 +107,6 @@ export const projectDecisionReplacements = pgTable(
 )
 export type ProjectDecisionReplacementRow = typeof projectDecisionReplacements.$inferSelect
 
-/** What a change overwrote, by field; for `replaces_set` the whole list from before. */
 export interface DecisionBefore {
   readonly fields?: Record<string, string | null>
   readonly replaces?: readonly string[]
@@ -138,13 +137,12 @@ export const projectDecisionEvents = pgTable(
     sourceKnown: check('project_decision_events_source_known', sql`${table.decisionSource} IN (${list(DECISION_SOURCES)})`),
     agentNeverAnswers: check(
       'project_decision_events_agent_never_answers',
-      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied'))`
+      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied', 'taken_back'))`
     ),
   })
 )
 export type ProjectDecisionEventRow = typeof projectDecisionEvents.$inferSelect
 
-/** Where a decision was said or written, in the words of then: it outlives the document it names. */
 export const projectDecisionSources = pgTable(
   'project_decision_sources',
   {
@@ -156,7 +154,6 @@ export const projectDecisionSources = pgTable(
     documentId: uuid('document_id'),
     documentName: text('document_name'),
     documentKind: text('document_kind').$type<DecisionDocumentKind>(),
-    /** The state that was attached: another hash now means the document changed since. */
     contentHash: text('content_hash'),
     /** Set as the document is deleted: everybody in the project could open it to the end, so they go on reading its name and words. */
     openToProject: boolean('open_to_project').notNull().default(false),
@@ -200,7 +197,6 @@ export const projectDecisionSources = pgTable(
 )
 export type ProjectDecisionSourceRow = typeof projectDecisionSources.$inferSelect
 
-/** What a decision means, for finding it from other projects; `meant` is the wording it was made from. */
 export const projectDecisionMeanings = pgTable(
   'project_decision_meanings',
   {

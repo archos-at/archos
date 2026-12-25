@@ -29,10 +29,13 @@ const view = (given: Partial<DecisionView> = {}): DecisionView => ({
   createdByName: 'Timo',
   byAgent: false,
   createdAt: '2026-10-12T09:00:00.000Z',
+  questionByName: null,
+  questionAt: null,
+  readByNames: null,
   alongside: [],
   remindedAt: null,
   promisedFor: null,
-  may: { remind: false, answer: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
+  may: { remind: false, answer: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
   waitsForMe: false,
   ...given,
 })
@@ -63,6 +66,10 @@ describe('a decision as a file', () => {
     const file = decisionAsFile(
       view({
         appliesTo: 'Haus B',
+        question: 'Welche Farbe?',
+        questionByName: 'Karim',
+        questionAt: '2026-10-01T09:00:00.000Z',
+        readByNames: ['Karim', 'Timo'],
         reason: 'Passt zur Fassade.\nUnd ist lagernd.',
         sources: [
           { ...attached, id: 'a', documentName: 'Farbkarte.pdf', documentId: 'd1', state: 'changed', changedAt: '2026-10-20T09:00:00.000Z' },
@@ -76,6 +83,8 @@ describe('a decision as a file', () => {
     for (const line of [
       'status: replaced, no longer holds',
       'applies_to: "Haus B", where it goes before one for the whole project',
+      'asked_by: "Karim" on 2026-10-01',
+      'internal: read only by "Karim", "Timo"',
       '## Why\n> Passt zur Fassade.\n> Und ist lagernd.',
       '- file "Farbkarte.pdf" (id d1), attached on 2026-10-15, changed since',
       '- a document this reader may not open',

@@ -1372,9 +1372,10 @@
                           "enum": [
                             "yes",
                             "someone_else",
-                            "no"
+                            "no",
+                            "take_back"
                           ],
-                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log."
+                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision."
                         },
                         "statement": {
                           "description": "With `yes`: the wording as it was decided, where it differs.",
@@ -2168,6 +2169,18 @@
               ]
             },
             "description": "Only what the person has to confirm."
+          },
+          {
+            "name": "nearTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "description": "At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out."
           },
           {
             "name": "asFiles",
