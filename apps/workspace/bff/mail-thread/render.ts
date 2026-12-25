@@ -323,7 +323,7 @@ function bodyText(raw: string, copy: MailThreadRenderCopy): string {
   return cut ? `${text}\n\n*${escapeInline(copy.truncated)}*` : text
 }
 
-function masked(text: string, spans: readonly MailThreadMaskedSpan[] | null): string {
+export function masked(text: string, spans: readonly MailThreadMaskedSpan[] | null): string {
   if (!spans || spans.length === 0) return text
   const ordered = spans
     .filter((span) => span.start < text.length)

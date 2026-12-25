@@ -521,6 +521,7 @@ export const projectsOperations = [
   },
   {
     name: 'project-cleanup-propose',
+    startsModel: true,
     domain: 'projects',
     summary: 'Have ' + PRODUCT_NAME + ' propose what to clear out',
     description:
@@ -561,6 +562,7 @@ export const projectsOperations = [
   },
   {
     name: 'project-consistency-check',
+    startsModel: true,
     domain: 'projects',
     summary: 'Check free-text answers for contradictions',
     description:

@@ -28,15 +28,13 @@ export interface MarkPlacement extends Point {
 /** How much of a square of the sheet is drawn on, 0 for bare paper; both in the sheet's drawn pixels. */
 export type InkUnder = (centre: Point, half: number) => number
 
-/** Like `InkUnder`, for the sheet drawn as wide as said. */
 export type SheetInk = (centre: Point, half: number, sheetWidth: number) => number
 export const BARE_SHEET: SheetInk = () => 0
 
 export const DOT_HALF = 12
 export const PILL_HALF = 13
 const GAP = 4
-/** Ink a later, less natural spot has to save before it wins. */
-const RELUCTANCE = 0.015
+const LESS_NATURAL = 0.015
 const HIDES_INK = 4
 const PILL_SHARE = 0.5
 /** Words over one thing that matters, a label or a pin, cost more than the same ink spread thin. */
@@ -69,7 +67,6 @@ const spots = ({ left, top, width, height }: PixelBox): Point[] => {
   ]
 }
 
-/** Where a spot chosen for a place lies once the sheet is drawn at another size. */
 export const spotOf = (box: PixelBox, spot: number): Point => spots(box)[spot]
 
 /** Whether a point lies in a part of the sheet, a dot's half away from its edge. */
@@ -124,10 +121,7 @@ const dotBox = ({ x, y }: Point): PixelBox => ({ left: x - DOT_HALF - 2, top: y 
 
 const ROUNDS = 3
 
-/**
- * Beside each place, where its dot hides the least of the drawing and none of the other dots, and the side its words open to.
- * A dot placed first may stand where a later one opens, so each is weighed again once all of them stand.
- */
+/** The dot hides the least of the drawing and no other dot; every place is weighed again once all of them stand. */
 export function placeDots(boxes: readonly PixelBox[], sheet: SheetSize, inkUnder: InkUnder, pillWidths: readonly number[] = [], before: readonly MarkPlacement[] = [], view: SheetView | null = null): MarkPlacement[] {
   const whole = { left: 0, top: 0, ...sheet }
   const widths = boxes.map((_, index) => Math.max(pillWidths[index] ?? 0, PILL_HALF * 2))
@@ -138,7 +132,7 @@ export function placeDots(boxes: readonly PixelBox[], sheet: SheetSize, inkUnder
       const covered = others.some(({ pill }) => meets(pill, dotBox(spot))) ? COVERS_DOT : 0
       const cost =
         inkUnder(spot, DOT_HALF) * HIDES_INK +
-        rank * RELUCTANCE +
+        rank * LESS_NATURAL +
         covered +
         (others.every(({ place }) => apart(place, spot)) ? 0 : TAKEN) +
         (inside(spot, sheet) ? 0 : TAKEN * 2)

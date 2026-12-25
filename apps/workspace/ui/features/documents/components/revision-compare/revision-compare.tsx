@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties, JSX, KeyboardEvent, MouseEvent } from 'react'
+import type { CSSProperties, JSX, KeyboardEvent } from 'react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Dialog,
@@ -10,9 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
-import { ArrowRight, ListChecks } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
 import { sharedSheetName } from '@/lib/documents/sheet-name'
@@ -23,6 +21,7 @@ import { useRevisionVisualChanges } from '../../hooks/use-revision-visual-change
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
+import { ChangesButton } from './changes-button'
 import { ChangeList, ChangesRail } from './change-list'
 import type { MarkPlaces } from './mark-place'
 import { RecheckList } from './recheck-list'
@@ -30,10 +29,11 @@ import { heldMoves } from './lib/findings'
 import { PlanFindingsList } from './plan-findings'
 import { usePlanFindings } from './use-plan-findings'
 import { useMarkRecheck } from './use-mark-recheck'
-import { StageBar, SwatchLabel } from './compare-atoms'
+import { OverlayLegend, StageBar } from './compare-atoms'
 import { Stage, StageNotice, type Side } from './compare-stage'
 import { MarkButton, ModeSwitch, PageNav, ZoomControl, type MarkState } from './compare-toolbar'
 import { captureRevisionCompared } from './lib/compare-analytics'
+import { findingSelector, markErrorKey, middleOf, regionSelector } from './lib/stage-places'
 import { compareKeyAction, keyBelongsToTarget } from './lib/keys'
 import { openPageSource } from './lib/page-source'
 import { readChangesFolded, readChosenMode, rememberChangesFolded, rememberChosenMode } from './lib/compare-memory'
@@ -57,7 +57,7 @@ import {
   regionsOnPage,
   type PageAnswer,
 } from './lib/regions'
-import { NEWER_INK, OLDER_INK, UNCHANGED_INK, paperVariables } from './lib/tint'
+import { paperVariables } from './lib/tint'
 import { factsWords, wordedRegions } from '@/lib/documents/revision-change-words'
 import { useActiveRegion } from './use-active-region'
 import { usePageSize, usePageSource } from './use-page-sources'
@@ -254,8 +254,11 @@ export function RevisionCompare({
       : fitScale({ width: area.width - FRAME_PADDING * 2, height: area.height - FRAME_PADDING * 2 }, stage, drawnZoom)
 
   const gliding = useRef(false)
-  const { glideTo } = useStageGestures(areaRef, {
+  const held =
+    plan.shown !== null ? findingSelector(plan.shown) : activeRegion.pinned !== null ? regionSelector(activeRegion.pinned) : undefined
+  const { glideTo, keep } = useStageGestures(areaRef, {
     enabled: !blocked,
+    view: mode,
     zoom: drawnZoom,
     scale,
     still: reducedMotion,
@@ -264,11 +267,22 @@ export function RevisionCompare({
       if (!gliding.current) setZoom(next)
       if (next === zoom) gliding.current = false
     },
+    onPaper: () => {
+      activeRegion.pin(null)
+      plan.show(null)
+      setShownMark(null)
+    },
   })
   const zoomBy = (next: number): void => {
     gliding.current = true
     setZoom(next)
-    glideTo(next, activeRegion.pinned === null ? undefined : regionSelector(activeRegion.pinned))
+    glideTo(next, held)
+  }
+  const changeView = (next: CompareMode): void => {
+    if (held && next !== mode) keep(held)
+    const pinned = onPage.find(({ number }) => number === activeRegion.pinned)
+    if (pinned && next === 'swipe') setDivider(middleOf(pinned.region))
+    chooseMode(next)
   }
 
   const goToPage = useCallback((next: number) => setPage(clampPage(next, span.count)), [span.count])
@@ -281,7 +295,10 @@ export function RevisionCompare({
     plan.show(null)
     setShownMark(null)
     activeRegion.pin(number)
-    if (entry) goToPage(entry.region.page)
+    if (entry) {
+      goToPage(entry.region.page)
+      setDivider(middleOf(entry.region))
+    }
     reveal.current = regionSelector(number)
     setRevealRequest((request) => request + 1)
   }
@@ -291,7 +308,7 @@ export function RevisionCompare({
     setShownMark(null)
     plan.show(key)
     goToPage(page)
-    reveal.current = `:is([data-testid="compare-finding-place"], [data-testid="compare-opening-place"])[data-finding="${key}"]`
+    reveal.current = findingSelector(key)
     setRevealRequest((request) => request + 1)
   }
   const showMark = (mark: RecheckedMark): void => {
@@ -338,24 +355,15 @@ export function RevisionCompare({
 
   /** Until someone tabs, a shortcut must not put the keyboard's ring on whatever was clicked last. */
   const byPointer = useRef(true)
-  const pressedAt = useRef({ x: 0, y: 0 })
-  const letGo = (event: MouseEvent<HTMLElement>): void => {
-    const dragged = Math.hypot(event.clientX - pressedAt.current.x, event.clientY - pressedAt.current.y) > 4
-    if (dragged || (event.target instanceof Element && event.target.closest('button, [role="slider"]'))) return
-    activeRegion.pin(null)
-    plan.show(null)
-    setShownMark(null)
-  }
-
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.key === 'Tab') byPointer.current = false
     if (keyBelongsToTarget(event.key, event.target)) return
     const action = compareKeyAction(event)
-    if (!action) return
+    if (!action || (changesOpen && action.type !== 'changes')) return
     event.preventDefault()
     if (action.type === 'mode') {
       if (byPointer.current) contentRef.current?.focus({ preventScroll: true })
-      chooseMode(action.mode)
+      changeView(action.mode)
     }
     else if (action.type === 'changes') toggleChanges()
     else if (action.type === 'edge') goToPage(action.edge === 'first' ? 1 : span.count)
@@ -477,7 +485,7 @@ export function RevisionCompare({
           </p>
           {wide && !finalNotice && (
             <div className="ml-auto flex shrink-0 items-center gap-3" data-testid="compare-toolbar">
-              <ModeSwitch mode={mode} onMode={chooseMode} />
+              <ModeSwitch mode={mode} onMode={changeView} />
               {!blocked && markButton}
             </div>
           )}
@@ -492,7 +500,7 @@ export function RevisionCompare({
           >
             {!wide && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex items-center gap-2 max-sm:w-full">
-                <ModeSwitch mode={mode} onMode={chooseMode} />
+                <ModeSwitch mode={mode} onMode={changeView} />
               </div>
               {phone && <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">{sheetControls}</div>}
               {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
@@ -513,7 +521,7 @@ export function RevisionCompare({
             className="flex min-h-0 min-w-0 flex-1 flex-col phone:pb-[env(safe-area-inset-bottom)]"
             data-testid="compare-area"
           >
-            <div ref={areaRef} className="min-h-0 flex-1" onPointerDown={(event) => (pressedAt.current = { x: event.clientX, y: event.clientY })} onClick={letGo}>
+            <div ref={areaRef} className="min-h-0 flex-1">
               {blocked ? (
                 <StageNotice
                   older={olderState.status}
@@ -550,19 +558,7 @@ export function RevisionCompare({
             </div>
             {!blocked && (
               <StageBar className={cn(phone && mode !== 'overlay' && 'hidden')}>
-                {mode === 'overlay' && (
-                  <>
-                    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label={t('compare.legendLabel')} data-testid="compare-legend">
-                      <SwatchLabel ink={OLDER_INK} title={shownName(older)}>
-                        {t('compare.legendOlder')}
-                      </SwatchLabel>
-                      <SwatchLabel ink={NEWER_INK} title={shownName(newer)}>
-                        {t('compare.legendNewer')}
-                      </SwatchLabel>
-                      <SwatchLabel ink={UNCHANGED_INK}>{t('compare.legendUnchanged')}</SwatchLabel>
-                    </ul>
-                  </>
-                )}
+                {mode === 'overlay' && <OverlayLegend older={shownName(older)} newer={shownName(newer)} />}
                 {mode !== 'overlay' && (
                   <span className="text-muted-foreground hidden text-xs md:inline pointer-coarse:hidden" aria-hidden>
                     {t('compare.keysHintVisible')}
@@ -640,50 +636,5 @@ export function RevisionCompare({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-const regionSelector = (number: number): string => `[data-testid="compare-region"][data-region="${number}"]`
-
-function markErrorKey(status: number | null): 'compare.markNotRead' | 'compare.markUnavailable' | 'compare.markFailed' {
-  if (status === 409) return 'compare.markNotRead'
-  if (status === 502 || status === 503) return 'compare.markUnavailable'
-  return 'compare.markFailed'
-}
-
-function ChangesButton({
-  label,
-  count,
-  busy,
-  open,
-  onOpen,
-  className,
-}: {
-  label: string
-  count: number
-  busy: boolean
-  open: boolean
-  onOpen: () => void
-  className?: string
-}): JSX.Element {
-  return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="sm"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      data-testid="compare-changes-open"
-      onClick={onOpen}
-      className={cn('shrink-0 gap-1.5 pointer-coarse:h-11', className)}
-    >
-      {busy ? <Spinner size="xs" aria-hidden /> : <ListChecks aria-hidden />}
-      {label}
-      {count > 0 && (
-        <span className="bg-foreground text-background rounded-full px-1.5 text-[11px] leading-4 font-semibold tabular-nums">
-          {count}
-        </span>
-      )}
-    </Button>
   )
 }

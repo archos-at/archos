@@ -1,0 +1,16 @@
+---
+# area: projects
+# date: 2026-12-13
+features:
+  - >
+    Project mail can now be sorted into Themen: a Thema is a matter that can be
+    agreed, such as "Träger DG – Lastannahme", with a one-sentence definition
+    and plan numbers or building parts as tags.
+  - >
+    In a Verlauf's "E-Mails" tab, "+ Thema" puts the whole Verlauf, its later
+    e-mails included, or a single e-mail under a Thema. Its first Thema becomes
+    the last part of the Verlauf's uniform name.
+  - >
+    Each Thema has a page listing its e-mails across all Verläufe in the order
+    they were sent. Themen can be renamed, merged, split and deleted; the
+    e-mails themselves stay.

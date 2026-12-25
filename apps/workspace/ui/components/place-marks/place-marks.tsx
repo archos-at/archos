@@ -9,13 +9,11 @@ import { FRAME_WIDTH, placeFrame } from './place-frame'
 import { PlaceMarker } from './place-marker'
 import { useSettled } from './use-settled'
 
-/** A place ARCHOS points at, in shares of the sheet. */
 export interface PlaceMark {
   key: string
   sign: number | string
   /** What the pill says; left out, the place shows its dot and its frame only. */
   words?: string
-  /** How the place is announced. */
   name: string
   box: { x: number; y: number; w: number; h: number }
   quiet?: boolean
@@ -28,11 +26,8 @@ export interface PlaceMark {
 
 export interface PlaceMarksProps {
   marks: readonly PlaceMark[]
-  /** The sheet as it is drawn, in pixels; the parent is positioned and exactly this large. */
   size: SheetSize
-  /** What is drawn where, so that dots and words keep off it (`sheetInk`). */
   ink: SheetInk
-  /** False until the sheet was read: the dots appear once they know where they stand. */
   ready?: boolean
   /** The part of the sheet on screen, in its drawn pixels: words stay inside it, and a place outside it is told at its edge. */
   view?: SheetView | null

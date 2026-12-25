@@ -15,7 +15,7 @@ export function ruleName(title: string): { subject: string; requirement: string 
 }
 
 /** The parts of a reading are joined by a dash where they are told in one line; to be read they are sentences. */
-const sentences = (reading: string): string =>
+export const sentences = (reading: string): string =>
   reading
     .split(JOINT)
     .map((part) => capitalized(part).replace(/[^.!?]$/, '$&.'))

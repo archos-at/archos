@@ -23,7 +23,6 @@ export function inkSums({ data, width, height }: Pick<ImageData, 'data' | 'width
   return { width, height, sums }
 }
 
-/** The share of a box that is drawn on, 0 to 1; what lies off the sheet does not count. */
 export function inkWithin({ width, height, sums }: InkSums, left: number, top: number, right: number, bottom: number): number {
   const [x0, x1] = [Math.max(0, Math.floor(left)), Math.min(width, Math.ceil(right))]
   const [y0, y1] = [Math.max(0, Math.floor(top)), Math.min(height, Math.ceil(bottom))]

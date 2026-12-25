@@ -3,6 +3,6 @@
 # date: 2026-12-25
 improvements:
   - >
-    The requirement check of a building model is redesigned. Each requirement
-    is one line, open ones first, and it opens to the elements concerned with
-    their measured values. What is met or not checked stays quiet below.
+    The requirement check of a building model lists each requirement on one
+    line, open ones first. Each opens to the elements concerned and their
+    measured values, so that you see at once what is left to do.

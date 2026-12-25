@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import copy from '../i18n/pages/building-model'
-import { GATES, HEIGHT, strands, WIDTH } from './check-flow'
+import { GATES, HEIGHT, reachedAt, strands, WIDTH } from './check-flow'
 
 const flow = strands()
 const arriving = flow.filter((strand) => strand.stoppedAt === null)
@@ -36,5 +36,15 @@ describe('the drawing of changes passing the checks', () => {
     const heights = arriving.map((strand) => last(strand)[1])
     const gaps = heights.slice(1).map((y, i) => y - heights[i])
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.3)
+  })
+
+  test('draws every line at a pace of its own, from its start to its end', () => {
+    expect(new Set(flow.map(({ pace }) => pace.duration)).size).toBeGreaterThan(flow.length / 2)
+    for (const { pace } of flow) {
+      expect(reachedAt(pace, 0)).toBe(pace.delay)
+      expect(reachedAt(pace, 1)).toBe(pace.delay + pace.duration)
+      expect(reachedAt(pace, 0.5)).toBeGreaterThan(pace.delay)
+      expect(reachedAt(pace, 0.5)).toBeLessThan(pace.delay + pace.duration)
+    }
   })
 })
