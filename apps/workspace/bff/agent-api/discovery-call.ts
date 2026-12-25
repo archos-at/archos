@@ -28,7 +28,8 @@ import { versionConflict } from './version-conflict'
 import { changedOnFailure, nextStepAfter } from './after-refusal'
 import { correctedCall, shownTo, unknownOperation } from './unknown-operation'
 import { READ_REFUSALS } from './conversation-audience'
-import { backendInputRefusal } from './backend-input'
+import { backendInputRefusal, backendReadAsMeant } from './backend-input'
+import { readAsMeant } from './first-guess'
 import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
@@ -84,12 +85,13 @@ export async function runBackendOperation(
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: WRONG_TOOL })
     return held
   }
-  const misfit = backendInputRefusal(ctx.principal, op, given)
+  const sent = backendReadAsMeant(ctx.principal, op, given)
+  const misfit = backendInputRefusal(ctx.principal, op, sent)
   if (misfit) {
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: 'VALIDATION_ERROR' })
     return problemFailure(misfit, 400, 'VALIDATION_ERROR')
   }
-  const shelved = op.shelfWord ? shelfWordOfSearch(op.name, given) : { args: given }
+  const shelved = op.shelfWord ? shelfWordOfSearch(op.name, sent) : { args: sent }
   if ('refusal' in shelved) {
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt })
     return problemFailure(shelved.refusal, 400, 'VALIDATION_ERROR')
@@ -124,7 +126,7 @@ export async function runBackendOperation(
     })
     if (result.ok) shown = result.body
     record(result.status, observes ? observedLawLookup(input, result) : undefined, saidOf(op, result))
-    const refusedInput = result.status === 422 ? backendInputRefusal(ctx.principal, op, given, true) : null
+    const refusedInput = result.status === 422 ? backendInputRefusal(ctx.principal, op, sent, true) : null
     if (refusedInput) return problemFailure(refusedInput, 422, problemOf(422, result.body).code)
     return fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined }, { call: { name: op.name, input: given }, page })
   } catch (error) {
@@ -199,7 +201,8 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
   }
-  const routed = visibleRoute(ctx.principal, found, given)
+  const meant = readAsMeant(found, { ...given }, shownTo(ctx.principal, found))
+  const routed = visibleRoute(ctx.principal, found, meant)
   if ('refusal' in routed) {
     const status = routed.feature ? 403 : routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
     const refusal = routed.feature

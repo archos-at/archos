@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { BackendOperation } from './backend-operations'
 import { corrected } from './call-repair'
+import { checkedInput } from './dispatch'
+import { readAsMeant } from './first-guess'
 import type { Flat } from './flat-call'
 import { type Fault, faultsOf } from './input-faults'
 import { isRecord } from './json-record'
@@ -33,7 +35,13 @@ function bodyOf(op: BackendOperation, projectKnown: boolean): z.ZodType {
 
 function routeLike(principal: AgentPrincipal, op: BackendOperation): AgentOperation {
   const projectKnown = principal.credential === 'turn'
-  return { ...op, sensitivity: undefined, method: 'POST', path: '/api/agent', load: async () => ({}), body: bodyOf(op, projectKnown) }
+  return { ...op, sensitivity: undefined, method: 'POST', readOnly: op.annotations.readOnlyHint, path: '/api/agent', load: async () => ({}), body: bodyOf(op, projectKnown) }
+}
+
+export function backendReadAsMeant(principal: AgentPrincipal, op: BackendOperation, given: Flat): Flat {
+  const route = routeLike(principal, op)
+  const { body } = checkedInput(route, { body: readAsMeant(route, given) })
+  return body as Flat
 }
 
 export function backendCall(principal: AgentPrincipal, op: BackendOperation, given: Flat): string | null {
