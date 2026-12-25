@@ -124,7 +124,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
 
   const rowBody = (
     <>
-      {/* File Icon or Spinner */}
       {config.showSpinner ? (
         <Spinner size="sm" label={label} />
       ) : (
@@ -137,9 +136,7 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
         />
       )}
 
-      {/* Content */}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {/* Title, file size, and timestamp */}
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{title}</span>
           {fileSize != null && fileSize > 0 && (
@@ -158,7 +155,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
         </div>
 
         <div className="mt-1 flex items-center gap-2">
-          {/* Status indicator */}
           <span className="flex items-center gap-1">
             {status === 'available' && (
               <Check className="size-3 text-success" aria-hidden="true" />
@@ -172,7 +168,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
           </span>
         </div>
 
-        {/* Error message */}
         {status === 'error' && errorMessage && failedWhileReading ? (
           <IngestFailureNotice
             errorMessage={errorMessage}
@@ -226,7 +221,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
           <div className="flex min-w-0 flex-1 items-center gap-3">{rowBody}</div>
         )}
 
-        {/* Delete button */}
         {onDelete && (
           <Button
             variant="ghost"

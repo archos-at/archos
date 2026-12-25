@@ -250,7 +250,6 @@ export const FileSourcesTab: FC = () => {
 
     return (
       <div className="flex flex-1 flex-col gap-4">
-        {/* Show info banner when file upload is not available */}
         {uploadTargetControls}
 
         <Arrival>
@@ -273,10 +272,8 @@ export const FileSourcesTab: FC = () => {
           />
         )}
 
-        {/* Upload Error Display */}
         {uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}
 
-        {/* File Upload Zone */}
         {knowledgeLayerAvailable && (
           <FileUploadZone
             collectionName={targetCollectionName}
@@ -290,7 +287,6 @@ export const FileSourcesTab: FC = () => {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto">
-      {/* Hidden file input */}
       <input
         ref={fileInputRef}
         type="file"
@@ -300,10 +296,8 @@ export const FileSourcesTab: FC = () => {
         onChange={handleFileChange}
       />
 
-      {/* Upload Error Display */}
       {uploadError && <UploadErrorAlert message={uploadError} onClose={clearError} />}
 
-      {/* Header with count and add button */}
       {uploadTargetControls}
 
       <div className="mb-1 flex items-center justify-between">
@@ -350,7 +344,6 @@ export const FileSourcesTab: FC = () => {
         ))}
       </AnimatePresence>
 
-      {/* Delete Confirmation Modal */}
       <DeleteConfirmationModal
         what="file"
         open={isDeleteModalOpen}

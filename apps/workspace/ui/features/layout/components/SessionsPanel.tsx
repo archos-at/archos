@@ -332,10 +332,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
       <div className="bg-background shrink-0 border-t px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-8">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
           <p className="text-muted-foreground text-xs">{t('sessionsPanel.syncedNote')}</p>
-          {/* Delete-all lives HERE, not above the list. It used to sit in the
-              top row with equal weight to New chat — the loudest thing in the
-              panel was the one action that destroys everything in it, one row
-              above the rows it deletes. */}
+          {/* Below the list, away from "New chat": it destroys everything above it. */}
           {hasSessions && (
             <Button
               variant="ghost"
