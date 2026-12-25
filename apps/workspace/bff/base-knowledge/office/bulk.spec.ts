@@ -30,7 +30,7 @@ const request = new Request('http://localhost/api/base-knowledge/bulk')
 
 const REMOVED: Awaited<ReturnType<typeof removeBaseKnowledge>> = {
   removed: true,
-  stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed', caches: 'removed' },
+  stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed' },
 }
 
 const ENTRY = {
