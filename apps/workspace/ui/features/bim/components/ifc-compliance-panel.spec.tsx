@@ -98,6 +98,8 @@ function panel(overrides: Partial<React.ComponentProps<typeof IfcCompliancePanel
       error={null}
       projectId="p1"
       modelFilename="haus-a.ifc"
+      confirmationsFailed={false}
+      onRetryConfirmations={vi.fn()}
       missingFacts={[]}
       askHref="/app/projects/p1/chat?ask=x"
       bcfHref="/api/projects/p1/bim/checks/export?modelId=m1"
@@ -267,6 +269,8 @@ describe('a confirmation that could not be saved', () => {
         error={null}
         projectId="p1"
         modelFilename="haus.ifc"
+        confirmationsFailed={false}
+        onRetryConfirmations={vi.fn()}
         missingFacts={[]}
         askHref="/app/projects/p1/chat?ask=x"
         bcfHref={null}

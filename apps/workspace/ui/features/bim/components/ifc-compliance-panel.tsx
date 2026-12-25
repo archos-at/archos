@@ -35,7 +35,8 @@ export interface IfcCompliancePanelProps {
   onShowElements?: (globalIds: string[], status: 'fail' | 'info') => void
   missingFacts: BimRuleFactKey[]
   factsFailed?: boolean
-  confirmationsFailed?: boolean
+  confirmationsFailed: boolean
+  onRetryConfirmations: () => void
   onRetryFacts?: () => void
   askHref: string | null
   onConfirm?: (ruleId: string, note: string) => Promise<void>
@@ -60,7 +61,8 @@ export function IfcCompliancePanel({
   modelFilename,
   missingFacts,
   factsFailed = false,
-  confirmationsFailed = false,
+  confirmationsFailed,
+  onRetryConfirmations,
   onRetryFacts,
   askHref,
   onConfirm,
@@ -170,6 +172,15 @@ export function IfcCompliancePanel({
         <p className="bg-warning-subtle text-warning flex flex-wrap items-center gap-2 rounded-md p-2 text-xs">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span>{t('compliance.confirmed.readFailed')}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-xs"
+            onClick={onRetryConfirmations}
+          >
+            {t('loadFailed.action')}
+          </Button>
         </p>
       )}
       {factsFailed && (
@@ -241,7 +252,7 @@ export function IfcCompliancePanel({
               rule={rule}
               projectId={projectId}
               modelFilename={modelFilename}
-              onConfirm={onConfirm}
+              onConfirm={confirmationsFailed ? undefined : onConfirm}
               onWithdraw={onWithdraw}
               onShowElements={onShowElements}
             />

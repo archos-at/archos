@@ -81,6 +81,8 @@ function Driver(): JSX.Element {
         error={null}
         projectId="p1"
         modelFilename="wohnhaus-beispielgasse_V3.ifc"
+        confirmationsFailed={false}
+        onRetryConfirmations={() => undefined}
         missingFacts={[]}
         askHref="/app/projects/p1/chat?ask=x"
         bcfHref={null}

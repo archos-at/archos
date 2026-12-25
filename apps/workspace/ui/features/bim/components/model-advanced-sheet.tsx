@@ -262,6 +262,8 @@ export function ModelAdvancedSheet({
             onShowElements={onShowElements}
             factsFailed={ruleFacts.failed}
             onRetryFacts={ruleFacts.reload}
+            confirmationsFailed={compliance.confirmationsFailed}
+            onRetryConfirmations={compliance.reloadConfirmations}
             rules={compliance.data?.rules ?? null}
             summary={compliance.data?.summary ?? null}
             shoppingList={compliance.data?.shoppingList ?? null}

@@ -16,6 +16,7 @@ export function useBimCompliance(
   withdraw: (ruleId: string) => Promise<void>
   reload: () => void
   confirmationsFailed: boolean
+  reloadConfirmations: () => void
 } {
   const request = useMemo(
     () => ({
@@ -33,10 +34,11 @@ export function useBimCompliance(
   useEffect(() => {
     if (!projectId) return
     let cancelled = false
-    setConfirmationsFailed(false)
     getJson<{ confirmations: BimCheckConfirmation[] }>(`/api/projects/${projectId}/bim/checks`)
       .then((body) => {
-        if (!cancelled) setConfirmations(body.confirmations)
+        if (cancelled) return
+        setConfirmations(body.confirmations)
+        setConfirmationsFailed(false)
       })
       .catch(() => {
         if (cancelled) return
@@ -76,6 +78,7 @@ export function useBimCompliance(
     ...run,
     data,
     confirmationsFailed,
+    reloadConfirmations: useCallback(() => setTick((value) => value + 1), []),
     confirm: useCallback(
       (ruleId: string, note: string) =>
         write('POST', { ruleId, modelId, note: note === '' ? null : note }),
