@@ -88,6 +88,23 @@ describe('several operation proposals of one answer', () => {
     expect(screen.getByTestId('operation-proposal-apply-all')).toBeDisabled()
   })
 
+  it('leaves out what this person may not decide, and asks nothing when that is all of them', async () => {
+    serveAll({
+      [SHORT]: proposal(SHORT, { rule: 'OIB 2.3' }),
+      [ALSO_SHORT]: proposal(ALSO_SHORT, { rule: 'OIB 4' }, { canDecide: false }),
+      [LONG]: proposal(LONG, { rule: 'OIB 6' }, { canDecide: false, canOnlyDismiss: true }),
+    })
+    const user = userEvent.setup()
+    render(<AnswerCards cards={[card(SHORT), card(ALSO_SHORT), card(LONG)]} projectId="proj-1" messageId="msg-1" />)
+    await waitFor(() => expect(screen.getAllByTestId('proposal-unavailable')).toHaveLength(2))
+
+    await user.click(screen.getByTestId('operation-proposal-apply-all'))
+
+    await waitFor(() => expect(applied).toEqual([[SHORT]]))
+    await waitFor(() => expect(screen.getByTestId('operation-proposal-apply-all')).toBeDisabled())
+    expect(screen.queryByTestId('operation-proposal-group-waiting')).not.toBeInTheDocument()
+  })
+
   it('groups only neighbouring operation proposals, at most 50 under one heading', () => {
     const cards = [card(SHORT), card(ALSO_SHORT), { type: 'formula' } as unknown as AnswerCard, card(LONG)]
     expect(groupProposals(cards, [0, 1, 2, 3])).toEqual([[0, 1], [2], [3]])
