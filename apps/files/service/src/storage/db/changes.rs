@@ -63,7 +63,7 @@ impl Db {
             "INSERT INTO files.refused AS r (listener, id, refusals, tell_after)
              SELECT $1, id, 1, now() + make_interval(secs => $3) FROM unnest($2::uuid[]) AS id
              ON CONFLICT (listener, id) DO UPDATE
-             SET refusals = r.refusals + 1, tell_after = now() + make_interval(secs => least($3 * power(2, r.refusals), $4))
+             SET refusals = r.refusals + 1, tell_after = now() + make_interval(secs => least($3 * power(2, least(r.refusals, 30)), $4))
              RETURNING id, refusals",
         );
         Ok(refusals.bind(listener.name()).bind(refused).bind(first.as_secs_f64()).bind(longest.as_secs_f64()).fetch_all(&self.pool).await?)

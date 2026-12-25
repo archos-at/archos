@@ -166,6 +166,23 @@ async fn flow_db_a_document_declared_again_after_its_forgotten_life_was_told_out
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_refused_for_weeks_still_waits_no_longer_than_the_longest_wait() -> Fallible<()> {
+    let (world, _, document) = World::with_a_plan().await?;
+    world.db.refused(Listener::WebApp, &[document]).await?;
+    sqlx::query("UPDATE files.refused SET refusals = 1022 WHERE id = $1").bind(document.0).execute(&world.pool).await?;
+
+    assert_eq!(world.db.refused(Listener::WebApp, &[document]).await?, [(document, 1023)]);
+
+    let waits: bool =
+        sqlx::query_scalar("SELECT tell_after BETWEEN now() + interval '14 minutes' AND now() + interval '15 minutes' FROM files.refused WHERE id = $1")
+            .bind(document.0)
+            .fetch_one(&world.pool)
+            .await?;
+    assert!(waits, "the document is told again after the longest wait");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn flow_db_a_document_a_replica_of_the_last_release_moved_past_the_revision_sequence_still_moves_forward() -> Fallible<()> {
     let (world, _, document) = World::with_a_plan().await?;
     let ahead: i64 = sqlx::query_scalar("UPDATE files.document SET revision = nextval('files.revision') + 1000 WHERE id = $1 RETURNING revision")
