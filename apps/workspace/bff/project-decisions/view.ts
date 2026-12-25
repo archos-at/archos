@@ -1,0 +1,70 @@
+import { z } from 'zod'
+import { DECISION_DOCUMENT_KINDS, DECISION_DOCUMENT_STATES, DECISION_STANDINGS } from './vocabulary'
+
+export const linkedDecisionSchema = z.object({
+  decisionId: z.string().nullable(),
+  number: z.number().nullable(),
+  statement: z.string().nullable(),
+  confirmed: z.boolean(),
+})
+export type LinkedDecision = z.infer<typeof linkedDecisionSchema>
+
+export const decisionSourceSchema = z.object({
+  id: z.string(),
+  label: z.string().nullable(),
+  quote: z.string().nullable(),
+  documentName: z.string().nullable(),
+  documentId: z.string().nullable(),
+  kind: z.enum(DECISION_DOCUMENT_KINDS).nullable(),
+  state: z.enum(DECISION_DOCUMENT_STATES).nullable(),
+  changedAt: z.string().nullable(),
+  versionId: z.string().nullable(),
+  addedByName: z.string().nullable(),
+  addedAt: z.string(),
+  mayTakeOff: z.boolean(),
+})
+export type DecisionSourceView = z.infer<typeof decisionSourceSchema>
+
+export const decisionViewSchema = z.object({
+  id: z.string(),
+  number: z.number(),
+  path: z.string(),
+  statement: z.string(),
+  question: z.string().nullable(),
+  folder: z.string().nullable(),
+  appliesTo: z.string().nullable(),
+  standing: z.enum(DECISION_STANDINGS),
+  decidedByUserId: z.string().nullable(),
+  decidedByName: z.string().nullable(),
+  decidedOn: z.string().nullable(),
+  withoutProof: z.boolean(),
+  reason: z.string().nullable(),
+  askedUserId: z.string().nullable(),
+  askedName: z.string().nullable(),
+  confirmedByUserId: z.string().nullable(),
+  confirmedByName: z.string().nullable(),
+  confirmedAt: z.string().nullable(),
+  internal: z.boolean(),
+  replaces: z.array(linkedDecisionSchema),
+  replacedBy: z.array(linkedDecisionSchema),
+  sources: z.array(decisionSourceSchema),
+  revision: z.number(),
+  createdByName: z.string().nullable(),
+  byAgent: z.boolean(),
+  createdAt: z.string(),
+  questionByName: z.string().nullable(),
+  questionAt: z.string().nullable(),
+  readByNames: z.array(z.string()).nullable(),
+  alongside: z.array(z.object({ decisionId: z.string(), number: z.number(), statement: z.string(), folder: z.string().nullable(), appliesTo: z.string().nullable() })),
+  remindedAt: z.string().nullable(),
+  promisedFor: z.string().nullable(),
+  may: z.object({ remind: z.boolean(), answer: z.boolean(), takeBack: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
+  waitsForMe: z.boolean(),
+})
+export type DecisionView = z.infer<typeof decisionViewSchema>
+
+export const namedDecisionSchema = decisionViewSchema.pick({
+  id: true, number: true, statement: true, question: true, standing: true, folder: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, withoutProof: true,
+  internal: true, readByNames: true, askedName: true, replaces: true, alongside: true, sources: true, revision: true,
+})
+export type NamedDecision = z.infer<typeof namedDecisionSchema>

@@ -3,7 +3,7 @@ import { BACK_PARAM, reviewFilesHref, withBack, withReviewBack } from '@/feature
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
 import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { documentHref } from '@/features/uploads/lib/upload-summary'
-import { decisionHref } from '@/lib/project-decisions/wire'
+import { decisionHref } from '@/lib/project-decisions/href'
 import { pageForReader } from '@/lib/documents/text-file-name'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import type { SavedSearchDisplay } from '@/lib/search/saved-search-wire'
