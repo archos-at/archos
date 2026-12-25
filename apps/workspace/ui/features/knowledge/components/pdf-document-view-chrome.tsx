@@ -13,7 +13,7 @@ import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 
 import { QuoteSelection } from './pdf-document-view-helpers'
 
-export const PdfFailure: FC<{ href: string; missing: boolean; onRetry: () => void }> = ({ href, missing, onRetry }) => {
+export const PdfFailure: FC<{ href: string; onRetry: () => void }> = ({ href, onRetry }) => {
   const t = useTranslations(knowledgeCopy)
   return (
     <EmptyState
@@ -21,7 +21,7 @@ export const PdfFailure: FC<{ href: string; missing: boolean; onRetry: () => voi
       icon={AlertTriangle}
       tone="warning"
       title={t('viewer.failedTitle')}
-      description={t(missing ? 'viewer.missingBody' : 'viewer.failedBody')}
+      description={t('viewer.failedBody')}
       data-testid="pdf-load-failed"
       action={
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -29,19 +29,17 @@ export const PdfFailure: FC<{ href: string; missing: boolean; onRetry: () => voi
             <RotateCcw aria-hidden />
             {t('viewer.retry')}
           </Button>
-          {missing ? null : (
-            <Button asChild variant="ghost" size="sm">
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => capturePosthog('document_opened', { kind: 'pdf', library: 'browser' })}
-              >
-                <ExternalLink aria-hidden />
-                {t('viewer.openInBrowser')}
-              </a>
-            </Button>
-          )}
+          <Button asChild variant="ghost" size="sm">
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => capturePosthog('document_opened', { kind: 'pdf', library: 'browser' })}
+            >
+              <ExternalLink aria-hidden />
+              {t('viewer.openInBrowser')}
+            </a>
+          </Button>
         </div>
       }
     />

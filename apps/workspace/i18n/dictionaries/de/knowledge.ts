@@ -98,7 +98,6 @@ export const knowledge: typeof en.knowledge = {
     searchClose: 'Suche schließen',
     failedTitle: 'Das Dokument lässt sich hier nicht öffnen',
     failedBody: 'Die Datei ist womöglich beschädigt, oder die Verbindung ist beim Laden abgerissen. Versuchen Sie es erneut oder öffnen Sie sie im Browser.',
-    missingBody: 'Die Datei ist unter dieser Adresse nicht zu finden. Ist sie eben erst entstanden, versuchen Sie es gleich noch einmal; sonst wurde sie entfernt.',
     retry: 'Erneut versuchen',
     openInBrowser: 'Im Browser öffnen',
     passwordTitle: 'Das Dokument ist kennwortgeschützt',

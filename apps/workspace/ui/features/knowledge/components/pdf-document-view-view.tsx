@@ -18,7 +18,7 @@ import { PageSheet } from './pdf-viewer-atoms'
 import { PdfThumbnailRail } from './pdf-thumbnail-rail'
 import { PdfControls, PdfSearchBar } from './pdf-viewer-toolbar'
 
-import { PLACEHOLDER_PAGE_ASPECT, didNotOpen } from './pdf-document-view-helpers'
+import { PLACEHOLDER_PAGE_ASPECT } from './pdf-document-view-helpers'
 import { PdfFailure, PdfPasswordPrompt, QuoteBar } from './pdf-document-view-chrome'
 import { PdfPageCanvas } from './pdf-page-canvas'
 
@@ -28,14 +28,13 @@ const FOOT_CLEAR_PX = 16
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
   const { activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
-  if (didNotOpen(loadState) && onLoadError) return null
-  if (didNotOpen(loadState) || loadState === 'locked' || loadState === 'wrong-password') {
+  if (loadState === 'failed' && onLoadError) return null
+  if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
       <div className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}>
         <InsetStage className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-4">
-          {didNotOpen(loadState) ? (
+          {loadState === 'failed' ? (
             <PdfFailure
-              missing={loadState === 'missing'}
               href={page ? `${src}#page=${page}` : src}
               onRetry={() => setAttempt((value) => value + 1)}
             />
