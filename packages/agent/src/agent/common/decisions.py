@@ -16,6 +16,7 @@ from dataclasses import field
 from typing import Any
 from urllib.parse import urlsplit
 
+from agent.common import residency
 from agent.common.licensed_text import UnattestedLicensedText
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import limited_async_http_client
@@ -52,6 +53,7 @@ SKIPPED_BREAKER = "breaker"
 SKIPPED_TIMEOUT = "timeout"
 SKIPPED_ERROR = "error"
 SKIPPED_DEADLINE = "deadline"
+SKIPPED_RESIDENCY = "residency"
 
 _BREAKER_THRESHOLD = 5
 _BREAKER_COOLDOWN_S = 300.0
@@ -260,6 +262,11 @@ async def _endpoint(organization_id: str | None) -> tuple[_Endpoint | None, str 
     if _breaker_open():
         return None, SKIPPED_BREAKER
     organization_id = organization_id or _context_organization_id()
+    try:
+        if organization_id:
+            await residency.acheck_named_organization(organization_id)
+    except residency.ResidencyViolation:
+        return None, SKIPPED_RESIDENCY
     return await asyncio.to_thread(_resolve_endpoint_blocking, organization_id)
 
 

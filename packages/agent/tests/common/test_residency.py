@@ -219,6 +219,17 @@ class TestTheOrganization:
         with pytest.raises(ResidencyViolation):
             openrouter.data_policy_for("org_elsewhere")
 
+    async def test_a_decision_named_for_an_org_of_another_cell_is_never_asked(self, cell, monkeypatch):
+        from agent.common import decisions
+        from agent.common import model_overrides as M
+
+        M.reset_overrides_cache()
+        elsewhere = ProcessingPolicy(residency_cell="de-de-1")
+        monkeypatch.setattr(M, "_fetch_org_config", lambda org: ({}, True, elsewhere))
+        monkeypatch.setenv(decisions.ENABLED_ENV, "true")
+        monkeypatch.setenv(decisions.DEDICATED_ENV, "k")
+        assert await decisions._endpoint("org_elsewhere") == (None, decisions.SKIPPED_RESIDENCY)
+
     def test_an_org_placed_in_this_cell_is_served(self, cell, monkeypatch):
         from agent.common import model_overrides as M
 
