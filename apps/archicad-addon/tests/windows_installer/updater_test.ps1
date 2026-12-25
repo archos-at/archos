@@ -53,6 +53,18 @@ function Offer([string] $Name, [string] $Version, [string] $File, [string[]] $Mo
 
 function ClearOffers { Get-ChildItem $offers -Filter '*.json' | Remove-Item }
 
+function BatchLogon([string] $Line) {
+    $given = Join-Path $scratch 'batch.inf'
+    Set-Content $given @('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1', '[Privilege Rights]', $Line) -Encoding Unicode
+    & secedit.exe /configure /db (Join-Path $scratch 'batch.sdb') /cfg $given /areas USER_RIGHTS /overwrite /quiet | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "secedit could not set $Line" }
+}
+
+function Told([string] $Text) {
+    $written = if (Test-Path $results) { Get-Content $results -Raw } else { '' }
+    if ($Text) { $written -match [regex]::Escape($Text) } else { $written }
+}
+
 function UpdaterStarts { if (Test-Path $updaterLog) { @(Select-String -Path $updaterLog -Pattern ' updater \d+(\.\d+)+ ').Count } else { 0 } }
 function UpdaterRunning { [bool](Get-Process -Name updater -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -eq (Join-Path $env:ProgramFiles "$product in Archicad\updater.exe") }) }
 
@@ -186,16 +198,19 @@ $name = 'updatertest'
 $password = [Convert]::ToBase64String((1..18 | ForEach-Object { Get-Random -Maximum 256 })) + 'a1!'
 $secure = ConvertTo-SecureString $password -AsPlainText -Force
 New-LocalUser -Name $name -Password $secure -AccountNeverExpires | Out-Null
-$batchLogon = (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-559').Translate([Security.Principal.NTAccount]).Value.Split('\')[1]
-Add-LocalGroupMember -Group $batchLogon -Member $name
+$rights = Join-Path $scratch 'rights.inf'
+& secedit.exe /export /cfg $rights /areas USER_RIGHTS /quiet | Out-Null
+$batchLogon = @(Select-String -Path $rights -Pattern '^SeBatchLogonRight\s*=' | ForEach-Object Line)[0]
+if (-not $batchLogon) { $batchLogon = 'SeBatchLogonRight =' }
+BatchLogon ($batchLogon.TrimEnd() + $(if ($batchLogon.Trim().EndsWith('=')) { ' ' } else { ',' }) + '*' + (Get-LocalUser -Name $name).SID.Value)
 $results = Join-Path $env:PUBLIC 'updater-test-results.txt'
 $asPerson = @"
 `$ErrorActionPreference = 'Continue'
 Copy-Item '$(Join-Path $env:PUBLIC 'updater-test-offer.json')' '$(Join-Path $offers "$name.json")'
 'offer=' + (Test-Path '$(Join-Path $offers "$name.json")') | Out-File '$results'
 try { Set-Content '$(Join-Path $updater 'outcomes.jsonl')' 'forged' -ErrorAction Stop; 'forged=True' } catch { 'forged=False' } | Out-File '$results' -Append
-& schtasks.exe /Run /TN '\$task' | Out-Null
-'started=' + (`$LASTEXITCODE -eq 0) | Out-File '$results' -Append
+`$said = & schtasks.exe /Run /TN '\$task' 2>&1
+'started=' + (`$LASTEXITCODE -eq 0) + ' ' + (`$said -join ' ') | Out-File '$results' -Append
 "@
 Move-Item (Join-Path $offers 'person.json') (Join-Path $env:PUBLIC 'updater-test-offer.json')
 $script = Join-Path $env:PUBLIC 'updater-test-person.ps1'
@@ -205,8 +220,13 @@ RunUpdater {
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
     Register-ScheduledTask -TaskName $personTask -TaskPath '\' -Action $action -User $name -Password $password -RunLevel Limited | Out-Null
     Start-ScheduledTask -TaskName $personTask -TaskPath '\'
+    $until = (Get-Date).AddMinutes(3)
+    while (-not (Told 'started=') -and (Get-Date) -lt $until) { Start-Sleep -Seconds 1 }
+    $ran = Get-ScheduledTaskInfo -TaskName $personTask -TaskPath '\'
+    Assert (Told 'started=True') ("the standard user's task started the updater (its result 0x{0:X8}, it wrote: {1})" -f $ran.LastTaskResult, (Told ''))
 }
 Unregister-ScheduledTask -TaskName $personTask -TaskPath '\' -Confirm:$false
+BatchLogon $batchLogon
 $told = Get-Content $results -Raw
 Assert ($told -match 'offer=True') 'a standard user may leave an offer'
 Assert ($told -match 'forged=False') 'but may not write what the updater tells'
