@@ -80,7 +80,7 @@ function answer(url: string, projectId: string, init: RequestInit | undefined): 
   if (rest === '/status') return Response.json(file)
   if (rest === '/file') return new Response(pdf(), { headers: { 'Content-Type': 'application/pdf' } })
   if (rest === '/preview') return Response.json({ url: `/api/documents/${file.id}/file` })
-  if (rest === '/annotations') return Response.json({ annotations: [], canAnnotate: true, pilotiWakes: false })
+  if (rest === '/annotations') return Response.json({ annotations: [], canAnnotate: true })
   if (rest === '/revisions') return Response.json({ ...REVISIONS, documentId: file.id })
   if (rest === '/visual-details') return Response.json({ details: [] })
   return null

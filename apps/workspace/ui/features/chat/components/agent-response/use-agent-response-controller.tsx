@@ -44,8 +44,8 @@ import {
   buildCitationModel,
   proseLength,
   splitAnswerBody,
-  withComparedDocuments,
 } from '../../lib/citations'
+import { withComparedDocuments } from '../../lib/citations/compared-documents'
 
 import { MemoryNotedChip } from '../MemoryNotedChip'
 import { ViewerActionRow } from '../ViewerActionRow'

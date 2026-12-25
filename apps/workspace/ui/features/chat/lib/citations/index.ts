@@ -58,4 +58,3 @@ export {
   proseLength,
   splitAnswerBody,
 } from './views'
-export { withComparedDocuments } from './compared-documents'
