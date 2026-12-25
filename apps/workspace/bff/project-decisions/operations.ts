@@ -7,6 +7,7 @@ export const DECISION_OPERATIONS = {
   answer: 'project-decision-answer',
   attach: 'project-decision-attachments-set',
 } as const
+export const MOVE_FOLDER_OPERATION = 'project-decision-folder-rename'
 export type DecisionOperation = (typeof DECISION_OPERATIONS)[keyof typeof DECISION_OPERATIONS]
 
 const NAMES: ReadonlySet<string> = new Set(Object.values(DECISION_OPERATIONS))

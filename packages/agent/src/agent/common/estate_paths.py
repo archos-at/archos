@@ -8,7 +8,7 @@ from typing import Literal
 
 from agent.common.legacy_document_namespace import LEGACY_AGENT_FILED_PREFIX
 
-Mount = Literal["drafts", "skills", "project", "office", "personal", "chat", "law"]
+Mount = Literal["drafts", "skills", "project", "office", "personal", "chat", "law", "decisions"]
 
 ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "personal", "chat", "law")
 
@@ -18,11 +18,14 @@ MOUNT_ROOTS: dict[Mount, str] = {
     "personal": "/personal/",
     "chat": "/chat/",
     "law": "/law/oib/",
+    "decisions": "/decisions/",
     "drafts": "/drafts/",
     "skills": "/skills/",
 }
 
-OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in ESTATE_MOUNTS)
+READ_ONLY_MOUNTS: tuple[Mount, ...] = (*ESTATE_MOUNTS, "decisions")
+
+OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in READ_ONLY_MOUNTS)
 
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
@@ -123,7 +126,7 @@ def mount_of_path(path: str | None) -> Mount | None:
     candidate = nfc((path or "").strip())
     if not candidate.startswith("/"):
         return None
-    for mount in ESTATE_MOUNTS:
+    for mount in READ_ONLY_MOUNTS:
         root = MOUNT_ROOTS[mount]
         if candidate == root.rstrip("/") or candidate.startswith(root):
             return mount

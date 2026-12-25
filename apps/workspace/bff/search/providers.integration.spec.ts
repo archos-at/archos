@@ -423,14 +423,14 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
   })
 
   describe('decisions', () => {
-    const decide = (statement: string, { projectId = ids.project, status = 'confirmed', internal = false, folderId = null, by = OTHER, reason = null, on = '2026-10-01' }: {
-      projectId?: string; status?: string; internal?: boolean; folderId?: string | null; by?: string; reason?: string | null; on?: string
+    const decide = (statement: string, { projectId = ids.project, status = 'confirmed', internal = false, by = OTHER, reason = null, on = '2026-10-01' }: {
+      projectId?: string; status?: string; internal?: boolean; by?: string; reason?: string | null; on?: string
     } = {}) =>
       inOrg(() =>
         db.execute(sql`
-          insert into project_decisions (organization_id, project_id, number, statement, status, internal, restricted_folder_ids, reason, decided_on, asked_user_id, confirmed_by, confirmed_at, confirmed_revision, created_by, by_agent)
-          select ${ORG}, ${projectId}::uuid, coalesce(max(number), 0) + 1, ${statement}, ${status}, ${internal}, ${folderId ? sql`ARRAY[${folderId}]::uuid[]` : null}, ${reason}, ${on}::date, ${by},
-                 ${status === 'confirmed' ? by : null}, ${status === 'confirmed' ? sql`now()` : null}, ${status === 'confirmed' ? 1 : null}::int, ${by}, false
+          insert into project_decisions (organization_id, project_id, number, statement, status, internal, reason, decided_on, asked_user_id, confirmed_by, confirmed_at, created_by, written_by, by_agent)
+          select ${ORG}, ${projectId}::uuid, coalesce(max(number), 0) + 1, ${statement}, ${status}, ${internal}, ${reason}, ${on}::date, ${by},
+                 ${status === 'confirmed' ? by : null}, ${status === 'confirmed' ? sql`now()` : null}, ${by}, ${by}, false
           from project_decisions where project_id = ${projectId}::uuid`)
       )
     const found = async (text: string, over: Partial<SearchReach> = {}) => (await providers.searchDecisions(session, { ...reach, ...over }, text, page)).hits
@@ -441,7 +441,7 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       await decide('Flachdach verworfen', { status: 'not_decided' })
       await decide('Flachdach im Fremdprojekt', { projectId: ids.outside })
       await decide('Flachdach: Rabatt 4 %', { internal: true })
-      await decide('Flachdach: Honorar', { internal: true, folderId: ids.restricted })
+      await decide('Flachdach: Honorar', { internal: true })
       await decide('Flachdach intern notiert', { internal: true, by: READER, on: '2026-09-01' })
       const hits = await found('flachDACH')
       expect(hits.map(({ statement, standing }) => [statement, standing])).toEqual([

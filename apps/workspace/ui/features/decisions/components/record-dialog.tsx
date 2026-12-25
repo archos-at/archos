@@ -14,7 +14,7 @@ import { answerDecisions, decideQuestion, recordDecision } from '@/lib/project-d
 import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import { DECISION_REFUSAL, MAX_DECISION_REASON, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
-import { deciderFields, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
+import { deciderFields, deciderMissing, holdsWhen, MYSELF, UNSAID, type Decider } from '../lib/decider'
 import { isFolderChoice } from '../lib/folders'
 import { coversAll, namesOutside } from '../lib/log'
 import { AlreadyHolds } from './already-holds'
@@ -79,7 +79,6 @@ export function RecordDialog({
   onClose: () => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
-  const people = useIssuePeople(projectId, true)
   const { busy, refused, run } = useDecisionWrite(readAgain)
   /** Made with the window, so a second press of the same sentence records nothing twice. */
   const [newDecisionId] = useState(() => crypto.randomUUID())
@@ -100,9 +99,11 @@ export function RecordDialog({
   if (read && now && refused !== null && now.revision > read.revision) setRead(now)
   const question = answers ? read : null
   const earlier = answers ? null : read
+  const loaded = useIssuePeople(projectId, true)
+  const people = loaded.people.length > 0 ? loaded : { ...loaded, people: [MYSELF] }
   const me = people.people.find(({ you }) => you)
-  const decidedMyself: Decider | null = me && me.userId === earlier?.decidedByUserId ? { kind: 'member', ...me } : null
-  const decider = draft.decider ?? decidedMyself ?? UNSAID
+  const mine = me !== undefined && (!earlier || me.userId === earlier.decidedByUserId)
+  const decider: Decider = draft.decider ?? (mine ? { kind: 'member', ...me } : UNSAID)
   const isQuestion = decider.kind === 'open'
   const statement = draft.statement.trim()
   const reason = draft.reason.trim() ? { reason: draft.reason.trim() } : {}

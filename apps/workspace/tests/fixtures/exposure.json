@@ -6103,6 +6103,20 @@
     "mail-import-get"
    ]
   },
+  "mail-get#parties": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-parties-get"
+   ]
+  },
   "inbound-mail-change#file": {
    "kind": "variant",
    "domain": "mail",
@@ -6215,6 +6229,76 @@
     "inbound-mail-address-delete"
    ]
   },
+  "inbound-mail-change#party-create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-create"
+   ]
+  },
+  "inbound-mail-change#party-update": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-update"
+   ]
+  },
+  "inbound-mail-change#party-delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-delete"
+   ]
+  },
+  "inbound-mail-change#party-address-create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-address-create"
+   ]
+  },
+  "inbound-mail-change#party-address-delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-party-address-delete"
+   ]
+  },
   "mail-thread-change#detach": {
    "kind": "variant",
    "domain": "mail",
@@ -6297,6 +6381,222 @@
    "reason": null,
    "routes": [
     "mail-import-cancel"
+   ]
+  },
+  "mail-topic-get#topics": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topics-get"
+   ]
+  },
+  "mail-topic-get#topic": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-get"
+   ]
+  },
+  "mail-topic-get#mail-text": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-mail-text-get"
+   ]
+  },
+  "mail-topic-change#create": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-create"
+   ]
+  },
+  "mail-topic-change#update": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-update"
+   ]
+  },
+  "mail-topic-change#delete": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-delete"
+   ]
+  },
+  "mail-topic-change#merge": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-merge"
+   ]
+  },
+  "mail-topic-change#split": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-split"
+   ]
+  },
+  "mail-topic-change#thread-add": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-thread-add"
+   ]
+  },
+  "mail-topic-change#thread-detach": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-thread-remove"
+   ]
+  },
+  "mail-topic-change#mail-add": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-mail-add"
+   ]
+  },
+  "mail-topic-change#mail-detach": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-mail-remove"
+   ]
+  },
+  "mail-topic-change#agreement-propose": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-topic-agreement-propose"
+   ]
+  },
+  "mail-topic-change#agreement-confirm": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "evidence",
+    "reason": "a person confirms what was agreed after reading the mail; the agreed state counts as a record of the project, so no agent confirms it"
+   },
+   "reason": null,
+   "routes": [
+    "project-topic-agreement-confirm"
+   ]
+  },
+  "mail-topic-change#agreement-revoke": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "evidence",
+    "reason": "withdrawing an agreed state is the project lead’s decision on the record; no agent takes it"
+   },
+   "reason": null,
+   "routes": [
+    "project-topic-agreement-revoke"
    ]
   },
   "knowledge-get#corpus": {

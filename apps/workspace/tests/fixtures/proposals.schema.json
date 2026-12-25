@@ -1956,6 +1956,25 @@
                   "internal": {
                     "type": "boolean"
                   },
+                  "readByNames": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "askedName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "replaces": {
                     "type": "array",
                     "items": {
@@ -2148,6 +2167,8 @@
                   "decidedOn",
                   "withoutProof",
                   "internal",
+                  "readByNames",
+                  "askedName",
                   "replaces",
                   "alongside",
                   "sources",
@@ -3658,6 +3679,25 @@
                       "internal": {
                         "type": "boolean"
                       },
+                      "readByNames": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "askedName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "replaces": {
                         "type": "array",
                         "items": {
@@ -3850,6 +3890,8 @@
                       "decidedOn",
                       "withoutProof",
                       "internal",
+                      "readByNames",
+                      "askedName",
                       "replaces",
                       "alongside",
                       "sources",

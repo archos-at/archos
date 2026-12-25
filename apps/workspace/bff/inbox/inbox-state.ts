@@ -68,7 +68,6 @@ export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = 
   'document.mentioned': 'finish',
 }
 
-/** Putting these away would read as an answer that nobody gave: they end only where they are settled. */
 export const NEVER_PUT_AWAY: readonly InboxItemType[] = ['decision.confirm_requested']
 
 export const ENDED_BY_READER: readonly InboxItemType[] = INBOX_ITEM_TYPES.filter((type) => INBOX_SETTLED_BY[type] === 'finish')

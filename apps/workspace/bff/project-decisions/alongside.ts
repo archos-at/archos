@@ -1,4 +1,3 @@
-/** Enough of a decision to say what else holds for the same matter. */
 export interface Holding {
   readonly id: string
   readonly number: number
@@ -26,10 +25,6 @@ const alike = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => {
   return a.size + b.size === 0 ? 0 : (2 * shared) / (a.size + b.size)
 }
 
-/**
- * What already holds for the matter of each decision that waits, nearest first: the same folder, or nearly the same words.
- * It names candidates and judges nothing; whether both can hold is for the person to say.
- */
 export function holdingAlongside<Waiting extends Pick<Holding, 'id' | 'statement' | 'folder'> & { readonly replaces: readonly string[] }>(
   waiting: readonly Waiting[],
   holding: readonly Holding[]
@@ -38,11 +33,13 @@ export function holdingAlongside<Waiting extends Pick<Holding, 'id' | 'statement
   return new Map(
     waiting.map(({ id, statement, folder, replaces }) => {
       const words = threes(statement)
-      const near = known
+      const others = known
         .filter(({ one }) => one.id !== id && !replaces.includes(one.id))
         .map((entry) => ({ one: entry.one, likeness: alike(words, entry.words) }))
-        .filter(({ one, likeness }) => likeness >= ALIKE || (folder !== null && one.folder === folder))
         .sort((a, b) => b.likeness - a.likeness || b.one.number - a.one.number)
+      const inWords = others.filter(({ likeness }) => likeness >= ALIKE)
+      const matterIsKnown = inWords.length > 0 || replaces.length > 0
+      const near = matterIsKnown ? inWords : others.filter(({ one }) => folder !== null && one.folder === folder)
       return [id, near.slice(0, MOST_ALONGSIDE).map(({ one }) => one)]
     })
   )

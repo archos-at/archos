@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-25
+features:
+  - >
+    A project now keeps its decisions: one sentence each, with who decided it, when and why, sorted into folders. A decision holds once the person who made it has confirmed it, and a later one can take its place.
+  - >
+    You can ask the assistant what was decided, also by a word in the reason, and have it write down a new decision for you to confirm.

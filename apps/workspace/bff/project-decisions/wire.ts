@@ -37,21 +37,19 @@ export {
   type DecisionStatus,
 } from './vocabulary'
 
-/** A name is one line wherever it is written out. */
-const oneLine = (value: string): boolean => !/[\p{Cc}\u2028\u2029]/u.test(value)
+const oneLine = (value: string): boolean => !/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(value)
 const ONE_LINE = 'Keep it on one line.'
 
 const sentence = z.string().trim().min(1).max(MAX_DECISION_STATEMENT)
 const reason = z.string().trim().min(1).max(MAX_DECISION_REASON).nullable()
 const revision = z.number().int().min(1).describe('The `revision` last read. Another one now is refused with 409 decision-moved-on.')
-/** What a path is made of cannot stand in a name; it also leaves room for folders in folders. */
 const folderName = z
   .string()
   .trim()
   .min(1)
   .max(MAX_DECISION_FOLDER)
   .refine(oneLine, ONE_LINE)
-  .refine((name) => !/[/\\]|%[0-9a-f]{2}/i.test(name) && !/^(\.{1,2}|\d+)$/.test(name), 'A folder’s name holds no slash and is more than a number.')
+  .refine((name) => !/[/\\*?[\]{}\p{Cf}]|%[0-9a-f]{2}/iu.test(name) && !/^(\.{1,2}|\d+)$/.test(name), 'A folder’s name holds no slash and none of * ? [ ] { }, and is more than a number.')
 const folder = folderName
   .nullable()
   .describe('The folder it lies in, by name, such as "Fenster": one the project already has where one fits, else a new name makes the folder. Null: in none.')
@@ -95,10 +93,13 @@ const attachedDocuments = z
 const oneDecider = (value: { decidedByUserId?: string | null; decidedByName?: string | null }) => !value.decidedByUserId || !value.decidedByName
 const ONE_DECIDER = 'Name who decided once: `decidedByUserId` or `decidedByName`.'
 
+/** Compared with what is stored, so in the one spelling that is stored. */
+const decisionId = z.guid().toLowerCase()
+
 const replaces = z
-  .array(z.guid())
+  .array(decisionId)
   .max(MAX_REPLACED_AT_ONCE)
-  .refine((all) => new Set(all.map((id) => id.toLowerCase())).size === all.length, 'Name each earlier decision once.')
+  .refine((all) => new Set(all).size === all.length, 'Name each earlier decision once.')
   .describe('Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands.')
 
 export const recordDecisionSchema = z
@@ -175,11 +176,11 @@ export const answerDecisionsSchema = z
       .array(
         z
           .object({
-            decisionId: z.guid(),
+            decisionId,
             revision,
             answer: z
               .enum(DECISION_ANSWERS)
-              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log.'),
+              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision.'),
             statement: sentence.optional().describe('With `yes`: the wording as it was decided, where it differs.'),
             replaces: replaces.optional().describe('With `yes`: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither.'),
             ...decider,
@@ -189,8 +190,8 @@ export const answerDecisionsSchema = z
           .refine((value) => value.answer === 'yes' || value.replaces === undefined, 'What it replaces goes with `yes`.')
           .refine((value) => value.answer === 'someone_else' || !(value.decidedByUserId || value.decidedByName), 'Who decided it goes with `someone_else`.')
           .refine(
-            ({ decisionId: _id, revision: _read, answer, ...rest }) => answer !== 'no' || Object.values(rest).every((value) => value === undefined),
-            '`no` takes nothing beside it.'
+            ({ decisionId: _id, revision: _read, answer, ...rest }) => (answer !== 'no' && answer !== 'take_back') || Object.values(rest).every((value) => value === undefined),
+            '`no` and `take_back` take nothing beside them.'
           )
           .refine((value) => value.answer !== 'someone_else' || Boolean(value.decidedByUserId || value.decidedByName), 'Say who decided it.')
       )
@@ -212,12 +213,13 @@ export const listDecisionsQuerySchema = z.object({
     .optional()
     .describe('Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`.'),
   waitingForMe: z.enum(['true']).optional().describe('Only what the person has to confirm.'),
+  nearTo: sentence.optional().describe('At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out.'),
+  asFiles: z.enum(['true']).optional().describe('Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere.'),
   ...pageQueryShape,
 })
 export type ListDecisionsQuery = z.infer<typeof listDecisionsQuerySchema>
 
 export const linkedDecisionSchema = z.object({
-  /** Null where this reader may not read that decision. */
   decisionId: z.string().nullable(),
   number: z.number().nullable(),
   statement: z.string().nullable(),
@@ -229,16 +231,11 @@ export const decisionSourceSchema = z.object({
   id: z.string(),
   label: z.string().nullable(),
   quote: z.string().nullable(),
-  /** The document’s name: as it is called now while it opens, else as it was when attached. */
   documentName: z.string().nullable(),
-  /** Set only while this reader may open it. */
   documentId: z.string().nullable(),
   kind: z.enum(DECISION_DOCUMENT_KINDS).nullable(),
-  /** Null for words alone. `no-access` and, for whoever could not open it to the end, `deleted` carry no name. */
   state: z.enum(DECISION_DOCUMENT_STATES).nullable(),
-  /** When the state that is there now came, for a document that changed since it was attached. */
   changedAt: z.string().nullable(),
-  /** The kept version that was attached, once a newer one took its place. */
   versionId: z.string().nullable(),
   addedByName: z.string().nullable(),
   addedAt: z.string(),
@@ -249,19 +246,15 @@ export type DecisionSourceView = z.infer<typeof decisionSourceSchema>
 export const decisionViewSchema = z.object({
   id: z.string(),
   number: z.number(),
-  /** Where it reads and is found like a file; the number alone decides which one it is. */
   path: z.string(),
   statement: z.string(),
   question: z.string().nullable(),
-  /** Null: in no folder. */
   folder: z.string().nullable(),
-  /** Null: the whole project. */
   appliesTo: z.string().nullable(),
   standing: z.enum(DECISION_STANDINGS),
   decidedByUserId: z.string().nullable(),
   decidedByName: z.string().nullable(),
   decidedOn: z.string().nullable(),
-  /** Somebody without an account is said to have decided it, and no document that shows it lies with it. */
   withoutProof: z.boolean(),
   reason: z.string().nullable(),
   askedUserId: z.string().nullable(),
@@ -277,20 +270,20 @@ export const decisionViewSchema = z.object({
   createdByName: z.string().nullable(),
   byAgent: z.boolean(),
   createdAt: z.string(),
-  /** For one that waits: what already holds for the same matter and would hold beside it, nearest first. */
+  questionByName: z.string().nullable(),
+  questionAt: z.string().nullable(),
+  readByNames: z.array(z.string()).nullable(),
   alongside: z.array(z.object({ decisionId: z.string(), number: z.number(), statement: z.string(), folder: z.string().nullable(), appliesTo: z.string().nullable() })),
-  /** When the person asked was last reminded, and the day they said they would answer; only for whoever may remind them. */
   remindedAt: z.string().nullable(),
   promisedFor: z.string().nullable(),
-  may: z.object({ remind: z.boolean(), answer: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
+  may: z.object({ remind: z.boolean(), answer: z.boolean(), takeBack: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>
 
-/** A decision as the card of a change to it shows it. */
 export const namedDecisionSchema = decisionViewSchema.pick({
   id: true, number: true, statement: true, question: true, standing: true, folder: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, withoutProof: true,
-  internal: true, replaces: true, alongside: true, sources: true, revision: true,
+  internal: true, readByNames: true, askedName: true, replaces: true, alongside: true, sources: true, revision: true,
 })
 export type NamedDecision = z.infer<typeof namedDecisionSchema>
 
@@ -298,12 +291,10 @@ export const decisionFolderSchema = z.object({ name: z.string(), holds: z.number
 export type DecisionFolder = z.infer<typeof decisionFolderSchema>
 
 export const decisionListSchema = z.object({
-  decisions: z.array(decisionViewSchema),
+  decisions: z.array(decisionViewSchema.extend({ file: z.string().optional() })),
   nextCursor: z.string().nullable(),
-  /** Every folder of the log, by name, whatever the list is narrowed to. */
   folders: z.array(decisionFolderSchema),
   mayRecord: z.boolean(),
-  /** The reader leads the project: what somebody without an account decided holds as soon as they record it. */
   leads: z.boolean(),
 })
 export type DecisionList = z.infer<typeof decisionListSchema>
@@ -315,13 +306,10 @@ export const decisionDetailSchema = z.object({
       act: z.enum(DECISION_ACTS),
       byName: z.string().nullable(),
       byAgent: z.boolean(),
-      /** `elicitation`: the person said yes to an agent outside, not here. */
       source: z.enum(DECISION_SOURCES),
       at: z.string(),
       before: z.record(z.string(), z.string().nullable()),
-      /** For `replaces_set`: what it replaced until then. */
       replacedBefore: z.array(linkedDecisionSchema),
-      /** For `attachments_set`: the names, null where this reader may not open the document. */
       attached: z.array(z.string().nullable()),
       takenOff: z.array(z.string().nullable()),
     })
@@ -333,7 +321,6 @@ export const answeredDecisionsSchema = z.object({
   answered: z.array(
     z.object({
       decisionId: z.string(),
-      /** Null when refused, and after passing on an internal decision that no longer names this person. */
       decision: decisionViewSchema.nullable(),
       refused: z.string().nullable(),
     })
@@ -344,9 +331,7 @@ export type AnsweredDecisions = z.infer<typeof answeredDecisionsSchema>
 const nameCounts = z.array(z.object({ name: z.string(), count: z.number() }))
 export const decisionFoldersSchema = z.object({
   folders: z.array(decisionFolderSchema),
-  /** Names used in other projects this person opens and not yet in this one, most used first. */
   officeFolders: nameCounts,
-  /** The parts of the project its decisions apply to, most used first. */
   parts: nameCounts,
 })
 export type DecisionFolders = z.infer<typeof decisionFoldersSchema>
@@ -359,14 +344,14 @@ export const renameDecisionFolderSchema = z
   .strict()
   .refine(({ from, to }) => from !== null || to !== null, 'Name the folder.')
 export type RenameDecisionFolderRequest = z.infer<typeof renameDecisionFolderSchema>
+/** Afterwards nobody can tell what lay where, so an agent never does it alone. */
+export const mixesFolders = ({ from, to, join }: Partial<RenameDecisionFolderRequest>): boolean => join === true || from === null || to === null
 
 export const DECISION_PARAM = 'decision'
 export const decisionsHref = (projectId: string): string => `/app/projects/${encodeURIComponent(projectId)}/files/decisions`
 /** The readable address: the number decides, the folder is for whoever reads it. */
 export const decisionHref = (projectId: string, { folder, number }: { folder: string | null; number: number }): string =>
   [decisionsHref(projectId), ...(folder === null ? [] : [encodeURIComponent(folder)]), number].join('/')
-/** For whoever holds nothing but the id. */
 export const decisionIdHref = (projectId: string, decisionId: string): string => `${decisionsHref(projectId)}?${DECISION_PARAM}=${encodeURIComponent(decisionId)}`
-/** Only what waits for the reader, to be answered one after the other. */
 export const DECISIONS_WAITING_PARAM = 'waiting'
 export const decisionsWaitingHref = (projectId: string): string => `${decisionsHref(projectId)}?${DECISIONS_WAITING_PARAM}=me`

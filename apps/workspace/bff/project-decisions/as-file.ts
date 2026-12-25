@@ -1,7 +1,7 @@
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
+import { linesOf, onOneLine } from './one-line'
 import type { DecisionSourceView, DecisionStanding, DecisionView, LinkedDecision } from './wire'
 
-/** What a reader may rely on, said first and in the same words everywhere the agent meets a decision. */
 export const STANDING_IN_WORDS: Readonly<Record<DecisionStanding, string>> = {
   confirmed: 'holds',
   unconfirmed: 'not confirmed, does not hold yet',
@@ -11,11 +11,10 @@ export const STANDING_IN_WORDS: Readonly<Record<DecisionStanding, string>> = {
 }
 
 /** Whatever somebody wrote stays on its line and between its quotes, so no name or reason can pass for a line of the file. */
-const quoted = (text: string): string => JSON.stringify(text.replace(/\s+/g, ' ').trim())
+const quoted = (text: string): string => JSON.stringify(onOneLine(text))
 const onDay = (instant: string): string => calendarDayIn(OFFICE_TIME_ZONE, new Date(instant))
 const block = (text: string): string =>
-  text
-    .split(/\r\n|[\n\r\u2028\u2029]/)
+  linesOf(text)
     .map((line) => `> ${line}`.trimEnd())
     .join('\n')
 
@@ -42,10 +41,6 @@ function source({ quote, label, documentName, documentId, kind, state, addedAt }
 
 const section = (heading: string, lines: readonly string[]): string | null => (lines.length === 0 ? null : `## ${heading}\n${lines.join('\n')}`)
 
-/**
- * A decision as the file it reads as: its record in the head, then the sentence, why, and what it rests on. It is written when
- * somebody reads it and stored nowhere, so it says what this reader may know at this moment.
- */
 export function decisionAsFile(decision: DecisionView): string {
   const head = [
     `number: ${decision.number}`,
@@ -56,13 +51,14 @@ export function decisionAsFile(decision: DecisionView): string {
     decision.decidedOn !== null && `decided_on: ${decision.decidedOn}`,
     decision.confirmedAt !== null && `confirmed_by: ${quoted(decision.confirmedByName ?? 'somebody who left')} on ${onDay(decision.confirmedAt)}`,
     decision.askedName !== null && `waits_for: ${quoted(decision.askedName)}`,
-    decision.internal && 'internal: only the people it names read it',
+    decision.readByNames !== null && `internal: read only by ${decision.readByNames.map(quoted).join(', ')}`,
+    decision.questionByName !== null && decision.questionAt !== null && decision.standing !== 'open' && `asked_by: ${quoted(decision.questionByName)} on ${onDay(decision.questionAt)}`,
     `recorded_by: ${quoted(decision.createdByName ?? 'somebody who left')}${decision.byAgent ? ', worded by the agent' : ''} on ${onDay(decision.createdAt)}`,
     `id: ${decision.id}`,
   ].filter((line) => line !== false)
   return [
     `---\n${head.join('\n')}\n---`,
-    `# ${decision.statement.replace(/\s+/g, ' ').trim()}`,
+    `# ${quoted(decision.statement)}`,
     decision.question !== null && decision.standing !== 'open' && section('The question it answers', [block(decision.question)]),
     decision.reason !== null && section('Why', [block(decision.reason)]),
     section('What it rests on', decision.sources.map(source)),

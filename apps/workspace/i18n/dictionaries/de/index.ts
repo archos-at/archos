@@ -51,6 +51,7 @@ import { intakeShell } from './intake-shell'
 import { notifications } from './notifications'
 import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
+import { mailTopics } from './mail-topics'
 import { search } from './search'
 import { whatsNew } from './whats-new'
 import { mcpApps } from './mcp-apps'
@@ -117,6 +118,7 @@ export const de: Dictionary = {
   notifications,
   inboundMail,
   mailThread,
+  mailTopics,
   search,
   whatsNew,
   mcpApps,

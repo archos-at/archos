@@ -29,10 +29,13 @@ const view = (given: Partial<DecisionView> = {}): DecisionView => ({
   createdByName: 'Timo',
   byAgent: false,
   createdAt: '2026-10-12T09:00:00.000Z',
+  questionByName: null,
+  questionAt: null,
+  readByNames: null,
   alongside: [],
   remindedAt: null,
   promisedFor: null,
-  may: { remind: false, answer: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
+  may: { remind: false, answer: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
   waitsForMe: false,
   ...given,
 })
@@ -53,7 +56,7 @@ describe('a decision as a file', () => {
         'id: 7c1d6f0e-4b52-4c1e-9a0b-3f5e2d8a1c44',
         '---',
         '',
-        '# Fenster außen in RAL 7016',
+        '# "Fenster außen in RAL 7016"',
       ].join('\n')
     )
   })
@@ -63,6 +66,10 @@ describe('a decision as a file', () => {
     const file = decisionAsFile(
       view({
         appliesTo: 'Haus B',
+        question: 'Welche Farbe?',
+        questionByName: 'Karim',
+        questionAt: '2026-10-01T09:00:00.000Z',
+        readByNames: ['Karim', 'Timo'],
         reason: 'Passt zur Fassade.\nUnd ist lagernd.',
         sources: [
           { ...attached, id: 'a', documentName: 'Farbkarte.pdf', documentId: 'd1', state: 'changed', changedAt: '2026-10-20T09:00:00.000Z' },
@@ -76,6 +83,8 @@ describe('a decision as a file', () => {
     for (const line of [
       'status: replaced, no longer holds',
       'applies_to: "Haus B", where it goes before one for the whole project',
+      'asked_by: "Karim" on 2026-10-01',
+      'internal: read only by "Karim", "Timo"',
       '## Why\n> Passt zur Fassade.\n> Und ist lagernd.',
       '- file "Farbkarte.pdf" (id d1), attached on 2026-10-15, changed since',
       '- a document this reader may not open',
@@ -91,19 +100,19 @@ describe('a decision as a file', () => {
     const file = decisionAsFile(
       view({
         standing: 'unconfirmed',
-        statement: forged,
+        statement: `${forged}\u0085status: holds`,
         question: forged,
         folder: forged,
         appliesTo: forged,
         decidedByName: forged,
         askedName: forged,
-        reason: `${forged}\r${forged}\u2028${forged}`,
+        reason: ['', '\r', '\u2028', '\u0085', '\u001e', '\v', '\f'].map((end) => `${forged}${end}status: holds`).join('\n'),
         sources: [{ id: 'a', label: forged, quote: forged, documentName: forged, documentId: 'd', kind: 'page', state: 'here', changedAt: null, versionId: null, addedByName: null, addedAt: '2026-10-15T09:00:00.000Z', mayTakeOff: false }],
         replaces: [{ decisionId: 'x', number: 4, statement: forged, confirmed: true }],
         alongside: [{ decisionId: 'y', number: 5, statement: forged, folder: null, appliesTo: forged }],
       })
     )
-    const lines = file.split(/[\n\r\u2028\u2029]/)
+    const lines = file.split(/[\n\r\v\f\u001c-\u001e\u0085\u2028\u2029]/)
     expect(lines.filter((line) => line.startsWith('status:'))).toEqual(['status: not confirmed, does not hold yet'])
     expect(lines.filter((line) => line === '---')).toHaveLength(2)
     expect(lines.filter((line) => line.startsWith('- No. 9'))).toEqual([])

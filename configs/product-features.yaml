@@ -47,6 +47,12 @@ features:
       - event: project_member_access_changed
     visits: ['/app/projects/[id]/members', '/app/projects/[id]/settings/members']
     clicks: [project-member-invite-office]
+  - id: projects.decisions
+    capability: Projects
+    label: Entscheidungen festhalten und bestätigen
+    uses:
+      - event: project_decision_recorded
+      - event: project_decision_answered
   - id: projects.usage
     capability: Projects
     label: Verbrauch und Budget
@@ -297,6 +303,15 @@ features:
       - event: inbound_mail_address_copied
       - event: inbound_mail_address_contact_saved
     clicks: [address-copy, address-create, address-save-contact, address-manage, inbound-mail-address-open]
+  - id: mail.parties
+    capability: Project mail
+    label: Wer ist das? (Parteien)
+    clicks: [mail-sender-party-ask, mail-sender-party-pick, mail-sender-party-create]
+  - id: mail.topics
+    capability: Project mail
+    label: Themen
+    clicks: [topic-chips-add, topic-chips-pick, topic-chips-create, topic-chip-remove, topic-chip-open, topics-row-edit, topics-row-merge, topics-row-delete, topic-page-choose]
+    visits: ['/app/projects/[id]/topics', '/app/projects/[id]/topics/[topicId]']
   - id: mail.archive_import
     capability: Project mail
     label: Mail-Archiv importieren

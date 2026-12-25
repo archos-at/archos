@@ -20,11 +20,6 @@ export interface DecisionWords {
   standsNow: (source: DecisionSourceView) => string | null
 }
 
-/** Everybody a decision names reads it, also an internal one. */
-const readersOf = ({ createdByName, askedName, decidedByUserId, decidedByName, confirmedByName }: DecisionView): string[] => [
-  ...new Set([createdByName, askedName, decidedByUserId === null ? null : decidedByName, confirmedByName].filter((name) => name !== null)),
-]
-
 const DECIDED = { byOn: 'told.decidedByOn', by: 'told.decidedBy', on: 'told.decidedOn', unknown: 'told.decidedUnknown' } as const
 
 export function useDecisionWords(): DecisionWords {
@@ -58,7 +53,9 @@ export function useDecisionWords(): DecisionWords {
       const reason = decision.reason ? [decision.reason] : []
       if (decision.standing === 'open') return [decision.byAgent ? recorded(decision) : t('told.asked', { name: decision.createdByName ?? someone, date: day(decision.createdAt) }), ...reason]
       if (decision.standing === 'not_decided') return [...(decision.decidedByName ? [t('told.claimed', { name: decision.decidedByName })] : []), t('told.denied')]
-      const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason]
+      const { question, questionByName, questionAt } = decision
+      const answers = question && questionAt ? [t('told.answers', { question, name: questionByName ?? someone, date: day(questionAt) })] : []
+      const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason, ...answers]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
       return [...lines, ...successors(decision).map(replacedBy)]
     }
@@ -68,10 +65,8 @@ export function useDecisionWords(): DecisionWords {
       return label ? [t('told.saidIn', { place: label })] : []
     }
     const asked = (decision: DecisionView): string[] => [decided(decision), ...unproven(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found), recorded(decision)]
-    const readBy = (decision: DecisionView): string[] => {
-      const names = readersOf(decision)
-      return decision.internal && names.length > 0 ? [t('told.internal', { count: names.length, names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) })] : []
-    }
+    const readBy = ({ readByNames: names }: DecisionView): string[] =>
+      names && names.length > 0 ? [t('told.internal', { count: names.length, names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) })] : []
     const standsNow = ({ state, changedAt, addedByName }: DecisionSourceView): string | null => {
       const askWhom = addedByName ? t('attach.addedBy', { name: addedByName }) : null
       if (state === 'changed' && changedAt) return t('attach.changed', { date: day(changedAt) })

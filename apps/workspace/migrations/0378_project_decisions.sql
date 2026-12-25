@@ -1,4 +1,4 @@
--- 0375: what a project decided, as a record of its own (ADR-0234).
+-- 0378: what a project decided, as a record of its own (ADR-0234).
 --
 -- A decision lived in `project_memory`, which merges and rewords notes, or in
 -- the record of a review meeting, which goes with its document. Neither can
@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   "internal" boolean DEFAULT false NOT NULL,
   "revision" integer DEFAULT 1 NOT NULL,
   "created_by" text NOT NULL,
+  "written_by" text NOT NULL,
+  "written_at" timestamp with time zone DEFAULT now() NOT NULL,
   "by_agent" boolean NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -91,10 +93,10 @@ CREATE TABLE IF NOT EXISTS "project_decision_events" (
   CONSTRAINT project_decision_events_decision_fk
     FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
   CONSTRAINT project_decision_events_act_known
-    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'replaces_set', 'attachments_set')),
+    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'taken_back', 'replaces_set', 'attachments_set')),
   CONSTRAINT project_decision_events_source_known CHECK ("decision_source" IN ('app', 'elicitation', 'agent')),
   CONSTRAINT project_decision_events_agent_never_answers
-    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied')))
+    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied', 'taken_back')))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decision_events_revision" ON "project_decision_events" ("decision_id", "revision");

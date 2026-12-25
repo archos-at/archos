@@ -8,6 +8,7 @@ export type Decider =
   | { kind: 'outside'; name: string }
 
 export const UNSAID: Decider = { kind: 'unsaid' }
+export const MYSELF = { userId: ME, name: '', email: null, you: true }
 
 interface DeciderFields {
   decidedByUserId?: string

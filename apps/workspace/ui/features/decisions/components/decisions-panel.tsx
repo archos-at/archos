@@ -13,7 +13,7 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { UploadFab, usePhoneLayout } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { remindOfDecision } from '@/lib/project-decisions/client'
+import { remindOfDecision, takeBackConfirmation } from '@/lib/project-decisions/client'
 import { DECISIONS_WAITING_PARAM, type DecisionFolder, type DecisionList, type DecisionSourceView, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisions } from '../hooks/use-decisions'
 import { leadsTo, usePlace } from '../hooks/use-place'
@@ -42,7 +42,7 @@ type Showing =
   | { window: 'take-off'; decision: DecisionView; source: DecisionSourceView }
   | { window: 'attach' | 'correct' | 'history' | 'withdraw'; decision: DecisionView }
 
-const windowOf = (action: Exclude<DecisionAction, 'remind'>, decision: DecisionView): Showing => {
+const windowOf = (action: Exclude<DecisionAction, 'remind' | 'takeBack'>, decision: DecisionView): Showing => {
   if (action === 'answer') return { window: 'answer', ids: [decision.id] }
   if (action === 'decide') return { window: 'record', recording: { kind: 'answer', question: decision } }
   if (action === 'change') return { window: 'record', recording: { kind: 'change', earlier: decision } }
@@ -89,14 +89,19 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     show(decision, decision.folder)
     void log.refresh()
   }
-  const remind = async (decision: DecisionView): Promise<void> => {
+  const atOnce = async (write: () => Promise<unknown>, done: string): Promise<void> => {
     try {
-      await remindOfDecision(decision.id)
-      toast.success(t('reminded', { name: decision.askedName ?? '' }))
+      await write()
+      toast.success(done)
     } catch (error) {
       toast.error(t(`refused.${refusalOf(error)}`))
     }
     void log.refresh()
+  }
+  const act = (action: DecisionAction, decision: DecisionView): void => {
+    if (action === 'remind') void atOnce(() => remindOfDecision(decision.id), t('reminded', { name: decision.askedName ?? '' }))
+    else if (action === 'takeBack') void atOnce(() => takeBackConfirmation(projectId, decision), t('takenBack'))
+    else setShowing(windowOf(action, decision))
   }
   const record = (): void => setShowing({ window: 'record', recording: { kind: 'new', folder: folder?.name ?? null } })
   const recording = log.mayRecord && (
@@ -178,7 +183,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
                   dated={filters.when.length + filters.decider.length > 0}
                   asking={filters.standing.includes('unconfirmed')}
                   onOpen={open}
-                  onAction={(action, decision) => (action === 'remind' ? void remind(decision) : setShowing(windowOf(action, decision)))}
+                  onAction={act}
                   onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })}
                 />
               ))}

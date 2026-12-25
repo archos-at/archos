@@ -15,19 +15,16 @@ export interface SharedDecision {
   standing: DecisionStanding
   statement: string
   folder: string | null
-  /** Null: the whole project. */
   appliesTo: string | null
   reason: string | null
-  /** The day it was decided, else the day it was recorded. */
   day: string
 }
 
 export interface FoundSharedDecision extends SharedDecision {
-  /** How near it is to what was asked; null where that is not known. */
   relevance: number | null
 }
 
-const day = sql<string>`coalesce(${projectDecisions.decidedOn}, ${projectDecisions.createdAt}::date)`
+const day = sql<string>`coalesce(${projectDecisions.decidedOn}, ${projectDecisions.writtenAt}::date)`
 const meant = sql<string>`concat_ws(' ', nullif(${projectDecisions.question}, ${projectDecisions.statement}), ${projectDecisions.statement})`
 
 interface SharedLogQuery {
@@ -111,7 +108,6 @@ async function keepMeanings(organizationId: string, decisions: readonly { id: st
   }
 }
 
-/** Called once a sentence is stored, so that the first search already finds it by meaning. */
 export async function keepMeaningOf(organizationId: string, decisionId: string): Promise<void> {
   try {
     const rows = await withTenant({ organizationId }, () =>

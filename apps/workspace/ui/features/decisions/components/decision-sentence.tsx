@@ -17,7 +17,7 @@ import { useDecisionWords } from '../lib/use-decision-words'
 import { AttachedDocuments } from './attached-documents'
 import { Statement } from './statement'
 
-export type DecisionAction = 'answer' | 'decide' | 'change' | 'correct' | 'withdraw' | 'history' | 'attach' | 'remind'
+export type DecisionAction = 'answer' | 'decide' | 'change' | 'correct' | 'withdraw' | 'history' | 'attach' | 'remind' | 'takeBack'
 
 const SENTENCE = 'text-[17px] leading-6 break-words'
 
@@ -81,6 +81,7 @@ export function DecisionSentence({
   const offered: Partial<Record<DecisionAction, boolean>> = {
     answer: may.answer,
     remind: may.remind,
+    takeBack: may.takeBack,
     decide: may.decide,
     change: mayRecord && standing === 'confirmed',
     correct: may.correct || may.sort || may.replace,
@@ -90,7 +91,7 @@ export function DecisionSentence({
   }
   const entry = (action: DecisionAction): ActionMenuEntry[] =>
     offered[action]
-      ? [{ type: 'item', id: action, label: t(`menu.${action}`), onSelect: () => onAction(action, decision), movesFocus: action !== 'remind', testId: `decision-menu-${action}`, attr: `decision-menu-${action}` }]
+      ? [{ type: 'item', id: action, label: t(`menu.${action}`), onSelect: () => onAction(action, decision), movesFocus: action !== 'remind' && action !== 'takeBack', testId: `decision-menu-${action}`, attr: `decision-menu-${action}` }]
       : []
   const takeOff = attachedTo(decision.sources)
     .filter(({ mayTakeOff }) => mayTakeOff)
@@ -123,7 +124,7 @@ export function DecisionSentence({
           <ActionMenu
             mode="dropdown"
             subject={decision.statement}
-            entries={[...(['answer', 'remind', 'decide', 'change', 'attach'] as const).flatMap(entry), ...takeOff, ...(['correct', 'withdraw', 'history'] as const).flatMap(entry)]}
+            entries={[...(['answer', 'remind', 'decide', 'change', 'attach'] as const).flatMap(entry), ...takeOff, ...(['correct', 'takeBack', 'withdraw', 'history'] as const).flatMap(entry)]}
             trigger={
               <Button variant="ghost" size="icon" className="-my-2 shrink-0" aria-label={t('menu.label')} data-testid="decision-menu" data-attr="decision-menu">
                 <Ellipsis aria-hidden />

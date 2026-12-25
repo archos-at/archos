@@ -25,7 +25,6 @@ type ConfirmingFacts = Required<Pick<DecisionChanges, 'decidedByUserId' | 'decid
   status: 'confirmed' | 'unconfirmed'
 }
 
-/** Whoever created the project where they still lead it, else the first by name who leads this one rather than every project of the office. */
 async function projectLeadOf(organizationId: string, projectId: string): Promise<string | null> {
   const leads = (userId: string) => userHoldsProjectPermission({ organizationId }, projectId, userId, 'project:manage')
   const project = await findProjectInOrg(projectId, organizationId)

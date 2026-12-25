@@ -389,7 +389,7 @@ it('records one sentence in the opened folder, with nothing else to fill in', as
   await user.click(screen.getByTestId('decision-new'))
   await user.type(screen.getByTestId('decision-statement'), 'Rinne außen{Enter}')
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', folder: 'Dach' })
+  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Rinne außen', decidedByUserId: 'me', folder: 'Dach' })
 })
 
 it('lets both hold when the new sentence is about a part only', async () => {
@@ -433,7 +433,20 @@ it('says what already holds while a new sentence is written, and replaces it', a
   await user.click(within(holds).getByTestId('decision-answer-replace'))
   await user.click(screen.getByTestId('decision-record-save'))
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Zaun Pausenhof 1,40 m', folder: 'Garten', replaces: [fence.id] })
+  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Zaun Pausenhof 1,40 m', decidedByUserId: 'me', folder: 'Garten', replaces: [fence.id] })
+})
+
+it('leaves open who decided the change of somebody else’s decision', async () => {
+  log = [decision(1, 'Zaun 1,20 m', { decidedByUserId: 'user_ben', decidedByName: 'Ben' })]
+  const user = show(log[0])
+  await choose(user, 'change')
+  expect(screen.getByTestId('decision-will-hold')).toHaveTextContent('It holds once the project lead agrees.')
+})
+
+it('tells who asked the question a decision answers', () => {
+  log = [decision(1, 'Zink', { question: 'Welches Blech?', questionByName: 'Ben', questionAt: '2026-11-03T10:00:00.000Z' })]
+  show(log[0])
+  expect(screen.getByTestId('decision-told')).toHaveTextContent(/Answers “Welches Blech\?”, asked by Ben on .*2026/)
 })
 
 it('starts a change of my own decision with me as the one who decided', async () => {
@@ -450,9 +463,18 @@ it('starts a change of my own decision with me as the one who decided', async ()
 })
 
 it('names who reads an internal decision', () => {
-  log = [decision(1, 'Nachlass 3 %', { internal: true, createdByName: 'Renate', decidedByName: 'Renate', confirmedByName: 'Karim' })]
+  log = [decision(1, 'Nachlass 3 %', { internal: true, readByNames: ['Renate', 'Karim'] })]
   show(log[0])
   expect(screen.getByTestId('decision-told')).toHaveTextContent('Only Renate and Karim read this.')
+})
+
+it('takes a confirmation back and says that it waits again', async () => {
+  log = [decision(1, 'Zink', { revision: 3, may: { takeBack: true } })]
+  write = () => answered(waits(1, 'Zink', { revision: 4 }))
+  const user = show(log[0])
+  await choose(user, 'takeBack')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('The confirmation is taken back. It waits for an answer again.'))
+  expect(sent[0].body.answers).toEqual([{ decisionId: log[0].id, revision: 3, answer: 'take_back' }])
 })
 
 describe('reminding', () => {

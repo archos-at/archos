@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * The decision log against a real Postgres through the restricted runtime role
- * (migration 0375, ADR-0234). `task db:test:rls` runs it.
+ * (migration 0378, ADR-0234). `task db:test:rls` runs it.
  */
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
@@ -311,15 +311,15 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
       await record('Skonto für Türen', { ...confirmed, ...hiddenFrom }),
     ]
     const other = reader(JUNIOR, { leads: true })
-    expect(await repo.moveFolder(scope(), other, person(JUNIOR), 'Tueren', 'Türen')).toBe(1)
+    expect(await repo.moveFolder(scope(), other, person(JUNIOR), { from: 'Tueren', to: 'Türen' })).toBe(1)
     const folderOf = async (id: string) => (await repo.findDecision(scope(), id, reader(id === plain.id || id === unsorted.id ? JUNIOR : ENGINEER)))?.folder
     expect([await folderOf(plain.id), await folderOf(hidden.id)]).toEqual(['Türen', 'Türen'])
     expect((await repo.listDecisionEvents(ORG, plain.id)).map(({ act, before, revision }) => [act, before, revision])).toContainEqual(['corrected', { fields: { folder: 'Tueren' } }, 2])
     expect((await repo.countFoldersAcross(ORG, [projectId])).find(({ name }) => name === 'Türen')?.count).toBe(1)
 
-    await repo.moveFolder(scope(), other, person(JUNIOR), null, 'Rest')
+    await repo.moveFolder(scope(), other, person(JUNIOR), { from: null, to: 'Rest' })
     expect([await folderOf(unsorted.id), await folderOf(hiddenUnsorted.id)]).toEqual(['Rest', null])
-    await repo.moveFolder(scope(), other, person(JUNIOR), 'Rest', null)
+    await repo.moveFolder(scope(), other, person(JUNIOR), { from: 'Rest', to: null })
     expect(await folderOf(unsorted.id)).toBeNull()
   })
 

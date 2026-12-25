@@ -85,7 +85,7 @@ describe('a proposed change to the decision log, in the chat', () => {
     )
     const [yes, no] = await screen.findAllByRole('listitem')
     expect(yes).toHaveTextContent('Yes, it was decided soNo. 7: Die Fassade wird mit Lärche verkleidet.')
-    expect(yes).toHaveTextContent('ReplacesNo. 4: Die Fassade wird mit Klinker verkleidet., No. 6: Der Sockel wird in Faserzement verkleidet.Already holdsNo. 5')
+    expect(yes).toHaveTextContent('ReplacesNo. 4: Die Fassade wird mit Klinker verkleidet; No. 6: Der Sockel wird in Faserzement verkleidet.Already holdsNo. 5')
     expect(no).toHaveTextContent('No, this was not decidedNo. 8: Geheizt wird mit einer Wärmepumpe.')
     expect(no).toHaveTextContent('The question is then open again: Womit wird geheizt?')
     await userEvent.setup().click(await apply())
@@ -103,7 +103,16 @@ describe('a proposed change to the decision log, in the chat', () => {
     show('answer')
     const [yes] = await screen.findAllByRole('listitem')
     expect(yes).toHaveTextContent('Already holdsNo. 5: Das Hofgebäude wird verputzt. (only for Hofgebäude)')
-    expect(yes).toHaveTextContent('Internal: only the people named read it.')
+    expect(yes).toHaveTextContent('Internal: only Mia Huber, Anna Berger read it.')
+  })
+
+  it('shows the same before somebody else is named, and when it then holds', async () => {
+    const [first] = (demo('answer').payload.input as { body: { answers: { decisionId: string; revision: number }[] } }).body.answers
+    const { container } = showBody('answer', { answers: [{ decisionId: first.decisionId, revision: first.revision, answer: 'someone_else', decidedByName: 'Bauherrin' }] })
+    expect(await screen.findByText('Decided by Bauherrin')).toBeInTheDocument()
+    expect(container).toHaveTextContent('ReplacesNo. 4: Die Fassade wird mit Klinker verkleidet.')
+    expect(container).toHaveTextContent('Internal: only Mia Huber, Anna Berger read it.')
+    expect(container).toHaveTextContent('If you lead the project, it holds at once.')
   })
 
   it('names what is attached and what is taken off', async () => {

@@ -3374,8 +3374,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -3436,6 +3437,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-dismiss#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-dismiss#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-dismiss#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-dismiss#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-file": [
     "{ filingJobId: string | null; mails: InboundMailView[] }",
     "InboundMailView = {",
@@ -3443,32 +3458,21 @@
     "  ifMatch: string; impersonation: \"member_name\" | \"rejected_signature\" | null;",
     "  incompleteReason: \"folder_missing\" | \"needs_person\" | \"no_thread\" | \"not_waiting\" | \"project_closed\" | \"scanning\" | null | (1 more values);",
     "  needsSenderAcknowledgement: boolean; notStaged: NotStaged[]; onlySenderReleases: boolean;",
-    "  originalHeld: boolean; ownClaimedMail: boolean; participants: MailParticipant[]; parts: InboundMailPartView[];",
-    "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
-    "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
+    "  originalHeld: boolean; ownClaimedMail: boolean; participants: MailParticipant[];",
+    "  parts: InboundMailPartView {…}[]; projectClosed: boolean; projectId: string;",
+    "  rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\"; receivedAt: string;",
+    "  riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
     "  filename: string;",
     "  reason: \"archive\" | \"calendar\" | \"embedded\" | \"empty\" | \"encrypted\" | \"limit\" | (3 more values);",
     "}",
-    "MailParticipant = { address: string; name: string | null; role: \"cc\" | \"from\" | \"reply_to\" | \"to\" }",
-    "InboundMailPartView = {",
-    "  id: string; contentFindings: (\"at_svnr\" | \"credit_card\" | \"de_svnr\" | \"de_tax_id\" | \"iban\" | \"term\")[];",
-    "  contentType: string; documentId: string | null; duplicateOf: InboundMailDocumentRefView {…} | null;",
-    "  filedAs: InboundMailFiledAsView {…} | null; filename: string | null; kind: \"attachment\" | \"message\";",
-    "  lastFailure: \"access\" | \"digest_mismatch\" | \"name_taken\" | \"project_closed\" | \"quota\" | \"scan_not_clean\" | null | (7 more values);",
-    "  nameStopTerms: string[]; offered: boolean; position: number; preselected: boolean;",
-    "  restorableUntil: string | null; revisionCandidate: InboundMailRevisionCandidateView {…} | null;",
-    "  revisionCandidateHidden: boolean;",
-    "  riskFlags: (\"duplicate_of\" | \"encrypted\" | \"forwarded_inner\" | \"macro\" | \"name_stop\" | \"type_mismatch\" | (3 more values))[];",
-    "  scan: \"clean\" | \"failed\" | \"infected\" | \"not_applicable\" | \"pending\"; scannedAt: string | null;",
-    "  sizeBytes: number; state: \"dismissed\" | \"expired\" | \"filed\" | \"filing\" | \"waiting\";",
-    "  suggestion: InboundMailPartSuggestionView {…} | null;",
-    "}"
+    "MailParticipant = { address: string; name: string | null; role: \"cc\" | \"from\" | \"reply_to\" | \"to\" }"
   ],
   "inbound-mail-file#InboundMailDocumentRefView": [
     "InboundMailDocumentRefView = { documentId: string; folderPath: string | null; name: string }"
@@ -3481,6 +3485,21 @@
     "  documentType: \"Ansicht\" | \"Bebauungsplan\" | \"Bescheid\" | \"Detail\" | \"Flächenwidmungsplan\" | \"Foto\" | null | (7 more values);",
     "  folderId: string | null; folderPath: string; newFolder: boolean; reason: string;",
     "  source?: \"model\" | \"sender_memory\";",
+    "}"
+  ],
+  "inbound-mail-file#InboundMailPartView": [
+    "InboundMailPartView = {",
+    "  id: string; contentFindings: (\"at_svnr\" | \"credit_card\" | \"de_svnr\" | \"de_tax_id\" | \"iban\" | \"term\")[];",
+    "  contentType: string; documentId: string | null; duplicateOf: InboundMailDocumentRefView {…} | null;",
+    "  filedAs: InboundMailFiledAsView {…} | null; filename: string | null; kind: \"attachment\" | \"message\";",
+    "  lastFailure: \"access\" | \"digest_mismatch\" | \"name_taken\" | \"project_closed\" | \"quota\" | \"scan_not_clean\" | null | (7 more values);",
+    "  nameStopTerms: string[]; offered: boolean; position: number; preselected: boolean;",
+    "  restorableUntil: string | null; revisionCandidate: InboundMailRevisionCandidateView {…} | null;",
+    "  revisionCandidateHidden: boolean;",
+    "  riskFlags: (\"duplicate_of\" | \"encrypted\" | \"forwarded_inner\" | \"macro\" | \"name_stop\" | \"type_mismatch\" | (3 more values))[];",
+    "  scan: \"clean\" | \"failed\" | \"infected\" | \"not_applicable\" | \"pending\"; scannedAt: string | null;",
+    "  sizeBytes: number; state: \"dismissed\" | \"expired\" | \"filed\" | \"filing\" | \"waiting\";",
+    "  suggestion: InboundMailPartSuggestionView {…} | null;",
     "}"
   ],
   "inbound-mail-file#InboundMailRevisionCandidateView": [
@@ -3509,6 +3528,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-file#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-file#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-file#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-file#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-get": [
     "{",
     "  id: string; automatic: boolean; expiresAt: string; followedBy: string | null; hiddenThreadCandidates: number;",
@@ -3519,8 +3552,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -3581,6 +3615,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-get#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-get#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-get#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-get#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-list": [
     "{ items: InboundMailSummaryView[]; nextCursor: string | null; threadGroups: InboundMailThreadGroupView[] }",
     "InboundMailSummaryView = {",
@@ -3623,8 +3671,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -3685,6 +3734,20 @@
     "  threadId: string;",
     "}"
   ],
+  "inbound-mail-report#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-report#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-report#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-report#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
+  ],
   "inbound-mail-restore": [
     "{",
     "  id: string; automatic: boolean; expiresAt: string; followedBy: string | null; hiddenThreadCandidates: number;",
@@ -3695,8 +3758,9 @@
     "  projectClosed: boolean; projectId: string; rawScan: \"clean\" | \"failed\" | \"infected\" | \"pending\";",
     "  receivedAt: string; riskLevel: \"caution\" | \"impersonation\" | \"none\"; sender: InboundMailSenderView {…} | null;",
     "  senderClass: \"external\" | \"office_member\" | \"unverified_writer\" | \"verified_writer\" | null;",
-    "  senderFolders: InboundMailSenderFolderView {…}[]; sentAt: string | null; status: \"handled\" | \"waiting\";",
-    "  subject: string | null; threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
+    "  senderFolders: InboundMailSenderFolderView {…}[]; senderParty: SenderParty {…} | SenderParty2 {…} | null;",
+    "  sentAt: string | null; status: \"handled\" | \"waiting\"; subject: string | null;",
+    "  threadCandidates: InboundMailThreadCandidateView {…}[]; updatedAt: string;",
     "  waitReason: \"automatic\" | \"no_write_rights\" | \"not_filed\" | \"outside_office\" | \"paused\" | \"replay\" | null | (2 more values);",
     "}",
     "NotStaged = {",
@@ -3756,6 +3820,20 @@
     "  preselected: boolean; strength: \"reference\" | \"reference_subject_changed\" | \"subject\" | \"thread_index\";",
     "  threadId: string;",
     "}"
+  ],
+  "inbound-mail-restore#PartyLabelView": [
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }"
+  ],
+  "inbound-mail-restore#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "inbound-mail-restore#SenderParty": [
+    "SenderParty = { address: string; kind: \"unknown\"; ruleDomain: string | null }"
+  ],
+  "inbound-mail-restore#SenderParty2": [
+    "SenderParty2 = { kind: \"party\"; party: PartyLabelView {…}; via: \"address\" | \"domain\" | \"project_domain\" }"
   ],
   "inbound-mail-text-get": [
     "{",
@@ -3972,21 +4050,28 @@
   ],
   "mail-thread-get": [
     "{",
-    "  id: string; documentId: string; entries: MailThreadEntryView[]; entryCount: number; followed: boolean;",
-    "  follows: MailThreadFollowView[]; lastEntryAt: string | null; managesFollows: boolean; name: string;",
-    "  participantDomains: string[]; waitingCount: number | null;",
+    "  id: string; canEditTopics: boolean; counterpart: PartyLabelView | null; documentId: string;",
+    "  entries: MailThreadEntryView[]; entryCount: number; followed: boolean; follows: MailThreadFollowView[];",
+    "  lastEntryAt: string | null; managesFollows: boolean; name: string; participantDomains: string[];",
+    "  partyName: string | null; topics: TopicLabelView[]; waitingCount: number | null;",
     "  waitingReasons: (\"attachment_left\" | \"before_follow\" | \"needs_check\" | \"sender_not_verified\")[];",
     "}",
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role }",
     "MailThreadEntryView = {",
     "  id: string; attachments: MailThreadAttachmentView[]; filedAt: string; filedBy: string;",
     "  filedVia: \"agent\" | \"agent_proposal\" | \"app\" | \"archive_import\" | \"follow\" | \"sender\";",
     "  firstVersion: { id: string; number: number } | null; forwardedBy: ForwardedBy | null; heading: string;",
-    "  original: Original | null; receivedAt: string; senderDomain: string | null; senderName: string | null;",
+    "  original: Original | null; party: PartyLabelView | null; receivedAt: string; senderDomain: string | null;",
+    "  senderName: string | null;",
     "  senderTrust: \"external_unverified\" | \"external_verified\" | \"member_unverified\" | \"member_verified\" | \"not_checked\";",
-    "  sentAt: string; signerDomain: string | null; source: \"archive\" | \"inbound\";",
+    "  sentAt: string; signerDomain: string | null; source: \"archive\" | \"inbound\"; topics: TopicLabelView[];",
     "}",
     "MailThreadFollowView = {",
     "  id: string; createdAt: string; dailyCap: number; expiresAt: string; renewedAt: string | null; userId: string;",
+    "}",
+    "TopicLabelView = { id: string; name: string }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
     "}",
     "MailThreadAttachmentView = {",
     "  disposition: \"already_present\" | \"filed\" | \"not_filed\"; documentId?: string; documentVersionId?: string;",
@@ -5852,7 +5937,8 @@
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
     "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
     "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
@@ -5862,7 +5948,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -5883,7 +5969,8 @@
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
     "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
     "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
@@ -5893,7 +5980,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -5914,7 +6001,8 @@
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
     "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
     "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
@@ -5924,7 +6012,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -5945,7 +6033,8 @@
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
     "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
     "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
@@ -5955,7 +6044,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -5985,13 +6074,14 @@
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
     "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
     "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
     "}",
     "History = {",
-    "  act: \"attachments_set\" | \"confirmed\" | \"corrected\" | \"decided\" | \"denied\" | \"passed_on\" | (2 more values);",
+    "  act: \"attachments_set\" | \"confirmed\" | \"corrected\" | \"decided\" | \"denied\" | \"passed_on\" | (3 more values);",
     "  at: string; attached: (string | null)[]; before: Record<string, string | null>; byAgent: boolean;",
     "  byName: string | null; replacedBefore: ReplacedBefore[]; source: \"agent\" | \"app\" | \"elicitation\";",
     "  takenOff: (string | null)[];",
@@ -6001,7 +6091,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -6023,9 +6113,10 @@
     "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
     "  askedUserId: string | null; byAgent: boolean; confirmedAt: string | null; confirmedByName: string | null;",
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
-    "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
-    "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; file?: string;",
+    "  folder: string | null; internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
@@ -6036,7 +6127,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -6057,7 +6148,8 @@
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
     "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
     "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
@@ -6067,7 +6159,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -6088,7 +6180,8 @@
     "  confirmedByUserId: string | null; createdAt: string; createdByName: string | null;",
     "  decidedByName: string | null; decidedByUserId: string | null; decidedOn: string | null; folder: string | null;",
     "  internal: boolean; may: May; number: number; path: string; promisedFor: string | null;",
-    "  question: string | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
+    "  question: string | null; questionAt: string | null; questionByName: string | null;",
+    "  readByNames: string[] | null; reason: string | null; remindedAt: string | null; replacedBy: ReplacedBy[];",
     "  replaces: Replace[]; revision: number; sources: Source[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  waitsForMe: boolean; withoutProof: boolean;",
@@ -6098,7 +6191,7 @@
     "}",
     "May = {",
     "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; remind: boolean; replace: boolean;",
-    "  sort: boolean; withdraw: boolean;",
+    "  sort: boolean; takeBack: boolean; withdraw: boolean;",
     "}",
     "ReplacedBy = {",
     "  confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null;",
@@ -7570,6 +7663,46 @@
   "project-overview-get#Input": [
     "Input = { key: string; suggested: boolean; value: string[] | boolean | number | string | null }"
   ],
+  "project-parties-get": [
+    "{ canEdit: boolean; parties: ProjectPartyView[]; roles: ({ id: string; label: string } | Role)[] }",
+    "ProjectPartyView = {",
+    "  id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role;",
+    "}",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }"
+  ],
+  "project-party-address-create": [
+    "{ party: ProjectPartyView; rule: PartyAddressView }",
+    "ProjectPartyView = {",
+    "  id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role;",
+    "}",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "project-party-address-delete": [
+    "{ result: null }"
+  ],
+  "project-party-create": [
+    "{ id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role }",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "project-party-delete": [
+    "{ result: null }"
+  ],
+  "project-party-update": [
+    "{ id: string; addresses: PartyAddressView[]; name: string; role: { id: string; label: string } | Role }",
+    "PartyAddressView = { id: string; kind: \"address\" | \"domain\"; value: string }",
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
   "project-period-set": [
     "{ startedOn: string | null }"
   ],
@@ -7911,6 +8044,82 @@
     "}",
     "PinnedOrigin = { runAt: string; runId: string }"
   ],
+  "project-topic-agreement-confirm": [
+    "{ id: string; status: \"agreed\" | \"proposed\" | \"revoked\" }"
+  ],
+  "project-topic-agreement-propose": [
+    "{ id: string; status: \"agreed\" | \"proposed\" | \"revoked\" }"
+  ],
+  "project-topic-agreement-revoke": [
+    "{ id: string; status: \"agreed\" | \"proposed\" | \"revoked\" }"
+  ],
+  "project-topic-create": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topic-delete": [
+    "{ result: null }"
+  ],
+  "project-topic-get": [
+    "{",
+    "  agreements: TopicAgreementsView; canEdit: boolean; mails: TopicMailView[]; topic: ProjectTopicView;",
+    "  truncated: boolean;",
+    "}",
+    "TopicAgreementsView = {",
+    "  all: TopicAgreementView[]; canRevokeAgreed: boolean; current: TopicAgreementView | null;",
+    "}",
+    "TopicMailView = {",
+    "  documentId: string; entryId: string; heading: string; party: PartyLabelView | null; sender: string | null;",
+    "  sentAt: string; threadId: string; threadName: string; via: \"mail\" | \"thread\";",
+    "}",
+    "ProjectTopicView = { id: string; definition: string | null; name: string; tags: string[] }",
+    "TopicAgreementView = {",
+    "  id: string; confirmed: AgreementPersonView | null; mail: Mail | Mail2; marked: AgreementPersonView;",
+    "  quote: string; revoked: Revoked {…} | null; status: \"agreed\" | \"proposed\" | \"revoked\"; superseded: boolean;",
+    "}",
+    "PartyLabelView = { id: string; name: string; role: { id: string; label: string } | Role {…} }",
+    "AgreementPersonView = { at: string; name: string | null; userId: string }",
+    "Mail = {",
+    "  documentId: string; entryId: string; heading: string; party: PartyLabelView | null; removed: boolean;",
+    "  sender: string | null; sentAt: string; threadId: string; threadName: string;",
+    "}",
+    "Mail2 = { heading: string; removed: boolean; sender: string | null; sentAt: string }"
+  ],
+  "project-topic-get#Revoked": [
+    "Revoked = { at: string; name: string | null; reason: string | null; userId: string }"
+  ],
+  "project-topic-get#Role": [
+    "Role = {",
+    "  key: \"authority\" | \"building_physics_fire\" | \"building_services\" | \"checking_engineer\" | \"client\" | \"contractor\" | (3 more values);",
+    "}"
+  ],
+  "project-topic-mail-add": [
+    "{ result: null }"
+  ],
+  "project-topic-mail-remove": [
+    "{ result: null }"
+  ],
+  "project-topic-mail-text-get": [
+    "{ entryId: string; heading: string; sentAt: string; text: string }"
+  ],
+  "project-topic-merge": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topic-split": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topic-thread-add": [
+    "{ result: null }"
+  ],
+  "project-topic-thread-remove": [
+    "{ result: null }"
+  ],
+  "project-topic-update": [
+    "{ id: string; definition: string | null; name: string; tags: string[] }"
+  ],
+  "project-topics-get": [
+    "{ canEdit: boolean; topics: ProjectTopicView[] }",
+    "ProjectTopicView = { id: string; definition: string | null; name: string; tags: string[] }"
+  ],
   "project-upload-list": [
     "{ nextCursor: string | null; since?: string; uploads: UploadHistoryEntry[] }",
     "UploadHistoryEntry = {",
@@ -7951,7 +8160,7 @@
     "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row[] | null;",
-    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target[];",
+    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -7968,9 +8177,10 @@
     "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Decision = {",
-    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; decidedByName: string | null;",
-    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
-    "  reason: string | null; replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  decidedByName: string | null; decidedOn: string | null; folder: string | null; internal: boolean;",
+    "  number: number; question: string | null; readByNames: string[] | null; reason: string | null;",
+    "  replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  withoutProof: boolean;",
     "}",
@@ -7978,10 +8188,6 @@
     "Row = {",
     "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
     "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}",
-    "Target = {",
-    "  id: string; name: string | null;",
-    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
     "}"
   ],
   "proposal-apply#Alongside": [
@@ -8032,6 +8238,12 @@
     "  versionId: string | null;",
     "}"
   ],
+  "proposal-apply#Target": [
+    "Target = {",
+    "  id: string; name: string | null;",
+    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
+    "}"
+  ],
   "proposal-create": [
     "{ id: string; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\" }"
   ],
@@ -8043,7 +8255,7 @@
     "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row[] | null;",
-    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target[];",
+    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -8060,9 +8272,10 @@
     "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Decision = {",
-    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; decidedByName: string | null;",
-    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
-    "  reason: string | null; replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  decidedByName: string | null; decidedOn: string | null; folder: string | null; internal: boolean;",
+    "  number: number; question: string | null; readByNames: string[] | null; reason: string | null;",
+    "  replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  withoutProof: boolean;",
     "}",
@@ -8070,10 +8283,6 @@
     "Row = {",
     "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
     "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}",
-    "Target = {",
-    "  id: string; name: string | null;",
-    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
     "}"
   ],
   "proposal-dismiss#Alongside": [
@@ -8124,6 +8333,12 @@
     "  versionId: string | null;",
     "}"
   ],
+  "proposal-dismiss#Target": [
+    "Target = {",
+    "  id: string; name: string | null;",
+    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
+    "}"
+  ],
   "proposal-get": [
     "{ proposal: Proposal | Proposal2 | Proposal3 | (2 more shapes) }",
     "Proposal = {",
@@ -8132,7 +8347,7 @@
     "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
     "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row[] | null;",
-    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target[];",
+    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
@@ -8149,9 +8364,10 @@
     "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Decision = {",
-    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; decidedByName: string | null;",
-    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
-    "  reason: string | null; replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  decidedByName: string | null; decidedOn: string | null; folder: string | null; internal: boolean;",
+    "  number: number; question: string | null; readByNames: string[] | null; reason: string | null;",
+    "  replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  withoutProof: boolean;",
     "}",
@@ -8159,10 +8375,6 @@
     "Row = {",
     "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
     "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}",
-    "Target = {",
-    "  id: string; name: string | null;",
-    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
     "}"
   ],
   "proposal-get#Alongside": [
@@ -8213,6 +8425,12 @@
     "  versionId: string | null;",
     "}"
   ],
+  "proposal-get#Target": [
+    "Target = {",
+    "  id: string; name: string | null;",
+    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
+    "}"
+  ],
   "proposal-list": [
     "{ nextCursor: string | null; proposals: Proposal[] }",
     "Proposal = {",
@@ -8224,7 +8442,7 @@
     "  decidedBy: string | null; decidedByName: string | null; decisions?: Decision[]; kind: \"operation\";",
     "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
     "  originMessageId: string | null; payload: Payload; projectId: string | null;",
-    "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row[] | null;",
+    "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
     "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal3 = {",
@@ -8232,27 +8450,24 @@
     "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
     "  payload: Payload2 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Proposal4 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
     "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
     "  payload: Payload3 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Decision = {",
-    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; decidedByName: string | null;",
-    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
-    "  reason: string | null; replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  decidedByName: string | null; decidedOn: string | null; folder: string | null; internal: boolean;",
+    "  number: number; question: string | null; readByNames: string[] | null; reason: string | null;",
+    "  replaces: Replace {…}[]; revision: number; sources: Source {…}[];",
     "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "  withoutProof: boolean;",
     "}",
-    "Payload = { input: Input {…}; operation: string; summary: string }",
-    "Row = {",
-    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
-    "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}"
+    "Payload = { input: Input {…}; operation: string; summary: string }"
   ],
   "proposal-list#Alongside": [
     "Alongside = {",
@@ -8293,6 +8508,12 @@
   ],
   "proposal-list#Replace": [
     "Replace = { confirmed: boolean; decisionId: string | null; number: number | null; statement: string | null }"
+  ],
+  "proposal-list#Row": [
+    "Row = {",
+    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
+    "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
+    "}"
   ],
   "proposal-list#Source": [
     "Source = {",

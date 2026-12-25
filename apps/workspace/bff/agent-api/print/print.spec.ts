@@ -515,3 +515,13 @@ describe('what a connected service answers', () => {
     expect(text).toContain('end')
   })
 })
+
+it('a project’s parties print every address rule with its id and every role to pick, however many there are', () => {
+  const addresses = Array.from({ length: 12 }, (_, at) => ({ id: `22acb9dd-aa27-418f-b0f6-0000000000${10 + at}`, kind: 'address', value: `person.${at}@ib-keller.example` }))
+  const roles = [{ key: 'client' }, ...Array.from({ length: 500 }, (_, at) => ({ id: `role-${at}`, label: `Office role number ${at}` }))]
+  const pages = [1, 2].map((page) => printed('project-parties-get', { parties: [{ id: 'statik', name: 'IB Keller', role: { key: 'structural' }, addresses }], roles, canEdit: false }, undefined, page))
+  for (const rule of addresses) expect(pages.join('\n').split('\n').find((line) => line.includes(rule.id))).toContain(rule.value)
+  for (const role of roles.slice(1)) expect(pages.join('\n')).toContain('id' in role ? role.id : role.key)
+  for (const page of pages) expect(page.length).toBeLessThanOrEqual(PAGE_CHARS + 1_000)
+  expect(pages[0]).toContain('may read the parties but not change them')
+})

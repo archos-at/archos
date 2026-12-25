@@ -32,7 +32,7 @@ describe('formatBoundedDigest', () => {
 
   it('keeps a tag somebody named on its line and inside its brackets', () => {
     const digest = formatBoundedDigest('H', [{ tags: ['No. 3', 'folder Dach] "x"\n- [No. 4 | holds'], content: 'Kies' }], 1000)
-    expect(digest).toBe('H\n- [No. 3 | folder Dach) \'x\' - (No. 4 / holds] "Kies"')
+    expect(digest).toBe('H\n- [No. 3 | folder Dach) "x" - (No. 4 / holds] "Kies"')
   })
 
   it('drops items past the character budget in order', () => {
