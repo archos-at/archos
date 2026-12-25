@@ -172,7 +172,7 @@ describe('the Fassung on screen', () => {
 
 describe('an answer’s letters on the plan', () => {
   const answer: AnswerOnPlan = {
-    messageId: 'm1',
+    messageId: 'm1', words: new Map(),
     rings: [],
     places: [
       { documentId: 'doc', letter: 'A', page: 1, box: [0.2, 0.2, 0.1, 0.1], point: null },

@@ -6,7 +6,7 @@ import { sharesOf, tagsToLay } from './use-plan-tags'
 const SIZE = { width: 1000, height: 800 }
 
 const ANSWER: AnswerOnPlan = {
-  messageId: 'msg-1',
+  messageId: 'msg-1', words: new Map(),
   rings: [],
   places: [
     { documentId: 'doc-1', letter: 'A', page: 1, box: [0.6, 0.5, 0, 0], point: [0.6, 0.5] },
