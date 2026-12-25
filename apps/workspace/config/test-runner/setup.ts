@@ -1,4 +1,3 @@
-import { createElement } from 'react'
 import { beforeAll, beforeEach, afterEach, expect, vi } from 'vitest'
 import { matchBrowserEvents } from './browser-parity'
 import { endCase, startCase } from './case-reset'
@@ -125,40 +124,6 @@ if (hasDom) {
     return { useRenderer: () => loaded }
   })
 }
-
-const createSvgIcon = (props: Record<string, unknown>, testId: string) => {
-  const {
-    className,
-    role,
-    width,
-    height,
-    style,
-    color,
-    'aria-label': ariaLabel,
-    'aria-hidden': ariaHidden,
-  } = props
-
-  return createElement('svg', {
-    className,
-    role,
-    width,
-    height,
-    style,
-    color,
-    'aria-label': ariaLabel,
-    'aria-hidden': ariaHidden,
-    'data-testid': testId,
-  })
-}
-
-vi.mock('@nv-brand-assets/react-icons', () => ({
-  NvidiaGUIIcon: (props: Record<string, unknown>) =>
-    createSvgIcon(props, 'mock-nvidia-gui-icon'),
-}))
-vi.mock('@nv-brand-assets/react-marketing-icons', () => ({
-  NvidiaMarketingIcon: (props: Record<string, unknown>) =>
-    createSvgIcon(props, 'mock-nvidia-marketing-icon'),
-}))
 
 refuseNetwork()
 closeThePageWhileItsGlobalsStand()
