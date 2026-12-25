@@ -19,6 +19,8 @@ from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import mapped
 
 CELL_MM = 0.5
 TOLERANCE_CELLS = 2
@@ -293,10 +295,6 @@ def _blocks(cells: np.ndarray) -> np.ndarray:
     return padded.reshape(rows, BLOCK_CELLS, columns, BLOCK_CELLS).sum(axis=(1, 3))
 
 
-def _in_box(point: Point, box: Box) -> bool:
-    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
-
-
 @dataclass
 class _Placed:
     figures: list[tuple[Figure, Point]]
@@ -382,7 +380,7 @@ def _figure_changes(older: Sheet, newer: Sheet, alignment: Alignment) -> list[Fi
             continue
         placed.claimed.add(partner)
         before = placed.figures[partner][0]
-        was = _moved(before.box, alignment)
+        was = mapped(before.box, alignment.apply)
         span = union(figure.box, was)
         changes.append(
             FigureChange("changed", _key(before), _key(figure), figure.centre, span, figure.box, was, figure.direction)
@@ -391,25 +389,13 @@ def _figure_changes(older: Sheet, newer: Sheet, alignment: Alignment) -> list[Fi
     removed = []
     for figure, at in gone:
         if _key(figure):
-            was = _moved(figure.box, alignment)
+            was = mapped(figure.box, alignment.apply)
             removed.append(FigureChange("removed", _key(figure), None, at, was, None, was, figure.direction))
     return changes + removed
 
 
-def _moved(box: Box, alignment: Alignment) -> Box:
-    corners = [alignment.apply(p) for p in ((box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3]))]
-    xs, ys = [p[0] for p in corners], [p[1] for p in corners]
-    return min(xs), min(ys), max(xs), max(ys)
-
-
 def union(a: Box, b: Box) -> Box:
     return min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
-
-
-def box_before(box: Box, alignment: Alignment) -> Box:
-    corners = [alignment.inverse(p) for p in ((box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3]))]
-    xs, ys = [p[0] for p in corners], [p[1] for p in corners]
-    return min(xs), min(ys), max(xs), max(ys)
 
 
 def _kind(figures: Sequence[FigureChange], removed_mm: float, added_mm: float) -> ChangeKind:
@@ -470,7 +456,7 @@ def _place(
         min((max(columns) + 1) * raster.block_pt, newer.width_pt),
         min((max(rows) + 1) * raster.block_pt, newer.height_pt),
     )
-    inside = [change for change in figures if _in_box(change.at, box)]
+    inside = [change for change in figures if contains(box, change.at)]
     if removed_mm + added_mm < MIN_CHANGE_MM and not inside:
         return None
     for change in inside:
@@ -478,7 +464,7 @@ def _place(
     return Change(
         kind=_kind(inside, removed_mm, added_mm),
         box=box,
-        box_before=box_before(box, alignment),
+        box_before=mapped(box, alignment.inverse),
         removed_mm=round(removed_mm, 1),
         added_mm=round(added_mm, 1),
         figures=tuple(inside),

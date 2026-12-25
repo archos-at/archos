@@ -11,6 +11,8 @@ from agent.drawings import sheet_symbols
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import distance_to_box
+from agent.drawings.sheet_types import page_box
 
 INK = 200
 RASTER_PX_PER_PT = 2.0
@@ -55,10 +57,6 @@ def _within(box: Box, area: Box) -> bool:
     return box[0] >= area[0] and box[1] >= area[1] and box[2] <= area[2] and box[3] <= area[3]
 
 
-def _whole(sheet: Sheet) -> Box:
-    return 0.0, 0.0, sheet.width_pt, sheet.height_pt
-
-
 def _drawn(sheet: Sheet) -> bool:
     return not sheet.scan and bool(len(sheet.segments))
 
@@ -66,7 +64,7 @@ def _drawn(sheet: Sheet) -> bool:
 def _grouped(sheet: Sheet, area: Box) -> sheet_symbols.Grouped:
     if not _drawn(sheet):
         return sheet_symbols.Grouped(tuple(box for box in _blobs(sheet) if _within(box, area)))
-    if area == _whole(sheet):
+    if area == page_box(sheet):
         if "symbol_groups" not in sheet.memo:
             sheet.memo["symbol_groups"] = sheet_symbols.groups_in(sheet, area)
         return sheet.memo["symbol_groups"]
@@ -84,7 +82,7 @@ def _printed(sheet: Sheet) -> list[Box]:
 def _marks(sheet: Sheet) -> tuple[frozenset[Box], list[Box]]:
     kept = sheet.memo.get("sheet_marks")
     if kept is None:
-        found = _symbol_sized(sheet, _whole(sheet))
+        found = _symbol_sized(sheet, page_box(sheet))
         runs = sheet_marks.glyph_runs(found)
         glyphs = frozenset(found[n] for run in runs for n in run)
         worded = [figure.box for figure in sheet.figures if sum(c.isalpha() for c in figure.text) >= MIN_TEXT_LETTERS]
@@ -143,12 +141,6 @@ def candidates(sheet: Sheet, area: Box) -> list[Box]:
     return list(places(sheet, area).boxes)
 
 
-def _gap(box: Box, point: Point) -> float:
-    dx = max(box[0] - point[0], 0.0, point[0] - box[2])
-    dy = max(box[1] - point[1], 0.0, point[1] - box[3])
-    return float(np.hypot(dx, dy))
-
-
 def exemplar_in(sheet: Sheet, area: Box) -> Box | None:
     inside = [box for box in _symbol_sized(sheet, area) if _within(box, area)]
     if inside:
@@ -161,7 +153,7 @@ def exemplar_at(sheet: Sheet, point: Point) -> Box | None:
         found = sheet_symbols.symbol_at(sheet, point)
         if found is not None:
             return found
-    near = [box for box in _symbol_sized(sheet, _whole(sheet)) if _gap(box, point) <= NEAR_POINT_PT]
+    near = [box for box in _symbol_sized(sheet, page_box(sheet)) if distance_to_box(point, box) <= NEAR_POINT_PT]
     if not near:
         return None
-    return min(near, key=lambda box: (_gap(box, point), (box[2] - box[0]) * (box[3] - box[1])))
+    return min(near, key=lambda box: (distance_to_box(point, box), (box[2] - box[0]) * (box[3] - box[1])))

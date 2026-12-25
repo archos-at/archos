@@ -13,6 +13,8 @@ from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import page_box
 
 MAX_REGIONS = 24
 MAX_CHECKED = 12
@@ -70,14 +72,12 @@ def _own_place(box: Box, boxes: Sequence[Box]) -> Point:
         for down in _PROBES
         for across in _PROBES
     ]
-    return next(
-        (place for place in places if not any(sheet_scale.contains(found, place) for found in smaller)), places[0]
-    )
+    return next((place for place in places if not any(contains(found, place) for found in smaller)), places[0])
 
 
 def _region_rows(sheet: Sheet, calibrations: Sequence[Calibration]) -> list[str]:
     boxes = [calibration.box for calibration in calibrations] + [region.box for region in sheet.regions]
-    boxes = list(dict.fromkeys(boxes)) or [sheet_scale.page_box(sheet)]
+    boxes = list(dict.fromkeys(boxes)) or [page_box(sheet)]
     rows = []
     for box in boxes[:MAX_REGIONS]:
         reading = sheet_scale.scale_at(sheet, _own_place(box, boxes), calibrations)

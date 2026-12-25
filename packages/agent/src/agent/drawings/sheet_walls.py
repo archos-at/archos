@@ -8,11 +8,11 @@ from dataclasses import dataclass
 import numpy as np
 import shapely
 from shapely.geometry import Polygon
-from shapely.strtree import STRtree
 
 from agent.drawings.exploded_dashes import all_ends
 from agent.drawings.exploded_dashes import exploded
 from agent.drawings.extension_lines import extension_lines
+from agent.drawings.grouping import joined
 from agent.drawings.sheet_lines import barriers
 from agent.drawings.sheet_lines import weight_of
 from agent.drawings.sheet_probe import index_of
@@ -31,7 +31,7 @@ from agent.drawings.wall_openings import openings
 from agent.drawings.wall_partitions import lone_partitions
 from agent.drawings.wall_rooms import cells
 from agent.drawings.wall_style import styled
-from agent.drawings.wall_types import EPS
+from agent.drawings.wall_style import touching
 from agent.drawings.wall_types import MAX_OPENING
 from agent.drawings.wall_types import Linework
 from agent.drawings.wall_types import Wall
@@ -99,26 +99,9 @@ def _walls(sheet: Sheet, metres: float, box: Box | None) -> tuple[list[Wall], li
 def networked(walls: list[Wall], metres: float) -> list[Wall]:
     if not walls:
         return walls
-    parent = list(range(len(walls)))
-
-    def root(k: int) -> int:
-        while parent[k] != k:
-            parent[k] = parent[parent[k]]
-            k = parent[k]
-        return k
-
-    grown = [wall.strip.buffer(EPS / metres) for wall in walls]
-    tree = STRtree(grown)
-    for k, strip in enumerate(grown):
-        for other in tree.query(strip, predicate="intersects"):
-            parent[root(int(other))] = root(k)
-    for a, b in _pieces_of_one_line(walls, metres):
-        parent[root(b)] = root(a)
-    groups: dict[int, list[int]] = {}
-    for k in range(len(walls)):
-        groups.setdefault(root(k), []).append(k)
+    groups = joined(len(walls), [*touching(walls, metres), *_pieces_of_one_line(walls, metres)])
     kept = []
-    for members in groups.values():
+    for members in groups:
         total = sum(walls[k].length_m for k in members)
         if total >= MIN_NETWORK_M or _small_and_square(walls, members, metres):
             kept.extend(walls[k] for k in members)

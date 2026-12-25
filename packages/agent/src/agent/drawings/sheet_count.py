@@ -17,7 +17,10 @@ from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_measure import off_page
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import centre_of
+from agent.drawings.sheet_types import contains
 from agent.drawings.sheet_types import inert
+from agent.drawings.sheet_types import page_box
 from agent.drawings.symbol_candidates import Places
 from agent.drawings.symbol_groups import Group
 
@@ -82,7 +85,7 @@ class _Asked:
 
 def _area(sheet: Sheet, region: Sequence[float] | None) -> Box:
     if not region or region[2] <= 0 or region[3] <= 0:
-        return _whole(sheet)
+        return page_box(sheet)
     x0, y0 = sheet.point((region[0], region[1]))
     x1, y1 = sheet.point((region[0] + region[2], region[1] + region[3]))
     return x0, y0, x1, y1
@@ -96,15 +99,11 @@ def _valid(region: Sequence[float] | None, at: Sequence[float] | None) -> bool:
     return inside and len(region) == 4 and min(x, y, width, height) >= 0 and x + width <= 1 and y + height <= 1
 
 
-def _whole(sheet: Sheet) -> Box:
-    return 0.0, 0.0, sheet.width_pt, sheet.height_pt
-
-
 def _example(sheet: Sheet, area: Box, at: Sequence[float] | None, what: str | None) -> tuple[Box | None, Box]:
     if at is not None:
         return symbol_candidates.exemplar_at(sheet, sheet.point(at)), area
     if what is None and max(area[2] - area[0], area[3] - area[1]) <= ONE_SYMBOL_PT:
-        return _exemplar_in(sheet, area), _whole(sheet)
+        return _exemplar_in(sheet, area), page_box(sheet)
     return None, area
 
 
@@ -134,7 +133,7 @@ def _counted(
     sheet: Sheet, request: Request, what: str | None, namer: Namer | None, exemplar: Box | None, area: Box
 ) -> Count | NoNumber:
     asked = _Asked(area, exemplar, what, time.monotonic() + BUDGET_S)
-    places = symbol_candidates.places(sheet, _whole(sheet))
+    places = symbol_candidates.places(sheet, page_box(sheet))
     found = symbol_groups.groups(sheet, places.boxes)
     kinds = sheet_kinds.kinds_of(sheet, namer)
     if exemplar is None and what is None:
@@ -240,16 +239,8 @@ def _inside(groups: Sequence[Group], area: Box, exemplar: Box | None) -> list[Bo
         box
         for group in groups
         for box in group.members
-        if _holds(area, _middle(box)) and (exemplar is None or not _holds(box, _middle(exemplar)))
+        if contains(area, centre_of(box)) and (exemplar is None or not contains(box, centre_of(exemplar)))
     ]
-
-
-def _holds(box: Box, point: tuple[float, float]) -> bool:
-    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
-
-
-def _middle(box: Box) -> tuple[float, float]:
-    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
 
 
 def _area_of(box: Box) -> float:
@@ -260,7 +251,9 @@ def _one_per_place(boxes: Sequence[Box]) -> list[Box]:
     return [
         box
         for box in boxes
-        if not any(other != box and _holds(box, _middle(other)) and _area_of(other) < _area_of(box) for other in boxes)
+        if not any(
+            other != box and contains(box, centre_of(other)) and _area_of(other) < _area_of(box) for other in boxes
+        )
     ]
 
 

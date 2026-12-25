@@ -24,7 +24,6 @@ from agent.drawings.sheet_figures import parse_dimension
 from agent.drawings.sheet_figures import unit_convention
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_scale import ScaleReading
-from agent.drawings.sheet_scale import contains
 from agent.drawings.sheet_scale import dimension_span
 from agent.drawings.sheet_scale import same_region
 from agent.drawings.sheet_scale import scale_at
@@ -32,6 +31,7 @@ from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
 
 _FIGURE_ALIGNMENT_DEGREES = 10.0
 MAX_CROSSINGS_LISTED = 40

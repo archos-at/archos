@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import math
 from array import array
+from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -9,6 +11,46 @@ from typing import Any
 
 Point = tuple[float, float]
 Box = tuple[float, float, float, float]
+
+
+def contains(box: Box, point: Point) -> bool:
+    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
+
+
+def centre_of(box: Box) -> Point:
+    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+
+
+def longer_side(box: Box) -> float:
+    return max(box[2] - box[0], box[3] - box[1])
+
+
+def overlap_area(first: Box, second: Box) -> float:
+    width = min(first[2], second[2]) - max(first[0], second[0])
+    height = min(first[3], second[3]) - max(first[1], second[1])
+    return width * height if width > 0 and height > 0 else 0.0
+
+
+def distance_to_box(point: Point, box: Box) -> float:
+    dx = max(box[0] - point[0], 0.0, point[0] - box[2])
+    dy = max(box[1] - point[1], 0.0, point[1] - box[3])
+    return math.hypot(dx, dy)
+
+
+def distance_to_segment(point: Point, start: Point, end: Point) -> float:
+    (ax, ay), (bx, by) = start, end
+    length_squared = (bx - ax) ** 2 + (by - ay) ** 2
+    share = 0.0 if length_squared == 0 else ((point[0] - ax) * (bx - ax) + (point[1] - ay) * (by - ay)) / length_squared
+    share = min(max(share, 0.0), 1.0)
+    return math.dist((ax + share * (bx - ax), ay + share * (by - ay)), point)
+
+
+def mapped(box: Box, move: Callable[[Point], Point]) -> Box:
+    """The box around the four corners of `box` after each is moved."""
+    corners = [move(point) for point in ((box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3]))]
+    xs, ys = [point[0] for point in corners], [point[1] for point in corners]
+    return min(xs), min(ys), max(xs), max(ys)
+
 
 DASHED = 1
 FILL_EDGE = 2
@@ -98,6 +140,10 @@ class Sheet:
         x0, y0 = self.share((box[0], box[1]))
         x1, y1 = self.share((box[2], box[3]))
         return x0, y0, round(x1 - x0, 5), round(y1 - y0, 5)
+
+
+def page_box(sheet: Sheet) -> Box:
+    return 0.0, 0.0, sheet.width_pt, sheet.height_pt
 
 
 def _figure(plain: Mapping[str, Any]) -> Figure:
