@@ -29,6 +29,18 @@ function layoutOffset(node: HTMLElement, scroller: HTMLElement): { left: number;
 
 const TOOLS = '[data-testid="plan-rail"] > *'
 
+const onScreen = (page: HTMLElement | undefined, scroller: HTMLElement): boolean => {
+  if (!page) return false
+  const { top } = layoutOffset(page, scroller)
+  return top + page.offsetHeight > scroller.scrollTop + INSET && top < scroller.scrollTop + scroller.clientHeight - BAR
+}
+
+function endsOf(node: HTMLElement, scroller: HTMLElement): Pick<SheetView, 'first' | 'last'> {
+  const pages = Array.from(scroller.querySelectorAll<HTMLElement>('[data-page]'))
+  const at = pages.findIndex((page) => page.contains(node))
+  return { first: !onScreen(pages[at - 1], scroller), last: !onScreen(pages[at + 1], scroller) }
+}
+
 function viewOn(node: HTMLElement, scroller: HTMLElement): SheetView | null {
   const at = layoutOffset(node, scroller)
   const left = Math.max(0, scroller.scrollLeft - at.left + INSET)
@@ -46,7 +58,7 @@ function viewOn(node: HTMLElement, scroller: HTMLElement): SheetView | null {
         height: rail.height + 2 * INSET,
       }
     : null
-  return { left, top, width: right - left, height: bottom - top, tools }
+  return { left, top, width: right - left, height: bottom - top, tools, ...endsOf(node, scroller) }
 }
 
 const sameBox = (a: PixelBox | null | undefined, b: PixelBox | null | undefined): boolean =>
@@ -64,7 +76,7 @@ export function useSheetView(anchor: RefObject<HTMLElement | null>, { wanted, si
     const read = (): void => {
       frame = 0
       const next = viewOn(node, scroller)
-      setView((current) => (sameBox(current, next) && sameBox(current?.tools, next?.tools) ? current : next))
+      setView((current) => (sameBox(current, next) && current?.first === next?.first && current?.last === next?.last && sameBox(current?.tools, next?.tools) ? current : next))
     }
     const soon = (): void => {
       if (frame === 0) frame = requestAnimationFrame(read)

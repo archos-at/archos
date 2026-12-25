@@ -11,6 +11,9 @@ export interface PixelBox extends SheetSize {
 /** The part of a sheet on screen, with the tools that float at its right edge. */
 export interface SheetView extends PixelBox {
   tools?: PixelBox | null
+  /** No page before, or after, this sheet is on screen: a place there is told at this sheet's edge. */
+  first?: boolean
+  last?: boolean
 }
 
 export interface Point {
@@ -20,9 +23,13 @@ export interface Point {
 
 export type PillSide = 'left' | 'right'
 
+/** Which way further lines of words go from the dot's own. */
+export type PillGrowth = 'up' | 'down'
+
 export interface MarkPlacement extends Point {
   spot: number
   opens: PillSide
+  grows: PillGrowth
 }
 
 /** How much of a square of the sheet is drawn on, 0 for bare paper; both in the sheet's drawn pixels. */
@@ -40,6 +47,7 @@ const PILL_SHARE = 0.5
 /** Words over one thing that matters, a label or a pin, cost more than the same ink spread thin. */
 const HIDES_MARK = 1
 const CUT_OFF = 2
+const HIDES_OWN_PLACE = 6
 const NARROWEST = 110
 const PILL_PADDING = 43
 const LINE = 17
@@ -85,13 +93,13 @@ const inside = (point: Point, sheet: SheetSize): boolean => holds({ left: 0, top
 
 const apart = (a: Point, b: Point): boolean => Math.hypot(a.x - b.x, a.y - b.y) >= DOT_HALF * 2
 
-/** The words beside their dot; where there is no room for one line they take more, down from it. */
-function pillBox({ x, y }: Point, words: number, opens: PillSide, room = Infinity): PixelBox & { lines: number } {
+/** The words beside their dot; where there is no room for one line they take more, up or down from it. */
+function pillBox({ x, y }: Point, words: number, opens: PillSide, room = Infinity, grows: PillGrowth = 'down'): PixelBox & { lines: number } {
   const width = Math.min(words, Math.max(room, NARROWEST))
   const lines = Math.max(1, Math.ceil((words - PILL_PADDING) / Math.max(1, width - PILL_PADDING)))
   return {
     left: opens === 'right' ? x - PILL_HALF : x + PILL_HALF - width,
-    top: y - PILL_HALF,
+    top: y - PILL_HALF - (grows === 'up' ? (lines - 1) * LINE : 0),
     width,
     height: PILL_HALF * 2 + (lines - 1) * LINE,
     lines,
@@ -113,21 +121,27 @@ function pillCost(pill: PixelBox, own: PixelBox, free: PixelBox, inkUnder: InkUn
     ink += under
     darkest = Math.max(darkest, under)
   }
-  const cutOff = Math.max(0, free.left - pill.left) + Math.max(0, pill.left + pill.width - free.left - free.width)
-  return (ink / (steps * rows)) * HIDES_INK + darkest * HIDES_MARK + (cutOff > 0 ? CUT_OFF + cutOff / pill.width : 0) + (meets(pill, own) ? 1 : 0)
+  const cutOff =
+    Math.max(0, free.left - pill.left) +
+    Math.max(0, pill.left + pill.width - free.left - free.width) +
+    Math.max(0, free.top - pill.top) +
+    Math.max(0, pill.top + pill.height - free.top - free.height)
+  return (ink / (steps * rows)) * HIDES_INK + darkest * HIDES_MARK + (cutOff > 0 ? CUT_OFF + cutOff / pill.width : 0) + (meets(pill, own) ? HIDES_OWN_PLACE : 0)
 }
 
 const dotBox = ({ x, y }: Point): PixelBox => ({ left: x - DOT_HALF - 2, top: y - DOT_HALF - 2, width: DOT_HALF * 2 + 4, height: DOT_HALF * 2 + 4 })
 
 const ROUNDS = 3
+const WAYS = (['right', 'left'] as const).flatMap((opens) => (['down', 'up'] as const).map((grows) => ({ opens, grows })))
 
 /** The dot hides the least of the drawing and no other dot; every place is weighed again once all of them stand. */
 export function placeDots(boxes: readonly PixelBox[], sheet: SheetSize, inkUnder: InkUnder, pillWidths: readonly number[] = [], before: readonly MarkPlacement[] = [], view: SheetView | null = null): MarkPlacement[] {
   const whole = { left: 0, top: 0, ...sheet }
   const widths = boxes.map((_, index) => Math.max(pillWidths[index] ?? 0, PILL_HALF * 2))
+  const freeAt = (spot: Point): PixelBox => (view && seen(view, spot) ? clearAt(view, spot.y) : whole)
   const placed: MarkPlacement[] = []
   const settle = (box: PixelBox, index: number): MarkPlacement => {
-    const others = placed.flatMap((place, other) => (other === index ? [] : [{ place, dot: dotBox(place), pill: pillBox(place, widths[other], place.opens) }]))
+    const others = placed.flatMap((place, other) => (other === index ? [] : [{ place, dot: dotBox(place), pill: pillBox(place, widths[other], place.opens, roomFor(place, place.opens, freeAt(place)), place.grows) }]))
     const candidates = spots(box).flatMap((spot, rank) => {
       const covered = others.some(({ pill }) => meets(pill, dotBox(spot))) ? COVERS_DOT : 0
       const cost =
@@ -136,12 +150,12 @@ export function placeDots(boxes: readonly PixelBox[], sheet: SheetSize, inkUnder
         covered +
         (others.every(({ place }) => apart(place, spot)) ? 0 : TAKEN) +
         (inside(spot, sheet) ? 0 : TAKEN * 2)
-      return (['right', 'left'] as const).map((opens) => {
-        const free = view && seen(view, spot) ? clearAt(view, spot.y) : whole
-        const pill = pillBox(spot, widths[index], opens, roomFor(spot, opens, free))
+      const free = freeAt(spot)
+      return WAYS.map(({ opens, grows }) => {
+        const pill = pillBox(spot, widths[index], opens, roomFor(spot, opens, free), grows)
         const covers = others.some(({ dot }) => meets(pill, dot)) ? COVERS_DOT : 0
         const moves = before[index] && (before[index].spot !== rank || before[index].opens !== opens) ? MOVING : 0
-        return { place: { ...spot, spot: rank, opens }, cost: cost + covers + moves + (pillCost(pill, box, free, inkUnder) + (pill.lines - 1) * FURTHER_LINE) * PILL_SHARE }
+        return { place: { ...spot, spot: rank, opens, grows }, cost: cost + covers + moves + (pillCost(pill, box, free, inkUnder) + (pill.lines - 1) * FURTHER_LINE) * PILL_SHARE }
       })
     })
     return candidates.reduce((best, candidate) => (candidate.cost < best.cost ? candidate : best)).place
@@ -161,12 +175,56 @@ export function roomFor({ x, y }: Point, opens: PillSide, view: SheetView): numb
 }
 
 const EDGE = PILL_HALF + 8
+const EDGE_STEP = 24
+const EDGE_STEPS = [0, ...Array.from({ length: 16 }, (_, index) => [index + 1, -index - 1]).flat()]
+const FARTHER_ALONG = 0.02
+
+/** How many steps along the edge the words stand from where they would be nearest, and which way they open there. */
+export interface EdgeChoice {
+  step: number
+  opens: PillSide
+}
+
+export interface EdgePlacement extends Point {
+  towards: number
+  grows: PillGrowth
+}
+
+const within = (value: number, from: number, to: number): number => Math.max(from, Math.min(value, to))
 
 /** Where the edge of the view stands in for a dot that lies outside it, and which way the dot is, in degrees from the right, clockwise. */
-export function edgeOf(whole: SheetView, spot: Point): Point & { towards: number; opens: PillSide } {
-  const y = Math.min(Math.max(spot.y, whole.top + EDGE), whole.top + whole.height - EDGE)
+export function edgeAt(whole: SheetView, spot: Point, { step, opens }: EdgeChoice): EdgePlacement {
+  const [top, bottom] = [whole.top + EDGE, whole.top + whole.height - EDGE]
+  const nearest = within(spot.y, top, bottom)
+  const beside = nearest === spot.y
+  const y = beside ? within(nearest + step * EDGE_STEP, top, bottom) : nearest
   const view = clearAt(whole, y)
-  const x = Math.min(Math.max(spot.x, view.left + EDGE), view.left + view.width - EDGE)
-  const towards = (Math.atan2(spot.y - y, spot.x - x) * 180) / Math.PI
-  return { x, y, towards, opens: x > view.left + view.width / 2 ? 'left' : 'right' }
+  const [left, right] = [view.left + EDGE, view.left + view.width - EDGE]
+  const x = within(within(spot.x, left, right) + (beside ? 0 : step * EDGE_STEP), left, right)
+  return { x, y, towards: tipTowards({ x, y }, spot, opens), grows: y > whole.top + whole.height / 2 ? 'up' : 'down' }
+}
+
+/** The words slide along the edge as far as they need to clear what is drawn. */
+export function edgeChoice(whole: SheetView, spot: Point, words: number, inkUnder: InkUnder): EdgeChoice {
+  const candidates = EDGE_STEPS.flatMap((step) =>
+    (['right', 'left'] as const).map((opens) => {
+      const { x, y, grows } = edgeAt(whole, spot, { step, opens })
+      const view = clearAt(whole, y)
+      const pill = pillBox({ x, y }, Math.max(words, PILL_HALF * 2), opens, roomFor({ x, y }, opens, view), grows)
+      const inwards = opens === (x > view.left + view.width / 2 ? 'left' : 'right')
+      const cost = pillCost(pill, NOWHERE, view, inkUnder) + (pill.lines - 1) * FURTHER_LINE + (Math.abs(step) + (inwards ? 0 : 1)) * FARTHER_ALONG
+      return { choice: { step, opens }, cost }
+    })
+  )
+  return candidates.reduce((best, candidate) => (candidate.cost < best.cost ? candidate : best)).choice
+}
+
+const NOWHERE: PixelBox = { left: -1, top: -1, width: 0, height: 0 }
+
+/** Over the words themselves the tip stands straight up or down, so that it never lies under them. */
+function tipTowards(from: Point, to: Point, opens: PillSide): number {
+  const [across, down] = [to.x - from.x, to.y - from.y]
+  const overWords = opens === 'right' ? across > 0 : across < 0
+  if (overWords && down !== 0) return down > 0 ? 90 : -90
+  return (Math.atan2(down, across) * 180) / Math.PI
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOT_HALF, edgeOf, placeDots, roomFor, type InkUnder } from './dot-places'
+import { DOT_HALF, edgeAt, edgeChoice, placeDots, roomFor, type InkUnder } from './dot-places'
 
 const SHEET = { width: 400, height: 300 }
 const BOX = { left: 150, top: 100, width: 100, height: 80 }
@@ -61,6 +61,16 @@ describe('placeDots', () => {
   })
 })
 
+describe('on a narrow sheet', () => {
+  it('takes a second line away from the place, never over it', () => {
+    const sheet = { width: 200, height: 300 }
+    const place = { left: 90, top: 120, width: 20, height: 20 }
+    const [dot] = placeDots([place], sheet, bare, [260])
+    const [top, bottom] = dot.grows === 'up' ? [dot.y - 30, dot.y + 13] : [dot.y - 13, dot.y + 30]
+    expect(bottom <= place.top || top >= place.top + place.height).toBe(true)
+  })
+})
+
 describe('beside the tools', () => {
   it('opens its words away from the tools at their height, and freely above them', () => {
     const view = { left: 0, top: 0, width: 400, height: 300, tools: { left: 330, top: 60, width: 60, height: 60 } }
@@ -71,12 +81,27 @@ describe('beside the tools', () => {
   })
 })
 
-describe('edgeOf', () => {
-  it('stands at the nearest edge of the view and points at the place', () => {
-    const view = { left: 100, top: 100, width: 200, height: 100 }
-    const right = edgeOf(view, { x: 390, y: 150 })
-    expect(right).toMatchObject({ y: 150, towards: 0, opens: 'left' })
-    expect(right.x).toBeLessThan(300)
-    expect(edgeOf(view, { x: 150, y: 290 })).toMatchObject({ x: 150, towards: 90, opens: 'right' })
+describe('at the edge of the view', () => {
+  const view = { left: 100, top: 100, width: 300, height: 200 }
+
+  it('stands at the nearest edge and points at the place', () => {
+    const right = edgeAt(view, { x: 690, y: 150 }, { step: 0, opens: 'left' })
+    expect(right).toMatchObject({ y: 150, towards: 0 })
+    expect(right.x).toBeLessThan(400)
+    expect(edgeAt(view, { x: 150, y: 690 }, { step: 0, opens: 'right' })).toMatchObject({ x: 150, towards: 90, grows: 'up' })
+  })
+
+  it('points straight up over its own words', () => {
+    expect(edgeAt(view, { x: 600, y: 0 }, { step: -4, opens: 'right' }).towards).toBe(-90)
+  })
+
+  it('slides along the edge until its words clear what is drawn', () => {
+    const name = { from: 140, to: 220 }
+    const drawn: InkUnder = ({ x }, half) => (x + half > name.from && x - half < name.to ? 1 : 0)
+    const choice = edgeChoice(view, { x: 180, y: 0 }, 100, drawn)
+    const { x } = edgeAt(view, { x: 180, y: 0 }, choice)
+    const [left, end] = choice.opens === 'right' ? [x - 13, x + 87] : [x - 87, x + 13]
+    expect(left >= name.to || end <= name.from).toBe(true)
+    expect(edgeChoice(view, { x: 180, y: 0 }, 100, bare)).toEqual({ step: 0, opens: 'right' })
   })
 })

@@ -6,12 +6,20 @@ import { cn } from '@/lib/utils'
 
 const WORDS_MAX = 384
 
+const closedOverDot = (toRight: boolean, grows: 'up' | 'down'): string => {
+  const rest = 'calc(100% - 22px)'
+  const [top, bottom] = grows === 'up' ? [rest, '4px'] : ['4px', rest]
+  const [right, left] = toRight ? [rest, '4px'] : ['4px', rest]
+  return `inset(${top} ${right} ${bottom} ${left} round 9px)`
+}
+
 /** A dot on the drawing that opens to its words, out of the dot itself: the number never leaves its spot. Placed by its centre. */
 export function PlaceMarker({
   mark,
   label,
   open,
   opens,
+  grows = 'down',
   quiet = false,
   light = false,
   glides = false,
@@ -25,6 +33,7 @@ export function PlaceMarker({
   label?: string
   open: boolean
   opens: 'left' | 'right'
+  grows?: 'up' | 'down'
   quiet?: boolean
   /** Only looked at while another place is held: its words open light, the held one's stay dark. */
   light?: boolean
@@ -38,7 +47,12 @@ export function PlaceMarker({
 }): JSX.Element {
   const words = useRef<HTMLSpanElement | null>(null)
   useLayoutEffect(() => {
-    if (words.current && label) onMeasure?.(label, words.current.offsetWidth)
+    const node = words.current
+    if (!node || !label || !onMeasure) return
+    const { maxWidth } = node.style
+    node.style.maxWidth = `${WORDS_MAX}px`
+    onMeasure(label, node.offsetWidth)
+    node.style.maxWidth = maxWidth
   }, [label, onMeasure])
   const toRight = opens === 'right'
   return (
@@ -52,13 +66,14 @@ export function PlaceMarker({
         <span
           ref={words}
           className={cn(
-            light ? 'bg-paper-ink-foreground text-paper-ink border-paper-ink rounded-[13px] border' : 'bg-paper-ink text-paper-ink-foreground',
-            'absolute -top-[13px] flex min-h-[26px] w-max items-center py-[4.5px] text-xs text-left leading-[17px] font-medium',
+            light ? 'bg-paper-ink-foreground text-paper-ink border-paper-ink rounded-[13px] border [corner-shape:round]' : 'bg-paper-ink text-paper-ink-foreground',
+            grows === 'up' ? '-bottom-[13px]' : '-top-[13px]',
+            'absolute flex min-h-[26px] w-max items-center py-[4.5px] text-xs text-left leading-[17px] font-medium',
             'transition-[clip-path] ease-entrance motion-reduce:transition-none',
             toRight ? '-left-[13px] pr-3 pl-[31px]' : '-right-[13px] pr-[31px] pl-3',
             open ? 'duration-base' : 'duration-snap pointer-events-none',
           )}
-          style={{ clipPath: open ? 'inset(0 round 13px)' : `inset(4px ${toRight ? 'calc(100% - 22px)' : '4px'} calc(100% - 22px) ${toRight ? '4px' : 'calc(100% - 22px)'} round 9px)`, maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
+          style={{ clipPath: open ? 'inset(0 round 13px)' : closedOverDot(toRight, grows), maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
         >
           <span className="line-clamp-3">{label}</span>
         </span>

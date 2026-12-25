@@ -159,7 +159,7 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
   const left = useAnswerOnPlan((state) => state.left)
   useEffect(() => {
     const { answer: current } = latest.current
-    if (!left || left.from !== 'text' || current?.messageId !== left.messageId) return
+    if (!left || current?.messageId !== left.messageId) return
     const place = current.places.find((entry) => entry.letter === left.letter)
     if (place) look({ page: place.page, y: place.box[1], back: true }, `back:${left.key}`)
   }, [left, look])
@@ -209,10 +209,13 @@ export function AnswerPlacesLayer({
   const { messageId } = answer
   const places = answer.places.filter((place) => place.page === page)
   const rings = answer.rings.filter((ring) => ring.page === page)
-  if (places.length === 0 && rings.length === 0) return null
   const held = pointed?.messageId === messageId ? pointed.letter : null
   const lit = hovered?.messageId === messageId ? hovered.letter : held
-  const marks = places.map(({ letter, box: [x, y, w, h] }): PlaceMark => {
+  const elsewhere = answer.places.find((place) => place.letter === lit && place.page !== page)
+  const side = elsewhere && (elsewhere.page < page ? 'before' : 'after')
+  const told = Boolean(elsewhere && (side === 'before' ? view?.first : view?.last))
+  if (places.length === 0 && rings.length === 0 && !told) return null
+  const markOf = ({ letter, box: [x, y, w, h] }: AnswerOnPlan['places'][number]): PlaceMark => {
     const said = words.get(letter)
     return {
       key: letter,
@@ -223,10 +226,11 @@ export function AnswerPlacesLayer({
       active: lit === letter,
       pressed: held === letter,
       preview: (on) => (on ? hoverAnswerPlace : leaveAnswerPlace)(messageId, letter),
-      press: () => (held === letter ? letGoOfAnswerPlace() : pointAnswerPlace(messageId, letter, 'plan')),
+      press: () => (held === letter ? returnFromAnswerPlace() : pointAnswerPlace(messageId, letter, 'plan')),
       data: { 'data-testid': 'plan-answer-letter', 'data-attr': 'plan-answer-letter', 'data-letter': letter },
     }
-  })
+  }
+  const marks = places.map(markOf)
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`plan-answer-${page}`}>
       {rings.map((ring, index) => {
@@ -244,12 +248,12 @@ export function AnswerPlacesLayer({
           />
         )
       })}
-      {marks.length > 0 && size.width > 0 && (
+      {(marks.length > 0 || told) && size.width > 0 && (
         <div className={cn('absolute inset-0 z-30', DOT_TAKES_THE_POINTER)}>
           {places.map(({ letter, box: [x, y, w, h] }) => (
             <span key={letter} aria-hidden data-testid="plan-answer-region" className="border-paper-ink rounded-control absolute border opacity-40" style={box(x, y, w, h)} />
           ))}
-          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} view={view} />
+          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} view={view} beyond={told && elsewhere && side ? { mark: markOf(elsewhere), side } : null} />
         </div>
       )}
     </div>

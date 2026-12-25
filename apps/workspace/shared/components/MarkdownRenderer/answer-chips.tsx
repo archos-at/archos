@@ -120,7 +120,7 @@ export const PlaceLetterChip: FC<{ letter: string; name?: string }> = ({ letter,
             : 'border-foreground/25 bg-foreground/6 text-foreground active:bg-foreground/15',
         PRESSABLE_SMALL,
         FOCUS_RING,
-        'rounded-full focus-visible:ring-offset-1'
+        'rounded-[14px] [corner-shape:round] focus-visible:ring-offset-1'
       )}
     >
       <PlaceDot
