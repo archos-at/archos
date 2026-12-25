@@ -14,6 +14,8 @@ const isPrivateFolder = (segment: string): boolean => segment.startsWith('_')
 
 const isParallelSlot = (segment: string): boolean => segment.startsWith('@')
 
+const isDefaultFile = (name: string): boolean => /^default\.(tsx|ts|jsx|js)$/.test(name)
+
 const isPageFile = (name: string): boolean => /^page\.(tsx|ts|jsx|js)$/.test(name)
 
 function collectRouteUrls(dir: string, url: string, into: string[]): void {
@@ -26,6 +28,12 @@ function collectRouteUrls(dir: string, url: string, into: string[]): void {
       into.push(url)
     }
   }
+}
+
+function collectSlotParents(dir: string, into: string[]): void {
+  const folders = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+  if (folders.some(({ name }) => isParallelSlot(name))) into.push(dir)
+  for (const { name } of folders) collectSlotParents(join(dir, name), into)
 }
 
 describe('/app route tree', () => {
@@ -44,5 +52,15 @@ describe('/app route tree', () => {
     const found: string[] = []
     collectRouteUrls(APP_DIR, '/app', found)
     expect(found.filter((url) => url.includes('(') || url.includes(')'))).toEqual([])
+  })
+
+  test('keeps a default page beside every parallel slot', () => {
+    const parents: string[] = []
+    collectSlotParents(APP_DIR, parents)
+    expect(parents).not.toEqual([])
+    expect(
+      parents.filter((dir) => !readdirSync(dir).some(isDefaultFile)),
+      'A catch-all in a slot also matches the pages outside its layout. Without a default page beside the slot, Next drops those pages and they answer 404.',
+    ).toEqual([])
   })
 })

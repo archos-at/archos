@@ -1987,8 +1987,8 @@ export const chat = {
       contradicted:
         '{count, plural, one {#\u00A0statement contradicts its source} other {#\u00A0statements contradict their source}}',
     },
-    noResearch: 'Answered without research',
-    noResearchNote: 'General expertise, no source cited',
+    noResearch: 'Nothing looked up',
+    noResearchNote: 'No source cited',
     askedBack: 'Question for you',
     flagged: 'With a note',
     askedBackHeadline: 'Asked you a question',
