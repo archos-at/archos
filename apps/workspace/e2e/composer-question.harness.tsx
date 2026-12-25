@@ -44,7 +44,7 @@ function AskedQuestion(): ReactNode {
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AuthKitProvider initialAuth={{ user: null }} onSessionExpired={false}>
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv({}) }}>
           <main className={CHAT_COLUMN}>

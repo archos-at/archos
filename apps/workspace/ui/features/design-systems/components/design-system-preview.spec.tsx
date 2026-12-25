@@ -10,7 +10,7 @@ const { createObjectURL, revokeObjectURL } = URL
 
 const renderPreview = (dirty = false) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <DesignSystemPreview id={ID} dirty={dirty} />
       <Toaster />
     </I18nProvider>

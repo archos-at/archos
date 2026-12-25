@@ -10,7 +10,7 @@ import { LookStage } from './look-stage'
 function draw(language: Record<string, string>, { name = 'Atelier Nord', logo = null }: { name?: string; logo?: string | null } = {}): void {
   const design: DesignJson = { ...standardLook(name), language }
   render(
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <LookStage design={design} logo={logo} />
     </I18nProvider>
   )

@@ -8,7 +8,7 @@ import { DateInput, datePattern, everyFieldReads, formatDateValue, maskDateDraft
 
 const TODAY = '2026-12-22'
 const read = (text: string, locale = 'de') => readDateText(text, locale, { year: 'next', today: TODAY })
-const renderGerman = (ui: ReactElement) => render(<I18nProvider initialLocale="de" fixedLocale>{ui}</I18nProvider>)
+const renderGerman = (ui: ReactElement) => render(<I18nProvider initialLocale="de">{ui}</I18nProvider>)
 
 describe('DateInput', () => {
   it('writes and reads a day the way the locale does', () => {
@@ -160,7 +160,7 @@ describe('DateInput', () => {
     ['2026-12-24', 'de'],
     ['24/12/2026', 'de'],
   ])('lays no separator of its own over the one the reader types in %s (%s)', async (typed, locale) => {
-    render(<I18nProvider initialLocale={locale} fixedLocale><DateInput value="" onChange={vi.fn()} aria-label="Due" /></I18nProvider>)
+    render(<I18nProvider initialLocale={locale}><DateInput value="" onChange={vi.fn()} aria-label="Due" /></I18nProvider>)
     const field = screen.getByRole('textbox', { name: 'Due' })
     await userEvent.type(field, typed)
     expect(field).toHaveValue(typed)

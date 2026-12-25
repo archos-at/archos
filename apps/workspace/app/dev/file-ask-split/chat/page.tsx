@@ -135,7 +135,7 @@ export default function FileAskSplitPreview(): JSX.Element {
   }, [variant])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {/* Copied from app/(shell)/layout.tsx — see the header note. */}
       <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
         <div

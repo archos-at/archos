@@ -19,7 +19,7 @@ export default function InboundMailAddressDevPage({ searchParams }: { searchPara
   const cardClient = useMemo(() => fixtureAddressClient(ADDRESS_VARIANTS[variant]), [variant])
   const dialogClient = useMemo(() => fixtureAddressClient(ADDRESS_VARIANTS[variant]), [variant])
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="bg-background min-h-dvh px-4 py-8 md:px-8" data-testid="inbound-mail-address-preview">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
           <InboundMailAddressCard key={variant} projectId={PROJECT_ID} projectName={PROJECT_NAME} client={cardClient} />

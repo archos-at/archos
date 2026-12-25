@@ -128,7 +128,7 @@ export default function MentionPickerPreviewPage() {
   const query = variant === 'empty' ? 'zzz' : variant === 'filter' ? 'an' : ''
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
     <main
       data-testid="mention-picker-preview"
       className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6 text-foreground"

@@ -28,7 +28,7 @@ export default function ChatTurnPreviewPage() {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <ChatTurnPreview />
     </I18nProvider>
   )

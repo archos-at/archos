@@ -43,6 +43,7 @@ import { membersCopy } from '@/i18n/namespaces/members'
 import { InviteToOffice } from './project-members-form/invite-to-office'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { MemberAvatar } from './project-members-form/member-avatar'
+import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
 import type { Member, ProjectRole } from './project-members-form/member-types'
 import { MemberSuggestField } from './project-members-form/member-suggest-field'
 import { RoleSelectField } from './project-members-form/role-select-field'
@@ -62,13 +63,6 @@ interface PendingRoleConfirm {
   run: () => Promise<void>
 }
 
-const ROLE_VALUES: ProjectRole[] = [
-  'project-viewer',
-  'project-contributor',
-  'project-editor',
-  'project-admin',
-]
-
 const NO_ACCESS = 'none'
 
 const searchSchema = z.object({
@@ -87,7 +81,7 @@ export function ProjectMembersForm({
   const withoutRole = (member: Member): string =>
     t(member.officeAccess ? 'roster.officeAccess' : 'roster.noAccessOption')
   const roleDescription = (role: ProjectRole): string => t(`roleDescriptions.${role}`)
-  const roleOptions = ROLE_VALUES.map((value) => ({
+  const roleOptions = PROJECT_MEMBER_ROLES.map((value) => ({
     value,
     label: roleLabel(value),
     description: roleDescription(value),
@@ -95,7 +89,7 @@ export function ProjectMembersForm({
 
   const inviteSchema = z.object({
     email: z.string().min(1, t('validation.emailRequired')).email(t('validation.emailInvalid')),
-    roleSlug: z.enum(['project-viewer', 'project-contributor', 'project-editor', 'project-admin']),
+    roleSlug: z.enum(PROJECT_MEMBER_ROLES),
   })
 
   const [members, setMembers] = useState<Member[]>([])

@@ -28,7 +28,7 @@ function SearchPageBody(): JSX.Element {
 
 export default function SearchShellPreview(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppShellChrome
         projects={[]}
         user={{ name: 'Lena Huber', email: 'lena.huber@example.at' }}

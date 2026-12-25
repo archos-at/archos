@@ -1,3 +1,4 @@
+import type { ProjectMemberRoleSlug } from './participants-client'
 import 'server-only'
 import { getWorkOS } from '@/lib/workos/client'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
@@ -17,12 +18,6 @@ import { withProjectMembersLock } from './member-change-lock'
 import { findProjectWorkosResourceId } from './repository'
 import { recordMemberLeft, recordMemberRejoined } from './project-record-service'
 import { roleNewsOf, tellRoleNews } from './role-news'
-
-export type ProjectMemberRole =
-  | 'project-viewer'
-  | 'project-contributor'
-  | 'project-editor'
-  | 'project-admin'
 
 const PROJECT_ADMIN_ROLE_SLUG = 'project-admin'
 
@@ -105,7 +100,7 @@ async function listAssignments(workosResourceId: string): Promise<ProjectRoleAss
 
 const PROJECT_ROLE_BY_PERMISSION: Array<{
   permissionSlug: ProjectPermission
-  role: ProjectMemberRole
+  role: ProjectMemberRoleSlug
 }> = [
   { permissionSlug: 'project:view', role: 'project-viewer' },
   { permissionSlug: 'project:chat', role: 'project-contributor' },
@@ -121,7 +116,7 @@ export interface ProjectMember {
   email: string | null
   profilePictureUrl: string | null
   name: string
-  role: ProjectMemberRole | null
+  role: ProjectMemberRoleSlug | null
   roleAssignmentId: string | null
   /** Their office role opens every project, whatever project role they hold. */
   officeAccess: boolean
@@ -163,7 +158,7 @@ export async function listProjectMembers(
 
   const projectMemberByUserId = new Map<
     string,
-    { organizationMembershipId: string; userId: string; role: ProjectMemberRole }
+    { organizationMembershipId: string; userId: string; role: ProjectMemberRoleSlug }
   >()
 
   const organizationMembersByUserId = new Map(
@@ -221,7 +216,7 @@ async function opensEveryProject(organizationId: string, membership: OfficeMembe
 
 function removableAssignmentIds(
   assignments: readonly ProjectRoleAssignment[]
-): (organizationMembershipId: string, role: ProjectMemberRole) => string | null {
+): (organizationMembershipId: string, role: ProjectMemberRoleSlug) => string | null {
   const direct = assignments.filter(isDirect)
   return (organizationMembershipId, role) => {
     const own = direct.filter((assignment) => assignment.organizationMembershipId === organizationMembershipId)
@@ -238,7 +233,7 @@ async function resourceIdOf(projectId: string, organizationId: string): Promise<
 export async function setProjectMemberRole(
   session: AuthorizedSession,
   projectId: string,
-  input: { organizationMembershipId: string; roleSlug: ProjectMemberRole | '' },
+  input: { organizationMembershipId: string; roleSlug: ProjectMemberRoleSlug | '' },
   request: Request
 ): Promise<void> {
   await requireProjectAccess(session, projectId, ['project:members:manage', 'project:manage'])

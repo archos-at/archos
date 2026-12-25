@@ -14,6 +14,13 @@ describe('parseNumber', () => {
     expect(parseNumber('1 200')).toBe(1200)
     expect(parseNumber('1.25')).toBe(1.25)
   })
+
+  it('reads nothing from one comma before three digits, which German and English read differently', () => {
+    expect(parseNumber('1,200')).toBeNull()
+    expect(parseNumber('0,350')).toBe(0.35)
+    expect(meetsLimit(parseQuantity('950 m²')!, parseLimit('max. 1,200 m²')!)).toBeNull()
+    expect(parseQuantity('1,200 m²')).toEqual({ value: null, unit: 'm²' })
+  })
 })
 
 describe('parseQuantity', () => {

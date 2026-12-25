@@ -41,7 +41,7 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <AppShellChrome
           projects={[]}

@@ -100,7 +100,7 @@ export default function AwaitingBannerPreviewPage() {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
     <main
       data-testid="awaiting-banner-preview"
       className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6 text-foreground md:p-8"

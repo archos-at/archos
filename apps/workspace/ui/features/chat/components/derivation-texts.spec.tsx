@@ -47,7 +47,7 @@ const expectPersonWords = (root: HTMLElement) => {
 
 const inLocale = (locale: 'de' | 'en', ui: React.ReactElement) =>
   render(
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       {ui}
     </I18nProvider>
   )

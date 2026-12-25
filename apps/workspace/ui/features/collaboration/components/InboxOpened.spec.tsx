@@ -122,7 +122,7 @@ function open(item: InboxItemView, props: Partial<InboxOpenedProps> = {}) {
   const moves = { finish: vi.fn(), postpone: vi.fn(), bringBack: vi.fn() }
   const handlers = { moves, onAnswered: vi.fn(), onPick: vi.fn() }
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <InboxOpened item={item} {...handlers} {...props} />
     </I18nProvider>
   )

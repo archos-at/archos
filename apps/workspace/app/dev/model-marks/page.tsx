@@ -522,7 +522,7 @@ function useSnapshotStandIn(): void {
 export default function ModelMarksDevPage(): JSX.Element {
   useSnapshotStandIn()
   return (
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <PersonInks inks={INKS} />
       <Suspense fallback={null}>
         <FilePreviewDialog file={FILE} projectId={PROJECT_ID} canManage canCollaborate={!READ_ONLY} onClose={() => {}} />

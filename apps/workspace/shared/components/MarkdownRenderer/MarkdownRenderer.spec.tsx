@@ -182,7 +182,7 @@ describe('MarkdownRenderer', () => {
 
     test('a screen reader hears the state as a word, not a glyph', () => {
       const { container } = render(
-        <I18nProvider initialLocale="de" fixedLocale>
+        <I18nProvider initialLocale="de">
           <MarkdownRenderer content={'- [x] Nachweis erbracht\n- [ ] Nachweis offen'} />
         </I18nProvider>
       )
@@ -255,6 +255,11 @@ describe('MarkdownRenderer', () => {
       const partial = '| Differenz |\n| -3 |'
 
       expect(stabilizeStreamingMarkdown(partial)).toBe('\\| Differenz \\|\n\\| -3 \\|')
+    })
+
+    test('leaves pipes and backslashes alone inside a code block still open', () => {
+      const code = '```ts\ntype A =\n  | \'a\\n\'\n  | \'b\''
+      expect(stabilizeStreamingMarkdown(code)).toBe(code)
     })
 
     test('a half-arrived fence is left for the parser, which already runs it to the end', () => {

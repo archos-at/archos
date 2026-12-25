@@ -17,7 +17,7 @@ const serve = (scope: string) => {
 }
 const renderOffers = (rights = RIGHTS) =>
   render(
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <OfficeLookProvider officeName="Atelier Nord" rights={rights}>
         <LookOfferOnArrival />
         <LookOfferUnderFile messageId="m1" path={PATH} />

@@ -29,7 +29,7 @@ const task: TaskRunView = {
 }
 
 const card = (): ReactElement => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     <TaskCard projectId="p1" task={task} onSelect={() => {}} />
   </I18nProvider>
 )

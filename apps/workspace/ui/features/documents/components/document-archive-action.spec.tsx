@@ -17,7 +17,7 @@ describe('DocumentArchiveAction', () => {
 
   it.each(['de', 'en'] as const)('speaks of a page, not of a file (%s)', async (locale) => {
     render(
-      <I18nProvider initialLocale={locale} fixedLocale>
+      <I18nProvider initialLocale={locale}>
         <DocumentArchiveAction isPage filename="Bemusterung" onArchive={vi.fn()} />
       </I18nProvider>
     )
