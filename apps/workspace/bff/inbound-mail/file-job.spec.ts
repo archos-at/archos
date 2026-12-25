@@ -159,9 +159,6 @@ const payload: InboundMailFilePayload = {
   requester: {
     userId: PERSON,
     email: 'petra@example.test',
-    organizationMembershipId: 'om_1',
-    role: 'member',
-    permissions: [],
   },
 }
 

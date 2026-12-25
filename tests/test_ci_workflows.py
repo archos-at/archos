@@ -1074,6 +1074,38 @@ def test_dependabot_auto_merge_waits_for_ci_ok_and_starts_the_push_run():
     disable = steps["Turn off auto-merge on an update a person must read"]
     assert disable["if"] == "always() && steps.decide.outputs.merge != 'true'"
     assert "gh pr merge --disable-auto" in disable["run"]
+    assert "ASK_THE_OWNER" not in disable["run"]
+    ask = steps["Ask the owner about a security fix that does not merge itself"]
+    assert ask["if"] == "steps.decide.outputs.ask == 'true'"
+
+
+def test_a_failed_update_is_tried_again_before_it_asks_a_person():
+    job = yaml.safe_load((WORKFLOWS / "dependabot-auto-merge.yml").read_text())["jobs"]["broken"]
+    assert "workflow_run.run_attempt == 1" in job["if"]
+    assert "workflow_run.actor.login == 'dependabot[bot]'" in job["if"]
+    assert "workflow_run.head_repository.full_name == github.repository" in job["if"]
+    checkout, again, ask = job["steps"]
+    assert "ref" not in checkout["with"]
+    assert "gh run rerun" in again["run"] and "--failed" in again["run"]
+    assert '["success", "cancelled", "held"]' in ask["if"]
+    assert again["run"].index("conclusion=held") < again["run"].index("gh run rerun")
+    assert ask["run"] == 'bash -c "$ASK_THE_OWNER"'
+
+
+def test_only_the_robot_asks_a_person_for_a_dependency_update():
+    lines = (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8").splitlines()
+    rules = [line.split() for line in lines if line and not line.startswith("#")]
+    assert rules[0][0] == "*" and rules[0][1].startswith("@")
+    unowned = {pattern for pattern, *owners in rules if not owners}
+    manifests = {
+        "bun": {"package.json", "bun.lock"},
+        "uv": {"pyproject.toml", "uv.lock"},
+        "cargo": {"Cargo.toml", "Cargo.lock"},
+        "docker": {"Dockerfile"},
+    }
+    updates = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))["updates"]
+    for ecosystem in {update["package-ecosystem"] for update in updates} - {"github-actions"}:
+        assert manifests[ecosystem] <= unowned, ecosystem
 
 
 def test_the_named_test_files_reach_every_path_their_suite_runs():

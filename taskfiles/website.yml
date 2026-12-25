@@ -84,6 +84,11 @@ tasks:
     cmds:
       - node art/riso/export.mjs {{.CLI_ARGS}}
 
+  art:engrave:
+    desc: 'Draw the website footer picture again, or a proof of it: task art:engrave -- [--proof file.png] [--width 1440]'
+    cmds:
+      - uv run packages/brand/art/engraving/viaduct.py {{.CLI_ARGS}}
+
   art:verify:
     desc: The kit's determinism check on every riso job, in both engines (minutes; not in art:check)
     dir: packages/brand

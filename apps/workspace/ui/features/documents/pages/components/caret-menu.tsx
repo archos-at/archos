@@ -27,7 +27,6 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { readsAsFileName } from '@/lib/documents/display-name'
 import { localCalendarDay } from '@/lib/format'
 import type { PageRef, PageView } from '@/lib/pages/page-wire'
-import { isPageHit } from '@/lib/search/search-wire'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { cn } from '@/lib/utils'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
@@ -197,7 +196,7 @@ function LinkChoices({
           .filter((hit) => hit.id !== page.id && (!isLoading || matchesBlock(query, [titleOfHit(hit)])))
           .map((hit) => {
             const href = documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId })
-            return documentChoice({ id: hit.id, title: titleOfHit(hit), href, icon: hit.pageIcon ?? null }, isPageHit(hit), hit.projectName ?? undefined)
+            return documentChoice({ id: hit.id, title: titleOfHit(hit), href, icon: hit.pageIcon ?? null }, hit.isPage, hit.projectName ?? undefined)
           }),
         ...(query === '' || busy
           ? []

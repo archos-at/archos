@@ -420,7 +420,6 @@ class TestTransparencyReachesBothSurfaces:
             degraded_reasons=["no_report_file"],
             citations_removed={"count": 1, "reasons": ["duplicate"]},
             answer_confidence="low",
-            answer_confidence_reason="Recherche abgebrochen.",
             answer_confidence_capped_reason="ungrounded",
         )
         transparency = extract_answer_transparency(state)

@@ -37,9 +37,8 @@ def _written_fields() -> set[str]:
 
 def test_every_indexed_field_is_one_some_point_is_stored_with():
     stored = _written_fields() | {schema.KIND_FIELD, schema.LEGACY_DOCUMENT_ID_FIELD}
-    renamed = set(schema.LEGACY_FIELDS) | set(schema.LEGACY_FIELDS.values())
 
-    unfilled = {field for field in schema.INDEXED_FIELDS - renamed if field.partition(".")[0] not in stored}
+    unfilled = {field for field in schema.INDEXED_FIELDS if field.partition(".")[0] not in stored}
 
     assert unfilled == set(), "a filter on these finds nothing instead of being refused"
 

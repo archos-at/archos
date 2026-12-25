@@ -10575,23 +10575,11 @@
                   ],
                   "title": "Kind",
                   "type": "string"
-                },
-                "outcome": {
-                  "description": "accepted; condition (accepted with a condition, an Auflage); rejected; unknown when the documents do not say.",
-                  "enum": [
-                    "accepted",
-                    "condition",
-                    "rejected",
-                    "unknown"
-                  ],
-                  "title": "Outcome",
-                  "type": "string"
                 }
               },
               "required": [
                 "kind",
                 "content",
-                "outcome",
                 "evidence"
               ],
               "title": "DraftedDecision",

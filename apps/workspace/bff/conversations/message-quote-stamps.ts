@@ -40,7 +40,7 @@ function sanitizeStamp(input: unknown): QuoteStamp | undefined {
   if (fileName) stamp.fileName = fileName
   const page = positive(input.page)
   if (page !== undefined && !isTextFileName(fileName)) stamp.page = page
-  const clause = trimmedText(input.clause ?? input.punkt, MAX_CLAUSE_CHARS)
+  const clause = trimmedText(input.clause, MAX_CLAUSE_CHARS)
   if (clause) stamp.clause = clause
   const url = trimmedText(input.url, MAX_URL_CHARS)
   if (url && /^https?:\/\//i.test(url)) stamp.url = url

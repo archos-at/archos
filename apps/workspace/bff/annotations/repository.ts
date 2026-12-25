@@ -354,7 +354,7 @@ async function numbersTakenIn(tx: DbTransaction, organizationId: string, documen
   return taken
 }
 
-export async function raiseNumberFloor(tx: DbTransaction, organizationId: string, documentId: string, floor: number): Promise<void> {
+async function raiseNumberFloor(tx: DbTransaction, organizationId: string, documentId: string, floor: number): Promise<void> {
   if (floor <= 0) return
   const set = { floor: sql`greatest(${annotationNumberFloors.floor}, excluded.floor)`, updatedAt: new Date() }
   await tx.insert(annotationNumberFloors).values({ documentId, organizationId, floor }).onConflictDoUpdate({ target: annotationNumberFloors.documentId, set })
