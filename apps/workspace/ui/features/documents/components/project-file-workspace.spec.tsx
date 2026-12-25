@@ -53,8 +53,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     refusalOf: () => null,
     retryFile: vi.fn(),

@@ -328,6 +328,19 @@ describe('FilePreviewHost', () => {
       }
     })
 
+    it('takes the reason with it when the content check holds the file back', async () => {
+      const quarantine = { reasons: [{ kind: 'iban', count: 1, pages: [2] }], checked: 'full' }
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(statusBody({ status: 'quarantined', quarantine })))
+      vi.useFakeTimers()
+      try {
+        await settle(1)
+        expect(useFilePreviewStore.getState().file).toMatchObject({ status: 'quarantined', quarantine })
+      } finally {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+      }
+    })
+
     it('keeps asking after the terminal read until the summary arrives', async () => {
       const fetchMock = vi
         .fn()

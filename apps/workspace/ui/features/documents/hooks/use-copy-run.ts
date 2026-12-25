@@ -19,6 +19,7 @@ import {
   type CopyRefusal,
   type DocumentCopyRunView,
 } from '@/lib/projects/document-copy-runs/types'
+import { followRun } from '@/lib/projects/follow-run'
 import type { FileItem, FolderItem } from '../file-types'
 import { undoToast } from '../lib/last-undo'
 import { copyPlaceHref, type CopyPlace } from '../lib/copy-shelf'
@@ -27,28 +28,9 @@ import { moveConflictRow } from '../lib/name-conflict'
 import { documentIdsOf, folderIdsOf, type SelectionKey } from '../lib/selection-key'
 import type { AskNameConflicts } from './use-name-conflict-prompt'
 
-export const COPY_RUN_POLL_MS = 1500
-const READ_FAILURES_TOLERATED = 5
-
 type Translate = ReturnType<typeof useTranslations>
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-export async function followCopyRun(run: DocumentCopyRunView, wait: (ms: number) => Promise<void> = pause): Promise<DocumentCopyRunView> {
-  let current = run
-  let failures = 0
-  while (isCopyRunWorking(current)) {
-    await wait(COPY_RUN_POLL_MS)
-    try {
-      current = await fetchDocumentCopyRun(current.id)
-      failures = 0
-    } catch (error) {
-      failures += 1
-      if (failures > READ_FAILURES_TOLERATED) throw error
-    }
-  }
-  return current
-}
+const followCopyRun = (run: DocumentCopyRunView) => followRun(run, { isWorking: isCopyRunWorking, read: fetchDocumentCopyRun })
 
 export function copyRefusalCopy(refused: readonly CopyRefusal[], t: Translate): string[] {
   const count = (reason: CopyRefusal['reason']) => refused.filter((refusal) => refusal.reason === reason).length

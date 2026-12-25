@@ -918,6 +918,8 @@ export const files: typeof en.files = {
     officeShelf: 'Bürobibliothek',
     personalShelf: 'Meine Ablage',
     shelvesLoading: 'Ablagen werden geladen …',
+    shelvesLoadError: 'Die anderen Ablagen konnten nicht geladen werden.',
+    shelvesRetry: 'Erneut versuchen',
     foldersLoadError: 'Die Ordner dieser Ablage konnten nicht geladen werden.',
     copiedTo: '{count, plural, one {# Datei nach „{place}“ kopiert.} other {# Dateien nach „{place}“ kopiert.}}',
     copiedToMixed: '{count, plural, one {# Ordner oder Datei nach „{place}“ kopiert.} other {# Ordner und Dateien nach „{place}“ kopiert.}}',

@@ -14,8 +14,8 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
 }))
 
-vi.mock('@/features/documents/hooks/use-office-shelf-documents', () => ({
-  useOfficeShelfDocuments: () => ({
+vi.mock('@/features/documents/hooks/use-document-upload', () => ({
+  useDocumentUpload: () => ({
     uploadFiles: vi.fn(),
     cancelUpload: vi.fn(),
     retryFile: vi.fn(),

@@ -29,7 +29,7 @@ import {
   ShelfUploadControl,
   UploadFab,
   useFileDragDrop,
-  useOfficeShelfDocuments,
+  useDocumentUpload,
   usePhoneLayout,
   type StoredUpload,
 } from '@/features/documents'
@@ -211,7 +211,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
       void recognize(uploads.map((upload) => upload.documentId), { source: 'office_shelf_upload', announcePlain: true }).then(() => reload()),
     [recognize, reload],
   )
-  const shelfUpload = useOfficeShelfDocuments({ collectionName: canManage ? uploadCollection : undefined, asNorm: true, onStored: recognizeStored })
+  const shelfUpload = useDocumentUpload({ officeShelf: true, collectionName: canManage ? uploadCollection : undefined, asNorm: true, onStored: recognizeStored })
   const { error: uploadError, clearError: clearUploadError, uploadFiles: uploadToShelf } = shelfUpload
   const uploadFiles = useCallback((files: File[]) => void uploadToShelf(files), [uploadToShelf])
   const drop = useFileDragDrop({ onDrop: uploadFiles, disabled: !canManage })

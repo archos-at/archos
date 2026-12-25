@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useMemo, useState, type JSX } from 'react'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslations } from '@/i18n'
@@ -72,7 +73,7 @@ function CopyPickerBody({ destinations, pagesOnly, onPick }: Pick<CopyPickerShee
   const t = useTranslations(filesCopy)
   const here = useContext(CopyHereContext)
   const labelOf = useOptionLabel()
-  const { targets } = useCopyTargets(here !== null)
+  const { targets, failed, retry } = useCopyTargets(here !== null)
   const others = useMemo(
     () => (here && targets ? targets.filter((option) => !sameCopyTarget(copyTargetOfOption(option), here.target) && (pagesOnly || !takesPagesOnly(option))) : []),
     [here, targets, pagesOnly]
@@ -84,7 +85,14 @@ function CopyPickerBody({ destinations, pagesOnly, onPick }: Pick<CopyPickerShee
   const shelf = useShelfFolders(option ? copyTargetOfOption(option) : null)
   const shelfDestinations = useMemo(() => sortedFolderDestinations(shelf?.folders ?? []), [shelf?.folders])
 
-  const switcher = here && (others.length > 0 || targets === null) && (
+  const switcher = failed ? (
+    <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 px-2 text-sm" role="status">
+      <span>{t('copyRun.shelvesLoadError')}</span>
+      <Button variant="link" size="sm" onClick={retry} data-testid="copy-shelves-retry" data-attr="files-copy-shelves-retry">
+        {t('copyRun.shelvesRetry')}
+      </Button>
+    </div>
+  ) : here && (others.length > 0 || targets === null) && (
     <Select value={chosen} onValueChange={setPicked} disabled={targets === null}>
       <SelectTrigger aria-label={t('copyRun.shelfLabel')} data-testid="copy-shelf-switcher" data-attr="files-copy-shelf">
         <SelectValue placeholder={targets === null ? t('copyRun.shelvesLoading') : t('copyRun.shelfLabel')} />

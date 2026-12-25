@@ -129,9 +129,7 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
 
   return (
     <>
-      {/* A form, so the kit's form dialog: the title and what happens, the choice, then „Abbrechen“ as the raised press
-          beside the primary, as in every dialog that asks for input. The confirm dialog's bare „Abbrechen“ and its
-          red primary, near unreadable while disabled, were the shape of a destructive question, and this is none. */}
+      {/* A form, not a destructive question: the kit's form dialog. */}
       <Dialog open={open} onOpenChange={(next) => (pending ? undefined : landed.current ? onOpenChange(next) : guard.onOpenChange(next))}>
         <DialogContent
           className="sm:max-w-lg"

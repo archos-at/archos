@@ -4355,23 +4355,6 @@
   {
     "type": "dependency",
     "from": "ui/features/project-intake/hooks/use-intake-upload.ts",
-    "to": "ui/features/documents/hooks/use-project-documents.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-project-documents",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/hooks/use-intake-upload.ts",
     "to": "ui/features/documents/hooks/use-shelf-upload.ts",
     "unresolvedTo": "@/features/documents/hooks/use-shelf-upload",
     "dependencyTypes": [

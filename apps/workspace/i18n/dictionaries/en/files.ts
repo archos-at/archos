@@ -908,6 +908,8 @@ export const files = {
     officeShelf: 'Office library',
     personalShelf: 'My files',
     shelvesLoading: 'Loading shelves …',
+    shelvesLoadError: 'The other shelves could not be loaded.',
+    shelvesRetry: 'Try again',
     foldersLoadError: 'The folders of this shelf could not be loaded.',
     copiedTo: '{count, plural, one {# file copied to “{place}”.} other {# files copied to “{place}”.}}',
     copiedToMixed: '{count, plural, one {# folder or file copied to “{place}”.} other {# folders and files copied to “{place}”.}}',

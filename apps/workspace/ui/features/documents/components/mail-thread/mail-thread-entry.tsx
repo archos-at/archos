@@ -247,8 +247,7 @@ function AttachmentItem({ projectId, line }: { projectId: string; line: Attachme
       </span>
     )
   return (
-    // A file's name is one line in a row, cut in its middle with the whole of it as its title (`FittedName`): broken
-    // over three lines it carried three underlines, and the only words broken anywhere are a file's.
+    // A file's name is one line, cut in its middle.
     <li className="flex min-w-0 flex-col gap-0.5 text-xs leading-snug" data-testid="mail-thread-attachment" data-disposition={line.kind}>
       {named}
       {line.kind !== 'not_filed' && line.folderPath !== null && (

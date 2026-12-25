@@ -30,7 +30,7 @@ export {
 export { FileSearchField, TOOL_ROW_SEARCH_CLASS } from './components/file-search-bar'
 export { UploadFab } from './components/upload-fab'
 export { usePhoneLayout } from './hooks/use-phone-layout'
-export { useOfficeShelfDocuments, type StoredUpload } from './hooks/use-office-shelf-documents'
+export { useDocumentUpload, type StoredUpload } from './hooks/use-document-upload'
 export type { FileItem } from './file-types'
 export { ProjectUppyUpload as ShelfUploadControl } from './components/project-uppy-upload'
 export { FileDropOverlay } from './components/file-drop-overlay'

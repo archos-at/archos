@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo } from 'react'
+import { useDocumentUpload } from '@/features/documents'
 import { useFolderTree } from '@/features/documents/hooks/use-folder-tree'
-import { useProjectDocuments } from '@/features/documents/hooks/use-project-documents'
 import { useShelfUpload } from '@/features/documents/hooks/use-shelf-upload'
 import { takeDroppedFiles } from '@/features/documents/lib/dropped-file-handover'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
@@ -22,7 +22,7 @@ const reloadNothing = (): Promise<void> => Promise.resolve()
 export function useIntakeUpload({ projectId, collectionName, dropKey, onSettled }: UseIntakeUploadOptions) {
   const probe = useMemo(() => createDocumentNameProbeClient(), [])
   const endpoints = useMemo(() => projectEndpoints(projectId), [projectId])
-  const upload = useProjectDocuments({ projectId, collectionName, onComplete: onSettled })
+  const upload = useDocumentUpload({ projectId, collectionName, onComplete: onSettled })
   const tree = useFolderTree({
     foldersUrl: endpoints.folders,
     selectedFolderId: null,

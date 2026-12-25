@@ -5,8 +5,9 @@ import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import type { PagePoint } from '@/lib/annotations/measure-shapes'
+import { regionAround } from '@/lib/annotations/region'
 import { cn } from '@/lib/utils'
-import { askRegionOf, type CanvasAskState } from '../../../hooks/use-canvas-ask'
+import type { CanvasAskState } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import { roomName } from '../../../lib/detected-rooms'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../../lib/sheet-snap'
@@ -333,7 +334,7 @@ export function useSheetScreen({
     if (!room) return
     const [x, y, w, h] = room.points.length > 0 ? boundsOf(room.points) : [room.labelAt[0] - 0.05, room.labelAt[1] - 0.05, 0.1, 0.1]
     setPointed(null)
-    agent.compose(askRegionOf({ page: at, x, y, w, h }))
+    agent.compose(regionAround({ page: at, x, y, w, h }))
   }
 
   const name = pointed?.kind === 'count' ? countName({ kind: countView?.kind ?? null, lookedFor: countView?.lookedFor ?? null, asked: pointed.what }) : null
