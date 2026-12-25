@@ -193,11 +193,13 @@ async function eraseMarkedConversation(organizationId: string, conversationId: s
     )
   }
 
+  if (!(await discardConversationDrafts(conversationId))) {
+    throw new UpstreamError('Deleting the chat’s drafts failed; the chat was kept so it can be retried.')
+  }
+
   await deleteConversationInOrg(conversationId, organizationId)
 
   await purgeConversationCollaboration(conversationId)
 
   await recordConversationErased(conversationId, organizationId)
-
-  await discardConversationDrafts(conversationId)
 }

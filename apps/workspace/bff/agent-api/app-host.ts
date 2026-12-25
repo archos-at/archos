@@ -1,6 +1,7 @@
 import { RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { doorOfPrincipal } from './exposure'
 import type { McpCallContext } from './telemetry'
+import { isRecord } from './json-record'
 
 export const UI_EXTENSION = 'io.modelcontextprotocol/ui'
 
@@ -24,8 +25,4 @@ export function offersAppViews(ctx: Pick<McpCallContext, 'principal' | 'appHost'
 
 export function offersPresses(ctx: Pick<McpCallContext, 'principal' | 'appHost'>): boolean {
   return offersAppViews(ctx) && ctx.appHost !== 'undeclared'
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

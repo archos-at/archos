@@ -51,7 +51,6 @@ vi.mock('./repository', () => ({
   insertPolicySuperseding: (values: unknown) => insertPolicySuperseding(values),
   supersedeActivePolicy: (...args: unknown[]) => supersedeActivePolicy(...(args as [])),
   listActivePolicies: async () => [],
-  listPolicyHistory: async () => [],
   utcDayStart: () => new Date(0),
   utcMonthStart: () => new Date(0),
   sumSpendWindows: () => ({}),

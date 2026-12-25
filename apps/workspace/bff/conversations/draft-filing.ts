@@ -11,7 +11,8 @@ import { agentDestination } from '@/lib/documents/agent-folder'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import type { DocumentListRow } from '@/lib/documents/repository'
 import { findConversationInOrg } from './repository'
-import { readDraftFacts } from './draft-preview'
+import { listDraftPathsInBackend } from './draft-backend'
+import { readDraftFacts, type DraftFiling } from './draft-preview'
 import { draftFileName, draftFileType, filedExtension, type DraftFileType } from './draft-media'
 import { fileAgentFileDraft } from '@/lib/documents/agent-file'
 import { REFUSED_AGENT_FILE_TYPES } from '@/lib/documents/agent-file-types'
@@ -53,12 +54,25 @@ function filingHash(conversationId: string, path: string): string {
   return createHash('sha256').update(`${conversationId}\0${path}`).digest('hex').slice(0, 8)
 }
 
+function fileNameReference(conversationId: string, path: string): string {
+  return `${conversationId}-${filingSlug(path)}`
+}
+
 export function filingReference(conversationId: string, path: string): string {
   const normalized = normalizeDraftPath(path)
-  const raw = `${conversationId}-${filingSlug(normalized)}`
-  if (raw.length <= MAX_FILING_REF_CHARS) return raw
   const suffix = `-${filingHash(conversationId, normalized)}`
-  return `${raw.slice(0, MAX_FILING_REF_CHARS - suffix.length)}${suffix}`
+  return `${fileNameReference(conversationId, normalized).slice(0, MAX_FILING_REF_CHARS - suffix.length)}${suffix}`
+}
+
+async function filingByFileNameAlone(context: RefilingContext): Promise<DraftFiling | null> {
+  const { conversationId, path } = context
+  const ref = fileNameReference(conversationId, path)
+  const filed = await legacyFiling(context, ref)
+  if (!filed) return null
+  const namesakes = (await listDraftPathsInBackend(conversationId)).filter(
+    (other) => fileNameReference(conversationId, normalizeDraftPath(other)) === ref,
+  )
+  return namesakes.length > 1 ? null : filed
 }
 
 function fallbackTitle(path: string): string {
@@ -322,7 +336,7 @@ export async function fileConversationDraft(
 
   const nameOf = (folderId: string | null) => folderNameOf(projectId, session.organizationId, folderId)
   if (input.as === 'revision') return fileAsRevision(context, input, nameOf)
-  const filed = facts.filing ?? (await legacyFiling(context, ref))
+  const filed = facts.filing ?? (await legacyFiling(context, ref)) ?? (await filingByFileNameAlone(context))
   if (filed && input.as !== 'own') {
     const refiled = await refile(context, filed, input, nameOf)
     if (refiled) return refiled

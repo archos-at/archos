@@ -69,10 +69,6 @@ export async function listActivePolicies(organizationId: string, unit?: BudgetUn
   return repository.listActivePolicies(organizationId, unit ?? (await getOrgBudgetUnit(organizationId)))
 }
 
-export async function listPolicyHistory(organizationId: string, limit = 100): Promise<BudgetPolicy[]> {
-  return repository.listPolicyHistory(organizationId, limit)
-}
-
 export interface BudgetOverview {
   unit: BudgetUnit
   organization: EffectiveBudgetPolicy
