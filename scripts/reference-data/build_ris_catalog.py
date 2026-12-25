@@ -3,50 +3,20 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
-import sys
 from datetime import date
 from pathlib import Path
 
+import httpx
+import yaml
+from public_sources.client import SourceClient
+from public_sources.engines import RIS_IN_FORCE_UNTIL
+from ris_adapter.client import RIS_SOURCE_ID
+from ris_adapter.client import federal_state_param
+from ris_adapter.client import hits_titled
+
+from agent.common import norm_registry as _nr
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "packages" / "ris-adapter" / "src"))
-
-import importlib.util  # noqa: E402
-
-import httpx  # noqa: E402
-import yaml  # noqa: E402
-from public_sources.client import SourceClient  # noqa: E402
-from public_sources.engines import RIS_IN_FORCE_UNTIL  # noqa: E402
-from ris_adapter.client import RIS_SOURCE_ID  # noqa: E402
-from ris_adapter.client import federal_state_param  # noqa: E402
-from ris_adapter.client import hits_titled  # noqa: E402
-
-
-def _standalone_module(module_name: str, module_path: Path):
-    spec = importlib.util.spec_from_file_location(module_name, module_path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def _load_norm_registry_module():
-    import types
-
-    common_dir = REPO_ROOT / "packages" / "agent" / "src" / "agent" / "common"
-    for package in ("agent", "agent.common"):
-        if package not in sys.modules:
-            stub = types.ModuleType(package)
-            stub.__path__ = []  # package marker: no real __init__ is executed
-            sys.modules[package] = stub
-    _standalone_module("agent.common.brand", common_dir / "brand.py")
-    _standalone_module("agent.common.source_kinds", common_dir / "source_kinds.py")
-    _standalone_module("agent.common.legacy_lane_names", common_dir / "legacy_lane_names.py")
-    _standalone_module("agent.common.oib_file_names", common_dir / "oib_file_names.py")  # stdlib-only too
-    _standalone_module("agent.profile_names", common_dir.parent / "profile_names.py")
-    return _standalone_module("agent.common.norm_registry", common_dir / "norm_registry.py")
-
-
-_nr = _load_norm_registry_module()
 
 NORMS_ROOT = REPO_ROOT / "configs" / "norms"
 
