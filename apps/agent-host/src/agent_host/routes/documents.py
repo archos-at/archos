@@ -193,4 +193,3 @@ def add_document_routes(router: APIRouter):
         tags=["documents"],
         summary="Confirm or refuse that one file replaces another (a Fassung across different names)",
     )(put_revision_route)
-    router.put("/v1/collections/{collection_name}/fassung", include_in_schema=False)(put_revision_route)

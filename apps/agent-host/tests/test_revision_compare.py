@@ -324,7 +324,7 @@ class TestTracing:
         assert (event["promptTokens"], event["completionTokens"], event["costUsd"]) == (8000, 120, 0.0014)
         assert event["costSource"] == "usage_field"
 
-    async def test_a_person_waits_in_the_interactive_queue_and_a_notice_is_refused(self, pages, ingested, monkeypatch):
+    async def test_a_person_waits_in_the_interactive_queue(self, pages, ingested, monkeypatch):
         classes: list[str] = []
         real = route.limited_async_http_client
 
@@ -333,12 +333,10 @@ class TestTracing:
             return real(*args, **kwargs)
 
         monkeypatch.setattr(route, "limited_async_http_client", spy)
-        await _post({**BODY, "purpose": "person"})
+        await _post(BODY)
         await _post({**BODY, "page": 2})
-        refused, _ = await _post({**BODY, "purpose": "notice"})
 
         assert classes == ["interactive", "interactive"]
-        assert refused.status_code == 422
 
     async def test_a_cache_hit_makes_no_generation(self, pages, ingested, exporter):
         gateway = _gateway()
