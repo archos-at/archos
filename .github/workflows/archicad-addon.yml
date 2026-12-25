@@ -548,7 +548,7 @@ jobs:
       - name: Install, update by hand and through the computer's updater, and remove it beside a stand-in Archicad
         run: |
           packages=(--package "$(find build/installer -name '*.pkg')" --older-package "$(find build/older -name '*.pkg')")
-          python tests/macos_installer/installer_test.py "${packages[@]}" --tapir build/tapir --with-connector --release-keys build/release
+          python -u tests/macos_installer/installer_test.py "${packages[@]}" --tapir build/tapir --with-connector --release-keys build/release
 
   release:
     name: Release

@@ -120,7 +120,7 @@ class RealMachine:
 
     def _run(self, *command: str | Path) -> int:
         ended = subprocess.run(
-            ["sudo", *command], check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+            ["sudo", *command], check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900
         )
         self.log += ended.stdout
         return ended.returncode

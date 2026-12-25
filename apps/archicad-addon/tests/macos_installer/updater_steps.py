@@ -15,6 +15,7 @@ HELPER = Path(__file__).resolve().parent.parent / "release_for_test.py"
 KEY_ID = "ci-test-1"
 PORT = 8443
 TRUSTED = Path("/Library/Keychains/System.keychain")
+TRUST_RIGHT = "com.apple.trust-settings.admin"
 
 
 class UpdaterSteps:
@@ -55,6 +56,20 @@ class UpdaterSteps:
     def said(self) -> str:
         return subprocess.run(["sudo", "cat", self.log], capture_output=True, text=True, check=False).stdout
 
+    def trust(self, certificate: Path) -> bytes:
+        """Trusts the test server for the root daemon without the dialog a person sees; returns the right as it was."""
+        right = ["sudo", "security", "authorizationdb"]
+        kept = subprocess.run([*right, "read", TRUST_RIGHT], capture_output=True, check=True, timeout=60).stdout
+        subprocess.run([*right, "write", TRUST_RIGHT, "allow"], check=True, timeout=60)
+        added = ["sudo", "security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", TRUSTED, certificate]
+        subprocess.run(added, check=True, timeout=120)
+        return kept
+
+    def distrust(self, certificate: Path, kept: bytes) -> None:
+        subprocess.run(["sudo", "security", "remove-trusted-cert", "-d", certificate], check=False, timeout=120)
+        right = ["sudo", "security", "authorizationdb", "write", TRUST_RIGHT]
+        subprocess.run(right, input=kept, check=True, timeout=60)
+
     def run_until(self, done, what: str, minutes: float = 6) -> None:
         """Starts the daemon as launchd would on an offer, and waits for what the run is to bring."""
         subprocess.run(["sudo", "launchctl", "kickstart", self.label], check=False)
@@ -71,9 +86,7 @@ class UpdaterSteps:
         shutil.copy(self.scenario.machine.package, self.scratch / "served" / "newer.pkg")
         self.helper("certificate", "--out", self.scratch)
         certificate = self.scratch / "localhost.pem"
-        subprocess.run(
-            ["sudo", "security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", TRUSTED, certificate], check=True
-        )
+        kept = self.trust(certificate)
         server = subprocess.Popen(
             [sys.executable, HELPER, "serve", "--folder", self.scratch / "served", "--certificate", certificate]
             + ["--private-key", self.scratch / "localhost.key", "--port", str(PORT)]
@@ -86,7 +99,7 @@ class UpdaterSteps:
         finally:
             server.kill()
             self.offer_file.unlink(missing_ok=True)
-            subprocess.run(["sudo", "security", "remove-trusted-cert", "-d", certificate], check=False)
+            self.distrust(certificate, kept)
 
     def refusals(self, older: str, newer: str) -> None:
         self.offer(newer)
