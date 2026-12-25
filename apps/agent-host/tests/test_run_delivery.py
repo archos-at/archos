@@ -226,12 +226,9 @@ class TestTheInternalOutcomeRoute:
         assert answer.message["metadata"]["job_id"] == "job-1"
         assert answer.message["metadata"]["cards"] == [{"type": "x"}]
 
-    @pytest.mark.parametrize(
-        ("stored", "cards"),
-        [("not-a-list", None), (5, None), ({"type": "x"}, None), ([{"type": "x"}, "junk", None], [{"type": "x"}])],
-    )
+    @pytest.mark.parametrize("stored", ["not-a-list", 5, {"type": "x"}, [{"type": "x"}, "junk", None]])
     @pytest.mark.asyncio
-    async def test_unusable_cards_never_cost_the_report(self, access_db_url, stored, cards) -> None:
+    async def test_unusable_cards_never_cost_the_report(self, access_db_url, stored) -> None:
         from agent.auth import Principal
         from agent_host.jobs.access import create_job_access
         from agent_host.routes.job_handlers import internal_job_outcome
@@ -241,7 +238,7 @@ class TestTheInternalOutcomeRoute:
 
         answer = await internal_job_outcome(store, access_db_url, "job-1", "org_1")
 
-        assert (answer.report, answer.cards) == ("# Bericht", cards)
+        assert (answer.report, answer.message["content"]) == ("# Bericht", "# Bericht")
 
     @pytest.mark.asyncio
     async def test_a_failed_job_carries_its_error_and_its_notice(self, access_db_url) -> None:

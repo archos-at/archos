@@ -336,8 +336,8 @@ class AgentHostWorker(FastApiFrontEndPluginWorker):
         app.add_api_websocket_route(CHAT_SOCKET_PATH, chat_socket_endpoint(session_manager))
 
     async def _add_api_routes(self, app: FastAPI, builder: WorkflowBuilder) -> None:
-        for register in API_APP_REGISTRARS:
-            await register(app, builder, self)
+        for add_app_routes in API_APP_REGISTRARS:
+            await add_app_routes(app, builder, self)
         logger.info("Async Job API routes registered")
 
     async def _create_chat_session_manager(self, builder: WorkflowBuilder) -> SessionManager:

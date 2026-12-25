@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 class LlmEnv:
     model: str
     base_url: str
-    api_key: str
+    key_name: str
 
 
 SUMMARY_LLM = LlmEnv("SUMMARY_LLM_MODEL", "SUMMARY_LLM_BASE_URL", "SUMMARY_LLM_API_KEY")
@@ -58,7 +58,7 @@ def llm_settings(
     default_base = "https://openrouter.ai/api/v1" if openrouter_key else "https://api.openai.com/v1"
 
     cred = resolve_llm_credential(
-        primary_env=env.api_key,
+        primary_env=env.key_name,
         fallback_envs=("LLM_API_KEY", "OPENROUTER_API_KEY"),
         default_base_url=os.getenv(env.base_url, os.getenv("LLM_BASE_URL", default_base)),
         default_model=os.getenv(env.model, os.getenv("LLM_MODEL", default_model)),
@@ -66,7 +66,7 @@ def llm_settings(
         data_policy=data_policy,
     )
     if not cred.api_key:
-        logger.warning("No model API key (BYOK / %s / LLM_API_KEY / OPENROUTER_API_KEY)", env.api_key)
+        logger.warning("No model API key (BYOK / %s / LLM_API_KEY / OPENROUTER_API_KEY)", env.key_name)
     return cred
 
 

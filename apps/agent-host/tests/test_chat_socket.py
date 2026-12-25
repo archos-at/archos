@@ -2187,7 +2187,7 @@ async def test_a_turn_that_lost_its_conversation_is_not_traced_as_a_failure(harn
     traced: list[str] = []
     monkeypatch.setattr(chat_run, "record_turn_error", lambda code, message=None: traced.append(code))
 
-    async def turn(request, ask):
+    async def turn(request):
         yield TextMessageStartBody(message_id="m")
         raise TurnFenced("another replica owns the conversation")
 

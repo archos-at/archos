@@ -241,7 +241,7 @@ class _Agent:
 
 
 @pytest.fixture
-def seen(monkeypatch, statuses, released) -> dict[str, Any]:
+def seen(monkeypatch, statuses) -> dict[str, Any]:
     from contextlib import asynccontextmanager
 
     from agent.cards.generate import CardGenerationResult
@@ -288,7 +288,7 @@ def seen(monkeypatch, statuses, released) -> dict[str, Any]:
 
 
 @pytest.mark.asyncio
-async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(seen, statuses, released):
+async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(seen, statuses):
     await run_agent_job(**_payload(run_id="run-1", parent_conversation_id="c-1"))
 
     assert statuses == ["running", "success"]

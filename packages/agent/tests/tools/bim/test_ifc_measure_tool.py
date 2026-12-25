@@ -4,6 +4,7 @@ import io
 import json
 import pathlib
 import urllib.error
+from contextlib import nullcontext
 
 import pytest
 from agent_testing.file_service import FILE_ID
@@ -824,8 +825,7 @@ class TestAnEngineRefusalKeepsItsReason:
         )
         monkeypatch.setattr(client, "_engine", lambda: (None, []))
         monkeypatch.setattr(client, "model_file", lambda *_: STORED_MODEL)
-        monkeypatch.setattr(client, "_download", lambda *_: b"")
-        monkeypatch.setattr(client, "_spill", lambda *_: self.SPILLED)
+        monkeypatch.setattr(client, "_on_disk", lambda *_: nullcontext(self.SPILLED))
         client.reset_cache_for_tests()
         yield
         client.reset_cache_for_tests()
