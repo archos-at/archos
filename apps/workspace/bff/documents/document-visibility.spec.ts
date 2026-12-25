@@ -216,6 +216,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
   'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
     'Which findings of a comparison already stand as items, keyed by the comparison of a document the revision-changes job read first. Indexes, no fact.',
+  'lib/drawing-reviews/revision-changes-repository.ts#changeItemIds|documentAnnotations':
+    'Which change item stands for each change of the comparisons `comparedRevision` found for a document read through `getAccessibleDocument` first. Ids, no fact.',
   'lib/drawing-reviews/repository.ts#findReview|documentVersions':
     "The revision number of a review's round, of a document the service read through `getAccessibleDocument` / `requireWritableDocument`, or the annotation service read first.",
   'lib/drawing-reviews/repository.ts#listReviews|documentVersions':
