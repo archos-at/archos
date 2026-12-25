@@ -569,6 +569,8 @@ describe('ModelView — an element', () => {
     await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
     expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (1)')
     expect(controller.viewport.visibility.isolated?.size).toBe(3)
+    expect(controller.viewport.canvasProps?.isolatedExpressIds?.size).toBe(1)
+    expect(controller.viewport.canvasProps?.isolatedByPersonExpressIds?.size).toBe(3)
     await user.click(within(screen.getByTestId('model-isolation')).getByRole('button', { name: 'Show the rest again' }))
     expect(screen.queryByTestId('model-isolation')).not.toBeInTheDocument()
     expect(controller.viewport.visibility.hidden.has(31)).toBe(true)

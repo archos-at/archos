@@ -349,6 +349,36 @@ describe('the cut face', () => {
     expect(caps.uploads.length).toBeLessThan(4)
   })
 
+  it('saves the plan of what the person isolated, with what lies below the storey', async () => {
+    const at = (expressId: number, x: number, y: number) => ({
+      ...wall,
+      expressId,
+      positions: wall.positions.map((value, index) => value + (index % 3 === 0 ? x : index % 3 === 1 ? y : 0)),
+    })
+    sceneMeshes.push(wall, at(22, 100, 0), at(23, 50, -5))
+    const saved = Promise.withResolvers<Blob | null>()
+    const plan = {
+      planar: true,
+      section: { atMetres: 3, flipped: false },
+      isolatedExpressIds: new Set([21]),
+      isolatedByPersonExpressIds: new Set([21, 23]),
+    }
+    const { rerender } = await mountLoaded(plan)
+    rerender(
+      <IfcViewerCanvas
+        sourceUrl="https://example.test/model.ifc"
+        elements={ELEMENTS}
+        {...plan}
+        planExport={{ nonce: 1, format: 'dxf', title: 'Haus', onPlan: saved.resolve }}
+      />
+    )
+
+    const text = await (await saved.promise)!.text()
+    expect(text).toContain('5.000000')
+    expect(text).toContain('55.000000')
+    expect(text).not.toContain('105.000000')
+  })
+
   it('goes when the cut does', async () => {
     sceneMeshes.push(wall)
     const view = await mountLoaded({ section: { atMetres: 3, flipped: false } })
