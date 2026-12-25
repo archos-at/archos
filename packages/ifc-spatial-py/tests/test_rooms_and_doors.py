@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from ifc_spatial import circulation as ci
 from ifc_spatial import operators as op
 from ifc_spatial.model import SpatialModel
 from ifc_writer import Writer
@@ -96,6 +97,18 @@ def _row(
         opening("Window", south, window, coords)
     w.rel("IfcRelContainedInSpatialStructure", "Cont", RelatingStructure=storey, RelatedElements=elements)
     return w.write(path / "reihe.ifc")
+
+
+def test_a_door_at_the_end_of_a_row_of_measured_rooms_still_leads_outside(tmp_path: Path) -> None:
+    model = _row(tmp_path, 2, doors=[0, 1])
+    assert ci.egress_path(model, _room(1)).value["doors"] == [_door(1), _door(0)]
+
+
+def test_a_door_with_two_boundaries_to_one_room_opens_to_one_room(tmp_path: Path) -> None:
+    model = _row(tmp_path, 2, doors=[0, 1], doubled_boundary=(0, 0))
+    assert [ref.global_id for ref in op.opens_to(model, _door(0)).value] == [_room(0)]
+    assert [ref.global_id for ref in op.enclosed_by(model, _door(0)).value] == [_room(0)]
+    assert ci.egress_path(model, _room(0)).value["doors"] == [_door(0)]
 
 
 @pytest.mark.parametrize("window_type", ["IfcWindow", "IfcWindowStandardCase"])

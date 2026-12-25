@@ -35,9 +35,7 @@ def enclosed_by(model: SpatialModel, element_global_id: str) -> Answer[list[Elem
             "für einen Raum: bounds() liefert die begrenzenden Bauteile, adjacentSpaces() die Nachbarräume",
         )
 
-    provides = [
-        rel.RelatingSpace for rel in (getattr(subject, "ProvidesBoundaries", []) or []) if rel.RelatingSpace is not None
-    ]
+    provides = _declared_rooms(subject)
     if provides:
         return declared(
             model.refs(provides),
@@ -54,6 +52,11 @@ def enclosed_by(model: SpatialModel, element_global_id: str) -> Answer[list[Elem
         method=method,
         caveat=_DERIVED_BOUNDARY_CAVEAT.format(contact=CONTACT),
     )
+
+
+def _declared_rooms(subject: Any) -> list[Any]:
+    rooms = [rel.RelatingSpace for rel in getattr(subject, "ProvidesBoundaries", None) or [] if rel.RelatingSpace]
+    return list({room.GlobalId: room for room in rooms}.values())
 
 
 def _spaces_touching(model: SpatialModel, subject: Any, method: str) -> Any:
@@ -96,9 +99,7 @@ def opens_to(model: SpatialModel, global_id: str) -> Answer[list[ElementRef]]:
             "für einen Raum: adjacentSpaces() liefert die Nachbarräume",
         )
 
-    provides = [
-        rel.RelatingSpace for rel in (getattr(subject, "ProvidesBoundaries", []) or []) if rel.RelatingSpace is not None
-    ]
+    provides = _declared_rooms(subject)
     if provides:
         return declared(model.refs(provides), from_=[global_id, *[s.GlobalId for s in provides]], method=method)
 
