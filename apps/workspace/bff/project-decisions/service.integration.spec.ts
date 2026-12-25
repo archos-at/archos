@@ -248,7 +248,7 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
 
     it('may come from somebody who only reads the project', async () => {
       const waiting = await record('timo', { statement: 'Parkett geölt', decidedByUserId: 'vera' })
-      expect((await seenBy('vera', waiting.id)).may).toEqual({ answer: true, unsure: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false, remind: false })
+      expect((await seenBy('vera', waiting.id)).may).toEqual({ answer: true, unsure: false, putRight: false, takeBack: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false, remind: false })
       const { answered } = await answer('vera', waiting, { answer: 'yes' })
       expect(answered[0].decision?.standing).toBe('confirmed')
     })
@@ -287,6 +287,36 @@ describe.skipIf(!url)('the decision log as each person meets it', () => {
       const [{ decision }] = (await answer('lena', returned!, { answer: 'yes' })).answered
       expect(decision).toMatchObject({ standing: 'confirmed', returnedAt: null })
       expect(keepAskedOf).toHaveBeenCalledWith(expect.anything(), 'timo')
+    })
+
+    it('is put right by whoever wrote it down: who did decide it is asked next, and only that', async () => {
+      const waiting = await record('timo', { statement: 'Zaun 1,50 m', decidedByName: 'Bauherr' })
+      const right = { answer: 'someone_else', decidedByUserId: 'nora', statement: 'Zaun 1,60 m', decidedOn: '2026-12-03' } as const
+      expect((await seenBy('timo', waiting.id)).may.putRight).toBe(false)
+      await expect(answer('timo', waiting, right)).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+      await answer('lena', waiting, { answer: 'unsure' })
+      const returned = await seenBy('timo', waiting.id)
+      expect([returned.may.putRight, (await seenBy('vera', waiting.id)).may.putRight]).toEqual([true, false])
+      for (const given of ['yes', 'outdated', 'unsure'] as const) await expect(answer('timo', returned, { answer: given })).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+      await expect(answer('nora', returned, right)).rejects.toMatchObject(refusedWith('not-yours-to-answer'))
+      await expect(asAgentOf('timo', () => answer('timo', returned, right))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+      const words = await decisionChangeInWords(sessionOf('timo'), 'project-decision-answer', {
+        params: { id: context.projectId }, body: { answers: [{ decisionId: returned.id, revision: returned.revision, ...right }] },
+      })
+      expect(words).toContain('Nora decided it, not Bauherr.')
+
+      const [{ decision }] = (await answer('timo', returned, right)).answered
+      expect(decision).toMatchObject({ standing: 'unconfirmed', statement: 'Zaun 1,60 m', decidedByName: 'Nora', askedUserId: 'nora', returnedAt: null, waitsForMe: false, may: { putRight: false } })
+      expect(onConfirmationAsked).toHaveBeenLastCalledWith(expect.objectContaining({ askedUserId: 'nora', statement: 'Zaun 1,60 m' }), 'timo')
+      expect(keepAskedOf).toHaveBeenCalledWith(expect.anything(), 'timo')
+    })
+
+    it('asks the same lead again in other words, when only the words were wrong', async () => {
+      const waiting = await record('timo', { statement: 'Beet entfällt', decidedByName: 'Bauherr' })
+      const [{ decision: returned }] = (await answer('lena', waiting, { answer: 'unsure' })).answered
+      const [{ decision }] = (await answer('timo', returned!, { answer: 'someone_else', decidedByName: 'Bauherr', statement: 'Beet wird kleiner' })).answered
+      expect(decision).toMatchObject({ standing: 'unconfirmed', statement: 'Beet wird kleiner', askedUserId: 'lena', returnedAt: null })
+      expect((await seenBy('lena', waiting.id)).may.unsure).toBe(true)
     })
 
     it('knows nothing only about what others say', async () => {

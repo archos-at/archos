@@ -62,6 +62,7 @@ export function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): 
   return {
     answer: waits,
     unsure: waits && row.returnedAt === null && row.askedUserId === userId && row.writtenBy !== userId && row.decidedByUserId !== userId,
+    putRight: writes && row.returnedAt !== null && row.writtenBy === userId,
     takeBack: !closed && row.standing === 'confirmed' && row.confirmedBy === userId,
     withdraw: withdraws,
     correct,

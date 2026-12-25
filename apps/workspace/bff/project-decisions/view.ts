@@ -61,7 +61,7 @@ export const decisionViewSchema = z.object({
   remindedAt: z.string().nullable(),
   returnedAt: z.string().nullable().describe('When the person asked said that they know nothing of it. It then waits for whoever wrote it down, until they remind that person again.'),
   promisedFor: z.string().nullable(),
-  may: z.object({ remind: z.boolean(), answer: z.boolean(), unsure: z.boolean(), takeBack: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
+  may: z.object({ remind: z.boolean(), answer: z.boolean(), unsure: z.boolean(), putRight: z.boolean(), takeBack: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>

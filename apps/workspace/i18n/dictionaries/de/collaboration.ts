@@ -428,7 +428,7 @@ export const collaboration: typeof en.collaboration = {
       input: '{actor} bittet um Ihre Einschätzung',
       inputNoActor: 'Um Ihre Einschätzung gebeten',
       confirmation: '{actor} bittet um Ihre Bestätigung',
-      confirmationNoActor: 'Wartet auf Ihre Bestätigung',
+      confirmationNoActor: 'Wartet auf Ihre Antwort',
       approval: '{actor} bittet um Ihre Freigabe',
       review: '{actor} bittet um Ihre Prüfung',
       reviewNoActor: 'Um Ihre Prüfung gebeten',

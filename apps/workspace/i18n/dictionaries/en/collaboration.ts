@@ -421,7 +421,7 @@ export const collaboration = {
       input: '{actor} asked for your input',
       inputNoActor: 'Your input was asked for',
       confirmation: '{actor} asked you to confirm',
-      confirmationNoActor: 'Waiting for you to confirm',
+      confirmationNoActor: 'Waiting for your answer',
       approval: '{actor} asked for your approval',
       review: '{actor} asks for your review',
       reviewNoActor: 'Asked for your review',
