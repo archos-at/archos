@@ -128,6 +128,22 @@ describe('the chips of the filters that are set', () => {
     expect(clearFilters(state)).toEqual({ ...state, filters: { currentOnly: true }, projectId: null })
   })
 
+  it('names several kinds in one chip, and one kind or the plan list not at all: those have their own control', () => {
+    const several: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['document', 'annotation', 'folder'] }
+    const chips = activeFilters(several)
+    expect(chips.map((chip) => chip.value)).toEqual([{ kind: 'kinds', kinds: ['document', 'annotation', 'folder'] }])
+    expect(chips[0].next).toEqual(EMPTY_SEARCH_STATE)
+    expect(activeFilterCount(several)).toBe(1)
+    expect(clearFilters(several).kinds).toBeNull()
+
+    const one: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['folder'] }
+    expect(activeFilters(one)).toEqual([])
+    expect(activeFilterCount(one)).toBe(0)
+    expect(clearFilters(one).kinds).toEqual(['folder'])
+    expect(activeFilters({ ...several, view: 'register' })).toEqual([])
+    expect(activeFilterCount({ ...several, view: 'register' })).toBe(0)
+  })
+
   it('names older revisions once the list shows them, and removing the chip hides them again', () => {
     const chips = activeFilters({ ...EMPTY_SEARCH_STATE, filters: {} })
     expect(chips.map((chip) => chip.id)).toEqual(['olderRevisions'])

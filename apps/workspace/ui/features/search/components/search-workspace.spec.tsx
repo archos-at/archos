@@ -559,6 +559,22 @@ describe('SearchWorkspaceView', () => {
   })
 })
 
+describe('a search over several kinds', () => {
+  const FILES: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['document', 'annotation', 'folder'] }
+
+  it('marks none of the kinds, names them in a chip, and goes back to all of them', async () => {
+    const onChange = vi.fn()
+    german(<Harness initial={FILES} onChange={onChange} />)
+    const strip = screen.getByTestId('search-kind')
+    for (const choice of within(strip).getAllByRole('radio')) expect(choice).not.toBeChecked()
+    expect(screen.getByText('Zeigen: Dokumente, Anmerkungen und Ordner')).toBeInTheDocument()
+
+    await userEvent.click(within(strip).getByRole('radio', { name: 'Alles' }))
+    expect(onChange).toHaveBeenLastCalledWith(EMPTY_SEARCH_STATE)
+    expect(within(strip).getByRole('radio', { name: 'Alles' })).toBeChecked()
+  })
+})
+
 describe('SearchWorkspace', () => {
   let asked: Array<{ query: string; body: SearchBody }>
 

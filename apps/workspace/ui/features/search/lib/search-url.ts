@@ -419,9 +419,13 @@ export function fromSearchBody(body: SearchBody, projectId: string | null = null
   }
 }
 
+export function severalKinds(state: SearchUrlState): SearchKind[] | null {
+  return state.view === 'list' && state.kinds !== null && state.kinds.length > 1 ? state.kinds : null
+}
+
 export function activeFilterCount(state: SearchUrlState): number {
   const olderShown = !state.filters.currentOnly && state.view === 'list'
-  let total = Number(state.projectId !== null) + Number(olderShown)
+  let total = Number(state.projectId !== null) + Number(olderShown) + Number(severalKinds(state) !== null)
   for (const [key, value] of Object.entries({ ...compactFilters(state.filters), ...shownAnnotationFilters(state) })) {
     if (key === 'currentOnly') continue
     total += Array.isArray(value) ? value.length : 1

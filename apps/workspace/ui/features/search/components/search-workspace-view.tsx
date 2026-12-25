@@ -26,7 +26,7 @@ import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
@@ -407,7 +407,7 @@ export function SearchWorkspaceView({
             type="single"
             segmented
             size="sm"
-            value={state.kinds?.length === 1 ? state.kinds[0] : ALL_KINDS}
+            value={severalKinds(state) ? '' : (state.kinds?.[0] ?? ALL_KINDS)}
             onValueChange={(value) => {
               if (value) onStateChange({ ...state, kinds: value === ALL_KINDS ? null : [value as SearchKind] })
             }}

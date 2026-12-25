@@ -74,6 +74,8 @@ export function useSearchLabels(): SearchLabels {
           return documentType(v.value) ?? v.value
         case 'readState':
           return readState(v.value)
+        case 'kinds':
+          return new Intl.ListFormat(locale, { type: 'conjunction' }).format(v.kinds.map((kind) => t(`kinds.${kind}`)))
         case 'annotationStatus':
           return t(`annotation.statuses.${v.value}`)
         case 'annotationKind':

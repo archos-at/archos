@@ -1,5 +1,5 @@
-import type { AnnotationFilters, DocumentFilters, FactFilter } from '@/lib/search/search-wire'
-import { compactFilters, EMPTY_SEARCH_STATE, shownAnnotationFilters, withOlderRevisions, type SearchUrlState } from './search-url'
+import type { AnnotationFilters, DocumentFilters, FactFilter, SearchKind } from '@/lib/search/search-wire'
+import { compactFilters, EMPTY_SEARCH_STATE, severalKinds, shownAnnotationFilters, withOlderRevisions, type SearchUrlState } from './search-url'
 
 export type ActiveFilterValue =
   | { kind: 'text'; text: string }
@@ -9,6 +9,7 @@ export type ActiveFilterValue =
   | { kind: 'fact'; fact: FactFilter }
   | { kind: 'factKey'; key: string }
   | { kind: 'range'; from: string | number | null; to: string | number | null }
+  | { kind: 'kinds'; kinds: readonly SearchKind[] }
   | { kind: 'project'; projectId: string }
   | { kind: 'annotationStatus'; value: string }
   | { kind: 'annotationKind'; value: string }
@@ -38,6 +39,8 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
   const text = (entry: string): ActiveFilterValue => ({ kind: 'text', text: entry })
   const same = (entry: string): string => entry
 
+  const kinds = severalKinds(state)
+  if (kinds) out.push({ id: 'kinds', labelKey: 'kindFilter.label', value: { kind: 'kinds', kinds }, next: { ...state, kinds: null } })
   if (state.projectId) {
     out.push({ id: 'project', labelKey: 'facets.project', value: { kind: 'project', projectId: state.projectId }, next: { ...state, projectId: null } })
   }
@@ -108,7 +111,7 @@ function activeAnnotationFilters(state: SearchUrlState): ActiveFilter[] {
 }
 
 export function clearFilters(state: SearchUrlState): SearchUrlState {
-  return { ...state, filters: EMPTY_SEARCH_STATE.filters, annotationFilters: undefined, projectId: null }
+  return { ...state, kinds: severalKinds(state) ? null : state.kinds, filters: EMPTY_SEARCH_STATE.filters, annotationFilters: undefined, projectId: null }
 }
 
 export function splitList(value: string): string[] {
