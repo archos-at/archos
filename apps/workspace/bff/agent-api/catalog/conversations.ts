@@ -494,7 +494,7 @@ export const conversationsOperations = [
     summary: 'Check that quotes stand in the documents they are taken from, and show the answer with them',
     description:
       'Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), ' +
-      '`absent`, `unread` (no text to compare yet, or a held copy) or `no-document`. Quotes from base knowledge found with knowledge-search ' +
+      '`absent`, `unread` (no text to compare yet, or a held copy), `no-document` or `not-checked` (a licensed copy’s daily checks are used up). Quotes from base knowledge found with knowledge-search ' +
       'are checked by the same ids. Of a licensed copy of a standard an agent learns the verdict and page, never the place on it. ' +
       'Without `page` the whole document is ' +
       'searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer ' +

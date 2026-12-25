@@ -21,7 +21,7 @@ export async function storedPagePicture(session: AuthorizedSession, documentId: 
   return pictureResponse(drawn, 'private, max-age=300')
 }
 
-/** A page of a base-knowledge file released to the person's office; null when the id names none. Never cached, so a withdrawal holds. */
+/** A page of a base-knowledge file released to the person's office; null when the id names none. */
 export async function basePagePicture(organizationId: string, documentId: string, page: number, longSide?: number): Promise<Response | null> {
   const file = await releasedCorpusDocument(organizationId, documentId)
   if (!file) return null

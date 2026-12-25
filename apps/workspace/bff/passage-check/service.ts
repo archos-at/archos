@@ -2,14 +2,14 @@ import 'server-only'
 import { isAuthzRefusal, NotFoundError } from '@/lib/api/errors'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { licensedCopiesForAgent } from '@/lib/base-knowledge/door-guard'
+import { licensedCheckRefusal, licensedCopiesForAgent } from '@/lib/base-knowledge/door-guard'
 import { isTextHeld } from '@/lib/base-knowledge/text-guard'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { corpusStoredFile } from '@/lib/knowledge/corpus-files'
 import { releasedCorpusDocument, type ReleasedFile } from '@/lib/knowledge/released-corpus'
 import { describeResource } from '@/lib/sharing/registry'
-import { kindOfStored, placeFinder, type QuotePlace } from './find-place'
+import { kindOfStored, placeFinder } from './find-place'
 import type { CheckedQuote, PassageCheckRequest, PassageCheckResult } from './wire'
 
 export async function documentOrNone(session: AuthorizedSession, id: string): Promise<Document | null> {
@@ -53,8 +53,10 @@ export async function checkPassages(session: AuthorizedSession, asked: PassageCh
   const placeOf = placeFinder()
 
   /** A licensed copy tells an agent whether and on which page its words stand, never where on it; a held one is not compared. */
-  async function ofLicensedCopy(document: Document, page: number | undefined, quote: string): Promise<QuotePlace> {
+  async function ofLicensedCopy(document: Document, page: number | undefined, quote: string): Promise<Pick<CheckedQuote, 'verdict' | 'page' | 'reason'>> {
     if (await isTextHeld(session.organizationId, document.id)) return { verdict: 'unread', page }
+    const refusal = await licensedCheckRefusal(session, document.id)
+    if (refusal) return { verdict: 'not-checked', page, reason: refusal }
     const { verdict, page: found } = await placeOf(document, { page, quote })
     return { verdict, page: found }
   }

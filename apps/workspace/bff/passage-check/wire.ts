@@ -33,8 +33,8 @@ export const passageCheckSchema = z
   .strict()
 export type PassageCheckRequest = z.infer<typeof passageCheckSchema>
 
-/** `verbatim`: the words stand there. `absent`: they do not. `unread`: the text cannot be compared (not read yet, or a held copy). `no-document`: neither a document of the person nor base knowledge released to their office. */
-export const QUOTE_VERDICTS = ['verbatim', 'absent', 'unread', 'no-document'] as const
+/** `verbatim`: the words stand there. `absent`: they do not. `unread`: the text cannot be compared (not read yet, or a held copy). `no-document`: neither a document of the person nor base knowledge released to their office. `not-checked`: the day's checks of a licensed copy are used up; nothing is known about the quote. */
+export const QUOTE_VERDICTS = ['verbatim', 'absent', 'unread', 'no-document', 'not-checked'] as const
 export type QuoteVerdict = (typeof QUOTE_VERDICTS)[number]
 
 export interface CheckedQuote {
@@ -46,6 +46,7 @@ export interface CheckedQuote {
   page?: number
   quote: string
   verdict: QuoteVerdict
+  reason?: string
   regions?: PageRegion[]
   url?: string
 }
