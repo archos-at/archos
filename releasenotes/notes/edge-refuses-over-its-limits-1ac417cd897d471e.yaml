@@ -1,0 +1,10 @@
+---
+# area: general
+# date: 2026-12-25
+operators:
+  - >
+    The edge now refuses requests over its limits instead of only counting
+    them. Per client address and minute: app 3000, sign-in 60, new chat
+    connections 120, website 600, platform agent gateway 3000. In 99 of 100
+    minutes all of production together stays far below each. Set
+    rateLimitShadowMode to true to only count again.
