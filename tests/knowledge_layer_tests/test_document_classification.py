@@ -1,5 +1,4 @@
 import json
-from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import httpx
@@ -9,11 +8,8 @@ from agent.common import decisions
 from agent.knowledge import document_classification
 from agent.knowledge.document_classification import DISCIPLINE_TAGS
 from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
-from agent.knowledge.document_classification import MAX_TAGS
-from agent.knowledge.document_classification import classify_document_tags
+from agent.knowledge.document_classification import decide_document_tags
 from agent.knowledge.document_classification import fallback_summary_from_text
-from agent.knowledge.document_classification import reconcile_image_tags
-from agent.knowledge.document_classification import summarize_document_text
 
 
 class TestFallbackSummaryFromText:
@@ -31,59 +27,6 @@ class TestFallbackSummaryFromText:
         assert fallback_summary_from_text(None) is None
         assert fallback_summary_from_text("") is None
         assert fallback_summary_from_text("   \n\t ") is None
-
-
-def _llm_returning(content: str) -> MagicMock:
-    llm = MagicMock()
-    llm.invoke.return_value = MagicMock(content=content)
-    return llm
-
-
-class TestVocabulary:
-    def test_only_the_token_is_stored_never_its_german_label(self):
-        assert classify_document_tags("text", "f.eml", _llm_returning('["Korrespondenz", "correspondence"]')) == [
-            "correspondence"
-        ]
-
-
-class TestClassifyDocumentTags:
-    @pytest.fixture(autouse=True)
-    def _no_decision(self):
-        with patch.object(document_classification, "decide_document_tags", return_value=None):
-            yield
-
-    def test_valid_json_array(self):
-        llm = _llm_returning('["Grundriss", "Brandschutz"]')
-        assert classify_document_tags("text", "f.pdf", llm) == ["Grundriss", "Brandschutz"]
-
-    def test_fenced_json_is_stripped(self):
-        llm = _llm_returning('```json\n["Schnitt", "Schallschutz"]\n```')
-        assert classify_document_tags("text", "f.pdf", llm) == ["Schnitt", "Schallschutz"]
-
-    def test_invalid_output_returns_none(self):
-        llm = _llm_returning("I think this is a floor plan, probably.")
-        assert classify_document_tags("text", "f.pdf", llm) is None
-
-    def test_off_vocabulary_tags_are_dropped(self):
-        llm = _llm_returning('["Feuerschutz", "Brandschutz", "MadeUpCategory", "Grundriss"]')
-        result = classify_document_tags("text", "f.pdf", llm)
-        assert result == ["Brandschutz", "Grundriss"]
-        assert "Feuerschutz" not in result
-        assert "MadeUpCategory" not in result
-
-    def test_duplicates_deduplicated_preserving_order(self):
-        llm = _llm_returning('["Grundriss", "Grundriss", "Schnitt"]')
-        assert classify_document_tags("text", "f.pdf", llm) == ["Grundriss", "Schnitt"]
-
-    def test_capped_at_five(self):
-        llm = _llm_returning('["Grundriss", "Schnitt", "Ansicht", "Detail", "Standsicherheit", "Brandschutz"]')
-        result = classify_document_tags("text", "f.pdf", llm)
-        assert len(result) == 5
-
-    def test_llm_exception_returns_none(self):
-        llm = MagicMock()
-        llm.invoke.side_effect = RuntimeError("LLM down")
-        assert classify_document_tags("text", "f.pdf", llm) is None
 
 
 def _decision(type_choice: str, type_probabilities: dict, disciplines: dict[int, float]) -> dict:
@@ -122,48 +65,43 @@ class TestTagsAreDecided:
             f"discipline_{i}" for i in range(len(DISCIPLINE_TAGS))
         ]
 
-    def test_a_decision_replaces_the_generative_call(self, endpoint):
+    def test_the_type_comes_first_then_the_sure_disciplines(self, endpoint):
         install, seen = endpoint
-        llm = MagicMock()
         with install(_decision("Gutachten", {"Gutachten": 0.9}, {4: 0.52, 5: 0.96})):
-            tags = classify_document_tags("Bauphysikalisches Gutachten …", "bp.pdf", llm)
+            tags = decide_document_tags("Bauphysikalisches Gutachten …", "bp.pdf")
         assert tags == ["Gutachten", "Energieeinsparung/Wärmeschutz"]
-        llm.invoke.assert_not_called()
         assert seen["body"]["state"]["file_name"] == "bp.pdf"
 
-    def test_an_unsure_type_is_no_decision_and_the_prompt_tags(self, endpoint):
+    def test_an_unsure_type_is_no_decision(self, endpoint):
         install, _ = endpoint
         with install(_decision("Bebauungsplan", {"Bebauungsplan": 0.55, "Flächenwidmungsplan": 0.45}, {})):
-            tags = classify_document_tags("Plandokument …", "pd.pdf", _llm_returning('["Flächenwidmungsplan"]'))
-        assert tags == ["Flächenwidmungsplan"]
+            assert decide_document_tags("Plandokument …", "pd.pdf") is None
 
     def test_one_type_only(self, endpoint):
         install, _ = endpoint
         with install(_decision("Sonstiges", {"Sonstiges": 0.85, "Vertrag": 0.15}, {})):
-            assert classify_document_tags("Protokoll …", "p.pdf", None) == ["Sonstiges"]
+            assert decide_document_tags("Protokoll …", "p.pdf") == ["Sonstiges"]
 
     def test_at_most_three_disciplines_most_likely_first(self, endpoint):
         install, _ = endpoint
         with install(_decision("Gutachten", {"Gutachten": 1.0}, {0: 0.82, 1: 0.95, 2: 0.7, 3: 0.9, 4: 0.85})):
-            tags = classify_document_tags("…", "g.pdf", None)
+            tags = decide_document_tags("…", "g.pdf")
         assert tags == ["Gutachten", "Brandschutz", "Nutzungssicherheit/Barrierefreiheit", "Schallschutz"]
 
-    def test_a_failed_decision_falls_back_to_the_prompt(self, endpoint):
+    def test_a_failed_decision_tags_nothing(self, endpoint):
         install, _ = endpoint
         with install(None, status=503):
-            tags = classify_document_tags("text", "f.pdf", _llm_returning('["Grundriss"]'))
-        assert tags == ["Grundriss"]
+            assert decide_document_tags("text", "f.pdf") is None
 
     def test_an_answer_outside_the_vocabulary_is_no_decision(self, endpoint):
         install, _ = endpoint
         with install(_decision("Feuerschutz", {"Feuerschutz": 1.0}, {})):
-            tags = classify_document_tags("text", "f.pdf", _llm_returning('["Schnitt"]'))
-        assert tags == ["Schnitt"]
+            assert decide_document_tags("text", "f.pdf") is None
 
     def test_correspondence_is_a_type_the_decision_offers_and_keeps(self, endpoint):
         install, seen = endpoint
         with install(_decision("correspondence", {"correspondence": 0.93, "Sonstiges": 0.07}, {})):
-            tags = classify_document_tags("Sehr geehrte Frau Rainer, …", "AW_Termin.eml", None)
+            tags = decide_document_tags("Sehr geehrte Frau Rainer, …", "AW_Termin.eml")
         assert tags == ["correspondence"]
         criteria = seen["body"]["questions"]["type"]["criteria"]
         assert "letter or e-mail exchanged between parties" in criteria["correspondence"]
@@ -172,15 +110,8 @@ class TestTagsAreDecided:
     def test_empty_text_asks_nothing(self, endpoint):
         install, seen = endpoint
         with install(_decision("Foto", {"Foto": 1.0}, {})):
-            assert document_classification.decide_document_tags("   ", "f.pdf") is None
+            assert decide_document_tags("   ", "f.pdf") is None
         assert "body" not in seen
-
-
-class TestSummarizeDocumentText:
-    def test_llm_exception_returns_none(self):
-        llm = MagicMock()
-        llm.invoke.side_effect = RuntimeError("boom")
-        assert summarize_document_text("text", "f.pdf", llm) is None
 
 
 class TestTheDokumentartIsSuggested:
@@ -205,40 +136,3 @@ class TestTheDokumentartIsSuggested:
         install, _ = endpoint
         with install(None, status=503):
             assert document_classification.suggest_doc_class("text", "f.pdf") is None
-
-
-class TestReconcileImageTags:
-    def test_a_photo_of_a_plan_is_foto_and_floor_plan(self):
-        result = reconcile_image_tags(
-            ["Grundriss", "Brandschutz", "Schallschutz"], content_type="image", segment_types=["photo"]
-        )
-        assert result == ["Foto", "Grundriss", "Brandschutz", "Schallschutz"]
-
-    def test_foto_is_not_doubled_when_the_classifier_already_said_it(self):
-        result = reconcile_image_tags(["Brandschutz", "Foto"], content_type="image", segment_types=["photo"])
-        assert result == ["Foto", "Brandschutz"]
-
-    @pytest.mark.parametrize("tags", [None, []])
-    def test_a_photo_with_no_classifier_tags_is_foto(self, tags):
-        assert reconcile_image_tags(tags, content_type="image", segment_types=["photo"]) == ["Foto"]
-
-    def test_one_photo_segment_among_many_is_enough(self):
-        segments = (kind for kind in ["legend", "photo"])  # a generator, as the adapter passes it
-        assert reconcile_image_tags(["Grundriss"], content_type="image", segment_types=segments) == [
-            "Foto",
-            "Grundriss",
-        ]
-
-    @pytest.mark.parametrize("content_type", ["drawing", "chart", None])
-    def test_a_non_image_with_a_photo_segment_is_unchanged(self, content_type):
-        tags = ["Grundriss", "Brandschutz"]
-        assert reconcile_image_tags(tags, content_type=content_type, segment_types=["photo"]) == tags
-
-    def test_an_image_without_a_photo_segment_is_unchanged(self):
-        tags = ["Schnitt", "Brandschutz"]
-        assert reconcile_image_tags(tags, content_type="image", segment_types=["legend"]) == tags
-
-    def test_the_result_is_capped_at_max_tags(self):
-        result = reconcile_image_tags(list(DISCIPLINE_TAGS), content_type="image", segment_types=["photo"])
-        assert len(result) == MAX_TAGS
-        assert result == ["Foto", *DISCIPLINE_TAGS[: MAX_TAGS - 1]]

@@ -151,7 +151,7 @@ files_up() {
 model_provider_env() {
   if [ "$LOCAL_STACK_LLM" != fake ]; then echo "OPENROUTER_API_KEY=$LOCAL_STACK_BACKEND_LLM_KEY"; return; fi
   local fake="http://127.0.0.1:$LOCAL_STACK_LLM_PORT/api/v1" name settings=""
-  for name in OPENROUTER LLM EMBED VLM RERANKER SUMMARY_LLM CONSISTENCY_LLM BACKFILL_SUMMARY SKILL_REVIEW_LLM; do
+  for name in OPENROUTER LLM EMBED VLM RERANKER SUMMARY_LLM CONSISTENCY_LLM SKILL_REVIEW_LLM; do
     settings="$settings ${name}_BASE_URL=$fake ${name}_API_KEY=local-stack-fake-llm"
   done
   echo "$settings DECISIONS_URL=$fake/decisions DECISIONS_API_KEY=local-stack-fake-llm"

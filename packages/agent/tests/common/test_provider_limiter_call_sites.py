@@ -30,9 +30,6 @@ CHAT_MODEL_HOMES = {
     "packages/agent/src/agent/common/llm_factory.py": (
         "get_langchain_llm, the one place a chat model is taken from NAT"
     ),
-    "evals/turn_census/render_fixture_permits.py": (
-        "runs outside NAT; its model goes through enforce_chat_request_contract, the slot seam"
-    ),
     "evals/licensed_eval.py": (
         "an eval outside NAT; its model goes through enforce_chat_request_contract, the seam it measures"
     ),

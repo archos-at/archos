@@ -179,9 +179,7 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
 
     from agent.common.claim_judge import CheckReply
     from agent.common.llm_factory import strict_json_response_format
-    from agent.knowledge.dossier import DossierReply
     from agent.knowledge.folder_cards.build import CardReply
-    from agent.knowledge.permit_extraction import PermitExtraction
     from agent.knowledge.project_experience import ChosenFiles
     from agent.knowledge.project_experience import DecisionReply
     from agent.knowledge.project_experience import FingerprintReply
@@ -191,9 +189,7 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
 
     bound = (
         CheckReply,
-        DossierReply,
         CardReply,
-        PermitExtraction,
         ChosenFiles,
         DecisionReply,
         FingerprintReply,
