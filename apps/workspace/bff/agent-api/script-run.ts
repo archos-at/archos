@@ -6,6 +6,7 @@ import WebSocket from 'ws'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
+import { textOf, valueOf } from './discovery-results'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
 import { printValue, quoted } from './print'
@@ -57,7 +58,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'argument is what call-operation takes as `input`), and `await Promise.all(ids.map((id) => tools.document_get({ … })))` ' +
     'runs them side by side. A call resolves to the answer uncut: the operation’s JSON object, or `{ result }` for a list, ' +
     'a text or any other value (`(await tools.project_list({})).result`), with its records beside a text (`sources` of a ' +
-    'search). describe-operation shows the fields each one resolves to, so do not return a whole answer to learn them. The default export receives `input`; what it returns comes back as `value`. ' +
+    'search). Where describe-operation shows the fields a call resolves to, do not return a whole answer to learn them. The default export receives `input`; what it returns comes back as `value`. ' +
     'A refused call throws its reason. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
@@ -128,6 +129,7 @@ interface RunnerBody {
   value: unknown
   stdout: string
   stderr: string
+  runnerFailed: boolean
   files: RunnerFile[]
   durationMs: number
 }
@@ -145,24 +147,6 @@ const CANCELLED = 'the caller cancelled the run'
 function socketUrl(base: string): string {
   const trimmed = base.replace(/\/+$/, '')
   return `${trimmed.replace(/^http/, 'ws')}/run`
-}
-
-function textOf(result: CallToolResult): string | undefined {
-  return result.content
-    ?.filter((part) => part.type === 'text')
-    .map((part) => (part as { text: string }).text)
-    .join('\n')
-}
-
-function valueOf(result: CallToolResult): unknown {
-  if (result.structuredContent !== undefined) return result.structuredContent
-  const text = textOf(result)
-  if (text === undefined) return null
-  try {
-    return JSON.parse(text)
-  } catch {
-    return text
-  }
 }
 
 function refusalText(result: CallToolResult): string {
@@ -290,6 +274,7 @@ function runnerBody(body: unknown): RunnerBody {
     value: record.value ?? null,
     stdout: String(record.stdout ?? ''),
     stderr: String(record.stderr ?? ''),
+    runnerFailed: record.fault === 'runner',
     files,
     durationMs: typeof record.durationMs === 'number' ? record.durationMs : 0,
   }

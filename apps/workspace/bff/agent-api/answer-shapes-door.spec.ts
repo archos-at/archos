@@ -25,7 +25,7 @@ const ctx: McpCallContext = { principal: person }
 
 const textOf = (result: ReturnType<typeof describeOperation>): string => (result.content[0] as { text: string }).text
 
-const described = (args: { name: string; variant?: string }) => textOf(describeOperation(ctx, args))
+const described = (args: { name: string; variant?: string; field?: string }) => textOf(describeOperation(ctx, args))
 
 describe('what a script-run call resolves to, where an agent reads about an operation', () => {
   beforeEach(() => vi.stubEnv('CODE_RUNNER_URL', 'http://runner.test'))
@@ -37,7 +37,15 @@ describe('what a script-run call resolves to, where an agent reads about an oper
 
   it('is the chosen variant’s, and no variant’s until one is chosen', () => {
     expect(described({ name: 'task-get' })).not.toContain('resolves to:')
-    expect(described({ name: 'task-get', variant: 'list' })).toContain('{ tasks: TaskView[]; nextCursor: string | null }')
+    expect(described({ name: 'task-get', variant: 'list' })).toContain('{ nextCursor: string | null; tasks: TaskView[] }')
+  })
+
+  it('opens a type it keeps closed through field', () => {
+    const projects = { name: 'project-list', variant: 'projects' }
+    expect(described(projects)).toContain('Evidence2 {…}')
+    expect(described(projects)).toContain('A type shown as {…} opens with describe-operation and field set to its name.')
+    expect(described({ ...projects, field: 'Evidence2' })).toContain('project-list answers with this type:\nEvidence2 = {')
+    expect(described({ ...projects, field: 'Nobody' })).toContain('no field "Nobody"')
   })
 
   it('comes with the clear match of a search', () => {

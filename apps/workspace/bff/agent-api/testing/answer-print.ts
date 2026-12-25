@@ -1,4 +1,4 @@
-import type { Field, Shape } from './answer-types'
+import { type Field, type Shape, unionOf } from './answer-types'
 
 const LITERALS_SHOWN = 6
 const RECORDS_IN_UNION = 3
@@ -10,6 +10,14 @@ const TOTAL_CHARS = 2_600
 
 type RecordShape = Extract<Shape, { kind: 'record' }>
 
+type Scope = ReadonlyMap<string, string>
+
+interface Defined {
+  readonly name: string
+  readonly record: RecordShape
+  readonly scope: Scope
+}
+
 const isWord = (shape: Shape, of: string): boolean => shape.kind === 'word' && shape.word === of
 
 function singular(field: string): string {
@@ -20,7 +28,10 @@ function singular(field: string): string {
 
 class Printer {
   private readonly names = new Map<string, string>()
-  private readonly queue: { name: string; record: RecordShape }[] = []
+  private readonly expanded = new Set<string>()
+  private readonly queue: Defined[] = []
+  private readonly closed: Defined[] = []
+  private scope: Scope = new Map()
 
   constructor(private readonly named: number) {}
 
@@ -31,7 +42,7 @@ class Printer {
       case 'literal':
         return shape.value
       case 'again':
-        return shape.name
+        return this.scope.get(shape.name) ?? shape.name
       case 'array': {
         const of = this.type(shape.of, singular(hint))
         return shape.of.kind === 'union' ? `(${of})[]` : `${of}[]`
@@ -64,6 +75,8 @@ class Printer {
 
   private record(shape: RecordShape, hint: string): string {
     if (shape.fields.length === 0) return '{}'
+    const [first] = shape.fields
+    if (!shape.name && shape.fields.length === 1 && first?.name === 'result') return `{ ${this.field(first)} }`
     const simple = shape.fields.every((field) => field.shape.kind === 'word' || field.shape.kind === 'literal')
     if (simple && !shape.name) {
       const inline = `{ ${shape.fields.map((field) => this.field(field)).join('; ')} }`
@@ -74,11 +87,14 @@ class Printer {
     const body = JSON.stringify(shape.fields)
     let name = base
     for (let at = 2; this.names.has(name) && this.names.get(name) !== body; at += 1) name = `${base}${at}`
-    if (this.names.has(name)) return name
-    if (this.names.size >= this.named) return `${name} {…}`
-    this.names.set(name, body)
-    this.queue.push({ name, record: shape })
-    return name
+    if (!this.names.has(name)) {
+      const scope = shape.name ? new Map([...this.scope, [shape.name, name]]) : this.scope
+      const open = this.names.size < this.named
+      this.names.set(name, body)
+      if (open) this.expanded.add(name)
+      ;(open ? this.queue : this.closed).push({ name, record: shape, scope })
+    }
+    return this.expanded.has(name) ? name : `${name} {…}`
   }
 
   field({ name, optional, shape }: Field): string {
@@ -102,31 +118,52 @@ class Printer {
     return `${head}{\n${lines.map((line) => `  ${line}`).join('\n')}\n}`
   }
 
+  private define({ name, record, scope }: Defined): string {
+    this.scope = scope
+    return this.block(`${name} = `, record.fields)
+  }
+
   definitions(): string[] {
     const out: string[] = []
-    for (let next = this.queue.shift(); next; next = this.queue.shift()) out.push(this.block(`${next.name} = `, next.record.fields))
+    for (let next = this.queue.shift(); next; next = this.queue.shift()) out.push(this.define(next))
+    return out
+  }
+
+  openable(): [string, string][] {
+    const out: [string, string][] = []
+    for (let next = this.closed.shift(); next; next = this.closed.shift()) out.push([next.name, this.define(next)])
     return out
   }
 }
 
-/** What a script-run call resolves to: the object the route answers, any other value under `result`. */
+const passesThrough = (shape: Shape): boolean => shape.kind === 'record' || shape.kind === 'dictionary' || shape.kind === 'again' || isWord(shape, 'unknown')
+
+/** As the door decides it for each value: an object as it is, another under `result`, no body as `{ result: null }`. */
 export function asScriptSees(shape: Shape): Shape {
-  if (shape.kind === 'record' || shape.kind === 'dictionary' || isWord(shape, 'unknown')) return shape
-  if (shape.kind === 'union' && shape.members.every((member) => member.kind === 'record' || member.kind === 'dictionary')) return shape
-  return { kind: 'record', name: null, fields: isWord(shape, 'nothing') ? [] : [{ name: 'result', optional: false, shape }] }
+  const members = shape.kind === 'union' ? shape.members : [shape]
+  const objects = members.filter(passesThrough)
+  const others = members.filter((member) => !passesThrough(member)).map((member): Shape => (isWord(member, 'nothing') ? { kind: 'word', word: 'null' } : member))
+  const wrapped: Shape[] = others.length > 0 ? [{ kind: 'record', name: null, fields: [{ name: 'result', optional: false, shape: unionOf(others) }] }] : []
+  return unionOf([...wrapped, ...objects])
 }
 
-function printed(shape: Shape, named: number): string {
+export interface PrintedShape {
+  readonly answer: string
+  readonly openable: Readonly<Record<string, string>>
+}
+
+function printed(shape: Shape, named: number): PrintedShape {
   const printer = new Printer(named)
   const seen = asScriptSees(shape)
   const top = seen.kind === 'record' && seen.fields.length > 0 ? printer.block('', seen.fields) : printer.type(seen, 'Answer')
-  return [top, ...printer.definitions()].join('\n')
+  const answer = [top, ...printer.definitions()].join('\n')
+  return { answer, openable: Object.fromEntries(printer.openable().sort(([a], [b]) => (a < b ? -1 : 1))) }
 }
 
-export function printShape(shape: Shape): string {
+export function printShape(shape: Shape): PrintedShape {
   for (let named = NAMED_RECORDS; named > 0; named -= 1) {
     const text = printed(shape, named)
-    if (text.length <= TOTAL_CHARS) return text
+    if (text.answer.length <= TOTAL_CHARS) return text
   }
   return printed(shape, 0)
 }

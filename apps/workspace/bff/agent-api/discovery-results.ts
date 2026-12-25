@@ -34,6 +34,25 @@ export function said(text: string, value: unknown): CallToolResult {
   return { content: [{ type: 'text', text }], structuredContent: structuredOf(value) }
 }
 
+export function textOf(result: CallToolResult): string | undefined {
+  return result.content
+    ?.filter((part) => part.type === 'text')
+    .map((part) => (part as { text: string }).text)
+    .join('\n')
+}
+
+/** What a script-run call of an operation resolves to. */
+export function valueOf(result: CallToolResult): unknown {
+  if (result.structuredContent !== undefined) return result.structuredContent
+  const text = textOf(result)
+  if (text === undefined) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
 export function failure(message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: message }] }
 }
@@ -84,6 +103,7 @@ function redirectResult(opName: string, location: string): CallToolResult {
       },
       { type: 'resource_link', uri: location, name: opName, description: 'Expires shortly; request it again when needed.' },
     ],
+    structuredContent: { redirect: true, location },
   }
 }
 

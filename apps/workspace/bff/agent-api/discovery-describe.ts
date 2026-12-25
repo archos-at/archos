@@ -3,7 +3,7 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
-import { answerShapeOf } from './answer-shape'
+import { answerShapeOf, answerTypeOf } from './answer-shape'
 import { layerSchema, resolveField } from './layered-schema'
 import { featureValueResult, problemCodeOf, refusalStatusOf } from './discovery-call'
 import { unknownOperation } from './unknown-operation'
@@ -92,6 +92,11 @@ function answerFields(principal: AgentPrincipal, routes: VariantRoutes): { answe
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
 
+function openedType(principal: AgentPrincipal, name: string, routes: VariantRoutes, field: string | undefined): Described | null {
+  const answerType = field !== undefined && offersScriptRun(principal) ? answerTypeOf(routes, field) : undefined
+  return answerType ? { described: { name, field, answerType } } : null
+}
+
 const CODE_TIER = { tier: 'code', runsFrom: CODE_MODE_LINE } as const
 
 function codeTierOf(codeOnly: boolean): Partial<typeof CODE_TIER> {
@@ -141,6 +146,8 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
   }
   const routes = op.variants[variant] as VariantRoutes
   const route = isShelfRoutes(routes) ? routes.project : routes
+  const opened = openedType(ctx.principal, op.name, routes, field)
+  if (opened) return opened
   const view = schemaView(op.name, flatVariantSchemaOf(op, variant), field)
   if ('refusal' in view) return view
   return {
@@ -180,6 +187,8 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
   const op = findCallableOperation(ctx.principal, name)
   if (!op) return null
   if ('variants' in op) return describedMerged(ctx, op, field, variant)
+  const opened = openedType(ctx.principal, op.name, op, field)
+  if (opened) return opened
   const view = schemaView(op.name, flatInputSchemaOf(op), field)
   if ('refusal' in view) return view
   return {
@@ -213,7 +222,7 @@ export function describeOperation(ctx: McpCallContext, args: unknown): CallToolR
   const found = described(ctx, parsed.data.name, parsed.data.field, parsed.data.variant)
   if (!found) {
     const refusal = unknownOperation(ctx, parsed.data.name)
-    recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
+    recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
   }
   if ('refusal' in found) {
@@ -227,6 +236,7 @@ export function describeOperation(ctx: McpCallContext, args: unknown): CallToolR
   recordOperationCalled(ctx, { operation: 'describe-operation', domain, decision: 'run', status: 200, startedAt })
   const to = renamedTo(parsed.data.name)
   const notice = to && to !== parsed.data.name ? `"${parsed.data.name}" is now ${to}; call ${to} instead.` : undefined
-  const text = describedText(found.described)
+  const { answerType } = found.described
+  const text = typeof answerType === 'string' ? `${parsed.data.name} answers with this type:\n${answerType}` : describedText(found.described)
   return said(notice ? `${notice}\n\n${text}` : text, found.described)
 }

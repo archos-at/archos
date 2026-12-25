@@ -16,8 +16,16 @@ describe('the answer shape of every operation', () => {
   it('is what its route handler returns', { timeout: 180_000 }, () => {
     const shapes = answerShapes(WORKSPACE, described)
     const names = [...shapes.keys()].sort()
-    const untyped = names.filter((name) => printShape(shapes.get(name)!) === 'unknown')
-    const printed = Object.fromEntries(names.filter((name) => !untyped.includes(name)).map((name) => [name, printShape(shapes.get(name)!).split('\n')]))
+    const printouts = names.map((name) => [name, printShape(shapes.get(name)!)] as const)
+    const untyped = printouts.flatMap(([name, { answer }]) => (answer === 'unknown' ? [name] : []))
+    const printed = Object.fromEntries(
+      printouts
+        .filter(([name]) => !untyped.includes(name))
+        .flatMap(([name, { answer, openable }]) => [
+          [name, answer.split('\n')],
+          ...Object.entries(openable).map(([type, definition]) => [`${name}#${type}`, definition.split('\n')]),
+        ]),
+    )
     expectGenerated(GENERATED, `${JSON.stringify(printed, null, 2)}\n`)
     expect(untyped, 'operations whose route answers a type the compiler cannot tell').toEqual([])
   })

@@ -10,7 +10,9 @@ import type { TaskPage, TaskView } from '@/lib/tasks/task-wire'
 import type { FolderRow } from '@/lib/documents/shelf-folders'
 import type { Project } from '@/lib/db/schema/projects'
 import { findOperation } from './catalog'
-import { printShape } from './testing/answer-print'
+import { fromOperationResult, valueOf } from './discovery-results'
+import { readResponseBody } from './dispatch'
+import { asScriptSees, printShape } from './testing/answer-print'
 import { answerShapes, programFor, routeFileOf, type Shape } from './testing/answer-types'
 
 const SESSION = vi.hoisted(() => ({
@@ -95,6 +97,17 @@ vi.mock('@/lib/conversations/service', () => ({
   listConversations: vi.fn(async (): ReturnType<typeof listConversations> => ({ conversations: [FIXTURES.conversation], nextCursor: 'n' })),
   createConversation: vi.fn(),
   deleteOwnConversations: vi.fn(),
+  getConversation: vi.fn(),
+  deleteConversation: vi.fn(async () => undefined),
+  updateConversationEngagement: vi.fn(),
+  updateConversationTitle: vi.fn(async () => {
+    const { contentLocked: _locked, shared: _shared, ...row } = FIXTURES.conversation
+    return row
+  }),
+}))
+vi.mock('@/lib/conversations/temporary', () => ({ setConversationTemporary: vi.fn() }))
+vi.mock('@/lib/documents/document-delivery', () => ({
+  getDocumentDownload: vi.fn(async () => ({ downloadUrl: 'https://files.example/a?sig=1', filename: 'a.pdf', contentType: 'application/pdf', fileSize: 3 })),
 }))
 vi.mock('@/lib/skills/service', () => ({
   listSkills: vi.fn(async (): ReturnType<typeof listSkills> => ({ skills: [FIXTURES.skill], categories: [{ id: 'k', name: 'Files', description: null, slug: null, sortOrder: 1, scope: 'org' }] })),
@@ -120,15 +133,22 @@ const WORKSPACE = fileURLToPath(new URL('../../', import.meta.url))
 interface Asked {
   readonly name: string
   readonly params?: Record<string, string>
+  readonly query?: string
   readonly body?: unknown
+  readonly hands?: object
 }
 
 const ASKED: readonly Asked[] = [
   { name: 'task-list', params: { id: 'p1' } },
   { name: 'task-get', params: { id: 'p1', taskId: 't1' } },
   { name: 'task-create', params: { id: 'p1' }, body: { name: 'Check', prompt: 'Check it', dataSources: ['project'] } },
-  { name: 'task-delete', params: { id: 'p1', taskId: 't1' } },
-  { name: 'project-list' },
+  { name: 'task-delete', params: { id: 'p1', taskId: 't1' }, hands: { result: null } },
+  { name: 'project-list', hands: { result: [{ name: 'House' }] } },
+  { name: 'project-list', query: 'nameContains=Houses', hands: { result: [], similar: [{ name: 'House' }] } },
+  { name: 'conversation-update', params: { id: 'c1' }, body: { title: 'Stairs' }, hands: { id: 'c1' } },
+  { name: 'conversation-delete', params: { id: 'c1' }, hands: { result: null } },
+  { name: 'document-download', params: { id: 'd1' }, hands: { filename: 'a.pdf' } },
+  { name: 'document-download', params: { id: 'd1' }, query: 'redirect=1', hands: { redirect: true, location: 'https://files.example/a?sig=1' } },
   { name: 'norm-list' },
   { name: 'inbox-list' },
   { name: 'conversation-list' },
@@ -144,17 +164,17 @@ const routeOf = (name: string) => {
   return found
 }
 
-async function answered({ name, params = {}, body }: Asked): Promise<unknown> {
+async function answered({ name, params = {}, query, body }: Asked): Promise<unknown> {
   const op = routeOf(name)
   const handler = (await op.load())[op.method]!
-  const url = `https://archos.test${op.path.replace(/\[([^\]]+)\]/g, (_, key: string) => params[key]!)}`
+  const path = op.path.replace(/\[([^\]]+)\]/g, (_, key: string) => params[key]!)
   const response = await handler(
-    new Request(url, { method: op.method, ...(body ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}) }),
+    new Request(`https://archos.test${path}${query ? `?${query}` : ''}`, { method: op.method, ...(body ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}) }),
     { params: Promise.resolve(params) },
   )
-  expect(response.status, name).toBeLessThan(300)
-  if (response.status === 204) return undefined
-  return response.headers.get('content-type')?.startsWith('text/') ? response.text() : response.json()
+  expect(response.status, name).toBeLessThan(400)
+  const answer = { status: response.status, ok: true, body: await readResponseBody(response), replayed: false }
+  return valueOf(fromOperationResult(op, answer, { params }, null))
 }
 
 /** Where an answer and its shape disagree: an undeclared key, a missing one, or a value of another type. */
@@ -197,15 +217,17 @@ function disagreements(shape: Shape, value: unknown, at = '$'): string[] {
 describe('the shape an operation is described with', () => {
   let shapes: ReadonlyMap<string, Shape>
   beforeAll(() => {
-    shapes = answerShapes(WORKSPACE, ASKED.map(({ name }) => routeOf(name)))
+    shapes = answerShapes(WORKSPACE, [...new Set(ASKED.map(({ name }) => name))].map(routeOf))
   }, 120_000)
 
-  it.each(ASKED)('is what the route of $name answers', async (asked) => {
-    expect(disagreements(shapes.get(asked.name)!, await answered(asked))).toEqual([])
+  it.each(ASKED)('is what a script is handed for $name $query', async (asked) => {
+    const value = await answered(asked)
+    if (asked.hands) expect(value).toMatchObject(asked.hands)
+    expect(disagreements(asScriptSees(shapes.get(asked.name)!), value)).toEqual([])
   })
 
   it('is not satisfied by an answer with a field more, a field less or another type', async () => {
-    const shape = shapes.get('task-get')!
+    const shape = asScriptSees(shapes.get('task-get')!)
     const task = (await answered(ASKED[1]!)) as Record<string, unknown>
     const { name: _name, ...without } = task
     expect(disagreements(shape, { ...task, extra: 1 })).toEqual(['$.extra is answered and not in the shape'])
@@ -214,28 +236,72 @@ describe('the shape an operation is described with', () => {
   })
 })
 
+function programWith(sources: Readonly<Record<string, string>>): ts.Program {
+  const virtual = new Map(Object.entries(sources).map(([path, source]) => [routeFileOf(WORKSPACE, path), source]))
+  return programFor(WORKSPACE, [...virtual.keys()], (options) => {
+    const host = ts.createCompilerHost(options)
+    const { fileExists, getSourceFile, readFile } = host
+    return {
+      ...host,
+      fileExists: (name) => virtual.has(name) || fileExists(name),
+      readFile: (name) => virtual.get(name) ?? readFile(name),
+      getSourceFile: (name, version, ...rest) => {
+        const source = virtual.get(name)
+        return source === undefined ? getSourceFile(name, version, ...rest) : ts.createSourceFile(name, source, version, true)
+      },
+    }
+  })
+}
+
+const probe = { name: 'probe', method: 'GET', path: '/api/probe' } as const
+
+const shownFor = (source: string): string => printShape(answerShapes(WORKSPACE, [probe], programWith({ [probe.path]: source })).get('probe')!).answer
+
 describe('a changed route answer', () => {
-  const route = { name: 'probe', method: 'GET', path: '/api/probe' } as const
-  const file = routeFileOf(WORKSPACE, route.path)
-
-  function shownFor(source: string): string {
-    const program = programFor(WORKSPACE, [file], (options) => {
-      const host = ts.createCompilerHost(options)
-      const { fileExists, getSourceFile, readFile } = host
-      return {
-        ...host,
-        fileExists: (name) => name === file || fileExists(name),
-        readFile: (name) => (name === file ? source : readFile(name)),
-        getSourceFile: (name, version, ...rest) => (name === file ? ts.createSourceFile(name, source, version, true) : getSourceFile(name, version, ...rest)),
-      }
-    })
-    return printShape(answerShapes(WORKSPACE, [route], program).get('probe')!)
-  }
-
   it('changes the shape the committed file is compared with', { timeout: 120_000 }, () => {
     expect(shownFor('export const GET = async () => ({ items: [{ id: "a" }] })')).toBe('{ items: { id: string }[] }')
     expect(shownFor('export const GET = async () => ({ items: [{ id: "a", size: 1 }], next: null as string | null })')).toBe(
       '{ items: { id: string; size: number }[]; next: string | null }',
     )
+  })
+})
+
+describe('the order the compiler reads the routes in', () => {
+  const other = { name: 'other', method: 'GET', path: '/api/a-other' } as const
+  const answer = `
+    type Kind = Record<'alpha' | 'omega', number>
+    declare const many: boolean
+    export const GET = async () => (many ? { kind: null as unknown as Kind, z: 1 } : { a: 'x' as 'alpha' | 'omega' })
+  `
+  const printedAfter = (before: string): string => {
+    const program = programWith({ [other.path]: before, [probe.path]: answer })
+    answerShapes(WORKSPACE, [other], program)
+    return printShape(answerShapes(WORKSPACE, [probe], program).get('probe')!).answer
+  }
+
+  it('does not change a shape', { timeout: 180_000 }, () => {
+    const one = printedAfter("export const GET = async () => ({ first: 'alpha' as const, then: 'omega' as const })")
+    const two = printedAfter("export const GET = async () => ({ first: 'omega' as const, then: 'alpha' as const })")
+    expect(two).toBe(one)
+  })
+})
+
+describe('the types a shape keeps closed', () => {
+  const many = Array.from({ length: 12 }, (_, at) => `part${at}: { evidence: { v${at}: number[]; tag: string } }`).join(', ')
+  const source = `
+    interface Evidence2 { own: boolean }
+    declare const value: { ${many}; evidence2: Evidence2 }
+    export const GET = async () => value
+  `
+
+  it('can each be opened, and no name stands for two of them', { timeout: 120_000 }, () => {
+    const { answer, openable } = printShape(answerShapes(WORKSPACE, [probe], programWith({ [probe.path]: source })).get('probe')!)
+    const text = [answer, ...Object.values(openable)].join('\n')
+    const closed = [...text.matchAll(/(\w+) \{…\}/g)].map(([, name]) => name!)
+    expect(closed.length).toBeGreaterThan(0)
+    expect(Object.keys(openable).sort()).toEqual([...new Set(closed)].sort())
+    const defined = [...text.matchAll(/^(\w+) = /gm)].map(([, name]) => name!)
+    expect(new Set(defined).size).toBe(defined.length)
+    expect(defined.filter((name) => name.startsWith('Evidence')).length).toBe(13)
   })
 })
