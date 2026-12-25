@@ -1,4 +1,4 @@
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
@@ -377,6 +377,38 @@ describe('InputArea', () => {
       disabled: false,
       refusal: `${PRODUCT_NAME} is answering. Attach files once the answer is complete.`,
     })
+  })
+
+  const pasteInto = (field: HTMLElement, files: File[], html: string) =>
+    fireEvent.paste(field, {
+      clipboardData: { files, getData: (type: string) => (type === 'text/html' ? html : '') },
+    })
+
+  test('cells copied from a spreadsheet are pasted as text, not as the picture of them', async () => {
+    render(<InputArea isAuthenticated={true} />)
+
+    const leftToTheField = pasteInto(
+      screen.getByRole('textbox'),
+      [new File(['png'], 'image.png', { type: 'image/png' })],
+      '<table><tr><td>Raum</td><td>12 m²</td></tr></table>'
+    )
+
+    expect(leftToTheField).toBe(true)
+    await Promise.resolve()
+    expect(mockUploadFiles).not.toHaveBeenCalled()
+  })
+
+  test('a copied file is attached', async () => {
+    render(<InputArea isAuthenticated={true} />)
+
+    const leftToTheField = pasteInto(
+      screen.getByRole('textbox'),
+      [new File(['%PDF'], 'plan.pdf', { type: 'application/pdf' })],
+      ''
+    )
+
+    expect(leftToTheField).toBe(false)
+    await waitFor(() => expect(mockUploadFiles).toHaveBeenCalled())
   })
 
   test('is no drop target for a reader who is not signed in', () => {

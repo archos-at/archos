@@ -45,6 +45,17 @@ describe('a photo in the reply composer', () => {
     await waitFor(() => expect(screen.queryByTestId('reply-photos')).not.toBeInTheDocument())
   })
 
+  it('leaves cells copied from a spreadsheet to the field and takes no picture of them', () => {
+    const send = transport()
+    render(<Reply send={send} onSubmit={vi.fn()} />)
+    const paste = (html: string) =>
+      fireEvent.paste(screen.getByTestId('reply'), { clipboardData: { files: [jpeg()], getData: (type: string) => (type === 'text/html' ? html : '') } })
+
+    expect(paste('<table><tr><td>Raum</td><td>12 m²</td></tr></table>')).toBe(true)
+    expect(screen.queryByTestId('reply-photos')).not.toBeInTheDocument()
+    expect(paste('')).toBe(false)
+  })
+
   it('takes a photo back with its ×, from the server too', async () => {
     const send = transport()
     render(<Reply send={send} onSubmit={vi.fn()} />)
