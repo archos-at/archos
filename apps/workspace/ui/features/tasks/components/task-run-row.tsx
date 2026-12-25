@@ -5,10 +5,17 @@ import { CircleDashed, XCircle } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { OFFICE_TIME_ZONE, formatAbsoluteTime } from '@/lib/format'
+import { OFFICE_TIME_ZONE, formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
 import { useHydrated } from '@/hooks/use-hydrated'
-import { cardTimeLabel } from './task-card'
 import { isActiveTask, type TaskRunView } from '../lib/task-view'
+
+const ABSOLUTE_AFTER_MS = 24 * 60 * 60 * 1000
+
+export function cardTimeLabel(iso: string, locale: string, now: number = Date.now()): string {
+  const at = new Date(iso).getTime()
+  if (Number.isNaN(at) || now - at <= ABSOLUTE_AFTER_MS) return formatRelativeTime(iso, locale, now)
+  return formatAbsoluteTime(iso, locale, OFFICE_TIME_ZONE)
+}
 
 export function TaskRunRow({ task, onSelect }: { task: TaskRunView; onSelect: (task: TaskRunView) => void }): JSX.Element {
   const t = useTranslations(tasksCopy)

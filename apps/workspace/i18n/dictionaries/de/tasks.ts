@@ -216,11 +216,8 @@ export const tasks: typeof en.tasks = {
   card: {
     openAria: '„{title}“ öffnen',
     unreviewed: 'Noch nicht geprüft',
-    toReview: 'Zu prüfen',
   },
   result: {
-    document: 'Dokument öffnen',
-    conversation: 'Im Chat fortsetzen',
     latest: 'Letztes Ergebnis',
     showLatest: 'Letztes Ergebnis zeigen',
     openReport: 'Bericht öffnen',

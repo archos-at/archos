@@ -340,14 +340,12 @@ export function TasksPanel({
 
   const feed = (
     <TaskList
-      projectId={projectId}
       tasks={tasks}
       loading={loading}
       failed={failed}
       filter={filter}
       onFilterChange={setFilter}
       onSelectTask={openRun}
-      embedded
       onRetry={() => {
         firstLoadRef.current = true
         setLoading(true)

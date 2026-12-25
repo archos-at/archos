@@ -7,7 +7,6 @@ import { I18nProvider } from '@/i18n'
 import { UserMessage } from '@/features/chat/components/UserMessage'
 import { TaskCreatedCard } from '@/features/cards/components/TaskCreatedCard'
 import { RunBlock } from '@/features/runs/components/RunBlock'
-import { RunBlockLine } from '@/features/runs/components/RunBlockLine'
 import {
   RUN_CANCELLED,
   RUN_CREATED,
@@ -22,7 +21,6 @@ import { PRODUCT_NAME } from '@/lib/brand'
 
 const PROJECT = 'proj-stadthaus'
 const TITLE = 'Brandschutzkonzept — Fluchtwege Haus A'
-const HOURS_AGO = (h: number): string => new Date(Date.now() - h * 60 * 60 * 1000).toISOString()
 
 function Panel({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
@@ -210,38 +208,6 @@ export default function RunBlockPreview(): JSX.Element {
               note="Was die Person in den ersten Sekunden sieht: die eigene Nachricht, die Karte „Übernommen“, und direkt darunter den Block im Zustand „Wird gestartet“. Nichts öffnet sich woanders."
             >
               <Transition />
-            </Panel>
-
-            <Panel
-              title="Die Kurzform — Aufträge-Liste und Vorschauen"
-              note="Eine Zeile pro Lauf: dasselbe Zeichen, dasselbe Wort, dieselben Zahlen wie in der Kopfzeile des Blocks, dazu wie lange es her ist und der Weg in den Verlauf."
-            >
-              <div className="flex flex-col divide-y rounded-lg border bg-card px-4" data-testid="run-block-lines">
-                <RunBlockLine
-                  ledger={RUN_DONE}
-                  title={TITLE}
-                  href="/app/chat?session=s1&run=run-fertig#message-m1"
-                  at={HOURS_AGO(3)}
-                />
-                <RunBlockLine
-                  ledger={RUN_RUNNING}
-                  title="Aktenvermerk Stellplatzverpflichtung"
-                  href="/app/chat?session=s2&run=run-laeuft#message-m2"
-                  at={HOURS_AGO(0.03)}
-                />
-                <RunBlockLine
-                  ledger={RUN_WAITING}
-                  title="Einreichcheck vor Abgabe"
-                  href="/app/chat?session=s3&run=run-wartet#message-m3"
-                  at={HOURS_AGO(1)}
-                />
-                <RunBlockLine
-                  ledger={RUN_FAILED}
-                  title="Normprüfung Bestandsplan Bauteil B"
-                  href="/app/chat?session=s4&run=run-fehlgeschlagen#message-m4"
-                  at={HOURS_AGO(26)}
-                />
-              </div>
             </Panel>
           </>
         )}

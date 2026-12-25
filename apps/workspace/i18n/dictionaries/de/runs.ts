@@ -54,7 +54,6 @@ export const runs: typeof en.runs = {
     openReport: 'Bericht öffnen',
     openInProject: 'Im Projekt anzeigen',
     retry: 'Erneut starten',
-    openInThread: 'Im Verlauf öffnen',
     cancel: 'Abbrechen',
   },
   documents: {

@@ -52,7 +52,6 @@ export const runs = {
     openReport: 'Open report',
     openInProject: 'Show in project',
     retry: 'Start again',
-    openInThread: 'Open in thread',
     cancel: 'Stop',
   },
   documents: {
