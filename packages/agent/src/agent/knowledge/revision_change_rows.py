@@ -1,4 +1,4 @@
-"""A change of the one engine as its row: kind, boxes on both pages, values, guard, room, move, the ink it replaced."""
+"""A stored change as its row: kind, boxes on both pages, values, guard, room, move, the ink it replaced."""
 
 from __future__ import annotations
 

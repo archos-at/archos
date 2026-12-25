@@ -1,4 +1,4 @@
-"""What the one engine (revision_changes) reads beside the diff: why a page pair did not align, the room a place lies
+"""What revision_changes reads beside the diff: why a page pair did not align, the room a place lies
 in, and what the newer Fassung did at each open mark. Geometry only: no model call, so nothing here is a guess."""
 
 from __future__ import annotations

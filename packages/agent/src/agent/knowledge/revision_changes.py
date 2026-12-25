@@ -1,4 +1,4 @@
-"""What a newer Fassung changed against the one before: the one engine of ADR-0218, geometry only."""
+"""What a newer Fassung changed against the one before, per page pair and by geometry only: the stored comparison."""
 
 from __future__ import annotations
 
