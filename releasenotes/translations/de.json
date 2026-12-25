@@ -7100,6 +7100,10 @@
     "de": "Seiten weiter unten in einem PDF werden bereits gerendert, bevor Sie zu ihnen scrollen, und bleiben auch beim Zurückscrollen sichtbar, statt weiß aufzublitzen."
   },
   {
+    "en": "Pages of a PDF are drawn more faithfully, above all shadings, hatchings made of repeated patterns and thin dashed lines.",
+    "de": "PDF-Seiten werden originalgetreuer dargestellt, vor allem Verläufe, Schraffuren aus sich wiederholenden Mustern und dünne gestrichelte Linien."
+  },
+  {
     "en": "Passages of the OIB Begriffsbestimmungen and of the cited standards no longer name their place with letters a scan made of the OIB logo, such as „Oia -Richtlinien\".",
     "de": "Textstellen aus den OIB Begriffsbestimmungen und den zitierten Normen werden nicht mehr mit Buchstaben bezeichnet, die beim Scannen des OIB-Logos entstehen, wie etwa „Oia-Richtlinien“."
   },
@@ -10532,6 +10536,10 @@
     "de": "Sehr große Ordner in der Büroablage und in den Dateien eines Projekts öffnen jetzt sofort, weitere Dokumente werden geladen, während Sie bis zum Ende scrollen. Die Dokumentanzahl und die Ordnerübersicht beziehen sich weiterhin auf alle Dokumente im Ordner."
   },
   {
+    "en": "Views that ARCHOS drew some time ago show their charts, icons and 3D models again. After an update of ARCHOS they could stay empty.",
+    "de": "Ansichten, die ARCHOS vor einiger Zeit gezeichnet hat, zeigen ihre Diagramme, Symbole und 3D-Modelle wieder. Nach einer Aktualisierung von ARCHOS konnten sie leer bleiben."
+  },
+  {
     "en": "Visiting piloti.at now opens the Piloti website, and addresses starting with www lead to the same page.",
     "de": "Wer piloti.at aufruft, landet jetzt auf der Piloti-Website, und Adressen mit www führen auf dieselbe Seite."
   },
@@ -12554,13 +12562,5 @@
   {
     "en": "⋯ offers „In neuem Tab öffnen“ beside a conversation too, and „Anmerkungen exportieren“ once the document has Anmerkungen.",
     "de": "⋯ bietet neben einer Unterhaltung ebenfalls „In neuem Tab öffnen“ und, sobald das Dokument Anmerkungen enthält, „Anmerkungen exportieren“."
-  },
-  {
-    "en": "Views that ARCHOS drew some time ago show their charts, icons and 3D models again. After an update of ARCHOS they could stay empty.",
-    "de": "Ansichten, die ARCHOS vor einiger Zeit gezeichnet hat, zeigen ihre Diagramme, Symbole und 3D-Modelle wieder. Nach einer Aktualisierung von ARCHOS konnten sie leer bleiben."
-  },
-  {
-    "en": "Pages of a PDF are drawn more faithfully, above all shadings, hatchings made of repeated patterns and thin dashed lines.",
-    "de": "PDF-Seiten werden originalgetreuer dargestellt, vor allem Verläufe, Schraffuren aus sich wiederholenden Mustern und dünne gestrichelte Linien."
   }
 ]
