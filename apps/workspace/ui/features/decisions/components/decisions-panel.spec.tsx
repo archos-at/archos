@@ -147,6 +147,7 @@ describe('answering', () => {
     log = [waits(1, 'Attika 1,00 m', { appliesTo: 'Haus B', alongside: [{ decisionId: 'x', number: 2, statement: 'Attika 1,10 m', topic: null, appliesTo: null }] })]
     const user = show()
     await user.click(screen.getByTestId('decisions-waiting'))
+    expect(screen.getByRole('heading', { name: 'Haus B Attika 1,00 m' })).toBeInTheDocument()
     expect(screen.getByTestId('decision-already-holds')).toHaveTextContent('Attika 1,10 m')
     expect(screen.queryByTestId('decision-answer-replace')).toBeNull()
   })

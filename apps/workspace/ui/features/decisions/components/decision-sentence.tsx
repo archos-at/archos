@@ -12,9 +12,10 @@ import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/w
 import { cn } from '@/lib/utils'
 import { dayOf } from '../lib/filters'
 import { attachedTo } from '../lib/attached'
-import { isContested, unsaidPart } from '../lib/log'
+import { isContested } from '../lib/log'
 import { useDecisionWords } from '../lib/use-decision-words'
 import { AttachedDocuments } from './attached-documents'
+import { Statement } from './statement'
 
 export type DecisionAction = 'answer' | 'decide' | 'change' | 'correct' | 'withdraw' | 'history' | 'attach' | 'remind'
 
@@ -23,7 +24,6 @@ const SENTENCE = 'text-[17px] leading-6 break-words'
 /** What does not hold says so before its words, in grey: nobody has to know a colour to tell the two apart. */
 function Words({ decision }: { decision: DecisionView }): JSX.Element {
   const t = useTranslations(decisionsCopy)
-  const part = unsaidPart(decision)
   const holds = decision.standing === 'confirmed'
   const marks = [decision.internal && t('mark.internal'), decision.standing !== 'confirmed' && t(`mark.${decision.standing}`)].filter((mark) => mark !== false)
   return (
@@ -35,12 +35,7 @@ function Words({ decision }: { decision: DecisionView }): JSX.Element {
           </span>{' '}
         </Fragment>
       ))}
-      {part && (
-        <>
-          <span className="mr-1 font-medium">{part}</span>{' '}
-        </>
-      )}
-      {decision.statement}
+      <Statement of={decision} />
       {isContested(decision) && (
         <>
           {' '}

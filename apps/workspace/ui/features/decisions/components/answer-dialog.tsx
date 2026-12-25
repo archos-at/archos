@@ -20,6 +20,7 @@ import { AlreadyHolds } from './already-holds'
 import { AttachedDocuments } from './attached-documents'
 import { STANDS_STILL } from './decision-window'
 import { DecidedOnRow, DeciderRow, SentenceField } from './form-rows'
+import { Statement } from './statement'
 
 type Answer = Omit<DecisionAnswerRequest, 'decisionId'>
 
@@ -73,7 +74,7 @@ export function AnswerDialog({
         ) : (
           <div className="flex flex-col gap-6">
             <DialogTitle>{t('answer.settled')}</DialogTitle>
-            <DialogDescription>{decision?.statement ?? ''}</DialogDescription>
+            <DialogDescription>{decision && <Statement of={decision} />}</DialogDescription>
             <Button variant="secondary" className="self-start" onClick={next} data-attr="decision-answer-go-on">
               {t('answer.goOn')}
             </Button>
@@ -120,7 +121,9 @@ function Question({
       <p className="text-muted-foreground h-5 text-sm tabular-nums">{place}</p>
       <div className="flex flex-1 flex-col justify-center gap-3 py-10">
         {decision.question && <p className="text-muted-foreground text-base break-words">{decision.question}</p>}
-        <DialogTitle ref={sentence} tabIndex={-1} className="text-2xl leading-8 font-medium break-words outline-none!">{decision.statement}</DialogTitle>
+        <DialogTitle ref={sentence} tabIndex={-1} className="text-2xl leading-8 font-medium break-words outline-none!">
+          <Statement of={decision} />
+        </DialogTitle>
         {[...words.replaces(decision), ...words.readBy(decision)].map((line) => (
           <p key={line} className="text-foreground text-base break-words" data-testid="decision-answer-replaces">
             {line}
@@ -177,7 +180,9 @@ function Otherwise({ projectId, decision, names, busy, refused, onAnswer }: { pr
     >
       <div className="flex flex-col">
         <DialogTitle className="text-muted-foreground h-5 text-sm font-normal">{t('answer.otherwise')}</DialogTitle>
-        <DialogDescription className="sr-only">{decision.statement}</DialogDescription>
+        <DialogDescription className="sr-only">
+          <Statement of={decision} />
+        </DialogDescription>
         <div className="py-8">
           <SentenceField label={t('fields.statement')} value={statement} onChange={(next) => edit({ statement: next })} testId="decision-statement-edit" />
         </div>

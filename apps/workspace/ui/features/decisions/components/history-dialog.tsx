@@ -12,6 +12,7 @@ import type { DecisionDetail, DecisionView } from '@/lib/project-decisions/wire'
 import { refusalOf } from '../lib/refusals'
 import { useDecisionWords } from '../lib/use-decision-words'
 import { STANDS_STILL } from './decision-window'
+import { Statement } from './statement'
 
 /** What a person can make sense of. The rest of a change is said by its act. */
 const TOLD = ['statement', 'topic', 'appliesTo', 'reason', 'decidedOn', 'decidedByUserId', 'decidedByName'] as const
@@ -40,7 +41,7 @@ export function HistoryDialog({ open, projectId, decision, onClose }: { open: bo
       <DialogContent className={STANDS_STILL} data-testid="decision-history">
         <DialogHeader>
           <DialogTitle>{t('history.title')}</DialogTitle>
-          <DialogDescription>{decision.statement}</DialogDescription>
+          <DialogDescription><Statement of={decision} /></DialogDescription>
         </DialogHeader>
         {history === null && refused === null && (
           <div className="flex justify-center py-6" role="status" aria-label={t('loading')}>
