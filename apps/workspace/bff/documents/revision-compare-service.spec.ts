@@ -8,8 +8,10 @@ import type { Document } from '@/lib/db/schema/documents'
 
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
+vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
 
 import { getAccessibleDocument } from './access'
+import { reconcileDocumentStatuses } from './reconcile-status'
 import { compareRevisionVisually } from './revision-compare-service'
 import { NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
 
@@ -58,11 +60,23 @@ describe('compareRevisionVisually', () => {
     mockFetch.mockResolvedValue(answer({ regions: [REGION], summary: ['Die Wand ist nach Osten gerückt.'] }))
     vi.mocked(getAccessibleDocument).mockReset()
     documentsById(NEWER, OLDER)
+    vi.mocked(reconcileDocumentStatuses).mockImplementation(async (rows) => rows as never)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
+  })
+
+  it('says which of the two files is named with another index than its title block prints', async () => {
+    documentsById(doc({ id: 'doc-b', filename: 'Plan_Index_B.pdf' }), doc({ id: 'doc-a', filename: 'Plan_Index_A.pdf' }))
+    vi.mocked(reconcileDocumentStatuses).mockImplementation(
+      async (rows) => rows.map((row) => ({ ...row, revisionFacts: { revision: row.id === 'doc-b' ? 'C' : 'A' } })) as never
+    )
+
+    const result = await compareRevisionVisually(session, 'doc-b', 'doc-a', 1)
+
+    expect(result.index_disagreements).toEqual([{ name: 'Plan_Index_B.pdf', name_says_index: 'B', title_block_says_index: 'C' }])
   })
 
   it('asks for READ access to both documents, tells the backend their ids beside their file names and the page, and returns boxes and words', async () => {

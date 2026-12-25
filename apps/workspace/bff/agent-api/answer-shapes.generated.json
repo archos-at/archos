@@ -1792,8 +1792,8 @@
   ],
   "document-by-name-resolve#RevisionFacts": [
     "RevisionFacts = {",
-    "  documentNumber?: string; page?: number; revision?: string; revisionDate?: string; scale?: string;",
-    "  title?: string;",
+    "  documentNumber?: string; fileNameSaysIndex?: string; page?: number; revision?: string; revisionDate?: string;",
+    "  scale?: string; title?: string;",
     "}"
   ],
   "document-by-name-resolve#RevisionHistoryEntry": [
@@ -2020,8 +2020,8 @@
   ],
   "document-get#RevisionFacts": [
     "RevisionFacts = {",
-    "  documentNumber?: string; page?: number; revision?: string; revisionDate?: string; scale?: string;",
-    "  title?: string;",
+    "  documentNumber?: string; fileNameSaysIndex?: string; page?: number; revision?: string; revisionDate?: string;",
+    "  scale?: string; title?: string;",
     "}"
   ],
   "document-get#RevisionHistoryEntry": [
@@ -2142,8 +2142,8 @@
   ],
   "document-list#RevisionFacts": [
     "RevisionFacts = {",
-    "  documentNumber?: string; page?: number; revision?: string; revisionDate?: string; scale?: string;",
-    "  title?: string;",
+    "  documentNumber?: string; fileNameSaysIndex?: string; page?: number; revision?: string; revisionDate?: string;",
+    "  scale?: string; title?: string;",
     "}"
   ],
   "document-list#RevisionHistoryEntry": [
@@ -2393,10 +2393,11 @@
   "document-revision-compare": [
     "{",
     "  alignment?: [number, number, number, number, number, number] | null; facts?: Fact | null;",
-    "  method?: \"geometry\" | \"vision\"; moves?: Move[]; newer_name: string; older_name: string; openings?: Opening[];",
-    "  regions: CompareRegion[]; summary: string[];",
+    "  index_disagreements?: NameAgainstTitleBlock[]; method?: \"geometry\" | \"vision\"; moves?: Move[];",
+    "  newer_name: string; older_name: string; openings?: Opening[]; regions: CompareRegion[]; summary: string[];",
     "}",
     "Fact = { anchors: number; markups: number; places: number; shifted: boolean; unmarked: number }",
+    "NameAgainstTitleBlock = { name: string; name_says_index: string; title_block_says_index: string }",
     "Move = {",
     "  after: { h: number; w: number; x: number; y: number }; before: { h: number; w: number; x: number; y: number };",
     "  page: number; scale: number | null; shift_m: { x: number; y: number } | null;",
@@ -2689,7 +2690,7 @@
     "  errorMessage: string | null; fileSize: number | null; filename: string;",
     "  inFlight: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"queued\" } | null;",
     "  openVersion: OpenVersion | null; pageCount?: number; quarantine: Quarantine | null;",
-    "  revision: RevisionLinks {…} | null; revisionFacts?: RevisionFacts {…};",
+    "  revision: RevisionLinks {…} | null; revisionFacts: RevisionFacts {…} | null;",
     "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\";",
     "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
     "  summary?: string; tags?: string[]; topics?: string[]; updatedAt: string; versionCount: number;",
@@ -2766,8 +2767,8 @@
   ],
   "document-status#RevisionFacts": [
     "RevisionFacts = {",
-    "  documentNumber?: string; page?: number; revision?: string; revisionDate?: string; scale?: string;",
-    "  title?: string;",
+    "  documentNumber?: string; fileNameSaysIndex?: string; page?: number; revision?: string; revisionDate?: string;",
+    "  scale?: string; title?: string;",
     "}"
   ],
   "document-status#RevisionHistoryEntry": [
@@ -8716,8 +8717,8 @@
     "  after_transcription?: boolean; checked?: \"full\" | \"partial\"; omitted?: number; reasons: Reason2 {…}[];",
     "}",
     "RevisionFacts = {",
-    "  documentNumber?: string; page?: number; revision?: string; revisionDate?: string; scale?: string;",
-    "  title?: string;",
+    "  documentNumber?: string; fileNameSaysIndex?: string; page?: number; revision?: string; revisionDate?: string;",
+    "  scale?: string; title?: string;",
     "}"
   ],
   "session-document-list#DossierDate": [

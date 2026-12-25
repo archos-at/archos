@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    A file whose name carries one revision letter while its title block prints another is now pointed out, in the
+    document list and in the comparison of two versions.

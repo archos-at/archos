@@ -14,6 +14,8 @@ import { getBackendUrl } from '@/lib/backend-proxy'
 import type { Document } from '@/lib/db/schema/documents'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { collectionFileRef } from './collection-file-ref'
+import { indexDisagreement } from './index-in-name'
+import { reconcileDocumentStatuses } from './reconcile-status'
 import { loadForRevisions } from './revision-access'
 import { parseRevisionVisualChanges, type RevisionVisualChanges } from './revision-compare-types'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -74,12 +76,26 @@ export async function loadRevisionPair(session: AuthorizedSession, newerId: stri
   return [newer, older]
 }
 
+export interface NameAgainstTitleBlock {
+  name: string
+  name_says_index: string
+  title_block_says_index: string
+}
+
+async function namesAgainstTitleBlocks(session: AuthorizedSession, documents: Document[]): Promise<NameAgainstTitleBlock[]> {
+  const read = await reconcileDocumentStatuses(documents, session.organizationId, 'read').catch(() => [])
+  return read.flatMap((document) => {
+    const found = indexDisagreement(document.filename, document.revisionFacts)
+    return found ? [{ name: document.filename, name_says_index: found.fileName, title_block_says_index: found.titleBlock }] : []
+  })
+}
+
 export async function compareRevisionVisually(
   session: AuthorizedSession,
   newerId: string,
   olderId: string,
   page: number,
-): Promise<RevisionVisualChanges & { older_name: string; newer_name: string }> {
+): Promise<RevisionVisualChanges & { older_name: string; newer_name: string; index_disagreements?: NameAgainstTitleBlock[] }> {
   const [newer, older] = await loadRevisionPair(session, newerId, olderId)
   const response = await postToBackend(session, compareUrl(getBackendUrl(), newer.collectionName), {
     older: older.filename,
@@ -93,5 +109,11 @@ export async function compareRevisionVisually(
     throw refusalFor(response.status)
   }
   const raw: unknown = await response.json().catch(() => null)
-  return { ...parseRevisionVisualChanges(raw), older_name: older.filename, newer_name: newer.filename }
+  const disagreements = await namesAgainstTitleBlocks(session, [older, newer])
+  return {
+    ...parseRevisionVisualChanges(raw),
+    older_name: older.filename,
+    newer_name: newer.filename,
+    ...(disagreements.length > 0 && { index_disagreements: disagreements }),
+  }
 }
