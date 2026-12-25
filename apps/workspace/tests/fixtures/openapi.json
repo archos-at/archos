@@ -4,7 +4,7 @@
   "info": {
     "title": "ARCHOS workspace API",
     "version": "1",
-    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent reaches them over MCP at /api/mcp with an OAuth token, finds them with search-operations and runs them with call-operation."
+    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent reaches them over MCP at /api/mcp with an OAuth token, finds them with search-operations and runs them with read-operation, change-operation or delete-operation."
   },
   "servers": [
     {

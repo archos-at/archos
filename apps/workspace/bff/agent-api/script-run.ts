@@ -16,11 +16,13 @@ import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
-import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
+import { SCRIPT_READ, SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
+import { toolForCall } from './call-text'
+import { notInAReadingScript, reads } from './script-read'
 import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, bytesOf, designForRun } from './script-run-design'
 import { type MountedSkills, RUN_SKILLS_ROOT, skillsForRun } from './script-run-skills'
 
-export { SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
+export { SCRIPT_READ, SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
 
 export const SCRIPT_LIMITS = Object.freeze({
   maxSourceChars: 200_000,
@@ -57,7 +59,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'a text or any other value (`(await tools.project_list({})).result`), with its records beside a text (`sources` of a ' +
     'search). The default export receives `input`; what it returns comes back as `value`. ' +
     'A refused call throws its reason. Destructive operations and decisions ' +
-    'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
+    'only the person makes are refused inside a script: call them on their own. A script that only reads belongs in script-read. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
     'read the office’s look first with design-system-get `view: resolved`; docx, exceljs, pdf-lib, papaparse, mathjs, ' +
     'date-fns, jszip, vega-lite and pptxgenjs can be imported. The office’s skills that carry files, such as the ' +
@@ -176,7 +178,7 @@ export function scriptCallRefusal(principal: AgentPrincipal, operation: string, 
   }
   const call = catalogCallOf(principal, scriptCall(operation, input))
   if (call && needsThePerson(principal, call)) {
-    return `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with call-operation.`
+    return `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with ${toolForCall(operation, input)}.`
   }
   return null
 }
@@ -431,6 +433,7 @@ export async function scriptResult(
   calls: ScriptCall[],
   mounted: MountedSkills,
   design: MountedDesign = NO_DESIGN,
+  changing: readonly string[] = [],
 ): Promise<CallToolResult> {
   const { handed, blocks } = await handOver(principal, body.files.filter((file) => !MOUNTED_ROOTS.some((root) => file.path.startsWith(root))))
   const skills = { skills: mounted.skills, ...(Object.keys(mounted.leftOut).length > 0 ? { skillsLeftOut: mounted.leftOut } : {}) }
@@ -452,7 +455,7 @@ export async function scriptResult(
     printValue(body.value),
     ...(body.stdout ? [`stdout:\n${quoted(body.stdout)}`] : []),
     ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
-    ...undeclaredLines(body),
+    ...(changing.length > 0 ? [notInAReadingScript(changing)] : undeclaredLines(body)),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
@@ -514,16 +517,17 @@ function personKey(principal: AgentPrincipal): string {
 
 export async function runScript(ctx: McpCallContext, args: unknown, signal?: AbortSignal, calls: ScriptCall[] = []): Promise<CallToolResult> {
   const startedAt = Date.now()
-  const record = (status: number) => recordOperationCalled(ctx, { operation: SCRIPT_RUN, domain: null, decision: 'run', status, startedAt })
+  const tool = ctx.only === 'read' ? SCRIPT_READ : SCRIPT_RUN
+  const record = (status: number) => recordOperationCalled(ctx, { operation: tool, domain: null, decision: 'run', status, startedAt })
   const url = codeRunnerUrl()
   if (!url || !offersScriptRun(ctx.principal)) {
     record(404)
-    return problemFailure(`${SCRIPT_RUN} is not offered on this connection.`, 404, 'UNKNOWN_OPERATION')
+    return problemFailure(`${tool} is not offered on this connection.`, 404, 'UNKNOWN_OPERATION')
   }
   const parsed = scriptInput.safeParse(args)
   if (!parsed.success) {
     record(400)
-    return problemFailure(`${SCRIPT_RUN} needs { source, language?, input?, operations?, timeoutSeconds? }: ${parsed.error.message}`, 400, 'VALIDATION_ERROR')
+    return problemFailure(`${tool} needs { source, language?, input?, operations?, timeoutSeconds? }: ${parsed.error.message}`, 400, 'VALIDATION_ERROR')
   }
   const declared = declaredOperations(ctx.principal, parsed.data.operations ?? [])
   if (typeof declared === 'string') {
@@ -534,6 +538,8 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   for (const operation of [...operationsCalledIn(source), ...operationsQuotedIn(ctx.principal, source)]) {
     declared.set(scriptToolName(operation), operation)
   }
+  const changing = ctx.only === 'read' ? [...declared].filter(([, operation]) => !reads(ctx.principal, operation)) : []
+  for (const [name] of changing) declared.delete(name)
   const key = personKey(ctx.principal)
   const running = runningFor.get(key) ?? 0
   if (running >= RUNS_PER_PERSON) {
@@ -561,7 +567,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     }
     const body = runnerBody(answered.body)
     record(RUN_STATUS[body.status] ?? 500)
-    return await scriptResult(ctx.principal, body, calls, mounted, design)
+    return await scriptResult(ctx.principal, body, calls, mounted, design, changing.map(([, operation]) => operation))
   } catch (error) {
     if (error instanceof RunCancelled) {
       record(499)
