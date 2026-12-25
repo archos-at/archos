@@ -45,6 +45,11 @@ describe('the comparator reaches the page as a comparator', () => {
     expect(rendered).not.toContain('≤')
   })
 
+  it('writes a power the font has no digits for with its caret, rather than as another number', () => {
+    const powers = textOf([{ kind: 'paragraph', runs: [{ text: 'I = 5·10⁴ mm⁴ auf 12 m², bis 10⁻⁶' }] }])
+    expect(powers).toContain('I = 5·10^4 mm^4 auf 12 m², bis 10^-6')
+  })
+
   it('leaves ordinary German prose exactly as written', () => {
     const prose = 'Für Gebäude der Größe muß die Tür schließen'
     expect(textOf([{ kind: 'paragraph', runs: [{ text: prose }] }])).toContain(prose)

@@ -95,11 +95,11 @@ const renderBlock = (block: DocBlock): string => {
       )
     case 'bullets':
       return block.items
-        .map((runs) =>
+        .map((runs, index) =>
           renderParagraph(
             [{ text: '• ' }, ...runs],
             'Body',
-            '<w:ind w:left="360" w:hanging="360"/>'
+            `<w:ind w:left="${360 * ((block.levels?.[index] ?? 0) + 1)}" w:hanging="360"/>`
           )
         )
         .join('')

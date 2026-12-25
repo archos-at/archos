@@ -32,7 +32,7 @@ const EVERY_BLOCK: DocBlock[] = [
   { kind: 'paragraph', runs: [{ text: 'OIB-Richtlinie 2, Ausgabe 2023' }], style: 'meta' },
   { kind: 'paragraph', runs: [{ text: 'Wie lang darf der Fluchtweg sein?' }], style: 'quote' },
   { kind: 'paragraph', runs: [{ text: 'const a = 1\nconst b = 2', mono: true }] },
-  { kind: 'bullets', items: [[{ text: 'Erster Punkt' }], [{ text: 'Zweiter Punkt' }]] },
+  { kind: 'bullets', items: [[{ text: 'Erster Punkt' }], [{ text: 'Zweiter Punkt' }]], levels: [0, 1] },
   { kind: 'rule' },
   {
     kind: 'table',

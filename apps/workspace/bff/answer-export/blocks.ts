@@ -10,7 +10,7 @@ export type HeadingLevel = 1 | 2 | 3 | 4 | 5
 export type DocBlock =
   | { kind: 'heading'; level: HeadingLevel; text: string }
   | { kind: 'paragraph'; runs: DocRun[]; style?: 'body' | 'meta' | 'quote' }
-  | { kind: 'bullets'; items: DocRun[][] }
+  | { kind: 'bullets'; items: DocRun[][]; levels?: number[] }
   | { kind: 'table'; head?: string[]; rows: DocRun[][][] }
   | { kind: 'rule' }
 

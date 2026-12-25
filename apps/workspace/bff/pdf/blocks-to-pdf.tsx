@@ -359,7 +359,7 @@ const bulletsNode = (
 ): React.ReactNode => (
   <View key={key} style={{ marginBottom: 8 }}>
     {block.items.map((item, index) => (
-      <View key={`${key}-i${index}`} style={styles.bulletRow}>
+      <View key={`${key}-i${index}`} style={[styles.bulletRow, { paddingLeft: 12 * (block.levels?.[index] ?? 0) }]}>
         <Text style={styles.bulletMark}>•</Text>
         <Text style={styles.bulletBody}>{runNodes(item, `${key}-i${index}`)}</Text>
       </View>

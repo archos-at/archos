@@ -81,9 +81,14 @@ const decompose = (character: string): string => {
 // eslint-disable-next-line no-control-regex
 const ALL_PRINTABLE = /^[\t\n -~\u00A0-ÿ€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/
 
+const RAISED_DIGITS = /[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+/g
+
+const raisedAsPower = (digits: string): string =>
+  ALL_PRINTABLE.test(digits) ? digits : `^${digits.normalize('NFKD')}`
+
 export function printable(text: string): string {
   if (ALL_PRINTABLE.test(text)) return text
-  return Array.from(text)
+  return Array.from(text.replace(RAISED_DIGITS, raisedAsPower))
     .map((character) =>
       isPrintable(character) ? character : (SUBSTITUTIONS[character] ?? decompose(character))
     )
