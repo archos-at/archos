@@ -2292,6 +2292,10 @@
     "de": "Eine Suche, die nur eine OIB-Richtlinie nennt, liefert jetzt die gesamte Richtlinie auch bei unterschiedlichen Formulierungen wie „OIB RL 2“, „Richtlinie Nr. 2“ oder bei einem Tippfehler – allerdings nur, wenn die Richtlinie in der Bibliothek vorhanden ist. Eine Frage zu einem Thema, etwa „Fluchtweglänge in der OIB 2“, wird weiterhin themenbezogen gesucht."
   },
   {
+    "en": "A search through file contents now says \"at least\" when it could not read every matching passage, instead of showing a total that looked complete.",
+    "de": "Eine Suche in Dateiinhalten zeigt nun „mindestens“, wenn nicht alle passenden Textstellen gelesen werden konnten, statt einer Gesamtzahl, die vollständig wirkte."
+  },
+  {
     "en": "A search with a pattern that takes too long now says so. It used to report that the words occur nowhere.",
     "de": "Eine Suche mit einem Muster, dessen Verarbeitung zu lange dauert, meldet dies jetzt. Bisher wurde angezeigt, dass die Wörter nirgends vorkommen."
   },

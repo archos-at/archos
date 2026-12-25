@@ -158,7 +158,7 @@ import { deleteDocument, renameDocument } from './document-edits'
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
 import { reingestFailedOrgDocuments, runReingestFailedSlice, REINGEST_SLICE_DOCUMENTS } from './ingest-recovery'
 import { reindexProject, runReindexSlice, REINDEX_SLICE_DOCUMENTS } from './reindex'
-import { fetchGroupedSemanticHits, joinHitsToFiles } from './semantic-search'
+import { fetchGroupedSemanticHits, fetchGroupedSemanticSearch, joinHitsToFiles } from './semantic-search'
 import { deleteOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { encodeDocumentLevelCursor } from './list-cursor'
 import { reconcileDocumentStatuses, type DocumentMetadata } from './reconcile-status'
@@ -500,6 +500,13 @@ describe('fetchGroupedSemanticHits (one ranking across collections, ADR-0116)', 
       ['proj_b', 0],
       ['proj_a', 1],
     ])
+  })
+
+  it('passes on whether the backend left passages unread', async () => {
+    for (const reached of [true, false]) {
+      mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ hits: [], passage_limit_reached: reached }), { status: 200 }))
+      expect(await fetchGroupedSemanticSearch('org-1', ['proj_a'], 'q', 20)).toEqual({ hits: [], passageLimitReached: reached })
+    }
   })
 
   it('drops a hit from a collection it did not ask for', async () => {

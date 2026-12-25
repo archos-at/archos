@@ -217,6 +217,19 @@ async def test_search_grouped_ranks_projects_in_one_query(retriever):
     assert all(chunk.metadata.get("file_name") for _, chunks in groups for chunk in chunks)
 
 
+async def test_search_grouped_says_when_a_document_lost_its_place_to_another_documents_passages(retriever):
+    _ingest(
+        retriever,
+        "proj_a",
+        [_row("Fluchttreppe", "a.pdf"), _row("Fluchttreppe aus Holz", "a.pdf"), _row("Fassade", "b.pdf")],
+    )
+
+    cut = await retriever.search_grouped("Fluchttreppe", ["proj_a"], groups=5, group_size=2)
+    whole = await retriever.search_grouped("Fluchttreppe", ["proj_a"], groups=5, group_size=3)
+
+    assert cut.passage_limit_reached and not whole.passage_limit_reached
+
+
 NUMBERED = [
     "Gemäß § 3 Abs. 2 sind Fluchtwege vorzusehen.",
     "Nach §3 gilt dies sinngemäß.",
