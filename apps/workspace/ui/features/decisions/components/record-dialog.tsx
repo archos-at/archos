@@ -123,10 +123,10 @@ export function RecordDialog({
   const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
   const beside = useMemo(() => {
     if (recording.kind !== 'new' || typed === '') return []
-    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null, folder: draft.folder })
+    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null, folder: recording.after ? null : draft.folder })
     const chosen = holding.find(({ id }) => id === draft.changes)
     return chosen && !near.some(({ id }) => id === chosen.id) ? [chosen, ...near] : near
-  }, [recording.kind, typed, holding, newDecisionId, draft.changes, draft.folder])
+  }, [recording, typed, holding, newDecisionId, draft.changes, draft.folder])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
   const write = async (replaced: string | null, place: Pick<Draft, 'folder' | 'appliesTo'>, besides: readonly SameMatter[] = []): Promise<DecisionView> => {

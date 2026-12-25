@@ -476,8 +476,8 @@ describe('answering', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it('says on the page of one that no longer holds what does, in the same folder and for the same part', async () => {
-    log = [decision(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated' })]
+  it('says on the page of one that no longer holds what does, in the same place, and is not asked about the rest of the folder', async () => {
+    log = [decision(1, 'Holzwolldecke', { folder: 'Decken', appliesTo: 'Haus B', standing: 'outdated' }), decision(3, 'Übergabe im März', { folder: 'Decken', appliesTo: 'Haus B' })]
     write = () => ok({ decision: decision(2, 'Gipsdecke', { folder: 'Decken' }) })
     const user = show(log[0])
     expect(screen.getByTestId('decision-standing')).toHaveTextContent('No longer holds')
