@@ -4,6 +4,7 @@ import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
 import { withName } from '../../lib/identity';
 import { sourceIcon } from '../../lib/pictures';
+import Answer from './Answer.astro';
 import Cursor from './Cursor.astro';
 import Icon from './Icon.astro';
 import MovingPicture from './MovingPicture.astro';
@@ -17,13 +18,12 @@ interface Props {
 
 const { locale, alt, class: className } = Astro.props;
 const { derivation: c, shelves } = withName(copy[locale]);
-const lastWord = (text: string) => text.lastIndexOf(' ') + 1;
 ---
 
 <MovingPicture name="sources" locale={locale} alt={alt} class={className}>
   <div class="app-window">
-    <p class="sources-question" data-question data-text={c.question}>{c.question}</p>
-    <div class="sources-panel">
+    <p class="app-bubble app-pops" data-question>{c.question}</p>
+    <div class="sources-panel" data-panel>
       <div class="takes-turns sources-head">
         <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.reading}</span></p>
         <p class="app-status fades" data-done><Icon name="circle-check" /><strong>{c.name} · {c.cited}</strong><Icon name="chevron-down" /></p>
@@ -37,9 +37,17 @@ const lastWord = (text: string) => text.lastIndexOf(' ') + 1;
             <span class="sources-page">{source.page}<b class="app-number">{i + 1}</b></span>
           </button>
         ))}
+        <div class="takes-turns">
+          <span class="sources-card is-passing app-pops" data-passing data-shelf={c.passing.shelf} aria-hidden="true">
+            <span class="sources-kind"><Icon name="file-text" />{shelves.project}</span>
+            <strong>{c.passing.name}</strong>
+            <span class="sources-page">{c.passing.page}</span>
+          </span>
+          <p class="sources-unused fades" data-unused><span>{c.unused.label}</span><strong>{c.unused.count}</strong><span>{c.unused.names}</span></p>
+        </div>
       </div>
     </div>
-    <p class="sources-answer">{c.answer.map((part) => <span class="word" data-part>{part.text.slice(0, lastWord(part.text))}<span class="sources-end">{part.text.slice(lastWord(part.text))}{part.sources.map((s) => <button type="button" class="app-number" data-cites={s} data-shelf={c.sources[s].shelf} aria-label={`${s + 1}, ${c.sources[s].title}`}>{s + 1}</button>)}</span></span>)}</p>
+    <p class="app-answer sources-answer fades" data-answer><Answer parts={c.answer} sources={c.sources} /></p>
     {c.sources.map((source, i) => <Peek index={i} source={source} locale={locale} />)}
     <Cursor />
   </div>

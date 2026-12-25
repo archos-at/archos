@@ -7,7 +7,7 @@ const de = {
   hero: {
     title: 'Der Workspace für Architekturbüros.',
     text: '{name} bringt KI in den Planungsprozess.\nFür Teams, die neue Standards setzen.',
-    alt: '{name}: Planänderungen seit Rev. C – drei Änderungen mit Quellen, daneben der Grundriss mit markierten Stellen',
+    alt: '{name}: Planänderungen seit Rev. C – drei Änderungen und ihre Quellen, daneben der Grundriss mit markierten Stellen',
   },
   workload: {
     title: 'Jede Planungsrunde erzeugt Arbeit.\n{name} reduziert sie.',
@@ -20,7 +20,7 @@ const de = {
       {
         title: 'Eine Frage. Das ganze Projekt als Kontext.',
         text: 'Belegt aus Fachwissen, Projekt und Büro.',
-        alt: '{name}-Herleitung: eine Frage zum Termin mit dem Küchenplaner, darunter zehn Quellen aus Fachwissen, Projektwissen und Bürobibliothek',
+        alt: '{name}-Herleitung: eine Frage zum Termin mit dem Küchenplaner, darunter vier zitierte Quellen aus Fachwissen, Projektwissen und Bürobibliothek und die Antwort',
       },
       {
         title: 'Planstand und Anforderungen. Direkt abgeglichen.',
@@ -163,7 +163,7 @@ const en: typeof de = {
       {
         title: 'One question. The whole project as context.',
         text: 'Backed by specialist knowledge, project and office.',
-        alt: '{name} shows how it reached the answer: a question about tomorrow’s meeting with the kitchen planner, and below it ten sources from specialist knowledge, project knowledge and office files',
+        alt: '{name} shows how it reached the answer: a question about tomorrow’s meeting with the kitchen planner, below it four cited sources from building law, project knowledge and the office library, and the answer',
       },
       {
         title: 'Plan revision and requirements. Checked against each other.',

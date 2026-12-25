@@ -20,11 +20,11 @@ export interface Player {
 }
 
 export interface Scene {
+  lookMs?: number
   /** Everything there is to see: the still picture under the scene, and what a visitor who takes part stands in. */
   finish: () => void
   /** The way from there to the first frame of the story, one thing at a time. */
   leave: () => Promise<void>
-  /** The first frame of the story. */
   reset: () => void
   story: () => Promise<void>
 }
@@ -42,7 +42,6 @@ export const toggle = (element: Element, on: boolean): void => {
 
 type Direct = (player: Player, takePart: () => void) => Scene
 
-/** Mounts the scene over its still picture once it comes near; its script is loaded only then. */
 export function mountPicture(root: HTMLElement, director: () => Promise<Direct>): void {
   const template = root.querySelector('template')
   const name = root.dataset.picture as PictureName
@@ -140,7 +139,7 @@ function play(
     run += 1
     try {
       for (;;) {
-        await wait(FIRST_LOOK_MS)
+        await wait(parts.lookMs ?? FIRST_LOOK_MS)
         await parts.leave()
         parts.reset()
         await parts.story()

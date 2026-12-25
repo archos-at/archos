@@ -9,7 +9,6 @@ const de = {
   now: 'jetzt',
   askAgent: '{name} fragen',
   details: 'Details',
-  openAtPage: 'An dieser Stelle öffnen',
   shelves: { project: 'Projektwissen', law: 'Fachwissen', office: 'Bürobibliothek' },
   notes: {
     project: 'AboveVienna',
@@ -45,19 +44,26 @@ const de = {
     question: 'Was hat sich in diesem Modul gegenüber Rev. C geändert?',
     placeholder: 'Frage zu diesem Plan stellen …',
     working: 'Rev. C und Rev. D werden verglichen …',
-    short: 'Drei Änderungen im Inneren des Moduls. Tragwerk, Fassade und Modultrennwände sind gleich geblieben.',
+    answer: [
+      { text: 'Drei Änderungen im Inneren des Moduls. Der Schreibplatz ist ein Wunsch des Bauherrn', sources: [0] },
+      { text: ', die Leitungen liegen jetzt nicht mehr in der Modultrennwand', sources: [2] },
+      { text: '.', sources: [] },
+    ],
     shows: 'im Plan zeigen',
-    done: 'Rev. D mit Rev. C vom 12.09. verglichen, dazu 4 Protokolle und 6 Mails gelesen.',
+    evidence: 'Belegt durch',
+    open: 'Im Vergleich öffnen',
+    compared: 'Rev. D verglichen mit Rev. C',
+    added: 'Neu',
+    dropped: 'Entfallen',
     items: [
-      { title: 'Arbeitsplatz in die Küchenzeile integriert', mark: 'Arbeitsplatz', text: 'Die Zeile läuft jetzt über die ganze Modulbreite, links mit Schreibplatz.', sources: [0, 1] },
-      { title: 'Einbauschrank am Eingang ergänzt', mark: 'Einbauschrank', text: 'Mehr Stauraum, wie im Raumprogramm je Einheit gefordert.', sources: [2] },
-      { title: 'Installationswand am Bad ergänzt', mark: 'Installationswand', text: 'Die Leitungen laufen gebündelt in der neuen Vorsatzschale.', sources: [3] },
+      { title: 'Arbeitsplatz in die Küchenzeile integriert', mark: 'Arbeitsplatz' },
+      { title: 'Einbauschrank am Eingang ergänzt', mark: 'Einbauschrank' },
+      { title: 'Installationswand am Bad ergänzt', mark: 'Installationswand' },
     ],
     sources: sources(
       { shelf: 'project', title: 'Protokoll Nr. 12', page: 'S. 2, Punkt 3', quote: 'Der Bauherr wünscht einen Arbeitsplatz in jeder Einheit.' },
-      { shelf: 'project', title: 'Mail Bauherr, 18.09.', page: 'an Lena Hofer', quote: 'Der Schreibplatz am Fenster passt so für uns.', mail: true },
-      { shelf: 'project', title: 'Raumprogramm, S. 6', page: 'Einheit, Stauraum', quote: 'Je Einheit ein Einbauschrank beim Eingang.' },
-      { shelf: 'project', title: 'TGA-Abstimmung, 25.09.', page: 'S. 1, Punkt 2', quote: 'Leitungen nicht in der Modultrennwand führen.' },
+      { shelf: 'project', title: 'Raumprogramm', page: 'S. 6, Stauraum', quote: 'Je Einheit ein Einbauschrank beim Eingang.' },
+      { shelf: 'project', title: 'TGA-Abstimmung', page: 'S. 1, Punkt 2', quote: 'Leitungen nicht in der Modultrennwand führen.' },
     ),
   },
   derivation: {
@@ -65,21 +71,21 @@ const de = {
     asked: 'Frage',
     reading: 'Unterlagen werden gelesen …',
     name: 'Herleitung',
-    cited: '6 von 10 Quellen zitiert',
+    cited: '4 Quellen zitiert',
+    unused: { label: 'Nicht zitiert', count: '+6 abgerufen', names: 'Baubewilligung MA 37, Planungsbericht LPH 5, Rev. C' },
     answer: [
-      { text: 'Drei Punkte sind offen: wo die Abluft über Dach geht', sources: [0, 2] },
-      { text: ', auf welcher Seite die Ausgabe liegt', sources: [1, 4] },
-      { text: ' und ob 60 oder 80 Plätze gelten', sources: [3] },
+      { text: 'Drei Punkte sind offen: der Weg der Abluft', sources: [0] },
+      { text: ', auf welcher Seite die Ausgabe liegt', sources: [1, 3] },
+      { text: ' und wie viele Plätze gelten, 60 bis 80', sources: [2] },
       { text: '.', sources: [] },
     ],
     sources: sources(
       { shelf: 'law', title: 'OIB-Richtlinie 3, Ausgabe Mai 2023', page: 'S. 10', quote: 'In Räumen … (insbesondere in Küchen …) ist eine natürliche oder mechanische Be- oder Entlüftung einzurichten.' },
       { shelf: 'project', title: 'Protokoll Nr. 14, Jour fixe Küche', page: 'S. 1, 2', quote: 'Lage der Ausgabe mit dem Küchenplaner klären.' },
-      { shelf: 'project', title: 'Baubewilligung MA 37, Auszug', page: 'S. 1–4', quote: 'Die Abluft der Küche ist über Dach zu führen.' },
       { shelf: 'project', title: 'Raumprogramm 2024‑118', page: 'S. 6', quote: 'Cafeteria mit 60 bis 80 Sitzplätzen.' },
       { shelf: 'office', title: 'Schulbau Simmering, Küche', page: 'S. 3', quote: 'Ausgabe und Geschirrrückgabe liegen getrennt.' },
-      { shelf: 'office', title: 'Planungsbericht LPH 5, Rev. C', page: 'S. 3', quote: 'Kochbereich an der Außenwand, kurzer Weg für die Abluft.' },
     ),
+    passing: { shelf: 'project', name: 'Baubewilligung MA 37, Auszug', page: 'S. 1–4' },
   },
   clearance: {
     drawing: 'Schnitt 1-1 durch Terrasse und Innenraum, Rev. D',
@@ -129,7 +135,6 @@ const en: typeof de = {
   now: 'now',
   askAgent: 'Ask {name}',
   details: 'Details',
-  openAtPage: 'Open at this place',
   shelves: { project: 'Project knowledge', law: 'Building law', office: 'Office library' },
   notes: {
     project: 'AboveVienna',
@@ -165,19 +170,26 @@ const en: typeof de = {
     question: 'What has changed in this module compared with Rev. C?',
     placeholder: 'Ask about this plan …',
     working: 'Comparing Rev. C and Rev. D …',
-    short: 'Three changes inside the module. Structure, façade and the walls between modules are the same.',
+    answer: [
+      { text: 'Three changes inside the module. The client asked for the desk', sources: [0] },
+      { text: ', and the pipes no longer run in the wall between modules', sources: [2] },
+      { text: '.', sources: [] },
+    ],
     shows: 'show on the plan',
-    done: 'Compared Rev. D with Rev. C of 12 Sept. and read 4 minutes and 6 emails.',
+    evidence: 'Based on',
+    open: 'Open in comparison',
+    compared: 'Rev. D compared with Rev. C',
+    added: 'New',
+    dropped: 'Removed',
     items: [
-      { title: 'Desk built into the kitchen run', mark: 'Desk', text: 'The run now spans the full width of the module, with a desk on the left.', sources: [0, 1] },
-      { title: 'Built-in wardrobe added at the entrance', mark: 'Wardrobe', text: 'More storage, as the room schedule asks for in every unit.', sources: [2] },
-      { title: 'Service wall added at the bathroom', mark: 'Service wall', text: 'All pipes now run together in the new wall lining.', sources: [3] },
+      { title: 'Desk built into the kitchen run', mark: 'Desk' },
+      { title: 'Built-in wardrobe added at the entrance', mark: 'Wardrobe' },
+      { title: 'Service wall added at the bathroom', mark: 'Service wall' },
     ],
     sources: sources(
       { shelf: 'project', title: 'Minutes no. 12', page: 'p. 2, item 3', quote: 'The client would like a desk in every unit.' },
-      { shelf: 'project', title: 'Client email, 18 Sept.', page: 'to Lena Hofer', quote: 'The desk by the window works for us.', mail: true },
-      { shelf: 'project', title: 'Room schedule, p. 6', page: 'Unit, storage', quote: 'One built-in wardrobe by the entrance of each unit.' },
-      { shelf: 'project', title: 'Services meeting, 25 Sept.', page: 'p. 1, item 2', quote: 'Do not run pipes in the wall between modules.' },
+      { shelf: 'project', title: 'Room schedule', page: 'p. 6, storage', quote: 'One built-in wardrobe by the entrance of each unit.' },
+      { shelf: 'project', title: 'Services meeting', page: 'p. 1, item 2', quote: 'Do not run pipes in the wall between modules.' },
     ),
   },
   derivation: {
@@ -185,21 +197,21 @@ const en: typeof de = {
     asked: 'Question',
     reading: 'Reading the documents …',
     name: 'Derivation',
-    cited: '6 of 10 sources cited',
+    cited: '4 sources cited',
+    unused: { label: 'Not cited', count: '+6 retrieved', names: 'Building permit MA 37, design report stage 5, Rev. C' },
     answer: [
-      { text: 'Three points are open: where the exhaust goes through the roof', sources: [0, 2] },
-      { text: ', which side the serving counter is on', sources: [1, 4] },
-      { text: ' and whether it is 60 or 80 seats', sources: [3] },
+      { text: 'Three points are open: where the exhaust air goes', sources: [0] },
+      { text: ', which side the serving counter is on', sources: [1, 3] },
+      { text: ' and how many seats it will be, 60 to 80', sources: [2] },
       { text: '.', sources: [] },
     ],
     sources: sources(
       { shelf: 'law', title: 'OIB Guideline 3, May 2023 edition', page: 'p. 10', quote: 'Rooms with much moisture, kitchens above all, need natural or mechanical ventilation.' },
       { shelf: 'project', title: 'Minutes no. 14, kitchen meeting', page: 'pp. 1, 2', quote: 'Settle the position of the serving counter with the kitchen planner.' },
-      { shelf: 'project', title: 'Building permit MA 37, extract', page: 'pp. 1–4', quote: 'Kitchen exhaust air must be discharged above the roof.' },
       { shelf: 'project', title: 'Room schedule 2024‑118', page: 'p. 6', quote: 'Cafeteria with 60 to 80 seats.' },
       { shelf: 'office', title: 'Simmering school, kitchen', page: 'p. 3', quote: 'Serving counter and tray return are kept apart.' },
-      { shelf: 'office', title: 'Design report stage 5, Rev. C', page: 'p. 3', quote: 'Cooking area on the outer wall, a short way for the exhaust.' },
     ),
+    passing: { shelf: 'project', name: 'Building permit MA 37, extract', page: 'pp. 1–4' },
   },
   clearance: {
     drawing: 'Section 1-1 through the terrace and the room, Rev. D',
@@ -242,4 +254,8 @@ const en: typeof de = {
   },
 }
 
-export default { de, en }
+/** A measure and its unit, or a revision and its letter, never part at the end of a line. */
+const keptTogether = <T>(copy: T): T =>
+  JSON.parse(JSON.stringify(copy).replace(/(\d) (m\b|cm\b)|\b(Rev\.|Nr\.|no\.|S\.|p\.|pp\.) (?=\w)/g, (_, digit, unit, short) => (short ? `${short}\u00A0` : `${digit}\u00A0${unit}`)))
+
+export default { de: keptTogether(de), en: keptTogether(en) }
