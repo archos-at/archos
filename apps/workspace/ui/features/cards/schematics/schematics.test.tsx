@@ -189,7 +189,7 @@ describe('SetbackPlanCard', () => {
 })
 
 describe('DaylightIncidenceCard', () => {
-  it('draws the 45° line, derives the 10% glass requirement, and passes a low obstruction', () => {
+  it('draws the 45° line, derives the 12% glass requirement, and passes a low obstruction', () => {
     render(
       <DaylightIncidenceCard
         title="Belichtung – freier Lichteinfall"
@@ -212,9 +212,39 @@ describe('DaylightIncidenceCard', () => {
     expect(screen.getByText('45°')).toBeInTheDocument()
     expect(screen.getByText('Gegenüberliegendes Gebäude')).toBeInTheDocument()
     expect(screen.getByText(/Bodenfläche 20 m²/)).toBeInTheDocument()
-    expect(screen.getAllByText(/≥ 2 m²/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText(/≥ 2,4 m²/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/\(12 %\)/)).toBeInTheDocument()
     expect(screen.getByText('erfüllt')).toBeInTheDocument()
     expect(screen.getByText('OIB-Richtlinie 3')).toBeInTheDocument()
+  })
+
+  const daylight = (glassArea: Partial<DimensionCheckData>) =>
+    render(
+      <DaylightIncidenceCard
+        title="Belichtung"
+        room_floor_area_m2={20}
+        glass_area={{ ...measure('Lichteintrittsfläche', 2.2, 'm²'), comparator: '>=', ...glassArea }}
+        reference={REFERENCE}
+      />
+    )
+
+  it('does not pass an area under the share it fills in itself', () => {
+    daylight({ value: 2.2, required: null })
+    expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
+    expect(screen.queryByText('erfüllt')).not.toBeInTheDocument()
+  })
+
+  it('names the share the stated requirement comes to', () => {
+    daylight({ value: 3.2, required: 3 })
+    expect(screen.getByText(/Bodenfläche 20 m² → .* ≥ 3 m² \(15 %\)/)).toBeInTheDocument()
+    expect(screen.getByText('erfüllt')).toBeInTheDocument()
+  })
+
+  it('reads a glass area given as a share of the floor', () => {
+    daylight({ value: 11, required: null, unit: '%' })
+    expect(screen.getAllByText(/≥ 12 %/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/≥ 2,4 m² \(12 %\)/)).toBeInTheDocument()
+    expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
   })
 
   it('fails when the obstruction pierces the 45° cone and flags a missing sill', () => {

@@ -1054,7 +1054,7 @@ export const chat: typeof en.chat = {
         window: 'Fenster',
         obstruction: 'Lichteinfall 45° — {label}',
         requiredArea:
-          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² (10 %).',
+          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² ({share} %).',
         obstructionPierces: 'Die Verschattung durchdringt den 45°-Lichteinfallskegel.',
       },
       egress: {

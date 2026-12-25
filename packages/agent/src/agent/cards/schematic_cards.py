@@ -344,7 +344,7 @@ class DaylightIncidenceCard(CardModel):
     type: Literal["daylight_incidence"]
     title: str = Field(min_length=1, description="Title, e.g. 'Belichtung – freier Lichteinfall'")
     room_floor_area_m2: float | None = Field(default=None, description="Aufenthaltsraum floor area in m²")
-    glass_area: DimensionCheck = Field(description="Lichteintrittsfläche (m²) vs the ≥10% requirement")
+    glass_area: DimensionCheck = Field(description="Lichteintrittsfläche (m²) vs the ≥12% requirement")
     window_sill_height_m: float | None = Field(default=None, description="Sill (Parapet) height in metres")
     window_head_height_m: float | None = Field(default=None, description="Window head (Sturz) height in metres")
     obstruction: Obstruction | None = Field(default=None, description="Any object intruding into the 45° light cone")

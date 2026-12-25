@@ -15,6 +15,8 @@ import {
   worstStatus,
 } from './kit'
 import { groundHatch, sketchLine, sketchRect } from './rough'
+import { verdictFor } from '../lib/calculate'
+import { DAYLIGHT } from '../lib/formulas'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, DimStatus, NormReferenceData, ObstructionData } from '@/shared/cards/schemas'
@@ -32,6 +34,19 @@ interface DaylightIncidenceCardProps {
 
 const FALLBACK_SILL_M = 1.0
 const FALLBACK_HEAD_M = 2.4
+
+const glassAreaCheck = (glassArea: DimensionCheckData, floorArea: number | null, label: string): DimensionCheckData => {
+  const unit = glassArea.unit ?? 'm²'
+  const check = { ...glassArea, label: glassArea.label || label, unit, comparator: glassArea.comparator ?? '>=' }
+  if (glassArea.required != null) return check
+  const required = unit === '%' ? DAYLIGHT.base : floorArea == null ? null : (floorArea * DAYLIGHT.base) / 100
+  if (required == null || glassArea.value == null) return { ...check, required }
+  const judged = verdictFor(
+    { value: glassArea.value, tolerance: null, unit, undecidable: null },
+    { comparator: '>=', value: required }
+  )
+  return { ...check, required, status: judged === 'fail' ? 'fail' : glassArea.status }
+}
 
 export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
   title,
@@ -78,14 +93,13 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
 
   const lightEndM = Math.min(extentM, totalHm - sill - 0.15)
 
-  const glassCheck: DimensionCheckData = {
-    ...glass_area,
-    label: glass_area.label || t('cards.schematics.daylight.glassArea'),
-    unit: glass_area.unit ?? 'm²',
-    required:
-      glass_area.required ?? (floorArea != null ? Math.round(floorArea * 10) / 100 : null),
-    comparator: glass_area.comparator ?? '>=',
-  }
+  const glassCheck = glassAreaCheck(glass_area, floorArea ?? null, t('cards.schematics.daylight.glassArea'))
+  const requirement =
+    floorArea && glassCheck.required != null
+      ? glassCheck.unit === '%'
+        ? { floorArea, share: glassCheck.required, area: (floorArea * glassCheck.required) / 100 }
+        : { floorArea, share: (glassCheck.required / floorArea) * 100, area: glassCheck.required }
+      : null
 
   const checks: DimensionCheckData[] = [glassCheck]
   if (obstruction && lightStatus) {
@@ -283,11 +297,12 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
 
       <LimitBar check={glassCheck} />
 
-      {floorArea != null && (
+      {requirement && (
         <p className="text-xs text-muted-foreground">
           {t('cards.schematics.daylight.requiredArea', {
-            floor: fmtNum(floorArea),
-            required: fmtNum(Math.round(floorArea * 10) / 100),
+            floor: fmtNum(requirement.floorArea),
+            required: fmtNum(requirement.area),
+            share: fmtNum(requirement.share),
           })}
         </p>
       )}
