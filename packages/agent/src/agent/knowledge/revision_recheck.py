@@ -65,6 +65,11 @@ def mark(mark_id: str, page: int, x: float, y: float, w: float, h: float, text: 
     return Mark(mark_id, page, (cx - half_w, cy - half_h, cx + half_w, cy + half_h), inert(text, MAX_NOTE))
 
 
+def place_on(page: int, box: Share) -> dict[str, Any]:
+    x0, y0, x1, y1 = box
+    return {"page": page, **{key: round(value, 5) for key, value in zip("xywh", (x0, y0, x1 - x0, y1 - y0))}}
+
+
 def answer(
     found: Mark,
     *,
@@ -73,13 +78,9 @@ def answer(
     verdict: Verdict | None = None,
     reason: Reason | None = None,
 ) -> dict[str, Any]:
-    where = None
-    if placed is not None:
-        x0, y0, x1, y1 = placed
-        where = {"page": found.page, **{k: round(v, 5) for k, v in zip("xywh", (x0, y0, x1 - x0, y1 - y0))}}
     return {
         "id": found.id,
-        "placed": where,
+        "placed": None if placed is None else place_on(found.page, placed),
         "changed": changed,
         "verdict": verdict,
         "sure": None,
@@ -95,13 +96,13 @@ def on_sheet(box: Share) -> Share | None:
     return max(0.0, x0), max(0.0, y0), min(1.0, x1), min(1.0, y1)
 
 
-def _meets(a: Share, b: Share) -> bool:
+def meets(a: Share, b: Share) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 def changes_at(box: Share, regions: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     drawn = [region for region in regions if not (region.get("change") or {}).get("markup")]
-    return [region for region in drawn if _meets(box, crops.bounds(region))]
+    return [region for region in drawn if meets(box, crops.bounds(region))]
 
 
 def geometric(found: Mark, changes: revision_geometry.GeometricChanges) -> dict[str, Any]:
@@ -135,11 +136,11 @@ def _overlap(a: Share, b: Share) -> float:
 
 
 def moved_from(where: Share, moves: Sequence[revision_geometry.Moved]) -> revision_geometry.Moved | None:
-    at = [move for move in moves if _meets(where, move.before)]
+    at = [move for move in moves if meets(where, move.before)]
     return max(at, key=lambda move: _overlap(where, move.before), default=None)
 
 
-def _shifted(box: Share, move: revision_geometry.Moved) -> Share:
+def shifted(box: Share, move: revision_geometry.Moved) -> Share:
     dx, dy = move.after[0] - move.before[0], move.after[1] - move.before[1]
     return box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy
 
@@ -176,7 +177,7 @@ def _state(
     said = f"The note, as written on the older revision: {note}\nRead from the files there: {read}"
     now, shown = where, where
     if move is not None:
-        now = _shifted(where, move)
+        now = shifted(where, move)
         shown = _union(where, now)
         said += (
             "\nMeasured from the files: the linework drawn at the note's place on the older revision is taken away "
@@ -282,7 +283,7 @@ async def _looked(
 
 def _followed(found: dict[str, Any], entry: Asked) -> dict[str, Any]:
     mark_, where, _, move = entry
-    now = None if move is None else on_sheet(_shifted(where, move))
+    now = None if move is None else on_sheet(shifted(where, move))
     if now is None:
         return found
     return {**found, "placed": answer(mark_, placed=now)["placed"]}

@@ -23,6 +23,7 @@ from agent.knowledge.revision_change_rows import declared_row
 from agent.knowledge.revision_change_rows import guard_of
 from agent.knowledge.revision_change_rows import markup_rows
 from agent.knowledge.revision_crops import bounds
+from agent.knowledge.revision_items import failure
 from agent.knowledge.revision_pairing import Paired
 from agent.knowledge.revision_pairing import PairedBy
 from agent.knowledge.revision_pairing import pair_sheets
@@ -37,7 +38,6 @@ REDRAWN_SHARE = 0.15
 PT_PER_MM = 72 / 25.4
 
 State = Literal["aligned", "failed", "redrawn"]
-Reason = revision_items.Reason | Literal["redrawn", "too_heavy"]
 
 __all__ = ["Kind", "PairedBy", "State", "compare", "guard_of", "pair_sheets", "page_changes"]
 
@@ -62,10 +62,6 @@ class _Aligned:
     newer: Sheet
     alignment: sheet_diff.Alignment
     found: sheet_diff.Diffed
-
-
-def failure(reason: Reason, side: revision_items.Side | None = None, count: int | None = None) -> dict[str, Any]:
-    return {"reason": reason, "side": side, "count": count}
 
 
 def _page(pair: Paired, state: State, reasons: list[dict[str, Any]], **found: Any) -> dict[str, Any]:
