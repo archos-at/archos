@@ -209,7 +209,7 @@
     "concurrently": "^10.1.0",
     "dependency-cruiser": "18.9.1",
     "dockerfile-ast": "0.7.1",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "fontkit": "3.1.1",
     "happy-dom": "~21.0.4",
     "json-logic-js": "2.0.5",
