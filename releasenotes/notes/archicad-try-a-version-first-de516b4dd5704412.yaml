@@ -3,5 +3,5 @@
 # date: 2026-12-25
 features:
   - >
-    An office that waits some days for new versions of ARCHOS in Archicad, or until it says yes, can now tick computers that get each new version at once, to try it there before the others.
-    The office's list of computers marks them, and the agent can set them too.
+    An office can now tick computers that get each new version of ARCHOS in Archicad at once, to try it there while the others wait some days or until the office says yes.
+    The list of computers marks them, the agent can set them too, and under „Sobald sie erscheint“ the page names the choice that allows it.

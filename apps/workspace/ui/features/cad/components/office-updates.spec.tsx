@@ -161,10 +161,14 @@ describe('when the computers of the office take a new version', () => {
     await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ mode: 'manual', approvedVersion: '0.1.0.148', first: [first.id] }))
   })
 
-  it('asks for no computer to try first while every computer takes a version at once, or for whoever does not see the computers', () => {
+  it('says, while every computer takes a version at once, which choice lets some try it first, and lists none to tick', () => {
     draw(<OfficeUpdatesCard seesComputers computers={client()} initial={standing({ mode: 'automatic' })} canEdit save={saving()} />)
-    expect(screen.queryByRole('button', { name: 'Erst an einem Rechner ausprobieren' })).toBeNull()
-    cleanup()
+    fireEvent.click(screen.getByRole('button', { name: 'Erst an einem Rechner ausprobieren' }))
+    expect(screen.getByText('Bei „Sobald sie erscheint“ bekommen alle Rechner jede neue Version zugleich. Wählen Sie oben „7 Tage nach dem Erscheinen“ oder „Erst wenn das Büro zustimmt“, dann haken Sie hier die Rechner an, die sie zuerst bekommen.')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('offers no computer to try first to whoever does not see the computers', () => {
     draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'delayed', delayDays: 7 })} canEdit save={saving()} />)
     expect(screen.queryByRole('button', { name: 'Erst an einem Rechner ausprobieren' })).toBeNull()
   })

@@ -111,10 +111,18 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates, 
           ))}
         </RadioGroup>
         {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty"><InboxSentence say={(inbox) => t('card.manualHint', { inbox })} /></p>}
-        {mode !== 'automatic' && seesComputers && (
-          <MoreInPlace label={first.length > 0 ? t('card.firstCount', { count: first.length }) : t('card.first')} data-attr="office-updates-first">
-            <p className="text-muted-foreground text-sm text-pretty">{t('card.firstText')}</p>
-            <FirstComputers chosen={first} onChange={setFirst} disabled={!canEdit || saving} client={computers} />
+        {seesComputers && (
+          <MoreInPlace label={mode !== 'automatic' && first.length > 0 ? t('card.firstCount', { count: first.length }) : t('card.first')} data-attr="office-updates-first">
+            {mode === 'automatic' ? (
+              <p className="text-muted-foreground text-sm text-pretty">
+                {t('card.firstAllAtOnce', { automatic: t('card.automatic'), delayed: t('card.delayed', { days: delayDays }), manual: t('card.manual') })}
+              </p>
+            ) : (
+              <>
+                <p className="text-muted-foreground text-sm text-pretty">{t('card.firstText')}</p>
+                <FirstComputers chosen={first} onChange={setFirst} disabled={!canEdit || saving} client={computers} />
+              </>
+            )}
           </MoreInPlace>
         )}
         <MoreInPlace label={t('card.how')} data-attr="office-updates-how">

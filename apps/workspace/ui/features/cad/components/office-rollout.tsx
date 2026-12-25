@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { Check, ChevronRight, Copy, Download, Laptop } from 'lucide-react'
+import { Check, ChevronDown, Copy, Download, Laptop } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -190,8 +190,8 @@ export function OfficeRolloutCard({ installers, facts }: { installers: readonly 
               {[t('install.office.card'), ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`))].join(' ')}
             </span>
           </span>
-          <ChevronRight
-            className="text-muted-foreground duration-quick size-4 shrink-0 transition-transform ease-out group-data-[state=open]/rollout:rotate-90 motion-reduce:transition-none"
+          <ChevronDown
+            className="text-muted-foreground duration-quick size-4 shrink-0 transition-transform ease-out group-data-[state=open]/rollout:rotate-180 motion-reduce:transition-none"
             aria-hidden
           />
         </CollapsibleTrigger>

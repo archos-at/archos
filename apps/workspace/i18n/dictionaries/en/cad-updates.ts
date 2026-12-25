@@ -15,6 +15,7 @@ export const cadUpdates = {
     first: 'Try it on one computer first',
     firstCount: '{count, plural, one {First on # computer} other {First on # computers}}',
     firstText: 'Ticked computers get each new version as soon as it is out, the others as chosen above. That way you see on one computer that all works before everyone has it. Where your IT holds a computer back, that stays so.',
+    firstAllAtOnce: 'With “{automatic}”, every computer gets each new version at the same time. Choose “{delayed}” or “{manual}” above, then tick here the computers that get it first.',
     firstNone: 'No computer is connected yet.',
     firstFailed: 'The computers could not be loaded just now.',
     newest: 'Last release: {version}, out since {time}',

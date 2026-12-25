@@ -17,6 +17,7 @@ export const cadUpdates: typeof en = {
     first: 'Erst an einem Rechner ausprobieren',
     firstCount: '{count, plural, one {Zuerst an # Rechner} other {Zuerst an # Rechnern}}',
     firstText: 'Angehakte Rechner bekommen jede neue Version, sobald sie erscheint, die übrigen wie oben gewählt. So sehen Sie an einem Rechner, ob alles läuft, bevor alle sie haben. Hält Ihre IT einen Rechner zurück, bleibt es dabei.',
+    firstAllAtOnce: 'Bei „{automatic}“ bekommen alle Rechner jede neue Version zugleich. Wählen Sie oben „{delayed}“ oder „{manual}“, dann haken Sie hier die Rechner an, die sie zuerst bekommen.',
     firstNone: 'Noch ist kein Rechner verbunden.',
     firstFailed: 'Die Rechner ließen sich gerade nicht laden.',
     newest: 'Zuletzt erschienen: {version}, {time}',
