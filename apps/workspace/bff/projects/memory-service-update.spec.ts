@@ -67,6 +67,8 @@ vi.mock('@/lib/upload-screening/service', async () => {
 })
 
 import { getDb } from '@/lib/db'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { ConflictError } from '@/lib/api/errors'
 import { embedNote } from '@/lib/knowledge/embeddings'
 import { asDb, makeMemoryItem } from '@/test-utils/db-fixtures'
@@ -198,6 +200,26 @@ describe('a note is stored masked (ADR-0086)', () => {
     await updateProjectMemoryItem({ organizationId: 'org-1' }, 'item-1', { pinned: true })
 
     expect(set.mock.calls[0][0]).not.toHaveProperty('content')
+  })
+})
+
+describe('a note a person words anew is theirs', () => {
+  it.each([
+    ['person', { provenanceType: 'user' }],
+    ['agent', {}],
+  ] as const)('worded by the %s', async (reader, taken) => {
+    const set = vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([makeMemoryItem({ id: 'item-1' })]) }),
+    })
+    vi.mocked(getDb).mockReturnValue(asDb({ update: vi.fn().mockReturnValue({ set }) }))
+    const session = { userId: 'user_1', organizationId: 'org-1' } as AuthorizedSession
+
+    await runAsActingSession(session, () => updateProjectMemoryItem({ organizationId: 'org-1' }, 'item-1', { content: 'Neu' }), reader)
+    await runAsActingSession(session, () => updateProjectMemoryItem({ organizationId: 'org-1' }, 'item-1', { pinned: true }), reader)
+
+    const [reworded, pinned] = set.mock.calls.map(([patch]) => patch as object)
+    expect('provenanceType' in reworded ? { provenanceType: reworded.provenanceType } : {}).toEqual(taken)
+    expect(pinned).not.toHaveProperty('provenanceType')
   })
 })
 
