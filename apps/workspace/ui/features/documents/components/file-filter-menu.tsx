@@ -37,7 +37,6 @@ export interface FileFilterMenuProps {
   onSortChange: (next: FileSort) => void
   sortDisabled?: boolean
   tagOptions?: readonly TagOption[]
-  compact?: boolean
   defaultOpen?: boolean
   anchored?: { anchor: ReactNode; open: boolean; onOpenChange: (open: boolean) => void }
 }
@@ -60,7 +59,6 @@ export function FileFilterMenu({
   onSortChange,
   sortDisabled = false,
   tagOptions = [],
-  compact = false,
   defaultOpen,
   anchored,
 }: FileFilterMenuProps): JSX.Element {
@@ -94,18 +92,17 @@ export function FileFilterMenu({
         <Button
           type="button"
           variant="secondary"
-          size={compact ? 'icon' : 'sm'}
-          className={compact ? 'relative shrink-0' : 'gap-2'}
+          size="icon"
+          className="relative shrink-0"
           data-testid="file-filter-menu-trigger"
           aria-label={count > 0 ? t('filters.labelActive', { count }) : t('filters.label')}
         >
           <SlidersHorizontal className="size-4" aria-hidden />
-          {!compact && t('filters.label')}
           {count > 0 && (
             <CountPill
               tone="attention"
               aria-hidden
-              className={compact ? 'absolute -right-1.5 -top-1.5' : undefined}
+              className="absolute -right-1.5 -top-1.5"
               data-testid="file-filter-count"
               count={count}
             />

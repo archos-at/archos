@@ -186,7 +186,7 @@ const DATEIEN_MODULES = modulesOf(
   'FolderReadState',
   'FileName',
   'ViewHeader',
-  'FileSearchBar',
+  'FileSearchField',
   'FolderBinPanel',
   'OpenPointsPanel',
   'AgentReading',
@@ -511,8 +511,6 @@ describe('lines for lists, space for sections', () => {
 })
 
 const WORD_GHOSTS_ALLOWED: Record<string, string> = {
-  'FilesHeaderControls#files-open-points': 'navigation: a place, when no tabs show it',
-  'FilesHeaderControls#files-inbound-mail': 'navigation: a place, when no tabs show it',
   'InboundMailWorkspace#inbound-mail-back': 'navigation: the way back to the list',
   'FileFilterMenu#file-filter-direction': 'a menu row: it flips the order the row above chose',
   'MailText#text.showLess': 'disclosure: it shows the rest of the mail already there',

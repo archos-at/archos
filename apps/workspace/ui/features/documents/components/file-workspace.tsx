@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AlertCircle } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
-import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -50,7 +49,6 @@ import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
 import { usePreviewWalk } from './preview-steps'
 import { sortFiles } from '../lib/file-sort'
 import { FileBrowserPane } from './file-browser-pane'
-import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
 import { FileFilterMenu } from './file-filter-menu'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
@@ -84,7 +82,6 @@ import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
 export interface FileWorkspaceProps {
   shelf: FileShelf
   renderHeader: (controls: ReactNode, state: { count: number | null }) => ReactNode
-  moreEntries?: readonly ActionMenuEntry[]
   initialFolders?: readonly FolderItem[]
   initialFiles?: readonly DocumentWireRow[]
   initialNextCursor?: string | null
@@ -131,7 +128,6 @@ export function FileWorkspace(props: FileWorkspaceProps) {
 function ShelfListing({
   shelf,
   renderHeader,
-  moreEntries,
   initialFolders,
   initialFiles,
   initialNextCursor = null,
@@ -282,10 +278,8 @@ function ShelfListing({
       view={view}
       onViewChange={selectView}
       binHref={shelf.bin?.href}
-      openPointsHref={shelf.source === 'project' ? undefined : shelf.openPoints?.href}
-      inboundMail={shelf.source !== 'project' && shelf.inboundMail ? { href: shelf.inboundMail.href, waiting: shelf.inboundMail.waiting } : undefined}
       filterCount={activeFilterCount(filters, canCollaborate)}
-      renderFilter={(compact, anchored) => (
+      renderFilter={(anchored) => (
         <FileFilterMenu
           anchored={anchored}
           canCollaborate={canCollaborate}
@@ -295,7 +289,6 @@ function ShelfListing({
           onSortChange={setSort}
           sortDisabled={search.semantic.active}
           tagOptions={tagOptions}
-          compact={compact}
         />
       )}
       search={{
@@ -308,7 +301,6 @@ function ShelfListing({
       }}
       add={phone ? undefined : add()}
       tree={tree.error || folders.length === 0 ? undefined : { shown: treeShown, onShownChange: setTreeShown }}
-      moreEntries={moreEntries}
       levelEntries={levelEntries}
       moreRef={rootToolsInMenu ? selectionToggleRef : undefined}
       advancedEntries={advancedEntries}
@@ -469,14 +461,6 @@ function ShelfListing({
               <AlertCircle className="size-4" />
               <AlertDescription>{t('workspace.listTruncated', { count: listing.files.length })}</AlertDescription>
             </Alert>
-          </div>
-        )}
-
-        {/* Mail waiting in the E-Mail-Eingang, said once above the root of a shelf without Dateien's tabs: in a
-            project the E-Mail-Eingang tab carries the count, and a line here said it twice. */}
-        {shelf.source !== 'project' && shelf.inboundMail && selectedFolderId === null && (shelf.inboundMail.waiting ?? 0) > 0 && (
-          <div className={NOTICE_STRIP}>
-            <InboundMailWaitingLine href={shelf.inboundMail.href} count={shelf.inboundMail.waiting ?? 0} more={shelf.inboundMail.more} />
           </div>
         )}
 

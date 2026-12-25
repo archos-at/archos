@@ -45,7 +45,6 @@ export const baseKnowledge = {
     deleteTopic: 'Delete topic “{name}” …',
     newTopic: 'New topic',
     topics: 'Topics',
-    all: 'Standards & guidelines',
     elsewhere: 'Filed in Office library outside this place',
   },
   list: {

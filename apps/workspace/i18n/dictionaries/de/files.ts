@@ -553,9 +553,9 @@ export const files: typeof en.files = {
     movedBack: '„{name}“ ist wieder in „{folder}“.',
     moveRefusedReadOnly: 'Verschoben wurde nichts: Einen der beiden Ordner dürfen Sie nur lesen.',
     moveUndoMovedSince: 'Nicht zurückgeholt: Die Datei wurde inzwischen in einen anderen Ordner verschoben.',
+    moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',
     moveRefusedNameTaken: 'Verschoben wurde nichts: In „{folder}“ gibt es schon ein Dokument „{name}“.',
     moveRefusedLegalHold: 'Verschoben wurde nichts: „{name}“ unterliegt einer rechtlichen Sperre und kann nicht zur Fassung eines anderen Dokuments werden.',
-    moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',
     nameTaken: 'In „{parent}“ gibt es schon einen Ordner „{name}“.',
     allFiles: 'Alle Dateien',
     backTo: 'Zurück zu {name}',
@@ -1153,8 +1153,6 @@ export const files: typeof en.files = {
     movedAsRevision: '„{name}“ ist jetzt eine neue Fassung von „{existing}“',
   },
   inboundMail: {
-    open: 'E-Mail-Eingang',
-    waitingAria: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
     sendByMail: 'Per E-Mail senden …',
     sendByMailHint: 'E-Mails an die E-Mail-Adresse des Projekts weiterleiten',
     waitingLine: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
@@ -1871,7 +1869,6 @@ export const files: typeof en.files = {
       moved: 'Jemand hat den Punkt gerade geändert. Hier steht jetzt der aktuelle Stand.',
       saveFailed: 'Die Änderung wurde nicht gespeichert.',
     },
-    open: 'Offene Punkte',
     title: 'Offene Punkte',
     filters: {
       label: 'Filter',

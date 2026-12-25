@@ -376,14 +376,6 @@ export function FileBrowserPane({
   return (
     <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} className="arrives flex min-h-full flex-col">
       {gestures.overlay}
-      {/* No banner over the results. It restated in a tinted strip what the
-          listing below it already shows — how many hits, for which query —
-          and it moved the whole listing down a row the moment a search ran.
-          Everything it carried has a better home: the skeletons say a search
-          is running, the empty and failed panels say what came back, and the
-          field's own ✕ is the way out. The field itself is the caller's — on
-          Files it sits in the page header, one component above this one. */}
-
       {/* The path, Finder-style: where the reader stands, every ancestor a
           click back out, and "New folder" for the level they are in. Hidden
           while a query is active in either mode (the query is the context and
@@ -402,7 +394,6 @@ export function FileBrowserPane({
           onFileAim={onFileAim}
           mayWriteAt={(folderId) => mayWriteAt(folderNav, folderId)}
           readOnly={!writableHere}
-          rootToolsElsewhere={rootToolsInMenu}
         >
           {/* Wherever the reader may file, at a level of folders only too (disabled, nothing to pick): a press that came
               and went moved the presses beside it under the pointer (finding 19). */}

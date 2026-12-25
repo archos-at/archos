@@ -96,7 +96,6 @@ export function ProjectFileWorkspace({
     canManage: true,
     folderAccess: { projectId, canManage: canManageFolderAccess, initialRootAccess },
     bin: { href: binHrefOf(`/app/projects/${projectId}/files`) },
-    openPoints: { href: `/app/projects/${projectId}/files/open-points` },
     inboundMail,
     canCollaborate,
     currentUserId,
