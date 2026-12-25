@@ -97,8 +97,6 @@ export function IfcCompliancePanel({
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-destructive text-sm">{t('compliance.failed')}</p>
-          {/* The rule the stage states and this panel used to break: "Every
-              error state in this viewer used to be terminal." */}
           {onRetry && (
             <Button
               type="button"
@@ -137,12 +135,6 @@ export function IfcCompliancePanel({
           <Badge variant="secondary">
             {t('compliance.badge.notApplicable')} {summary.rulesNotApplicable}
           </Badge>
-          {/*
-            The fifth bucket. `summarizeBimRules` produces it and nothing
-            rendered it, so on a model with no doors and no stairs a
-            seven-rule catalogue showed badges summing to five — and the rows
-            that explain why are below the fold.
-          */}
           {summary.rulesEmpty > 0 && (
             <Badge variant="secondary">
               {t('compliance.badge.noElements')} {summary.rulesEmpty}
@@ -151,18 +143,6 @@ export function IfcCompliancePanel({
         </div>
       )}
 
-      {/*
-        A brief that could not be READ, said as itself. The rules stand down
-        either way, but "diese Angaben fehlen im Briefing" sends the reader to
-        re-enter values that are already there, and coming back changes
-        nothing.
-      */}
-      {/*
-        The ledger, separately from the brief. A rule that HAS been signed off
-        renders here with no signature and an invitation to confirm it again —
-        so the reader has to be told the record is the thing that is missing,
-        not the answer.
-      */}
       {confirmationsFailed && (
         <p className="bg-warning-subtle text-warning flex flex-wrap items-center gap-2 rounded-md p-2 text-xs">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />

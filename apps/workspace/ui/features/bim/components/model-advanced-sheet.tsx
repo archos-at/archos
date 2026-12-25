@@ -155,16 +155,7 @@ export function ModelAdvancedSheet({
       )}
     >
       <div className="border-border flex items-center justify-between gap-2 border-b p-3">
-        {/*
-          Focused when the drawer opens, so a keyboard or screen-reader user
-          is told a panel appeared and starts inside it. Without this the
-          reader pressed "Erweitert" and stayed on a dock button while four
-          tabs of Prüfbuch, Raumbuch, Mengen and Revisionen mounted silently
-          behind them — the panel existed and was, for them, unreachable
-          except by Tabbing past the whole viewer chrome.
-
-          `tabIndex={-1}`: programmatically focusable, not a Tab stop.
-        */}
+        {/* tabIndex -1: focused when the panel opens, but no Tab stop. */}
         <h2 ref={headingRef} tabIndex={-1} className="text-section">
           {t('stage.advanced')}
         </h2>
@@ -180,21 +171,7 @@ export function ModelAdvancedSheet({
         </Button>
       </div>
 
-      {/*
-        `forceMount` with a `hidden` inactive state, rather than Radix's
-        default unmount.
-
-        An inactive tab used to be destroyed, and every panel here holds state
-        worth more than the render it costs: the comparison result — which read
-        two full element sets at `limit: 20_000` — the element table's search
-        text and type filter, the Raumbuch's expansion, and every panel's
-        scroll offset. Leaving Revisionen and coming back silently discarded
-        all of it and reset the base model to the first candidate.
-
-        It also refired the gated queries. The comment on those says they are
-        "fetched only once its tab is open"; with an unmounting tab, "once"
-        meant once per visit.
-      */}
+      {/* forceMount keeps what each panel holds (search, filter, comparison, scroll) while another tab is open. */}
       <Tabs
         value={tab}
         onValueChange={(next) => onTabChange(next as BimModelTab)}

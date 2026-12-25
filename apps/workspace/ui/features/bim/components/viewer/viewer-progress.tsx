@@ -39,16 +39,12 @@ export function ViewerProgress({
             determinate
               ? // `scaleX`, not width: a width tween is a layout animation.
                 'w-full origin-left transition-transform duration-quick ease-out motion-reduce:transition-none'
-              : // A slow sweep, not a spinner: it says "still working" without
-                'w-1/3 animate-progress-sweep motion-reduce:animate-none'
+              : 'w-1/3 animate-progress-sweep motion-reduce:animate-none'
           )}
           {...(determinate ? { style: { transform: `scaleX(${clamped / 100})` } } : {})}
         />
       </div>
-      {/*
-        Always occupies the readout line. Download → parse used to unmount the
-        percentage and lift the bar by a line; the number is gone, the gap stays.
-      */}
+      {/* Stays without a percentage too, so the bar does not jump. */}
       <p className="h-4 text-xs tabular-nums text-muted-foreground">
         {determinate ? `${Math.round(clamped)}%` : null}
         {determinate && detail ? ' · ' : null}

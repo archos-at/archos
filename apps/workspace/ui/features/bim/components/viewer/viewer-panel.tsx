@@ -70,8 +70,6 @@ export function ViewerPanel({
         </Button>
       </ViewerSectionHeader>
       <ViewerSectionBody className="min-h-0 flex-1 overflow-y-auto">{children}</ViewerSectionBody>
-      {/* Footer keeps the panel scale (`p-3` like header and body) — a tighter
-          `p-2` here was a second padding hiding in the same card. */}
       {footer && <div className="border-t border-border p-3">{footer}</div>}
     </ViewerSurface>
   )
