@@ -18,7 +18,6 @@ import { installQdrant } from "./src/data/qdrant";
 import { installWorkloadAlerts } from "./src/platform/workload-alerts";
 import { AppWiring, PULL_SECRET_NAME, buildRegistryPullSecret, buildSecrets } from "./src/app/config";
 import { runMigrations } from "./src/app/migrations-job";
-import { buildOnlineIndexes } from "./src/app/online-indexes-job";
 import { runKnowledgeCarry } from "./src/app/knowledge-carry-job";
 import { installBackfills } from "./src/app/backfills";
 import { reconcileAuditSchemas, reconcileAuthzCatalog } from "./src/app/workos-authz-jobs";
@@ -181,12 +180,10 @@ const wiring: AppWiring = {
 
 const secrets = buildSecrets(wiring);
 
-const onlineIndexes = buildOnlineIndexes(wiring, cfg, secrets, [...postgres.ready, postgres.initJob]);
 const migratedSchema = runMigrations(wiring, cfg, secrets, [
   ...postgres.ready,
   postgres.initJob,
   postgres.pooler,
-  onlineIndexes,
 ]);
 const migrations = postgres.renameRlsRoles([migratedSchema]);
 const backfillsBefore = installBackfills(wiring, cfg, secrets, "before-readers", [migrations, ...qdrant.ready]);

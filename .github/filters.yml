@@ -381,11 +381,10 @@ infra:
   # The Node version every job of this tier runs on (setup-node reads it).
   - '.node-version'
   - 'deploy/**'
-  # Parsed by image-dockerfiles.spec.ts and index-online-index-adoption.spec.ts.
+  # Parsed by image-dockerfiles.spec.ts.
   - 'apps/website/Dockerfile'
   - 'apps/website/runtime/server.mjs'
   - 'apps/workspace/migrations/**'
-  - 'apps/workspace/tests/test-utils/sql-statements.ts'
   # deploy/pulumi/src/platform/inbound-mail-worker.spec.ts reads the public site's
   # help and privacy paths the Worker's refusal links to.
   - 'contracts/public-site.json'
