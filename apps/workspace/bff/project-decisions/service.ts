@@ -113,7 +113,7 @@ function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): Omit<De
   const { userId, leads } = reader
   const waits = !closed && row.status === 'unconfirmed' && (row.askedUserId === userId || leads)
   const withdraws = writes && ((row.status === 'open' && (row.createdBy === userId || leads)) || (row.status === 'unconfirmed' && row.writtenBy === userId))
-  const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.writtenBy, row.askedUserId], confirmed: [row.confirmedBy], not_decided: [] }[row.status]
+  const corrects: readonly (string | null)[] = { open: [row.createdBy], unconfirmed: [row.writtenBy, row.askedUserId], confirmed: [row.confirmedBy], outdated: [], not_decided: [] }[row.status]
   const correct = writes && corrects.includes(userId)
   return {
     answer: waits,
@@ -536,6 +536,8 @@ async function deny(desk: Desk, row: StandingDecision): Promise<void> {
   )
 }
 
+const outdate = (desk: Desk, row: StandingDecision): Promise<void> => change(desk, row, 'outdated', { status: 'outdated' }, { replaces: 'nothing-any-more' })
+
 type AskedAnswer = Pick<DecisionAnswerRequest, 'answer' | 'replaces'>
 
 export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces }: AskedAnswer): void {
@@ -581,6 +583,9 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
   } else if (answer.answer === 'no') {
     await deny(desk, row)
     await onDecisionAnswered(row, 'denied', session.userId)
+  } else if (answer.answer === 'outdated') {
+    await outdate(desk, row)
+    await onDecisionAnswered(row, 'outdated', session.userId)
   } else {
     const decided = await confirmingOf(session, scope.projectId, answer, { leads: desk.reader.leads, personSaysSo: true })
     await change(desk, row, decided.status === 'confirmed' ? 'confirmed' : 'passed_on', {

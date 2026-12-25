@@ -7,6 +7,7 @@ import { findDecision } from './repository'
 import { deskOf, waitsForAnother } from './service'
 import { DECISION_REFUSAL } from './vocabulary'
 import { listAwaitedOf, markReminded, projectOfDecision, type AwaitedDecision } from './waiting-repository'
+import type { RemindDecisionRequest } from './wire'
 
 export type Awaited = AwaitedDecision & { promisedFor: Date | null }
 
@@ -18,7 +19,7 @@ export async function decisionsAwaitedBy({ organizationId, userId }: AuthorizedS
 }
 
 /** Asks the one person again, at most once a day, whoever does it. Null where no decision has that id. */
-export async function remindOfDecision(session: AuthorizedSession, decisionId: string): Promise<{ reminded: number } | null> {
+export async function remindOfDecision(session: AuthorizedSession, decisionId: string, { note }: RemindDecisionRequest = {}): Promise<{ reminded: number } | null> {
   const projectId = await projectOfDecision(session.organizationId, decisionId)
   if (!projectId) return null
   const desk = await deskOf(session, projectId, 'write')
@@ -32,6 +33,6 @@ export async function remindOfDecision(session: AuthorizedSession, decisionId: s
   if (!(await markReminded(row, calendarDayIn(OFFICE_TIME_ZONE, new Date()), OFFICE_TIME_ZONE))) {
     throw new ConflictError('They were already reminded of this today.', { reason: DECISION_REFUSAL.remindedToday })
   }
-  await onReminded(row, session.userId)
+  await onReminded(row, session.userId, note)
   return { reminded: 1 }
 }

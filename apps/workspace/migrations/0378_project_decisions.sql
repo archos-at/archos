@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   CONSTRAINT project_decisions_tenant_key UNIQUE ("id", "project_id", "organization_id"),
   CONSTRAINT project_decisions_project_fk
     FOREIGN KEY ("project_id", "organization_id") REFERENCES "projects"("id", "organization_id") ON DELETE CASCADE,
-  CONSTRAINT project_decisions_status_known CHECK ("status" IN ('open', 'unconfirmed', 'confirmed', 'not_decided')),
+  CONSTRAINT project_decisions_status_known CHECK ("status" IN ('open', 'unconfirmed', 'confirmed', 'outdated', 'not_decided')),
   CONSTRAINT project_decisions_confirmed_by_a_person
     CHECK (("status" = 'confirmed') = ("confirmed_by" IS NOT NULL) AND ("confirmed_by" IS NULL) = ("confirmed_at" IS NULL)),
   CONSTRAINT project_decisions_one_person_asked CHECK ("status" <> 'unconfirmed' OR "asked_user_id" IS NOT NULL),
@@ -93,10 +93,10 @@ CREATE TABLE IF NOT EXISTS "project_decision_events" (
   CONSTRAINT project_decision_events_decision_fk
     FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
   CONSTRAINT project_decision_events_act_known
-    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'taken_back', 'replaces_set', 'attachments_set')),
+    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'taken_back', 'replaces_set', 'attachments_set')),
   CONSTRAINT project_decision_events_source_known CHECK ("decision_source" IN ('app', 'elicitation', 'agent')),
   CONSTRAINT project_decision_events_agent_never_answers
-    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied', 'taken_back')))
+    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied', 'outdated', 'taken_back')))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decision_events_revision" ON "project_decision_events" ("decision_id", "revision");

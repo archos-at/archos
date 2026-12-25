@@ -16,7 +16,7 @@ import { waitingDecisionsOf } from './waiting-repository'
 const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', writtenBy: 'timo', internal: false }
 const sent = () => vi.mocked(emitInboxItems).mock.calls.flatMap(([items]) => items)
 const waits = (waiting: number, statement = 'Fenster in Holz-Alu', internal = false) =>
-  vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting, newest: waiting === 0 ? null : { statement, internal } })
+  vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting, newest: waiting === 0 ? [] : [{ statement, internal }] })
 const copyOf = (locale: 'de' | 'en') => {
   const [emission] = sent()
   const item = { ...emission, href: '/x', count: 1, actorName: 'Nora', waiting: emission!.payload?.waiting, excerpt: emission!.payload?.excerpt ?? null, related: null, mentions: [], state: 'unread', subject: 'Lindengasse', variant: emission!.payload?.variant }
@@ -35,10 +35,15 @@ describe('being asked to confirm', () => {
     expect(copyOf('en')).toEqual({ title: 'A decision in “Lindengasse” is waiting for you to confirm it', body: 'Fenster in Holz-Alu' })
     const [first] = sent()
     vi.mocked(emitInboxItems).mockClear()
-    waits(7)
+    const newest = [{ statement: 'Sockel in Beton', internal: false }, { statement: 'Preisgrenze 1,2 Mio.', internal: true }, { statement: 'Tür '.repeat(40), internal: false }]
+    vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting: 7, newest })
     await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
     expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, actorUserId: null })
-    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ warten 7 Entscheidungen auf Ihre Bestätigung', body: 'Solange Sie nicht antworten, gelten sie nicht.' })
+    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ warten 7 Entscheidungen auf Ihre Bestätigung', body: expect.stringMatching(/^Sockel in Beton · (Tür )+T?ü?r?…$/) })
+    expect(copyOf('de').body!.length).toBeLessThan(100)
+    vi.mocked(emitInboxItems).mockClear()
+    vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting: 7, newest: newest.slice(1, 2) })
+    await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
     expect(copyOf('en')).toEqual({ title: '7 decisions in “Lindengasse” are waiting for you to confirm them', body: 'Until you answer, they do not hold.' })
   })
 
@@ -54,6 +59,9 @@ describe('being asked to confirm', () => {
     vi.mocked(emitInboxItems).mockClear()
     await onReminded({ ...DECISION, internal: true }, 'timo')
     expect(sent()[0]!.payload).toMatchObject({ excerpt: null })
+    vi.mocked(emitInboxItems).mockClear()
+    await onReminded(DECISION, 'timo', 'Der Tischler bestellt am Montag')
+    expect(copyOf('de').body).toBe('Der Tischler bestellt am Montag · Fenster in Holz-Alu')
   })
 
   it('keeps the words of an internal decision out of the entry and its push', async () => {
@@ -86,6 +94,7 @@ describe('what the author hears', () => {
     ['confirmed', 'Nora hat bestätigt, was Sie festgehalten haben', 'Nora confirmed what you recorded'],
     ['passed_on', 'Nora sagt, jemand anderer hat das entschieden', 'Nora says somebody else decided this'],
     ['taken_back', 'Nora hat die Bestätigung zurückgenommen', 'Nora took the confirmation back'],
+    ['outdated', 'Nora sagt, das gilt nicht mehr', 'Nora says this no longer holds'],
     ['denied', 'Nora sagt, das wurde nicht entschieden', 'Nora says this was not decided'],
   ] as const)('says that it was %s', async (outcome, de, en) => {
     await onDecisionAnswered(DECISION, outcome, 'nora')

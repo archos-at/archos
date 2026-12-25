@@ -31,6 +31,7 @@ STANDINGS: dict[str, str] = {
     "unconfirmed": "not confirmed",
     "open": "open question",
     "replaced": "replaced",
+    "outdated": "no longer holds",
 }
 _RANK = {standing: rank for rank, standing in enumerate(STANDINGS)}
 

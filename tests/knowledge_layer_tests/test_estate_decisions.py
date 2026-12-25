@@ -38,6 +38,7 @@ ROWS = [
     _row(4, "Dach", "gruendach", "confirmed", "Gründach extensiv"),
     _row(5, None, "farbe", "open", "Welche Farbe hat die Fassade?"),
     _row(6, "Dach", "blechdach", "not_decided", "Blechdach"),
+    _row(7, "Dach", "kiesdach", "outdated", "Kiesdach"),
 ]
 
 
@@ -58,7 +59,7 @@ def asked(monkeypatch):
 
 async def test_every_page_is_read_as_the_person_asking_and_what_was_not_decided_is_left_out(asked) -> None:
     log = await decisions.decision_files()
-    assert [file.number for file in log.files] == [4, 2, 3, 5, 1]
+    assert [file.number for file in log.files] == [4, 2, 3, 5, 1, 7]
     assert [name for name, _ in asked] == ["project-get", "project-get"]
     assert asked[0][1] == {"view": "decisions", "projectId": "project-a", "asFiles": "true", "limit": 200}
     assert asked[1][1]["cursor"] == "3"
@@ -68,15 +69,15 @@ async def test_the_root_names_the_decisions_beside_the_documents(asked) -> None:
     root = (await _backend().ls("/")).text
     assert "/project/" in root
     assert (
-        "/decisions/  5 decisions · what this project decided "
-        "(holds: 2, not confirmed: 1, open question: 1, replaced: 1)" in root
+        "/decisions/  6 decisions · what this project decided "
+        "(holds: 2, not confirmed: 1, open question: 1, replaced: 1, no longer holds: 1)" in root
     )
 
 
 async def test_folders_come_first_and_the_loose_ones_after_them(asked) -> None:
     lines = (await _backend().ls("/decisions/")).text.split("\n")
     assert lines[1:4] == [
-        "Dach/   1 decision, holds: 1",
+        "Dach/   2 decisions, holds: 1, no longer holds: 1",
         "Fenster/   3 decisions, holds: 1, not confirmed: 1, replaced: 1",
         '5-farbe.md   open question · 2026-11-03 · "Welche Farbe hat die Fassade?"',
     ]
@@ -102,7 +103,7 @@ async def test_a_tree_shows_the_files_below_their_folders(asked) -> None:
         ("*fenster*", "/decisions/", [1]),
         ("Fenster/*.md", "/decisions/", [2, 3, 1]),
         ("/decisions/**/4-*", None, [4]),
-        ("*.md", "/decisions/Dach/", [4]),
+        ("*.md", "/decisions/Dach/", [4, 7]),
         ("*.pdf", "/decisions/", []),
     ],
 )
@@ -123,7 +124,7 @@ async def test_a_search_without_a_place_finds_a_decision_beside_a_document(asked
 async def test_wording_is_found_in_the_reason_and_every_hit_says_whether_it_holds(asked) -> None:
     result = await _backend().grep("holzfenster", path="/decisions/", output_mode="content")
     assert result.status == "ok"
-    assert "stands in 2 of 5 decisions" in result.text
+    assert "stands in 2 of 6 decisions" in result.text
     assert '/decisions/Fenster/2-holz-alu.md   holds · 2026-11-03 · "Holz-Alu-Fenster"' in result.text
     assert "> > Holzfenster brauchen zu viel Pflege" in result.text
     assert "/decisions/Fenster/1-holzfenster.md   replaced" in result.text
@@ -134,7 +135,7 @@ async def test_wording_in_one_folder_one_file_and_by_name(asked) -> None:
     assert "in 0" not in (await backend.grep("Kosten", path="/decisions/Dach/")).text
     assert "1 of 1 decision" in (await backend.grep("Kosten", path="/decisions/Dach/4-gruendach.md")).text
     assert "1 of 1 decision" in (await backend.grep("Kosten", path="/decisions/", glob="3-*")).text
-    assert 'No match for "Lift" in 5 decisions.' in (await backend.grep("Lift", path="/decisions/")).text
+    assert 'No match for "Lift" in 6 decisions.' in (await backend.grep("Lift", path="/decisions/")).text
 
 
 @pytest.mark.parametrize(

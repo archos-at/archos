@@ -6,6 +6,7 @@ import {
   DECISION_ANSWERS,
   DECISION_SOURCES,
   DECISION_STANDINGS,
+  type DecisionAnswer,
   MAX_ANSWERS_AT_ONCE,
   MAX_ATTACHED_AT_ONCE,
   MAX_DECISION_DOCUMENTS,
@@ -15,6 +16,7 @@ import {
   MAX_DECISION_REASON,
   MAX_DECISION_SOURCE,
   MAX_DECISION_STATEMENT,
+  MAX_REMINDER_NOTE,
   MAX_REPLACED_AT_ONCE,
 } from './vocabulary'
 import { decisionViewSchema, linkedDecisionSchema } from './view'
@@ -170,6 +172,8 @@ export const setAttachedSchema = z
   .refine((value) => value.documentIds !== undefined || value.takeOff !== undefined, 'Say what to attach or to take off.')
 export type SetAttachedRequest = z.infer<typeof setAttachedSchema>
 
+const ALONE: readonly DecisionAnswer[] = ['no', 'outdated', 'take_back']
+
 export const answerDecisionsSchema = z
   .object({
     answers: z
@@ -180,7 +184,7 @@ export const answerDecisionsSchema = z
             revision,
             answer: z
               .enum(DECISION_ANSWERS)
-              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision.'),
+              .describe('`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds; it is never confirmed, replaces nothing and stays as history, and what holds instead is a decision of its own. `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. Not for a changed mind: that is a new decision.'),
             statement: sentence.optional().describe('With `yes`: the wording as it was decided, where it differs.'),
             replaces: replaces.optional().describe('With `yes`: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither. Given, even empty, what it names that holds no longer falls away; left out, such a one refuses the yes with 409 replaced-no-longer-holds.'),
             ...decider,
@@ -190,8 +194,8 @@ export const answerDecisionsSchema = z
           .refine((value) => value.answer === 'yes' || value.replaces === undefined, 'What it replaces goes with `yes`.')
           .refine((value) => value.answer === 'someone_else' || !(value.decidedByUserId || value.decidedByName), 'Who decided it goes with `someone_else`.')
           .refine(
-            ({ decisionId: _id, revision: _read, answer, ...rest }) => (answer !== 'no' && answer !== 'take_back') || Object.values(rest).every((value) => value === undefined),
-            '`no` and `take_back` take nothing beside them.'
+            ({ decisionId: _id, revision: _read, answer, ...rest }) => (!ALONE.includes(answer)) || Object.values(rest).every((value) => value === undefined),
+            '`no`, `outdated` and `take_back` take nothing beside them.'
           )
           .refine((value) => value.answer !== 'someone_else' || Boolean(value.decidedByUserId || value.decidedByName), 'Say who decided it.')
       )
@@ -199,11 +203,15 @@ export const answerDecisionsSchema = z
       .max(MAX_ANSWERS_AT_ONCE),
   })
   .strict()
+export const remindDecisionSchema = z
+  .object({ note: z.string().trim().min(1).max(MAX_REMINDER_NOTE).optional().describe('A few words of the person for whoever is asked, such as why it cannot wait. Only for a decision.') })
+  .strict()
+export type RemindDecisionRequest = z.infer<typeof remindDecisionSchema>
 export type AnswerDecisionsRequest = z.infer<typeof answerDecisionsSchema>
 export type DecisionAnswerRequest = AnswerDecisionsRequest['answers'][number]
 
 export const listDecisionsQuerySchema = z.object({
-  standing: z.enum(DECISION_STANDINGS).optional().describe('Only these: `confirmed` holds now, `unconfirmed` waits for one person, `open` is undecided, `replaced` and `not_decided` are history.'),
+  standing: z.enum(DECISION_STANDINGS).optional().describe('Only these: `confirmed` holds now, `unconfirmed` waits for one person, `open` is undecided, `replaced`, `outdated` and `not_decided` are history.'),
   folder: z.string().max(200).optional().describe('Only what lies in this folder, by the name `folders` of the answer gives it.'),
   query: z
     .string()
@@ -220,7 +228,7 @@ export const listDecisionsQuerySchema = z.object({
 })
 export type ListDecisionsQuery = z.infer<typeof listDecisionsQuerySchema>
 
-export const decisionFolderSchema = z.object({ name: z.string(), holds: z.number(), unconfirmed: z.number(), open: z.number(), replaced: z.number() })
+export const decisionFolderSchema = z.object({ name: z.string(), holds: z.number(), unconfirmed: z.number(), open: z.number(), replaced: z.number(), outdated: z.number() })
 export type DecisionFolder = z.infer<typeof decisionFolderSchema>
 
 export const decisionListSchema = z.object({

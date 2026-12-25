@@ -3255,7 +3255,8 @@
     "inbox-waiting-on-remind": {
       "params": [
         "id"
-      ]
+      ],
+      "body": true
     },
     "memory-note-create": {
       "body": true

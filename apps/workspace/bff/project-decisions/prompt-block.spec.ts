@@ -7,8 +7,8 @@ const LONG = 'Fassade '.repeat(40).trim()
 
 vi.mock('@/lib/upload-screening/service', () => ({ maskChatText: async (_org: string, text: string) => ({ text }) }))
 vi.mock('./repository', () => ({
-  countDecisions: async () => ({ holds: 9999, unconfirmed: 9999, open: 9999, replaced: 9999 }),
-  listDecisionFolders: async () => Array.from({ length: 40 }, (_, at) => ({ name: `${at} ${LONG}`, holds: 9999, unconfirmed: 9999, open: 9999, replaced: 9999 })),
+  countDecisions: async () => ({ holds: 9999, unconfirmed: 9999, open: 9999, replaced: 9999, outdated: 9999 }),
+  listDecisionFolders: async () => Array.from({ length: 40 }, (_, at) => ({ name: `${at} ${LONG}`, holds: 9999, unconfirmed: 9999, open: 9999, replaced: 9999, outdated: 9999 })),
 }))
 vi.mock('./shared-log', () => ({
   sharedDecisions: async (_org: string, _projects: string[], { standing, limit }: { standing: string; limit: number }) =>

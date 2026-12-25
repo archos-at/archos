@@ -1,16 +1,17 @@
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 
-export const DECISION_STATUSES = ['open', 'unconfirmed', 'confirmed', 'not_decided'] as const
+export const DECISION_STATUSES = ['open', 'unconfirmed', 'confirmed', 'outdated', 'not_decided'] as const
 export type DecisionStatus = (typeof DECISION_STATUSES)[number]
 
-export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 'record' | 'confirm' | 'reopen' | 'deny' | 'takeBack'>({
+export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 'record' | 'confirm' | 'reopen' | 'deny' | 'outdate' | 'takeBack'>({
   id: 'project-decision',
   initial: 'unconfirmed',
   bornAs: ['open', 'confirmed'],
   states: {
     open: { on: { decide: 'confirmed', record: 'unconfirmed', deny: 'not_decided' } },
-    unconfirmed: { on: { confirm: 'confirmed', reopen: 'open', deny: 'not_decided' } },
+    unconfirmed: { on: { confirm: 'confirmed', reopen: 'open', deny: 'not_decided', outdate: 'outdated' } },
     confirmed: { on: { takeBack: 'unconfirmed' } },
+    outdated: { type: 'final' },
     not_decided: { type: 'final' },
   },
 })
@@ -19,10 +20,10 @@ export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 're
 export const DECISION_STANDINGS = [...DECISION_STATUSES, 'replaced'] as const
 export type DecisionStanding = (typeof DECISION_STANDINGS)[number]
 
-export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'taken_back', 'replaces_set', 'attachments_set'] as const
+export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'taken_back', 'replaces_set', 'attachments_set'] as const
 export type DecisionAct = (typeof DECISION_ACTS)[number]
 
-export const DECISION_ANSWERS = ['yes', 'someone_else', 'no', 'take_back'] as const
+export const DECISION_ANSWERS = ['yes', 'someone_else', 'outdated', 'no', 'take_back'] as const
 export type DecisionAnswer = (typeof DECISION_ANSWERS)[number]
 
 /** Whose hand it was: a press here, a yes the person gave to an agent outside, or the agent on its own. */
@@ -42,6 +43,7 @@ export const MAX_DECISION_SOURCE = 300
 export const MAX_DECIDER_NAME = 120
 export const MAX_DECISION_PART = 120
 export const MAX_DECISION_FOLDER = 60
+export const MAX_REMINDER_NOTE = 200
 export const MAX_ATTACHED_AT_ONCE = 10
 export const MAX_DECISION_DOCUMENTS = 50
 export const MAX_REPLACED_AT_ONCE = 20

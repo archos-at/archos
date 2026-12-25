@@ -7,6 +7,7 @@ export const STANDING_IN_WORDS: Readonly<Record<DecisionStanding, string>> = {
   unconfirmed: 'not confirmed, does not hold yet',
   open: 'open question',
   replaced: 'replaced, no longer holds',
+  outdated: 'no longer holds',
   not_decided: 'was not decided',
 }
 

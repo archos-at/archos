@@ -12,13 +12,15 @@ import { waitingDecisionsOf, type WaitingDecisions } from './waiting-repository'
 export type NoticedDecision = Pick<ProjectDecisionRow, 'id' | 'organizationId' | 'projectId' | 'statement' | 'askedUserId' | 'writtenBy' | 'internal'>
 
 const EXCERPT_LENGTH = 160
-const excerptOf = ({ statement, internal }: Pick<ProjectDecisionRow, 'statement' | 'internal'>): string | null =>
-  internal ? null : excerptAround(statement, null, EXCERPT_LENGTH)
+const ONE_OF_SEVERAL_LENGTH = 70
+const excerptOf = ({ statement, internal }: Pick<ProjectDecisionRow, 'statement' | 'internal'>, length = EXCERPT_LENGTH): string | null =>
+  internal ? null : excerptAround(statement, null, length)
+const inOneLine = (parts: readonly (string | null | undefined)[]): string | null => parts.filter(Boolean).join(' · ') || null
 
 const factsOf = ({ waiting, newest }: WaitingDecisions) => ({
   waiting,
   variant: waiting === 1 ? 'one' : 'many',
-  excerpt: waiting === 1 && newest ? excerptOf(newest) : null,
+  excerpt: inOneLine(newest.map((one) => excerptOf(one, waiting === 1 ? EXCERPT_LENGTH : ONE_OF_SEVERAL_LENGTH))),
 })
 
 /** One entry per project however many decisions wait there: whoever has nine to confirm opens one list. */
@@ -57,7 +59,7 @@ export const promisesAcross = async (organizationId: string, projectIds: readonl
   return new Map(promises.map((one) => [`${projectOf.get(one.groupKey)}:${one.recipientUserId}`, one.until]))
 }
 
-export const onReminded = (decision: NoticedDecision, actorUserId: string): Promise<void> =>
+export const onReminded = (decision: NoticedDecision, actorUserId: string, note?: string): Promise<void> =>
   bestEffortInbox(`reminder of decision ${decision.id}`, decision.organizationId, async () => {
     const { organizationId, projectId, askedUserId } = decision
     if (!askedUserId) return
@@ -72,12 +74,12 @@ export const onReminded = (decision: NoticedDecision, actorUserId: string): Prom
         anchorId: projectId,
         actorUserId,
         groupKey: askedGroupKey(projectId),
-        payload: { subject: project?.name ?? null, waiting, variant: 'reminder', excerpt: excerptOf(decision) },
+        payload: { subject: project?.name ?? null, waiting, variant: 'reminder', excerpt: inOneLine([note, excerptOf(decision)]) },
       },
     ])
   })
 
-export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirmed' | 'passed_on' | 'denied' | 'taken_back', actorUserId: string): Promise<void> =>
+export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirmed' | 'passed_on' | 'denied' | 'outdated' | 'taken_back', actorUserId: string): Promise<void> =>
   bestEffortInbox(`answer to decision ${decision.id}`, decision.organizationId, async () => {
     const { id, organizationId, projectId, writtenBy } = decision
     if (writtenBy === actorUserId) return

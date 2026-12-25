@@ -69,8 +69,9 @@ export async function markReminded({ organizationId, projectId, id, askedUserId 
 
 export interface WaitingDecisions {
   readonly waiting: number
-  readonly newest: Pick<ProjectDecisionRow, 'statement' | 'internal'> | null
+  readonly newest: readonly Pick<ProjectDecisionRow, 'statement' | 'internal'>[]
 }
+const NEWEST_SHOWN = 3
 
 export async function waitingDecisionsOf(scope: DecisionScope, userId: string): Promise<WaitingDecisions> {
   const rows = await withTenant({ organizationId: scope.organizationId }, () =>
@@ -79,7 +80,7 @@ export async function waitingDecisionsOf(scope: DecisionScope, userId: string): 
       .from(projectDecisions)
       .where(and(within(scope), eq(projectDecisions.askedUserId, userId), eq(projectDecisions.status, 'unconfirmed')))
       .orderBy(desc(projectDecisions.number))
-      .limit(1)
+      .limit(NEWEST_SHOWN)
   )
-  return { waiting: Number(rows[0]?.waiting ?? 0), newest: rows[0] ?? null }
+  return { waiting: Number(rows[0]?.waiting ?? 0), newest: rows }
 }

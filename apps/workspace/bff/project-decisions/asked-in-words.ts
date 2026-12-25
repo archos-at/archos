@@ -116,6 +116,9 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
   if (answer.answer === 'no') {
     return `${called(decision)}${factsOf(decision, nameOf)}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
   }
+  if (answer.answer === 'outdated') {
+    return `${called(decision)}${factsOf(decision, nameOf)}: it was decided so once and no longer holds. It is not confirmed, takes the place of nothing and stays in the log as history.`
+  }
   if (answer.answer === 'take_back') {
     const freed = decision.replaces.filter(({ decisionId }) => !earlier.get(decisionId ?? '')?.replacedBy.some((newer) => newer.confirmed && newer.decisionId !== decision.id))
     const again = freed.length > 0 ? ` In its place holds again: ${freed.map(linkedIn(earlier)).join(', ')}.` : ''
@@ -159,7 +162,7 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
   const decisions = await decisionsAsked(session, projectId, given)
   for (const [index, answer] of given.entries()) {
     requireMayAnswer(decisions[index], answer)
-    if (answer.answer !== 'no' && answer.answer !== 'take_back' && !answer.replaces && decisions[index].replaces.some(({ confirmed }) => !confirmed)) throw replacedMovedOn()
+    if ((answer.answer === 'yes' || answer.answer === 'someone_else') && !answer.replaces && decisions[index].replaces.some(({ confirmed }) => !confirmed)) throw replacedMovedOn()
   }
   const [added, nameOf, confirming] = await Promise.all([
     decisionsAsked(session, projectId, [...new Set(given.flatMap((one) => one.replaces ?? []))].map((decisionId) => ({ decisionId }))),

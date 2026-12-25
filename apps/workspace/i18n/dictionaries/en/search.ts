@@ -107,7 +107,7 @@ export const search = {
   },
   decision: {
     appliesTo: 'Only for {part}',
-    standings: { open: 'Open', unconfirmed: 'Not confirmed', replaced: 'Replaced' },
+    standings: { open: 'Open', unconfirmed: 'Not confirmed', replaced: 'Replaced', outdated: 'No longer holds' },
   },
   document: {
     superseded: 'Replaced',

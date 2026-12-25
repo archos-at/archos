@@ -1,5 +1,5 @@
 import 'server-only'
-import { ConflictError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { InboxItem } from '@/lib/db/schema/inbox'
 import { listUnansweredGuests, type UnansweredGuest } from '@/lib/drawing-reviews/unanswered-guests'
@@ -7,6 +7,7 @@ import { publishToUser } from '@/lib/events/bus'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { decisionsAwaitedBy, remindOfDecision, type Awaited } from '@/lib/project-decisions/reminders'
 import { decisionHref } from '@/lib/project-decisions/href'
+import type { RemindDecisionRequest } from '@/lib/project-decisions/wire'
 import { listProjectNamesInOrg } from '@/lib/projects/repository'
 import { enqueueInboxPushes } from '@/lib/push/enqueue'
 import { resolvePeople } from '@/lib/sharing/directory'
@@ -137,13 +138,14 @@ const rowOf = (session: AuthorizedSession, type: InboxItem['type'], askedAt: Dat
   snoozedUntil: null,
 })
 
-export async function remindWaitingOn(session: AuthorizedSession, itemId: string): Promise<{ reminded: number }> {
+export async function remindWaitingOn(session: AuthorizedSession, itemId: string, given: RemindDecisionRequest = {}): Promise<{ reminded: number }> {
   const row = await findOpenAskedBy(session.organizationId, session.userId, itemId, typesOf(session))
   if (!row || row.type === ONE_FOR_ALL) {
-    const reminded = await remindOfDecision(session, itemId)
+    const reminded = await remindOfDecision(session, itemId, given)
     if (reminded) return reminded
     throw new NotFoundError()
   }
+  if (given.note) throw new UnprocessableError('Only the reminder of a decision takes a note.', { field: 'note' })
   const targets = await resolveTargets(session, [row])
   if (![...targets.values()].some(Boolean)) throw new NotFoundError()
   const reminded = await remindOfAsked(session.organizationId, session.userId, row.groupKey, calendarDayIn(OFFICE_TIME_ZONE, new Date()))

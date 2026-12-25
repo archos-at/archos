@@ -52,7 +52,7 @@ export const projectGet = mergeOperations({
     'profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` ' +
     'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `decisions` the decision log, the place to answer what was ' +
     'decided, by whom, when and why: `confirmed` holds, `unconfirmed` waits for one person and does not hold yet, `open` is a question nobody decided, ' +
-    '`replaced` and `not_decided` are history; `decision` one of them with its sources and everything done to it. They are written with memory-change.',
+    '`replaced`, `outdated` and `not_decided` are history; `decision` one of them with its sources and everything done to it. They are written with memory-change.',
   discriminator: 'view',
   defaultValue: 'row',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-get']),

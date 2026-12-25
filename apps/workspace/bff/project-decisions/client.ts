@@ -16,6 +16,7 @@ import {
   type DecisionView,
   type ListDecisionsQuery,
   type RecordDecisionRequest,
+  type RemindDecisionRequest,
   type RenameDecisionFolderRequest,
   type SetAttachedRequest,
   type SetReplacedRequest,
@@ -60,6 +61,9 @@ export const answerDecisions = (projectId: string, input: AnswerDecisionsRequest
 export const takeBackConfirmation = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
   answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'take_back' }] })
 
+export const sayOutdated = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
+  answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'outdated' }] })
+
 /** What already holds for the same matter as a sentence somebody is about to record. */
 export const holdingNear = (projectId: string, given: { nearTo: string; folder?: string }): Promise<DecisionView[]> =>
   readDecisions(projectId, given).then(({ decisions }) => decisions)
@@ -72,5 +76,5 @@ export const renameDecisionFolder = (projectId: string, input: RenameDecisionFol
   request(run, `${decisionsPath(projectId)}/folders`, sending('PATCH', input), (value) => z.object({ moved: z.number() }).parse(value).moved)
 
 /** Asks the person it waits for again; `may.remind` says whether that is possible today. */
-export const remindOfDecision = (decisionId: string): Promise<void> =>
-  request(run, `/api/inbox/waiting/${encodeURIComponent(decisionId)}/remind`, { method: 'POST' }, () => undefined)
+export const remindOfDecision = (decisionId: string, input: RemindDecisionRequest = {}): Promise<void> =>
+  request(run, `/api/inbox/waiting/${encodeURIComponent(decisionId)}/remind`, sending('POST', input), () => undefined)
