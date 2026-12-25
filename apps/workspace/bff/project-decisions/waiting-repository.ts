@@ -1,10 +1,10 @@
 import 'server-only'
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { projectDecisions, type ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
-import { within, type DecisionScope } from './repository'
+import { waitingFor, within, type DecisionScope } from './repository'
 
 export type AwaitedDecision = Pick<ProjectDecisionRow, 'id' | 'projectId' | 'number' | 'folder' | 'statement' | 'createdAt' | 'remindedAt'> & { askedUserId: string }
 
@@ -30,6 +30,7 @@ export async function listAwaitedOf(organizationId: string, authorId: string): P
           eq(projectDecisions.writtenBy, authorId),
           eq(projectDecisions.status, 'unconfirmed'),
           ne(projectDecisions.askedUserId, authorId),
+          isNull(projectDecisions.returnedAt),
           ne(projects.status, 'closed')
         )
       )
@@ -52,14 +53,14 @@ export async function markReminded({ organizationId, projectId, id, askedUserId 
   const marked = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectDecisions)
-      .set({ remindedAt: sql`now()` })
+      .set({ remindedAt: sql`now()`, returnedAt: null })
       .where(
         and(
           within({ organizationId, projectId }),
           eq(projectDecisions.id, id),
           eq(projectDecisions.status, 'unconfirmed'),
           sql`${projectDecisions.askedUserId} IS NOT DISTINCT FROM ${askedUserId}`,
-          sql`(${projectDecisions.remindedAt} AT TIME ZONE ${timeZone})::date IS DISTINCT FROM ${today}::date`
+          or(isNotNull(projectDecisions.returnedAt), sql`(${projectDecisions.remindedAt} AT TIME ZONE ${timeZone})::date IS DISTINCT FROM ${today}::date`)
         )
       )
       .returning({ id: projectDecisions.id })
@@ -78,7 +79,7 @@ export async function waitingDecisionsOf(scope: DecisionScope, userId: string): 
     getDb()
       .select({ statement: projectDecisions.statement, internal: projectDecisions.internal, waiting: sql<number>`count(*) over ()` })
       .from(projectDecisions)
-      .where(and(within(scope), eq(projectDecisions.askedUserId, userId), eq(projectDecisions.status, 'unconfirmed')))
+      .where(and(within(scope), waitingFor(userId)))
       .orderBy(desc(projectDecisions.number))
       .limit(NEWEST_SHOWN)
   )

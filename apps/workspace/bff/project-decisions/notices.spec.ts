@@ -10,7 +10,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
 import { emitInboxItems, resolveInboxItemsFor, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import type { InboxItemView } from '@/lib/inbox/types'
-import { onConfirmationAsked, onDecisionAnswered, onReminded, keepAskedOf } from './notices'
+import { onConfirmationAsked, onDecisionAnswered, onReminded, onReturned, keepAskedOf } from './notices'
 import { waitingDecisionsOf } from './waiting-repository'
 
 const DECISION = { id: 'd1', organizationId: 'org', projectId: 'p1', statement: 'Fenster in Holz-Alu', askedUserId: 'nora', writtenBy: 'timo', internal: false }
@@ -31,20 +31,20 @@ describe('being asked to confirm', () => {
     waits(1)
     await onConfirmationAsked(DECISION, 'timo')
     expect(sent()[0]).toMatchObject({ recipientUserId: 'nora', actorUserId: 'timo' })
-    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ wartet eine Entscheidung auf Ihre Bestätigung', body: 'Fenster in Holz-Alu' })
-    expect(copyOf('en')).toEqual({ title: 'A decision in “Lindengasse” is waiting for you to confirm it', body: 'Fenster in Holz-Alu' })
+    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ wartet eine Entscheidung auf Ihre Antwort', body: 'Fenster in Holz-Alu' })
+    expect(copyOf('en')).toEqual({ title: 'A decision in “Lindengasse” is waiting for your answer', body: 'Fenster in Holz-Alu' })
     const [first] = sent()
     vi.mocked(emitInboxItems).mockClear()
     const newest = [{ statement: 'Sockel in Beton', internal: false }, { statement: 'Preisgrenze 1,2 Mio.', internal: true }, { statement: 'Tür '.repeat(40), internal: false }]
     vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting: 7, newest })
     await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
     expect(sent()[0]).toMatchObject({ groupKey: first!.groupKey, actorUserId: null })
-    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ warten 7 Entscheidungen auf Ihre Bestätigung', body: expect.stringMatching(/^Sockel in Beton · (Tür )+T?ü?r?…$/) })
+    expect(copyOf('de')).toEqual({ title: 'In „Lindengasse“ warten 7 Entscheidungen auf Ihre Antwort', body: expect.stringMatching(/^Sockel in Beton · (Tür )+T?ü?r?…$/) })
     expect(copyOf('de').body!.length).toBeLessThan(100)
     vi.mocked(emitInboxItems).mockClear()
     vi.mocked(waitingDecisionsOf).mockResolvedValue({ waiting: 7, newest: newest.slice(1, 2) })
     await onConfirmationAsked({ ...DECISION, id: 'd2' }, 'timo')
-    expect(copyOf('en')).toEqual({ title: '7 decisions in “Lindengasse” are waiting for you to confirm them', body: 'Until you answer, they do not hold.' })
+    expect(copyOf('en')).toEqual({ title: '7 decisions in “Lindengasse” are waiting for your answer', body: 'Until you answer, they do not hold.' })
   })
 
   it('names the sentence and who waits for it when reminded, however many others wait there', async () => {
@@ -62,6 +62,17 @@ describe('being asked to confirm', () => {
     vi.mocked(emitInboxItems).mockClear()
     await onReminded(DECISION, 'timo', 'Der Tischler bestellt am Montag')
     expect(copyOf('de').body).toBe('"Der Tischler bestellt am Montag" · Fenster in Holz-Alu')
+  })
+
+  it('comes back to whoever wrote it down when the person asked knows nothing of it', async () => {
+    waits(1)
+    await onReturned(DECISION, 'nora')
+    expect(sent()[0]).toMatchObject({ type: 'decision.confirm_requested', recipientUserId: 'timo', actorUserId: 'nora', payload: { waiting: 1 } })
+    expect(copyOf('de')).toEqual({ title: 'Nora weiß nichts von einer Entscheidung, die Sie in „Lindengasse“ festgehalten haben', body: 'Fenster in Holz-Alu' })
+    expect(said('en')).toBe('Nora knows nothing of a decision you recorded in “Lindengasse”')
+    vi.mocked(emitInboxItems).mockClear()
+    await onReturned({ ...DECISION, internal: true }, 'nora')
+    expect(copyOf('de').body).toBe('Solange niemand sie bestätigt, gilt sie nicht.')
   })
 
   it('keeps the words of an internal decision out of the entry and its push', async () => {

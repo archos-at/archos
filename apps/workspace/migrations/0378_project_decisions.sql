@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   "reason" text,
   "asked_user_id" text,
   "reminded_at" timestamp with time zone,
+  "returned_at" timestamp with time zone,
   "confirmed_by" text,
   "confirmed_at" timestamp with time zone,
   "internal" boolean DEFAULT false NOT NULL,
@@ -45,6 +46,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   CONSTRAINT project_decisions_confirmed_by_a_person
     CHECK (("status" = 'confirmed') = ("confirmed_by" IS NOT NULL) AND ("confirmed_by" IS NULL) = ("confirmed_at" IS NULL)),
   CONSTRAINT project_decisions_one_person_asked CHECK ("status" <> 'unconfirmed' OR "asked_user_id" IS NOT NULL),
+  CONSTRAINT project_decisions_returned_while_asked CHECK ("returned_at" IS NULL OR "status" = 'unconfirmed'),
   CONSTRAINT project_decisions_one_decider CHECK ("decided_by_user_id" IS NULL OR "decided_by_name" IS NULL),
   CONSTRAINT project_decisions_statement_length CHECK (char_length(btrim("statement")) BETWEEN 1 AND 1000),
   CONSTRAINT project_decisions_folder_length CHECK ("folder" IS NULL OR char_length(btrim("folder")) BETWEEN 1 AND 60),
@@ -93,10 +95,10 @@ CREATE TABLE IF NOT EXISTS "project_decision_events" (
   CONSTRAINT project_decision_events_decision_fk
     FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
   CONSTRAINT project_decision_events_act_known
-    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'taken_back', 'replaces_set', 'attachments_set')),
+    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'replaces_set', 'attachments_set')),
   CONSTRAINT project_decision_events_source_known CHECK ("decision_source" IN ('app', 'elicitation', 'agent')),
   CONSTRAINT project_decision_events_agent_never_answers
-    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied', 'outdated', 'taken_back')))
+    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back')))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decision_events_revision" ON "project_decision_events" ("decision_id", "revision");

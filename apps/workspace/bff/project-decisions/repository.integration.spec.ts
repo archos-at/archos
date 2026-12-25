@@ -39,6 +39,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let context: typeof import('@/lib/db/tenant-context')
   let repo: typeof import('./repository')
+  let linked: typeof import('./linked-repository')
   let awaited: typeof import('./waiting-repository')
   let tables: typeof import('@/lib/db/schema/project-decisions')
   let projectId = ''
@@ -70,6 +71,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     db = (await import('@/lib/db')).getDb()
     context = await import('@/lib/db/tenant-context')
     repo = await import('./repository')
+    linked = await import('./linked-repository')
     awaited = await import('./waiting-repository')
     tables = await import('@/lib/db/schema/project-decisions')
     const [one, other] = await Promise.all(
@@ -177,8 +179,8 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   it('tells of a hidden decision that replaces a public one without giving it away', async () => {
     const open = await record('Balkon wie geplant', confirmed)
     const hidden = await record('Balkon entfällt', { ...confirmed, internal: true }, [open.id])
-    const { linked } = await repo.replacementsAround(scope(), [open.id], reader(JUNIOR))
-    expect(linked.get(hidden.id)?.readable).toBe(false)
+    const around = await linked.replacementsAround(scope(), [open.id], reader(JUNIOR))
+    expect(around.linked.get(hidden.id)?.readable).toBe(false)
     expect((await repo.findDecision(scope(), open.id, reader(JUNIOR)))?.standing).toBe('replaced')
     await expect(record('x', confirmed, [hidden.id], reader(JUNIOR))).rejects.toBeInstanceOf(repo.NothingToReplaceError)
   })
@@ -186,7 +188,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   it('tells nobody of an internal replacement that is not confirmed, nor of one that was denied', async () => {
     const open = await record('Garage bleibt', confirmed)
     const planned = await record('Garage entfällt', { ...waiting, internal: true }, [open.id])
-    const seen = async (who: DecisionReader) => (await repo.replacementsAround(scope(), [open.id], who)).links.length
+    const seen = async (who: DecisionReader) => (await linked.replacementsAround(scope(), [open.id], who)).links.length
     expect([await seen(reader(JUNIOR)), await seen(lead)]).toEqual([0, 1])
     await repo.changeDecision(planned, 'denied', person(LEAD), { status: 'not_decided' })
     expect(await seen(lead)).toBe(0)

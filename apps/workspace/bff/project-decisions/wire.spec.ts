@@ -16,6 +16,8 @@ describe('what an answer may carry', () => {
     ['outdated alone', { answer: 'outdated' }, true],
     ['outdated with what it replaces', { answer: 'outdated', replaces: [ID] }, false],
     ['outdated with a wording', { answer: 'outdated', statement: 'x' }, false],
+    ['unsure alone', { answer: 'unsure' }, true],
+    ['unsure with another decider', { answer: 'unsure', decidedByName: 'Bauherrin' }, false],
     ['yes with what it replaces', { answer: 'yes', replaces: [ID] }, true],
     ['no with what it replaces', { answer: 'no', replaces: [ID] }, false],
     ['somebody else with what it replaces', { answer: 'someone_else', decidedByName: 'Bauherrin', replaces: [ID] }, true],

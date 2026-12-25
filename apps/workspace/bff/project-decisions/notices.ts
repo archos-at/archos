@@ -59,25 +59,30 @@ export const promisesAcross = async (organizationId: string, projectIds: readonl
   return new Map(promises.map((one) => [`${projectOf.get(one.groupKey)}:${one.recipientUserId}`, one.until]))
 }
 
-export const onReminded = (decision: NoticedDecision, actorUserId: string, note?: string): Promise<void> =>
-  bestEffortInbox(`reminder of decision ${decision.id}`, decision.organizationId, async () => {
-    const { organizationId, projectId, askedUserId } = decision
-    if (!askedUserId) return
-    const [project, { waiting }] = await Promise.all([findProjectInOrg(projectId, organizationId), waitingDecisionsOf(decision, askedUserId)])
+const askAgain = (decision: NoticedDecision, recipientUserId: string | null, actorUserId: string, variant: 'reminder' | 'returned', excerpt: string | null): Promise<void> =>
+  bestEffortInbox(`${variant} decision ${decision.id}`, decision.organizationId, async () => {
+    const { organizationId, projectId } = decision
+    if (!recipientUserId) return
+    const [project, { waiting }] = await Promise.all([findProjectInOrg(projectId, organizationId), waitingDecisionsOf(decision, recipientUserId)])
     await emitInboxItems([
       {
         organizationId,
-        recipientUserId: askedUserId,
+        recipientUserId,
         type: 'decision.confirm_requested',
         resourceType: 'project',
         resourceId: projectId,
         anchorId: projectId,
         actorUserId,
         groupKey: askedGroupKey(projectId),
-        payload: { subject: project?.name ?? null, waiting, variant: 'reminder', excerpt: inOneLine([note && `"${note}"`, excerptOf(decision)]) },
+        payload: { subject: project?.name ?? null, waiting, variant, excerpt },
       },
     ])
   })
+
+export const onReminded = (decision: NoticedDecision, actorUserId: string, note?: string): Promise<void> =>
+  askAgain(decision, decision.askedUserId, actorUserId, 'reminder', inOneLine([note && `"${note}"`, excerptOf(decision)]))
+
+export const onReturned = (decision: NoticedDecision, actorUserId: string): Promise<void> => askAgain(decision, decision.writtenBy, actorUserId, 'returned', excerptOf(decision))
 
 export const onDecisionAnswered = (decision: NoticedDecision, outcome: 'confirmed' | 'passed_on' | 'denied' | 'outdated' | 'taken_back', actorUserId: string): Promise<void> =>
   bestEffortInbox(`answer to decision ${decision.id}`, decision.organizationId, async () => {

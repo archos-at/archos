@@ -116,6 +116,9 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, { 
   if (answer.answer === 'no') {
     return `${called(decision)}${factsOf(decision, nameOf)}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
   }
+  if (answer.answer === 'unsure') {
+    return `${called(decision)}${factsOf(decision, nameOf)}: you cannot say whether that was decided. ${decision.createdByName ?? 'Whoever wrote it down'} is asked where it comes from. Until it is confirmed it does not hold.`
+  }
   if (answer.answer === 'outdated') {
     const still = decision.replaces.filter(({ holds }) => holds)
     return `${called(decision)}${factsOf(decision, nameOf)}: it was decided so once and no longer holds. It is not confirmed, takes the place of nothing and stays in the log as history.${still.length > 0 ? ` Still holding: ${still.map(linkedIn(earlier)).join(', ')}.` : ''}`

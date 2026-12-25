@@ -64,6 +64,9 @@ export const takeBackConfirmation = (projectId: string, { id, revision }: Pick<D
 export const sayOutdated = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
   answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'outdated' }] })
 
+export const sayUnsure = (projectId: string, { id, revision }: Pick<DecisionView, 'id' | 'revision'>): Promise<AnsweredDecisions> =>
+  answerDecisions(projectId, { answers: [{ decisionId: id, revision, answer: 'unsure' }] })
+
 /** What already holds for the same matter as a sentence somebody is about to record. */
 export const holdingNear = (projectId: string, given: { nearTo: string; folder?: string }): Promise<DecisionView[]> =>
   readDecisions(projectId, given).then(({ decisions }) => decisions)
