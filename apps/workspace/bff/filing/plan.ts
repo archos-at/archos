@@ -65,19 +65,22 @@ function batchDocumentOf(item: ProposedItem, batch: readonly PlannedDocument[]):
 
 function revise(input: FilingPlanInput, moveById: ReadonlyMap<string, FilingMove>) {
   const withdraw: string[] = []
+  const unjudged: FileOperationPayload[] = []
   const covered = new Set<string>()
+  const settledIds = new Set([...input.documents.map((document) => document.id), ...input.restrictedDocumentIds])
+  const isSettled = (item: ProposedItem) => settledIds.has(batchDocumentOf(item, input.batch)?.id ?? '')
+  const isSupported = (item: ProposedItem) => {
+    const move = moveById.get(batchDocumentOf(item, input.batch)?.id ?? '')
+    return move !== undefined && folderPathKey(move.folder) === folderPathKey(item.target_folder)
+  }
   for (const proposal of input.record) {
     if (proposal.status !== 'proposed') continue
     const items = proposal.payload.operations
-    const ours = items.filter((item) => batchDocumentOf(item, input.batch) !== null)
     const revisable = input.basis === 'content' && input.judged && isFilingSuggestion(proposal) && !proposal.claimed
-    const supported = ours.every((item) => {
-      const document = batchDocumentOf(item, input.batch)
-      const move = document ? moveById.get(document.id) : undefined
-      return move !== undefined && folderPathKey(move.folder) === folderPathKey(item.target_folder)
-    })
-    if (ours.length > 0 && revisable && !supported) {
+    if (revisable && !items.filter(isSettled).every(isSupported)) {
       withdraw.push(proposal.id)
+      const kept = items.filter((item) => !isSettled(item))
+      if (kept.length > 0) unjudged.push({ ...proposal.payload, operations: kept })
       continue
     }
     for (const item of items) {
@@ -85,7 +88,7 @@ function revise(input: FilingPlanInput, moveById: ReadonlyMap<string, FilingMove
       if (key) covered.add(key)
     }
   }
-  return { withdraw, covered }
+  return { withdraw, unjudged, covered }
 }
 
 function proposalsFor(moves: ReadonlyArray<{ move: FilingMove; document: PlannedDocument }>, input: FilingPlanInput) {
@@ -120,7 +123,7 @@ export function planFiling(input: FilingPlanInput): FilingPlan {
   if (!input.judged) return { create: [], withdraw: [] }
   const byId = new Map(input.documents.map((document) => [document.id, document]))
   const moveById = new Map(input.moves.filter((move) => byId.has(move.documentId)).map((move) => [move.documentId, move]))
-  const { withdraw, covered } = revise(input, moveById)
+  const { withdraw, unjudged, covered } = revise(input, moveById)
   const dismissed = new Set(
     input.record
       .filter((proposal) => proposal.status === 'dismissed' && proposal.payload.operation === 'move')
@@ -141,5 +144,5 @@ export function planFiling(input: FilingPlanInput): FilingPlan {
     if (keys.some((key) => dismissed.has(pairKey(key, move.folder)))) return []
     return [{ move, document }]
   })
-  return { create: proposalsFor(surviving, input), withdraw }
+  return { create: [...unjudged, ...proposalsFor(surviving, input)], withdraw }
 }
