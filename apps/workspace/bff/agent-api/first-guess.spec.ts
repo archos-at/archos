@@ -168,6 +168,12 @@ describe('what an answer says first', () => {
     expect(saidOnce(answer)).toEqual({ result: answer.result, sources: [{ citation: 'a' }, sources[1]] })
   })
 
+  it('keeps a short passage that only happens to stand inside another', () => {
+    const answer = { result: '> The clear width is at least 90 cm.', sources: [{ citation: 'a', text: 'The clear width is at least 90 cm.' }, { citation: 'b', text: '90 cm' }] }
+
+    expect(saidOnce(answer)).toEqual({ result: answer.result, sources: [{ citation: 'a' }, answer.sources[1]] })
+  })
+
   it('prints a returned search once, keeping what cites each passage', () => {
     const answer = { result: '> Stair width 1.20 m', sources: [{ citation: 'OIB 4, p. 3', documentId: DOC, text: 'Stair width 1.20 m' }] }
 

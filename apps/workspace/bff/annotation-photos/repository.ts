@@ -3,7 +3,7 @@ import { and, asc, count, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { annotationPhotos, type AnnotationPhotoRow, type NewAnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
-import { documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
+import { annotationItemColumns, annotationItems, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export class TooManyDraftsError extends Error {}
@@ -104,14 +104,14 @@ export async function findPhotoWithItem(organizationId: string, documentId: stri
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
     db
-      .select({ photo: annotationPhotos, item: documentAnnotations })
+      .select({ photo: annotationPhotos, item: annotationItemColumns })
       .from(annotationPhotos)
       .leftJoin(
-        documentAnnotations,
+        annotationItems,
         and(
-          eq(documentAnnotations.id, annotationPhotos.annotationId),
-          eq(documentAnnotations.organizationId, annotationPhotos.organizationId),
-          eq(documentAnnotations.documentId, annotationPhotos.documentId)
+          eq(annotationItems.id, annotationPhotos.annotationId),
+          eq(annotationItems.organizationId, annotationPhotos.organizationId),
+          eq(annotationItems.documentId, annotationPhotos.documentId)
         )
       )
       .where(

@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { annotationItems } from '@/lib/db/schema/document-annotations'
 import { documents } from '@/lib/db/schema/documents'
 import { markSitePhotos } from '@/lib/db/schema/mark-site-photos'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -98,21 +98,21 @@ export async function listPhotoMarks(
   const rows = await withTenant({ organizationId }, () =>
     db
       .select({
-        annotationId: documentAnnotations.id,
-        documentId: documentAnnotations.documentId,
+        annotationId: annotationItems.id,
+        documentId: annotationItems.documentId,
         documentName: sql<string>`coalesce(${documents.displayName}, ${documents.filename})`,
-        number: documentAnnotations.number,
-        kind: documentAnnotations.kind,
-        body: documentAnnotations.body,
-        page: documentAnnotations.page,
-        status: documentAnnotations.status,
+        number: annotationItems.number,
+        kind: annotationItems.kind,
+        body: annotationItems.body,
+        page: annotationItems.page,
+        status: annotationItems.status,
         verdict: markSitePhotos.verdict,
         checkedAt: markSitePhotos.checkedAt,
         dismissedAt: markSitePhotos.dismissedAt,
       })
       .from(markSitePhotos)
-      .innerJoin(documentAnnotations, eq(documentAnnotations.id, markSitePhotos.annotationId))
-      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .innerJoin(annotationItems, eq(annotationItems.id, markSitePhotos.annotationId))
+      .innerJoin(documents, eq(documents.id, annotationItems.documentId))
       .where(
         and(
           eq(markSitePhotos.organizationId, organizationId),
@@ -122,7 +122,7 @@ export async function listPhotoMarks(
           documentVisibleTo(reader)
         )
       )
-      .orderBy(desc(markSitePhotos.checkedAt), documentAnnotations.number)
+      .orderBy(desc(markSitePhotos.checkedAt), annotationItems.number)
   )
   return rows.map(({ dismissedAt, ...row }) => ({
     ...row,

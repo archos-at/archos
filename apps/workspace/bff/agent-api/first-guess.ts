@@ -24,10 +24,17 @@ function sameRecord(route: AgentOperation, written: string, meant: string): bool
   return kind !== undefined && kind === kindOnRoute(route, meant)
 }
 
+const withoutCaseAndGaps = (value: string): string =>
+  value
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/(?<=[A-Za-z0-9])[\s_-]+(?=[A-Za-z0-9])/g, '_')
+    .toLowerCase()
+
 function sameValue(written: unknown, meant: unknown): boolean {
   if (JSON.stringify(written) === JSON.stringify(meant)) return true
   if (typeof written === 'boolean' || typeof written === 'number') return String(written) === meant
-  if (typeof written === 'string' && typeof meant === 'string') return written === meant || spelled(written) === spelled(meant)
+  if (typeof written === 'string' && typeof meant === 'string') return withoutCaseAndGaps(written) === withoutCaseAndGaps(meant)
   return false
 }
 

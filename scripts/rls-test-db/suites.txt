@@ -59,6 +59,7 @@ run          bff/document-rooms/repository.integration.spec.ts
 run          bff/drawing-symbol-sorting/repository.integration.spec.ts
 run          bff/sheets/repository.integration.spec.ts
 run          bff/annotations/repository.integration.spec.ts
+run          bff/annotations/issue-places.integration.spec.ts
 run          bff/annotations/passage-marks.integration.spec.ts
 run          bff/pages/pages.integration.spec.ts
 run          bff/pages/page-rows.integration.spec.ts

@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } fr
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
-import { anmerkungRows, documentAnnotationReplies, documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { anmerkungRows, annotationItemReplies, annotationItems } from '@/lib/db/schema/document-annotations'
 import { documentSearchFacets } from '@/lib/db/schema/document-search'
 import { documents, type DocumentScope } from '@/lib/db/schema/documents'
 import { messages } from '@/lib/db/schema/messages'
@@ -69,36 +69,36 @@ export interface AnnotationSearchRow {
 function replyMatch(organizationId: string, text: string) {
   const db = getDb()
   const matching = and(
-    eq(documentAnnotationReplies.organizationId, organizationId),
-    eq(documentAnnotationReplies.annotationId, documentAnnotations.id),
-    sql`${documentAnnotationReplies.body} ILIKE ${likeContains(text)}`
+    eq(annotationItemReplies.organizationId, organizationId),
+    eq(annotationItemReplies.annotationId, annotationItems.id),
+    sql`${annotationItemReplies.body} ILIKE ${likeContains(text)}`
   )
   return {
     any: sql`EXISTS (${db
       .select({ one: sql`1` })
-      .from(documentAnnotationReplies)
+      .from(annotationItemReplies)
       .where(matching)})`,
     first: sql<string | null>`(${db
-      .select({ body: documentAnnotationReplies.body })
-      .from(documentAnnotationReplies)
+      .select({ body: annotationItemReplies.body })
+      .from(annotationItemReplies)
       .where(matching)
-      .orderBy(asc(documentAnnotationReplies.createdAt))
+      .orderBy(asc(annotationItemReplies.createdAt))
       .limit(1)})`,
   }
 }
 
 function annotationWhere(reach: SearchReach, query: AnnotationQuery): SQL | undefined {
   return and(
-    eq(documentAnnotations.organizationId, reach.organizationId),
+    eq(annotationItems.organizationId, reach.organizationId),
     documentSearchWhere(reach, { ...query.documents, text: null }),
-    inArray(documentAnnotations.status, [...query.statuses]),
+    inArray(annotationItems.status, [...query.statuses]),
     anmerkungRows(),
-    query.kinds?.length ? inArray(documentAnnotations.kind, [...query.kinds]) : undefined,
-    query.assigneeUserId ? eq(documentAnnotations.assigneeUserId, query.assigneeUserId) : undefined,
-    query.createdBy ? eq(documentAnnotations.createdBy, query.createdBy) : undefined,
+    query.kinds?.length ? inArray(annotationItems.kind, [...query.kinds]) : undefined,
+    query.assigneeUserId ? eq(annotationItems.assigneeUserId, query.assigneeUserId) : undefined,
+    query.createdBy ? eq(annotationItems.createdBy, query.createdBy) : undefined,
     query.text
       ? or(
-          sql`${documentAnnotations.body} ILIKE ${likeContains(query.text)}`,
+          sql`${annotationItems.body} ILIKE ${likeContains(query.text)}`,
           replyMatch(reach.organizationId, query.text).any
         )
       : undefined
@@ -117,8 +117,8 @@ export async function searchAnnotationRows(
   const where = annotationWhere(reach, query)
   const capped = db
     .select({ one: sql`1` })
-    .from(documentAnnotations)
-    .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+    .from(annotationItems)
+    .innerJoin(documents, eq(documents.id, annotationItems.documentId))
     .leftJoin(documentSearchFacets, eq(documentSearchFacets.documentId, documents.id))
     .where(where)
     .limit(ceiling)
@@ -127,28 +127,28 @@ export async function searchAnnotationRows(
     Promise.all([
       db
         .select({
-          id: documentAnnotations.id,
-          documentId: documentAnnotations.documentId,
+          id: annotationItems.id,
+          documentId: annotationItems.documentId,
           filename: documents.filename,
           displayName: documents.displayName,
           scope: documents.scope,
           projectId: documents.projectId,
           projectName: projects.name,
-          kind: documentAnnotations.kind,
-          status: documentAnnotations.status,
-          body: documentAnnotations.body,
+          kind: annotationItems.kind,
+          status: annotationItems.status,
+          body: annotationItems.body,
           matchedReply: query.text
             ? replyMatch(reach.organizationId, query.text).first
             : sql<string | null>`null`,
-          assigneeUserId: documentAnnotations.assigneeUserId,
-          createdAt: documentAnnotations.createdAt,
+          assigneeUserId: annotationItems.assigneeUserId,
+          createdAt: annotationItems.createdAt,
         })
-        .from(documentAnnotations)
-        .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+        .from(annotationItems)
+        .innerJoin(documents, eq(documents.id, annotationItems.documentId))
         .leftJoin(documentSearchFacets, eq(documentSearchFacets.documentId, documents.id))
         .leftJoin(projects, eq(projects.id, documents.projectId))
         .where(where)
-        .orderBy(...nearFirst(documents.projectId, page), desc(documentAnnotations.createdAt), asc(documentAnnotations.id))
+        .orderBy(...nearFirst(documents.projectId, page), desc(annotationItems.createdAt), asc(annotationItems.id))
         .limit(limit)
         .offset(offset),
       db.select({ total: sql<number>`count(*)` }).from(capped),
@@ -169,9 +169,9 @@ export async function findsAnnotationOnSuperseded(reach: SearchReach, query: Ann
   const older = { ...query, documents: supersededOnly({ ...query.documents, text: null }) }
   const rows = await withTenant({ organizationId: reach.organizationId }, () =>
     getDb()
-      .select({ id: documentAnnotations.id })
-      .from(documentAnnotations)
-      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .select({ id: annotationItems.id })
+      .from(annotationItems)
+      .innerJoin(documents, eq(documents.id, annotationItems.documentId))
       .leftJoin(documentSearchFacets, eq(documentSearchFacets.documentId, documents.id))
       .where(annotationWhere(reach, older))
       .limit(1)
