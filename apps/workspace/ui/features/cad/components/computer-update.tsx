@@ -26,7 +26,7 @@ export function ComputerUpdate({ computer }: { computer: OfficeComputerView }): 
   const wordsOf = useUpdateWords()
   const { update, updatesBy, newerVersion } = computer
   const newsOfNow = update && !(SETTLED_BY_VERSION.includes(update.outcome) && update.version !== computer.version) ? wordsOf(update) : null
-  const coming = updatesBy === 'automatic' && newerVersion && update?.version !== newerVersion ? t('computer.coming', { version: newerVersion }) : null
+  const coming = updatesBy === 'automatic' && newerVersion && !(newsOfNow && update?.version === newerVersion) ? t('computer.coming', { version: newerVersion }) : null
   const said = [updatesBy ? t(`computer.${updatesBy}`) : null, coming, newsOfNow].filter(Boolean)
   if (said.length === 0) return null
   return (

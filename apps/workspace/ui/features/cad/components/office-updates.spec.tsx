@@ -43,6 +43,13 @@ describe('what a computer of the office says of its updates', () => {
     )
   })
 
+  it('says the new version is on its way while the connector took it and the installer has yet to bring it', async () => {
+    const [current] = officeComputers
+    const halfway = { ...current, version: '1.0.0', newerVersion: '1.0.1', knownNewest: false, update: { version: '1.0.1', part: 'connector' as const, outcome: 'started' as const, reason: null, at: '2026-12-24T10:00:00Z' } }
+    draw(<OfficeComputersCard seesAll client={{ ...client(), computers: () => Promise.resolve({ computers: [halfway], notConnected: [] }) }} />)
+    expect(await screen.findByTestId('office-computer-update')).toHaveTextContent('aktualisiert sich selbst · neue Version 1.0.1 kommt von selbst')
+  })
+
   it('says it in English too', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />, 'en')
     const [, older, fallen] = await screen.findAllByTestId('office-computer')
