@@ -42,4 +42,3 @@ export const conversations = pgTable(
 )
 
 export type Conversation = typeof conversations.$inferSelect
-export type NewConversation = typeof conversations.$inferInsert

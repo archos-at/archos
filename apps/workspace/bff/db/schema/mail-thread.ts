@@ -247,6 +247,5 @@ export type MailThreadFollowRow = typeof mailThreadFollows.$inferSelect
 export type NewMailThreadFollowRow = typeof mailThreadFollows.$inferInsert
 export type MailThreadEntryRow = typeof mailThreadEntries.$inferSelect
 export type NewMailThreadEntryRow = typeof mailThreadEntries.$inferInsert
-export type MailThreadMessageIdRow = typeof mailThreadMessageIds.$inferSelect
 export type MailThreadEntryAttachmentRow = typeof mailThreadEntryAttachments.$inferSelect
 export type NewMailThreadEntryAttachmentRow = typeof mailThreadEntryAttachments.$inferInsert

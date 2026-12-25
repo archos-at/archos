@@ -7,5 +7,3 @@ export const organizationProcessingPolicies = pgTable('organization_processing_p
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: text('updated_by'),
 })
-
-export type OrganizationProcessingPolicy = typeof organizationProcessingPolicies.$inferSelect

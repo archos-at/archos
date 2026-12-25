@@ -45,6 +45,3 @@ export const documentRoles = pgTable(
     ),
   })
 )
-
-export type DocumentRoleRow = typeof documentRoles.$inferSelect
-export type NewDocumentRoleRow = typeof documentRoles.$inferInsert
