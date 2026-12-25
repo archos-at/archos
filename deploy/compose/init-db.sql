@@ -16,7 +16,7 @@
 --   - job_events    — SSE streaming events and job event persistence
 --   - document_metadata — Per-document metadata: summary, tags, doc_class,
 --                     display_title (keyed by collection + documents.id, the base corpus
---                     by collection + filename; was `summaries`)
+--                     by collection + filename)
 --
 -- Tables in checkpoints:
 --   - checkpoints           — LangGraph conversation checkpoints
@@ -181,8 +181,6 @@ CREATE INDEX IF NOT EXISTS idx_job_events_job_id ON job_events(job_id);
 CREATE INDEX IF NOT EXISTS idx_job_events_job_id_id ON job_events(job_id, id);
 
 -- Per-document metadata table (summary + tags + doc_class + display_title).
--- Formerly named `summaries`; existing deployments are renamed in place at
--- runtime by DocumentMetadataStore (ALTER TABLE ... RENAME), preserving rows.
 -- Only the summary and identity columns are created here; the optional columns are
 -- added by the store's in-place migration on first access (always exercised on a live DB).
 -- A user document's row is keyed by documents.id; the file name keys only a row

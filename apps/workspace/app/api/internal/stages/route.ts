@@ -24,7 +24,6 @@ export const GET = internalApiRoute(
     return {
       enabled,
       features: {
-        tasks: entitlement.tasks,
         folderCards,
         licensedSeam: entitlement.licensedText,
       },

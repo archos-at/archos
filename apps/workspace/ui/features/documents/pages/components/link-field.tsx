@@ -10,7 +10,6 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { readsAsFileName } from '@/lib/documents/display-name'
 import { isTextFileName } from '@/lib/documents/text-file-name'
 import type { PageView } from '@/lib/pages/page-wire'
-import { isPageHit } from '@/lib/search/search-wire'
 import { cn } from '@/lib/utils'
 import { useLinkSearch } from '../hooks/use-link-search'
 import type { Guideline } from '../lib/guidelines-named'
@@ -65,7 +64,7 @@ export function LinkField({
   const nearby = query === '' ? [...page.links, ...page.linkedFrom].filter(({ id }, index, all) => all.findIndex((other) => other.id === id) === index).slice(0, MANY) : []
   const found = [
     ...nearby.map(({ id, title, href, icon }) => ({ id, title, href, icon, isPage: !readsAsFileName(title), hasSheets: readsAsFileName(title) && !isTextFileName(title), place: null })),
-    ...documents.map((hit) => ({ id: hit.id, title: titleOfHit(hit), href: documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId }), icon: hit.pageIcon ?? null, isPage: isPageHit(hit), hasSheets: !isTextFileName(hit.filename), place: hit.projectName ?? null })),
+    ...documents.map((hit) => ({ id: hit.id, title: titleOfHit(hit), href: documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId }), icon: hit.pageIcon ?? null, isPage: hit.isPage, hasSheets: !isTextFileName(hit.filename), place: hit.projectName ?? null })),
   ]
   const known = address ? [] : (guidelines?.(query) ?? [])
   return (

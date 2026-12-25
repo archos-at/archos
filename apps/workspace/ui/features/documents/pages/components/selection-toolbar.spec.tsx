@@ -129,7 +129,7 @@ describe('a link on marked words', () => {
   })
 
   it('goes to a page found by its name and keeps the words', async () => {
-    postSearch.mockResolvedValue({ sections: { document: { hits: [{ id: DOC, filename: 'Besprechung 7.md', name: 'Besprechung 7.md', shelf: 'project', projectId: 'p1' }] } } })
+    postSearch.mockResolvedValue({ sections: { document: { hits: [{ id: DOC, filename: 'Besprechung 7.md', name: 'Besprechung 7.md', isPage: true, shelf: 'project', projectId: 'p1' }] } } })
     const { made, written } = open('Siehe Protokoll dazu.', 'Protokoll')
     fireEvent.keyDown(made.view.dom, { key: 'k', ctrlKey: true })
     fireEvent.change(await field(), { target: { value: 'bespr' } })

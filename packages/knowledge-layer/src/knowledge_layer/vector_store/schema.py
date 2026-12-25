@@ -109,26 +109,6 @@ PROJECT_FACTS_FIELD = "project_facts"
 PROJECT_STATUS_FIELD = "project_status"
 FACT_KEYS: tuple[str, ...] = ("federal_state", "building_class", "construction_method", "uses", "work_type")
 
-LEGACY_FIELDS: dict[str, str] = {
-    f"{PROJECT_FACTS_FIELD}.federal_state": f"{PROJECT_FACTS_FIELD}.bundesland",
-    f"{PROJECT_FACTS_FIELD}.building_class": f"{PROJECT_FACTS_FIELD}.gebaeudeklasse",
-    f"{PROJECT_FACTS_FIELD}.construction_method": f"{PROJECT_FACTS_FIELD}.bauweise",
-    f"{PROJECT_FACTS_FIELD}.uses": f"{PROJECT_FACTS_FIELD}.nutzungen",
-    f"{PROJECT_FACTS_FIELD}.work_type": f"{PROJECT_FACTS_FIELD}.vorhabensart",
-    "clause_id": "punkt_id",
-    "clause_depth": "punkt_depth",
-    "clause_title": "punkt_title",
-    "clause_path": "punkt_path",
-    "clause_parent_id": "punkt_parent_id",
-    "guideline": "richtlinie",
-}
-LEGACY_CHUNKING: dict[str, str] = {"clause": "punkt"}
-
-
-LEGACY_KEYWORD_FIELDS: tuple[str, ...] = tuple(
-    old for old in LEGACY_FIELDS.values() if old not in {f"{PROJECT_FACTS_FIELD}.gebaeudeklasse", "punkt_depth"}
-)
-
 
 def fact_field(key: str) -> str:
     if key not in FACT_KEYS:
@@ -146,7 +126,6 @@ KEYWORD_FIELDS: tuple[str, ...] = (
     "chunking",
     "content_type",
     "doc_class",
-    "guideline",
     OFFICE_FIELD,
     LEGACY_DOCUMENT_ID_FIELD,
     DOCUMENT_ID_FIELD,
@@ -159,10 +138,8 @@ KEYWORD_FIELDS: tuple[str, ...] = (
     KIND_FIELD,
     PROJECT_STATUS_FIELD,
     *(f"{PROJECT_FACTS_FIELD}.{key}" for key in FACT_KEYS if key != "building_class"),
-    *LEGACY_KEYWORD_FIELDS,
     PARAGRAPH_FIELD,
     "clause_path",
-    "clause_parent_id",
     "clause_title",
     "page_end",
     "drawing_type",
@@ -180,13 +157,11 @@ CHUNK_ORDINAL_FIELD = "chunk_ordinal"
 
 INTEGER_FIELDS: tuple[str, ...] = (
     "clause_depth",
-    "punkt_depth",
     "section_order",
     READING_ORDER_FIELD,
     CHUNK_ORDINAL_FIELD,
     INDEXED_AT_FIELD,
     f"{PROJECT_FACTS_FIELD}.building_class",
-    f"{PROJECT_FACTS_FIELD}.gebaeudeklasse",
     "section_part",
     "table_index",
     "table_part",

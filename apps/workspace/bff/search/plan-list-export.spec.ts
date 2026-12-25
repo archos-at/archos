@@ -22,6 +22,7 @@ import type { DocumentHit } from './search-wire'
 const hit = (overrides: Partial<DocumentHit> = {}): DocumentHit => ({
   kind: 'document',
   id: 'd1',
+  isPage: false,
   name: 'EP-03 Grundriss EG.pdf',
   filename: 'EP-03 Grundriss EG.pdf',
   shelf: 'project',

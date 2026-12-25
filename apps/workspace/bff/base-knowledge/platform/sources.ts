@@ -130,7 +130,7 @@ export async function revealedCredential(tx: Tx, recordId: string): Promise<stri
   const [row] = await tx
     .select()
     .from(knowledgeSourceCredentials)
-    .where(and(eq(knowledgeSourceCredentials.recordId, recordId), isNull(knowledgeSourceCredentials.replacedAt)))
+    .where(eq(knowledgeSourceCredentials.recordId, recordId))
   return row ? revealSecret(secretOf(row)) : null
 }
 
@@ -146,7 +146,7 @@ export async function credentialView(tx: Tx, recordId: string): Promise<Credenti
   const [row] = await tx
     .select({ keyHint: knowledgeSourceCredentials.keyHint, setAt: knowledgeSourceCredentials.setAt })
     .from(knowledgeSourceCredentials)
-    .where(and(eq(knowledgeSourceCredentials.recordId, recordId), isNull(knowledgeSourceCredentials.replacedAt)))
+    .where(eq(knowledgeSourceCredentials.recordId, recordId))
   return row ? { set: true, hint: row.keyHint, setAt: row.setAt.toISOString() } : { set: false, hint: null, setAt: null }
 }
 

@@ -38,7 +38,7 @@ def _registered() -> list[tuple[str, list[str]]]:
 
 
 def test_every_registered_backend_backfill_has_its_suite():
-    tested = {*DOCUMENT_ID_BACKFILLS, "files-adopt-stored-objects", "vector-store-payload-names"}
+    tested = {*DOCUMENT_ID_BACKFILLS, "files-adopt-stored-objects", "qdrant-removed-field-indexes"}
     for manifest in REGISTRY.glob("*/backfill.json"):
         if json.loads(manifest.read_text(encoding="utf-8"))["kind"] == "backend":
             assert manifest.parent.name in tested, f"{manifest.parent.name} runs on every deploy and no suite runs it"
@@ -203,25 +203,3 @@ def test_the_stamp_check_passes_while_two_live_documents_hold_a_points_name_only
     assert {(line["scope"], line["reason"], line["points"]) for line in _lines(out, "backfill.unmatched", "check")} == {
         (SCOPE, "ambiguous", 1)
     }
-
-
-def test_the_payload_names_backfill_leaves_no_old_name_and_nothing_for_a_second_deploy(fresh_qdrant_store):
-    command = json.loads((REGISTRY / "vector-store-payload-names" / "backfill.json").read_text(encoding="utf-8"))[
-        "command"
-    ]
-    store = fresh_qdrant_store
-    write("oib", [record("Fluchtwege", "corpus.pdf")])
-    write(SCOPE, [record(f"alt {index}", "alt.pdf") for index in range(3)])
-    collection = store.alias(SCOPE)
-    [first, *_] = store.scroll(SCOPE, {"file_name": "alt.pdf"})
-    old = {"punkt_id": "3.1", "chunking": "punkt", "project_facts": {"bundesland": "wien", "gebaeudeklasse": 4}}
-    store.client.set_payload(collection, payload=old, points=[first.id], wait=True)
-
-    assert _main(command)([*command[2:], "--check"]) == 1, "the check fails while a point carries an old name"
-    assert _deploy_sequence(command) == [0, 0, 0], "dry run, apply, check"
-    [point] = store.client.retrieve(collection, [first.id], with_payload=True)
-    assert "punkt_id" not in point.payload
-    assert (point.payload["clause_id"], point.payload["chunking"]) == ("3.1", "clause")
-    assert point.payload["project_facts"]["federal_state"] == "vienna"
-    assert point.payload["project_facts"]["building_class"] == 4
-    assert _deploy_sequence(command) == [0, 0, 0], "a second deploy"

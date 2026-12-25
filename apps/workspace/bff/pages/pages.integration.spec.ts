@@ -139,7 +139,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     const [{ runId }] = await as(anna, () =>
       db.insert(documentCopyRuns).values({ organizationId: ORG, scope: 'project', projectId, requestedBy: ANNA, status: 'copying', items }).returning({ runId: documentCopyRuns.id }),
     )
-    await as(anna, () => runCopyItemsSlice(anna, { runId, requester: { userId: ANNA, email: anna.email, organizationMembershipId: 'om_anna', role: 'member', permissions: [] } }))
+    await as(anna, () => runCopyItemsSlice(anna, { runId, requester: { userId: ANNA, email: anna.email } }))
     const [{ copied, refusals }] = await as(anna, () => db.select().from(documentCopyRuns).where(sql`id = ${runId}::uuid`))
     expect(refusals).toEqual([])
     return copied[0].copyId

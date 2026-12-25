@@ -7,16 +7,11 @@ from agent.common.db_utils import present_indexes
 from agent.common.db_utils import redact_db_url
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import LEGACY_BASE_CORPUS_COLLECTION
-from agent.knowledge.document_classification import LEGACY_DOC_CLASSES
 from agent.knowledge.document_metadata_constants import _INDEX_NAME
-from agent.knowledge.document_metadata_constants import _LEGACY_INDEX_NAME
-from agent.knowledge.document_metadata_constants import _LEGACY_RETAINED_COLUMNS
 from agent.knowledge.document_metadata_constants import _OPTIONAL_COLUMN_TYPES
 from agent.knowledge.document_metadata_constants import _OPTIONAL_COLUMNS
 from agent.knowledge.document_metadata_constants import DOCUMENT_ID_INDEXES
 from agent.knowledge.document_metadata_constants import IDENTITY_COLUMNS
-from agent.knowledge.document_metadata_constants import LEGACY_RETAINED_TABLE_NAME
-from agent.knowledge.document_metadata_constants import LEGACY_TABLE_NAME
 from agent.knowledge.document_metadata_constants import RETAINED_TABLE_NAME
 from agent.knowledge.document_metadata_constants import TABLE_NAME
 from agent.knowledge.document_metadata_constants import logger
@@ -60,17 +55,8 @@ async def _ensure_table_async(cls, db_url: str):
 
 def _run_schema(store, conn) -> None:
     from sqlalchemy import inspect
-    from sqlalchemy import text
 
-    inspector = inspect(conn)
-    has_current = inspector.has_table(TABLE_NAME)
-    has_legacy = inspector.has_table(LEGACY_TABLE_NAME)
-
-    if not has_current and has_legacy:
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"ALTER TABLE {LEGACY_TABLE_NAME} RENAME TO {TABLE_NAME}"))
-        logger.info("Migrated legacy '%s' table to '%s' (rows preserved)", LEGACY_TABLE_NAME, TABLE_NAME)
-    elif not has_current:
+    if not inspect(conn).has_table(TABLE_NAME):
         store._create_table(conn)
 
     present = present_columns(conn, TABLE_NAME)
@@ -81,7 +67,6 @@ def _run_schema(store, conn) -> None:
     _key_by_document_id(store, conn, TABLE_NAME)
     store._ensure_index(conn)
     store._create_retained_table(conn)
-    store._rename_legacy_doc_classes(conn)
     _rename_legacy_base_corpus(conn)
 
 
@@ -103,37 +88,11 @@ def _rename_legacy_base_corpus(conn) -> None:
         conn.execute(text(f"DELETE FROM {table} WHERE collection = :legacy"), names)
 
 
-def _rename_legacy_doc_classes(store, conn) -> None:
-    from sqlalchemy import text
-
-    names = list(LEGACY_DOC_CLASSES.items())
-    params = {f"old{i}": legacy for i, (legacy, _) in enumerate(names)}
-    params |= {f"new{i}": current for i, (_, current) in enumerate(names)}
-    old_keys = ", ".join(f":old{i}" for i in range(len(names)))
-    cases = " ".join(f"WHEN :old{i} THEN :new{i}" for i in range(len(names)))
-    for column in ("doc_class", "doc_class_suggestion"):
-        conn.execute(
-            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-            text(
-                f"UPDATE {TABLE_NAME} SET {column} = CASE {column} {cases} ELSE {column} END "
-                f"WHERE {column} IN ({old_keys})"
-            ),
-            params,
-        )
-
-
 def _create_retained_table(store, conn) -> None:
     from sqlalchemy import inspect
     from sqlalchemy import text
 
-    inspector = inspect(conn)
-    has_legacy = inspector.has_table(LEGACY_RETAINED_TABLE_NAME)
-    has_current = inspector.has_table(RETAINED_TABLE_NAME)
-    if has_legacy and not has_current:
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"ALTER TABLE {LEGACY_RETAINED_TABLE_NAME} RENAME TO {RETAINED_TABLE_NAME}"))
-        logger.info("Renamed '%s' to '%s' (rows preserved)", LEGACY_RETAINED_TABLE_NAME, RETAINED_TABLE_NAME)
-    elif not has_current:
+    if not inspect(conn).has_table(RETAINED_TABLE_NAME):
         conn.execute(
             # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
             text(
@@ -149,17 +108,6 @@ def _create_retained_table(store, conn) -> None:
             )
         )
     _key_by_document_id(store, conn, RETAINED_TABLE_NAME)
-    if has_legacy and has_current:
-        columns = ", ".join(("collection", "filename", *_LEGACY_RETAINED_COLUMNS))
-        conn.execute(
-            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-            text(
-                f"INSERT INTO {RETAINED_TABLE_NAME} ({columns}) SELECT {columns} FROM {LEGACY_RETAINED_TABLE_NAME} "
-                "WHERE true ON CONFLICT DO NOTHING"
-            )
-        )
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"DELETE FROM {LEGACY_RETAINED_TABLE_NAME}"))
 
 
 def _key_by_document_id(store, conn, table: str) -> None:
@@ -280,5 +228,3 @@ def _ensure_index(store, conn) -> None:
     if _INDEX_NAME not in present_indexes(conn, TABLE_NAME):
         # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
         conn.execute(text(f"CREATE INDEX IF NOT EXISTS {_INDEX_NAME} ON {TABLE_NAME} (collection)"))
-    # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-    conn.execute(text(f"DROP INDEX IF EXISTS {_LEGACY_INDEX_NAME}"))
