@@ -8,15 +8,19 @@
 BEGIN;
 
 -- A plan carried on while this runs would leave its two places on two issues, a reply deleted meanwhile
--- would stay on its issue. Reading goes on, writing waits. Whoever holds one table and wants the other goes first: this
--- lets go before Postgres looks for a deadlock (deadlock_timeout, 1 s), and tries again.
+-- would stay on its issue. Reading goes on, writing waits. The documents are what an issue is at home on. Whoever holds
+-- one of the three and wants another goes first: this lets go of all before Postgres looks for a deadlock
+-- (deadlock_timeout, 1 s), and tries again.
 DO $$
+DECLARE
+  limit_of_the_session text := current_setting('lock_timeout');
 BEGIN
   LOOP
     BEGIN
       SET LOCAL lock_timeout = '500ms';
       LOCK TABLE document_annotation_replies, document_annotations IN SHARE ROW EXCLUSIVE MODE;
-      SET LOCAL lock_timeout = 0;
+      PERFORM 1 FROM documents d WHERE EXISTS (SELECT 1 FROM document_annotations a WHERE a.document_id = d.id) FOR KEY SHARE;
+      PERFORM set_config('lock_timeout', limit_of_the_session, true);
       EXIT;
     EXCEPTION WHEN lock_not_available THEN
       PERFORM pg_sleep(0.5);

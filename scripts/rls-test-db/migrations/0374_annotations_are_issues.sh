@@ -5,7 +5,8 @@ echo "==> verifying the 0374 issues of annotations, their copy and the way back 
 migrate_before sf_0374 0374_annotations_are_issues
 sql_in sf_0374 <<'SQL'
 INSERT INTO documents (id, organization_id, created_by, filename, collection_name)
-  SELECT ('00000000-0000-4000-8000-0000000d000' || n)::uuid, 'org', 'anna', 'Index ' || n || '.pdf', 'c' FROM generate_series(1, 4) n;
+  SELECT ('00000000-0000-4000-8000-0000000d000' || n)::uuid, 'org', 'anna', 'Index ' || n || '.pdf', 'c' FROM generate_series(1, 5) n;
+UPDATE documents SET scope = 'personal', owner_user_id = 'anna' WHERE id = '00000000-0000-4000-8000-0000000d0004';
 INSERT INTO document_annotations (id, organization_id, document_id, number, page, shape, x, y, points, kind, change, body, author_kind, status,
                                   created_by, assignee_user_id, due_on, closed_by, closed_at, carried_from_id, carry_undone, shared_with, created_at, updated_at)
 SELECT ('00000000-0000-4000-8000-0000000a00' || id)::uuid, 'org', ('00000000-0000-4000-8000-0000000d000' || doc)::uuid, id::int, 1, shape, .1, .1,
@@ -23,7 +24,8 @@ SELECT ('00000000-0000-4000-8000-0000000a00' || id)::uuid, 'org', ('00000000-000
     ('17', 2, 'point', NULL, 'defect', NULL, 'and carried on', 'person', 'open', '16', false),
     ('18', 1, 'line', '[[0.1,0.1],[0.2,0.2]]', 'hint', NULL, 'a measurement', 'person', 'open', NULL, false),
     ('19', 1, 'point', NULL, 'change', '{"a": 1}', 'a found change', 'agent', 'open', NULL, false),
-    ('20', 4, 'point', NULL, 'question', NULL, 'proposed', 'agent', 'proposed', NULL, false)
+    ('20', 4, 'point', NULL, 'question', NULL, 'proposed', 'agent', 'proposed', NULL, false),
+    ('21', 5, 'point', NULL, 'defect', NULL, 'on a plan deleted meanwhile', 'person', 'open', NULL, false)
   ) AS seeded (id, doc, shape, points, kind, change, body, author, status, came_from, undone);
 INSERT INTO document_annotation_replies (organization_id, annotation_id, author_kind, body, created_by)
   SELECT organization_id, id, CASE WHEN number = 10 THEN 'agent' ELSE 'person' END, 'reply to ' || body, 'ben' FROM document_annotations;
@@ -64,11 +66,22 @@ INSERT INTO document_annotation_replies (organization_id, annotation_id, author_
 COMMIT;
 SQL
 importing_0374=$!
+sql_in sf_0374 <<'SQL' &
+BEGIN;
+DELETE FROM annotations_before WHERE said ->> 'number' = '21';
+DELETE FROM replies_before WHERE said ->> 'body' = 'reply to on a plan deleted meanwhile';
+SELECT 1 FROM documents WHERE id = '00000000-0000-4000-8000-0000000d0005' FOR UPDATE;
+SELECT pg_sleep(4);
+DELETE FROM documents WHERE id = '00000000-0000-4000-8000-0000000d0005';
+COMMIT;
+SQL
+deleting_0374=$!
 for _ in $(seq 50); do
-  [ "$($PGBIN/psql -h "$WORKDIR" -p "$PORT" -U "$OWNER" -d sf_0374 -tAc "SELECT count(*) FROM pg_stat_activity WHERE datname = 'sf_0374' AND query LIKE 'SELECT pg_sleep%'")" = 3 ] && break
+  [ "$($PGBIN/psql -h "$WORKDIR" -p "$PORT" -U "$OWNER" -d sf_0374 -tAc "SELECT count(*) FROM pg_stat_activity WHERE datname = 'sf_0374' AND query LIKE 'SELECT pg_sleep%'")" = 4 ] && break
   sleep 0.1
 done
 first_0374="$(copy_0374)" || { echo "$first_0374" >&2; echo "FAIL: the copy left differences on sf_0374" >&2; exit 1; }
+wait "$deleting_0374" || { echo "FAIL: deleting a plan had to give way to the copy on sf_0374" >&2; exit 1; }
 wait "$importing_0374" || { echo "FAIL: an import had to give way to the copy on sf_0374" >&2; exit 1; }
 wait
 check_in sf_0374 "SELECT count(*) FROM project_issue_replies r JOIN document_annotations a ON a.id = r.annotation_id AND a.issue_id = r.issue_id WHERE r.body = 'imported with it'" "1" "0374: points imported during the copy are issues with their replies"
