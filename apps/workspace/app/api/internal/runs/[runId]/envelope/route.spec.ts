@@ -63,6 +63,7 @@ const runContext: RunContext = {
   memoryReflectionEnabled: true,
   orgInstructions: 'Antworte knapp.',
   requester: { name: 'Anna Weber', email: 'r@example.test', organizationName: 'Atelier Nord' },
+  disabledSources: null,
 }
 
 const session: AuthorizedSession = {
