@@ -250,9 +250,7 @@ async def read_settled_input(text: str, turn: Sequence[Any]) -> Read:
 
 def _derived_meta(written: AnswerMeta | None, turn: Sequence[Any]) -> AnswerMeta:
     work = proposed_work(turn)
-    kind = derive_answer_kind(
-        written, handed_off=False, proposed=work is not None, retrieved=_source_lookup_attempted(turn)
-    )
+    kind = derive_answer_kind(written, proposed=work is not None, retrieved=_source_lookup_attempted(turn))
     fields = written.model_dump(exclude_none=True) if written is not None else {}
     return AnswerMeta.model_validate(
         {**fields, "kind": kind, "work": AnswerMetaWork.model_validate(work) if work else None}

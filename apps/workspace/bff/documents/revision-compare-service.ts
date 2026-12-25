@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import {
   BadRequestError,
   ConflictError,
@@ -24,7 +25,7 @@ const compareUrl = (backendUrl: string, collectionName: string): string =>
 
 export async function postToBackend(session: AuthorizedSession, url: string, body: object): Promise<Response> {
   try {
-    return await fetch(url, {
+    return await agentHostFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

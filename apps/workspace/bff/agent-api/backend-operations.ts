@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { shelfRefusalText, withShelfSchema } from './shelf-word'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -583,7 +584,7 @@ export async function callBackendOperation(
   const editions = !op.carriesEditions ? [] : signed.knowledgeContext ? (signed.knowledgeContext.editions ?? []) : await editionsFor(session, projectId ?? null)
 
   try {
-    const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
+    const response = await agentHostFetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { ApiError, BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
@@ -104,7 +105,7 @@ async function backendFailure(res: Response): Promise<UpstreamError> {
 
 export async function askKnowledgeBackend(url: string, init: RequestInit): Promise<Response> {
   try {
-    return await fetch(url, init)
+    return await agentHostFetch(url, init)
   } catch (error) {
     throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
   }

@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { getBackendUrl } from '@/lib/backend-url'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -67,7 +68,7 @@ function linksOf(rows: readonly ListedDocument[]): CollectionLinks {
 async function listCollection(collectionName: string): Promise<CollectionLinks | null> {
   try {
     const backendUrl = getBackendUrl()
-    const response = await fetch(`${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/documents`, {
+    const response = await agentHostFetch(`${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/documents`, {
       headers: internalServiceHeaders(backendUrl),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })

@@ -5,9 +5,9 @@ import itertools
 import pytest
 from public_sources import access_for
 from public_sources import get_source
-from ris_adapter.client import RIS_SOURCE_ID
-from ris_adapter.client import build_document_url
-from ris_adapter.client import federal_state_param
+from public_sources.law_lookups import RIS_SOURCE_ID
+from public_sources.law_lookups import build_document_url
+from public_sources.law_lookups import federal_state_param
 
 _ACCESS = access_for(get_source(RIS_SOURCE_ID))
 

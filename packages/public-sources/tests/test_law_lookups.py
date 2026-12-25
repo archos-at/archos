@@ -2,9 +2,9 @@ import httpx
 import pytest
 from public_sources.client import SourceClient
 from public_sources.client import SourceRequestError
-from ris_adapter.client import RIS_SOURCE_ID
-from ris_adapter.client import build_document_url
-from ris_adapter.client import hits_titled
+from public_sources.law_lookups import RIS_SOURCE_ID
+from public_sources.law_lookups import build_document_url
+from public_sources.law_lookups import hits_titled
 
 
 class TestBuildDocumentUrl:

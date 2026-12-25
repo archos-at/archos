@@ -92,7 +92,7 @@ describe('streamKnowledgeBaseDocumentAsPlatform', () => {
     const { url, headers } = sent()
     expect(url.pathname).toBe('/v1/admin/corpus/documents/draft.pdf')
     expect(url.search).toBe('')
-    expect(headers).toEqual({ 'X-Admin-Token': 'admin' })
+    expect(headers).toEqual({ 'X-Admin-Token': 'admin', 'x-test-internal-token': 'internal' })
     expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')
   })
 

@@ -137,9 +137,9 @@ def add_norm_routes(router: APIRouter) -> None:
     async def verify_norm(body: NormsVerifyRequest, _: None = Depends(_require_admin_token)) -> dict:
         from public_sources.client import SourceClient
         from public_sources.client import SourceRequestError
-        from ris_adapter.client import RIS_SOURCE_ID
-        from ris_adapter.client import federal_state_param
-        from ris_adapter.client import hits_titled
+        from public_sources.law_lookups import RIS_SOURCE_ID
+        from public_sources.law_lookups import federal_state_param
+        from public_sources.law_lookups import hits_titled
 
         if body.federal_state and not federal_state_param(body.federal_state):
             raise HTTPException(

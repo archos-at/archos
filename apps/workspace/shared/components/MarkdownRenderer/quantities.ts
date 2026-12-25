@@ -33,7 +33,7 @@ export function parseNumber(raw: string): number | null {
     if ((text.match(/,/g) ?? []).length > 1) return null
     normal = text.replace(',', '.')
   } else if (dot >= 0) {
-    normal = /^[+-]?\d{1,3}(\.\d{3})+$/.test(text) ? text.replace(/\./g, '') : text
+    normal = /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(text) ? text.replace(/\./g, '') : text
     if ((normal.match(/\./g) ?? []).length > 1) return null
   } else {
     normal = text

@@ -644,6 +644,7 @@ describe('appending to a thread', () => {
     const forward = (ownText: string) =>
       request({
         mail: heldMail({
+          subject: 'WG: Bescheid Hubergasse 14',
           originalAuthorAddress: 'anna.huber@ma37.wien.gv.at',
           originalAuthorName: 'Mag. Anna Huber',
           originalSentAt: new Date('2026-10-20T08:15:00Z'),
@@ -659,6 +660,17 @@ describe('appending to a thread', () => {
       const commit = vi.mocked(commitAppend).mock.calls[0]![0] as AppendCommit
       expect(commit.entry).toMatchObject({ authorName: 'Mag. Anna Huber', authorMessageId: 'real-bescheid-123@ma37.wien.gv.at' })
       expect(isOriginalFiledByAnother).toHaveBeenCalledWith(PROJECT_ID, 'real-bescheid-123@ma37.wien.gv.at', MAIL_ID)
+    })
+
+    it('does not name the quoted person as the author of a plain reply', async () => {
+      await appendInboundMessage(
+        request({
+          mail: heldMail({ subject: 'AW: Bescheid Hubergasse 14', originalAuthorName: 'Mag. Anna Huber', originalSource: 'inline' }),
+          read: read({ ownText: 'Passt so.', quoted: [] }),
+        })
+      )
+      const commit = vi.mocked(commitAppend).mock.calls[0]![0] as AppendCommit
+      expect(commit.entry).not.toHaveProperty('authorName')
     })
 
     it('files a colleague’s second forward as their own message: their new text and section, never the original twice', async () => {

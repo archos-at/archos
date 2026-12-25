@@ -223,8 +223,6 @@
   "packages/public-sources/src/public_sources/egress.py": 1,
   "packages/public-sources/src/public_sources/engines/__init__.py": 6,
   "packages/public-sources/src/public_sources/engines/ris_xml.py": 20,
-  "packages/public-sources/src/public_sources/source.py": 2,
-  "packages/ris-adapter/": 1,
-  "packages/ris-adapter/src/ris_adapter/": 1,
-  "packages/ris-adapter/src/ris_adapter/client.py": 10
+  "packages/public-sources/src/public_sources/law_lookups.py": 10,
+  "packages/public-sources/src/public_sources/source.py": 2
 }

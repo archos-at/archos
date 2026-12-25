@@ -143,7 +143,7 @@ describe('a conversation the server listed without its messages', () => {
     useChatStore.getState().selectConversation('s_open')
 
     await flush()
-    expect(client.delete).toHaveBeenCalledWith('s_srv')
+    expect(client.delete).toHaveBeenCalledWith('s_srv', { onlyIfEmpty: true })
   })
 
   it.each([
