@@ -138,6 +138,9 @@ updates:
       # Node 22 is the runtime.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # 13 leaves formulas and the hand-drawn look to plugins; the chat preview draws with 12 too.
+      - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
       # `astro check` and @payloadcms/plugin-mcp run on TypeScript's JS API, which 7 drops.
       - dependency-name: "typescript"
         versions: [">=7"]
