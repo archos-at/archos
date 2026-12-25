@@ -29,7 +29,7 @@ describe('UsageSettings', () => {
   })
 
   test('names each model as people say it, its id in the tooltip', () => {
-    render(<UsageSettings projectId="p1" usage={usage()} canEditLimit />)
+    render(<UsageSettings projectId="p1" usage={usage()} activity={null} canEditLimit />)
 
     expect(screen.getByText('Claude Sonnet 5.5')).toHaveAttribute('title', 'anthropic/claude-sonnet-5.5')
     expect(screen.queryByText('anthropic/claude-sonnet-5.5')).toBeNull()
