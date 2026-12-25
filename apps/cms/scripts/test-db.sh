@@ -34,8 +34,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-run_pg "'$PGBIN/initdb' -D '$PGDATA' -U postgres --auth=trust" >/dev/null
-run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -o '-p $PORT -k $WORKDIR -c listen_addresses=127.0.0.1' -l '$PGDATA/server.log' -w start" >/dev/null
+run_pg "'$PGBIN/initdb' --no-sync -D '$PGDATA' -U postgres --auth=trust" >/dev/null
+run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -o '-p $PORT -k $WORKDIR -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -l '$PGDATA/server.log' -w start" >/dev/null
 "$PGBIN/psql" -h "$WORKDIR" -p "$PORT" -U postgres -q -v ON_ERROR_STOP=1 \
   -c "CREATE ROLE cms LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'cms';" \
   -c "CREATE DATABASE cms OWNER cms;"
