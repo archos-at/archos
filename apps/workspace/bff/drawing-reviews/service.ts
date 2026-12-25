@@ -53,8 +53,6 @@ import { holderOf } from './holder'
 import { onRoundAnswered, onRoundChanged } from './review-notices'
 import type { BulkNoteView } from './changes-wire'
 
-export { isGuestId }
-
 export function reviewView(record: ReviewRecord, inks: ReadonlyMap<string, number> = new Map()): ReviewView {
   return {
     id: record.id,
@@ -93,11 +91,6 @@ async function inkedReviewView(organizationId: string, record: ReviewRecord): Pr
 export async function openReviewOf(organizationId: string, documentId: string): Promise<ReviewRecord | null> {
   const review = await findReview(organizationId, documentId)
   return review && !review.closedAt ? review : null
-}
-
-export async function reviewPeopleNames(organizationId: string, documentId: string): Promise<Map<string, { name: string }>> {
-  const review = await openReviewOf(organizationId, documentId).catch(() => null)
-  return new Map((review?.people ?? []).map((person) => [person.personId, { name: person.name }]))
 }
 
 async function guestsOf(organizationId: string, ids: readonly string[]) {
@@ -284,8 +277,6 @@ export function bulkNoteView(row: AnnotationBulkNoteRow): BulkNoteView {
     notedAt: row.notedAt.toISOString(),
   }
 }
-
-export { holderOf }
 
 export async function remindHolder(session: AuthorizedSession, documentId: string, annotationId: string): Promise<{ reminded: string }> {
   const doc = await requireWritableDocument(session, documentId)
