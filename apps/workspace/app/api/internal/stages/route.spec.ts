@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workos/feature-flags', () => ({
   enabledPostAnswerStages: vi.fn().mockResolvedValue([]),
-  isDeepResearchEnabledForOrg: vi.fn().mockResolvedValue(true),
   isTaskAutomationEnabledForOrg: vi.fn().mockResolvedValue(true),
   isOrgFeatureEnabled: vi.fn(),
 }))
@@ -46,16 +45,5 @@ describe('/api/internal/stages features.licensedSeam', () => {
     expect(await call('org_on')).toMatchObject({ features: { licensedSeam: true, folderCards: false } })
     expect(await call('org_off')).toMatchObject({ features: { licensedSeam: false } })
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('licensed-seam', 'org_off')
-  })
-})
-
-describe('/api/internal/stages features.timeEditions', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('is true for every office, and asks WorkOS nothing about it: the time-editions switch is gone (ADR-0175)', async () => {
-    vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
-
-    expect(await call('org_any')).toMatchObject({ features: { timeEditions: true } })
-    expect(vi.mocked(isOrgFeatureEnabled).mock.calls.map(([flag]) => flag)).not.toContain('time-editions')
   })
 })

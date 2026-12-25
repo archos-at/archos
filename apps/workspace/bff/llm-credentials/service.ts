@@ -11,7 +11,8 @@ import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import type { OrgLlmCredential } from '@/lib/db/schema/org-llm-credentials'
 import { fetch, type Dispatcher, type Response } from 'undici'
 import { assertSafeBaseUrl, BaseUrlRefused, publicAgentFor, type Resolve } from './base-url'
-import { isKnownProvider, resolveBaseUrl, type LlmCredentialProvider } from './providers'
+import type { CreateCredentialInput } from './credential-wire'
+import { resolveBaseUrl, type LlmCredentialProvider } from './providers'
 import {
   getActiveCredential,
   getCredential,
@@ -133,23 +134,12 @@ async function modelCountAt(baseUrl: string, apiKey: string, dispatcher: Dispatc
   }
 }
 
-export interface CreateCredentialInput {
-  provider: string
-  label: string
-  baseUrl?: string | null
-  apiKey: string
-  rotatedFrom?: string | null
-}
-
 export async function createCredential(
   session: AuthorizedSession,
   input: CreateCredentialInput,
   request: Request,
 ): Promise<LlmCredentialView> {
-  if (!isKnownProvider(input.provider)) {
-    throw new BadRequestError(`Unknown provider "${input.provider}"`)
-  }
-  const provider: LlmCredentialProvider = input.provider
+  const { provider } = input
   const apiKey = input.apiKey.trim()
   if (apiKey.length < 8 || apiKey.length > 512) {
     throw new BadRequestError('API key length is not plausible')

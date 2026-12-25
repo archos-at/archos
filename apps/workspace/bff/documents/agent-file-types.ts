@@ -14,6 +14,7 @@ export const AGENT_FILE_CONTENT_TYPES = Object.keys(AGENT_FILE_TYPES) as readonl
 export const REFUSED_AGENT_FILE_TYPES: Readonly<Record<string, string>> = {
   'text/csv':
     'CSV cannot be filed: it has no place for the AI marking in its own bytes. File the table as an Excel workbook (.xlsx) instead.',
+  'image/jpeg': 'JPEG cannot be filed: the AI marking is written into PNG and SVG pictures only. File the picture as a PNG instead.',
 }
 
 export const AGENT_FILE_MAX_BYTES = 25_000_000

@@ -35,7 +35,6 @@ function asScope(built: BuiltScope): ConversationScope {
     conversationId: null,
     audience: { row: { exists: false, projectId: null, createdBy: null, visibility: 'private', grantees: [], version: null }, solo: false, version: null },
     projectId: built.projectId ?? null,
-    projectCollectionName: null,
     shelves: built.scopedCollections,
     restrictedCollections: [],
     verifiedConversationId: built.verifiedConversationId ?? null,

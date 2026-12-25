@@ -105,8 +105,6 @@ export const platformLessonEvents = pgTable(
 )
 
 export type PlatformLesson = typeof platformLessons.$inferSelect
-export type NewPlatformLesson = typeof platformLessons.$inferInsert
 export type PlatformLessonReport = typeof platformLessonReports.$inferSelect
-export type NewPlatformLessonReport = typeof platformLessonReports.$inferInsert
 export type PlatformLessonEvent = typeof platformLessonEvents.$inferSelect
 export type NewPlatformLessonEvent = typeof platformLessonEvents.$inferInsert

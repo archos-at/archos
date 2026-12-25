@@ -21,13 +21,7 @@ import { classifyStorey, STOREY_LABEL } from './storey-position'
 import { ratedSoundReduction } from './sound-reduction'
 import { matchesType } from './ifc-type-variants'
 
-export type {
-  BimCheckStatus,
-  BimElementVerdict,
-  BimMissingProperty,
-  BimRuleFacts,
-  BimRuleResult,
-} from './rule-types'
+export type { BimElementVerdict, BimRuleFacts, BimRuleResult } from './rule-types'
 export { classifyStorey, type BimStoreyPosition } from './storey-position'
 export { ifcTypeVariants } from './ifc-type-variants'
 export { canonicalBimRuleId, LEGACY_BIM_RULE_IDS } from './legacy-rule-ids'

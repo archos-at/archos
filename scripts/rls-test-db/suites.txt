@@ -161,3 +161,4 @@ run          bff/db/predicates.integration.spec.ts
 run          bff/connectors/connectors.integration.spec.ts
 run          bff/connectors/chat-use.integration.spec.ts
 run          bff/connectors/directory/directory.integration.spec.ts
+run          bff/user-preferences/user-preferences.integration.spec.ts

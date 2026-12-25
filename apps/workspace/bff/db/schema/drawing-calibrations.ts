@@ -52,4 +52,3 @@ export const drawingCalibrations = pgTable(
 )
 
 export type DrawingCalibrationRow = typeof drawingCalibrations.$inferSelect
-export type NewDrawingCalibrationRow = typeof drawingCalibrations.$inferInsert

@@ -174,6 +174,17 @@ describe('insertRemoteMessages', () => {
     expect(messagesNow().map((m) => m.id)).toEqual(['a', 'b', 'c'])
   })
 
+  test('keeps the streaming answer under its question when this computer’s clock is three minutes behind', () => {
+    seed([
+      message('question', { timestamp: at(1) }),
+      message('answer', { role: 'assistant', messageType: 'agent_response', isStreaming: true, timestamp: at(1) }),
+    ])
+
+    insertRemoteMessages(CONVERSATION_ID, [message('earlier', { timestamp: at(3) }), message('question', { timestamp: at(4) })])
+
+    expect(messagesNow().map((m) => m.id)).toEqual(['earlier', 'question', 'answer'])
+  })
+
   test('never touches turn state, and never persists back to the server', () => {
     seed([message('m1')])
     useChatStore.setState({

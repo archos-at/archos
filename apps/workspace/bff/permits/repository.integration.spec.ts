@@ -115,7 +115,6 @@ describe.skipIf(!url)('permit records against live Postgres', () => {
         documentId,
         collectionName: `proj_prm_${projectId}`,
         fileName,
-        restrictedFolderIds: null,
         model: 'summary-model',
         kind: 'information_request',
         authority: 'Magistratsabteilung 37',
@@ -197,7 +196,7 @@ describe.skipIf(!url)('permit records against live Postgres', () => {
     await inOrg(ORG, () => db.execute(sql`update documents set folder_id = ${FOLDER}::uuid where id = ${fees}::uuid`))
     await store(ORG, ids.moedling, fees, 'Honorar_Moedling.pdf', [
       requirement('Das Honorar der Statikerin wurde pauschal vereinbart.', { vector: FEES }),
-    ], { restrictedFolderIds: [FOLDER], authority: 'Gemeinde Moedling', municipality: null })
+    ], { authority: 'Gemeinde Moedling', municipality: null })
     await store(ORG, ids.other, await document(ORG, ids.other, 'Nebenprojekt.pdf'), 'Nebenprojekt.pdf', [
       requirement('Statischer Nachweis des Nebenprojekts.', { vector: STATICS }),
     ])
@@ -295,7 +294,7 @@ describe.skipIf(!url)('permit records against live Postgres', () => {
       const collectionName = `proj_prm_${ids.baden}`
       const find = (organizationId: string, collection: string, id: string) =>
         inOrg(organizationId, () => repo.findPermitDocument(organizationId, collection, id))
-      const found = { documentId, projectId: ids.baden, fileName: 'Suche.pdf', projectCollection: `proj_prm_Baden_${STAMP}` }
+      const found = { documentId, projectId: ids.baden, fileName: 'Suche.pdf' }
 
       expect(await find(ORG, collectionName, documentId)).toMatchObject(found)
       expect(await find(ORG, 'proj_elsewhere', documentId)).toBeNull()

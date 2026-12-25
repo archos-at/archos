@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-export const SOURCE_DIRS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types', 'utils'] as const
+export const SOURCE_DIRS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types'] as const
 
 export function sourceRoots(root: string = process.cwd(), under: readonly string[] = SOURCE_DIRS): string[] {
   return under.map((dir) => srcPath(dir, root))

@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server'
 import { parseJsonBody } from '@/lib/api/handler'
 import { platformApiRoute } from '@/lib/api/platform-handler'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import { UnprocessableError } from '@/lib/api/errors'
-import { recordAuditEvent } from '@/lib/audit/service'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import {
   AGENT_GROUPS,
   getAgentGroup,
@@ -34,23 +33,9 @@ export const GET = platformApiRoute(
       zdrIndexOrNull(),
     ])
 
-    const defaults = Object.fromEntries(
-      rows.filter((row) => isAgentGroupId(row.agentGroup)).map((row) => [
-        row.agentGroup,
-        {
-          model: row.model,
-          note: row.note,
-          updatedBy: row.updatedBy,
-          updatedByEmail: row.updatedByEmail,
-          updatedAt: row.updatedAt,
-          zdrSafe: liveZdrSafe(row.model, row.agentGroup, zdr),
-        },
-      ])
-    )
-
     return NextResponse.json({
       agentGroups: AGENT_GROUPS,
-      defaults,
+      defaults: defaultsByGroup(rows, zdr),
       workflowDefaults,
       workflowDefaultsZdrSafe: workflowZdrSafe(workflowDefaults, zdr),
     })
@@ -81,40 +66,35 @@ export const PUT = platformApiRoute(
       actorEmail: session.email ?? null,
     })
 
-    const platformOrgId = await getPlatformOrganizationId()
-    if (platformOrgId) {
-      await recordAuditEvent({
-        organizationId: platformOrgId,
-        actor: { userId: session.userId, email: session.email },
-        action: 'platform.model_defaults.updated',
-        targetType: 'platform_model_defaults',
-        targetId: 'platform',
-        metadata: flat,
-        request,
-      })
-    } else {
-      console.error(
-        '[Platform Model Defaults] Fleet defaults were saved without an audit event: the platform organization did not resolve'
-      )
-    }
-
-    return NextResponse.json({
-      defaults: Object.fromEntries(
-        rows.map((row) => [
-          row.agentGroup,
-          {
-            model: row.model,
-            note: row.note,
-            updatedBy: row.updatedBy,
-            updatedByEmail: row.updatedByEmail,
-            updatedAt: row.updatedAt,
-          },
-        ])
-      ),
+    await recordPlatformAuditEvent({
+      actor: { userId: session.userId, email: session.email },
+      action: 'platform.model_defaults.updated',
+      targetType: 'platform_model_defaults',
+      targetId: 'platform',
+      metadata: flat,
+      request,
     })
+
+    return NextResponse.json({ defaults: defaultsByGroup(rows, zdr) })
   },
   { permission: PLATFORM_PERMISSIONS.settingsManage }
 )
+
+function defaultsByGroup(rows: Awaited<ReturnType<typeof listPlatformModelDefaults>>, zdr: ZdrIndex | null) {
+  return Object.fromEntries(
+    rows.filter((row) => isAgentGroupId(row.agentGroup)).map((row) => [
+      row.agentGroup,
+      {
+        model: row.model,
+        note: row.note,
+        updatedBy: row.updatedBy,
+        updatedByEmail: row.updatedByEmail,
+        updatedAt: row.updatedAt,
+        zdrSafe: liveZdrSafe(row.model, row.agentGroup, zdr),
+      },
+    ])
+  )
+}
 
 async function zdrIndexOrNull(): Promise<ZdrIndex | null> {
   try {

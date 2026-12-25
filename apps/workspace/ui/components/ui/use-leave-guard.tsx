@@ -7,7 +7,8 @@ import { UnsavedEditConfirm } from '@/components/ui/unsaved-edit-confirm'
 function leavingLink(event: MouseEvent): URL | null {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null
   const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-  if (!(link instanceof HTMLAnchorElement) || link.target === '_blank' || link.hasAttribute('download')) return null
+  if (!(link instanceof HTMLAnchorElement) || link.hasAttribute('download')) return null
+  if (link.target && link.target !== '_self') return null
   const to = new URL(link.href)
   return to.origin === location.origin && to.pathname + to.search !== location.pathname + location.search ? to : null
 }
@@ -18,7 +19,10 @@ export function useLeaveGuard(dirty: boolean): JSX.Element {
   const [to, setTo] = useState<string | null>(null)
   useEffect(() => {
     if (!dirty) return
-    const warn = (event: BeforeUnloadEvent): void => event.preventDefault()
+    const warn = (event: BeforeUnloadEvent): void => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
     const ask = (event: MouseEvent): void => {
       const link = leavingLink(event)
       if (!link) return

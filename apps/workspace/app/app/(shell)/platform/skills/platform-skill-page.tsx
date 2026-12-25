@@ -9,10 +9,12 @@ import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { LoadError } from '@/components/ui/load-error'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useLeaveGuard } from '@/components/ui/use-leave-guard'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { usePlatformCan } from '@/features/platform/platform-access'
 import { useTranslations } from '@/i18n'
@@ -48,7 +50,6 @@ import {
   sortFiles,
   type DraftFile,
 } from './skill-folder'
-import { useLeaveGuard } from './use-leave-guard'
 
 type Meta = Pick<PlatformSkillItem, 'name' | 'published' | 'delivery' | 'categoryId'> & { revision: string }
 
@@ -65,6 +66,7 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
   const [draft, setDraft] = useState<DraftFile[]>([])
   const [selected, setSelected] = useState(SKILL_MD)
   const [categories, setCategories] = useState<SkillCategoryListItem[]>([])
+  const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [problems, setProblems] = useState<PlatformSkillFolderProblem[] | null>(null)
   const [stale, setStale] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -78,6 +80,15 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
 
   const dirty = isDirty(saved, draft)
   const leaveGuard = useLeaveGuard(dirty)
+
+  const loadCategories = useCallback(async () => {
+    try {
+      setCategories(await listPlatformSkillCategories())
+      setCategoriesFailed(false)
+    } catch {
+      setCategoriesFailed(true)
+    }
+  }, [])
 
   const reload = useCallback(() => {
     setLoad({ state: 'loading' })
@@ -101,10 +112,8 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
       .catch((error: unknown) =>
         setLoad({ state: 'error', notFound: error instanceof SkillApiError && error.status === 404 })
       )
-    listPlatformSkillCategories()
-      .then(setCategories)
-      .catch(() => setCategories([]))
-  }, [skillId])
+    void loadCategories()
+  }, [skillId, loadCategories])
 
   useEffect(() => {
     reload()
@@ -280,23 +289,27 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
           <label className="text-meta text-muted-foreground font-medium" htmlFor="skill-category">
             {t('skills.page.categoryLabel')}
           </label>
-          <Select
-            value={meta.categoryId ?? NO_CATEGORY}
-            disabled={!canEdit || metaBusy}
-            onValueChange={(next) => void patchMeta({ categoryId: next === NO_CATEGORY ? null : next })}
-          >
-            <SelectTrigger id="skill-category" className="w-full max-w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_CATEGORY}>{t('skills.page.noCategory')}</SelectItem>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {categoriesFailed ? (
+            <LoadError title={t('skills.page.categoriesError')} onRetry={loadCategories} />
+          ) : (
+            <Select
+              value={meta.categoryId ?? NO_CATEGORY}
+              disabled={!canEdit || metaBusy}
+              onValueChange={(next) => void patchMeta({ categoryId: next === NO_CATEGORY ? null : next })}
+            >
+              <SelectTrigger id="skill-category" className="w-full max-w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_CATEGORY}>{t('skills.page.noCategory')}</SelectItem>
+                {categories.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-meta text-muted-foreground font-medium">{t('skills.publishLabel')}</span>

@@ -22,9 +22,6 @@ vi.mock('@/lib/authz/folder-access', () => ({
 
 import {
   AuditEmitError,
-  DOCUMENT_NAME_ACTIONS,
-  DOCUMENT_NAME_KEYS,
-  UNRESTRICTED_NAME_ACTIONS,
   auditLogsEnabled,
   generateAuditPortalLink,
   recordAuditEvent,
@@ -32,6 +29,7 @@ import {
   trustedAppOrigin,
   type AuditAction,
 } from './service'
+import { DOCUMENT_NAME_ACTIONS, DOCUMENT_NAME_KEYS, UNRESTRICTED_NAME_ACTIONS } from './document-names'
 import { AUDIT_SCHEMAS } from './schemas.mjs'
 
 interface EmittedEvent {

@@ -152,7 +152,6 @@ class FixtureOffice:
                 "projectMemory": None,
                 "orgInstructions": None,
                 "drewOnOtherProjects": False,
-                "referenceProjects": self.rendered["referenceProjects"],
             }
         }
 

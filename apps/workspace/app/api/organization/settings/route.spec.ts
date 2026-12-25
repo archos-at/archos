@@ -32,6 +32,7 @@ vi.mock('@/lib/organizations/repository', () => ({
     defaultLocale: 'de',
     homeCountry: stored.homeCountry,
     settings: stored.settings,
+    homeCountry: stored.homeCountry,
   })),
   upsertOrganization: (row: { settings?: Record<string, unknown>; displayName?: string | null }) => upsertOrganization(row),
   createOrganizationRow: vi.fn(),

@@ -10,8 +10,6 @@ export type PermitRecordKind = (typeof PERMIT_RECORD_KINDS)[number]
 export const PERMIT_REQUIREMENT_KINDS = ['condition', 'information_request', 'note'] as const
 export type PermitRequirementKind = (typeof PERMIT_REQUIREMENT_KINDS)[number]
 
-export const PERMIT_MAX_RESTRICTED_FOLDERS = 20
-
 export const PERMIT_REQUIREMENT_MAX_CHARS = 1000
 
 export const permitRecords = pgTable(
@@ -91,8 +89,3 @@ export const permitRequirements = pgTable(
     ),
   })
 )
-
-export type PermitRecordRow = typeof permitRecords.$inferSelect
-export type NewPermitRecordRow = typeof permitRecords.$inferInsert
-export type PermitRequirementRow = typeof permitRequirements.$inferSelect
-export type NewPermitRequirementRow = typeof permitRequirements.$inferInsert

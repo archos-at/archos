@@ -4,6 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageBudgets } from '@/lib/authz/organizations'
 import { isOrgOnOwnKey } from '@/lib/llm-credentials/service'
 import { getEffectivePricing } from '@/lib/pricing/service'
+import { listProjectsInOrg } from '@/lib/projects/repository'
 import * as repository from './repository'
 
 export async function getOrgBudgetUnit(organizationId: string): Promise<BudgetUnit> {
@@ -68,15 +69,12 @@ export async function listActivePolicies(organizationId: string, unit?: BudgetUn
   return repository.listActivePolicies(organizationId, unit ?? (await getOrgBudgetUnit(organizationId)))
 }
 
-export async function listPolicyHistory(organizationId: string, limit = 100): Promise<BudgetPolicy[]> {
-  return repository.listPolicyHistory(organizationId, limit)
-}
-
 export interface BudgetOverview {
   unit: BudgetUnit
   organization: EffectiveBudgetPolicy
   ownMemberLimit: EffectiveBudgetPolicy | null
   policies?: BudgetPolicy[]
+  projects?: Array<{ id: string; name: string }>
 }
 
 export async function getBudgetOverview(session: AuthorizedSession): Promise<BudgetOverview> {
@@ -87,7 +85,12 @@ export async function getBudgetOverview(session: AuthorizedSession): Promise<Bud
   ])
   const overview: BudgetOverview = { unit, organization, ownMemberLimit }
   if (canManageBudgets(session)) {
-    overview.policies = await listActivePolicies(session.organizationId, unit)
+    const [policies, projects] = await Promise.all([
+      listActivePolicies(session.organizationId, unit),
+      listProjectsInOrg(session.organizationId),
+    ])
+    overview.policies = policies
+    overview.projects = projects.map(({ id, name }) => ({ id, name }))
   }
   return overview
 }

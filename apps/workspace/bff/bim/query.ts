@@ -271,25 +271,12 @@ export async function runBimQuery(
 }
 
 export {
-  BIM_FILTER_OPERATORS,
-  BIM_GROUP_BY,
   BIM_MAIN_USE,
-  BIM_METRICS,
-  bimFilterSchema,
   bimQuerySchema,
   canonicalBimMainUse,
   renameLegacyBimFactNames,
-  type BimFilter,
-  type BimFilterOperator,
-  type BimGroupBy,
   type BimMainUse,
-  type BimPropertyFilter,
   type BimQuery,
 } from './query-schema'
 export type { BimQueryResult } from './query-result'
 export { buildBimElementPlan, buildBimPredicate } from './element-filter-sql'
-export type { BimComplianceChange, BimComplianceSummary, BimRuleResult } from './rules'
-export type { BimElementListRow, BimGroupedCount, BimPropertyCatalogEntry } from './repository'
-export type { BimComparison } from './compare'
-export type { BimRoomSchedule, BimQuantityRow } from './schedule'
-export type { BimProfileSuggestion } from './profile'

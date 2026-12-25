@@ -16,7 +16,6 @@ export const PROPOSAL_SCOPES = ['project', 'office_shelf', 'organization'] as co
 export type ProposalScope = (typeof PROPOSAL_SCOPES)[number]
 
 export const FILE_OPERATIONS = ['move', 'rename', 'create_folder', 'assign'] as const
-export type FileOperation = (typeof FILE_OPERATIONS)[number]
 
 export const PROPOSAL_NOTICE_VARIANTS = [...FILE_OPERATIONS, 'memory', 'project_profile', 'operation', 'office_shelf_norm'] as const
 export type ProposalNoticeVariant = (typeof PROPOSAL_NOTICE_VARIANTS)[number]
@@ -67,7 +66,6 @@ export const fileOperationPayloadSchema = z
 export type FileOperationPayload = z.infer<typeof fileOperationPayloadSchema>
 
 export const MEMORY_SCOPES = ['project', 'organization'] as const
-export type MemoryScope = (typeof MEMORY_SCOPES)[number]
 
 export const memoryPayloadSchema = z
   .object({
@@ -102,7 +100,6 @@ export const operationInputSchema = z
     ifMatch: z.string().min(1).max(256).optional(),
   })
   .strict()
-export type OperationProposalInput = z.infer<typeof operationInputSchema>
 
 export const operationPayloadSchema = z
   .object({
@@ -149,7 +146,6 @@ export const OPERATION_TARGET_TYPES = [
 export type OperationTargetType = (typeof OPERATION_TARGET_TYPES)[number]
 
 export const OPERATION_TARGET_VIEW_TYPES = [...OPERATION_TARGET_TYPES, 'member'] as const
-export type OperationTargetViewType = (typeof OPERATION_TARGET_VIEW_TYPES)[number]
 
 export const operationTargetViewSchema = z.object({
   type: z.enum(OPERATION_TARGET_VIEW_TYPES),

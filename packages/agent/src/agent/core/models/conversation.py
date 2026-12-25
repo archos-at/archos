@@ -48,7 +48,6 @@ class ConversationState(BaseModel):
     context_unavailable: list[str] | None = None
     platform_lessons: str | None = None
     org_instructions: str | None = None
-    reference_projects: str | None = None
     workspace_block: str | None = None
     run_id: str | None = None
     run_message_id: str | None = None

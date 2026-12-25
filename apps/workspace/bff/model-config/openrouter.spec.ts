@@ -4,10 +4,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setCacheStore, type CacheStore } from '@/lib/cache'
+import { InProcessStore, setCacheStore, type CacheStore } from '@/lib/cache'
 import { getAgentGroup } from './agent-groups'
 import {
-  _clearCatalogCache,
   fetchModelCatalog,
   fetchZdrEndpoints,
   hasZdrEndpoint,
@@ -140,8 +139,8 @@ describe('validateOverrides', () => {
 })
 
 describe('fetchModelCatalog', () => {
-  afterEach(async () => {
-    await _clearCatalogCache()
+  afterEach(() => {
+    setCacheStore(new InProcessStore())
     vi.unstubAllGlobals()
   })
 
@@ -309,8 +308,8 @@ describe('fetchZdrEndpoints', () => {
     setCacheStore(memoryCacheStore().store)
   })
 
-  afterEach(async () => {
-    await _clearCatalogCache()
+  afterEach(() => {
+    setCacheStore(new InProcessStore())
     vi.unstubAllGlobals()
   })
 

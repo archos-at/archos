@@ -121,8 +121,6 @@ export const resolveDocumentCopyRunSchema = z.object({
 })
 export type ResolveDocumentCopyRun = z.infer<typeof resolveDocumentCopyRunSchema>
 
-export const documentCopyRunParamsSchema = z.object({ runId: z.guid() })
-
 const folderKind = z.literal('folder').optional()
 
 const refusalSchema = z.object({ kind: folderKind, id: z.string(), reason: z.enum(COPY_REFUSALS) })

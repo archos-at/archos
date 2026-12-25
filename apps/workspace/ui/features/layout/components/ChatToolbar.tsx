@@ -39,7 +39,7 @@ import { ChatConnectionLine } from './ChatConnectionLine'
 import { THREAD_COLUMN_INNER, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { ChatTitleText } from './chat-title-text'
 import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { PhonePlaceOfShell } from '@/components/shell/phone-floating-bar'
 
 
@@ -105,7 +105,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const { locale } = useLocale()
   const sharedChat = useChatStore((s) => s.currentConversation?.shared === true)
   const updatedAt = useChatStore((s) => s.currentConversation?.updatedAt)
-  const changedOn = updatedAt ? formatCalendarDate(new Date(updatedAt).toISOString(), locale) : null
+  const changedOn = updatedAt ? formatDate(new Date(updatedAt).toISOString(), locale) : null
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [editedTitle, setEditedTitle] = useState(sessionTitle)
   const [timesEdited, setTimesEdited] = useState(0)

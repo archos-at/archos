@@ -10,7 +10,6 @@ import {
   UNAVAILABLE_DRIVER_CODES,
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
-  isDatabaseUnavailableCode,
   namingTransactionFailures,
 } from './database-unavailable.js'
 import { databaseUnavailableCode as appDatabaseUnavailableCode } from '../bff/db/errors'
@@ -28,8 +27,9 @@ const NOT_AN_OUTAGE = ['23505', '23503', '22P02', '42P01', '40001', '57014', 'P0
 
 describe('databaseUnavailableCode', () => {
   it('knows every code family', () => {
-    for (const code of EVERY_CODE) expect(isDatabaseUnavailableCode(code), code).toBe(true)
-    for (const code of NOT_AN_OUTAGE) expect(isDatabaseUnavailableCode(code), code).toBe(false)
+    const failedWith = (code) => new TransactionFailed(false, Object.assign(new Error(code), { code }))
+    for (const code of EVERY_CODE) expect(databaseUnavailableCode(failedWith(code)), code).toBe(code)
+    for (const code of NOT_AN_OUTAGE) expect(databaseUnavailableCode(failedWith(code)), code).toBeUndefined()
   })
 
   it('finds the code where Drizzle hangs it, on the cause', () => {

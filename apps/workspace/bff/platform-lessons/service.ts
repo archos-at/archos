@@ -1,9 +1,8 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { requirePlatformPermission } from '@/lib/authz/platform'
-import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { recordAuditEvent } from '@/lib/audit/service'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import type { UserSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
 import { getCached, invalidateCached } from '@/lib/cache'
@@ -477,27 +476,19 @@ export async function updateLesson(
 
   await invalidateCached(DIGEST_CACHE_KEY)
 
-  const platformOrgId = await getPlatformOrganizationId()
-  if (platformOrgId) {
-    await recordAuditEvent({
-      organizationId: platformOrgId,
-      actor: { userId: actor, email: actorEmail ?? undefined },
-      action: 'platform.lesson.updated',
-      targetType: 'platform_lesson',
-      targetId: lessonId,
-      metadata: {
-        status: input.status ?? '',
-        contentChanged: input.content !== undefined,
-        rootCauseStatus: input.rootCauseStatus ?? '',
-        reason: input.reason ?? '',
-      },
-      request: requestForAudit,
-    })
-  } else {
-    console.error(
-      '[PlatformLessons] Lesson was changed without a WorkOS audit event: the platform organization did not resolve'
-    )
-  }
+  await recordPlatformAuditEvent({
+    actor: { userId: actor, email: actorEmail ?? undefined },
+    action: 'platform.lesson.updated',
+    targetType: 'platform_lesson',
+    targetId: lessonId,
+    metadata: {
+      status: input.status ?? '',
+      contentChanged: input.content !== undefined,
+      rootCauseStatus: input.rootCauseStatus ?? '',
+      reason: input.reason ?? '',
+    },
+    request: requestForAudit,
+  })
 
   return toLessonView(updated)
 }

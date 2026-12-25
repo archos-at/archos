@@ -27,7 +27,6 @@ export interface ContextMay {
   otherProjects: { reach: OtherProjectReach; restrictedFolders: boolean }
   personalMemory: boolean
   personalShelf: boolean
-  projectMemory: { readableFolderIds: string[] }
   workspaceRead: WorkspaceRead
   features: { deepResearch: boolean; tasks: boolean; licensedText?: true }
 }

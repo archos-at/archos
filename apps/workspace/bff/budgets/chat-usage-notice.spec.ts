@@ -38,7 +38,7 @@ vi.mock('./repository', () => ({
   EMPTY_SPEND_WINDOW: {},
 }))
 
-import { getChatUsageNotice } from './service'
+import { getChatUsageNotice, getConnectionDiagnostics } from './service'
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
@@ -131,6 +131,31 @@ describe('getChatUsageNotice', () => {
     findActivePolicy.mockImplementation(async (_org, scope) => (scope === 'project' ? projectPolicy : null))
     can.mockResolvedValue(false)
     expect(await getChatUsageNotice(session, { projectId: 'proj-hidden' }, NOW)).toBeNull()
+    expect(findActivePolicy).not.toHaveBeenCalledWith('org-1', 'project', 'proj-hidden', expect.anything())
+  })
+})
+
+describe('getConnectionDiagnostics', () => {
+  beforeEach(() => {
+    findActivePolicy.mockImplementation(async (_org, scope) => (scope === 'project' ? projectPolicy : null))
+    sumRollupTotals.mockImplementation(async (_org: string, filter: { projectId?: string }) =>
+      filter.projectId ? totals(0, 200) : totals(10, 100),
+    )
+  })
+
+  it('says that the budget of a project the viewer sees is used up', async () => {
+    expect(await getConnectionDiagnostics(session, { projectId: 'proj-1' })).toMatchObject({
+      budgetExhausted: true,
+      blockedScope: 'project',
+    })
+  })
+
+  it('says nothing about a project the viewer cannot see', async () => {
+    can.mockResolvedValue(false)
+    expect(await getConnectionDiagnostics(session, { projectId: 'proj-hidden' })).toMatchObject({
+      budgetExhausted: false,
+      blockedScope: null,
+    })
     expect(findActivePolicy).not.toHaveBeenCalledWith('org-1', 'project', 'proj-hidden', expect.anything())
   })
 })

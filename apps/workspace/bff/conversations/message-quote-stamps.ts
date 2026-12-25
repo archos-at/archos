@@ -1,4 +1,6 @@
 import { isTextFileName } from '@/lib/documents/text-file-name'
+import { isRecord } from '@/lib/agent-api/json-record'
+import { trimmedText } from './metadata-values'
 
 export type QuoteStampStatus = 'verbatim' | 'not_found' | 'unchecked'
 
@@ -21,32 +23,26 @@ const MAX_NAME_CHARS = 256
 const MAX_CLAUSE_CHARS = 64
 const MAX_URL_CHARS = 1024
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.trim().length > 0 ? value.trim().slice(0, max) : undefined
-
 const positive = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : undefined
 
 function sanitizeStamp(input: unknown): QuoteStamp | undefined {
   if (!isRecord(input)) return undefined
-  const text = cap(input.text, MAX_TEXT_CHARS)
+  const text = trimmedText(input.text, MAX_TEXT_CHARS)
   const status = typeof input.status === 'string' && STATUSES.has(input.status) ? (input.status as QuoteStampStatus) : undefined
   if (!text || !status) return undefined
   const stamp: QuoteStamp = { text, status }
   const number = positive(input.number)
   if (number !== undefined) stamp.number = number
-  const title = cap(input.title, MAX_TITLE_CHARS)
+  const title = trimmedText(input.title, MAX_TITLE_CHARS)
   if (title) stamp.title = title
-  const fileName = cap(input.fileName ?? input.file_name, MAX_NAME_CHARS)
+  const fileName = trimmedText(input.fileName ?? input.file_name, MAX_NAME_CHARS)
   if (fileName) stamp.fileName = fileName
   const page = positive(input.page)
   if (page !== undefined && !isTextFileName(fileName)) stamp.page = page
-  const clause = cap(input.clause ?? input.punkt, MAX_CLAUSE_CHARS)
+  const clause = trimmedText(input.clause ?? input.punkt, MAX_CLAUSE_CHARS)
   if (clause) stamp.clause = clause
-  const url = cap(input.url, MAX_URL_CHARS)
+  const url = trimmedText(input.url, MAX_URL_CHARS)
   if (url && /^https?:\/\//i.test(url)) stamp.url = url
   return stamp
 }

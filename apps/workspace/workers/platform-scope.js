@@ -2,11 +2,10 @@
 /**
  * Platform scope for the background workers (ADR-0041).
  *
- * The purger and the scheduler are both cross-tenant by nature: one drains a
- * deletion queue that spans every organization, the other scans every
- * organization's workflows for the ones due now. Neither has a single tenant to
- * answer as, so neither can satisfy the row-level security policies that
- * `app_rw` is subject to.
+ * The purger and the maintenance sweeps (`./maintenance-sql.js`) work across
+ * tenants: they drain a deletion queue and prune tables that span every
+ * organization. Neither has a single tenant to answer as, so neither can satisfy
+ * the row-level security policies that `app_rw` is subject to.
  *
  * They step up to the BYPASSRLS role instead, per transaction. `SET LOCAL` ends
  * with the transaction, so a pooled connection never carries the privilege to
@@ -37,13 +36,7 @@ async function enterPlatformScope(tx) {
 /**
  * Run `fn` in a transaction that has already stepped up.
  *
- * For the single-statement helpers that previously ran outside a transaction:
- * `SET LOCAL` needs one, and wrapping a lone statement costs nothing because
- * postgres-js pipelines the whole transaction.
- *
- * `Tx` rather than `unknown` for the callback's argument: every caller uses it
- * as a `postgres` tagged template, and typing it as `unknown` pushed a cast
- * into each of the nine call sites instead of stating the contract once here.
+ * `SET LOCAL` needs a transaction, so a lone statement goes through here too.
  *
  * @template T
  * @param {{ begin: (cb: (tx: unknown) => Promise<unknown>) => Promise<unknown> }} sql

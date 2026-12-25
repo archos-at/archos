@@ -5,10 +5,11 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { AUDIT_ACTIONS, AUDIT_SCHEMAS, AWAITING_EMITTER_AUDIT_ACTIONS, RETIRED_AUDIT_ACTIONS } from './schemas.mjs'
+import { AUDIT_ACTIONS, AUDIT_SCHEMAS, RETIRED_AUDIT_ACTIONS } from './schemas.mjs'
 import { AUTHORED_REF_KINDS } from '@/lib/documents/document-authors'
 import { DOCUMENT_VERSION_TRANSITIONS } from '@/lib/documents/lifecycle-types'
-import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { SHAREABLE_RESOURCE_TYPES } from '@/lib/sharing/sharing-vocabulary'
+import { nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const SOURCE_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -29,15 +30,31 @@ function carriesAction(node: ts.Node): node is ActionCarrier {
   return named && ts.isIdentifier(node.name) && node.name.text === 'action'
 }
 
+const AUDITING_SOURCES = sourcesNaming(['recordAuditEvent'], SOURCE_ROOT).map((file) => parseSource(file, SOURCE_ROOT))
+
 function emittedAuditActions(): string[] {
-  return productionSources(SOURCE_ROOT).flatMap((file) => {
-    const source = parseSource(file, SOURCE_ROOT)
-    const writesAudit = nodesOf(source, ts.isIdentifier).some((id) => id.text.startsWith('recordAuditEvent'))
+  return AUDITING_SOURCES.flatMap((source) => {
+    const writesAudit = nodesOf(source, ts.isIdentifier).some((id) => /^record(Platform)?AuditEvent/.test(id.text))
     if (!writesAudit) return []
     return nodesOf(source, carriesAction).flatMap((carrier) =>
       nodesOf(carrier, ts.isStringLiteralLike).map((literal) => literal.text),
     )
   })
+}
+
+const literalsOf = (object: ts.ObjectLiteralExpression, name: string): string[] =>
+  object.properties
+    .filter((property) => property.name !== undefined && ts.isIdentifier(property.name) && property.name.text === name)
+    .flatMap((property) => nodesOf(property, ts.isStringLiteralLike).map((literal) => literal.text))
+
+function literalTargets(): { action: string; targetType: string }[] {
+  return AUDITING_SOURCES.flatMap((source) =>
+    nodesOf(source, ts.isObjectLiteralExpression).flatMap((object) =>
+      literalsOf(object, 'action').flatMap((action) =>
+        literalsOf(object, 'targetType').map((targetType) => ({ action, targetType })),
+      ),
+    ),
+  )
 }
 
 const EMITTED_ACTIONS: ReadonlySet<string> = new Set([
@@ -65,16 +82,9 @@ describe('audit schema coverage', () => {
 
   it('emits every action it registers a schema for — no orphan schemas', () => {
     const retired = new Set<string>(RETIRED_AUDIT_ACTIONS)
-    const awaiting = new Set<string>(AWAITING_EMITTER_AUDIT_ACTIONS)
     const onTheWire = new Set<string>(EMITTED_ACTIONS)
-    const orphans = Object.keys(REGISTRY).filter(
-      (action) => !onTheWire.has(action) && !retired.has(action) && !awaiting.has(action),
-    )
-    expect(
-      orphans,
-      'Nothing emits these audit actions. Record each where it happens, or, until the branch that emits it lands, ' +
-        'list it in AWAITING_EMITTER_AUDIT_ACTIONS (empty again before the merge).',
-    ).toEqual([])
+    const orphans = Object.keys(REGISTRY).filter((action) => !onTheWire.has(action) && !retired.has(action))
+    expect(orphans, 'Nothing emits these audit actions. Record each where it happens.').toEqual([])
   })
 
   it('writes no retired action: those stay registered for history only', () => {
@@ -83,9 +93,7 @@ describe('audit schema coverage', () => {
   })
 
   it('finds the emitters at all — the scan is evidence, not an empty set', () => {
-    expect(EMITTED_ACTIONS.size).toBeGreaterThanOrEqual(
-      AUDIT_ACTIONS.length - RETIRED_AUDIT_ACTIONS.length - AWAITING_EMITTER_AUDIT_ACTIONS.length,
-    )
+    expect(EMITTED_ACTIONS.size).toBeGreaterThanOrEqual(AUDIT_ACTIONS.length - RETIRED_AUDIT_ACTIONS.length)
     expect(EMITTED_ACTIONS).toContain('document.generated')
     expect(EMITTED_ACTIONS).toContain('llm_credential.created')
     expect(EMITTED_ACTIONS).toContain('llm_credential.rotated')
@@ -111,6 +119,22 @@ describe('audit schema coverage', () => {
 
     const emittable = new Set<string>(['document', ...AUTHORED_REF_KINDS])
     expect(registered.filter((type) => !emittable.has(type))).toEqual([])
+  })
+
+  it('registers the target type each call site sends', () => {
+    const sent = literalTargets().filter(({ action }) => action in REGISTRY)
+    expect(sent.length).toBeGreaterThan(50)
+    expect(
+      sent.filter(({ action, targetType }) => !REGISTRY[action as AuditAction].targets.some((target) => target.type === targetType)),
+    ).toEqual([])
+  })
+
+  it('registers every resource that can be shared or assigned, so no grant of access goes unrecorded', () => {
+    const actions = AUDIT_ACTIONS.filter((action) => action.startsWith('resource.'))
+    expect(actions).toHaveLength(7)
+    for (const action of actions) {
+      expect(REGISTRY[action].targets.map((target) => target.type).sort(), action).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
+    }
   })
 
   it('keeps every word anyone wrote out of what the agent did: ids, numbers, kinds and counts only', () => {

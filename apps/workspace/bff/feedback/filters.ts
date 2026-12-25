@@ -116,16 +116,7 @@ export function writeRatingsFilters(params: URLSearchParams, filters: RatingsFil
 }
 
 export function ratingsFiltered(filters: RatingsFilters): boolean {
-  return (
-    filters.verdict !== null ||
-    filters.reasons.length > 0 ||
-    filters.topics.length > 0 ||
-    filters.modes.length > 0 ||
-    filters.confidences.length > 0 ||
-    filters.hasComment ||
-    filters.hasExpectedAnswer ||
-    Boolean(filters.query)
-  )
+  return activeRatingsFilterKeys(filters).length > 0
 }
 
 export function activeRatingsFilterKeys(filters: RatingsFilters): RatingsFilterKey[] {

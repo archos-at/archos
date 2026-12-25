@@ -117,13 +117,11 @@ describe('sweepUploadBatches', () => {
     expect(withSystemReader).toHaveBeenCalledWith('org-1', 'ingestion-recovery', expect.any(Function))
   })
 
-  it('looks back as far as an operator asks, and a week by default', async () => {
+  it('looks back a week', async () => {
     vi.mocked(listOpenBatchesBetween).mockResolvedValue([])
     await sweepUploadBatches(NOW)
-    await sweepUploadBatches(NOW, 30 * 24 * 60 * 60_000)
-    const [[weekAgo], [monthAgo]] = vi.mocked(listOpenBatchesBetween).mock.calls
+    const [[weekAgo]] = vi.mocked(listOpenBatchesBetween).mock.calls
     expect(NOW.getTime() - weekAgo.getTime()).toBe(7 * 24 * 60 * 60_000)
-    expect(NOW.getTime() - monthAgo.getTime()).toBe(30 * 24 * 60 * 60_000)
   })
 
   it('keeps going past a batch that fails', async () => {

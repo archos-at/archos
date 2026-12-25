@@ -76,8 +76,6 @@ export const resolveDocumentMoveRunSchema = z.object({
 })
 export type ResolveDocumentMoveRun = z.infer<typeof resolveDocumentMoveRunSchema>
 
-export const documentMoveRunParamsSchema = z.object({ runId: z.guid() })
-
 const itemSchema = z.object({ kind: z.enum(MOVE_ITEM_KINDS), id: z.string() })
 const refusalSchema = itemSchema.extend({ reason: z.enum(MOVE_REFUSALS) })
 
