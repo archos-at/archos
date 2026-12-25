@@ -363,3 +363,58 @@ test("names that still collide after numbering do not overwrite each other", asy
   assert.equal(body.status, "ok", body.stderr);
   assert.deepEqual(body.value, ["0", "1", "2"]);
 });
+
+test("a picture a call answered comes back when the returned value names it, and not otherwise", async () => {
+  const picture = answeredFiles([{ name: "page.png", mimeType: "image/png", bytes: Buffer.from("png") }]);
+  const look = (returned) => ({
+    tools: ["document_look"],
+    source: `import { tools } from "agent-tools";
+      export default async () => { const look = await tools.document_look({}); return ${returned}; };`,
+  });
+  const named = await runner.runWithTools(look("look"), picture);
+  assert.deepEqual(named.body.files.map((file) => [file.path, file.fetched]), [["/workspace/files/1/page.png", true]]);
+  const unnamed = await runner.runWithTools(look("look.files.length"), picture);
+  assert.deepEqual(unnamed.body.files, []);
+});
+
+test("a picture of a call is one by the type the call declared, not by its name", async () => {
+  const { body } = await runner.runWithTools(
+    { tools: ["document_get"], source: 'import { tools } from "agent-tools"; export default async () => tools.document_get({});' },
+    answeredFiles([
+      { name: "scan", mimeType: "image/png", bytes: Buffer.from("png") },
+      { name: "notes.png", mimeType: "text/plain", bytes: Buffer.from("text") },
+    ]),
+  );
+  assert.deepEqual(body.files.map((file) => [file.path, file.mimeType]), [["/workspace/files/1/scan", "image/png"]]);
+});
+
+test("a returned picture of a call never costs the script its own files", async () => {
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["document_get"],
+      source: `import { tools } from "agent-tools";
+        import { writeFile } from "node:fs/promises";
+        export default async () => { const got = await tools.document_get({}); await writeFile("/workspace/out.bin", new Uint8Array(30 * 1024 * 1024)); return got; };`,
+    },
+    answeredFiles([{ name: "plan.png", mimeType: "image/png", bytes: Buffer.alloc(25 * MiB, 7) }]),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.files.map((file) => file.path), ["/workspace/out.bin"]);
+});
+
+test("an uncaught refusal is in stderr with the tool's name", async () => {
+  const { body } = await runner.runWithTools(
+    { tools: ["ifc_query"], source: 'export default async () => { console.error("noted"); await tools.ifc_query({}); };' },
+    async () => ({ ok: false, error: "operation is required\nSend: {}" }),
+  );
+  assert.ok(body.stderr.trimEnd().endsWith("ifc_query: operation is required\nSend: {}"), body.stderr);
+});
+
+test("a file call the sandbox lacks is refused with the one that works", async () => {
+  const { body } = await runner.runWithTools(
+    { tools: [], source: `import fs from "node:fs"; export default async () => fs.readFileSync("/workspace/a");` },
+    async () => ({ ok: true }),
+  );
+  assert.equal(body.status, "error");
+  assert.match(body.stderr, /await readFile\(path\)/);
+});

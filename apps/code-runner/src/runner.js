@@ -145,8 +145,14 @@ const VALUE_NOT_JSON = /Workspace code inputs and results (must be JSON-compatib
 const VALUE_HINT =
   "The returned value must be plain JSON: no undefined in an array (exceljs row.values and getSheetValues leave holes for empty cells), no Date, Decimal, Map, Set or other class instance. Map holes to null, dates to ISO strings, decimals with toNumber(), Maps with Object.fromEntries and Sets with Array.from.";
 
+const FILE_CALL_NOT_THERE =
+  /\b\w+Sync\b.*(is not a function|is not defined)|does not provide an export named '\w+Sync'|Module "fs(\/promises)?" is not configured|require is not defined/;
+const FILE_HINT =
+  'Files are read with async calls only, imported as `import { readFile, writeFile, readdir } from "node:fs/promises"`: there is no readFileSync, no require and no bare "fs". `await readFile(path)` answers a Uint8Array.';
+
 function explainedStderr(stderr) {
   const text = stderr ?? "";
+  if (FILE_CALL_NOT_THERE.test(text)) return keepTail(`${text.trimEnd()}\n${FILE_HINT}\n`, LIMITS.maxStdioBytes);
   if (!VALUE_NOT_JSON.test(text)) return truncate(text);
   const hint = `\n${VALUE_HINT}\n`;
   const log = text.split(VALUE_HINT).join("").trimEnd();
@@ -182,10 +188,10 @@ export class Runner extends DurableObject {
     const started = Date.now();
     const browser = browserHost(this.env);
     const fetched = new Map();
-    const tools = toolsHost(this.env, run.tools, async (path, bytes) => {
+    const tools = toolsHost(this.env, run.tools, async (path, bytes, mimeType) => {
       await ws.fs.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
       await ws.fs.writeFile(path, bytes);
-      fetched.set(path, await sha256(bytes));
+      fetched.set(path, { hash: await sha256(bytes), mimeType });
     });
     const ws = new Workspace({ storage: this.ctx.storage, backends: [backend(this.env, librariesFor(run.source, run.files), browser, tools)] });
     try {
@@ -211,7 +217,7 @@ async function runIn(ws, run, fetched) {
     sent.set(file.path, await sha256(bytes));
   }
   const outcome = await execute(ws, run);
-  const collected = await collectChanged(ws, sent, fetched).catch((error) => ({
+  const collected = await collectChanged(ws, sent, fetched, stringsIn(outcome.value)).catch((error) => ({
     fault: error?.code === "ENOENT" ? undefined : "runner",
     error: `The files under ${WORKSPACE_ROOT}/ could not be read after the run: ${error instanceof Error ? error.message : String(error)}`,
   }));
@@ -252,11 +258,23 @@ async function execute(ws, run) {
   }
 }
 
-/** A file the run sent in or read through a tool comes back only when the script changed it. */
-async function collectChanged(ws, sent, fetched) {
+/** Every string the returned value holds: a picture the script returns by its path is one it wants seen. */
+function stringsIn(value, found = new Set()) {
+  if (typeof value === "string") found.add(value);
+  else if (value !== null && typeof value === "object") for (const item of Object.values(value)) stringsIn(item, found);
+  return found;
+}
+
+const PICTURE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+const outputFile = (path, bytes) => ({ path, base64: Buffer.from(bytes).toString("base64"), size: bytes.byteLength });
+
+/** What the script wrote comes first; a returned picture a call answered rides along only while there is room. */
+async function collectChanged(ws, sent, fetched, returned) {
   const entries = await ws.fs.find(WORKSPACE_ROOT, "**", { limit: LIMITS.maxEntries + 1 });
   if (entries.length > LIMITS.maxEntries) return { error: `The run left more than ${LIMITS.maxEntries} entries under ${WORKSPACE_ROOT}/.` };
   const files = [];
+  const pictures = [];
   const present = new Set();
   let total = 0;
   for (const entry of entries) {
@@ -264,13 +282,22 @@ async function collectChanged(ws, sent, fetched) {
     const path = entry.path.startsWith("/") ? entry.path : `${WORKSPACE_ROOT}/${entry.path}`;
     present.add(path);
     const stored = new Uint8Array(await new Response(await ws.fs.readFile(path)).arrayBuffer());
-    if ((sent.get(path) ?? fetched.get(path)) === (await sha256(stored))) continue;
+    if ((sent.get(path) ?? fetched.get(path)?.hash) === (await sha256(stored))) {
+      const mimeType = fetched.get(path)?.mimeType;
+      if (PICTURE_TYPES.has(mimeType) && returned.has(path)) pictures.push({ path, bytes: stored, mimeType });
+      continue;
+    }
     const bytes = isOfficeFile(path) ? withoutDirectoryEntries(stored) : stored;
     total += bytes.byteLength;
     if (total > LIMITS.maxOutputBytes) {
       return { error: `The files the run wrote exceed ${LIMITS.maxOutputBytes} bytes; none are returned.` };
     }
-    files.push({ path, base64: Buffer.from(bytes).toString("base64"), size: bytes.byteLength });
+    files.push(outputFile(path, bytes));
+  }
+  for (const { path, bytes, mimeType } of pictures) {
+    if (total + bytes.byteLength > LIMITS.maxOutputBytes) continue;
+    total += bytes.byteLength;
+    files.push({ ...outputFile(path, bytes), fetched: true, mimeType });
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
   const deleted = [...sent.keys()].filter((path) => !present.has(path)).sort();

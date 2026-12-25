@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { type WebSocket, WebSocketServer } from 'ws'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
+import { MAX_INLINE_FILE_BYTES } from './script-run-files'
 
 
 const visible = new Set(['project-list', 'document-delete', 'knowledge-search'])
@@ -87,6 +88,11 @@ const outside = {
   principal: { actor: 'external_agent', credential: 'person', door: 'office', session: { organizationId: 'o1', userId: 'u1' } },
   mode: 'discovery',
 } as never
+const bytes64 = (...parts: Array<string | number[]>) => Buffer.concat(parts.map((part) => (typeof part === 'string' ? Buffer.from(part, 'latin1') : Buffer.from(part)))).toString('base64')
+const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+const PNG_END = [0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]
+const PNG = bytes64(PNG_HEAD, PNG_END)
+const JPEG_UP_TO_SCAN = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x02]
 const budgeted = { ...(outside as object), proposals: { left: RUN_PROPOSAL_CAP } }
 
 function callsThen(calls: Array<{ name: string; args: unknown }>, finish: (replies: unknown[]) => unknown) {
@@ -223,6 +229,14 @@ describe('script-run, code mode for an outside agent', () => {
     expect(replies[0]).toMatchObject({ ok: false, error: expect.stringContaining('search-operations') })
   })
 
+  it('does not call a name that is no operation any more a change, in a reading script', async () => {
+    script = callsThen([{ name: 'project_annotation_list', args: {} }], (replies) => ({ status: 'ok', value: replies, files: [] }))
+    const result = await runScript({ ...(outside as object), only: 'read' } as never, { source: 'export default () => tools.project_annotation_list({})' })
+
+    expect(received[0].tools).toContain('project_annotation_list')
+    expect((result.content?.[0] as { text: string }).text).not.toContain('since they change or delete')
+  })
+
   it('refuses an unknown operation name before the run starts', async () => {
     const result = await runScript(outside, { source: 'x', operations: ['project-lst'] })
     expect(result.isError).toBe(true)
@@ -239,6 +253,101 @@ describe('script-run, code mode for an outside agent', () => {
       { path: '/workspace/out/deck.pptx', size: 2, mimeType: pptx, resource: 'workspace://script-run/out/deck.pptx' },
     ])
     expect((result.content?.[0] as { text: string }).text).toContain('attached as workspace://script-run/out/deck.pptx')
+  })
+
+  it('hands a picture the run wrote or returned over as an image the model sees', async () => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/files/1/page.png', base64: PNG, size: 16, fetched: true }] }))
+    const result = await runScript(outside, { source: 'x' })
+
+    expect(result.content?.[1]).toEqual({ type: 'image', data: PNG, mimeType: 'image/png' })
+    expect(linkRunFile).not.toHaveBeenCalled()
+    expect((result.content?.[0] as { text: string }).text).toContain('attached below as a picture')
+    expect((result.content?.[0] as { text: string }).text).not.toContain('not shown to you')
+  })
+
+  it('says how to see a picture a call answered that the script did not return', async () => {
+    callOperationTool.mockResolvedValue(withRunFiles({ content: [] }, [runFile('look', 'page.png', 'image/png', 3, new Blob(['png']).stream())]))
+    script = callsThen([{ name: 'project_list', args: {} }], () => ({ status: 'ok', value: 'seen', files: [] }))
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+
+    expect((result.content?.[0] as { text: string }).text).toContain('1 picture a call answered is not shown to you')
+  })
+
+  it('hands a file that is no picture over as bytes, whatever its name says', async () => {
+    const files = [
+      { path: '/workspace/out/fake.gif', base64: Buffer.from('not a gif').toString('base64'), size: 9 },
+      { path: '/workspace/out/empty.webp', base64: '', size: 0 },
+    ]
+    script = callsThen([], () => ({ status: 'ok', value: null, files }))
+    const result = await runScript(outside, { source: 'x' })
+
+    expect((result.content ?? []).map((block) => block.type)).toEqual(['text', 'resource', 'resource'])
+  })
+
+  const CUT_OR_WHOLE: ReadonlyArray<[string, string, string]> = [
+    ['png', bytes64(PNG_HEAD), PNG],
+    ['jpg', bytes64(JPEG_UP_TO_SCAN, [0x12, 0x34]), bytes64(JPEG_UP_TO_SCAN, [0x12, 0x34, 0xff, 0xd9])],
+    ['gif', bytes64('GIF89a', [1, 0, 1, 0]), bytes64('GIF89a', [1, 0, 1, 0, 0x3b])],
+    ['webp', bytes64('RIFF', [200, 0, 0, 0], 'WEBPVP8 '), bytes64('RIFF', [8, 0, 0, 0], 'WEBPVP8 ')],
+  ]
+
+  it.each(CUT_OR_WHOLE)('shows a whole %s and hands over one that is cut off as a file that says so', async (extension, cut, whole) => {
+    const files = [cut, whole].map((base64, at) => ({ path: `/workspace/out/${at}.${extension}`, base64, size: Buffer.from(base64, 'base64').length }))
+    script = callsThen([], () => ({ status: 'ok', value: null, files }))
+    const result = await runScript(outside, { source: 'x' })
+
+    expect((result.content ?? []).map((block) => block.type)).toEqual(['text', 'resource', 'image'])
+    expect((result.content?.[0] as { text: string }).text).toContain('not a complete picture, so not shown')
+  })
+
+  it.each([
+    ['a motion photo', bytes64(JPEG_UP_TO_SCAN, [0x12, 0xff, 0x00, 0xff, 0xd0, 0xff, 0xd9], 'ftypmp42 moov')],
+    ['a maker’s trailer', bytes64(JPEG_UP_TO_SCAN, [0x12, 0xff, 0xd9], 'SEFH SEFT')],
+    ['fill bytes before the end', bytes64(JPEG_UP_TO_SCAN, [0x12, 0xff, 0xff, 0xff, 0xd9])],
+    ['several scans', bytes64(JPEG_UP_TO_SCAN, [0x12, 0xff, 0xc4, 0x00, 0x03, 0x00, 0xff, 0xda, 0x00, 0x02, 0x34, 0xff, 0xd9])],
+  ])('shows a JPEG with %s', async (_what, base64) => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/out/site.jpg', base64, size: 40 }] }))
+
+    expect((await runScript(outside, { source: 'x' })).content?.[1]).toMatchObject({ type: 'image' })
+  })
+
+  it('takes no thumbnail’s end for the picture’s own', async () => {
+    const thumbnail = [0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0x11, 0xff, 0xd9]
+    const base64 = bytes64([0xff, 0xd8, 0xff, 0xe1, 0x00, thumbnail.length + 2], thumbnail, [0xff, 0xda, 0x00, 0x02, 0x12, 0x34])
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/out/cut.jpg', base64, size: 30 }] }))
+
+    expect((await runScript(outside, { source: 'x' })).content?.[1]).toMatchObject({ type: 'resource' })
+  })
+
+  it('takes a picture of a call by the type the call declared, whatever its name', async () => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/files/1/scan', base64: PNG, size: 16, fetched: true, mimeType: 'image/png' }] }))
+    const result = await runScript(outside, { source: 'x' })
+
+    expect(result.content?.[1]).toEqual({ type: 'image', data: PNG, mimeType: 'image/png' })
+  })
+
+  it('counts a picture of a call as unseen even when the script drew pictures of its own', async () => {
+    callOperationTool.mockResolvedValue(withRunFiles({ content: [] }, [runFile('look', 'page.png', 'image/png', 3, new Blob(['png']).stream()), runFile('plan', 'plan.tiff', 'image/tiff', 3, new Blob(['tif']).stream())]))
+    script = callsThen([{ name: 'project_list', args: {} }], () => ({ status: 'ok', value: 'seen', files: [{ path: '/workspace/out/chart.png', base64: PNG, size: 8 }] }))
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+    const text = (result.content?.[0] as { text: string }).text
+
+    expect(text).toContain('1 picture a call answered is not shown to you')
+    expect(text).toContain('1 image file a call answered is of a kind a script never shows')
+  })
+
+  it('gives the script’s own file the room first, and keeps no picture of a call that finds none', async () => {
+    const big = Buffer.alloc(MAX_INLINE_FILE_BYTES * 0.7).toString('base64')
+    const picture = bytes64(PNG_HEAD, [...Buffer.alloc(1024 * 1024)], PNG_END)
+    const files = [
+      { path: '/workspace/files/1/page.png', base64: picture, size: 1024 * 1024, fetched: true },
+      { path: '/workspace/out/report.docx', base64: big, size: MAX_INLINE_FILE_BYTES * 0.7 },
+    ]
+    script = callsThen([], () => ({ status: 'ok', value: null, files }))
+    const result = await runScript(outside, { source: 'x' })
+
+    expect((result.content ?? []).map((block) => block.type)).toEqual(['text', 'resource'])
+    expect((result.content?.[0] as { text: string }).text).toContain('no more room for pictures')
   })
 
   it('gives two files whose names differ only in an umlaut two addresses', async () => {
@@ -365,6 +474,31 @@ describe('script-run, code mode for an outside agent', () => {
     const result = await runScript(outside, { source: 'x' })
     expect(result.isError).toBe(true)
     expect(result.structuredContent).toMatchObject({ status: 'error', stderr: 'TypeError: x' })
+  })
+
+  it('says how to keep the other answers when a refused call ended the run', async () => {
+    callOperationTool.mockResolvedValueOnce({ content: [{ type: 'text', text: 'ok' }] }).mockResolvedValueOnce({ isError: true, content: [{ type: 'text', text: 'needs room_kind' }] })
+    script = callsThen(
+      [{ name: 'project_list', args: {} }, { name: 'project_list', args: {} }],
+      () => ({ status: 'error', value: null, stderr: 'project_list: needs room_kind\n', files: [] }),
+    )
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+
+    expect((result.content?.[0] as { text: string }).text).toContain('Promise.allSettled')
+  })
+
+  it.each([
+    ['failed elsewhere', 'project_list: needs room_kind\nTypeError: x is undefined\n'],
+    ['wrapped it', 'summary failed: project_list: needs room_kind\n'],
+  ])('claims no refused call ended a run that caught it and %s', async (_how, stderr) => {
+    callOperationTool.mockResolvedValueOnce({ content: [{ type: 'text', text: 'ok' }] }).mockResolvedValueOnce({ isError: true, content: [{ type: 'text', text: 'needs room_kind' }] })
+    script = callsThen(
+      [{ name: 'project_list', args: {} }, { name: 'project_list', args: {} }],
+      () => ({ status: 'error', value: null, stderr: stderr, files: [] }),
+    )
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+
+    expect((result.content?.[0] as { text: string }).text).not.toContain('Promise.allSettled')
   })
 
   it('does not run a script again once it has called an operation, and says which calls ran', async () => {

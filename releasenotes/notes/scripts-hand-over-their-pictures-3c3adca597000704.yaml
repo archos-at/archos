@@ -1,0 +1,6 @@
+# area: agents
+# date: 2026-12-25
+fixes:
+  - >
+    A connected assistant now sees the pictures its scripts fetch or make, photos
+    from a phone included.
