@@ -637,14 +637,12 @@ jobs:
         include:
           - flags: usual
             checks: browser, files, chat, every page
-            files: real
           - flags: all
             checks: every page, ask -> answer, stub model
-            files: auto
     env:
       LOCAL_STACK_DIR: ${{ github.workspace }}/../local-stack
       LOCAL_STACK_LLM: fake
-      LOCAL_STACK_FILES: ${{ matrix.files }}
+      LOCAL_STACK_FILES: real
       LOCAL_STACK_BACKEND_AUTH: "true"
       LOCAL_STACK_FILES_BUILD: ${{ github.workspace }}/apps/files/target
       CHROME: /usr/bin/google-chrome
@@ -666,21 +664,21 @@ jobs:
           path: ~/.cache/local-stack-files
           key: local-stack-files-${{ runner.os }}-${{ hashFiles('apps/files/**') }}
       - uses: ./.github/actions/setup-rust
-        if: matrix.files == 'real' && steps.file-service.outputs.cache-hit != 'true'
+        if: steps.file-service.outputs.cache-hit != 'true'
         with:
           kept: tests
       - name: Build the file service beside the next steps, when its code changed
-        if: matrix.files == 'real' && steps.file-service.outputs.cache-hit != 'true'
+        if: steps.file-service.outputs.cache-hit != 'true'
         run: bash ci/beside.sh start file-service bash scripts/local-stack/local-stack.sh files
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
       - uses: ./.github/actions/setup-workspace
       - name: The file service is built
-        if: matrix.files == 'real' && steps.file-service.outputs.cache-hit != 'true'
+        if: steps.file-service.outputs.cache-hit != 'true'
         run: bash ci/beside.sh wait file-service
       - name: Keep the file service for the next run
-        if: matrix.files == 'real' && github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
+        if: matrix.flags == 'usual' && github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

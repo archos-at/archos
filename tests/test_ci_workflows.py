@@ -997,10 +997,9 @@ def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_
     assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true'"
 
 
-def test_the_local_stack_job_opens_the_pages_with_both_sets_of_flags_and_reads_a_real_file_with_one():
-    halves = {half["flags"]: half["files"] for half in JOBS["chat-path"]["strategy"]["matrix"]["include"]}
-
-    assert halves == {"usual": "real", "all": "auto"}
+def test_the_local_stack_job_opens_the_pages_with_both_sets_of_flags_on_the_real_file_service():
+    assert [half["flags"] for half in JOBS["chat-path"]["strategy"]["matrix"]["include"]] == ["usual", "all"]
+    assert JOBS["chat-path"]["env"]["LOCAL_STACK_FILES"] == "real"
     assert "task local:check -- ${{ matrix.flags }}" in [step.get("run") for step in JOBS["chat-path"]["steps"]]
 
 
@@ -1019,7 +1018,10 @@ def test_a_job_waits_for_everything_it_started_beside_its_steps():
         assert sorted(started) == sorted(re.findall(r"ci/beside\.sh wait (\S+)", runs)), name
 
 
-@pytest.mark.parametrize(("command", "code"), [("echo fetched", 0), ("echo refused >&2; exit 7", 7)])
+@pytest.mark.parametrize(
+    ("command", "code"),
+    [("echo fetched", 0), ("echo refused >&2; exit 7", 7), ("echo killed; kill -9 $PPID", 137)],
+)
 def test_what_ran_beside_the_steps_ends_the_waiting_step_as_it_ended_itself(tmp_path, command, code):
     def beside(*args: str) -> subprocess.CompletedProcess[str]:
         script = WORKFLOWS.parents[1] / "ci" / "beside.sh"
@@ -1030,7 +1032,7 @@ def test_what_ran_beside_the_steps_ends_the_waiting_step_as_it_ended_itself(tmp_
     waited = beside("wait", "it")
 
     assert waited.returncode == code
-    assert command.split()[1] in waited.stdout
+    assert command.split()[1].rstrip(";") in waited.stdout
     assert beside("wait", "another").returncode == 2
 
 

@@ -7,7 +7,7 @@ dir="${RUNNER_TEMP:?}/beside"
 case "$action" in
   start)
     mkdir -p "$dir"
-    rm -f "$dir/$name.code"
+    rm -f "$dir/$name.code" "$dir/$name.pid"
     : >"$dir/$name.log"
     (
       set +e
@@ -15,10 +15,13 @@ case "$action" in
       echo "$?" >"$dir/$name.part"
       mv "$dir/$name.part" "$dir/$name.code"
     ) </dev/null >/dev/null 2>&1 &
+    echo "$!" >"$dir/$name.pid"
     ;;
   wait)
     [ -f "$dir/$name.log" ] || { echo "::error::nothing called $name was started" >&2; exit 2; }
-    until [ -f "$dir/$name.code" ]; do sleep 0.2; done
+    pid="$(cat "$dir/$name.pid")"
+    while [ ! -f "$dir/$name.code" ] && kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+    [ -f "$dir/$name.code" ] || { echo "it was killed" >>"$dir/$name.log"; echo 137 >"$dir/$name.code"; }
     echo "::group::$name"
     cat "$dir/$name.log"
     echo "::endgroup::"

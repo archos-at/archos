@@ -6,11 +6,11 @@ set -euo pipefail
 into=apps/workspace/.next/cache
 host="${REGISTRY%%/*}"
 repository="${REGISTRY#*/}/$(python3 ci/image_inputs.py repository frontend)"
-token="$(curl -fsS --retry 3 -K - "https://$host/token?service=$host&scope=repository:$repository:pull" \
+token="$(curl -fsS --retry 3 --max-time 20 -K - "https://$host/token?service=$host&scope=repository:$repository:pull" \
   <<<"user = \"${GITHUB_ACTOR:-ci}:${GHCR_TOKEN:?}\"" | jq -er .token)"
 
 fetch() {
-  curl -fsSL --retry 3 -K - -H 'Accept: application/vnd.oci.image.manifest.v1+json' "https://$host/v2/$repository/$1" \
+  curl -fsSL --retry 3 --max-time 120 -K - -H 'Accept: application/vnd.oci.image.manifest.v1+json' "https://$host/v2/$repository/$1" \
     <<<"header = \"Authorization: Bearer $token\""
 }
 

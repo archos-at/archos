@@ -227,10 +227,13 @@ cmd_sample() {
     "$REPO_ROOT/.venv/bin/python" "$STACK_SCRIPTS/sample-office.py"
 }
 
+flags_to_check() {
+  case "${1:-}" in "" | usual | all) ;; *) die "check takes usual or all, not '$1'" ;; esac
+}
+
 # cmd_check [usual|all]: only the half of these flags.
 cmd_check() {
   local flags=${1:-}
-  case "$flags" in "" | usual | all) ;; *) die "check takes usual or all, not '$flags'" ;; esac
   [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] || die "check needs the production UI: next dev compiles each page on its first visit. Fix: task local:up"
   local model=provider sample
   sample="$(bash "$STACK_SCRIPTS/local-stack.sh" sample)"
@@ -299,7 +302,7 @@ case "$command" in
   ui-env) cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "$@" ;;
   copy-ui) cmd_copy_ui "$@" ;;
   sweep) cmd_sweep "$@" ;;
-  check) with_flags default cmd_check "$@" ;;
+  check) flags_to_check "$@"; with_flags default cmd_check "$@" ;;
   smoke) cmd_smoke ;;
   smoke-ask) cmd_smoke_ask "$@" ;;
   explore) cmd_explore "$@" ;;
