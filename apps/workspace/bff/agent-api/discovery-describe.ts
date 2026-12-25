@@ -3,6 +3,7 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
+import { answerShapeOf } from './answer-shape'
 import { layerSchema, resolveField } from './layered-schema'
 import { featureValueResult, refusalStatusOf } from './discovery-call'
 import { unknownOperation } from './unknown-operation'
@@ -73,13 +74,18 @@ function backendAnswer(principal: AgentPrincipal, op: BackendOperation): string 
   return `Text to read. ${script} ${IMAGE_ANSWER}`
 }
 
-function answerOf(principal: AgentPrincipal, routes: readonly AgentOperation[]): string {
+function answerOf(principal: AgentPrincipal, routes: readonly AgentOperation[], shaped = false): string {
   if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
   return [
     TEXT_ANSWER,
-    ...(offersScriptRun(principal) ? [IN_A_SCRIPT] : []),
+    ...(offersScriptRun(principal) && !shaped ? [IN_A_SCRIPT] : []),
     ...(routes.some((route) => route.binaryResponse) ? [`A variant that answers a file: ${FILE_ANSWER}`] : []),
   ].join(' ')
+}
+
+function answerFields(principal: AgentPrincipal, routes: VariantRoutes): { answer: string; scriptAnswer?: string } {
+  const shape = offersScriptRun(principal) ? answerShapeOf(routes) : undefined
+  return { answer: answerOf(principal, routesOf(routes), shape !== undefined), ...(shape ? { scriptAnswer: shape } : {}) }
 }
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
@@ -144,7 +150,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       description: flatWords(routeDescription(routes)),
       annotations: { ...annotationsOf(route), title: routes.summary },
       sensitivity: route.sensitivity ?? null,
-      answer: answerOf(ctx.principal, routesOf(routes)),
+      ...answerFields(ctx.principal, routes),
       ...codeTierOf(isCodeTier(routes)),
       ...view.shown,
     },
@@ -182,7 +188,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
       description: flatWords(op.description),
       annotations: annotationsOf(op),
       sensitivity: op.sensitivity ?? null,
-      answer: answerOf(ctx.principal, [op]),
+      ...answerFields(ctx.principal, op),
       ...codeTierOf(op.tier === 'code'),
       ...view.shown,
     },

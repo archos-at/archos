@@ -55,7 +55,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'argument is what call-operation takes as `input`), and `await Promise.all(ids.map((id) => tools.document_get({ … })))` ' +
     'runs them side by side. A call resolves to the answer uncut: the operation’s JSON object, or `{ result }` for a list, ' +
     'a text or any other value (`(await tools.project_list({})).result`), with its records beside a text (`sources` of a ' +
-    'search). The default export receives `input`; what it returns comes back as `value`. ' +
+    'search). describe-operation shows the fields each one resolves to, so do not return a whole answer to learn them. The default export receives `input`; what it returns comes back as `value`. ' +
     'A refused call throws its reason. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
