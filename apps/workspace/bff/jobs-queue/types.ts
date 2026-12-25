@@ -51,7 +51,7 @@ export function isBffJobKind(value: string): value is BffJobKind {
 export { BFF_JOB_PRIORITY }
 export type { BffJobPriority }
 
-export { requesterOf, requesterSchema, sessionOf, type JobRequester } from './requester'
+export { requesterOf, requesterSchema, type JobRequester } from './requester'
 
 const cursorSchema = z.object({ createdAt: z.string(), id: z.string() })
 

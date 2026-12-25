@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { JOB_OUTPUTS, type JobOutput } from '@/lib/db/schema/jobs'
 import { taskGroundingSchema } from '@/lib/tasks/grounding'
 import { skillNameSchema, type SkillSnapshot } from '@/lib/skills/types'
 import { isValidCronExpression, isValidTimezone } from './schedule'
@@ -12,10 +11,6 @@ export const KNOWLEDGE_SOURCE_ID = 'knowledge_layer'
 export const RIS_SOURCE_ID = 'ris'
 
 export const ALWAYS_ON_SOURCE_IDS: readonly string[] = [KNOWLEDGE_SOURCE_ID, RIS_SOURCE_ID]
-
-export const AGENT_FOR_OUTPUT: Record<JobOutput, 'researcher'> = {
-  chat: 'researcher',
-}
 
 export function withAlwaysOnSources(dataSources: string[] | null): string[] | null {
   if (dataSources === null) return null
@@ -38,8 +33,6 @@ export const jobPromptSchema = z
   .trim()
   .min(1, 'A prompt is required.')
   .max(MAX_JOB_PROMPT_LENGTH, `Prompts are at most ${MAX_JOB_PROMPT_LENGTH} characters.`)
-
-export const jobOutputSchema = z.enum(JOB_OUTPUTS)
 
 const attachedSkillNameSchema = skillNameSchema.nullish()
 

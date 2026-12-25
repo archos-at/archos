@@ -115,12 +115,8 @@ async function resolveBudgetSnapshot(
 
 export const RUN_ENVELOPE_WARN_BYTES = 12 * 1024
 
-export function warnIfRunEnvelopeLarge(headers: Record<string, string> | string | undefined, runId: string): void {
-  if (!headers) return
-  const bytes =
-    typeof headers === 'string'
-      ? headers.length
-      : Object.entries(headers).reduce((sum, [name, value]) => sum + name.length + String(value ?? '').length, 0)
+export function warnIfRunEnvelopeLarge(headers: Record<string, string>, runId: string): void {
+  const bytes = Object.entries(headers).reduce((sum, [name, value]) => sum + name.length + String(value ?? '').length, 0)
   if (bytes > RUN_ENVELOPE_WARN_BYTES) {
     console.warn(
       `[runs] run ${runId}: its request context headers are ${bytes} bytes; ` +
