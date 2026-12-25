@@ -71,12 +71,12 @@ const enter = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElemen
 }
 
 describe('FormulaCard', () => {
-  it('prints the result it computed and judges it against the Richtlinie’s bound', () => {
+  it('prints the result it computed and judges it against the cited limit, quoting the passage', () => {
     mount(stair())
     expect(derived('63')).toBeInTheDocument()
     expect(checks().getAllByText('erfüllt')).toHaveLength(3)
-    expect(checks().getAllByText(/OIB-Richtlinie 4 · Pkt\. 3\.2\.1, Tabelle 3: Haupttreppen, ausgenommen Wohnungstreppen/)).toHaveLength(2)
-    expect(screen.getByText('Haupttreppe')).toBeInTheDocument()
+    expect(checks().getAllByText(/OIB-Richtlinie 4 · Pkt\. 3\.2\.1, Tabelle 3/)).toHaveLength(2)
+    expect(checks().getByText('Das Schrittmaß (2s + a) muss 62 ± 3 cm betragen.')).toBeInTheDocument()
     expect(screen.queryByText('Ihre Annahme')).toBeNull()
     expect(resetButton()).toBeDisabled()
   })
@@ -158,12 +158,17 @@ describe('FormulaCard', () => {
     expect(screen.getByText('Quelle: kein Wert')).toBeInTheDocument()
   })
 
-  it('takes the bound from the row of Tabelle 3 for the stair type the model named', () => {
-    mount(fixtureCard('stair-dwelling'))
-    expect(screen.getByText('Wohnungstreppe')).toBeInTheDocument()
-    expect(checks().getByText('≤ 20 cm')).toBeInTheDocument()
-    expect(checks().getAllByText(/Tabelle 3: Wohnungstreppen/)).toHaveLength(2)
-    expect(checks().getAllByText('erfüllt')).toHaveLength(3)
+  it('computes without judging where the answer gave no limit, as every card stored before limits were cited', () => {
+    mount(
+      fixtureCard('stair-main-within', (card) => {
+        const formula = card.formula as Record<string, unknown>
+        for (const key of ['step_measure_limit', 'riser_limit', 'going_limit']) delete formula[key]
+        formula.stair_type = 'main'
+      })
+    )
+    expect(derived('63')).toBeInTheDocument()
+    expect(checks().getByText(/Die Karte rechnet, beurteilt aber nicht\./)).toBeInTheDocument()
+    expect(screen.queryByText('erfüllt')).toBeNull()
   })
 
   it('refuses λ = 0 in the field, in the rule’s own words', async () => {
@@ -173,19 +178,18 @@ describe('FormulaCard', () => {
     expect(screen.getByText('λ = 0 ist nicht möglich.')).toBeInTheDocument()
   })
 
-  it('states the Neubau row and Pkt. 4.5 on a U-value, and prints R_T at one precision', () => {
+  it('quotes the row a U-value is held to, and prints R_T at one precision', () => {
     mount(fixtureCard('u-value-external-wall'))
-    expect(screen.getByText(/Zeile 1\)\. Bei der Renovierung mittels Einzelmaßnahmen gilt Pkt\. 4\.5\./)).toBeInTheDocument()
+    expect(checks().getByText('WÄNDE gegen Außenluft 0,35')).toBeInTheDocument()
     const rechenweg = within(screen.getByRole('region', { name: 'Rechenweg' }))
     expect(rechenweg.getAllByText('5,9911')).toHaveLength(2)
     expect(rechenweg.getAllByText('5,7143')).toHaveLength(2)
     expect(rechenweg.getByText('0,035')).toBeInTheDocument()
   })
 
-  it('raises the required daylight share under a balcony, and always states the 45° precondition', async () => {
+  it('raises the required daylight share under a balcony, as the cited passage does', async () => {
     const user = userEvent.setup()
     mount(fixtureCard('daylight-above-12-percent'))
-    expect(screen.getByText(/freier Lichteinfall unter 45°/)).toBeInTheDocument()
     expect(checks().getByText('≥ 12 %')).toBeInTheDocument()
     await enter(user, screen.getByRole('spinbutton', { name: 'Auskragung' }), '2')
     expect(checks().getByText('≥ 15 %')).toBeInTheDocument()
@@ -196,27 +200,11 @@ describe('FormulaCard', () => {
   it('holds a renovation to Pkt. 4.5 b), 24 % under the table, and lets the reader find the insulation that meets it', async () => {
     const user = userEvent.setup()
     mount(fixtureCard('u-value-renovation'))
-    expect(screen.getByText('Außenwand gegen Außenluft · Renovierung')).toBeInTheDocument()
     expect(checks().getByText('≤ 0,266 W/(m²K)')).toBeInTheDocument()
     expect(checks().getByText(/Pkt\. 4\.5 b\) mit Pkt\. 4\.4\.1, Zeile 1/)).toBeInTheDocument()
-    expect(checks().getByText('U-Wert, ohne Sanierungskonzept')).toBeInTheDocument()
     expect(checks().getByText('nicht erfüllt')).toBeInTheDocument()
-    expect(screen.getByText(/ohne Sanierungskonzept \(Pkt\. 4\.5 b\)/)).toBeInTheDocument()
     await enter(user, screen.getByRole('spinbutton', { name: 'EPS-F, Dicke d' }), '14')
     expect(checks().getByText('erfüllt')).toBeInTheDocument()
-  })
-
-  it('cannot judge a U-value when neither new build nor renovation is stated, and says why', () => {
-    mount(fixtureCard('u-value-measure-unknown'))
-    expect(checks().getByText('Neubau oder Renovierung ist nicht angegeben: Ohne das kann die Karte nicht beurteilen.')).toBeInTheDocument()
-    expect(checks().getByText('Angabe fehlt')).toBeInTheDocument()
-  })
-
-  it('computes a größere Renovierung’s U-value without judging it against a table it is not held to', () => {
-    mount(fixtureCard('u-value-major-renovation'))
-    expect(screen.getByText('Außenwand gegen Außenluft · Größere Renovierung')).toBeInTheDocument()
-    expect(checks().getByText(/Energiekennzahlen gemessen \(Pkt\. 4\.3\)/)).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Rechenweg' })).getByText('0,270')).toBeInTheDocument()
   })
 
   it('tells a screen reader each verdict with its quantity and bound once it is recomputed', async () => {
@@ -225,14 +213,14 @@ describe('FormulaCard', () => {
     const live = container.querySelector('[aria-live="polite"].sr-only') as HTMLElement
     expect(live).toHaveTextContent('')
     await enter(user, riserField(), '19')
-    expect(live).toHaveTextContent('Schrittmaßregel 62 ± 3 cm: 67 cm, Grenzwert 59–65 cm, nicht erfüllt.')
+    expect(live).toHaveTextContent('Schrittmaß: 67 cm, Grenzwert 59–65 cm, nicht erfüllt.')
     expect(live).toHaveTextContent('Stufenhöhe: 19 cm, Grenzwert ≤ 18 cm, nicht erfüllt.')
   })
 
   it('takes an input without `editable` as editable, as the wire’s default says', () => {
     const raw = {
       title: 'Fluchtweg',
-      formula: { name: 'escape_route_length', start: 'room', segments: [{ label: 'Gang', length: { value: 18.5 } }] },
+      formula: { name: 'escape_route_length', segments: [{ label: 'Gang', length: { value: 18.5 } }] },
     } as unknown as FormulaCardData
     mount(raw)
     expect(screen.getByRole('spinbutton', { name: 'Gang, Länge' })).toHaveValue('18,5')

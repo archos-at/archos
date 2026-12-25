@@ -320,6 +320,10 @@
     "de": "Eine Änderung, die ARCHOS lediglich vorgeschlagen hat, wird in der Ableitung nicht mehr als abgeschlossen dargestellt, und die Zeile über der Antwort nennt jetzt, was gerade läuft, nicht, was bereits abgeschlossen ist."
   },
   {
+    "en": "A change ARCHOS proposes now appears the moment it is filed, while the answer is still being written, and ARCHOS then finishes its answer in a sentence instead of preparing the same change again.",
+    "de": "Eine von ARCHOS vorgeschlagene Änderung wird jetzt bereits in dem Moment angezeigt, in dem sie eingereicht wird, während die Antwort noch geschrieben wird; anschließend beendet ARCHOS seine Antwort in einem Satz, statt dieselbe Änderung erneut vorzubereiten."
+  },
+  {
     "en": "A change card no longer shows a success tick when one of its steps failed in Archicad, and it warns when a door would open onto the same room on both sides after the change.",
     "de": "Eine Änderungskarte zeigt kein Erfolgshäkchen mehr, wenn einer ihrer Schritte in Archicad fehlgeschlagen ist, und warnt, wenn sich eine Tür nach der Änderung auf beiden Seiten in denselben Raum öffnen würde."
   },
@@ -658,6 +662,10 @@
   {
     "en": "A date in a project note, such as a submission deadline, is no longer mistaken for a phone number and dropped.",
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
+  },
+  {
+    "en": "A decision and its exception now name each other: say that both hold, and each page shows the other one.",
+    "de": "Eine Entscheidung und ihre Ausnahme verweisen jetzt aufeinander: Wenn Sie angeben, dass beide gelten, wird auf jeder Seite die jeweils andere angezeigt."
   },
   {
     "en": "A deck, Word or Excel file that an outside assistant makes through ARCHOS now uses the office's design with its fonts, comes back without the design files it was given, and opens cleanly in Word, PowerPoint and Excel Online.",
@@ -5946,6 +5954,10 @@
   {
     "en": "If you join a chat later and may not open every source it used, you now see it up to the question that led to such a source, instead of nothing.",
     "de": "Wenn Sie später zu einem Chat dazukommen und möglicherweise nicht jede darin verwendete Quelle öffnen können, sehen Sie jetzt den Chatverlauf bis zu der Frage, die zu einer solchen Quelle geführt hat, statt gar nichts."
+  },
+  {
+    "en": "If you learn that a decision no longer holds, you can now tell the person who confirmed it. It goes on holding until they answer.",
+    "de": "Wenn Sie erfahren, dass eine Entscheidung nicht mehr gilt, können Sie jetzt die Person informieren, die sie bestätigt hat. Sie bleibt gültig, bis diese antwortet."
   },
   {
     "en": "If you leave a page while a picture is still uploading, you are told that it is not on the page and where the file lies. Closing the tab asks first.",

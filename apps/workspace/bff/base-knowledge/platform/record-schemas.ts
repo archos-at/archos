@@ -22,21 +22,21 @@ function isDecisionTable(schema: unknown): boolean {
 
 const saysOnlyOmitted = (value: unknown): boolean => value === null || (Array.isArray(value) && value.length === 0)
 
-const withoutRepetition = (node: unknown): unknown => {
-  if (Array.isArray(node)) return node.map(withoutRepetition)
+const withoutEmptyDefaults = (node: unknown): unknown => {
+  if (Array.isArray(node)) return node.map(withoutEmptyDefaults)
   if (!node || typeof node !== 'object') return node
   return Object.fromEntries(
     Object.entries(node)
-      .filter(([key, value]) => !(key === 'default' && saysOnlyOmitted(value)) && !(key === 'additionalProperties' && value === false))
-      .map(([key, value]) => [key, withoutRepetition(value)]),
+      .filter(([key, value]) => key !== 'default' || !saysOnlyOmitted(value))
+      .map(([key, value]) => [key, withoutEmptyDefaults(value)]),
   )
 }
 
 const rendered = (schema: z.ZodType, override?: typeof referenceTables): JsonSchema =>
-  withoutRepetition(z.toJSONSchema(schema, { ...OPTIONS, ...(override && { override }) })) as JsonSchema
+  withoutEmptyDefaults(z.toJSONSchema(schema, { ...OPTIONS, ...(override && { override }) })) as JsonSchema
 
 function referenceTables(context: { zodSchema: unknown; jsonSchema: JsonSchema }): void {
-  if (context.jsonSchema.format === 'date' || context.jsonSchema.format === 'uuid') delete context.jsonSchema.pattern
+  if (context.jsonSchema.format === 'date') delete context.jsonSchema.pattern
   if (context.zodSchema === citationSchema) {
     for (const key of Object.keys(context.jsonSchema)) delete context.jsonSchema[key]
     context.jsonSchema.$ref = CITATION_REF
@@ -90,7 +90,6 @@ export function recordSchemas(types: readonly ProposedRecordType[]) {
   const referenced = JSON.stringify(generated).includes(DECISION_TABLE_REF)
   const { recordTypes, defs } = sharedDefinitions(generated)
   return {
-    closed: 'Every object takes only the fields listed; any other is refused.',
     recordTypes,
     citation: rendered(citationSchema),
     ...(referenced || Object.keys(defs).length > 0

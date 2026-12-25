@@ -2905,20 +2905,6 @@
     "project-consistency-check"
    ]
   },
-  "project-check#measured": {
-   "kind": "variant",
-   "domain": "knowledge",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-requirement-check"
-   ]
-  },
   "project-check#cleanup": {
    "kind": "variant",
    "domain": "projects",

@@ -86,11 +86,11 @@ export const APP_VIEWS = [
     uri: MODEL_VIEW_URI,
     name: 'model-view',
     title: 'Building model',
-    description: 'The building in 3D, drawn from the bim-model-query result, with the elements, rooms or rule findings of the answer coloured in it.',
+    description: 'The building in 3D, drawn from the bim-model-query result, with the elements, rooms or check values of the answer coloured in it.',
     file: 'model-view.html',
     drawsResultOf: ['bim-model-query'],
     toolNote:
-      'shows the building in 3D with the elements the answer names coloured: `compliance` what fails and what is undecidable, `elements` what matches, ' +
+      'shows the building in 3D with the elements the answer names coloured: `compliance` the values read and the elements that lack one, `elements` what matches, ' +
       '`schedule` the rooms with their areas. Read and count with read-operation; call this tool once, when the person should see where.',
   },
   {

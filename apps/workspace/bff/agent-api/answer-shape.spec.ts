@@ -53,7 +53,6 @@ const LISTS: Readonly<Record<string, (rows: Row[]) => unknown>> = {
   'knowledge-base-get': (rows) => ({ files: rows.map((each) => ({ fileName: each.id, displayTitle: each.name, state: each.status })), summary: { totalFiles: 3 } }),
   'norm-list': (rows) => ({ norms: rows.map((each) => ({ id: each.id, short: 'OIB 2', title: each.name, bindingNote: each.description })) }),
   'base-knowledge-list': (rows) => ({ entries: rows.map((each) => ({ id: each.id, values: { title: each.name, designation: each.id }, status: each.status })) }),
-  'project-requirement-check': (rows) => ({ requirement: null, noVerdict: 'No released requirement', items: rows.map((each) => ({ label: each.id, readFrom: each.name, status: 'undecidable', reading: each.description })) }),
   'project-task-run-list': (runs) => ({ runs, nextCursor: null }),
   'project-annotation-list': (rows) => ({ marks: rows.map((each) => ({ ...each, body: each.description, documentName: each.name })), total: rows.length }),
   'release-note-list': (rows) => ({ weeks: [{ id: 'w1', notes: rows.map((each) => ({ area: each.id, section: 'new', text: { en: each.name } })) }], areas: [{ id: 'files', count: 3 }] }),

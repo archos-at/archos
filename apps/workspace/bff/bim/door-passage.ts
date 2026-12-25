@@ -1,5 +1,6 @@
 import { toMetres } from './length-units'
-import { decimal, meetsLength, measure, round } from './reading-format'
+import { decimal, round } from './reading-format'
+import type { Reading } from './reading-types'
 import type { BimElement } from './types'
 import { dimensionProperty, numericProperty, property, quantity } from './rule-values'
 
@@ -35,24 +36,17 @@ function leafShare(element: BimElement, double: boolean): number | null {
   return fixed || (!double && moving !== 1) ? null : 1
 }
 
-/** Lichte Durchgangsbreite against a minimum: a published width, else the door's own width less its lining; every other width only ever fails. */
-export function judgeDoorPassage(element: BimElement, lengthScale: number | null | undefined, minimum: number) {
-  const threshold = `${decimal(minimum, 2)} m`
-  const meets = meetsLength((width) => width >= minimum)
+const metres = (value: number): string => `${decimal(round(value, 3), 2)} m`
+
+/** The clear width a door publishes, else its own width less its lining; every other width is said to be only an upper bound. */
+export function readDoorPassage(element: BimElement, lengthScale: number | null | undefined): Reading {
   const published = toMetres(quantity(element, ['ClearWidth']) ?? dimensionProperty(element, ['ClearWidth']), lengthScale)
-  if (published !== null) {
-    return {
-      status: meets(published) ? ('pass' as const) : ('fail' as const),
-      reading: `Lichte Durchgangsbreite ${measure(published, meets)} m — Schwellwert ≥ ${threshold}`,
-    }
-  }
+  if (published !== null) return { reading: `Lichte Durchgangsbreite ${metres(published)}`, order: published }
 
   const overall = toMetres(ownOverallWidth(element), lengthScale)
   const nominal =
     overall ?? toMetres(quantity(element, ['Width']) ?? dimensionProperty(element, ['OverallWidth', 'Width']), lengthScale)
-  if (nominal === null) {
-    return { status: 'undecidable' as const, reading: 'Keine Breite im Modell veröffentlicht', missing: MISSING }
-  }
+  if (nominal === null) return { reading: 'Keine Breite im Modell veröffentlicht', missing: MISSING }
 
   const operation = String(property(element, ['OperationType']) ?? '')
   const double = operation.startsWith('DOUBLE_DOOR')
@@ -62,29 +56,14 @@ export function judgeDoorPassage(element: BimElement, lengthScale: number | null
     const width = (overall - 2 * lining) * share
     const part = share < 1 ? `, davon der Gehflügel ${decimal(share, 2)}` : ''
     const source = `aus der Zarge: ${decimal(round(overall, 3), 3)} − 2 × ${decimal(round(lining, 3), 3)} m${part}`
-    if (double) {
-      const reading = `Lichte Durchgangsbreite beide Flügel zusammen ${measure(width, meets, 3)} m (${source}) — Schwellwert ≥ ${threshold}`
-      if (!meets(width)) return { status: 'fail' as const, reading }
-      return { status: 'undecidable' as const, reading: `${reading}; der Gehflügel ist nicht angegeben`, missing: MISSING }
+    return {
+      reading: double
+        ? `Lichte Durchgangsbreite beide Flügel zusammen ${metres(width)} (${source}); der Gehflügel allein ist nicht angegeben`
+        : `Lichte Durchgangsbreite ${metres(width)} (${source})`,
+      order: width,
     }
-    const reading = `Lichte Durchgangsbreite ${measure(width, meets, 3)} m (${source}) — Schwellwert ≥ ${threshold}`
-    return { status: meets(width) ? ('pass' as const) : ('fail' as const), reading }
   }
 
   const bound = overall !== null && share !== null ? overall * share : nominal
-  if (!meets(bound)) {
-    return {
-      status: 'fail' as const,
-      reading:
-        `Nennbreite ${measure(bound, meets)} m — die lichte Durchgangsbreite ist kleiner und ` +
-        `liegt damit unter dem Schwellwert von ${threshold}`,
-    }
-  }
-  return {
-    status: 'undecidable' as const,
-    reading:
-      `Nur die Nennbreite ${decimal(round(nominal), 2)} m als Obergrenze — die lichte ` +
-      'Durchgangsbreite ist um Rahmen und Anschlag kleiner und ohne Zargenmaße nicht daraus ableitbar',
-    missing: MISSING,
-  }
+  return { reading: `Nur Nennbreite ${metres(bound)}, die lichte Durchgangsbreite ist kleiner`, order: bound }
 }

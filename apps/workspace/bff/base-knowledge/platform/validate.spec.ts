@@ -6,7 +6,6 @@
  * is caught before it is written, with a problem pointing at the field.
  */
 import { describe, expect, it } from 'vitest'
-import { INVENTED_STAIRS } from '@/lib/bim/rule-basis.fixtures'
 import { proposedRecordSchema } from './wire'
 import { type DatedPlatformEdition, type KnownCapture, type KnownRecord, type Problem, NO_COVERAGE_WARNING, releaseWarnings, validateProposal } from './validate'
 import { bodyOf, claimsOf, recordIdOf } from './records'
@@ -201,30 +200,6 @@ describe('validateProposal', () => {
         .map((problem) => problem.code)
         .sort()
     ).toEqual(['KC-1', 'KC-5'])
-  })
-
-  it('KC-6: finds every quote of a requirement in a capture the record cites', () => {
-    const stairs = { ...INVENTED_STAIRS, exceptions: [] }
-    const page = stairs.statements.map((entry) => entry.quote).join('\n')
-    const [record] = parse([
-      {
-        type: 'ruleset',
-        key: 'stairs',
-        values: {
-          purpose: 'requirement',
-          territoryIds: ['AT-9'],
-          validFrom: '2020-01-01',
-          basisEditionId: 'edition:stairs-7',
-          body: { kind: 'requirement', payloadSchema: 'requirement.v1', payload: stairs },
-        },
-        citations: cited(stairs.statements[1].quote),
-      },
-    ])
-    const known = new Map<string, KnownRecord>([...KNOWN, ['edition:stairs-7', { type: 'edition', countryId: 'AT' }]])
-    const pointers = (text: string) =>
-      validateProposal([record], 'AT', known, new Map([[CAPTURE, { text, basis: 'fetched' as const }]])).map((found) => `${found.code} ${found.pointer}`)
-    expect(pointers(page)).toEqual([])
-    expect(pointers(page.replace('| 19,5 |', '| 19 |'))).toEqual(['KC-6 /values/body/payload/statements/2/quote'])
   })
 
   it('KC-5: runs an edition scope’s own examples, and accepts it when they hold (ADR-0178)', () => {

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildComplianceBcf, type BcfModelRef } from './bcf'
 import { readZipEntries } from '@/test-utils/read-zip'
-import type { BimRuleResultWithConfirmation } from './rules'
+import type { BimConfirmedReadings } from './rule-confirmations'
 
 const MODEL: BcfModelRef = {
   id: 'model-3',
@@ -14,41 +14,22 @@ const MODEL: BcfModelRef = {
   updatedAt: new Date('2026-05-04T09:30:15.400Z'),
 }
 
-function result(overrides: Partial<BimRuleResultWithConfirmation> = {}): BimRuleResultWithConfirmation {
+function result(overrides: Partial<BimConfirmedReadings> = {}): BimConfirmedReadings {
   return {
     ruleId: 'oib2-fire-resistance-load-bearing',
-    richtlinie: 'OIB 2',
-    clause: '3.1',
-    titleDe: 'Feuerwiderstand tragender Bauteile',
-    thresholdDe: 'Mindestens REI 60 in Gebäudeklasse 4',
-    applicable: true,
-    passed: 12,
-    failed: 1,
-    undecidable: 2,
-    failures: [
+    titleDe: 'Tragende Bauteile: Feuerwiderstand',
+    read: 1,
+    unread: 2,
+    readings: [
       {
-        globalId: '2O2Fr$t4X7Zf8NOew3FLKU',
-        name: 'Aussenwand Nord',
-        storeyName: 'EG',
-        status: 'fail',
-        reading: 'REI 30 — gefordert REI 60',
+        reading: 'Feuerwiderstand REI 30',
+        total: 1,
+        elements: [{ globalId: '2O2Fr$t4X7Zf8NOew3FLKU', name: 'Aussenwand Nord', storeyName: 'EG' }],
       },
     ],
     unknowns: [
-      {
-        globalId: '1kTvXnbbzCWw8lcMd1dR4o',
-        name: 'Innenwand 12',
-        storeyName: 'OG1',
-        status: 'undecidable',
-        reading: 'kein FireRating veröffentlicht',
-      },
-      {
-        globalId: '0RSwXnbbzCWw8lcMd1dR9z',
-        name: null,
-        storeyName: null,
-        status: 'undecidable',
-        reading: 'kein FireRating veröffentlicht',
-      },
+      { globalId: '1kTvXnbbzCWw8lcMd1dR4o', name: 'Innenwand 12', storeyName: 'OG1', reading: 'Kein Feuerwiderstand am Bauteil hinterlegt' },
+      { globalId: '0RSwXnbbzCWw8lcMd1dR9z', name: null, storeyName: null, reading: 'Kein Feuerwiderstand am Bauteil hinterlegt' },
     ],
     truncated: false,
     missing: [{ path: 'Pset_WallCommon.FireRating', elements: 2 }],
@@ -58,7 +39,7 @@ function result(overrides: Partial<BimRuleResultWithConfirmation> = {}): BimRule
   }
 }
 
-const build = (results: BimRuleResultWithConfirmation[], projectId = 'project-1'): ReturnType<typeof buildComplianceBcf> =>
+const build = (results: BimConfirmedReadings[], projectId = 'project-1'): ReturnType<typeof buildComplianceBcf> =>
   buildComplianceBcf({
     projectId,
     projectName: 'Wohnhaus Grüngasse',
@@ -68,7 +49,7 @@ const build = (results: BimRuleResultWithConfirmation[], projectId = 'project-1'
   })
 
 describe('buildComplianceBcf', () => {
-  it('writes a BCF 2.1 archive with one topic folder per open requirement', () => {
+  it('writes a BCF 2.1 archive with one topic folder per subject with missing values', () => {
     const export_ = build([result()])
     const files = readZipEntries(export_.bytes)
     const paths = [...files.keys()]
@@ -93,7 +74,7 @@ describe('buildComplianceBcf', () => {
           projectId: 'project-1',
           projectName: 'Wohnhaus Grüngasse',
           model: { ...MODEL, id: 'model-4', filename: 'Haus-A_V4.ifc' },
-          results: [result({ failed: 3 })],
+          results: [result({ read: 3 })],
           author: 'planer@example.at',
         }).bytes
       ).keys(),
@@ -128,26 +109,28 @@ describe('buildComplianceBcf', () => {
     expect(guidsOf('Haus-A_V4.ifc')).toEqual(houseA)
   })
 
-  it('selects every flagged element, failures first, without duplicates', () => {
+  it('selects the elements without a value, and none that has one', () => {
     const files = readZipEntries(build([result()]).bytes)
     const viewpoint = [...files.entries()].find(([path]) => path.endsWith('.bcfv'))?.[1] ?? ''
     const ids = [...viewpoint.matchAll(/IfcGuid="([^"]+)"/g)].map((match) => match[1])
 
-    expect(ids).toEqual(['2O2Fr$t4X7Zf8NOew3FLKU', '1kTvXnbbzCWw8lcMd1dR4o', '0RSwXnbbzCWw8lcMd1dR9z'])
+    expect(ids).toEqual(['1kTvXnbbzCWw8lcMd1dR4o', '0RSwXnbbzCWw8lcMd1dR9z'])
     expect(viewpoint).toContain('<Visibility DefaultVisibility="true" />')
   })
 
-  it('carries the threshold, the clause and the missing property into the description', () => {
+  it('says what is missing, and that this is no verdict', () => {
     const files = readZipEntries(build([result()]).bytes)
     const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
 
-    expect(markup).toContain('Anforderung: Mindestens REI 60 in Gebäudeklasse 4')
-    expect(markup).toContain('Quelle: OIB 2, Punkt 3.1')
+    expect(markup).toContain('TopicType="Request"')
+    expect(markup).toContain('<Priority>Normal</Priority>')
+    expect(markup).toContain('Tragende Bauteile: Feuerwiderstand (Angabe fehlt)')
     expect(markup).toContain('Revision: Haus-A_V3.ifc (2026-05-04)')
-    expect(markup).toContain('Ergebnis: 12 erfüllt, 1 nicht erfüllt, 2 nicht entscheidbar.')
-    expect(markup).toContain('- Aussenwand Nord (EG): REI 30 — gefordert REI 60')
+    expect(markup).toContain('1 Bauteile mit Wert, 2 ohne Wert im Modell.')
     expect(markup).toContain('- Pset_WallCommon.FireRating (2 Bauteile)')
-    expect(markup).toContain('- 0RSwXnbbzCWw8lcMd1dR9z: kein FireRating veröffentlicht')
+    expect(markup).toContain('- 0RSwXnbbzCWw8lcMd1dR9z: Kein Feuerwiderstand am Bauteil hinterlegt')
+    expect(markup).toContain('Ob eine Anforderung erfüllt ist, steht hier nicht.')
+    expect(markup).not.toContain('Aussenwand Nord')
   })
 
   it('escapes XML rather than emitting a file no reader can parse', () => {
@@ -155,12 +138,11 @@ describe('buildComplianceBcf', () => {
       build([
         result({
           titleDe: 'Wand "A" & <B>',
-          failures: [
+          unknowns: [
             {
               globalId: '3aB9Kz1Uv7wxKQ8bqZ3aB2',
               name: 'Trennwand <EG> & "Flur"',
               storeyName: null,
-              status: 'fail',
               reading: "0,80 m < 0,90 m 'gefordert'",
             },
           ],
@@ -179,12 +161,11 @@ describe('buildComplianceBcf', () => {
     const files = readZipEntries(
       build([
         result({
-          failures: [
+          unknowns: [
             {
               globalId: '3aB9Kz1Uv7wxKQ8bqZ3aB2',
               name: 'Wand\u0000\u000b12',
               storeyName: null,
-              status: 'fail',
               reading: 'REI 30',
             },
           ],
@@ -195,21 +176,6 @@ describe('buildComplianceBcf', () => {
 
     expect(markup).toContain('- Wand12: REI 30')
     expect(markup).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/)
-  })
-
-  it('raises a failing rule as a high-priority Issue and an undecidable one as a Request', () => {
-    const failing = readZipEntries(build([result()]).bytes)
-    const failingMarkup = [...failing.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
-    expect(failingMarkup).toContain('TopicType="Issue"')
-    expect(failingMarkup).toContain('TopicStatus="Open"')
-    expect(failingMarkup).toContain('<Priority>High</Priority>')
-    expect(failingMarkup).toContain('(nicht erfüllt)')
-
-    const unknown = readZipEntries(build([result({ failed: 0, failures: [] })]).bytes)
-    const unknownMarkup = [...unknown.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
-    expect(unknownMarkup).toContain('TopicType="Request"')
-    expect(unknownMarkup).toContain('<Priority>Normal</Priority>')
-    expect(unknownMarkup).toContain('(nicht entscheidbar)')
   })
 
   it('closes a topic a current confirmation covers and carries the note as a comment', () => {
@@ -257,23 +223,22 @@ describe('buildComplianceBcf', () => {
     expect(markup).toContain('ANDERE Modellrevision')
   })
 
-  it('says the remainder is a floor when the rule itself capped its rows', () => {
-    const files = readZipEntries(build([result({ failed: 40, truncated: true })]).bytes)
+  it('says the remainder is a floor when the rows were capped', () => {
+    const files = readZipEntries(build([result({ unread: 41, truncated: true })]).bytes)
     const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
 
     expect(markup).toContain('mindestens 39 weitere')
   })
 
-  it('lists at most twelve verdicts in a topic, and counts the rest', () => {
-    const failures = Array.from({ length: 15 }, (_, index) => ({
+  it('lists at most twelve elements in a topic, and counts the rest', () => {
+    const unknowns = Array.from({ length: 15 }, (_, index) => ({
       globalId: `2O2Fr$t4X7Zf8NOew3FLK${index}`,
       name: `Wand ${index}`,
       storeyName: 'EG',
-      status: 'fail' as const,
-      reading: 'REI 30 — gefordert REI 60',
+      reading: 'Kein Feuerwiderstand am Bauteil hinterlegt',
     }))
     const files = readZipEntries(
-      build([result({ failed: 15, truncated: false, failures })]).bytes
+      build([result({ unread: 15, unknowns })]).bytes
     )
     const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
     const description = markup.slice(markup.indexOf('<Description>'), markup.indexOf('</Description>'))
@@ -282,20 +247,19 @@ describe('buildComplianceBcf', () => {
     expect(markup).toContain('… 3 weitere')
   })
 
-  it('skips rules that pass, that are out of scope, and that have nothing to check', () => {
+  it('skips a subject without gaps and one without elements', () => {
     const export_ = build([
-      result({ ruleId: 'clean', failed: 0, undecidable: 0, failures: [], unknowns: [] }),
-      result({ ruleId: 'out-of-scope', applicable: false }),
-      result({ ruleId: 'empty', passed: 0, failed: 0, undecidable: 0, failures: [], unknowns: [] }),
+      result({ ruleId: 'complete', unread: 0, unknowns: [], missing: [] }),
+      result({ ruleId: 'empty', read: 0, unread: 0, readings: [], unknowns: [], missing: [] }),
     ])
 
     expect(export_.topics).toBe(0)
     expect([...readZipEntries(export_.bytes).keys()]).toEqual(['bcf.version'])
   })
 
-  it('omits the viewpoint when the rule flagged no element it can name', () => {
+  it('omits the viewpoint when it can name no element', () => {
     const files = readZipEntries(
-      build([result({ failed: 3, failures: [], undecidable: 0, unknowns: [] })]).bytes
+      build([result({ unknowns: [] })]).bytes
     )
     const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
 
@@ -324,11 +288,11 @@ describe('buildComplianceBcf', () => {
       build([
         result({
           unknowns: [
+            { globalId: '1kTvXnbbzCWw8lcMd1dR4o', name: 'Innenwand 12', storeyName: null, reading: 'kein FireRating' },
             {
               globalId: 'express:4211',
               name: 'Ohne GlobalId',
               storeyName: null,
-              status: 'undecidable',
               reading: 'kein FireRating',
             },
           ],
@@ -339,7 +303,7 @@ describe('buildComplianceBcf', () => {
     const markup = [...files.entries()].find(([p]) => p.endsWith('markup.bcf'))?.[1] ?? ''
 
     expect(viewpoint).not.toContain('express:4211')
-    expect([...viewpoint.matchAll(/IfcGuid="([^"]+)"/g)].map((m) => m[1])).toEqual(['2O2Fr$t4X7Zf8NOew3FLKU'])
+    expect([...viewpoint.matchAll(/IfcGuid="([^"]+)"/g)].map((m) => m[1])).toEqual(['1kTvXnbbzCWw8lcMd1dR4o'])
     expect(markup).toContain('Ohne GlobalId')
   })
 

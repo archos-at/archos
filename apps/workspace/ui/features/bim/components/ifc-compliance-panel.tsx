@@ -1,41 +1,28 @@
 'use client'
 
-import type { JSX } from 'react'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  HelpCircle,
-  MinusCircle,
-  ShieldCheck,
-  Wrench,
-} from 'lucide-react'
+import { useState, type JSX } from 'react'
+import { AlertTriangle, Download, Ruler, Wrench } from 'lucide-react'
 import Link from 'next/link'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { citationOfRule, rulesWithOpenWork } from '@/lib/bim/rules'
-import type { BimComplianceSummary, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
-import type { BimRuleFactKey } from '../hooks/use-bim-model'
+import { hasElements, hasGaps, storeysOf, type BimMissingTotal } from '@/lib/bim/reading-summary'
+import type { BimReadingGroup, BimUnreadElement } from '@/lib/bim/reading-types'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import { ShowLink } from './show-in-program'
 import { Confirmation } from './ifc-compliance-confirmation'
 
 export interface IfcCompliancePanelProps {
-  rules: BimRuleResultWithConfirmation[] | null
-  summary: BimComplianceSummary | null
-  shoppingList: Array<{ path: string; elements: number; rules: string[] }> | null
+  rules: BimConfirmedReadings[] | null
+  shoppingList: BimMissingTotal[] | null
   isLoading: boolean
   error: string | null
   truncated?: boolean
   onRetry?: () => void
-  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
-  missingFacts: BimRuleFactKey[]
-  factsFailed?: boolean
+  onShowElements: (globalIds: string[]) => void
   confirmationsFailed: boolean
   onRetryConfirmations: () => void
-  onRetryFacts?: () => void
   askHref: string | null
   onConfirm?: (ruleId: string, note: string) => Promise<void>
   onWithdraw?: (ruleId: string) => Promise<void>
@@ -48,49 +35,50 @@ const TOUCH_LINK = 'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-c
 
 export function IfcCompliancePanel({
   rules,
-  summary,
   shoppingList,
   isLoading,
   error,
   truncated = false,
   onRetry,
   onShowElements,
-  missingFacts,
-  factsFailed = false,
   confirmationsFailed,
   onRetryConfirmations,
-  onRetryFacts,
   askHref,
   onConfirm,
   onWithdraw,
   bcfHref,
 }: IfcCompliancePanelProps): JSX.Element {
   const t = useTranslations(bimCopy)
-  const openWork = rules === null ? 0 : rulesWithOpenWork(rules).length
+  const gaps = rules === null ? 0 : rules.filter(hasGaps).length
 
   return (
     <section aria-labelledby="bim-compliance-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="bim-compliance-heading" className="flex items-center gap-2 text-sm font-medium">
-          <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
+          <Ruler className="size-4 text-muted-foreground" aria-hidden="true" />
           {t('compliance.title')}
         </h2>
-        {bcfHref && openWork > 0 && (
+        {bcfHref && gaps > 0 && (
           <Button asChild variant="secondary" size="sm" data-attr="model-check-export-bcf">
             {/* `download` without a value: the filename comes from the
                 response's Content-Disposition, which is the only place that
                 knows which revision was exported. */}
             <a href={bcfHref} download>
               <Download className="size-3.5" aria-hidden="true" />
-              {openWork === 1
+              {gaps === 1
                 ? t('compliance.export.actionOne')
-                : t('compliance.export.action', { count: openWork })}
+                : t('compliance.export.action', { count: gaps })}
             </a>
           </Button>
         )}
       </div>
       <p className="text-xs text-muted-foreground">{t('compliance.description')}</p>
-      {bcfHref && openWork > 0 && (
+      {askHref && (
+        <Button asChild size="sm" data-attr="model-check-ask">
+          <Link href={askHref}>{t('compliance.ask')}</Link>
+        </Button>
+      )}
+      {bcfHref && gaps > 0 && (
         <p className="text-xs text-muted-foreground">{t('compliance.export.hint')}</p>
       )}
 
@@ -120,30 +108,6 @@ export function IfcCompliancePanel({
         </p>
       )}
 
-      {summary && (
-        <div className="flex flex-wrap gap-2 text-xs">
-          <Badge variant="success">
-            {t('compliance.badge.passing')} {summary.rulesPassing}
-          </Badge>
-          <Badge variant="destructive">
-            {t('compliance.badge.failing')} {summary.rulesFailing}
-          </Badge>
-          {/* Same visual weight as a failure on purpose: an undecidable
-              requirement is not a smaller problem, it is an unknown one. */}
-          <Badge variant="warning">
-            {t('compliance.badge.undecidable')} {summary.rulesUndecidable}
-          </Badge>
-          <Badge variant="secondary">
-            {t('compliance.badge.notApplicable')} {summary.rulesNotApplicable}
-          </Badge>
-          {summary.rulesEmpty > 0 && (
-            <Badge variant="secondary">
-              {t('compliance.badge.noElements')} {summary.rulesEmpty}
-            </Badge>
-          )}
-        </div>
-      )}
-
       {confirmationsFailed && (
         <p className="bg-warning-subtle text-warning flex flex-wrap items-center gap-2 rounded-md p-2 text-xs">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
@@ -160,40 +124,6 @@ export function IfcCompliancePanel({
           </Button>
         </p>
       )}
-      {factsFailed && (
-        <p className="bg-warning-subtle text-warning flex flex-wrap items-center gap-2 rounded-md p-2 text-xs">
-          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>{t('compliance.factsFailed')}</span>
-          {onRetryFacts && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-6 px-2 text-xs"
-              onClick={onRetryFacts}
-            >
-              {t('loadFailed.action')}
-            </Button>
-          )}
-        </p>
-      )}
-
-      {missingFacts.length > 0 && (
-        <p className="flex items-start gap-2 rounded-md bg-warning-subtle p-2 text-xs text-warning">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            {t('compliance.missingFacts', {
-              facts: missingFacts.map((key) => t(`compliance.factName.${key}`)).join(', '),
-            })}{' '}
-            {askHref && (
-              <Link href={askHref} className={`underline underline-offset-2 ${TOUCH_LINK}`}>
-                {t('compliance.setFacts')}
-              </Link>
-            )}
-          </span>
-        </p>
-      )}
-
       {shoppingList && shoppingList.length > 0 && (
         <div className="rounded-lg border p-3">
           <h3 className="mb-1 flex items-center gap-2 text-sm font-medium">
@@ -248,152 +178,99 @@ function RuleRow({
   onWithdraw,
   onShowElements,
 }: {
-  rule: BimRuleResultWithConfirmation
+  rule: BimConfirmedReadings
   onConfirm?: (ruleId: string, note: string) => Promise<void>
   onWithdraw?: (ruleId: string) => Promise<void>
-  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
+  onShowElements: (globalIds: string[]) => void
 }): JSX.Element {
   const t = useTranslations(bimCopy)
-  const checked = rule.passed + rule.failed + rule.undecidable
-
-  const { Icon, tone } = !rule.applicable || rule.hint
-    ? { Icon: MinusCircle, tone: 'text-muted-foreground' }
-    : rule.failed > 0
-      ? { Icon: AlertTriangle, tone: 'text-destructive' }
-      : checked === 0
-        ? { Icon: MinusCircle, tone: 'text-muted-foreground' }
-        : // ANY undecidable element leaves the requirement unsettled, not met.
-          rule.undecidable > 0
-          ? { Icon: HelpCircle, tone: 'text-warning' }
-          : { Icon: CheckCircle2, tone: 'text-success' }
-
   return (
-    <li className="rounded-lg border p-3">
-      <div className="flex items-start gap-2">
-        <Icon className={`mt-0.5 size-4 shrink-0 ${tone}`} aria-hidden="true" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-medium">
-            {rule.titleDe}{' '}
-            <span className="font-normal text-muted-foreground">
-              ({citationOfRule(rule)})
-            </span>
-          </p>
-          {/* The threshold, always — the architect checks the rule, not only
-              the verdict. */}
-          <p className="text-xs text-muted-foreground">{rule.thresholdDe}</p>
-          {rule.hint && <p className="text-xs text-muted-foreground">{rule.hint}</p>}
-
-          {!rule.applicable ? (
-            <p className="text-xs text-muted-foreground">
-              {t('compliance.notApplicable')}: {rule.notApplicableReason}
-            </p>
-          ) : checked === 0 ? (
-            <p className="text-xs text-muted-foreground">{t('compliance.noElements')}</p>
-          ) : (
-            <>
-              <p className="text-xs tabular-nums text-muted-foreground">
-                {t('compliance.counts', {
-                  passed: rule.passed,
-                  failed: rule.failed,
-                  undecidable: rule.undecidable,
-                })}
-              </p>
-              <VerdictList
-                heading={t('compliance.failures')}
-                verdicts={rule.failures}
-                total={rule.failed}
-                status="fail"
-                tone="text-destructive"
-                onShowElements={onShowElements}
-              />
-              <VerdictList
-                heading={t('compliance.unknowns')}
-                verdicts={rule.unknowns}
-                total={rule.undecidable}
-                status="info"
-                tone="text-warning"
-                onShowElements={onShowElements}
-              />
-              {rule.truncated && <p className="text-xs text-muted-foreground">{t('compliance.truncated')}</p>}
-            </>
-          )}
-
-          <Confirmation rule={rule} onConfirm={onConfirm} onWithdraw={onWithdraw} />
-        </div>
-      </div>
+    <li className="space-y-1 rounded-lg border p-3">
+      <p className="text-sm font-medium">{rule.titleDe}</p>
+      {!hasElements(rule) ? (
+        <p className="text-xs text-muted-foreground">{t('compliance.noElements')}</p>
+      ) : (
+        <>
+          <ReadingList readings={rule.readings} onShowElements={onShowElements} />
+          <Unread unknowns={rule.unknowns} total={rule.unread} onShowElements={onShowElements} />
+          {rule.truncated && <p className="text-xs text-muted-foreground">{t('compliance.truncated')}</p>}
+        </>
+      )}
+      <Confirmation rule={rule} onConfirm={onConfirm} onWithdraw={onWithdraw} />
     </li>
   )
 }
 
-function VerdictList({
-  heading,
-  verdicts,
-  total,
-  status,
-  tone,
+function ReadingList({
+  readings,
   onShowElements,
 }: {
-  heading: string
-  verdicts: BimRuleResultWithConfirmation['failures']
-  total: number
-  status: 'fail' | 'info'
-  tone: string
-  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
+  readings: readonly BimReadingGroup[]
+  onShowElements: (globalIds: string[]) => void
 }): JSX.Element | null {
   const t = useTranslations(bimCopy)
-  if (verdicts.length === 0) return null
-  const shown = verdicts.slice(0, VISIBLE_ROWS)
-
-  const show = (globalIds: string[], children: React.ReactNode, className: string) => (
-    <button type="button" onClick={() => onShowElements(globalIds, status)} className={className}>
-      {children}
-    </button>
-  )
-
+  const [all, setAll] = useState(false)
+  if (readings.length === 0) return null
+  const shown = all ? readings : readings.slice(0, VISIBLE_ROWS)
   return (
-    <div className="mt-1 space-y-0.5">
-      <p className={`text-xs font-medium ${tone}`}>
-        {heading}{' '}
-        {show(
-          verdicts.map((verdict) => verdict.globalId),
-          t('compliance.showInModel'),
-          `font-normal underline underline-offset-2 ${TOUCH_LINK}`
-        )}{' '}
-        <ShowLink
-          globalIds={verdicts.map((verdict) => verdict.globalId)}
-          className={`font-normal underline underline-offset-2 ${TOUCH_LINK}`}
-        />
-      </p>
-      <ul className="space-y-0.5">
-        {shown.map((verdict) => (
-          <li
-            key={verdict.globalId}
-            className="text-xs text-muted-foreground pointer-coarse:flex pointer-coarse:flex-wrap pointer-coarse:items-center pointer-coarse:pb-2"
-          >
-            {show(
-              [verdict.globalId],
-              verdict.name ?? verdict.globalId,
-              `underline underline-offset-2 ${TOUCH_LINK}`
-            )}
-            {/* On a finger the name is a row of its own and what follows reads as
-                its caption beneath, so the separators that joined them in one
-                line of text go with the line. */}
-            <span className="pointer-coarse:basis-full">
-              <span className="pointer-coarse:hidden">{verdict.storeyName ? ' · ' : ' — '}</span>
-              {verdict.storeyName}
-              {verdict.storeyName ? ' — ' : ''}
-              {verdict.reading}
-            </span>
-          </li>
-        ))}
+    <>
+      <ul className="space-y-1">
+        {shown.map((group) => {
+          const globalIds = group.elements.map((element) => element.globalId)
+          const [only] = group.elements
+          const where = [group.total === 1 ? only.name : t('compliance.elements', { count: group.total }), storeysOf(group)]
+          return (
+            <li key={group.reading} className="text-xs">
+              <span className="tabular-nums">{group.reading}</span>{' '}
+              <span className="text-muted-foreground">{where.filter(Boolean).join(' · ')}</span>{' '}
+              <ShowElements globalIds={globalIds} onShowElements={onShowElements} />
+            </li>
+          )
+        })}
       </ul>
-      {total > shown.length && (
-        <p className="text-xs text-muted-foreground">
-          {total - shown.length === 1
-            ? t('compliance.moreOne')
-            : t('compliance.more', { count: total - shown.length })}
-        </p>
+      {readings.length > shown.length && (
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setAll(true)}>
+          {t('compliance.moreValues', { count: readings.length - shown.length })}
+        </Button>
       )}
-    </div>
+    </>
+  )
+}
+
+function Unread({
+  unknowns,
+  total,
+  onShowElements,
+}: {
+  unknowns: readonly BimUnreadElement[]
+  total: number
+  onShowElements: (globalIds: string[]) => void
+}): JSX.Element | null {
+  const t = useTranslations(bimCopy)
+  if (total === 0) return null
+  return (
+    <p className="text-xs text-warning">
+      {total === 1 ? t('compliance.unreadOne') : t('compliance.unread', { count: total })}{' '}
+      <ShowElements globalIds={unknowns.map((element) => element.globalId)} onShowElements={onShowElements} />
+    </p>
+  )
+}
+
+function ShowElements({
+  globalIds,
+  onShowElements,
+}: {
+  globalIds: string[]
+  onShowElements: (globalIds: string[]) => void
+}): JSX.Element {
+  const t = useTranslations(bimCopy)
+  const link = `text-muted-foreground underline underline-offset-2 ${TOUCH_LINK}`
+  return (
+    <>
+      <button type="button" onClick={() => onShowElements(globalIds)} className={link}>
+        {t('compliance.showInModel')}
+      </button>{' '}
+      <ShowLink globalIds={globalIds} className={link} />
+    </>
   )
 }

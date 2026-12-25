@@ -3,7 +3,7 @@
  * @vitest-environment node
  */
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDb } from '@/lib/db'
 import { bimQuerySchema, buildBimElementPlan, runBimQuery } from './query'
 import { listBimElements } from './repository'
@@ -18,11 +18,6 @@ import {
   type QueryFixture,
 } from './query.fixtures'
 import { buildSearchKeys } from './rule-inputs'
-
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { settledContext } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn(async () => settledContext()) }
-})
 
 const url = process.env.TEST_DATABASE_URL
 

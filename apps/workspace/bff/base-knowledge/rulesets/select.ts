@@ -18,7 +18,6 @@ export const INHERITANCE_BY_PURPOSE: Record<RulesetPurpose, 'nearest' | 'explici
   advice_policy: 'nearest',
   terminology: 'nearest',
   citation_style: 'nearest',
-  requirement: 'nearest',
 }
 
 export interface RulesetQuery {

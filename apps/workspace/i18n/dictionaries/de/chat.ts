@@ -511,7 +511,6 @@ export const chat: typeof en.chat = {
       inputsLabel: 'Eingangswerte',
       derivationLabel: 'Rechenweg',
       checksLabel: 'Beurteilung',
-      notesLabel: 'Hinweise',
       yourAssumption: 'Ihre Annahme',
       withYourAssumptions: 'mit Ihren Annahmen',
       sourceValue: 'Quelle: {value}',
@@ -522,9 +521,9 @@ export const chat: typeof en.chat = {
       resetLabel: 'Alle Werte auf die Angaben der Quelle zurücksetzen',
       withAssumptions: 'Gerechnet mit Ihren Annahmen, nicht mit den Werten der Quelle.',
       cannotJudge: 'Ein Wert fehlt: Ohne ihn kann die Karte nicht beurteilen.',
-      measureUnknown: 'Neubau oder Renovierung ist nicht angegeben: Ohne das kann die Karte nicht beurteilen.',
-      majorRenovationUndecided:
-        'Eine größere Renovierung wird an Energiekennzahlen gemessen (Pkt. 4.3), nicht am U-Wert eines Bauteils: Die Karte beurteilt das nicht.',
+      noLimit: 'Zu diesem Ergebnis ist keine Anforderung hinterlegt. Die Karte rechnet, beurteilt aber nicht.',
+      uValueScope:
+        'Homogene Schichten nach ÖNORM EN ISO 6946; Luftschichten, inhomogene Schichten und Korrekturen sind nicht berücksichtigt.',
       inputRejected: 'Ein eingegebener Wert ist nicht zulässig: Mit ihm kann die Karte nicht beurteilen.',
       undefinedResult: 'Durch null geteilt: Das Ergebnis ist nicht definiert.',
       zeroNotPossible: '{quantity} = 0 ist nicht möglich.',
@@ -547,16 +546,6 @@ export const chat: typeof en.chat = {
         external_wall: 'Außenwand gegen Außenluft',
         roof_or_ceiling_to_outside_air: 'Decke oder Dachschräge gegen Außenluft',
         floor_over_outside_air: 'Decke über Außenluft',
-      },
-      measure: {
-        new_build: 'Neubau',
-        renovation: 'Renovierung',
-        major_renovation: 'Größere Renovierung',
-      },
-      stairType: {
-        main: 'Haupttreppe',
-        dwelling: 'Wohnungstreppe',
-        secondary: 'Nebentreppe',
       },
       input: {
         riser: 'Stufenhöhe s',
@@ -587,12 +576,12 @@ export const chat: typeof en.chat = {
         surfaceOutside: 'R_se',
         layerResistance: 'R {layer}',
         totalResistance: 'R_T',
-        baseShare: 'Grundanforderung (Pkt. 9.1.1)',
-        raisedShare: 'Auskragung über 1,50 m (Pkt. 9.1.3)',
-        overhangIncrement: 'Auskragung über 3,00 m (Pkt. 9.1.3)',
-        overhangIncrementMetres: 'Auskragung über 3,00 m: {metres} angefangene m (Pkt. 9.1.3)',
-        depthIncrement: 'Raumtiefe über 5,00 m (Pkt. 9.1.4)',
-        depthIncrementMetres: 'Raumtiefe über 5,00 m: {metres} angefangene m (Pkt. 9.1.4)',
+        baseShare: 'Grundanforderung',
+        raisedShare: 'Auskragung über {from} m',
+        overhangIncrement: 'Auskragung über {from} m',
+        overhangIncrementMetres: 'Auskragung über {from} m: {metres} angefangene m',
+        depthIncrement: 'Raumtiefe über {from} m',
+        depthIncrementMetres: 'Raumtiefe über {from} m: {metres} angefangene m',
       },
       line: {
         layerResistance: 'Wärmedurchlasswiderstand {layer}',
@@ -604,38 +593,12 @@ export const chat: typeof en.chat = {
         requiredShare: 'Erforderlicher Anteil',
       },
       check: {
-        stepRule: 'Schrittmaßregel 62 ± 3 cm',
+        stepRule: 'Schrittmaß',
         riserMax: 'Stufenhöhe',
         goingMin: 'Stufenauftritt',
         uMax: 'U-Wert',
-      uMaxRenovation: 'U-Wert, ohne Sanierungskonzept',
         routeMax: 'Gehweglänge',
         daylightMin: 'Lichteintrittsfläche',
-      },
-      caveat: {
-        uValueNewBuild:
-          'Höchstwert für den Neubau (OIB-Richtlinie 6, Pkt. 4.4.1, Zeile {row}). Bei der Renovierung mittels Einzelmaßnahmen gilt Pkt. 4.5.',
-        uValueRenovation:
-          'Renovierung mittels Einzelmaßnahmen ohne Sanierungskonzept (Pkt. 4.5 b): der Höchstwert der Zeile {row} um mindestens 24 % unterschritten. Mit einem Sanierungskonzept nach Pkt. 4.5 a) bestimmt dieses den Wert; eine größere Renovierung fällt nicht unter Pkt. 4.5.',
-        uValueMeasureUnknown:
-          'Ob Neubau (Pkt. 4.4.1) oder Renovierung (Pkt. 4.5), ist nicht angegeben; davon hängt der Höchstwert ab.',
-        uValueMajorRenovation:
-          'Größere Renovierung: Es gelten die Anforderungen an Energiekennzahlen nach Pkt. 4.3, nicht die Höchstwerte einzelner Bauteile; die Karte rechnet den U-Wert, beurteilt ihn aber nicht.',
-        uValueScope:
-          'Homogene Schichten nach ÖNORM EN ISO 6946; Luftschichten, inhomogene Schichten und Korrekturen sind nicht berücksichtigt.',
-        routeFromRoom: 'Gemessen von der entferntesten Stelle des Raumes (Pkt. 5.1.1).',
-        routeFromDwelling:
-          'Gemessen ab der Wohnungseingangstüre (Pkt. 5.1.2): für eine Wohnung über höchstens zwei Geschoße, deren Fluchtweg zu einem Treppenhaus oder einer Außentreppe führt.',
-        routeOnlyGuideline2:
-          'Abgebildet ist nur OIB-Richtlinie 2. Für Betriebsbauten (2.1), Garagen und Parkdecks (2.2) und Gebäude mit einem Fluchtniveau über 22 m (2.3) gelten deren eigene Bestimmungen.',
-        daylightRoomsOnly:
-          'Gilt für Aufenthaltsräume (Pkt. 9.1.1), nicht für Räume, deren Nutzung eine geringere oder keine natürliche Belichtung erfordert (Pkt. 9.1.6).',
-        daylightAngle:
-          'Vorausgesetzt ist ein freier Lichteinfall unter 45° zur Horizontalen, seitlich höchstens 30° verschwenkt (Pkt. 9.1.2); die Karte prüft ihn nicht.',
-        daylightOtherLaw:
-          'Der Zuschlag für die Raumtiefe gilt, sofern andere Rechtsmaterien (z. B. die Arbeitsstättenverordnung) nichts Abweichendes bestimmen.',
-        daylightWinterGarden:
-          'Ist dem Fenster ein Wintergarten oder eine verglaste Loggia vorgelagert, gilt die Anforderung für die äußere und die innere Lichteintrittsfläche (Pkt. 9.1.5); die Karte prüft nur eine davon.',
       },
     },
     page: {
@@ -1650,7 +1613,6 @@ export const chat: typeof en.chat = {
         projectPersonErase: { doing: 'Entfernt eine Person aus dem Steckbrief', done: 'Person entfernt', name: 'Person aus dem Steckbrief entfernen' },
         projectSummary: { doing: 'Schreibt die Projektzusammenfassung', done: 'Projektzusammenfassung geschrieben', name: 'Projektzusammenfassung schreiben' },
         consistencyCheck: { doing: 'Prüft die Angaben auf Widersprüche', done: 'Angaben auf Widersprüche geprüft', name: 'Angaben auf Widersprüche prüfen' },
-        requirementCheck: { doing: 'Beurteilt gemessene Werte nach dem Baurecht am Standort', done: 'Gemessene Werte beurteilt', name: 'Gemessene Werte beurteilen' },
         intakeRead: { doing: 'Liest die Projekterfassung', done: 'Projekterfassung gelesen', name: 'Projekterfassung lesen' },
         intakeStart: { doing: 'Lässt die Unterlagen für die Projekterfassung lesen', done: 'Lesen der Unterlagen gestartet', name: 'Unterlagen für die Projekterfassung lesen lassen' },
         intakeRecord: { doing: 'Trägt gefundene Werte in die Projekterfassung ein', done: 'Werte eingetragen', name: 'Werte in die Projekterfassung eintragen' },
@@ -2333,7 +2295,6 @@ export const chat: typeof en.chat = {
           aggregate: 'Summen',
           compare: 'Vergleich',
           compliance: 'Anforderungsprüfung',
-          'compliance-diff': 'Änderung der Anforderungsprüfung',
         },
       },
       cardLink: 'Arbeitsschritte zu {name} hervorheben',

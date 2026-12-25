@@ -1,9 +1,6 @@
-import { runBimRules as runOnSite, type BimRuleFacts } from './rules'
-import { SETTLED_BASES, SETTLED_RULES } from './rule-basis.fixtures'
+import { readBimSubjects } from './readings'
+import type { BimReadingFacts, BimSubjectReadings } from './reading-types'
 import type { BimElement } from './types'
-
-export const runBimRules = (elements: readonly BimElement[], facts: Partial<BimRuleFacts> = {}) =>
-  runOnSite(elements, { bases: SETTLED_BASES, ...facts }, SETTLED_RULES)
 
 export function element(overrides: Partial<BimElement> & Pick<BimElement, 'ifcType'>): BimElement {
   return {
@@ -28,14 +25,17 @@ export function element(overrides: Partial<BimElement> & Pick<BimElement, 'ifcTy
   }
 }
 
-export const ruleOf = (results: ReturnType<typeof runBimRules>, id: string) => {
-  const found = results.find((result) => result.ruleId === id)
-  if (!found) throw new Error(`no such rule: ${id}`)
-  return found
-}
-
 export const STOREYS = [
   { name: 'Keller', elevation: -2.8 },
   { name: 'Erdgeschoss', elevation: 0 },
   { name: 'Obergeschoss', elevation: 3 },
 ]
+
+export function subjectOf(results: readonly BimSubjectReadings[], id: string): BimSubjectReadings {
+  const found = results.find((result) => result.ruleId === id)
+  if (!found) throw new Error(`no such subject: ${id}`)
+  return found
+}
+
+export const readSubject = (id: string, elements: readonly BimElement[], facts: BimReadingFacts = {}): BimSubjectReadings =>
+  subjectOf(readBimSubjects(elements, facts), id)

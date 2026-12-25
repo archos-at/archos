@@ -1,12 +1,9 @@
 import type {
-  CaveatKey,
   CheckId,
   Component,
   HoldReason,
   InputLabel,
   LineKey,
-  Measure,
-  StairType,
   TermKey,
 } from './formulas'
 
@@ -62,43 +59,15 @@ export const CHECK_KEYS = {
   riserMax: 'cards.formula.check.riserMax',
   goingMin: 'cards.formula.check.goingMin',
   uMax: 'cards.formula.check.uMax',
-  uMaxRenovation: 'cards.formula.check.uMaxRenovation',
   routeMax: 'cards.formula.check.routeMax',
   daylightMin: 'cards.formula.check.daylightMin',
 } as const satisfies Record<CheckId, string>
-
-export const CAVEAT_KEYS = {
-  uValueNewBuild: 'cards.formula.caveat.uValueNewBuild',
-  uValueRenovation: 'cards.formula.caveat.uValueRenovation',
-  uValueMeasureUnknown: 'cards.formula.caveat.uValueMeasureUnknown',
-  uValueMajorRenovation: 'cards.formula.caveat.uValueMajorRenovation',
-  uValueScope: 'cards.formula.caveat.uValueScope',
-  routeFromRoom: 'cards.formula.caveat.routeFromRoom',
-  routeFromDwelling: 'cards.formula.caveat.routeFromDwelling',
-  routeOnlyGuideline2: 'cards.formula.caveat.routeOnlyGuideline2',
-  daylightRoomsOnly: 'cards.formula.caveat.daylightRoomsOnly',
-  daylightAngle: 'cards.formula.caveat.daylightAngle',
-  daylightOtherLaw: 'cards.formula.caveat.daylightOtherLaw',
-  daylightWinterGarden: 'cards.formula.caveat.daylightWinterGarden',
-} as const satisfies Record<CaveatKey, string>
 
 export const COMPONENT_KEYS = {
   external_wall: 'cards.formula.component.external_wall',
   roof_or_ceiling_to_outside_air: 'cards.formula.component.roof_or_ceiling_to_outside_air',
   floor_over_outside_air: 'cards.formula.component.floor_over_outside_air',
 } as const satisfies Record<Component, string>
-
-export const MEASURE_KEYS = {
-  new_build: 'cards.formula.measure.new_build',
-  renovation: 'cards.formula.measure.renovation',
-  major_renovation: 'cards.formula.measure.major_renovation',
-} as const satisfies Record<Measure, string>
-
-export const STAIR_TYPE_KEYS = {
-  main: 'cards.formula.stairType.main',
-  dwelling: 'cards.formula.stairType.dwelling',
-  secondary: 'cards.formula.stairType.secondary',
-} as const satisfies Record<StairType, string>
 
 export const HOLD_KEYS = {
   siteUnknown: 'cards.formula.hold.siteUnknown',

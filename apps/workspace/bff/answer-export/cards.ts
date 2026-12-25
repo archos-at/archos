@@ -218,8 +218,11 @@ const checkRow = (
   ]
 }
 
+const SKIPPED_IN_FORMULA = new Set(['step', 'measure', 'stair_type', 'start'])
+
+/** Beside the arrow-key step: the closed cases a formula card stored before its limits were cited still carries. */
 export const skippedNested = (path: string, key: string): boolean =>
-  key === 'type' || (key === 'step' && path.startsWith('formula.'))
+  key === 'type' || (path.startsWith('formula') && SKIPPED_IN_FORMULA.has(key))
 
 const nestedText = (path: string, name: string, value: unknown, t: Translator): string => {
   if (isScalar(value)) return scalarText(name, value, t)

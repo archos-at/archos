@@ -8,7 +8,12 @@ export const bim = {
     revisions: 'Revisions',
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Requirements are checked against Gebäudeklasse and main use, and both live in the project brief. Open this model inside a project to see the requirement check. Structure, quantities and revisions are fully available here.',
+      'Which requirements apply depends on the site and the project data. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
+  },
+  ask: {
+    profile: 'Take over the project data that can be derived from the model {model} into the project data.',
+    check:
+      'Judge the model {model}: which requirements apply here for stairs, doors, room heights, fire resistance, U-values and sound insulation, and are they met? Name the passage for each verdict.',
   },
   loadFailed: {
     title: 'Models could not be loaded',
@@ -147,39 +152,21 @@ export const bim = {
     empty: 'No differences between these two revisions.',
   },
   compliance: {
-    title: 'Requirement check',
+    title: 'Values for the requirements',
     description:
-      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a formal proof of compliance: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
-    failed: 'The requirement check could not be run.',
+      'What the model says about stairs, doors, rooms, fire resistance, U-values and sound insulation. {productName} judges whether it suffices from the text of the rules in force and names the passage.',
+    ask: 'Let {productName} judge it',
+    failed: 'The values could not be read.',
     truncatedModel:
-      'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
-    disclaimer:
-      'An orienting check — no legal advice and no formal proof of compliance. “Not decidable” means the model does not publish the value, not that the building fails.',
-    counts: '{passed} met · {failed} not met · {undecidable} not decidable',
-    notApplicable: 'Not applicable',
+      'This model is too large to read in full. Every count below is over the part that was read, not over the building.',
+    disclaimer: 'Values from the model, neither a verdict nor a proof of compliance.',
+    elements: '{count} elements',
+    unread: 'The value is missing on {count} elements.',
+    unreadOne: 'The value is missing on one element.',
     noElements: 'No affected elements in this model.',
-    failures: 'Not met:',
-    unknowns: 'Not decidable:',
     showInModel: 'show in model',
-    more: '{count} more elements',
-    moreOne: 'One more element',
-    truncated: 'Further elements are affected — see the counts above.',
-    missingFacts:
-      'Some rules depend on project data this brief does not carry: {facts}. Those rules stood down rather than guessing.',
-    setFacts: 'Set it with the assistant',
-    factName: {
-      buildingClass: 'Gebäudeklasse',
-      mainUse: 'Main use',
-    },
-    factsFailed:
-      'The project brief could not be read, so the rules that depend on it stood down. This says nothing about the brief itself.',
-    badge: {
-      passing: 'Met',
-      failing: 'Not met',
-      undecidable: 'Not decidable',
-      notApplicable: 'Not applicable',
-      noElements: 'No elements',
-    },
+    moreValues: 'More values: {count}',
+    truncated: 'Not every value and element is listed here.',
     confirmed: {
       by: 'Confirmed by {who} on {when}',
       byUnknown: 'Confirmed on {when}',
@@ -201,7 +188,7 @@ export const bim = {
       notePlaceholder: 'e.g. checked against the drawing, agreed with the fire-safety consultant …',
     },
     card: {
-      export: 'Open items as BCF',
+      export: 'Missing values as BCF',
       unresolved: '{count} of the requested rule ids are not in the catalogue.',
       unresolvedOne: 'One of the requested rule ids is not in the catalogue.',
       none: 'None of the requested requirements are in the catalogue.',
@@ -209,35 +196,14 @@ export const bim = {
     shoppingList: {
       title: 'What the model is missing',
       description:
-        'Add these in your CAD and the requirements above become decidable. This is the list, not a score.',
+        'Add these in your CAD, then the requirements can be judged.',
       count: 'on {count} elements',
       countOne: 'on one element',
     },
     export: {
-      action: '{count} open items as BCF',
-      actionOne: 'One open item as BCF',
+      action: 'Missing values as BCF ({count})',
+      actionOne: 'Missing value as BCF',
       hint: 'BCF 2.1 — opens in ArchiCAD, Revit, Solibri or BIMcollab as a task list and selects the affected elements in the model. Requirements you have confirmed arrive marked done.',
-    },
-  },
-  complianceDiff: {
-    title: 'What this revision changed',
-    description:
-      'Runs the requirement check on both revisions and lists only what changed, against {previous}.',
-    run: 'Compare requirement status',
-    running: 'Comparing…',
-    failed: 'The requirement-status comparison could not be run.',
-    unchanged: 'No requirement changed its status between these two revisions.',
-    truncated:
-      'At least one revision was read only in part, so this comparison covers part of each building — an unchanged status here does not mean nothing changed.',
-    counts:
-      '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} met/not met/not decidable',
-    trend: {
-      broken: 'newly not met',
-      undecidable: 'now not decidable',
-      moved: 'still not met, different count',
-      gone: 'nothing left to check',
-      decidable: 'now decidable and met',
-      resolved: 'now met',
     },
   },
   schedule: {

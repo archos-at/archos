@@ -11,10 +11,6 @@ from agent.tools.bim.rendering import render_unresolved
 from agent.tools.bim.rendering import shelf_notice
 
 
-def _valid_building_class(value: int | None) -> int:
-    return value if value and 1 <= value <= 5 else 0
-
-
 def _element_link(
     project_id: str | None,
     filename: str | None,
@@ -30,21 +26,10 @@ def _element_link(
     return f"/app/projects/{quote(project_id, safe='')}/model?{query}"
 
 
-def _bcf_link(
-    project_id: str | None,
-    filename: str | None,
-    building_class: int | None = 0,
-    main_use: str = "",
-) -> str:
+def _bcf_link(project_id: str | None, filename: str | None) -> str:
     if not project_id or not filename:
         return ""
-    query = f"model={quote(filename, safe='')}"
-    valid_klasse = _valid_building_class(building_class)
-    if valid_klasse:
-        query = f"{query}&buildingClass={valid_klasse}"
-    if main_use:
-        query = f"{query}&mainUse={quote(main_use, safe='')}"
-    return f"/api/projects/{quote(project_id, safe='')}/bim/checks/export?{query}"
+    return f"/api/projects/{quote(project_id, safe='')}/bim/checks/export?model={quote(filename, safe='')}"
 
 
 _Lines = list[str | None]
@@ -54,8 +39,6 @@ _Lines = list[str | None]
 class _RenderContext:
     project_id: str | None
     filename: str | None
-    building_class: int
-    main_use: str
 
     def link(self, global_id: Any, status: str = "info") -> str:
         link = _element_link(self.project_id, self.filename, global_id, status)
@@ -138,32 +121,35 @@ def _render_takeoff(result: dict[str, Any], ctx: _RenderContext) -> _Lines:
     return listed(result.get("takeoff") or [], 40, "groups", row)
 
 
-def _shopping_row(entry: dict[str, Any]) -> str:
+def _missing_row(entry: dict[str, Any]) -> str:
     count = entry.get("elements")
     where = "on one element" if count == 1 else f"on {count} elements"
-    return f"- missing: {entry.get('path')} {where} (decides: {', '.join(entry.get('rules') or [])})"
+    return f"- missing: {entry.get('path')} {where} (for: {', '.join(entry.get('rules') or [])})"
 
 
-def _rule_rows(rule: dict[str, Any], ctx: _RenderContext) -> list[str]:
+def _subject_rows(subject: dict[str, Any], ctx: _RenderContext) -> list[str]:
+    def named(element: dict[str, Any]) -> str:
+        return f"{element.get('name') or element.get('globalId')}{ctx.link(element.get('globalId'))}"
 
-    def verdict(entry: dict[str, Any]) -> str:
-        name = entry.get("name") or entry.get("globalId")
-        return f"  ✗ {rule.get('richtlinie')} {name}: {entry.get('reading')}{ctx.link(entry.get('globalId'), 'fail')}"
+    def value(group: dict[str, Any]) -> list[str]:
+        rows = [f"  - {group.get('total')} × {group.get('reading')}"]
+        return rows + listed(
+            group.get("elements") or [], 5, "elements", lambda one: f"    · {named(one)}", indent="    "
+        )
 
-    failed = int(rule.get("failed") or 0)
-    undecidable = int(rule.get("undecidable") or 0)
-    hint = f" — {rule['hint']}" if rule.get("hint") else ""
-    head = f"- Rule {rule.get('ruleId')}: {rule.get('titleDe')} — {failed} not met, {undecidable} undecidable{hint}"
-    lines = [head] if rule.get("ruleId") and (failed or undecidable) else []
-    return lines + listed(rule.get("failures") or [], 10, "affected elements", verdict, indent="  ")
+    readings = subject.get("readings") or []
+    if not readings:
+        return []
+    head = f"- {subject.get('ruleId')}: {subject.get('titleDe')}"
+    return [head, *listed(readings, 15, "values", value, indent="  ")]
 
 
 def _render_compliance(result: dict[str, Any], ctx: _RenderContext) -> _Lines:
-    lines: _Lines = listed(result.get("complianceShoppingList") or [], 15, "missing properties", _shopping_row)
-    lines += listed(result.get("compliance") or [], 40, "rules", lambda rule: _rule_rows(rule, ctx))
-    bcf = _bcf_link(ctx.project_id, ctx.filename, ctx.building_class, ctx.main_use)
+    lines: _Lines = listed(result.get("complianceShoppingList") or [], 15, "missing properties", _missing_row)
+    lines += listed(result.get("compliance") or [], 40, "subjects", lambda subject: _subject_rows(subject, ctx))
+    bcf = _bcf_link(ctx.project_id, ctx.filename)
     if bcf:
-        lines.append(f"BCF export of the open issues: {bcf}")
+        lines.append(f"BCF export of the missing values: {bcf}")
     return lines
 
 
@@ -214,13 +200,12 @@ _QUERY_RENDERERS: dict[str, Callable[[dict[str, Any], _RenderContext], _Lines]] 
     "schedule": _render_schedule,
     "takeoff": _render_takeoff,
     "compliance": _render_compliance,
-    "compliance-diff": _render_compliance,
     "profile": _render_profile,
     "compare": _render_compare,
     "properties": _render_properties,
 }
 
-_PARTIAL_MODEL_OPS = frozenset({"schedule", "takeoff", "compliance", "compliance-diff", "compare", "profile", "health"})
+_PARTIAL_MODEL_OPS = frozenset({"schedule", "takeoff", "compliance", "compare", "profile", "health"})
 
 
 def _truncation_note(op: str) -> str:
@@ -232,16 +217,11 @@ def _truncation_note(op: str) -> str:
     return "(More hits exist — narrow the query or aggregate.)"
 
 
-def render_query(
-    result: dict[str, Any],
-    project_id: str | None = None,
-    building_class: int = 0,
-    main_use: str = "",
-) -> str:
+def render_query(result: dict[str, Any], project_id: str | None = None) -> str:
     if not result.get("resolved"):
         return render_unresolved(result, "The model could not be queried.")
     model = result.get("model") or {}
-    ctx = _RenderContext(project_id, model.get("filename"), building_class, main_use)
+    ctx = _RenderContext(project_id, model.get("filename"))
     op = str(result.get("op") or "")
     note_model_read(ctx.filename, op)
     lines: _Lines = [

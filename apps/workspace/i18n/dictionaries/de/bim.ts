@@ -10,7 +10,12 @@ export const bim: typeof en.bim = {
     revisions: 'Fassungen',
     complianceNeedsProject: 'Nur im Projekt verfügbar',
     complianceNeedsProjectDescription:
-      'Die Anforderungen werden gegen Gebäudeklasse und Hauptnutzung geprüft, und beides steht in den Projektdaten. Öffnen Sie das Modell in einem Projekt, um das Prüfbuch zu sehen. Struktur, Mengen und Fassungen stehen hier vollständig zur Verfügung.',
+      'Welche Anforderungen gelten, hängt am Standort und an den Projektdaten. Öffnen Sie das Modell in einem Projekt, um die Werte zu sehen und beurteilen zu lassen. Struktur, Mengen und Fassungen stehen hier vollständig zur Verfügung.',
+  },
+  ask: {
+    profile: 'Übernimm die aus dem Modell {model} ableitbaren Projektangaben in die Projektdaten.',
+    check:
+      'Beurteile das Modell {model}: Welche Anforderungen gelten hier für Treppen, Türen, Raumhöhen, Feuerwiderstand, U-Werte und Schallschutz, und sind sie erfüllt? Nenne zu jedem Urteil die Stelle.',
   },
   loadFailed: {
     title: 'Modelle konnten nicht geladen werden',
@@ -150,39 +155,21 @@ export const bim: typeof en.bim = {
     empty: 'Keine Unterschiede zwischen diesen beiden Fassungen.',
   },
   compliance: {
-    title: 'Anforderungsprüfung',
+    title: 'Werte zu den Anforderungen',
     description:
-      'Prüft die im Modell hinterlegten Werte gegen den OIB-Regelkatalog. Orientierung, kein Nachweis: es wird keine Geometrie ausgewertet — Fluchtweglängen, Geländerhöhen und Brandabschnittsgrößen werden daher gar nicht geprüft.',
-    failed: 'Die Anforderungsprüfung konnte nicht durchgeführt werden.',
+      'Was das Modell zu Treppen, Türen, Räumen, Feuerwiderstand, U-Werten und Schallschutz sagt. Ob es genügt, beurteilt {productName} am Text der geltenden Vorschrift und nennt die Stelle.',
+    ask: 'Von {productName} beurteilen lassen',
+    failed: 'Die Werte konnten nicht gelesen werden.',
     truncatedModel:
-      'Dieses Modell ist zu groß, um vollständig geprüft zu werden — der Katalog hat nur einen Teil gesehen. Alle Zahlen unten beziehen sich auf diesen Teil, nicht auf das Gebäude.',
-    disclaimer:
-      'Orientierende Prüfung — keine Rechtsauskunft und kein Nachweis. „Nicht entscheidbar“ heißt: das Modell führt den Wert nicht, nicht dass das Gebäude die Anforderung verfehlt.',
-    counts: '{passed} erfüllt · {failed} nicht erfüllt · {undecidable} nicht entscheidbar',
-    notApplicable: 'Nicht einschlägig',
+      'Dieses Modell ist zu groß, um vollständig gelesen zu werden. Alle Zahlen unten beziehen sich auf den gelesenen Teil, nicht auf das Gebäude.',
+    disclaimer: 'Werte aus dem Modell, kein Urteil und kein Nachweis.',
+    elements: '{count} Bauteile',
+    unread: 'Bei {count} Bauteilen fehlt der Wert im Modell.',
+    unreadOne: 'Bei einem Bauteil fehlt der Wert im Modell.',
     noElements: 'Keine betroffenen Bauteile in diesem Modell.',
-    failures: 'Nicht erfüllt:',
-    unknowns: 'Nicht entscheidbar:',
     showInModel: 'im Modell zeigen',
-    more: '{count} weitere Bauteile',
-    moreOne: 'Ein weiteres Bauteil',
-    truncated: 'Weitere Bauteile betroffen — siehe Anzahl oben.',
-    missingFacts:
-      'Einige Regeln hängen an Angaben, die das Projekt-Briefing nicht führt: {facts}. Diese Regeln wurden nicht angewendet, statt zu raten.',
-    setFacts: 'Über den Assistenten ergänzen',
-    factName: {
-      buildingClass: 'Gebäudeklasse',
-      mainUse: 'Hauptnutzung',
-    },
-    factsFailed:
-      'Das Projekt-Briefing konnte nicht gelesen werden — die davon abhängigen Regeln wurden daher nicht angewendet. Über das Briefing selbst sagt das nichts aus.',
-    badge: {
-      passing: 'Erfüllt',
-      failing: 'Nicht erfüllt',
-      undecidable: 'Nicht entscheidbar',
-      notApplicable: 'Nicht einschlägig',
-      noElements: 'Keine Bauteile',
-    },
+    moreValues: 'Weitere Werte: {count}',
+    truncated: 'Nicht alle Werte und Bauteile sind hier aufgelistet.',
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
       byUnknown: 'Bestätigt am {when}',
@@ -205,7 +192,7 @@ export const bim: typeof en.bim = {
       notePlaceholder: 'z. B. anhand der Zeichnung geprüft, mit dem Brandschutzplaner abgestimmt …',
     },
     card: {
-      export: 'Offene Punkte als BCF',
+      export: 'Fehlende Angaben als BCF',
       unresolved: '{count} der angeforderten Regeln sind nicht im Katalog.',
       unresolvedOne: 'Eine der angeforderten Regeln ist nicht im Katalog.',
       none: 'Keine der angeforderten Anforderungen ist im Katalog.',
@@ -213,35 +200,14 @@ export const bim: typeof en.bim = {
     shoppingList: {
       title: 'Was dem Modell fehlt',
       description:
-        'Ergänzen Sie diese Werte im CAD, dann werden die Anforderungen oben entscheidbar. Das ist die Liste, keine Note.',
+        'Ergänzen Sie diese Werte im CAD, dann lassen sich die Anforderungen beurteilen.',
       count: 'an {count} Bauteilen',
       countOne: 'an einem Bauteil',
     },
     export: {
-      action: '{count} offene Punkte als BCF',
-      actionOne: 'Ein offener Punkt als BCF',
+      action: 'Fehlende Angaben als BCF ({count})',
+      actionOne: 'Fehlende Angabe als BCF',
       hint: 'BCF 2.1 — öffnet in ArchiCAD, Revit, Solibri oder BIMcollab als Aufgabenliste und markiert die betroffenen Bauteile im Modell. Bereits bestätigte Anforderungen sind darin als erledigt markiert.',
-    },
-  },
-  complianceDiff: {
-    title: 'Was diese Fassung verändert hat',
-    description:
-      'Führt die Anforderungsprüfung auf beiden Fassungen aus und listet nur, was sich geändert hat — gegenüber {previous}.',
-    run: 'Anforderungsstatus vergleichen',
-    running: 'Wird verglichen…',
-    failed: 'Der Statusvergleich konnte nicht durchgeführt werden.',
-    unchanged: 'Keine Anforderung hat ihren Status zwischen diesen beiden Fassungen geändert.',
-    truncated:
-      'Mindestens eine Fassung wurde nur teilweise eingelesen — dieser Vergleich deckt jeweils nur einen Teil des Gebäudes ab. „Unverändert“ heißt hier nicht, dass sich nichts geändert hat.',
-    counts:
-      '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} erfüllt/nicht erfüllt/nicht entscheidbar',
-    trend: {
-      broken: 'neu nicht erfüllt',
-      undecidable: 'jetzt nicht entscheidbar',
-      moved: 'weiterhin nicht erfüllt, andere Anzahl',
-      gone: 'nichts mehr zu prüfen',
-      decidable: 'jetzt entscheidbar und erfüllt',
-      resolved: 'jetzt erfüllt',
     },
   },
   schedule: {

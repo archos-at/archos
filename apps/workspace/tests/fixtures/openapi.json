@@ -39971,137 +39971,6 @@
         }
       }
     },
-    "/api/projects/{id}/requirement-check": {
-      "post": {
-        "operationId": "project-requirement-check",
-        "summary": "Judge a stair or a room height measured on a plan or read from a document",
-        "description": "What the edition in force at the site says of a `subject` (stairs: riser and going; habitable rooms: clear height), with the point, its words and its exceptions, and one verdict per item you measured: the same record and the same judgement as the check of a building model. Read the values from the document first and say where each stands (`readFrom`). `undecidable` where a value or the case is missing, or the text only calls a higher value sufficient. `noVerdict` says why nothing is judged, such as no released requirement: read the text with law-lookup and passage-read then, and call your own comparison a hint. For a building model use bim-model-query with op `compliance`. Changes nothing. Needs project:view.",
-        "tags": [
-          "knowledge"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "subject": {
-                    "type": "string",
-                    "enum": [
-                      "stair_flight",
-                      "habitable_room"
-                    ],
-                    "description": "What is measured: a flight of stairs or a habitable room."
-                  },
-                  "items": {
-                    "default": [],
-                    "description": "Empty reads the requirement alone.",
-                    "maxItems": 100,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "label": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200,
-                          "description": "What was measured, e.g. the room or the stair."
-                        },
-                        "readFrom": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 500,
-                          "description": "The document and the words or the dimension the values were read from."
-                        },
-                        "values": {
-                          "type": "object",
-                          "propertyNames": {
-                            "type": "string",
-                            "enum": [
-                              "stair_riser_cm",
-                              "stair_going_cm",
-                              "room_clear_height_m"
-                            ]
-                          },
-                          "additionalProperties": {
-                            "type": "number",
-                            "exclusiveMinimum": 0,
-                            "maximum": 100000
-                          },
-                          "description": "The measured values. Leave one out that the document does not state: a slab level or a gross height is no clear height."
-                        },
-                        "case": {
-                          "description": "The kind it is, word for word as `requirement.statements[].case` names it; only when it is known.",
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      },
-                      "required": [
-                        "label",
-                        "readFrom",
-                        "values"
-                      ],
-                      "additionalProperties": false
-                    }
-                  }
-                },
-                "required": [
-                  "subject"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Judge a stair or a room height measured on a plan or read from a document",
-          "readOnlyHint": true,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
     "/api/sites/resolve": {
       "get": {
         "operationId": "site-resolve",
@@ -40400,7 +40269,7 @@
     "/api/projects/{id}/bim/checks": {
       "post": {
         "operationId": "bim-check-confirm",
-        "summary": "Confirm an OIB rule for a model revision",
+        "summary": "Confirm a subject of the model check for a model revision",
         "description": "Record that the person has judged `ruleId` satisfied for the model revision `modelId` (bim-model-get `view: list`), with an optional `note`. The confirming identity is the signed-in person, never the body. Needs project:edit. Only call it on the person’s explicit judgement.",
         "tags": [
           "bim"
@@ -40480,7 +40349,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Confirm an OIB rule for a model revision",
+          "title": "Confirm a subject of the model check for a model revision",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -40489,8 +40358,8 @@
       },
       "get": {
         "operationId": "bim-check-list",
-        "summary": "List the human verdicts on the OIB rules",
-        "description": "The confirmations people recorded for a project’s OIB rule catalogue: which rule, which model revision, who confirmed it and the note. These settle what the model’s published values cannot. Needs project:view.",
+        "summary": "List what people confirmed in the model check",
+        "description": "The confirmations people recorded for the subjects of a project’s model check: which subject (`ruleId`), which model revision, who confirmed it and the note. A confirmation is that person’s judgement, not the model’s. Needs project:view.",
         "tags": [
           "bim"
         ],
@@ -40533,7 +40402,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List the human verdicts on the OIB rules",
+          "title": "List what people confirmed in the model check",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -40542,7 +40411,7 @@
       },
       "delete": {
         "operationId": "bim-check-withdraw",
-        "summary": "Withdraw a confirmed OIB rule",
+        "summary": "Withdraw a confirmation in the model check",
         "description": "Take back the confirmation of `ruleId` for one model revision `modelId`; confirmations are keyed per revision, so both are required. Needs project:edit. Re-confirm with `act: confirm`.",
         "tags": [
           "bim"
@@ -40611,7 +40480,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Withdraw a confirmed OIB rule",
+          "title": "Withdraw a confirmation in the model check",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -40622,8 +40491,8 @@
     "/api/projects/{id}/bim/checks/export": {
       "get": {
         "operationId": "bim-checks-export",
-        "summary": "Export the check register as a BCF archive",
-        "description": "The project’s OIB rule check ledger for one model as a BCF 2.1 zip, a topic per finding. Name the model by `modelId` or `model` (file name) and state `buildingClass` (1 to 5) and `mainUse`, or rules needing them stand down. Attached up to 5 MiB; beyond that use `view: list`. The most expensive read: it runs the whole catalogue and is rate limited. Needs the ifc-models feature.",
+        "summary": "Export the values a model lacks as a BCF archive",
+        "description": "What bim-model-query `op: compliance` found missing in one model as a BCF 2.1 zip, a topic per subject, with the confirmations people recorded. It holds no verdict. Name the model by `modelId` or `model` (file name). Attached up to 5 MiB; beyond that use `view: list`. It reads the whole model and is rate limited. Needs the ifc-models feature.",
         "tags": [
           "bim"
         ],
@@ -40660,29 +40529,6 @@
               "maxLength": 255
             },
             "description": "The model’s file name. Give this or `modelId`."
-          },
-          {
-            "name": "buildingClass",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "The building class (OIB), 1 to 5.",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 5
-            },
-            "description": "The building class (OIB), 1 to 5."
-          },
-          {
-            "name": "mainUse",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "The main use as in bim-model-query; an unknown value is treated as not stated.",
-              "type": "string",
-              "maxLength": 100
-            },
-            "description": "The main use as in bim-model-query; an unknown value is treated as not stated."
           }
         ],
         "responses": {
@@ -40720,7 +40566,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Export the check register as a BCF archive",
+          "title": "Export the values a model lacks as a BCF archive",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -40876,7 +40722,7 @@
       "post": {
         "operationId": "bim-model-query",
         "summary": "Ask a structured question of a BIM model",
-        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId, with sizes and the standard property sets (`sets` adds the authoring software’s others). `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
+        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId, with sizes and the standard property sets (`sets` adds the authoring software’s others). `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the values a building-law check needs: stairs, door passages, room heights, fire ratings, U-values and sound insulation, each value with its elements, and what the export leaves out. It gives no limit and no verdict: look up the requirement that applies to this project with knowledge-search, compare the values with the passage, and cite it with every verdict. `compare` takes the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
         "tags": [
           "bim"
         ],
@@ -40940,93 +40786,6 @@
                     "properties": {
                       "op": {
                         "const": "compliance"
-                      },
-                      "buildingClass": {
-                        "description": "Building class 1 to 5, from the project data when known; a rule that needs it stands down with its reason otherwise.",
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "mainUse": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "residential",
-                              "office",
-                              "lodging",
-                              "assembly",
-                              "healthcare",
-                              "agriculture",
-                              "manufacturing",
-                              "storage",
-                              "other"
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "The main use, from the project data when known; any other value makes rules stand down as not applicable."
-                      }
-                    },
-                    "required": [
-                      "op"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "op": {
-                        "const": "compliance-diff"
-                      },
-                      "baseModelId": {
-                        "description": "The older revision, by id from bim-model-get `view: list`.",
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "buildingClass": {
-                        "description": "Building class 1 to 5, from the project data when known.",
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "mainUse": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "residential",
-                              "office",
-                              "lodging",
-                              "assembly",
-                              "healthcare",
-                              "agriculture",
-                              "manufacturing",
-                              "storage",
-                              "other"
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "The main use, from the project data when known."
                       }
                     },
                     "required": [
@@ -42498,8 +42257,8 @@
     "/api/projects/{id}/cad/check": {
       "post": {
         "operationId": "cad-check",
-        "summary": "Check the open Archicad model against the building rules",
-        "description": "Runs the rule catalogue of bim-model-query `op: compliance` over the model as it is open now, without filing it: met, not met, or undecidable because the model does not say. It orients and never certifies. Each finding names its element by IFC GlobalId, for `act: show`. A large model answers `running` with a `callId` for cad-read `view: work`.",
+        "summary": "Read what a building-law check needs from the open Archicad model",
+        "description": "Reads the values of bim-model-query `op: compliance` from the model as it is open now, without filing it, and says what the model leaves out. It gives no verdict: judge the values against the passage knowledge-search finds, and cite it. Each value names its elements by IFC GlobalId, for `act: show`. A large model answers `running` with a `callId` for cad-read `view: work`.",
         "tags": [
           "bim"
         ],
@@ -42560,7 +42319,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Check the open Archicad model against the building rules",
+          "title": "Read what a building-law check needs from the open Archicad model",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -54456,8 +54215,7 @@
                                     "fact_sources",
                                     "advice_policy",
                                     "terminology",
-                                    "citation_style",
-                                    "requirement"
+                                    "citation_style"
                                   ]
                                 },
                                 "territoryIds": {
@@ -55681,161 +55439,6 @@
                                           },
                                           "required": [
                                             "styles"
-                                          ],
-                                          "additionalProperties": false
-                                        }
-                                      },
-                                      "required": [
-                                        "kind",
-                                        "payloadSchema",
-                                        "payload"
-                                      ],
-                                      "additionalProperties": false
-                                    },
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "kind": {
-                                          "const": "requirement"
-                                        },
-                                        "payloadSchema": {
-                                          "const": "requirement.v1"
-                                        },
-                                        "payload": {
-                                          "type": "object",
-                                          "properties": {
-                                            "subject": {
-                                              "type": "string",
-                                              "enum": [
-                                                "stair_flight",
-                                                "habitable_room"
-                                              ]
-                                            },
-                                            "clause": {
-                                              "type": "string",
-                                              "minLength": 1,
-                                              "maxLength": 80
-                                            },
-                                            "statements": {
-                                              "minItems": 1,
-                                              "maxItems": 30,
-                                              "type": "array",
-                                              "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                  "case": {
-                                                    "description": "The kind, as the text names it; omitted: all.",
-                                                    "type": "string",
-                                                    "minLength": 3,
-                                                    "maxLength": 200
-                                                  },
-                                                  "clause": {
-                                                    "type": "string",
-                                                    "minLength": 1,
-                                                    "maxLength": 80
-                                                  },
-                                                  "quote": {
-                                                    "type": "string",
-                                                    "minLength": 1,
-                                                    "maxLength": 1500,
-                                                    "description": "As a cited capture has it; of a table, one row."
-                                                  },
-                                                  "force": {
-                                                    "type": "string",
-                                                    "enum": [
-                                                      "required",
-                                                      "sufficient"
-                                                    ],
-                                                    "description": "sufficient: counts as met here; a miss is no breach."
-                                                  },
-                                                  "limits": {
-                                                    "minItems": 1,
-                                                    "maxItems": 10,
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "object",
-                                                      "properties": {
-                                                        "of": {
-                                                          "type": "object",
-                                                          "propertyNames": {
-                                                            "type": "string",
-                                                            "enum": [
-                                                              "stair_riser_cm",
-                                                              "stair_going_cm",
-                                                              "room_clear_height_m"
-                                                            ]
-                                                          },
-                                                          "additionalProperties": {
-                                                            "type": "number",
-                                                            "exclusiveMinimum": 0
-                                                          },
-                                                          "description": "Factor per measure: 2 × riser + going is {stair_riser_cm: 2, stair_going_cm: 1}."
-                                                        },
-                                                        "min": {
-                                                          "type": "number",
-                                                          "exclusiveMinimum": 0
-                                                        },
-                                                        "max": {
-                                                          "type": "number",
-                                                          "exclusiveMinimum": 0
-                                                        },
-                                                        "target": {
-                                                          "type": "number",
-                                                          "exclusiveMinimum": 0
-                                                        },
-                                                        "tolerance": {
-                                                          "type": "number",
-                                                          "exclusiveMinimum": 0
-                                                        }
-                                                      },
-                                                      "required": [
-                                                        "of"
-                                                      ],
-                                                      "additionalProperties": false
-                                                    }
-                                                  }
-                                                },
-                                                "required": [
-                                                  "clause",
-                                                  "quote",
-                                                  "force",
-                                                  "limits"
-                                                ],
-                                                "additionalProperties": false
-                                              }
-                                            },
-                                            "exceptions": {
-                                              "default": [],
-                                              "description": "Points allowing a departure.",
-                                              "maxItems": 20,
-                                              "type": "array",
-                                              "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                  "clause": {
-                                                    "type": "string",
-                                                    "minLength": 1,
-                                                    "maxLength": 80
-                                                  },
-                                                  "quote": {
-                                                    "type": "string",
-                                                    "minLength": 1,
-                                                    "maxLength": 1500,
-                                                    "description": "As a cited capture has it; of a table, one row."
-                                                  }
-                                                },
-                                                "required": [
-                                                  "clause",
-                                                  "quote"
-                                                ],
-                                                "additionalProperties": false
-                                              }
-                                            }
-                                          },
-                                          "required": [
-                                            "subject",
-                                            "clause",
-                                            "statements"
                                           ],
                                           "additionalProperties": false
                                         }

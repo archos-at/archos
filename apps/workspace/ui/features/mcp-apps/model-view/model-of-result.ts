@@ -3,18 +3,14 @@ import { z } from 'zod'
 
 const text = z.string().nullable().optional()
 
-const verdictSchema = z.object({ globalId: z.string(), name: text, storeyName: text, reading: z.string() })
-const ruleSchema = z.object({
-  clause: z.string(),
-  'richtlinie': z.string().optional(),
+const readElementSchema = z.object({ globalId: z.string(), name: text, storeyName: text })
+const subjectSchema = z.object({
   titleDe: z.string(),
-  thresholdDe: z.string(),
-  applicable: z.boolean(),
-  failed: z.number(),
-  undecidable: z.number(),
-  failures: z.array(verdictSchema),
-  unknowns: z.array(verdictSchema),
-}).transform(({ ['richtlinie']: guideline, ...rule }) => ({ ...rule, guideline }))
+  read: z.number(),
+  unread: z.number(),
+  readings: z.array(z.object({ reading: z.string(), total: z.number(), elements: z.array(readElementSchema) })),
+  unknowns: z.array(readElementSchema.extend({ reading: z.string() })),
+})
 const elementSchema = z.object({ globalId: z.string(), name: text, storeyName: text, ifcType: z.string(), typeName: text })
 const value = z.union([z.string(), z.number(), z.boolean(), z.null()]).catch(null)
 const elementDetailSchema = elementSchema.extend({
@@ -31,7 +27,7 @@ const resultSchema = z.object({
   summary: z.string(),
   total: z.number().optional(),
   units: z.object({ length: unit, area: unit, volume: unit }).optional().catch(undefined),
-  compliance: z.array(ruleSchema).optional(),
+  compliance: z.array(subjectSchema).optional(),
   elements: z.array(elementSchema).optional(),
   element: elementDetailSchema.nullable().optional(),
   schedule: z
@@ -45,7 +41,7 @@ const resultSchema = z.object({
     .optional(),
 })
 
-export type Standing = 'fail' | 'unknown' | 'shown'
+export type Standing = 'unknown' | 'shown'
 
 export interface NamedElement {
   globalId: string
@@ -75,8 +71,8 @@ export interface ModelAnswer {
   summary: string
   kind: 'check' | 'rooms' | 'elements' | 'facts'
   groups: ElementGroup[]
-  failed: number
-  undecided: number
+  read: number
+  unread: number
   rooms: { count: number; area: number | null } | null
   areaUnit: string
 }
@@ -85,25 +81,29 @@ export const plainType = (ifcType: string): string => ifcType.replace(/^Ifc/, ''
 
 type Result = z.infer<typeof resultSchema>
 
-function checkGroups(rules: NonNullable<Result['compliance']>): ElementGroup[] {
-  const applicable = rules.filter((rule) => rule.applicable)
-  const groupOf = (standing: 'fail' | 'unknown') =>
-    applicable.flatMap((rule, index): ElementGroup[] => {
-      const found = standing === 'fail' ? rule.failures : rule.unknowns
-      if (found.length === 0) return []
+type Subject = NonNullable<Result['compliance']>[number]
+
+function checkGroups(subjects: readonly Subject[]): ElementGroup[] {
+  const groupOf = (standing: Standing, total: (subject: Subject) => number, elementsOf: (subject: Subject) => Subject['unknowns']) =>
+    subjects.flatMap((subject, index): ElementGroup[] => {
+      const elements = elementsOf(subject)
+      if (elements.length === 0) return []
       return [
         {
           key: `${standing}-${index}`,
           standing,
-          title: rule.titleDe,
-          note: [rule.thresholdDe, [rule.guideline, rule.clause].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+          title: subject.titleDe,
+          note: null,
           area: null,
-          total: standing === 'fail' ? rule.failed : rule.undecidable,
-          elements: found.map((one) => ({ globalId: one.globalId, name: one.name ?? null, storey: one.storeyName ?? null, type: null, says: one.reading, area: null, standing })),
+          total: total(subject),
+          elements: elements.map((one) => ({ globalId: one.globalId, name: one.name ?? null, storey: one.storeyName ?? null, type: null, says: one.reading, area: null, standing })),
         },
       ]
     })
-  return [...groupOf('fail'), ...groupOf('unknown')]
+  return [
+    ...groupOf('shown', ({ read }) => read, ({ readings }) => readings.flatMap(({ reading, elements }) => elements.map((element) => ({ ...element, reading })))),
+    ...groupOf('unknown', ({ unread }) => unread, ({ unknowns }) => unknowns),
+  ]
 }
 
 function groupsOf(result: Result): ElementGroup[] {
@@ -140,15 +140,14 @@ export function modelOfResult(result: Pick<CallToolResult, 'structuredContent' |
   if (!parsed.success) return null
   const { model, summary, compliance = [], schedule } = parsed.data
   const groups = groupsOf(parsed.data)
-  const checked = compliance.filter((rule) => rule.applicable)
   return {
     modelId: model.id,
     file: model.filename,
     summary,
     kind: parsed.data.compliance ? 'check' : schedule ? 'rooms' : groups.length > 0 ? 'elements' : 'facts',
     groups,
-    failed: checked.reduce((sum, rule) => sum + rule.failed, 0),
-    undecided: checked.reduce((sum, rule) => sum + rule.undecidable, 0),
+    read: compliance.reduce((sum, subject) => sum + subject.read, 0),
+    unread: compliance.reduce((sum, subject) => sum + subject.unread, 0),
     areaUnit: schedule?.units?.area || 'm²',
     rooms: schedule ? { count: schedule.totals.rooms, area: schedule.totals.netFloorArea } : null,
   }

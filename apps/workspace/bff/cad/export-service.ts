@@ -2,15 +2,11 @@ import 'server-only'
 import { z } from 'zod'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ApiError, UnprocessableError } from '@/lib/api/errors'
-import { contextForPage } from '@/lib/base-knowledge/context/service'
-import { siteRules, storeyFacts } from '@/lib/bim/compliance-run'
-import { sourceOfRule } from '@/lib/bim/rule-report'
-import { bimRuleFacts } from '@/lib/bim/rule-facts'
-import { missingPropertyShoppingList, runBimRules } from '@/lib/bim/rules'
+import { storeyFacts } from '@/lib/bim/compliance-run'
+import { readBimSubjects } from '@/lib/bim/readings'
 import { BIM_ELEMENT_LIMIT } from '@/lib/bim/service'
 import type { CadCall } from '@/lib/db/schema/cad'
 import { forgetBlobs, readBlob } from '@/lib/files/blobs'
-import { getProjectProfile } from '@/lib/project-profile/profile-service'
 import { finishedCall, modelOf, personOf, place } from './ask'
 import { findCall, saveWork, withdrawQueuedCall } from './call-repository'
 import { saveCheck } from './change-repository'
@@ -23,51 +19,25 @@ import { documentOf, fileModelVersion } from './states/model-document'
 import { linkToModel } from './states/model-link'
 import { findModel } from './states/state-repository'
 import { checkView } from './views'
-import { cadCoverage, type CadCallPurpose, type CadCheckReport, type CadCoverage, type CadFileUse, type CadFinding, type CadWorkDone, type CadWorkView } from './wire'
+import { cadCoverage, type CadCallPurpose, type CadCheckReport, type CadCoverage, type CadFileUse, type CadWorkDone, type CadWorkView } from './wire'
 
 const EXPORT_MS = 15 * 60_000
 const EXPORT_WAIT_MS = 100_000
-const FINDINGS_SHOWN = 200
 
 type ExportPurpose = Extract<CadCallPurpose, { use: CadFileUse }>
 
-const findings = (verdicts: readonly (CadFinding & { status?: unknown })[]): CadFinding[] =>
-  verdicts.slice(0, FINDINGS_SHOWN).map(({ globalId, name, storeyName, reading }) => ({ globalId, name, storeyName, reading }))
-
-async function reportOn(session: AuthorizedSession, projectId: string, ifc: Uint8Array, fileName: string): Promise<Omit<CadCheckReport, 'coverage'>> {
+async function reportOn(ifc: Uint8Array, fileName: string): Promise<Omit<CadCheckReport, 'coverage'>> {
   const { extractIfcModel, IfcExtractionError } = await import('@/lib/bim/extract')
   const buffer = ifc.buffer.slice(ifc.byteOffset, ifc.byteOffset + ifc.byteLength) as ArrayBuffer
   const model = await extractIfcModel(buffer, fileName, { elementLimit: BIM_ELEMENT_LIMIT }).catch((error: unknown) => {
     if (error instanceof IfcExtractionError) throw new UnprocessableError(`The exported model could not be read: ${error.message}`, { reason: 'archicad', changed: 'none' })
     throw error
   })
-  const [{ profile }, context] = await Promise.all([getProjectProfile(session, projectId), contextForPage(session.organizationId, projectId)])
-  const { buildingClass, mainUse } = bimRuleFacts(profile.facts)
-  const site = await siteRules(session.organizationId, context)
-  const facts = { buildingClass, mainUse, bases: site.bases, lengthScale: model.units.length?.siScale ?? null, storeys: storeyFacts(model) }
-  const results = runBimRules(model.elements, facts, site.rules)
-  const applicable = results.filter((rule) => rule.applicable)
-  return {
-    buildingClass,
-    mainUse,
-    elementCount: model.elements.length,
-    truncated: model.truncatedAt != null,
-    rulesNotApplicable: results.length - applicable.length,
-    rules: applicable.map((rule) => ({
-      ruleId: rule.ruleId,
-      source: sourceOfRule(rule),
-      clause: rule.clause,
-      title: rule.titleDe,
-      threshold: rule.thresholdDe,
-      hint: rule.hint ?? null,
-      passed: rule.passed,
-      failed: rule.failed,
-      undecidable: rule.undecidable,
-      failures: findings(rule.failures),
-      unknowns: findings(rule.unknowns),
-    })),
-    missing: missingPropertyShoppingList(results).map(({ path, elements }) => ({ path, elements })),
-  }
+  const subjects = readBimSubjects(model.elements, {
+    lengthScale: model.units.length?.siScale ?? null,
+    storeys: storeyFacts(model),
+  })
+  return { elementCount: model.elements.length, truncated: model.truncatedAt != null, subjects }
 }
 
 const coverageOf = (result: unknown): CadCoverage[] | null => z.object({ coverage: cadCoverage }).safeParse(result).data?.coverage ?? null
@@ -90,7 +60,7 @@ async function consumeExport(session: AuthorizedSession, call: CadCall, purpose:
   const ifc = await readBlob(session.organizationId, fileId)
   if (!ifc) throw notArrived()
   const owner = personOf(session)
-  const report = { ...(await reportOn(session, projectId, ifc, fileName)), coverage }
+  const report = { ...(await reportOn(ifc, fileName)), coverage }
   const check = await saveCheck(owner, { projectId, projectKey, cadProjectName, modelRevision, report })
   await tellPerson(owner, { kind: 'cad.check', projectId })
   return { status: 'checked', check: { ...checkView(check, []), changedSince: false } }

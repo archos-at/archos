@@ -875,7 +875,6 @@
       "routes": {
         "classification": "classification-evaluate",
         "consistency": "project-consistency-check",
-        "measured": "project-requirement-check",
         "cleanup": "project-cleanup-propose"
       }
     },
@@ -3774,12 +3773,6 @@
         "projectId": "params.id"
       }
     },
-    "project-requirement-check": {
-      "body": true,
-      "renamed": {
-        "projectId": "params.id"
-      }
-    },
     "site-resolve": {
       "query": [
         "q"
@@ -3832,9 +3825,7 @@
     "bim-checks-export": {
       "query": [
         "modelId",
-        "model",
-        "buildingClass",
-        "mainUse"
+        "model"
       ],
       "renamed": {
         "projectId": "params.id"
@@ -5034,7 +5025,6 @@
     "project-parties-get",
     "project-profile-get",
     "project-record-get",
-    "project-requirement-check",
     "project-root-sort-get",
     "project-same-address-list",
     "project-sheet-list",

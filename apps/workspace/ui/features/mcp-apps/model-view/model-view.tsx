@@ -22,14 +22,12 @@ export function ModelView({ app, result, hostContext }: ViewProps) {
   return <Model key={answer.modelId} app={app} answer={answer} hostContext={hostContext} />
 }
 
-const WORST_FIRST: readonly Standing[] = ['shown', 'unknown', 'fail']
-
-/** Each element once: one that fails anywhere is a failing element, whatever else the answer says of it. */
+/** Each element once: one that lacks a value anywhere shows as lacking it, whatever else the answer says of it. */
 function markedIn(groups: readonly ElementGroup[]): Map<string, NamedElement> {
   const marked = new Map<string, NamedElement>()
   for (const element of groups.flatMap((group) => group.elements)) {
     const held = marked.get(element.globalId)
-    if (!held || WORST_FIRST.indexOf(element.standing) > WORST_FIRST.indexOf(held.standing)) marked.set(element.globalId, element)
+    if (!held || (held.standing === 'shown' && element.standing === 'unknown')) marked.set(element.globalId, element)
   }
   return marked
 }
@@ -103,9 +101,9 @@ function Model({ app, answer, hostContext }: { app: HostApp; answer: ModelAnswer
 function Headline({ answer }: { answer: ModelAnswer }) {
   const t = useTranslations(mcpAppsCopy)
   const words = useModelWords(answer.areaUnit)
-  const { kind, failed, undecided, rooms, groups, summary, file } = answer
+  const { kind, read, unread, rooms, groups, summary, file } = answer
   const title = {
-    check: failed > 0 ? t('modelView.failing', { count: failed }) : t('modelView.allMet'),
+    check: t('modelView.read', { count: read }),
     rooms: rooms ? t('modelView.rooms', { count: rooms.count, area: rooms.area === null ? '–' : words.area(rooms.area) }) : file,
     elements: t('modelView.found', { count: groups.reduce((sum, group) => sum + group.total, 0) }),
     facts: file,
@@ -116,7 +114,7 @@ function Headline({ answer }: { answer: ModelAnswer }) {
         {title}
       </h1>
       <p className="text-muted-foreground text-sm text-pretty">
-        {kind === 'check' ? [undecided > 0 && `${t('modelView.undecided', { count: undecided })}.`, t('modelView.checkNote')].filter(Boolean).join(' ') : kind === 'facts' ? summary : file}
+        {kind === 'check' ? [unread > 0 && `${t('modelView.unread', { count: unread })}.`, t('modelView.checkNote')].filter(Boolean).join(' ') : kind === 'facts' ? summary : file}
       </p>
     </header>
   )
@@ -197,7 +195,7 @@ function Picked({ app, answer, element }: { app: HostApp; answer: ModelAnswer; e
         <h2 className="font-medium break-words">{name || known || t('modelView.unnamed')}</h2>
         <p className="text-muted-foreground text-xs">{[known, storey].filter(Boolean).join(', ')}</p>
       </header>
-      {says && <p className={cn('text-sm text-pretty', standing === 'fail' && 'text-error')}>{says}</p>}
+      {says && <p className="text-sm text-pretty">{says}</p>}
       {facts === 'reading' ? (
         <span aria-hidden className="bg-pressed rounded-inline h-4 w-2/3 animate-skeleton-shimmer motion-reduce:animate-none" />
       ) : facts === null ? (

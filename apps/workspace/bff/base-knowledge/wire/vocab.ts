@@ -70,7 +70,6 @@ export const RULESET_PURPOSES = [
   'advice_policy',
   'terminology',
   'citation_style',
-  'requirement',
 ] as const
 export type RulesetPurpose = (typeof RULESET_PURPOSES)[number]
 
@@ -83,7 +82,6 @@ export const RULESET_PAYLOAD_SCHEMAS = [
   'advice_policy.v1',
   'terminology.v1',
   'citation_style.v1',
-  'requirement.v1',
 ] as const
 export type RulesetPayloadSchema = (typeof RULESET_PAYLOAD_SCHEMAS)[number]
 

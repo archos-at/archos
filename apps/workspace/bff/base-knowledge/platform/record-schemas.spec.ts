@@ -24,13 +24,6 @@ describe('recordSchemas', () => {
     expect(text).toContain('"default":{}')
   })
 
-  it('says once that every object is closed, and keeps what an open map takes', () => {
-    const text = JSON.stringify(all)
-    expect(all.closed).toContain('any other is refused')
-    expect(text).not.toContain('"additionalProperties":false')
-    expect(text).toContain('"additionalProperties":{')
-  })
-
   it('writes the decision table once, and a ruleset’s body and an edition’s scope reference it', () => {
     const text = JSON.stringify(all.recordTypes)
     expect(all.$defs?.['decision_table.v1']).toMatchObject({ type: 'object', required: expect.arrayContaining(['inputs', 'rows']) })
