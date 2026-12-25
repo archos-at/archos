@@ -7,6 +7,8 @@ import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { latestFinishedAssistantMessage } from '@/features/chat/finished-answer'
+import { useChatStore } from '@/features/chat/store'
 import { searchHref, withSearchOrigin } from '@/features/search/lib/search-hrefs'
 import { documentTitle } from '@/lib/documents/display-name'
 import type { SearchScopeQuery } from '@/lib/search/search-wire'
@@ -25,10 +27,10 @@ export interface DocumentAnswerSearch {
 
 interface DocumentAnswerCardProps {
   title: string
-  query?: string | null
   documents: SurfacedDocument[]
   search?: DocumentAnswerSearch | null
   projectId?: string | null
+  messageId?: string
 }
 
 export function documentAnswerSearchHref(search: DocumentAnswerSearch, projectId: string | null): string {
@@ -38,10 +40,13 @@ export function documentAnswerSearchHref(search: DocumentAnswerSearch, projectId
   return searchHref(scope, { text: search.text })
 }
 
-export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: _query, documents, search, projectId }) => {
+export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, documents, search, projectId, messageId }) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
   const { resolved, isLoading, error, retry } = useSurfacedDocuments(documents, projectId ?? null)
+  const inLatestAnswer = useChatStore(
+    (s) => messageId !== undefined && latestFinishedAssistantMessage(s.currentConversation?.messages)?.id === messageId,
+  )
   const peekedOnce = useRef<string | null>(null)
   const pathname = usePathname() ?? ''
   const query = useSearchParams()?.toString() ?? ''
@@ -64,11 +69,11 @@ export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: 
   const single = !isLoading && !error && ready.length === 1 && cells.length === 1 ? ready[0] : null
 
   useEffect(() => {
-    if (!single?.file) return
+    if (!inLatestAnswer || !single?.file) return
     if (peekedOnce.current === single.file.id) return
     peekedOnce.current = single.file.id
     peekFile(single.file, single.entry.docSource, projectId)
-  }, [single, projectId])
+  }, [inLatestAnswer, single, projectId])
 
   if (documents.length === 0) return null
 

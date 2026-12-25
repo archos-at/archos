@@ -84,6 +84,7 @@ function cardContent({ card, index, projectId, messageId, decisionsMustPersist, 
         documents={(card.documents ?? []) as SurfacedDocument[]}
         search={card.search ?? null}
         projectId={projectId}
+        messageId={messageId}
       />
     )
   }
