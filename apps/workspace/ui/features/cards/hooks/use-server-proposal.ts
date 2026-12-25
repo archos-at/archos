@@ -115,7 +115,7 @@ export function useServerProposal<K extends ProposedChangeKind>(
   useEffect(() => {
     if (!failed) return
     const onReturn = () => {
-      if (document.visibilityState !== 'hidden') reread()
+      if (document.visibilityState !== 'hidden' && live.current.read.status === 'failed') reread()
     }
     document.addEventListener('visibilitychange', onReturn)
     window.addEventListener('focus', onReturn)
