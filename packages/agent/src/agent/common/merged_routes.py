@@ -74,6 +74,24 @@ def _routes(name: str, given: dict[str, Any]) -> str | dict[str, str] | None:
     return operation["routes"].get(value) if isinstance(value, str) else None
 
 
+@cache
+def _reads() -> frozenset[str]:
+    return frozenset(_generated()["reads"])
+
+
+@cache
+def _model_starting() -> frozenset[str]:
+    return frozenset(_generated()["startsModel"])
+
+
+def only_reads(name: str, given: Any) -> bool:
+    return route_of(name, given) in _reads()
+
+
+def starts_model(name: str, given: Any) -> bool:
+    return route_of(name, given) in _model_starting()
+
+
 def route_of(name: str, given: Any) -> str:
     given = given if isinstance(given, dict) else {}
     routes = _routes(name, given)

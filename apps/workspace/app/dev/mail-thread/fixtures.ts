@@ -44,6 +44,12 @@ export function printedHeading(sentAt: string, name: string, domain: string): st
   return `${part('day')}.${part('month')}.${part('year')} ${part('hour')}:${part('minute')} · ${name} (${domain})`
 }
 
+const PARTIES: Record<string, MailThreadEntryView['party']> = {
+  'ma37.wien.gv.at': { id: fixtureId('party:behoerde'), name: 'MA 37 – Baupolizei', role: { key: 'authority' } },
+  'statik-weber.at': { id: fixtureId('party:statik'), name: 'Statik Weber', role: { key: 'structural' } },
+  'huber-architektur.at': { id: fixtureId('party:buero'), name: 'Huber Architektur', role: { key: 'internal' } },
+}
+
 export function entry(overrides: Partial<MailThreadEntryView> & { key: string; version: number }): MailThreadEntryView {
   const { key, version, ...rest } = overrides
   const sentAt = rest.sentAt ?? '2026-10-14T07:12:00.000Z'
@@ -62,6 +68,8 @@ export function entry(overrides: Partial<MailThreadEntryView> & { key: string; v
     sentAt,
     receivedAt,
     firstVersion: { id: fixtureId(`ver:thread:${version}`), number: version },
+    party: PARTIES[senderDomain] ?? null,
+    topics: [],
     original: { scanStatus: 'clean' },
     attachments: [],
     filedBy: VIEWER_ID,
@@ -91,6 +99,10 @@ export function thread(overrides: Partial<MailThreadView> = {}): MailThreadView 
     entryCount: entries.length,
     lastEntryAt: entries.at(-1)?.sentAt ?? null,
     followed: false,
+    counterpart: { id: fixtureId('party:statik'), name: 'Statik Weber', role: { key: 'structural' } },
+    partyName: 'Statik – 02.10.2026 – Stellplätze Tiefgarage',
+    topics: [{ id: fixtureId('topic:stellplaetze'), name: 'Stellplätze Tiefgarage' }],
+    canEditTopics: true,
     participantDomains: ['ma37.wien.gv.at', 'statik-weber.at', 'huber-architektur.at'],
     follows: [],
     managesFollows: false,
@@ -145,6 +157,7 @@ function threeMessages(): MailThreadEntryView[] {
       senderDomain: 'statik-weber.at',
       sentAt: '2026-10-09T09:05:00.000Z',
       receivedAt: '2026-10-09T09:07:00.000Z',
+      topics: [{ id: fixtureId('topic:lastannahme'), name: 'Träger DG – Lastannahme' }],
       attachments: [
         attachment({ position: 1, filename: 'S-101_B.pdf', disposition: 'filed', folderPath: 'Tragwerk/Statik' }),
         attachment({ position: 2, filename: 'Lastannahmen.xlsx', disposition: 'already_present', folderPath: 'Tragwerk/Statik/Berechnungen' }),

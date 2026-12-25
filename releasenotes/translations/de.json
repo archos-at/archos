@@ -12,6 +12,10 @@
     "de": "„Alle Räume“ auf der Raumkarte und im einzigen Abschnitt „Räume“ unter „Details“ neben „Raum messen“ listet alle erfassten Räume, die Gesamtzahl ohne Außenflächen und die Excel-Raumliste auf. Wenn die Raumstempel zu einem anderen Maßstab als der Plankopf passen, zeigt „Maßstab prüfen“ oberhalb des Plans an, welcher Maßstab gilt. Ein Raum, der mit einem bestätigten Maßstab gemessen wurde, zeigt nie „≈“."
   },
   {
+    "en": "\"Als Stand zitieren\" beside an e-mail opens its text to select the passage that states what was agreed. Confirm it at once or leave it for a project member to confirm; earlier states stay visible as superseded.",
+    "de": "„Als Stand zitieren“ öffnet neben einer E-Mail deren Text, damit Sie die Passage auswählen können, in der die Vereinbarung festgehalten ist. Bestätigen Sie den Stand sofort oder überlassen Sie die Bestätigung einem Projektmitglied; frühere Stände bleiben weiterhin als überholt sichtbar."
+  },
+  {
     "en": "\"Check photo\" now appears only on a photo from the building site. The side panel of a report or a drawing no longer offers to compare it with the open marks.",
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
@@ -174,6 +178,10 @@
   {
     "en": "A Punkt that the guideline prints as a sentence and a table, such as OIB-Richtlinie 2 Punkt 3.1.1 on Brandabschnitte, is now found with both: the rule that residential use is separated from other uses above 1.200 m² or 400 m² stands beside the table instead of being left out.",
     "de": "Ein Punkt, den die Richtlinie sowohl als Satz als auch als Tabelle ausweist, etwa OIB-Richtlinie 2 Punkt 3.1.1 zu Brandabschnitten, ist jetzt in beiden Darstellungen auffindbar: Die Regel, dass Wohnnutzung bei mehr als 1.200 m² bzw. 400 m² von anderen Nutzungen getrennt wird, steht neben der Tabelle, statt zu fehlen."
+  },
+  {
+    "en": "A Thema's page now shows its Vereinbarter Stand: what was last agreed, quoted word for word from the e-mail that says so, with that e-mail's date, party and Verlauf.",
+    "de": "Auf der Seite eines Themas wird jetzt der Vereinbarte Stand angezeigt: was zuletzt vereinbart wurde, wortgetreu aus der entsprechenden E-Mail zitiert, samt Datum, Partei und Verlauf dieser E-Mail."
   },
   {
     "en": "A U-value, the Schrittmaßregel, an escape route's length or a room's glazing share now comes as a „Was wäre, wenn“ card, held to the Richtlinie's limit for your stair type, component or room. Change an input and the result and the verdict are recomputed on the spot; your value is marked „Ihre Annahme“ beside the source's figure, and nothing is saved.",
@@ -786,6 +794,10 @@
   {
     "en": "A door towards a room without a body in the model no longer counts as an exit, and a way across the open air no longer counts as a connection between two rooms.",
     "de": "Eine Tür zu einem Raum ohne Raumkörper im Modell zählt nicht mehr als Ausgang, und ein Weg durch den freien Luftraum zählt nicht mehr als Verbindung zwischen zwei Räumen."
+  },
+  {
+    "en": "A door's clear passage width is no longer taken from its wall opening. The building model answers both by name, and a door-width check compares the passage width; where the model cannot give it, the opening counts only as an upper bound and the check stays open instead of passing.",
+    "de": "Die lichte Durchgangsbreite einer Tür wird nicht mehr aus der Wandöffnung abgeleitet. Das Gebäudemodell liefert beide Werte anhand ihrer Namen, und eine Türbreitenprüfung vergleicht die Durchgangsbreite; kann das Modell sie nicht liefern, gilt die Öffnung nur als Obergrenze und die Prüfung bleibt offen, statt als bestanden zu gelten."
   },
   {
     "en": "A dot at the bell shows that there is news you have not read, for example an answer to your question. The number beside it counts only what waits for you.",
@@ -2060,6 +2072,10 @@
     "de": "Ein Zitat ab Seite 1.001 eines Dokuments wird jetzt bei der Prüfung einer Antwort gefunden. Bisher galt es als fehlend."
   },
   {
+    "en": "A quote from the shared building-law knowledge, such as an OIB guideline, is now checked and shown on its page instead of being reported as a document you do not have. Of your office's licensed copy an assistant learns whether the words stand there and on which page, never more, and checks at most 300 quotes of it per person and day.",
+    "de": "Ein Zitat aus dem gemeinsamen Baurechtswissen, etwa aus einer OIB-Richtlinie, wird jetzt auf der entsprechenden Seite geprüft und angezeigt, statt als Dokument gemeldet zu werden, auf das Sie keinen Zugriff haben. Bei der lizenzierten Kopie Ihres Büros erfährt ein Assistent nur, ob die Worte darin stehen und auf welcher Seite; pro Person und Tag prüft er höchstens 300 Zitate daraus."
+  },
+  {
     "en": "A quote that is not word for word in its source is marked as soon as the answer is finished. A slightly misremembered quote is corrected to the source's wording, but only if the source the sentence names contains it.",
     "de": "Ein Zitat, das im Wortlaut nicht mit seiner Quelle übereinstimmt, wird markiert, sobald die Antwort fertig ist. Ein leicht falsch wiedergegebenes Zitat wird auf den Wortlaut der Quelle korrigiert, aber nur, wenn die im Satz genannte Quelle es enthält."
   },
@@ -2134,6 +2150,10 @@
   {
     "en": "A report in German now ends with Quellen instead of Sources, and the note on a report that was cut short follows the report's language.",
     "de": "Ein Bericht auf Deutsch endet jetzt mit „Quellen“ statt „Sources“, und der Hinweis zu einem abgebrochenen Bericht folgt der Sprache des Berichts."
+  },
+  {
+    "en": "A request that ran very long ended with an error and lost everything found. The assistant now answers from what it has by then and says it ran short of time.",
+    "de": "Eine sehr lange laufende Anfrage endete mit einem Fehler, wodurch alle bisherigen Ergebnisse verloren gingen. Der Assistent antwortet nun mit den bis dahin vorliegenden Informationen und meldet, dass ihm die Zeit ausgegangen ist."
   },
   {
     "en": "A request that touches several files at once — putting the submission documents together, for instance — arrives as one card listing every move, so it is one decision rather than one per file.",
@@ -2696,6 +2716,10 @@
     "de": "Eine Ansicht, die {productName} in einer Antwort darstellt, kann die naheliegende nächste Frage vorschlagen, etwa was ein ausgewähltes Geschoss bedeutet. Ein Klick fügt sie in Ihr Nachrichtenfeld ein, damit Sie sie senden können; sie wird niemals automatisch gesendet. Eine Ansicht, die mehr Platz benötigt, etwa ein 3D-Modell oder eine breite Tabelle, kann im Vollbild geöffnet werden."
   },
   {
+    "en": "A waiting mail names its sender's party, and for a sender nobody has assigned yet it asks \"Wer ist das?\": one click answers it for that address or its whole domain (never a public one such as gmx.de). Every later mail from there is then known without asking.",
+    "de": "Eine wartende E-Mail zeigt, welcher Partei ihr Absender zugeordnet ist. Ist ein Absender noch niemandem zugeordnet, fragt sie „Wer ist das?“: Mit einem Klick ordnen Sie ihn dieser Adresse oder der gesamten Domain zu (niemals einer öffentlichen wie gmx.de). Jede spätere E-Mail von dort wird dann ohne Nachfrage erkannt."
+  },
+  {
     "en": "A wide view shows every page down its left edge, so a page in a long document is found by how it looks rather than by its number.",
     "de": "In der Breitansicht sehen Sie alle Seiten am linken Rand, sodass Sie eine Seite in einem langen Dokument anhand ihres Aussehens statt anhand ihrer Nummer finden."
   },
@@ -3164,6 +3188,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, liest jetzt im Leitfaden, den er zuerst öffnet, die wenigen Schritte für sieben alltägliche Aufgaben: einen Plansatz prüfen, eine Frage zum Baurecht mit Quellen beantworten, Dokumente ablegen, finden und lesen, eine Prüfrunde mit Besprechung und Protokoll durchführen, Arbeit einer Aufgabe zuweisen, ein Dokument entwerfen und ablegen sowie Fragen zum Gebäudemodell stellen."
   },
   {
+    "en": "An agent you connect to the workspace now sees which fields each step answers before it runs it, so it gets to the result with fewer tries.",
+    "de": "Ein Agent, den Sie mit dem Workspace verbinden, sieht jetzt vor der Ausführung, welche Felder jeder Schritt ausfüllt, und kommt so mit weniger Versuchen zum Ergebnis."
+  },
+  {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
@@ -3382,6 +3410,10 @@
   {
     "en": "An assistant that asks for a project's mail address no longer offers to switch off the one the project already had.",
     "de": "Ein Assistent, der nach der Mailadresse eines Projekts fragt, bietet nicht mehr an, die bisherige Projekt-Mailadresse zu deaktivieren."
+  },
+  {
+    "en": "An assistant you connect gets its answer on the first try more often: a read it asks for in slightly different words now runs, and building-model and drawing answers lead with what you asked for and set the office shelf's models apart from your project's.",
+    "de": "Ein angebundener Assistent erhält häufiger schon beim ersten Versuch eine Antwort: Eine Leseanfrage wird jetzt auch ausgeführt, wenn er sie leicht anders formuliert. Antworten zu Gebäudemodellen und Zeichnungen nennen zuerst das von Ihnen Gesuchte und unterscheiden die Modelle aus der Büroablage von den Modellen Ihres Projekts."
   },
   {
     "en": "An assistant you connect to ARCHOS gets further when it sends a call wrongly: ARCHOS refuses it, says in one line what is wrong and shows the call that works. Until now some wrong details were ignored, and the answer looked as if they had counted.",
@@ -4220,6 +4252,10 @@
     "de": "Bei Verweisen auf die veröffentlichten OIB-Richtlinien wird nun der Punkt angegeben, in dem der zitierte Text steht, etwa „Pkt. 5.1.1, S. 13“ für die Fluchtweglänge in OIB-Richtlinie 2 statt nur der darüberstehenden Überschrift („Pkt. 5.1“). Die Dokumentnummer auf dem Deckblatt wird nicht mehr als Punkt angeführt, die Formulare im Anhang der OIB-Richtlinie 6 nicht mehr als deren letzter Punkt."
   },
   {
+    "en": "Claude or another connected assistant can now work on your files themselves, for example fill in your own Raumbuch.xlsx and keep its other sheets and formulas, or put a plan page on a slide.",
+    "de": "Claude oder ein anderer verbundener Assistent kann jetzt direkt in Ihren Dateien arbeiten, zum Beispiel Ihr eigenes Raumbuch.xlsx ausfüllen und dabei die übrigen Tabellenblätter und Formeln beibehalten oder eine Planseite in eine Folie einfügen."
+  },
+  {
     "en": "Claude, Cursor and other assistants connected to Piloti now find your office's skills on their own and read the right one before they start a task, so they work the way your office has written down.",
     "de": "Claude, Cursor und andere mit Piloti verbundene Assistenten finden jetzt selbstständig die Skills Ihres Büros und lesen vor Beginn einer Aufgabe den passenden Skill, damit sie so arbeiten, wie Ihr Büro es festgelegt hat."
   },
@@ -4848,6 +4884,10 @@
     "de": "Jeder PDF- oder Bildanhang einer Mail lässt sich in der „Vorschau“ vergrößert öffnen; bei PDFs werden alle Seiten angezeigt, und Sie können zwischen den Anhängen wechseln."
   },
   {
+    "en": "Each Thema has a page listing its e-mails across all Verläufe in the order they were sent. Themen can be renamed, merged, split and deleted; the e-mails themselves stay.",
+    "de": "Jedes Thema hat eine Seite, auf der seine E-Mails aus allen Verläufen in der Reihenfolge ihres Versands aufgelistet sind. Themen können umbenannt, zusammengeführt, aufgeteilt und gelöscht werden; die E-Mails selbst bleiben erhalten."
+  },
+  {
     "en": "Each approval state now says plainly whether Piloti answers from that revision, and publishing is what makes a revision the one Piloti answers from.",
     "de": "Jeder Freigabestatus sagt jetzt klar, ob Piloti aus dieser Fassung antwortet, und erst das Veröffentlichen macht eine Fassung zu der, aus der Piloti antwortet."
   },
@@ -4898,6 +4938,10 @@
   {
     "en": "Each project now has a Steckbrief in its settings: the address, the period from start to completion, and everyone who worked on it, including former staff and external planners without a Piloti account.",
     "de": "Jedes Projekt hat jetzt in seinen Einstellungen einen Steckbrief: die Adresse, den Zeitraum vom Beginn bis zur Fertigstellung und alle, die daran mitgearbeitet haben, auch ehemalige Mitarbeitende und externe Planerinnen und Planer ohne Piloti-Konto."
+  },
+  {
+    "en": "Each project now keeps its Parteien: who the office mails with, each in one role (Bauherr, Tragwerksplanung, Prüfingenieur, TGA, Bauphysik/Brandschutz, Vermessung, Behörde, Ausführende Firma, Intern, or a role the office adds).",
+    "de": "Jedes Projekt verwaltet jetzt seine Parteien: mit wem das Büro E-Mails austauscht, jeweils mit einer Rolle (Bauherr, Tragwerksplanung, Prüfingenieur, TGA, Bauphysik/Brandschutz, Vermessung, Behörde, Ausführende Firma, Intern oder einer vom Büro hinzugefügten Rolle)."
   },
   {
     "en": "Each project now opens its Overview on a dashboard: this month's activity, documents, memory, members and the most similar past projects at a glance, each one click from where you change it. Project admins can set a usage limit for the project.",
@@ -5356,6 +5400,10 @@
     "de": "Bei einer hochgeladenen Norm liest ARCHOS Ausgabe und Bezeichnung vom Titelblatt aus und zeigt im Dialog an, worin sie vom Dateinamen abweichen. Nennt das Titelblatt eine Ausgabe, die Sie als abgelöst führen, wird dieses Exemplar mit „Abgelöst“ gekennzeichnet, sobald Sie die neue Ausgabe bestätigen."
   },
   {
+    "en": "For models uploaded from now on, the compliance check works out a swing door's passage width from its lining.",
+    "de": "Bei ab sofort hochgeladenen Modellen ermittelt die Konformitätsprüfung die Durchgangsbreite einer Drehflügeltür anhand ihrer Zarge."
+  },
+  {
     "en": "For now the setup no longer marks the OIB guidelines that only some buildings trigger (a Betriebsbau, a garage, a high-rise) with a reason for each. They return shortly, worked out from the building's facts.",
     "de": "Fürs Erste kennzeichnet das Setup die OIB-Richtlinien, die nur für bestimmte Gebäude gelten (Betriebsbau, Garage, Hochhaus), nicht mehr jeweils mit einer Begründung. Sie kommen bald zurück und werden anhand der Gebäudedaten ermittelt."
   },
@@ -5742,6 +5790,14 @@
   {
     "en": "In Tabelle 1a of the OIB guidelines 2 and 2.3, the blocks of sub-items such as \"1.2.1 Gesamtsystem oder\", \"1.2.2 Einzelkomponenten\", \"Außenschicht\" and \"Unterkonstruktion\" now read one row per item, with each value in the row and column it belongs to. The curtain walls (1.3 Vorhangfassaden) now read the same way instead of as one run of text.",
     "de": "In Tabelle 1a der OIB-Richtlinien 2 und 2.3 werden Blöcke mit Unterpunkten wie „1.2.1 Gesamtsystem oder“, „1.2.2 Einzelkomponenten“, „Außenschicht“ und „Unterkonstruktion“ nun je Unterpunkt in einer eigenen Zeile dargestellt, wobei jeder Wert in der zugehörigen Zeile und Spalte steht. Auch Vorhangfassaden (1.3 Vorhangfassaden) werden nun so dargestellt statt als durchgehender Text."
+  },
+  {
+    "en": "In a Verlauf's \"E-Mails\" tab each e-mail names its writer's party, and the Verlauf carries one uniform name: the party on the other side, the day of its first e-mail and its name, such as \"Statik – 14.10.2026 – Träger DG Lastannahme\".",
+    "de": "Im Tab „E-Mails“ eines Verlaufs wird bei jeder E-Mail die Partei des Absenders angegeben. Der Verlauf erhält ein einheitliches Namensschema: Partei auf der anderen Seite – Datum ihrer ersten E-Mail – deren Bezeichnung, zum Beispiel „Statik – 14.10.2026 – Träger DG Lastannahme“."
+  },
+  {
+    "en": "In a Verlauf's \"E-Mails\" tab, \"+ Thema\" puts the whole Verlauf, its later e-mails included, or a single e-mail under a Thema. Its first Thema becomes the last part of the Verlauf's uniform name.",
+    "de": "Im Tab „E-Mails“ eines Verlaufs ordnet „+ Thema“ entweder den gesamten Verlauf einschließlich späterer E-Mails oder eine einzelne E-Mail einem Thema zu. Das erste Thema wird zum letzten Bestandteil des einheitlichen Verlaufsnamens."
   },
   {
     "en": "In a chat of your own the agent can look at the drawings and pages in Meine Ablage. Before, it was told it may not.",
@@ -6368,6 +6424,10 @@
     "de": "Das Erwähnen einer Kollegin mit @ funktioniert jetzt schon im ersten Moment eines neuen Chats. Bisher blieb die Personenliste dann für den ganzen Chat leer."
   },
   {
+    "en": "Menus and selection lists no longer draw a thick frame around the row your mouse points at. The frame now shows only when you use the keyboard.",
+    "de": "Menüs und Auswahllisten zeigen keinen dicken Rahmen mehr um die Zeile an, auf die Sie mit der Maus zeigen. Der Rahmen wird nur noch bei Verwendung der Tastatur angezeigt."
+  },
+  {
     "en": "Menus and selection lists now have the same corners as the cards around them, so they no longer look rounder than the rest of the page.",
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
   },
@@ -6912,6 +6972,10 @@
     "de": "Auf der Startseite ist das Zitat von feld72 neu und steht neben einem Foto des gesamten feld72-Teams mit Fotograf:innen-Credit; in der Gründer:innen-Zeile steht nun, wer die drei Personen sind. Große Retina-Displays und Smartphones können nun größere Bilder erhalten, damit Screenshots und Fotos scharf bleiben, sobald die Originale in voller Größe vorliegen."
   },
   {
+    "en": "On the website's page about AI in the building model, each proposed change now moves through the checks at its own pace.",
+    "de": "Auf der Website-Seite zu KI im Gebäudemodell durchläuft jede vorgeschlagene Änderung die Prüfungen jetzt in ihrem eigenen Tempo."
+  },
+  {
     "en": "On the website, the page about comparing plan revisions no longer scrolls sideways on a phone. The round handle of the comparison stays inside the drawing.",
     "de": "Auf der Website lässt sich die Seite zum Vergleichen von Planrevisionen auf dem Smartphone nicht mehr horizontal scrollen. Der runde Schieber für den Vergleich bleibt innerhalb der Zeichnung."
   },
@@ -6966,6 +7030,10 @@
   {
     "en": "Only runs you start yourself file a report at the moment. Scheduled runs deliver their reports into their chat.",
     "de": "Vorerst legen nur Läufe, die Sie selbst starten, einen Bericht ab. Geplante Läufe liefern ihre Berichte in den jeweiligen Chat."
+  },
+  {
+    "en": "Only the project lead can take back an agreed state, with a reason. The quote, the e-mail and who confirmed and took it back stay on record.",
+    "de": "Nur die Projektleitung kann einen vereinbarten Status mit Begründung zurücknehmen. Das Angebot, die E-Mail und die Angaben dazu, wer bestätigt und zurückgenommen hat, bleiben protokolliert."
   },
   {
     "en": "Open Anmerkungen that came along with a new Fassung say so in the change list, and „Rückgängig“ takes them back to the Fassung they came from.",
@@ -7532,6 +7600,10 @@
     "de": "Projektunterlagen, die Sie hochladen oder erneut lesen, werden erneut eingelesen. Seit dem letzten Update blieb jede einzelne mit „abgelehnt“ stehen, sodass Suche, Fakten und Erkenntnisse sie nicht erfassen konnten."
   },
   {
+    "en": "Project mail can now be sorted into Themen: a Thema is a matter that can be agreed, such as \"Träger DG – Lastannahme\", with a one-sentence definition and plan numbers or building parts as tags.",
+    "de": "Projektmails können jetzt in Themen sortiert werden: Ein Thema ist ein abstimmungsfähiger Sachverhalt, etwa „Träger DG – Lastannahme“, mit einer einzeiligen Definition und Plannummern oder Bauteilen als Tags."
+  },
+  {
     "en": "Project mail names every document and folder in a long list, and suggests the folder that most of a sender's files went to even if it is not among the last four. The notice that a mail address is almost full now reaches every project of an office with many addresses.",
     "de": "Die Projektmail nennt jedes Dokument und jeden Ordner in einer langen Liste und schlägt den Ordner vor, in dem die meisten Dateien eines Absenders gelandet sind – auch wenn er nicht unter den letzten vier ist. Der Hinweis, dass eine E-Mail-Adresse fast voll ist, erreicht jetzt jedes Projekt eines Büros mit vielen Adressen."
   },
@@ -8086,6 +8158,10 @@
   {
     "en": "Signing in no longer bounces between Piloti and the login page. If a sign-in is interrupted, you now see what happened and a Try Again button instead of an error page with no way forward.",
     "de": "Beim Anmelden wechseln Sie nicht mehr zwischen Piloti und der Login-Seite hin und her. Wird die Anmeldung unterbrochen, sehen Sie jetzt, was passiert ist, und eine Schaltfläche „Erneut versuchen“ statt einer Fehlerseite ohne Möglichkeit fortzufahren."
+  },
+  {
+    "en": "Signing in no longer ends on an error page in a browser that had opened ARCHOS before. Signing in to a connector works again there as well.",
+    "de": "Bei der Anmeldung landen Sie in einem Browser, in dem ARCHOS bereits geöffnet war, nicht mehr auf einer Fehlerseite. Auch die Anmeldung bei einem Connector funktioniert dort wieder."
   },
   {
     "en": "Similar projects now shows what each comparison is based on and which facts in your brief would sharpen it. Projects with nothing in common are set apart from the rest, and you can ask Piloti about any of them in this project's chat.",
@@ -8796,6 +8872,10 @@
     "de": "Der Assistent kann jetzt in einer PDF-Zeichnung zwischen frei platzierten Punkten messen – wie beim Messen mit gedrückter Strg-Taste – und eine Messung für Sie am Planblatt belassen."
   },
   {
+    "en": "The assistant can now open a page it found on the web and read it, not only the short excerpt from the search.",
+    "de": "Der Assistent kann jetzt eine im Web gefundene Seite öffnen und lesen, nicht mehr nur den kurzen Suchauszug."
+  },
+  {
     "en": "The assistant draws on what it keeps about you personally only in chats that you alone read. In a chat you share with colleagues it leaves those notes out, because others read the answers there.",
     "de": "Der Assistent nutzt persönliche Informationen, die er über Sie gespeichert hat, nur in Chats, die nur Sie lesen. In einem Chat, den Sie mit Kolleginnen und Kollegen teilen, lässt er diese Notizen weg, weil dort auch andere die Antworten lesen."
   },
@@ -9050,6 +9130,10 @@
   {
     "en": "The controls for zooming a cited PDF were laid out past the right-hand edge of a phone screen, where they could not be reached. They now wrap onto a second line when the screen is narrow.",
     "de": "Die Zoom-Steuerelemente eines zitierten PDFs lagen außerhalb des rechten Bildschirmrands eines Smartphones und waren nicht erreichbar. Bei schmalen Bildschirmen werden sie nun in eine zweite Zeile umgebrochen."
+  },
+  {
+    "en": "The controls under the website's image gallery no longer shrink for a moment when you move to the next picture.",
+    "de": "Die Bedienelemente unter der Bildergalerie der Website werden beim Wechsel zum nächsten Bild nicht mehr kurzzeitig verkleinert."
   },
   {
     "en": "The count beside Dateien and on the start page matches the rows the list shows, and ends in \"+\" when more wait than it counted.",
@@ -9546,6 +9630,10 @@
   {
     "en": "The members of a project showed people who manage the office as having no access, although every project is open to them.",
     "de": "In der Projektmitgliederliste erscheinen Personen, die das Büro verwalten, ohne Zugriff, obwohl sie auf alle Projekte zugreifen können."
+  },
+  {
+    "en": "The menu behind your name is tidier: design and language change right there with one press, the menu stays open while you compare, and the page you are on is marked.",
+    "de": "Das Menü hinter Ihrem Namen ist übersichtlicher: Design und Sprache ändern Sie direkt dort mit einem Klick, das Menü bleibt beim Vergleichen geöffnet und die aktuelle Seite ist markiert."
   },
   {
     "en": "The menu shows all your saved searches, not only the newest 50. A name you already use is said at the field instead of a save that only fails.",

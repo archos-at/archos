@@ -5,7 +5,7 @@ config:
 
   grid-oib:imageRegistry: ghcr.io/archos-at
 
-  grid-oib:imageTag: sha-c2772ef4bca082f12aa6eba76afb139cfb9d3b96
+  grid-oib:imageTag: sha-c97b68fec7b9b02cc3751ce7e386d252797b37e1
   grid-oib:knowledgeCarry: "true"
 
   grid-oib:storageClass: premium
