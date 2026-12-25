@@ -122,7 +122,7 @@ def _stored(**overrides: Any) -> str:
         "agent_config_name": "shallow_research_agent",
         **overrides,
     }
-    return payload_crypto.serialize_encrypted(payload)
+    return payload_crypto.serialize(payload)
 
 
 def _input(stored: str) -> research_workflow.ResearchRunInput:

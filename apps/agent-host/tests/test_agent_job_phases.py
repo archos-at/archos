@@ -57,14 +57,6 @@ def statuses(monkeypatch) -> list[str]:
     return written
 
 
-@pytest.fixture
-def released(monkeypatch) -> list[str]:
-    seen: list[str] = []
-
-    monkeypatch.setattr(agent_job.AgentEventCallback, "cleanup_job_urls", lambda job_id: seen.append(f"urls:{job_id}"))
-    return seen
-
-
 def _payload(**overrides: Any) -> dict[str, Any]:
     return {
         "configure_logging": False,
@@ -80,7 +72,7 @@ def _payload(**overrides: Any) -> dict[str, Any]:
 
 
 @pytest.mark.asyncio
-async def test_a_job_already_terminal_is_never_prepared(monkeypatch, statuses, released):
+async def test_a_job_already_terminal_is_never_prepared(monkeypatch, statuses):
     statuses.append("refused")
 
     def must_not_load(_path):
@@ -91,11 +83,10 @@ async def test_a_job_already_terminal_is_never_prepared(monkeypatch, statuses, r
     await run_agent_job(**_payload())
 
     assert statuses == ["refused", "running"]
-    assert released == ["urls:job-1"]
 
 
 @pytest.mark.asyncio
-async def test_a_failure_in_prepare_is_recorded_and_the_job_released(monkeypatch, statuses, released):
+async def test_a_failure_in_prepare_is_recorded_and_the_job_released(monkeypatch, statuses):
     stored: list[dict] = []
     notified: list[str] = []
     monkeypatch.setattr("nat.runtime.loader.load_config", lambda _path: (_ for _ in ()).throw(OSError("gone")))
@@ -125,11 +116,10 @@ async def test_a_failure_in_prepare_is_recorded_and_the_job_released(monkeypatch
     assert [event["type"] for event in stored] == ["job.error"]
     assert stored[0]["data"]["error_type"] == "OSError"
     assert job_auth_token.get() is None, "the job's token outlived the job"
-    assert released == ["urls:job-1"]
 
 
 @pytest.mark.asyncio
-async def test_a_slow_build_beats_before_the_agent_runs(monkeypatch, statuses, released, tmp_path):
+async def test_a_slow_build_beats_before_the_agent_runs(monkeypatch, statuses, tmp_path):
     db_url = f"sqlite:///{tmp_path / 'jobs.db'}"
     monkeypatch.setattr(job_cancellation, "HEARTBEAT_INTERVAL_SECONDS", 0.01)
 
@@ -243,7 +233,7 @@ class _Store:
 
 
 @pytest.mark.asyncio
-async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatch, statuses, released):
+async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatch, statuses):
     from contextlib import asynccontextmanager
 
     from agent.cards.generate import CardGenerationResult
@@ -267,6 +257,8 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
 
     async def run_agent(**kwargs):
         seen["run"] = kwargs
+        await asyncio.sleep(0.01)
+        seen["told"] = [event["data"]["ledger"]["status"] for event in store.events if event["type"] == "run.ledger"]
         return "Die Traufhöhe beträgt 9 m."
 
     async def passes(**kwargs):
@@ -299,10 +291,10 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
 
     assert statuses == ["running", "success"]
     assert seen["run"]["input_text"] == "q"
+    assert seen["told"] == ["running"], "the run said it had started while the agent worked"
     assert seen["passes"]["report"] == "Die Traufhöhe beträgt 9 m."
     assert (seen["turn"]["conversation_id"], seen["turn"]["answer"]) == ("c-1", "Die Traufhöhe beträgt 9 m.")
     assert seen["notify"] == "success"
-    assert released == ["urls:job-1"]
 
 
 def test_the_workflow_span_says_the_conversation_is_temporary_and_only_then():

@@ -96,7 +96,7 @@ def job_exists(job_id: str, db_url: str) -> bool:
         row = conn.execute(text("SELECT 1 FROM job_access WHERE job_id = :job_id"), {"job_id": job_id}).first()
         if row is not None:
             return True
-        if inspect(conn.engine).has_table("job_info"):
+        if inspect(conn).has_table("job_info"):
             row = conn.execute(text("SELECT 1 FROM job_info WHERE job_id = :job_id"), {"job_id": job_id}).first()
             return row is not None
     return False
@@ -139,7 +139,7 @@ def _expire_terminal_jobs(conn: Connection, db_url: str, delete_grace_seconds: i
     from sqlalchemy import bindparam
     from sqlalchemy import inspect
 
-    if not inspect(conn.engine).has_table("job_info"):
+    if not inspect(conn).has_table("job_info"):
         return (0, 0)
 
     is_pg = _is_postgres(db_url)

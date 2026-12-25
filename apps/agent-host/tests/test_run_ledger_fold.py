@@ -8,15 +8,7 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from agent.common.run_ledger import RUN_PHASES
-from agent_host.jobs.phase_events import JOB_PHASE_EVENT_TYPE
-from agent_host.jobs.phase_events import PHASE_CITATION_VERIFICATION_STARTED
-from agent_host.jobs.phase_events import PHASE_DONE
-from agent_host.jobs.phase_events import PHASE_PLANNING_STARTED
-from agent_host.jobs.phase_events import PHASE_RESEARCH_STARTED
-from agent_host.jobs.phase_events import PHASE_WRITING_STARTED
 from agent_host.jobs.run_ledger_fold import JOB_DEGRADED_EVENT_TYPE
-from agent_host.jobs.run_ledger_fold import PHASE_KEYS
 from agent_host.jobs.run_ledger_fold import RUN_LEDGER_EVENT_TYPE
 from agent_host.jobs.run_ledger_fold import RunLedgerFold
 
@@ -65,9 +57,6 @@ class FakeStore:
     def store(self, event: dict) -> None:
         self.events.append(event)
 
-    def store_batch(self, events: list[dict]) -> None:
-        self.events.extend(events)
-
     def flush(self) -> None:
         return None
 
@@ -86,119 +75,42 @@ def make_fold(**kwargs: Any) -> tuple[RunLedgerFold, FakeStore, FakeClient]:
     return fold, store, client
 
 
-def phase_event(phase: str, **extra: Any) -> dict:
-    return {"type": JOB_PHASE_EVENT_TYPE, "data": {"phase": phase, **extra}}
-
-
-def source_event(**fields: Any) -> dict:
-    return {"type": "artifact.update", "data": {"type": "citation_source", **fields}}
-
-
-def todo_event(todos: list[dict]) -> dict:
-    return {"type": "artifact.update", "data": {"type": "todo", "content": todos}}
-
-
 def snapshots(store: FakeStore) -> list[dict]:
     return [event["data"]["ledger"] for event in store.events if event["type"] == RUN_LEDGER_EVENT_TYPE]
 
 
-class TestTheMapping:
-    def test_the_five_phase_keys_are_the_contracts(self) -> None:
-        assert set(PHASE_KEYS.values()) == set(RUN_PHASES)
-        assert PHASE_KEYS[PHASE_PLANNING_STARTED] == "planning"
-        assert PHASE_KEYS[PHASE_RESEARCH_STARTED] == "researching"
-        assert PHASE_KEYS[PHASE_CITATION_VERIFICATION_STARTED] == "checking"
-        assert PHASE_KEYS[PHASE_WRITING_STARTED] == "writing"
-        assert PHASE_KEYS[PHASE_DONE] == "filed"
+ERROR_EVENT = {"type": "job.error", "data": {"error": "Der Anbieter hat abgebrochen.", "error_type": "X"}}
 
+
+class TestTheMapping:
     def test_it_listens_for_the_spelling_the_runner_writes(self) -> None:
         from agent_host.jobs.runner import JOB_DEGRADED_EVENT_TYPE as runner_degraded
 
         assert JOB_DEGRADED_EVENT_TYPE == runner_degraded
 
-    async def test_a_phase_opens_and_the_one_before_it_closes(self) -> None:
-        fold, _store, _client = make_fold()
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
-        ledger = fold.snapshot()
+    async def test_a_run_the_worker_takes_up_is_running_long_before_it_ends(self) -> None:
+        store, client = FakeStore(), FakeClient()
+        fold = RunLedgerFold(job_id="job-1", run_id=RUN_ID, event_store=store, client=client)
+        fold.start()
+        await asyncio.sleep(0.05)
 
-        assert [entry["phase"] for entry in ledger["phases"]] == ["planning", "researching"]
-        assert ledger["phases"][0]["endedAt"], "the phase the run left has to say it ended"
-        assert "endedAt" not in ledger["phases"][1]
-        assert ledger["status"] == "running"
+        assert [body.status for body in client.appends] == ["running"]
+        assert [ledger["status"] for ledger in snapshots(store)] == ["running"]
 
-    async def test_a_research_round_states_its_own_intent(self) -> None:
-        fold, _store, _client = make_fold()
-        fold.observe(
-            phase_event(
-                PHASE_RESEARCH_STARTED,
-                batch_index=1,
-                batch_size=3,
-                conclusion="Fluchtweglängen für GK4 klären",
-            )
-        )
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=2))
-        steps = fold.snapshot()["steps"]
-
-        assert [step["id"] for step in steps] == ["runde-1", "runde-2"]
-        assert steps[0]["intent"] == "Fluchtweglängen für GK4 klären"
-        assert steps[1]["intent"] == "Recherche-Runde 2"
-        assert all(step["phase"] == "researching" for step in steps)
-        assert all("tool" not in step for step in steps)
-
-    async def test_a_source_lands_on_the_open_step_with_its_locus(self) -> None:
-        fold, _store, _client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
-        fold.observe(
-            source_event(
-                file_name="oib-richtlinie-2.pdf",
-                title="OIB-Richtlinie 2 Brandschutz",
-                shelf="baurecht",
-                clause="2.3.1",
-                page=12,
-            )
-        )
-        fold.observe(source_event(file_name="oib-richtlinie-2.pdf", page=14))
-        docs = fold.snapshot()["steps"][0]["docs"]
-
-        assert len(docs) == 1, "one document, reached in two places"
-        assert docs[0]["name"] == "oib-richtlinie-2.pdf"
-        assert docs[0]["title"] == "OIB-Richtlinie 2 Brandschutz"
-        assert docs[0]["shelf"] == "baurecht"
-        assert docs[0]["loci"] == ["Pkt. 2.3.1 p.12", "p.14"]
-
-    async def test_todos_become_the_open_points_of_the_step_that_kept_them(self) -> None:
-        fold, _store, _client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
-        fold.observe(
-            todo_event(
-                [
-                    {"content": "Stiegenhausbreite im Bestand prüfen", "status": "pending"},
-                    {"content": "OIB-2 gelesen", "status": "completed"},
-                ]
-            )
-        )
-        assert fold.snapshot()["steps"][0]["openPoints"] == ["Stiegenhausbreite im Bestand prüfen"]
-
-        fold.observe(todo_event([{"content": "Stiegenhausbreite im Bestand prüfen", "status": "completed"}]))
-        assert "openPoints" not in fold.snapshot()["steps"][0]
-
-    async def test_a_failure_is_an_error_with_what_was_finished_before_it(self) -> None:
+    async def test_a_failure_is_an_error_with_its_reason(self) -> None:
         fold, _store, client = make_fold()
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
-        fold.observe({"type": "job.error", "data": {"error": "Der Anbieter hat abgebrochen.", "error_type": "X"}})
+        fold.start()
+        fold.observe(ERROR_EVENT)
         await fold.close()
 
         ledger = fold.snapshot()
         assert ledger["status"] == "failed"
         assert ledger["error"]["reason"] == "Der Anbieter hat abgebrochen."
-        assert ledger["error"]["completedBefore"] == ["planning"]
         assert [body.error.reason for body in client.finishes] == ["Der Anbieter hat abgebrochen."]
 
     async def test_a_cancelled_run_is_its_status_and_sends_no_finish(self) -> None:
         fold, _store, client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
+        fold.start()
         fold.observe({"type": "job.cancelled", "data": {}})
         await fold.close()
 
@@ -208,7 +120,7 @@ class TestTheMapping:
 
     async def test_a_salvaged_run_is_interrupted_and_still_has_its_result(self) -> None:
         fold, _store, client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
+        fold.start()
         fold.observe({"type": "job.degraded", "data": {"research_truncated": True}})
         fold.note_result(report_message_id="msg-1")
         await fold.close()
@@ -232,7 +144,7 @@ class TestTheMapping:
 
     async def test_an_error_after_the_report_is_stored_does_not_unmake_the_run(self) -> None:
         fold, _store, client = make_fold()
-        fold.observe(phase_event(PHASE_WRITING_STARTED))
+        fold.start()
         fold.note_result(report_message_id="msg-1")
         fold.observe({"type": "job.error", "data": {"error": "exporter stop failed", "error_type": "X"}})
         await fold.close()
@@ -245,8 +157,8 @@ class TestTheMapping:
 
     async def test_a_failed_run_stays_failed_whatever_is_reported_afterwards(self) -> None:
         fold, _store, client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
-        fold.observe({"type": "job.error", "data": {"error": "Der Anbieter hat abgebrochen.", "error_type": "X"}})
+        fold.start()
+        fold.observe(ERROR_EVENT)
         fold.observe({"type": "job.cancelled", "data": {}})
         fold.note_result(report_message_id="msg-1")
         await fold.close(status="running")
@@ -256,8 +168,7 @@ class TestTheMapping:
 
     async def test_a_finished_run_says_what_it_left_behind(self) -> None:
         fold, _store, client = make_fold()
-        fold.observe(phase_event(PHASE_WRITING_STARTED))
-        fold.observe(phase_event(PHASE_DONE))
+        fold.start()
         fold.note_result(report_message_id="msg-1", file_id="doc-7")
         await fold.close()
 
@@ -276,8 +187,8 @@ class TestTheBasis:
                 {"name": "", "shelf": "project"},
             ]
         )
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
-        await fold.flush(force=True)
+        fold.start()
+        await fold.flush()
 
         assert snapshots(store)[0]["basis"] == [
             {"name": "Einreichplan.pdf", "title": "Einreichplan", "shelf": "project", "loci": []}
@@ -286,27 +197,9 @@ class TestTheBasis:
         await fold.flush(force=True)
         assert all(body.basis is None for body in client.appends[1:])
 
-    async def test_a_document_added_while_the_run_goes_joins_the_list_once_and_flushes_at_once(self) -> None:
-        fold, store, client = make_fold(basis=[{"name": "Einreichplan.pdf"}])
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
-        await fold.flush(force=True)
-
-        from agent.common.plan_documents import PlanDocument
-
-        fold.add_basis(PlanDocument(name="Brandschutzkonzept.pdf", shelf="project"))
-        fold.add_basis({"name": "brandschutzkonzept.pdf"})
-        await fold.flush()
-
-        assert [doc["name"] for doc in snapshots(store)[-1]["basis"]] == [
-            "Einreichplan.pdf",
-            "Brandschutzkonzept.pdf",
-        ]
-        sent = [[doc.name for doc in body.basis] for body in client.appends if body.basis is not None]
-        assert sent == [["Einreichplan.pdf"], ["Einreichplan.pdf", "Brandschutzkonzept.pdf"]]
-
     async def test_the_basis_validates_against_the_bff_schema(self, schema: dict[str, Any]) -> None:
         fold, store, client = make_fold(basis=[{"name": "Einreichplan.pdf", "shelf": "project"}])
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
+        fold.start()
         await fold.flush(force=True)
 
         from agent.common.run_ledger import to_wire
@@ -319,61 +212,48 @@ class TestTheBasis:
 class TestTheFlush:
     async def test_every_flush_puts_the_whole_ledger_on_the_job_stream(self) -> None:
         fold, store, _client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1, conclusion="OIB-2 lesen"))
-        await fold.flush(force=True)
+        fold.start()
+        await fold.flush()
+        fold.note_result(report_message_id="msg-1")
+        await fold.flush()
 
-        assert len(snapshots(store)) == 1
-        ledger = snapshots(store)[0]
-        assert ledger["runId"] == RUN_ID
-        assert ledger["steps"][0]["intent"] == "OIB-2 lesen"
+        assert [(ledger["runId"], ledger["status"]) for ledger in snapshots(store)] == [
+            (RUN_ID, "running"),
+            (RUN_ID, "done"),
+        ]
 
-    async def test_a_transition_flushes_and_a_quiet_moment_does_not(self) -> None:
+    async def test_an_event_that_changes_nothing_is_not_told(self) -> None:
         fold, store, _client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
-        await fold.flush(force=True)
-        assert len(snapshots(store)) == 1
-
-        fold.observe(source_event(file_name="a.pdf", page=1))
+        fold.start()
+        await fold.flush()
+        fold.observe({"type": "job.heartbeat", "data": {"uptime_seconds": 30}})
         await fold.flush()
         assert len(snapshots(store)) == 1
-
-        fold.observe(phase_event(PHASE_WRITING_STARTED))
-        await fold.flush()
-        assert len(snapshots(store)) == 2
-        assert snapshots(store)[-1]["steps"][0]["docs"][0]["name"] == "a.pdf"
 
     async def test_an_ingest_schedules_its_own_flush(self) -> None:
         store = FakeStore()
         fold = RunLedgerFold(job_id="job-1", run_id=RUN_ID, event_store=store, client=FakeClient())
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
+        fold.observe({"type": "job.cancelled", "data": {}})
         await asyncio.sleep(0.05)
         assert len(snapshots(store)) == 1
 
-    async def test_a_step_is_posted_once_and_only_when_it_is_sealed(self) -> None:
+    async def test_a_status_the_store_took_is_not_sent_again(self) -> None:
         fold, _store, client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1))
+        fold.start()
+        await fold.flush()
         await fold.flush(force=True)
-        assert [step.id for body in client.appends for step in (body.steps or [])] == []
-
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=2))
-        await fold.flush(force=True)
-        await fold.flush(force=True)
-        sent = [step.id for body in client.appends for step in (body.steps or [])]
-        assert sent == ["runde-1"], "sealed once, sent once"
+        assert [body.status for body in client.appends] == ["running"]
 
     async def test_a_refused_append_is_retried_rather_than_lost(self) -> None:
         fold, _store, client = make_fold(client=FakeClient(accepts=False))
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
-        fold.observe(phase_event(PHASE_WRITING_STARTED))
+        fold.start()
+        await fold.flush()
         await fold.flush(force=True)
-        await fold.flush(force=True)
-
-        sent = [step.id for body in client.appends for step in (body.steps or [])]
-        assert sent == ["planning", "planning"], "what the store did not take is offered again"
+        assert [body.status for body in client.appends] == ["running", "running"]
 
     async def test_without_a_run_id_it_narrates_and_posts_nothing(self) -> None:
         fold, store, client = make_fold(run_id=None)
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
+        fold.start()
         fold.note_result(report_message_id="msg-1")
         await fold.close()
 
@@ -384,7 +264,7 @@ class TestTheFlush:
 class TestNothingFailsTheRun:
     async def test_a_client_that_raises_never_reaches_the_run(self) -> None:
         fold, store, _client = make_fold(client=FakeClient(raises=True))
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
+        fold.start()
         fold.note_result(report_message_id="msg-1")
         await fold.close()
         assert snapshots(store), "the snapshot still went out"
@@ -397,38 +277,32 @@ class TestNothingFailsTheRun:
         fold = RunLedgerFold(
             job_id="job-1", run_id=RUN_ID, event_store=BrokenStore(), client=FakeClient(), autoflush=False
         )
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
+        fold.start()
         await fold.close()
 
     async def test_a_malformed_event_is_ignored(self) -> None:
         fold, _store, _client = make_fold()
-        for event in ({}, {"type": "job.phase"}, {"type": "job.phase", "data": {"phase": "nonsense"}}):
+        for event in ({}, {"type": "job.degraded"}, {"type": "job.degraded", "data": "nonsense"}):
             fold.observe(event)
-        assert fold.snapshot()["phases"] == []
+        assert fold.snapshot()["status"] == "created"
 
     async def test_the_wrapped_store_still_stores_everything(self) -> None:
         fold, store, _client = make_fold()
         wrapped = fold.observing(store)
-        wrapped.store(phase_event(PHASE_PLANNING_STARTED))
-        wrapped.store_batch([source_event(file_name="a.pdf", page=2)])
+        wrapped.store({"type": "job.heartbeat", "data": {}})
+        wrapped.store({"type": "job.cancelled", "data": {}})
         wrapped.flush()
 
-        assert [event["type"] for event in store.events] == ["job.phase", "artifact.update"]
+        assert [event["type"] for event in store.events] == ["job.heartbeat", "job.cancelled"]
         assert wrapped.job_id == "job-1"
-        assert fold.snapshot()["steps"][0]["docs"][0]["name"] == "a.pdf"
+        assert fold.snapshot()["status"] == "cancelled"
 
 
 class TestTheContract:
     async def test_every_body_a_whole_run_sends_validates(self, schema: dict[str, Any]) -> None:
-        fold, store, client = make_fold()
-        fold.observe(phase_event(PHASE_PLANNING_STARTED))
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1, conclusion="OIB-2 auf Fluchtwege prüfen"))
-        fold.observe(source_event(file_name="oib-richtlinie-2.pdf", shelf="baurecht", clause="2.3.1", page=12))
-        fold.observe(todo_event([{"content": "Bestand klären", "status": "pending"}]))
-        await fold.flush(force=True)
-        fold.observe(phase_event(PHASE_WRITING_STARTED))
-        fold.observe(phase_event(PHASE_CITATION_VERIFICATION_STARTED))
-        fold.observe(phase_event(PHASE_DONE))
+        fold, store, client = make_fold(basis=[{"name": "Einreichplan.pdf", "shelf": "project"}])
+        fold.start()
+        await fold.flush()
         fold.note_result(report_message_id="8f1a0f7e-2b1f-4a4e-9a4e-2f0f1a6d9c31")
         await fold.close()
 
@@ -444,19 +318,8 @@ class TestTheContract:
         for payload in snapshots(store):
             ledger.validate(payload)
 
-    async def test_an_over_long_intent_is_cut_before_it_is_sent(self, schema: dict[str, Any]) -> None:
+    async def test_an_over_long_reason_is_cut_before_it_is_sent(self, schema: dict[str, Any]) -> None:
         fold, store, _client = make_fold()
-        fold.observe(phase_event(PHASE_RESEARCH_STARTED, batch_index=1, conclusion="ü" * 400))
-        await fold.flush(force=True)
+        fold.observe({"type": "job.error", "data": {"error": "ü" * 900}})
+        await fold.flush()
         validator(schema, "runLedger").validate(snapshots(store)[-1])
-
-
-def test_a_repeated_claim_is_not_a_change() -> None:
-    from agent_host.jobs.run_ledger_fold import _add_findings
-    from agent_host.jobs.run_ledger_fold import _Step
-
-    step = _Step(id="s1", phase="research", intent="Brandschutz", started_at="t")
-    notes = json.dumps({"findings": [{"claim": "REI 60 gefordert."}]})
-    assert _add_findings(step, notes) is True
-    assert _add_findings(step, notes) is False
-    assert step.findings == ["REI 60 gefordert."]

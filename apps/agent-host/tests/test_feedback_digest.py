@@ -11,6 +11,8 @@ from httpx import ASGITransport
 from httpx import AsyncClient
 
 from agent_host.models.review_requests import MAX_DIGEST_SAMPLES
+from agent_host.models.review_requests import FeedbackDigestRequest
+from agent_host.routes.feedback_digest import _build_brief
 from agent_host.routes.feedback_digest import add_feedback_digest_routes
 
 
@@ -113,6 +115,13 @@ async def test_brief_states_the_rate_rather_than_leaving_the_division_to_the_mod
     assert "fire_safety: 77% helpful of 26 votes" in user_content
     assert "WITHIN this window, the helpful rate improved by 3.4 percentage points" in user_content
     assert "no earlier window to compare against" in user_content
+
+
+@pytest.mark.parametrize("delta", [0, 0.04, -0.04])
+def test_an_unchanged_rate_is_told_as_unchanged(delta):
+    brief = _build_brief(FeedbackDigestRequest(**{**_BODY, "trend_delta_points": delta}))
+    assert "the helpful rate stayed the same from its first third" in brief
+    assert "worsened" not in brief and "improved" not in brief
 
 
 @pytest.mark.asyncio

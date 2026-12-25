@@ -106,15 +106,6 @@ class CollectionCatalog:
             metadata={"embed_model": self.embed_model_name},
         )
 
-    def create_collection(
-        self,
-        name: str,
-        description: str | None = None,
-        metadata: dict[str, Any] | None = None,
-    ) -> CollectionInfo:
-        info = self._collection_info(name)
-        return info.model_copy(update={"description": description}) if description else info
-
     def delete_collection(self, name: str) -> bool:
         try:
             self._store().delete_scope(name)
@@ -204,11 +195,7 @@ class CollectionCatalog:
             **vector_store.document_chunks(file_name, document_id),
             "content_type": {"$in": ["drawing", "image", "chart"]},
         }
-        try:
-            records = list(self._store().scroll(collection_name, visual, *vector_store.office_read(collection_name)))
-        except Exception as e:
-            logger.warning("Visual details lookup failed for %s in %s: %s", file_name, collection_name, e)
-            return []
+        records = self._store().scroll(collection_name, visual, *vector_store.office_read(collection_name))
 
         items: list[dict[str, Any]] = []
         for record in records:

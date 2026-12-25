@@ -481,23 +481,6 @@ class TestTransparencyReachesBothSurfaces:
         assert "research_truncated" not in metadata
         assert "answer_confidence" not in metadata
 
-    @pytest.mark.asyncio
-    async def test_a_transparency_failure_cannot_fail_the_job(self) -> None:
-        with patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context={"identity": {"organization_id": "org_1"}},
-                prompt="q",
-                answer="# Report",
-                transparency="research_truncated",  # type: ignore[arg-type]
-            )
-
-        assert post.await_args_list[-1].kwargs["text"] == "# Report"
-
 
 class TestWorkerHeaderTextEncoding:
     GERMAN_CONTEXT = "Projekt: Holzbau Wien\nNotiz: Der Nachweis „GK 5 — Fluchtniveau 12 m“ fehlt noch."

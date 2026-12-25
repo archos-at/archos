@@ -1,7 +1,6 @@
 from typing import Annotated
 from typing import Literal
 
-from pydantic import AliasChoices
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
@@ -58,19 +57,13 @@ _ReferenceText = Annotated[str, StringConstraints(strip_whitespace=True, min_len
 class SimilarityWeights(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-    federal_state: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("federal_state", "bundesland"))
-    building_class: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("building_class", "gebaeudeklasse"))
-    building_class_adjacent: float = Field(
-        0, ge=0, le=100, validation_alias=AliasChoices("building_class_adjacent", "gebaeudeklasse_adjacent")
-    )
-    construction_method: float = Field(
-        0, ge=0, le=100, validation_alias=AliasChoices("construction_method", "bauweise")
-    )
-    use: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("use", "nutzung"))
-    use_max: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("use_max", "nutzung_max"))
-    work_type: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("work_type", "vorhabensart"))
+    federal_state: float = Field(0, ge=0, le=100)
+    building_class: float = Field(0, ge=0, le=100)
+    building_class_adjacent: float = Field(0, ge=0, le=100)
+    construction_method: float = Field(0, ge=0, le=100)
+    use: float = Field(0, ge=0, le=100)
+    use_max: float = Field(0, ge=0, le=100)
+    work_type: float = Field(0, ge=0, le=100)
 
     def to_store(self) -> dict[str, float]:
         return self.model_dump()
