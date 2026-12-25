@@ -117,7 +117,7 @@ def bundled_static_block() -> ResolvedPrompt:
 def render_static_block(static_text: str) -> str:
     from agent.cards.catalog import render_card_index
 
-    return render_prompt_template(static_text, card_index=render_card_index(), document_inventory="").rstrip("\n")
+    return render_prompt_template(static_text, card_index=render_card_index()).rstrip("\n")
 
 
 def resolve_static_block() -> ResolvedPrompt:
