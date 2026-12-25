@@ -1,13 +1,19 @@
 'use client'
 
 import type { CSSProperties, FC } from 'react'
+import { PlaceDot } from '@/components/ui/place-dot'
 import type { PageRegion } from '@/shared/page-region'
 
+/** A region with the number its line in a list carries. */
+export type NumberedPageRegion = PageRegion & { number?: number; quiet?: boolean }
+
 export interface RegionMarksProps {
-  regions: readonly PageRegion[]
+  regions: readonly NumberedPageRegion[]
   color?: string
   ping?: number
 }
+
+const insideSheet = (share: number): string => `clamp(10px, ${share * 100}%, calc(100% - 10px))`
 
 export const RegionMarks: FC<RegionMarksProps> = ({ regions, color, ping = 0 }) => (
   <>
@@ -30,7 +36,11 @@ export const RegionMarks: FC<RegionMarksProps> = ({ regions, color, ping = 0 }) 
         >
           <span
             aria-hidden
-            className="passage-highlight region-highlight animate-passage-ping motion-reduce:animate-none absolute inset-0"
+            className={
+              region.number === undefined
+                ? 'passage-highlight region-highlight animate-passage-ping motion-reduce:animate-none absolute inset-0'
+                : 'border-paper-ink rounded-inline absolute -inset-0.5 border opacity-50'
+            }
           />
           {region.label && (
             <span className="region-label absolute bottom-full left-0 mb-1 max-w-full truncate rounded-sm bg-card px-1.5 py-0.5 text-xs font-medium text-foreground shadow-sm">
@@ -40,5 +50,17 @@ export const RegionMarks: FC<RegionMarksProps> = ({ regions, color, ping = 0 }) 
         </span>
       )
     })}
+    {regions.map(({ box: [x0, y0, x1], number, quiet }) =>
+      number === undefined ? null : (
+        <PlaceDot
+          key={`number-${number}`}
+          mark={number}
+          onPlan
+          quiet={quiet}
+          className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 text-[10px]"
+          style={{ left: insideSheet((x0 + x1) / 2), top: `max(10px, calc(${y0 * 100}% - 12px))` }}
+        />
+      )
+    )}
   </>
 )

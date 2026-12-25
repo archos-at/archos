@@ -9,7 +9,7 @@ export const take = <K extends FileViewKinds>(state: FileViewState<K>, tool: K['
 
 export type FileTool = 'point' | 'region' | 'measure' | 'room' | 'ask'
 export type ArmedWait = 'point' | 'measure' | 'room' | 'ask' | 'chain' | 'sheet' | 'setScale' | 'noScale'
-export type PlanLayer = 'scale' | 'draft' | 'placed' | 'tool' | 'frame' | 'annotation' | 'room'
+export type PlanLayer = 'scale' | 'draft' | 'placed' | 'tool' | 'frame' | 'annotation' | 'room' | 'place'
 export interface PlanKinds { tool: FileTool; wait: ArmedWait; layer: PlanLayer }
 
 export interface FileViewFacts {
@@ -19,10 +19,10 @@ export interface FileViewFacts {
   scale: { setting: boolean; shown: boolean; canCalibrate: boolean }
   unscaled: boolean
   frameHeld: boolean
-  selected: Readonly<Record<'frame' | 'annotation' | 'room', boolean>>
+  selected: Readonly<Record<'frame' | 'annotation' | 'room' | 'place', boolean>>
 }
 
-const PLAN_LAYERS: readonly PlanLayer[] = ['scale', 'draft', 'placed', 'tool', 'frame', 'annotation', 'room']
+const PLAN_LAYERS: readonly PlanLayer[] = ['scale', 'draft', 'placed', 'tool', 'frame', 'annotation', 'room', 'place']
 
 export function fileViewOf(facts: FileViewFacts): FileViewState {
   const { tool, tape, draft } = facts
