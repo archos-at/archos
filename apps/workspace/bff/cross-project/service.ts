@@ -19,6 +19,7 @@ import { liveFolderAccess } from '@/lib/permits/live-access'
 import { searchPermitRequirements, type FoundPermitRecord } from '@/lib/permits/repository'
 import { federalStateOf, rankBySimilarity, similarityFacts } from './similarity'
 import { closingOf, toProjectStatus } from '@/lib/projects/project-status'
+import { inPool } from '@/lib/utils/in-pool'
 import {
   CROSS_PROJECT_PAGE_PROJECTS,
   type CrossProjectBriefRequest,
@@ -243,14 +244,6 @@ export async function readProjectBrief(
   }
 }
 
-async function mapBounded<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = []
-  for (let start = 0; start < items.length; start += limit) {
-    results.push(...(await Promise.all(items.slice(start, start + limit).map(work))))
-  }
-  return results
-}
-
 export function matchesTags(
   tags: readonly string[],
   request: Pick<CrossProjectSearchRequest, 'documentTypes' | 'disciplines'>
@@ -314,7 +307,7 @@ async function searchPage(
   reach: Pick<AudienceReach, 'restrictedFolders'>,
   current: Pick<Project, 'profile'> | null
 ): Promise<SearchedPage> {
-  const planned = await mapBounded(page, SEARCH_CONCURRENCY, (project) =>
+  const planned = await inPool(page, SEARCH_CONCURRENCY, (project) =>
     planProjectSearch(session, project.id).catch(() => null)
   )
   if (page.length > 0 && planned.every((plan) => plan === null)) {
@@ -332,7 +325,7 @@ async function searchPage(
     CROSS_PROJECT_SNIPPET_CHARS,
     { filters: tagFiltersOf(request), boost: current ? similarityBoostOf(current.profile) : null }
   )
-  const perProject = await mapBounded(plans, SEARCH_CONCURRENCY, async (plan) => {
+  const perProject = await inPool(plans, SEARCH_CONCURRENCY, async (plan) => {
     const own = new Set(collectionsOf(plan))
     const projectHits = hits.filter((hit) => own.has(hit.collection))
     if (projectHits.length === 0) return []
@@ -366,7 +359,7 @@ async function decisionScopes(
   reach: Pick<AudienceReach, 'restrictedFolders'>
 ): Promise<DecisionScope[]> {
   if (!reach.restrictedFolders) return projects.map((project) => ({ projectId: project.id, readableFolderIds: [] }))
-  return mapBounded(projects, SEARCH_CONCURRENCY, async (project) => ({
+  return inPool(projects, SEARCH_CONCURRENCY, async (project) => ({
     projectId: project.id,
     readableFolderIds: await readableFolderIdsFor(
       session.organizationId,
@@ -433,7 +426,7 @@ export async function searchAcrossProjects(
     memoryScopes.then(async (scopes) =>
       searchPermitRequirements(
         caller.session.organizationId,
-        await mapBounded(scopes, SEARCH_CONCURRENCY, async (scope) => ({
+        await inPool(scopes, SEARCH_CONCURRENCY, async (scope) => ({
           projectId: scope.projectId,
           access: await liveFolderAccess(caller.session.organizationId, scope.projectId, scope.readableFolderIds),
         })),

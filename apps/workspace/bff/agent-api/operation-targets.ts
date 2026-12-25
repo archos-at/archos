@@ -7,6 +7,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentTitle } from '@/lib/documents/display-name'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import type { OperationTargetType, OperationTargetView } from '@/lib/proposals/types'
+import { inPool } from '@/lib/utils/in-pool'
 import type { AgentOperation } from './operation'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { type TargetPlace, findFolderName, findTargetPlace, findProjectName } from './operation-targets-repository'
@@ -177,30 +178,19 @@ export function namesUntypedResource(input: TargetInput): boolean {
   return namesUntyped(input.params, 0) || namesUntyped(input.query, 0) || namesUntyped(input.body, 0)
 }
 
-async function inBatches<T>(
-  targets: readonly OperationTarget[],
-  check: (target: OperationTarget) => Promise<T>,
-): Promise<T[]> {
-  const checked: T[] = []
-  for (let start = 0; start < targets.length; start += CHECKED_AT_ONCE) {
-    checked.push(...(await Promise.all(targets.slice(start, start + CHECKED_AT_ONCE).map(check))))
-  }
-  return checked
-}
-
 export async function placesOf(
   organizationId: string,
   userId: string,
   targets: readonly OperationTarget[],
 ): Promise<(TargetPlace | null)[]> {
-  return inBatches(targets, (target) => findTargetPlace(organizationId, userId, target))
+  return inPool(targets, CHECKED_AT_ONCE, (target) => findTargetPlace(organizationId, userId, target))
 }
 
 export async function requireTargetsReadable(
   session: AuthorizedSession,
   targets: readonly OperationTarget[],
 ): Promise<void> {
-  await inBatches(targets, (target) => requireTargetReadable(session, target))
+  await inPool(targets, CHECKED_AT_ONCE, (target) => requireTargetReadable(session, target))
 }
 
 async function requireTargetReadable(session: AuthorizedSession, target: OperationTarget): Promise<void> {
