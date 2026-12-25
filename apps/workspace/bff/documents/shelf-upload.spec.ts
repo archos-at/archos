@@ -82,7 +82,7 @@ import {
 import { keepCurrentTitleBlock, olderTitleBlockOf } from './revision-title-block'
 import { publishShelfChanged } from './shelf-live'
 import { uploadDocument, uploadToShelf, type UploadConflictPolicy } from './shelf-upload'
-import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError } from './unique-conflicts'
+import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError, UploadAlreadyMadeError } from './unique-conflicts'
 import { runEffects } from './version-effects'
 import { insertPublishedVersion } from './version-repository'
 
@@ -877,6 +877,47 @@ describe('two FIRST uploads of one filename at once', () => {
     expect(files.forgetFile).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEvent).mock.calls.at(-1)?.[0]?.metadata).toMatchObject({ replaced: true })
     expect(runEffects).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('an upload sent again because its answer was lost', () => {
+  const uploadKey = '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11'
+  const sent = (overrides: Parameters<typeof makeInput>[0] & { uploadKey?: string } = {}, who = session) =>
+    uploadDocument(who, { ...makeInput(overrides), onConflict: 'keep_both', uploadKey: overrides.uploadKey ?? uploadKey }, REQUEST)
+  let made: Set<string>
+
+  beforeEach(() => {
+    made = new Set()
+    vi.mocked(insertDocument).mockImplementation(async ({ id }) => void made.add(String(id)))
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => (made.has(id) ? makeDocument({ id }) : null))
+  })
+
+  it('answers with the document the first sending made, writes no second one and keeps no second file', async () => {
+    const first = await sent()
+    const again = await sent()
+
+    expect(again).toMatchObject({ documentId: first.documentId, unchanged: true })
+    expect(insertDocument).toHaveBeenCalledTimes(1)
+    expect(forgotten()).toEqual([storedIds()[1]])
+  })
+
+  it('answers with it too when both run at once and the other wrote it first', async () => {
+    vi.mocked(insertDocument).mockImplementationOnce(async ({ id }) => {
+      made.add(String(id))
+      throw new UploadAlreadyMadeError()
+    })
+
+    expect((await sent()).documentId).toBe([...made][0])
+    expect(insertDocument).toHaveBeenCalledTimes(1)
+  })
+
+  it('is another document under another key, another name or from another person', async () => {
+    await sent()
+    await sent({ uploadKey: '6a6b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c22' })
+    await sent({ name: 'schnitt.pdf' })
+    await sent({}, { ...session, userId: 'user-2' })
+
+    expect(made.size).toBe(4)
   })
 })
 

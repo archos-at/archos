@@ -25,6 +25,7 @@ import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/she
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
+import { uploadKeyIn } from '@/lib/documents/upload-key'
 import { requireTransitionPermission } from '@/lib/documents/version-transition-rules'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { copyNameOf } from '@/lib/projects/document-copy-runs/naming'
@@ -221,6 +222,7 @@ export async function createPage(
       parentId: parent?.id ?? null,
       icon: input.icon ?? iconOfFetched(input.markdown ?? ''),
       nameReleased: input.screeningRelease === 'name',
+      uploadKey: uploadKeyIn(request),
     },
     writer,
     request,
@@ -286,12 +288,13 @@ interface PageToMake {
   parentId: string | null
   icon: string | null
   nameReleased: boolean
+  uploadKey?: string | null
 }
 
 async function makePage(
   session: AuthorizedSession,
   shelf: DocumentShelf,
-  { filename, text, folderId, parentId, icon, nameReleased }: PageToMake,
+  { filename, text, folderId, parentId, icon, nameReleased, uploadKey }: PageToMake,
   writer: DraftWriter,
   request: Request,
 ): Promise<string> {
@@ -309,7 +312,7 @@ async function makePage(
 
   const { filename: storedName, displayName } = storedUnder(filename)
   const file = new File([text], storedName, { type: PAGE_CONTENT_TYPE })
-  const { documentId } = await uploadToShelf(session, shelf, { file, folderId, onConflict: 'keep_both', screeningRelease: nameReleased }, request)
+  const { documentId } = await uploadToShelf(session, shelf, { file, folderId, onConflict: 'keep_both', screeningRelease: nameReleased, uploadKey }, request)
   const document = await getAccessibleDocument(session, documentId, 'write')
   if (document.contentHash) await passScreening(documentId, session.organizationId, document.contentHash)
   await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parentId, editedBy: session.userId, icon })

@@ -1,4 +1,5 @@
 import 'server-only'
+import { v5 as uuidv5 } from 'uuid'
 import { NotFoundError } from '@/lib/api/errors'
 import { folderReadOnlyError, getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
@@ -73,6 +74,8 @@ export interface ShelfUploadInput {
   mailOrigin?: MailOriginIngestFacts
   originConversationId?: string | null
   onConflict: UploadConflictPolicy
+  /** What `uploadKeyIn` reads: a repeat of a sending answers with the document the sending made. */
+  uploadKey?: string | null
   /** `warn` refuses a file that becomes the next revision while its title block reads older than the current one. */
   olderRevision?: OlderRevisionChoice
 }
@@ -156,6 +159,7 @@ interface PlaceUploadInput {
   revisionOfId: string | null
   revisionOfIgnored: RevisionOfIgnoredReason | null
   onConflict: UploadConflictPolicy
+  uploadKey: string | null
   olderRevision: OlderRevisionChoice
   screeningOverridden: NameGateResult['overridden']
 }
@@ -246,13 +250,23 @@ function storeSource(session: AuthorizedSession, shelf: DocumentShelf, file: Upl
     : answered(copyFile(session.organizationId, housed, { fileId: file.fileId, fileSize: file.size }))
 }
 
+/** The id every repeat of one sending gives its document: the same person's same bytes to the same place under the same name and key. */
+function documentIdOfSending({ organizationId, userId }: AuthorizedSession, input: PlaceUploadInput, { contentHash }: StoredFile): string | null {
+  const { uploadKey, collectionName, folderId, filename } = input
+  if (uploadKey === null) return null
+  return uuidv5(`document-upload:${JSON.stringify([organizationId, userId, uploadKey, collectionName, folderId, filename, contentHash])}`, uuidv5.URL)
+}
+
 function placeUpload(session: AuthorizedSession, input: PlaceUploadInput, stored: StoredFile, request: Request | undefined): Promise<Placed> {
+  const idOfSending = documentIdOfSending(session, input, stored)
   return retryRacedUpload(async (): Promise<Placed> => {
+    const madeBefore = idOfSending && (await findDocumentInOrg(idOfSending, session.organizationId, internalRead('identity')))
+    if (madeBefore) return { kind: 'unchanged', documentId: madeBefore.id, filename: madeBefore.filename }
     const destination = await destinationFor(session, input, stored.contentHash, request)
     if (destination.kind !== 'new' && destination.kind !== 'replace') return destination
     if (destination.kind === 'replace') await keepTitleBlockBeforeReplacing(session, destination.holder.id, input.file, input.olderRevision)
     const superseded = destination.kind === 'replace'
-    const documentId = superseded ? destination.holder.id : crypto.randomUUID()
+    const documentId = superseded ? destination.holder.id : (idOfSending ?? crypto.randomUUID())
     const filename = superseded ? destination.holder.filename : destination.filename
 
     await writeRow(session, input, stored, { superseded, documentId, filename })
@@ -347,6 +361,7 @@ async function prepareUpload(
     revisionOfId: revision.revisionOf ? (input.revisionOf ?? null) : null,
     revisionOfIgnored: revision.ignored,
     onConflict: input.onConflict,
+    uploadKey: input.uploadKey ?? null,
     olderRevision: input.olderRevision ?? 'accept',
     screeningOverridden: nameGate.overridden,
   }

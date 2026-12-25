@@ -43,10 +43,14 @@ const placeOf = ({ scope, projectId }: ImportShelf, folderId: string | null): Pi
 export function pageImportRequests(shelf: ImportShelf, foldersEndpoint: string, targetFolderId: string | null): PageImportRequests {
   return {
     ensureFolders: (paths) => sendPersistently(() => ensureFolders(foldersEndpoint, targetFolderId, paths)),
-    upload: async (file, { folderId, originPath, released }) =>
-      (await sendPersistently(() => uploadBesidePage(placeOf(shelf, folderId), file, { originPath, nameReleased: released }))).id,
-    makePage: ({ released, ...page }) =>
-      sendPersistently(() => pageClient.create({ ...shelf, ...page, ...(released ? { screeningRelease: 'name' as const } : {}) })),
+    upload: async (file, { folderId, originPath, released }) => {
+      const key = crypto.randomUUID()
+      return (await sendPersistently(() => uploadBesidePage(placeOf(shelf, folderId), file, { originPath, nameReleased: released, key }))).id
+    },
+    makePage: ({ released, ...page }) => {
+      const key = crypto.randomUUID()
+      return sendPersistently(() => pageClient.create({ ...shelf, ...page, ...(released ? { screeningRelease: 'name' as const } : {}) }, key))
+    },
     fillPage: async (page, markdown) => {
       try {
         await sendPersistently(() => pageClient.save(page.id, markdown, page.contentHash))
