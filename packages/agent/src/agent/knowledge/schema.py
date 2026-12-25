@@ -5,7 +5,6 @@ from typing import Any
 
 from pydantic import BaseModel
 from pydantic import Field
-from pydantic import model_validator
 
 
 class ContentType(StrEnum):
@@ -78,14 +77,6 @@ class Chunk(BaseModel):
         default_factory=dict,
         description="Passthrough for extra backend-specific metadata.",
     )
-
-    @model_validator(mode="before")
-    @classmethod
-    def ensure_content_string(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            if data.get("content") is None:
-                data["content"] = ""
-        return data
 
 
 class RetrievalResult(BaseModel):
