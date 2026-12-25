@@ -258,6 +258,28 @@ pub(crate) struct AgentAuthorship {
     pub(crate) producer: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct MailThread {
+    pub(crate) latest_sent_at: String,
+    pub(crate) message_count: Option<u32>,
+    pub(crate) locale: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct MailOrigin {
+    pub(crate) sent_at: String,
+    pub(crate) sender_trust: String,
+    pub(crate) received_at: Option<String>,
+    pub(crate) from_name: Option<String>,
+    pub(crate) from_domain: Option<String>,
+    pub(crate) signer_domain: Option<String>,
+    pub(crate) forwarded_by_name: Option<String>,
+    pub(crate) forwarded_by_domain: Option<String>,
+    pub(crate) forwarded_at: Option<String>,
+    pub(crate) thread_document_id: Option<String>,
+    pub(crate) locale: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub(crate) struct Facts {
@@ -272,6 +294,8 @@ pub(crate) struct Facts {
     pub(crate) project: Option<Project>,
     pub(crate) written_by_agent: Option<AgentAuthorship>,
     pub(crate) filed_mail: bool,
+    pub(crate) mail_thread: Option<MailThread>,
+    pub(crate) mail_origin: Option<MailOrigin>,
     pub(crate) tags: Option<Vec<String>>,
     pub(crate) topics: Option<Vec<String>>,
     pub(crate) type_tag: Option<String>,
@@ -955,8 +979,12 @@ mod index_rules {
             "licence": "public_restricted", "quote_limit": 300, "country": "AT", "released": true,
             "project": { "facts": { "federal_state": "wien", "building_class": [4, 2] }, "status": "active" },
             "added": "2026-10-19T10:49:00Z",
+            "filed_mail": true, "mail_thread": { "latest_sent_at": "2026-10-18T07:30:00Z", "message_count": 3, "locale": "en" },
+            "mail_origin": { "sent_at": "2026-10-18T07:30:00Z", "sender_trust": "external_unverified", "from_domain": "example.com" },
         }))?;
         assert_eq!(serde_json::from_value::<Facts>(serde_json::to_value(&facts)?)?, facts);
+        assert_eq!(facts.mail_thread.as_ref().and_then(|thread| thread.message_count), Some(3));
+        assert_eq!(facts.mail_origin.as_ref().and_then(|origin| origin.from_domain.as_deref()), Some("example.com"));
         assert!(serde_json::from_value::<Facts>(json!({ "country": "at" })).is_err());
         assert!(serde_json::from_value::<Facts>(json!({ "quote_limit": 0 })).is_err());
         Ok(())

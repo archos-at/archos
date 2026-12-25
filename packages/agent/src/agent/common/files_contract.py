@@ -272,6 +272,32 @@ class LinkWanted(BaseModel):
     seconds: LinkSeconds
 
 
+class MailOrigin(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    forwarded_at: str | None = None
+    forwarded_by_domain: str | None = None
+    forwarded_by_name: str | None = None
+    from_domain: str | None = None
+    from_name: str | None = None
+    locale: str | None = None
+    received_at: str | None = None
+    sender_trust: str
+    sent_at: str
+    signer_domain: str | None = None
+    thread_document_id: str | None = None
+
+
+class MailThread(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    latest_sent_at: str
+    locale: str | None = None
+    message_count: Annotated[int | None, Field(ge=0)] = None
+
+
 class NotInTheFile(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
@@ -862,6 +888,8 @@ class Facts(BaseModel):
     edition: str | None = None
     filed_mail: bool = False
     licence: Licence | None = None
+    mail_origin: MailOrigin | None = None
+    mail_thread: MailThread | None = None
     project: Project | None = None
     quote_limit: Annotated[int | None, Field(ge=1)] = None
     released: bool | None = None

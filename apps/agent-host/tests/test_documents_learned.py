@@ -271,6 +271,44 @@ async def test_what_the_service_understood_becomes_the_reading(rows):
     }
 
 
+MAIL_ORIGIN = {
+    "sent_at": "2026-10-19T08:12:00Z",
+    "from_name": "Maria Huber",
+    "from_domain": "example.com",
+    "sender_trust": "external_unverified",
+    "locale": "de",
+}
+MAIL_THREAD = {"latest_sent_at": "2026-10-19T08:12:00Z", "message_count": 3, "locale": "de"}
+
+
+def filed_from_a_mail(document: dict[str, Any], **facts: Any) -> dict[str, Any]:
+    reading = {**document["reading"], "facts": {**document["reading"]["facts"], "filed_mail": True, **facts}}
+    return {**document, "reading": reading}
+
+
+@pytest.mark.parametrize(("fact", "told"), [("mail_origin", MAIL_ORIGIN), ("mail_thread", MAIL_THREAD)])
+async def test_a_document_filed_from_a_mail_keeps_what_the_mail_said(rows, fact, told):
+    document = by_state(fixture())["searchable"][0]
+    passages(document["id"], "Der Plan zeigt das Erdgeschoss.")
+
+    await push({"documents": [filed_from_a_mail(document, **{fact: told})]})
+
+    assert getattr(stored()[document["id"]], fact) == told
+
+
+async def test_only_a_file_that_came_without_a_mail_clears_what_the_mail_said(rows):
+    document = by_state(fixture())["searchable"][0]
+    passages(document["id"], "Der Plan zeigt das Erdgeschoss.")
+    await push({"documents": [filed_from_a_mail(document, mail_origin=MAIL_ORIGIN)]})
+
+    told_by_an_older_web_app = {**filed_from_a_mail(document), "revision": document["revision"] + 1}
+    await push({"documents": [told_by_an_older_web_app]})
+    assert stored()[document["id"]].mail_origin == MAIL_ORIGIN
+    await push({"documents": [{**document, "revision": document["revision"] + 2}]})
+
+    assert stored()[document["id"]].mail_origin is None
+
+
 async def test_a_forgotten_document_loses_its_row_and_a_late_push_does_not_bring_it_back(rows):
     states = by_state(fixture())
     searchable, forgotten = states["searchable"][0], states["forgotten"][0]

@@ -118,6 +118,7 @@ def _write(document: DocumentSearchable) -> bool:
     tags = [understood.tag, *understood.disciplines][:MAX_TAGS] if understood is not None else None
     register_summary(scope, name, summary, tags=tags, topics=understood.topics if understood else None, **key)
     _write_person_facts(document)
+    _write_mail_facts(document)
     if document.reading.facts.added is not None:
         set_document_added_at(scope, name, document.reading.facts.added, **key)
     pages = document.pages or (learned.coverage.pages if learned is not None else None)
@@ -151,6 +152,19 @@ def _write_person_facts(document: Document) -> None:
         set_document_tags_by_person(document.scope, document.name, person.tags, **key)
     if person.topics is not None:
         set_document_topics_by_person(document.scope, document.name, person.topics, **key)
+
+
+def _write_mail_facts(document: Document) -> None:
+    from agent.knowledge.factory_mail import set_document_mail_origin
+    from agent.knowledge.factory_mail import set_document_mail_thread
+
+    facts, key = document.reading.facts, {"document_id": document.id}
+    thread, origin = facts.mail_thread, facts.mail_origin
+    declared_without_them = facts.filed_mail and thread is None and origin is None
+    if declared_without_them:
+        return
+    set_document_mail_thread(document.scope, document.name, thread.model_dump() if thread else None, **key)
+    set_document_mail_origin(document.scope, document.name, origin.model_dump() if origin else None, **key)
 
 
 def _is_corpus(scope: str) -> bool:

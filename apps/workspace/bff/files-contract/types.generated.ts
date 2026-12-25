@@ -136,6 +136,8 @@ export type FilesFacts = {
     edition?: string | null;
     filed_mail?: boolean;
     licence?: FilesLicence | null;
+    mail_origin?: FilesMailOrigin | null;
+    mail_thread?: FilesMailThread | null;
     project?: FilesProject | null;
     quote_limit?: number | null;
     released?: boolean | null;
@@ -207,6 +209,26 @@ export type FilesLinkWanted = {
     inline?: boolean;
     name: string;
     seconds: FilesLinkSeconds;
+};
+
+export type FilesMailOrigin = {
+    forwarded_at?: string | null;
+    forwarded_by_domain?: string | null;
+    forwarded_by_name?: string | null;
+    from_domain?: string | null;
+    from_name?: string | null;
+    locale?: string | null;
+    received_at?: string | null;
+    sender_trust: string;
+    sent_at: string;
+    signer_domain?: string | null;
+    thread_document_id?: string | null;
+};
+
+export type FilesMailThread = {
+    latest_sent_at: string;
+    locale?: string | null;
+    message_count?: number | null;
 };
 
 export type FilesNotInTheFile = {
