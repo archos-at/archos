@@ -2,6 +2,7 @@ import entity from '../i18n/pages/entity';
 import home from '../i18n/pages/home';
 import type { Locale } from '../i18n/paths';
 import identity, { withName } from './identity';
+import { sourceLine, type Source } from './knowledge';
 import { socialProfiles } from './social';
 
 export type GraphNode = Record<string, unknown>;
@@ -148,6 +149,62 @@ export function dataset(
     isAccessibleForFree: true,
     creator: { '@id': organizationId(site) },
     distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/zip', contentUrl: file }],
+  };
+}
+
+export function definedTerm(site: URL, term: { locale: Locale; path: string; name: string; description: string; set: Crumb }): GraphNode {
+  const url = new URL(term.path, site).href;
+  const set = new URL(term.set.path, site).href;
+  return {
+    '@type': 'DefinedTerm',
+    '@id': `${url}#term`,
+    name: term.name,
+    description: term.description,
+    url,
+    inLanguage: term.locale,
+    inDefinedTermSet: { '@type': 'DefinedTermSet', '@id': `${set}#terms`, name: term.set.name, url: set },
+  };
+}
+
+export function definedTermSet(
+  site: URL,
+  set: { locale: Locale; path: string; name: string; description: string; terms: { name: string; path: string; answer: string }[] },
+): GraphNode {
+  const url = new URL(set.path, site).href;
+  const id = `${url}#terms`;
+  return {
+    '@type': 'DefinedTermSet',
+    '@id': id,
+    name: set.name,
+    description: set.description,
+    url,
+    inLanguage: set.locale,
+    hasDefinedTerm: set.terms.map((term) => {
+      const at = new URL(term.path, site).href;
+      return { '@type': 'DefinedTerm', '@id': `${at}#term`, name: term.name, description: term.answer, url: at, inDefinedTermSet: { '@id': id } };
+    }),
+  };
+}
+
+export function topicPage(
+  site: URL,
+  page: { locale: Locale; path: string; name: string; description: string; checked: string; sources: Source[]; image: string; about: boolean },
+): GraphNode {
+  const url = new URL(page.path, site).href;
+  return {
+    '@type': 'WebPage',
+    '@id': url,
+    url,
+    name: page.name,
+    description: page.description,
+    inLanguage: page.locale,
+    dateModified: page.checked,
+    lastReviewed: page.checked,
+    isPartOf: { '@id': `${homeUrl(site)}#website` },
+    publisher: { '@id': organizationId(site) },
+    primaryImageOfPage: { '@type': 'ImageObject', url: new URL(page.image, site).href },
+    ...(page.about ? { mainEntity: { '@id': `${url}#term` } } : {}),
+    citation: page.sources.map((source) => ({ '@type': 'CreativeWork', name: sourceLine(source), url: source.url })),
   };
 }
 

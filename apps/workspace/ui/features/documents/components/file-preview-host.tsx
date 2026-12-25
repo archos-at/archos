@@ -123,12 +123,11 @@ export function FilePreviewHost({
     if (handoff && onChat) endHandoff()
   }, [handoff, onChat, endHandoff])
 
-  const lastArrival = useRef<string | null>(null)
+  const stoodBeside = useRef(false)
   useEffect(() => {
-    const arrival = peeking && fileId ? fileId : null
-    if (arrival && arrival !== lastArrival.current) setArriving(true)
-    lastArrival.current = arrival
-  }, [peeking, fileId])
+    if (peeking && !stoodBeside.current) setArriving(true)
+    stoodBeside.current = peeking
+  }, [peeking])
 
   useEffect(() => {
     if (!chromeVisible || !overlay) return
@@ -222,6 +221,18 @@ export function FilePreviewHost({
     if (parked) el.setAttribute('inert', '')
     else el.removeAttribute('inert')
   }, [parked])
+
+  useEffect(() => {
+    if (!peeking) return
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
+      const isNowhere = event.target === document.body
+      if (!isNowhere && !(event.target instanceof Element && event.target.closest('[data-shows-beside]'))) return
+      dismissPeek(hide)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [peeking, hide])
 
   const refreshStatus = useCallback(async () => {
     const id = fileId
