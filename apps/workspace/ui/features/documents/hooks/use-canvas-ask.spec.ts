@@ -123,6 +123,19 @@ describe('asking the agent on the canvas', () => {
     expect(other.made[0].options.conversationId).toBe('s_thread_doc_2')
   })
 
+  it('starts nothing for a viewer that closed while the thread was still being looked up', async () => {
+    const { made, createClient } = fakeClients()
+    let found = (_id: string) => {}
+    const slowThread = () => new Promise<string>((resolve) => void (found = resolve))
+    const { result, unmount } = hook({ createClient, resolveThread: slowThread })
+    act(() => void result.current.ask({ text: 'Was ist das?', region: REGION }))
+    unmount()
+
+    await act(async () => found('s_thread_doc_1'))
+
+    expect(made).toEqual([])
+  })
+
   it('names the thread after the name the person gave the document, and still asks about its file', async () => {
     const { made, createClient } = fakeClients()
     const { result } = hook({ createClient, shownName: 'Grundriss Erdgeschoss' })

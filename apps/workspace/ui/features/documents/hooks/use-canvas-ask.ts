@@ -129,6 +129,7 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const client = useRef<CanvasTurnClient | null>(null)
   const clientPending = useRef<Promise<CanvasTurnClient> | null>(null)
+  const visit = useRef(0)
   const asksRef = useRef<CanvasAsk[]>([])
   const openRef = useRef<string | null>(null)
   const latest = useRef(options)
@@ -186,12 +187,13 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
   const clientFor = useCallback((): Promise<CanvasTurnClient> => {
     if (client.current) return Promise.resolve(client.current)
     const current = latest.current
+    const asked = visit.current
     const title = current.shownName ?? current.fileName ?? ''
     const resolveThread =
       current.resolveThread ?? ((documentId: string, title: string) => documentThread(documentId, { title }))
     clientPending.current ??= resolveThread(current.documentId, title)
       .then((id) => {
-        if (latest.current.documentId !== current.documentId) throw new CanvasTurnError('closed')
+        if (visit.current !== asked) throw new CanvasTurnError('closed')
         client.current ??= (current.createClient ?? createCanvasTurnClient)({
           conversationId: id,
           conversationExists: true,
@@ -207,13 +209,14 @@ export function useCanvasAsk(options: UseCanvasAskOptions) {
         return client.current
       })
       .finally(() => {
-        clientPending.current = null
+        if (visit.current === asked) clientPending.current = null
       })
     return clientPending.current
   }, [onTurn, setAsks])
 
   useEffect(() => {
     return () => {
+      visit.current += 1
       client.current?.close()
       client.current = null
       clientPending.current = null
