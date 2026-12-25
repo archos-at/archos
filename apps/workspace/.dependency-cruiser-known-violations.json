@@ -1165,23 +1165,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/PlanChecklist.tsx",
-    "to": "ui/features/runs/components/DocumentsDialog.tsx",
-    "unresolvedTo": "@/features/runs/components/DocumentsDialog",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-document-dialog.tsx",
     "to": "ui/features/knowledge/components/pdf-viewer-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/pdf-viewer-dialog",

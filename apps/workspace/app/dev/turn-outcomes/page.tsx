@@ -61,7 +61,6 @@ const sendFromComposer = (question: string): boolean => {
 const autoAnswer = (id: ScenarioId): void => {
   const respond = useChatStore.getState().respondToInteractionFn
   if (id === 'hitl_choice') respond?.('gk4')
-  if (id === 'hitl_plan') respond?.('approve')
   if (id === 'proposal_accept') {
     const accept = [...document.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Übernehmen')
