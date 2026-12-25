@@ -181,6 +181,7 @@ export const bim = {
     },
     confirmed: {
       by: 'Confirmed by {who} on {when}',
+      byUnknown: 'Confirmed on {when}',
       stale: 'Older revision',
       staleHint:
         'This confirmation was made against an earlier revision of the model. It stays on the record, but it does not apply to the current revision.',

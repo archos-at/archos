@@ -4,6 +4,7 @@ export interface BimCheckConfirmation {
   ruleId: string
   modelId: string
   confirmedBy: string
+  confirmedByName?: string | null
   note: string | null
   confirmedAt: string
 }

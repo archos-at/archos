@@ -78,18 +78,19 @@ export function Confirmation({
     }
   }
 
+  const confirmedOn = rule.confirmation
+    ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(rule.confirmation.confirmedAt))
+    : ''
+
   return (
     <div className="mt-2 space-y-1 border-t pt-2">
       {rule.confirmation && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-success">
             <UserCheck className="size-3.5" aria-hidden="true" />
-            {t('compliance.confirmed.by', {
-              who: rule.confirmation.confirmedBy,
-              when: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-                new Date(rule.confirmation.confirmedAt)
-              ),
-            })}
+            {rule.confirmation.confirmedByName
+              ? t('compliance.confirmed.by', { who: rule.confirmation.confirmedByName, when: confirmedOn })
+              : t('compliance.confirmed.byUnknown', { when: confirmedOn })}
           </span>
           {rule.confirmationStale && (
             <Badge variant="warning">{t('compliance.confirmed.stale')}</Badge>

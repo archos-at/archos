@@ -158,7 +158,8 @@ describe('IfcCompliancePanel', () => {
       confirmation: {
         ruleId: 'oib2-fire-resistance-load-bearing',
         modelId: 'rev-3',
-        confirmedBy: 'a.muster',
+        confirmedBy: 'user_01HZ',
+        confirmedByName: 'Anna Muster',
         note: 'Mit dem Brandschutzplaner abgeklärt.',
         confirmedAt: '2026-03-02T09:00:00.000Z',
       },
@@ -229,8 +230,14 @@ describe('IfcCompliancePanel', () => {
 
     it('shows a confirmation to a viewer who cannot add one', () => {
       panel({ rules: [CONFIRMED] })
-      expect(screen.getByText(/Confirmed by a.muster/)).toBeInTheDocument()
+      expect(screen.getByText(/Confirmed by Anna Muster on/)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Confirm/ })).not.toBeInTheDocument()
+    })
+
+    it('gives the date alone when the person who confirmed has no name any more, never their id', () => {
+      panel({ rules: [{ ...CONFIRMED, confirmation: { ...CONFIRMED.confirmation!, confirmedByName: null } }] })
+      expect(screen.getByText(/^Confirmed on/)).toBeInTheDocument()
+      expect(screen.queryByText(/user_01HZ/)).not.toBeInTheDocument()
     })
   })
 })
