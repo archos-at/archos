@@ -401,7 +401,8 @@ def _turn_runner(agent: AnsweringAgent, stage_llms: dict):
         thread_id = thread_id_for_turn(conversation_id)
         request = RequestContext.from_context()
         inputs = extract_turn_inputs(query)
-        logger.info("ChatDeepResearcherAgent: %s (data sources: %s)", inputs.query_text, inputs.data_sources)
+        asked, sources = len(inputs.query_text), inputs.data_sources
+        logger.info("ChatDeepResearcherAgent: a question of %d characters (data sources: %s)", asked, sources)
         await _bind_turn_decision(request, conversation_id, inputs.decision_focus)
         if inputs.reply_in_thread:
             withhold_restricted_for_thread()

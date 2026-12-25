@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -74,6 +75,13 @@ class TestRun:
         assert terminal.result.routing_decision == "shallow"
         assert terminal.result.answer_confidence is None and terminal.result.confidence_pending is False
         assert terminal.result.skills_activated == ["oib-brandschutz"]
+
+    async def test_the_question_never_stands_in_the_log(self, harness, caplog):
+        with caplog.at_level(logging.DEBUG):
+            await harness["turn"](_ask("Darf Familie Ruckensteiner das Dach ausbauen?"))
+
+        assert "ChatDeepResearcherAgent" in caplog.text
+        assert "Ruckensteiner" not in caplog.text
 
     async def test_the_setup_steps_are_yielded_before_the_graph_starts(self, harness, monkeypatch):
         loading = StatusStep(id="status:documents", slot="documents", key="status.documents.project")
