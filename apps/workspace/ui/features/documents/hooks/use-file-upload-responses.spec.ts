@@ -62,7 +62,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -114,7 +113,6 @@ vi.mock('../validation', () => ({
     validFiles: files,
     batchErrors: [],
     fileErrors: [],
-    summary: '',
   })),
 }))
 

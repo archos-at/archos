@@ -19,10 +19,6 @@ function fetchCorpusFiles(): Promise<CorpusFileCandidate[]> {
   return cache
 }
 
-export function resetCorpusFilesCache(): void {
-  cache = null
-}
-
 export function useCorpusFiles(): CorpusFileCandidate[] {
   const [files, setFiles] = useState<CorpusFileCandidate[]>([])
 

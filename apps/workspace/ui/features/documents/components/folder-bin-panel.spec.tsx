@@ -142,6 +142,30 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     expect(String(fetchSpy.mock.calls[0][0])).toContain('cursor=next-page')
   })
 
+  test('a folder restored while the next page loads does not come back with it', async () => {
+    let answerNextPage: (value: unknown) => void = () => undefined
+    const older = entry({ folderId: 'f-older', name: 'Older' })
+    const movedUp = entry({ folderId: 'f-next', name: 'Pläne' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('cursor=')) return new Promise((resolve) => (answerNextPage = resolve))
+        if (url.endsWith('/restore')) return answer(200, { restoredTo: 'original', folders: 1, documents: 3 })
+        return answer(200, listing([movedUp], { nextCursor: 'after-restore' }))
+      })
+    )
+    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([entry()], { nextCursor: 'next-page' })} />)
+
+    await userEvent.click(screen.getByText('Load more'))
+    await userEvent.click(screen.getByTestId('bin-restore-f-vertraege'))
+    expect(await screen.findByText('Pläne')).toBeDefined()
+    answerNextPage(answer(200, listing([movedUp, older])))
+
+    expect(await screen.findByText('Older')).toBeDefined()
+    expect(screen.queryByText('Verträge')).toBeNull()
+    expect(screen.getAllByText('Pläne')).toHaveLength(1)
+  })
+
   test('a name clash on restore asks for a rename', async () => {
     vi.stubGlobal(
       'fetch',
@@ -245,5 +269,42 @@ describe('FolderBinPanel (the Papierkorb)', () => {
       expect(toast.error).toHaveBeenCalledWith('This folder is under a retention obligation and cannot be deleted right now.')
     )
     expect(screen.getByText('Verträge')).toBeDefined()
+  })
+
+  describe('a document binned on its own', () => {
+    const plan = entry({ folderId: 'f-holder', name: 'Plan.pdf', documents: 1, folders: 0, document: { id: 'd1', name: 'Plan.pdf', isPage: false } })
+    const openPurge = async () => {
+      await userEvent.click(screen.getByTestId('bin-actions-f-holder'))
+      await userEvent.click(await screen.findByTestId('bin-purge-f-holder'))
+      return screen.findByRole('dialog')
+    }
+
+    test('is called a document before it goes for good, and when that is refused', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(409, { error: 'held', details: { reason: 'legal_hold' } })))
+      render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([plan], { canPurge: true })} />)
+      const dialog = await openPurge()
+      expect(dialog).toHaveTextContent('The document is deleted now, with every revision and preview.')
+      expect(dialog).toHaveTextContent('follows your organization’s setting.')
+      expect(dialog).not.toHaveTextContent(/folder/)
+      await userEvent.click(screen.getByTestId('bin-purge-confirm'))
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('This document is under a retention obligation and cannot be deleted right now.')
+      )
+    })
+
+    test('says how many subpages go with a page', async () => {
+      const page = { ...plan, name: 'Handbuch', documents: 4, subpages: 3, document: { id: 'd1', name: 'Handbuch.md', isPage: true } }
+      render(<FolderBinPanel shelf={{ kind: 'personal', userId: 'u1' }} initial={listing([page], { canPurge: true })} />)
+      const dialog = await openPurge()
+      expect(dialog).toHaveTextContent('The page and its 3 subpages are deleted now')
+      expect(dialog).not.toHaveTextContent('organization')
+    })
+
+    test('is called a document when it cannot be restored', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(500, { error: 'broken' })))
+      render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([plan])} />)
+      await userEvent.click(screen.getByTestId('bin-restore-f-holder'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The document could not be restored. Please try again.'))
+    })
   })
 })

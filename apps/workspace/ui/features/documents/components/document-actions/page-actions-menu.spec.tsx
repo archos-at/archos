@@ -6,8 +6,8 @@ import { act, render, screen, waitFor } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { pageHit, pageId, searchRoute } from '../../pages/page-choices.fixtures'
 import { pageOpened } from '../../pages/lib/open-pages'
-import { DEFAULT_DOCUMENT_ACTIONS } from './action-entries'
-import { DocumentActionsMenu, type PageMenuHost } from './document-actions-menu'
+import type { PageMenuHost } from './document-actions-menu'
+import { DocumentActionsTrigger, DocumentObjectMenu } from './document-object-menu'
 
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: 'reader-1' }, organizationId: 'org-1' }) }))
 
@@ -50,14 +50,15 @@ function show({ parent = null }: { parent?: typeof BOOK | null } = {}) {
   const onDeleted = vi.fn()
   const onMoved = vi.fn()
   render(
-    <DocumentActionsMenu
+    <DocumentObjectMenu
       document={{ ...FILE, pageFacts: { parent, icon: null, editedAt: '2026-12-20T08:00:00.000Z', editedBy: null } }}
       scope="files"
-      actions={DEFAULT_DOCUMENT_ACTIONS}
       pages={host}
       onDeleted={onDeleted}
       onMoved={onMoved}
-    />
+    >
+      <DocumentActionsTrigger />
+    </DocumentObjectMenu>
   )
   return { host, onDeleted, onMoved }
 }

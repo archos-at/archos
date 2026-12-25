@@ -157,6 +157,12 @@ describe('NormDialog', () => {
     expect(toast.success).toHaveBeenCalledWith('1 als normale Datei behalten, 1 Duplikat verworfen')
   })
 
+  it('offers no other kind for a new edition, whose kind is the one of the norm it belongs to', async () => {
+    renderDialog()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Art: dup.pdf' }))
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Norm', 'Keine Norm'])
+  })
+
   it('leaves everything proposed on Später', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { FileItem } from '../file-types'
+import { readStored, writeStored } from '../lib/stored-values'
 
 export type FileView = 'cards' | 'list'
 
@@ -25,20 +26,12 @@ export function fileViewFor(chosen: FileView | null, files: readonly Pick<FileIt
 export function useViewPreference(): readonly [FileView | null, (next: FileView) => void] {
   const [view, setView] = useState<FileView | null>(null)
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(VIEW_STORAGE_KEY)
-      if (stored === 'cards' || stored === 'list') setView(stored)
-    } catch {
-      // Storage unavailable — the choice holds for this visit.
-    }
+    const stored = readStored(VIEW_STORAGE_KEY)
+    if (stored === 'cards' || stored === 'list') setView(stored)
   }, [])
   const select = useCallback((next: FileView) => {
     setView(next)
-    try {
-      window.localStorage.setItem(VIEW_STORAGE_KEY, next)
-    } catch {
-      // As above.
-    }
+    writeStored(VIEW_STORAGE_KEY, next)
   }, [])
   return [view, select] as const
 }

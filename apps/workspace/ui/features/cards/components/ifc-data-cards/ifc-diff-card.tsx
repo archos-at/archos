@@ -8,18 +8,13 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import type { BimComparison } from '@/lib/bim/compare'
 import { ModelOpenLink } from '../model-open-link'
 import { shortIfcType } from '@/features/bim/lib/model-index'
-import { resolveModelByFilename, type BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
-import { useModelQuery } from '../../hooks/use-model-query'
-import { useResolvedModel } from '../../hooks/use-resolved-model'
+import { selectComparison, useModelQuery, type BimModelHeaderView } from '@/features/bim/chat-card-queries'
+import { resolveReadyModel, useResolvedModel } from '../../hooks/use-resolved-model'
 import { CardShell } from './card-shell'
 import { NoModel } from './no-model'
 import { TOUCH_LINK } from './touch-link'
-
-const pickComparison = (payload: Record<string, unknown>) =>
-  payload.comparison as BimComparison | undefined
 
 const DIFF_ROWS = 6
 
@@ -122,15 +117,13 @@ export function IfcDiffCard({
     ambiguous,
     notReady,
   } = useResolvedModel(projectId, modelFile)
-  const { model: baseModel, ambiguous: baseAmbiguous } = useMemo(
-    () => resolveModelByFilename(models, baseModelFile),
-    [models, baseModelFile]
-  )
+  const base = useMemo(() => resolveReadyModel(models, baseModelFile), [models, baseModelFile])
+  const baseModel = base.model
 
   const { data: comparison, isLoading, error } = useModelQuery(
     model && baseModel && model.id !== baseModel.id ? model.id : null,
     baseModel ? { op: 'compare', baseModelId: baseModel.id, limit: 20_000 } : null,
-    pickComparison
+    selectComparison
   )
 
   return (
@@ -139,8 +132,8 @@ export function IfcDiffCard({
         <NoModel
           isLoading={modelsLoading}
           error={modelsError}
-          ambiguous={ambiguous || baseAmbiguous}
-          notReady={notReady}
+          ambiguous={ambiguous || base.ambiguous}
+          notReady={model ? base.notReady : notReady}
         />
       ) : model.id === baseModel.id ? (
         <EmptyState title={t('compare.sameRevision')} />
@@ -155,14 +148,7 @@ export function IfcDiffCard({
             {model.filename}
           </p>
           <div className="flex flex-wrap gap-2 text-xs">
-            {/*
-              `counts`, not the array lengths. `compare.ts` slices each list to
-              `MAX_COMPARISON_ROWS = 500` and keeps the real figures on
-              `counts` — the model page reads them, this card read the capped
-              arrays. A revision that added 1 300 elements was reported to an
-              architect as "Neu 500", on the surface that ends up in a
-              screenshot.
-            */}
+            {/* `counts`, not the list lengths: each list stops at `MAX_COMPARISON_ROWS`. */}
             <Badge variant="success">
               {t('compare.added')} {comparison.counts.added}
             </Badge>
@@ -177,11 +163,7 @@ export function IfcDiffCard({
             </Badge>
           </div>
           {comparison.truncated && <p className="text-xs text-warning">{t('compare.truncated')}</p>}
-          {/* Added and removed used to be counts and nothing else — the card
-              said "Added 1" and gave no way to find out what. A delta you
-              cannot open is a number, not an answer. Removed elements link
-              into the BASE revision: they have no GlobalId in the new one, so
-              a link into it would select nothing. */}
+          {/* A removed element exists only in the base revision, so its link opens that one. */}
           <DiffGroup
             label={t('compare.added')}
             entries={comparison.added}

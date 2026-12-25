@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core'
 import type { Node as PageNode } from '@tiptap/pm/model'
 import { TableMap } from '@tiptap/pm/tables'
 import { appendToTable, changeTable, setWidths, widthsOf, type CellPlace } from './table-moves'
+import { tablesIn } from './table-shape'
 import type { SurfaceTables, TableSpot } from './table-surface'
 import { showWidths } from './table-view'
 import { movedBorder, sharesOf, type ColumnWidths } from './table-widths'
@@ -15,15 +16,6 @@ interface ShownTable {
   readonly node: PageNode
   readonly wrapper: HTMLElement
   readonly element: HTMLTableElement
-}
-
-function tablesIn(doc: PageNode): number[] {
-  const found: number[] = []
-  doc.descendants((node, at) => {
-    if (node.type.name === 'table') found.push(at)
-    return node.type.name !== 'table' && !node.isTextblock
-  })
-  return found
 }
 
 function shownTable({ state, view }: Editor, at: number): ShownTable | null {
@@ -69,7 +61,7 @@ export function surfaceTables(editor: Editor): SurfaceTables {
   let known: { readonly doc: PageNode; readonly tables: readonly number[] } | null = null
   const tables = (): readonly number[] => {
     const { doc } = editor.state
-    if (known?.doc !== doc) known = { doc, tables: tablesIn(doc) }
+    if (known?.doc !== doc) known = { doc, tables: tablesIn(doc).map(({ at }) => at) }
     return known.tables
   }
 

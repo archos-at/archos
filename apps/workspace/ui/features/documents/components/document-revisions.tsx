@@ -542,11 +542,8 @@ export function DocumentRevisions({
 
         {/* ONE region, divided by what each part asks: where the document
             stands, the decision, the agent's suggestion, the history, and the
-            one-way door. They used to run together as one undivided column
-            that widened into a card only while something was asked, so the
-            section changed material, and width, under the reader's eye.
-            Attention is now the group's stronger edge, and the decision's
-            own primary button. */}
+            one-way door. Attention is the group's stronger edge and the
+            decision's own primary button. */}
         <InspectorGroup
           className={cn(
             '[&>*+*]:border-border/60 [&>*+*]:border-t',
@@ -622,11 +619,7 @@ export function DocumentRevisions({
               confirm says everything it does before it does it. */}
           {viewer !== undefined && listing !== null && canArchiveDocument(listing.lifecycle, viewer) && (
             <div className="px-3 py-1.5">
-            {/* The group's hairline is the divider here, so the action's own
-                top rule (`border-t`, for where it stands alone) is taken off. */}
             <DocumentArchiveAction
-              compact
-              className="border-t-0 pt-0"
               filename={isPage ? documentTitle(file) : file.filename}
               isPage={isPage}
               pending={pending === 'archive'}

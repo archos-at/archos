@@ -52,12 +52,13 @@ const TRACE = (id: string): string => `https://cloud.langfuse.com/project/piloti
 const FIXTURE = {
   windowDays: 30,
   answers: 1284,
+  ratedAnswers: 141,
+  coverage: 141 / 1284,
   totals: { up: 128, down: 19, voters: 31, downVoters: 4 },
   reasons: [
     { reason: 'inaccurate', count: 11 },
     { reason: 'wrong_source', count: 5 },
-    { reason: 'other', count: 2 },
-    { reason: null, count: 1 },
+    { reason: 'other', count: 3 },
   ],
   daily: DAILY_SHAPE.map(([n, up, down]) => ({ day: daysAgo(n), up, down })),
   organizations: [

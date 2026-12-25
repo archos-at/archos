@@ -173,7 +173,7 @@ export async function uploadOfficeShelfDocument(
   session: AuthorizedSession,
   file: UploadSource,
   request: Request | undefined,
-  { folderId = null, originPath = null, screeningRelease, uploadBatchId, revisionOf, beforeDispatch, originConversationId, onConflict }: OfficeShelfUploadInput,
+  { folderId = null, originPath = null, screeningRelease, uploadBatchId, revisionOf, beforeDispatch, originConversationId, onConflict, uploadKey }: OfficeShelfUploadInput,
 ): Promise<UploadOfficeShelfDocumentResult> {
   const named = await standardsAwareFile(session, file, { folderId, revisionOf, onConflict })
   return uploadToShelf(
@@ -188,6 +188,7 @@ export async function uploadOfficeShelfDocument(
       revisionOf,
       beforeDispatch,
       onConflict,
+      uploadKey,
       ...(originConversationId ? { originConversationId } : {}),
     },
     request,

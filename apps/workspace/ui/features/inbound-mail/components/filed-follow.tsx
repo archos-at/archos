@@ -41,7 +41,14 @@ export function FiledFollow({ projectId, client, documentId }: { projectId: stri
           followed(true)
           toast.success(
             t('follow.following', { name: target.name }),
-            mailToast(undoable(t('follow.undo'), () => void client.unfollow(projectId, target.threadId).then(() => followed(false))))
+            mailToast(
+              undoable(t('follow.undo'), () =>
+                void client.unfollow(projectId, target.threadId).then(
+                  () => followed(false),
+                  () => toast.error(t('follow.failed'), mailToast())
+                )
+              )
+            )
           )
         } catch (error) {
           toast.error(t('follow.failed'), mailToast())

@@ -102,7 +102,7 @@ const PAGES: Readonly<Record<PageKind, Page>> = {
       const conversation = text(row.conversationId)
       if (conversation) return `/app/projects/${enc(project)}/chat?session=${enc(conversation)}&run=${enc(id)}`
       const task = text(row.taskId)
-      return `/app/projects/${enc(project)}/automation?tab=tasks${task ? `&task=${enc(task)}` : ''}`
+      return `/app/projects/${enc(project)}/automation?tab=tasks${task ? `&schedule=${enc(task)}` : ''}&task=${enc(id)}`
     },
   },
   conversation: {

@@ -557,7 +557,7 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Read the download log',
     description:
-      'Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), ' +
+      'Who took which document out, newest first, filtered by user, document, kind and day range (YYYY-MM-DD, days where the office is), ' +
       'paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the ' +
       'audit trail. Rows in folders the caller may not read come without document and folder names. User ids come ' +
       'from people-list `of: organization`.',

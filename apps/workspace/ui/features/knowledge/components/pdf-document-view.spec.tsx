@@ -259,7 +259,7 @@ describe('PdfDocumentView', () => {
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" page={2} highlight="Die Frist betraegt vier Wochen" />)
 
       await screen.findByText('Passage not found in the document')
-      expect(located()).toEqual([['passage_located', { found: false, fuzzy: null, page_offset: null }]])
+      await waitFor(() => expect(located()).toEqual([['passage_located', { found: false, fuzzy: null, page_offset: null }]]))
     })
   })
 

@@ -1,7 +1,6 @@
 import { withCurrentHealthScore } from '@/lib/bim/health-score'
 import type { BimModelSummary } from '@/lib/bim/types'
 import type { BimViewerElement } from '@/features/bim/lib/model-index'
-import type { BimElementDetail } from '@/features/bim/hooks/use-bim-model'
 
 export const SUMMARY: BimModelSummary = withCurrentHealthScore<BimModelSummary>({
   schema: 'IFC4',
@@ -272,28 +271,3 @@ export const ELEMENTS: BimViewerElement[] = [
     tag: 'R-01',
   },
 ]
-
-export const SELECTED: BimElementDetail = {
-  globalId: 'g-w1',
-  expressId: 21,
-  ifcType: 'IfcWall',
-  name: 'Außenwand Nord',
-  description: null,
-  predefinedType: 'SOLIDWALL',
-  objectType: null,
-  tag: 'W-01',
-  typeName: 'AW 38 Stahlbeton',
-  storeyName: 'Erdgeschoss',
-  materials: ['Stahlbeton', 'Wärmedämmung EPS', 'Aussenputz'],
-  classifications: [{ system: 'ON B 1800', identification: 'B.1.2', name: 'Außenwand' }],
-  properties: {
-    Pset_WallCommon: {
-      IsExternal: true,
-      LoadBearing: true,
-      FireRating: 'REI 90',
-      ThermalTransmittance: 0.18,
-      Reference: 'AW38',
-    },
-  },
-  quantities: { Qto_WallBaseQuantities: { NetSideArea: 24.5, NetVolume: 7.35, Length: 8.2 } },
-}

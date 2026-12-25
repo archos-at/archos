@@ -138,7 +138,7 @@ describe('composerCapabilities', () => {
       expect(caps.roleUnknown).toBe(true)
     })
 
-    test('CURRENTLY still permits contribution — see the module header', () => {
+    test('still permits contribution: a role that has not arrived is no denial', () => {
       expect(caps.canContribute).toBe(true)
       expect(caps.deniedBy).toBeNull()
     })

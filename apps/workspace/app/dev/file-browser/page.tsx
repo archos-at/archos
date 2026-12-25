@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 import { FileBrowserPane } from '@/features/documents/components/file-browser-pane'
 import { DocumentActionsTrigger, DocumentObjectMenu } from '@/features/documents/components/document-actions'
-import { FileSearchBar, FileSearchField } from '@/features/documents/components/file-search-bar'
+import { FileSearchField } from '@/features/documents/components/file-search-bar'
 import { FileFilterMenu } from '@/features/documents/components/file-filter-menu'
 import { FilesHeaderControls } from '@/features/documents/components/files-header-controls'
 import { FOLDER_DRAG_TYPE } from '@/features/documents/hooks/use-document-drag'
@@ -22,6 +22,7 @@ import { useFileSearch } from '@/features/documents/hooks/use-file-search'
 import { projectSearchScope } from '@/features/documents/lib/file-shelf'
 import { FILES, MODEL_FILES, UPLOADING_FILES, FOLDERS, useFixtureFolderNav } from './fixtures'
 import { RevisionsFixture } from './revisions-fixture'
+import { PlaceLine, Shelf, ShelfPane } from './shelf'
 import { FolderBrief } from '@/features/documents/components/folder-brief'
 import { buildFolderBrief } from '@/features/documents/lib/folder-knowledge'
 
@@ -70,7 +71,7 @@ function SelectionFixture({ view, sheetOpen = false }: { view: 'cards' | 'list';
       <h1 className="text-lg font-semibold">Files browser — selection</h1>
       <div className="flex h-[640px] flex-col overflow-hidden rounded-xl border" data-testid="file-browser-selection">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <FileBrowserPane
+          <ShelfPane
             files={levelFiles}
             searchFiles={FILES}
             selectedFileId={null}
@@ -121,7 +122,7 @@ function PhoneUploadFabFixture(): JSX.Element {
     <main className="flex h-dvh flex-col" data-testid="file-browser-phone-fab">
       <div className="relative min-h-0 flex-1">
         <div className="h-full overflow-y-auto pb-20">
-          <FileBrowserPane
+          <ShelfPane
             files={levelFiles}
             searchFiles={FILES}
             selectedFileId={null}
@@ -169,7 +170,7 @@ function FolderDropTargetFixture(): JSX.Element {
         data-testid="file-browser-folder-drop"
       >
         <div className="flex-1 overflow-y-auto">
-          <FileBrowserPane
+          <ShelfPane
             files={[]}
             searchFiles={FILES}
             selectedFileId={null}
@@ -205,7 +206,7 @@ function FoldersInListViewFixture(): JSX.Element {
         data-testid="file-browser-folders-list"
       >
         <div className="flex-1 overflow-y-auto">
-          <FileBrowserPane
+          <ShelfPane
             files={levelFiles}
             searchFiles={FILES}
             selectedFileId={selected}
@@ -303,7 +304,7 @@ function FileContextMenuFixture(): JSX.Element {
         </p>
       </div>
       <div className="h-[520px] overflow-hidden rounded-xl border" data-testid="file-browser-file-context">
-        <FileBrowserPane
+        <ShelfPane
           files={levelFiles}
           searchFiles={FILES}
           selectedFileId={selected}
@@ -362,7 +363,7 @@ function FolderCrudFixture({ mode }: { mode: 'menu' | 'rename' }): JSX.Element {
       </div>
 
       <div className="overflow-hidden rounded-xl border" data-testid="folder-crud-fixture">
-        <FileBrowserPane
+        <ShelfPane
           files={[]}
           searchFiles={FILES}
           selectedFileId={null}
@@ -465,79 +466,83 @@ function FileBrowserFixtures(): JSX.Element {
       <div>
         <h1 className="text-lg font-semibold">Files browser — folder drill-down</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Breadcrumb path, folder cards beside the files, New-folder popover, and the cards/list toggle.
+          The path line, folder cards beside the files, and cards or list in the ⋯ menu.
           Click a folder card to enter it; the path walks back out.
         </p>
       </div>
 
       {/* The drill-down browser — mirrors ProjectFileWorkspace's composition:
-          view toggle and search field in the header band, the field's own
+          search field and tools in the header band, the field's own
           results rendered by the pane below it. */}
-      <div className="flex h-[720px] flex-col overflow-hidden rounded-xl border">
-        {/* The REAL header controls (`FilesHeaderControls`), so this preview
-            draws the row the product draws: one row on a phone, the desk's
-            toggle, filter and search otherwise. */}
-        <div className="px-4 py-3">
-          <FilesHeaderControls
-            phone={phone}
-            view={view}
-            onViewChange={setView}
-            binHref="/app/projects/dev/files/bin"
-            renderFilter={(compact) => (
-              <FileFilterMenu
-                canCollaborate={false}
-                filters={filters}
-                onFiltersChange={setFilters}
-                sort={sort}
-                onSortChange={setSort}
-                compact={compact}
-              />
-            )}
-            search={{ value: search.query, onChange: search.setQuery, onSubmit: search.run, onClear: search.clear }}
-          />
+      <Shelf>
+        <div className="flex h-[720px] flex-col overflow-hidden rounded-xl border">
+          {/* The REAL header controls (`FilesHeaderControls`), so this preview
+              draws the row the product draws: one row on a phone, the desk's
+              search, tools and ⋯ otherwise. */}
+          <div className="px-4 py-3">
+            <FilesHeaderControls
+              phone={phone}
+              view={view}
+              onViewChange={setView}
+              binHref="/app/projects/dev/files/bin"
+              renderFilter={(anchored) => (
+                <FileFilterMenu
+                  canCollaborate={false}
+                  filters={filters}
+                  onFiltersChange={setFilters}
+                  sort={sort}
+                  onSortChange={setSort}
+                  anchored={anchored}
+                />
+              )}
+              search={{ value: search.query, onChange: search.setQuery, onSubmit: search.run, onClear: search.clear }}
+            />
+          </div>
+          <PlaceLine />
+          <div className="flex-1 overflow-y-auto">
+            <FileBrowserPane
+              files={levelFiles}
+              searchFiles={FILES}
+              selectedFileId={selected}
+              onSelectFile={setSelected}
+              isLoading={false}
+              search={search}
+              view={view}
+              onViewChange={setView}
+              folderNav={folderNav}
+              brief={
+                <FolderBrief
+                  brief={buildFolderBrief(FILES, FOLDERS, folderNav.currentFolderId)}
+                  folderName={currentFolderName}
+                  shelfKind="project"
+                  onSelect={() => {}}
+                  onOpenFolder={folderNav.onNavigate}
+                  collapsed={briefCollapsed}
+                  onCollapsedChange={setBriefCollapsed}
+                />
+              }
+              wrapFile={(file, card) => (
+                <DocumentObjectMenu
+                  document={file}
+                  scope="files"
+                  folders={FOLDERS}
+                  onOpen={() => setSelected(file.id)}
+                >
+                  {card}
+                </DocumentObjectMenu>
+              )}
+              renderActions={() => <DocumentActionsTrigger />}
+            />
+          </div>
         </div>
-        <div className="flex-1 overflow-y-auto">
-          <FileBrowserPane
-            files={levelFiles}
-            searchFiles={FILES}
-            selectedFileId={selected}
-            onSelectFile={setSelected}
-            isLoading={false}
-            search={search}
-            view={view}
-            onViewChange={setView}
-            folderNav={folderNav}
-            brief={
-              <FolderBrief
-                brief={buildFolderBrief(FILES, FOLDERS, folderNav.currentFolderId)}
-                folderName={currentFolderName}
-                shelfKind="project"
-                onSelect={() => {}}
-                onOpenFolder={folderNav.onNavigate}
-                collapsed={briefCollapsed}
-                onCollapsedChange={setBriefCollapsed}
-              />
-            }
-            wrapFile={(file, card) => (
-              <DocumentObjectMenu
-                document={file}
-                scope="files"
-                folders={FOLDERS}
-                onOpen={() => setSelected(file.id)}
-              >
-                {card}
-              </DocumentObjectMenu>
-            )}
-            renderActions={() => <DocumentActionsTrigger />}
-          />
-        </div>
-      </div>
+      </Shelf>
 
       {/* Search-bar clear (X) at its enlarged tap size — needs a live query. */}
       <div>
         <h2 className="mb-2 text-sm font-medium text-muted-foreground">Suche — Löschen (X)</h2>
         <div className="overflow-hidden rounded-xl border">
-          <FileSearchBar
+          <FileSearchField
+            className="px-4 py-2.5"
             value={barSearch}
             onChange={setBarSearch}
             onSubmit={() => {}}
@@ -545,14 +550,6 @@ function FileBrowserFixtures(): JSX.Element {
             placeholder="Dokumente durchsuchen"
             searchLabel="Suche"
             resetLabel="Suche zurücksetzen"
-            canSearch={false}
-            runLabel="Suchen"
-            isSearching={false}
-            semanticActive={false}
-            bannerText=""
-            resetSemanticLabel="Zurücksetzen"
-            onResetSemantic={() => setBarSearch('')}
-            bannerTestId="dev-semantic-banner"
           />
         </div>
       </div>

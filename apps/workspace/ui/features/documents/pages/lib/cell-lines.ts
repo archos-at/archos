@@ -61,6 +61,8 @@ function linesOf(node: PageNode): Line[] {
       return node.attrs.href ? [[schema.node('documentLink', node.attrs)]] : writtenLines(schema, String(node.attrs.label))
     case 'openPoints':
       return writtenLines(schema, String(node.attrs.label))
+    case 'officeBlock':
+      return [...writtenLines(schema, String(node.attrs.label)), ...node.children.flatMap(linesOf)]
     case 'source': {
       const value = String(node.attrs.value)
       const formula = formulaIn(value)

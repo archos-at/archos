@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -54,8 +53,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     refusalOf: () => null,
     retryFile: vi.fn(),
@@ -66,26 +65,12 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
-}))
-
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,

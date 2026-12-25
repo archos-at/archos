@@ -6,6 +6,9 @@ import { LimitBar } from './kit'
 import { DimensionDiagramCard } from './DimensionDiagramCard'
 import { SetbackPlanCard } from './SetbackPlanCard'
 import { DaylightIncidenceCard } from './DaylightIncidenceCard'
+import { GuardrailCheckCard } from './GuardrailCheckCard'
+import { StairDiagramCard } from './StairDiagramCard'
+import type { DimensionCheckData } from '@/shared/cards/schemas'
 
 const render = (ui: ReactElement) =>
   rtlRender(
@@ -48,6 +51,115 @@ describe('DimensionDiagramCard', () => {
   })
 })
 
+const REFERENCE = { document: 'OIB-Richtlinie 4', section: 'Pkt. 2' }
+
+const measure = (label: string, value: number, unit: string): DimensionCheckData => ({
+  label,
+  value,
+  unit,
+  status: 'pass',
+})
+
+const drawnSize = (card: ReactElement): string | null | undefined => {
+  const { container, unmount } = render(card)
+  const size = container.querySelector('svg[role="img"]')?.getAttribute('viewBox')
+  unmount()
+  return size
+}
+
+describe('a drawing is to scale whichever unit the measures come in', () => {
+  it.each([
+    ['corridor', [['Gangbreite', 150]]],
+    ['door', [['Durchgangsbreite', 80]]],
+    ['lift_cabin', [['Kabinentiefe', 210]]],
+    ['parking_space', [['Breite', 250]]],
+    ['threshold', [['Schwellenhöhe', 3]]],
+    ['ramp', [['Länge', 1000], ['Höhe', 60]]],
+  ] as const)('draws a %s in metres or millimetres like the same one in centimetres', (shape, measures) => {
+    const size = (unit: string, perCentimetre: number) =>
+      drawnSize(
+        <DimensionDiagramCard
+          title={shape}
+          shape={shape}
+          dimensions={measures.map(([label, cm]) => measure(label, cm * perCentimetre, unit))}
+          reference={REFERENCE}
+        />
+      )
+
+    const inCentimetres = size('cm', 1)
+    expect(inCentimetres).toBeTruthy()
+    expect(roundedBox(size('m', 0.01))).toEqual(roundedBox(inCentimetres))
+    expect(roundedBox(size('mm', 10))).toEqual(roundedBox(inCentimetres))
+  })
+
+  it('draws a stair and a railing in metres like the same ones in centimetres', () => {
+    const stair = (unit: string, perCentimetre: number) => (
+      <StairDiagramCard
+        title="Treppe"
+        riser_count={12}
+        riser_height={measure('Stufenhöhe', 17 * perCentimetre, unit)}
+        tread_depth={measure('Auftritt', 29 * perCentimetre, unit)}
+        width={measure('Laufbreite', 130 * perCentimetre, unit)}
+        reference={REFERENCE}
+      />
+    )
+    const railing = (unit: string, perCentimetre: number) => (
+      <GuardrailCheckCard
+        title="Geländer"
+        context="balcony"
+        fall_height={measure('Absturzhöhe', 6, 'm')}
+        rail_height={measure('Geländerhöhe', 110 * perCentimetre, unit)}
+        max_opening={measure('Öffnung', 11 * perCentimetre, unit)}
+        bottom_gap={measure('Abstand unten', 5 * perCentimetre, unit)}
+        reference={REFERENCE}
+      />
+    )
+
+    expect(roundedBox(drawnSize(stair('m', 0.01)))).toEqual(roundedBox(drawnSize(stair('cm', 1))))
+    expect(roundedBox(drawnSize(railing('m', 0.01)))).toEqual(roundedBox(drawnSize(railing('cm', 1))))
+
+    render(stair('m', 0.01))
+    expect(screen.getByText('12 Stg · 17/29 cm')).toBeInTheDocument()
+  })
+})
+
+const roundedBox = (viewBox: string | null | undefined): number[] =>
+  (viewBox ?? '').split(' ').map((edge) => Math.round(Number(edge) * 1000) / 1000)
+
+describe('StairDiagramCard', () => {
+  it('names every riser of a stair it draws only in part', () => {
+    render(
+      <StairDiagramCard
+        title="Treppe über zwei Geschoße"
+        riser_count={34}
+        riser_height={measure('Stufenhöhe', 17.5, 'cm')}
+        tread_depth={measure('Auftritt', 28, 'cm')}
+        width={measure('Laufbreite', 120, 'cm')}
+        reference={REFERENCE}
+      />
+    )
+    expect(screen.getByText('34 Stg · 17,5/28 cm')).toBeInTheDocument()
+  })
+})
+
+describe('GuardrailCheckCard', () => {
+  it('is not met when something to climb on stands in the protected zone', () => {
+    render(
+      <GuardrailCheckCard
+        title="Geländer"
+        context="balcony"
+        fall_height={measure('Absturzhöhe', 6, 'm')}
+        rail_height={measure('Geländerhöhe', 110, 'cm')}
+        max_opening={measure('Öffnung', 11, 'cm')}
+        has_horizontal_elements_in_climb_zone
+        reference={REFERENCE}
+      />
+    )
+    expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
+    expect(screen.queryByText('erfüllt')).not.toBeInTheDocument()
+  })
+})
+
 describe('SetbackPlanCard', () => {
   it('marks a failing side red and lists every side check', () => {
     render(
@@ -77,7 +189,7 @@ describe('SetbackPlanCard', () => {
 })
 
 describe('DaylightIncidenceCard', () => {
-  it('draws the 45° line, derives the 10% glass requirement, and passes a low obstruction', () => {
+  it('draws the 45° line, derives the 12% glass requirement, and passes a low obstruction', () => {
     render(
       <DaylightIncidenceCard
         title="Belichtung – freier Lichteinfall"
@@ -100,9 +212,39 @@ describe('DaylightIncidenceCard', () => {
     expect(screen.getByText('45°')).toBeInTheDocument()
     expect(screen.getByText('Gegenüberliegendes Gebäude')).toBeInTheDocument()
     expect(screen.getByText(/Bodenfläche 20 m²/)).toBeInTheDocument()
-    expect(screen.getAllByText(/≥ 2 m²/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText(/≥ 2,4 m²/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/\(12 %\)/)).toBeInTheDocument()
     expect(screen.getByText('erfüllt')).toBeInTheDocument()
     expect(screen.getByText('OIB-Richtlinie 3')).toBeInTheDocument()
+  })
+
+  const daylight = (glassArea: Partial<DimensionCheckData>) =>
+    render(
+      <DaylightIncidenceCard
+        title="Belichtung"
+        room_floor_area_m2={20}
+        glass_area={{ ...measure('Lichteintrittsfläche', 2.2, 'm²'), comparator: '>=', ...glassArea }}
+        reference={REFERENCE}
+      />
+    )
+
+  it('does not pass an area under the share it fills in itself', () => {
+    daylight({ value: 2.2, required: null })
+    expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
+    expect(screen.queryByText('erfüllt')).not.toBeInTheDocument()
+  })
+
+  it('names the share the stated requirement comes to', () => {
+    daylight({ value: 3.2, required: 3 })
+    expect(screen.getByText(/Bodenfläche 20 m² → .* ≥ 3 m² \(15 %\)/)).toBeInTheDocument()
+    expect(screen.getByText('erfüllt')).toBeInTheDocument()
+  })
+
+  it('reads a glass area given as a share of the floor', () => {
+    daylight({ value: 11, required: null, unit: '%' })
+    expect(screen.getAllByText(/≥ 12 %/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/≥ 2,4 m² \(12 %\)/)).toBeInTheDocument()
+    expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
   })
 
   it('fails when the obstruction pierces the 45° cone and flags a missing sill', () => {

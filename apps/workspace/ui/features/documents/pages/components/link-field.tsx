@@ -10,10 +10,11 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { readsAsFileName } from '@/lib/documents/display-name'
 import { isTextFileName } from '@/lib/documents/text-file-name'
 import type { PageView } from '@/lib/pages/page-wire'
+import { isPageHit } from '@/lib/search/search-wire'
 import { cn } from '@/lib/utils'
 import { useLinkSearch } from '../hooks/use-link-search'
 import type { Guideline } from '../lib/guidelines-named'
-import { addressIn, isPageHit, leadsOutside, titleOfHit } from '../lib/link-address'
+import { addressIn, leadsOutside, titleOfHit } from '../lib/link-address'
 import { PageIcon } from './page-icon'
 
 const MANY = 6

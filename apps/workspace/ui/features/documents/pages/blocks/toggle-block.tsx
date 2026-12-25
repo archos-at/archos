@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { cn } from '@/lib/utils'
+import { toggleLevel, type ToggleLevel } from '@/lib/text/page-directives'
 import { isToggleOpen, setToggleOpen } from '../lib/open-toggles'
-import { toggleLevel, type ToggleLevel } from '../lib/page-elements'
 import { isPassageShownIn } from '../lib/page-passages'
 
 const AS_HEADING: Readonly<Record<ToggleLevel, string>> = {

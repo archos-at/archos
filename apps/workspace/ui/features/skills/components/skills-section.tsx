@@ -127,6 +127,7 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
       await deleteSkill(doomed.id!)
       capturePosthog('skill_deleted', { scope: doomed.scope })
       setConfirm(null)
+      setSelected(null)
       setSkills((prev) => prev?.filter((row) => row.id !== doomed.id) ?? prev)
     } catch {
       toast.error(t('editor.saveError'))
@@ -137,6 +138,20 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
 
   const openEditor = (skill: SkillListItem | null) =>
     setEditor((current) => ({ open: true, skill, key: current.key + 1 }))
+
+  const row = (skill: SkillListItem, editable: boolean, showHolder = false) => (
+    <SkillRow
+      key={rowKey(skill)}
+      skill={skill}
+      editable={editable}
+      showHolder={showHolder}
+      busy={busy.includes(rowKey(skill))}
+      onOpen={() => setSelected(rowKey(skill))}
+      onToggle={(next) => void toggle(skill, next)}
+      onEdit={() => openEditor(skill)}
+      onDelete={() => setConfirm(skill)}
+    />
+  )
 
   return (
     <Card data-testid={`skills-section-${holder}`}>
@@ -179,18 +194,7 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
               {own.length > 0 ? (
                 <ul className="divide-y" aria-label={t(`section.${holder}.title`)}>
                   <PresentRows>
-                    {own.map((skill) => (
-                      <SkillRow
-                        key={rowKey(skill)}
-                        skill={skill}
-                        editable={skill.canEdit}
-                        busy={busy.includes(rowKey(skill))}
-                        onOpen={() => setSelected(rowKey(skill))}
-                        onToggle={(next) => void toggle(skill, next)}
-                        onEdit={() => openEditor(skill)}
-                        onDelete={() => setConfirm(skill)}
-                      />
-                    ))}
+                    {own.map((skill) => row(skill, skill.canEdit))}
                   </PresentRows>
                 </ul>
               ) : (
@@ -202,18 +206,7 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
                 <div>
                   <SectionLabel>{t('curated.origin')}</SectionLabel>
                   <ul className="mt-1 divide-y">
-                    {offers.map((skill) => (
-                      <SkillRow
-                        key={rowKey(skill)}
-                        skill={skill}
-                        editable={canWrite}
-                        busy={busy.includes(rowKey(skill))}
-                        onOpen={() => setSelected(rowKey(skill))}
-                        onToggle={(next) => void toggle(skill, next)}
-                        onEdit={() => openEditor(skill)}
-                        onDelete={() => setConfirm(skill)}
-                      />
-                    ))}
+                    {offers.map((skill) => row(skill, canWrite))}
                   </ul>
                 </div>
               )}
@@ -221,19 +214,7 @@ export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSe
                 <div>
                   <SectionLabel>{t('section.project.alsoInReach')}</SectionLabel>
                   <ul className="mt-1 divide-y">
-                    {alsoInReach.map((skill) => (
-                      <SkillRow
-                        key={rowKey(skill)}
-                        skill={skill}
-                        editable={false}
-                        showHolder
-                        busy={busy.includes(rowKey(skill))}
-                        onOpen={() => setSelected(rowKey(skill))}
-                        onToggle={(next) => void toggle(skill, next)}
-                        onEdit={() => openEditor(skill)}
-                        onDelete={() => setConfirm(skill)}
-                      />
-                    ))}
+                    {alsoInReach.map((skill) => row(skill, false, true))}
                   </ul>
                 </div>
               )}
@@ -304,7 +285,7 @@ function SkillRow({
   ref,
   skill,
   editable,
-  showHolder = false,
+  showHolder,
   busy,
   onOpen,
   onToggle,
@@ -314,7 +295,7 @@ function SkillRow({
   ref?: Ref<HTMLLIElement>
   skill: SkillListItem
   editable: boolean
-  showHolder?: boolean
+  showHolder: boolean
   busy: boolean
   onOpen: () => void
   onToggle: (enabled: boolean) => void

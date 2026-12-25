@@ -5,8 +5,13 @@ import type { ResourceRole } from '@/lib/sharing/types'
 
 export type ThreadSharing = 'unknown' | 'private' | 'shared'
 
+/** Somebody else, for whom the agent is working. The name is null where the member list does not hold them. */
+export interface TurnActor {
+  readonly name: string | null
+}
+
 const facts = new Map<string, 'private' | 'shared'>()
-const turnActors = new Map<string, string>()
+const turnActors = new Map<string, TurnActor>()
 const threadRoles = new Map<string, ResourceRole>()
 const revisions = new Map<string, number>()
 const listeners = new Set<() => void>()
@@ -29,11 +34,11 @@ export function publishThreadSharing(conversationId: string, shared: boolean): v
   emit()
 }
 
-export function publishTurnActor(conversationId: string, name: string | null): void {
-  const current = turnActors.get(conversationId) ?? null
-  if (current === name) return
-  if (name === null) turnActors.delete(conversationId)
-  else turnActors.set(conversationId, name)
+export function publishTurnActor(conversationId: string, actor: TurnActor | null): void {
+  const current = turnActors.get(conversationId)
+  if (actor ? current?.name === actor.name : !current) return
+  if (actor) turnActors.set(conversationId, actor)
+  else turnActors.delete(conversationId)
   emit()
 }
 
@@ -79,7 +84,7 @@ export function useThreadRevision(conversationId: string | null | undefined): nu
   )
 }
 
-export function useTurnActorName(conversationId: string | null | undefined): string | null {
+export function useTurnActor(conversationId: string | null | undefined): TurnActor | null {
   return useSyncExternalStore(
     subscribe,
     () => (conversationId ? (turnActors.get(conversationId) ?? null) : null),

@@ -104,11 +104,6 @@ export function isUnder(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`)
 }
 
-function isSwitchedOff(excludedNewFolders: ReadonlySet<string>, path: string): boolean {
-  for (const excluded of excludedNewFolders) if (isUnder(path, excluded)) return true
-  return false
-}
-
 function resolveAll(input: PlacementInput, state: PlacementState): Resolved[] {
   const folderById = new Map(input.folders.map((folder) => [folder.id, folder]))
   const folderIdByPath = new Map(
@@ -168,7 +163,7 @@ function resolveAll(input: PlacementInput, state: PlacementState): Resolved[] {
     const switchedOff =
       chosen !== null &&
       'newPath' in chosen &&
-      isSwitchedOff(state.excludedNewFolders, chosen.newPath)
+      state.excludedNewFolders.has(chosen.newPath)
     const destination = switchedOff ? null : chosen
     const certainty: PlacementCertainty | null = destination
       ? retargeted
@@ -216,8 +211,7 @@ function nearestAncestor(path: string, drafts: ReadonlyMap<string, Draft>): stri
 
 function buildDrafts(
   input: PlacementInput,
-  resolved: readonly Resolved[],
-  state: PlacementState
+  resolved: readonly Resolved[]
 ): Map<string, Draft> {
   const drafts = new Map<string, Draft>()
   const folderPathById = new Map(
@@ -253,10 +247,6 @@ function buildDrafts(
   for (const row of resolved) {
     if (row.destination && 'newPath' in row.destination) newDraft(row.destination.newPath, false)
     if (row.heldPath) newDraft(row.heldPath, true)
-  }
-  for (const path of state.excludedNewFolders) {
-    const held = resolved.some((row) => row.heldPath !== null && isUnder(row.heldPath, path))
-    if (held) newDraft(normalizePath(path), true)
   }
 
   for (const draft of drafts.values()) {
@@ -311,11 +301,10 @@ interface Counts {
 function finish(
   draft: Draft,
   depth: number,
-  drafts: ReadonlyMap<string, Draft>,
   held: readonly Resolved[]
 ): { node: FolderNode; counts: Counts } | null {
   const below = draft.children
-    .map((child) => finish(child, depth + 1, drafts, held))
+    .map((child) => finish(child, depth + 1, held))
     .filter((entry): entry is { node: FolderNode; counts: Counts } => entry !== null)
   const ownHeld = held.filter(
     (row) => row.heldPath !== null && isUnder(row.heldPath, draft.path)
@@ -352,17 +341,16 @@ function finish(
     heldBack: counts.held,
     documentIds: counts.documentIds,
   }
-  void drafts
   return { node, counts }
 }
 
 export function buildPlacementTree(input: PlacementInput, state: PlacementState): PlacementTree {
   const resolved = resolveAll(input, state)
-  const drafts = buildDrafts(input, resolved, state)
+  const drafts = buildDrafts(input, resolved)
   const held = resolved.filter((row) => row.heldPath !== null)
   const tops = [...drafts.values()].filter((draft) => draft.parentPath === null)
   const folders = tops
-    .map((draft) => finish(draft, 1, drafts, held))
+    .map((draft) => finish(draft, 1, held))
     .filter((entry): entry is { node: FolderNode; counts: Counts } => entry !== null)
     .map(({ node }) => node)
     .sort((a, b) => collator.compare(a.name, b.name))
@@ -448,8 +436,7 @@ export function setFolderKept(
   if (node.isNew) {
     const excludedNewFolders = new Set(state.excludedNewFolders)
     if (kept) {
-      for (const path of state.excludedNewFolders)
-        if (isUnder(path, node.path)) excludedNewFolders.delete(path)
+      excludedNewFolders.delete(node.path)
       const excluded = new Set(state.excluded)
       for (const id of node.documentIds) excluded.delete(id)
       return { ...state, excluded, excludedNewFolders }

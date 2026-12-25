@@ -49,6 +49,7 @@ export const useChatStore = create<ChatStoreWithHydration>()(
           conversations: state.conversations,
           currentConversation: state.currentConversation,
           composerDrafts: state.composerDrafts,
+          composerMentions: state.composerMentions,
           lastChatBySide: state.lastChatBySide,
         }),
         onRehydrateStorage: () => (state) => {

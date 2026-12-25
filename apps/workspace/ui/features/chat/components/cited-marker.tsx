@@ -12,7 +12,7 @@ import { dragAway } from '@/components/ui/drag-away'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useHoverPopover, type HoverPopover } from '@/hooks/use-hover-popover'
 import type { SourceTint } from '@/lib/source-kinds'
-import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import type { PeekPresentation } from './citation-card'
 import { MARKER_PILL, markerTint } from './marker-pill'
 

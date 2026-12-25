@@ -12,6 +12,7 @@ import type {
   SlashCommandPickerAria,
   SlashCommandSkill,
 } from '../components/SlashCommandPicker'
+import { pickerKeyDown } from '@/shared/utils/picker-key-down'
 import { useInvocableSkills } from './use-invocable-skills'
 
 export interface UseSlashCommandOptions {
@@ -86,39 +87,13 @@ export function useSlashCommand({
 
   const open = enabled && query !== null && !dismissed && (loading || available)
 
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>, onSubmit: () => void): boolean => {
-      if (!open) return false
-
-      if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        pickerRef.current?.move(1)
-        return true
-      }
-      if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        pickerRef.current?.move(-1)
-        return true
-      }
-      if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey)) {
-        event.preventDefault()
-        if (pickerRef.current?.selectActive()) return true
-        setDismissed(true)
-        if (event.key === 'Enter') onSubmit()
-        return true
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        setDismissed(true)
-        return true
-      }
-      return false
-    },
-    [open],
-  )
-
   const dismiss = useCallback(() => setDismissed(true), [])
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLTextAreaElement>, onSubmit: () => void): boolean =>
+      open && pickerKeyDown(event, pickerRef.current, { dismiss, submit: onSubmit }),
+    [open, dismiss],
+  )
 
   const clearInvocation = useCallback(() => {
     const invocation = resolveSlashInvocation(text, names)

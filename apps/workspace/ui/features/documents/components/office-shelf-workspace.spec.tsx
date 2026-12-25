@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw'
 import { strToU8, zipSync } from 'fflate'
 import { server } from '@/mocks/server'
 import { OfficeShelfWorkspace } from './office-shelf-workspace'
-import { useOfficeShelfDocuments } from '../hooks/use-office-shelf-documents'
+import { useDocumentUpload } from '../hooks/use-document-upload'
 import { shelfGet, shelfPost } from '@/test-utils/shelf-handlers'
 import { FilePreviewHost } from './file-preview-host'
 import { resetPreviewStore } from './project-file-workspace.fixtures'
@@ -45,8 +45,8 @@ vi.mock('next/navigation', () => ({
 
 const mockUploadFiles = vi.fn()
 
-vi.mock('../hooks/use-office-shelf-documents', () => ({
-  useOfficeShelfDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     cancelUpload: vi.fn(),
     retryFile: vi.fn(),
@@ -64,7 +64,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -295,12 +294,13 @@ describe('OfficeShelfWorkspace — a settling document settles on screen', () =>
     render(<OfficeShelfWorkspace canManage />)
     expect(await screen.findByText('Haus-A.ifc')).toBeInTheDocument()
 
-    const onComplete = vi.mocked(useOfficeShelfDocuments).mock.calls.at(-1)?.[0]?.onComplete
-    onComplete?.()
+    const uploadOptions = vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]
+    expect(uploadOptions?.officeShelf).toBe(true)
+    uploadOptions?.onComplete?.()
     await waitFor(() => expect(documentCalls).toBe(2))
     expect(screen.getByText('Haus-A.ifc')).toBeInTheDocument()
 
-    const callbacks = new Set(vi.mocked(useOfficeShelfDocuments).mock.calls.map(([options]) => options?.onComplete))
+    const callbacks = new Set(vi.mocked(useDocumentUpload).mock.calls.map(([options]) => options?.onComplete))
     expect(callbacks.size).toBe(1)
 
     gate.release?.()

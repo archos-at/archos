@@ -24,7 +24,7 @@ const MODELS = {
       elementCount: 3,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-02-11T09:00:00.000Z',
+      arrivedAt: '2026-02-11T09:00:00.000Z',
     },
   ],
 }

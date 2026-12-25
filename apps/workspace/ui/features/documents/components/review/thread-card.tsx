@@ -12,11 +12,11 @@ import { FieldError } from '@/components/ui/field'
 import { Kbd } from '@/components/ui/kbd'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { regionAround } from '@/lib/annotations/region'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { wakeTurnId } from '@/lib/annotations/wake-ids'
 import { cn } from '@/lib/utils'
 import { isAgentKind } from '@/lib/agent-kind'
-import { askRegionOf } from '../../hooks/use-canvas-ask'
 import { useAnnotationPhotos } from '../../hooks/use-annotation-photos'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { useFollowEnd } from '../../hooks/use-follow-end'
@@ -112,7 +112,7 @@ export function ThreadCard({
     if (wake !== 'off' || !piloti.available) return kept
     piloti.ask({
       text: body.trim(),
-      region: askRegionOf(annotation),
+      region: regionAround(annotation),
       annotationId: annotation.id,
       replyInThread: true,
       baseline: agentReplies,
@@ -178,7 +178,7 @@ export function ThreadCard({
             id: 'ask',
             label: t('review.askAgent'),
             icon: Sparkles,
-            onSelect: () => void piloti.compose(askRegionOf(annotation), { annotationId: annotation.id }),
+            onSelect: () => void piloti.compose(regionAround(annotation), { annotationId: annotation.id }),
           },
         ]
       : []),

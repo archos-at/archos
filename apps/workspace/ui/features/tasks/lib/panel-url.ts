@@ -26,10 +26,6 @@ export interface PanelPlace {
 
 export const TASK_LIST_PLACE: PanelPlace = { taskId: null, runId: null, allRuns: false }
 
-export function samePlace(a: PanelPlace, b: PanelPlace): boolean {
-  return a.taskId === b.taskId && a.runId === b.runId && a.allRuns === b.allRuns
-}
-
 export function readPlaceFromUrl(): PanelPlace {
   try {
     if (typeof window === 'undefined') return TASK_LIST_PLACE

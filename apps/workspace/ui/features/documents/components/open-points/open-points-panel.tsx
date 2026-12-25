@@ -161,8 +161,6 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
 
   return (
     <div className="h-full overflow-y-auto">
-      {/* The listing's container and edges (1280px, 32px; 16px on a phone), as „Alle Dateien“: centred at 896px the
-          tab had a left edge of its own. */}
       <div className="flex listing-container flex-col gap-6 px-4 pb-4 pt-2 md:gap-8 md:px-8" data-testid="open-points" /* 32px between sections (paper on a desk, principle 5); 24 on a phone */>
         {/* The title and the way back are the section frame's (`Dateien ›`); the protocol is this page's action. */}
         <ProjectSectionActions onTitleLine={phone}>
@@ -189,10 +187,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           {searching && list.load === 'ready' ? t('openPoints.search.results', { count: shown.length + issues.length }) : ''}
         </p>
 
-        {/* The Jour fixe's two questions as one row of filter chips, „Alle“ picked while none of the others is. Two
-            tracks each showing „Alle“, under the tabs' track, were three choices stacked where one row answers both;
-            „Überfällig“ and „Bald“ exclude each other, „Für Sie“ goes with either. A chip is a 28px pill of the desk's
-            fill, picked the selected grey and its tick: never the press's shape, never a thumb (a thumb lives on a track). */}
+        {/* „Überfällig“ and „Bald“ exclude each other, „Für Sie“ goes with either. A chip is never a thumb: that lives on a track. */}
         <ToggleGroup
           type="multiple"
           value={filtered ? [...(assignee === 'me' ? ['me'] : []), ...(due === 'all' ? [] : [due])] : [ALL_CHIP]}
@@ -283,9 +278,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
               )}
               {byDocument(shown).map((group) => (
                 <section key={group.documentId} aria-label={group.documentName} className="flex flex-col" data-testid="open-points-document">
-                  {/* The glyph on the column's edge in the points' 24px marker column, so the name stands on their text's
-                      edge. A line as tall as its tonal press (32px, 44px under touch): an overhanging fill reached the first
-                      point on a phone. */}
+                  {/* As tall as its tonal press (32px, 44px under touch), so the press never reaches the first point. */}
                   <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
                     <span className="flex w-6 shrink-0 justify-start">
                       <FileText className="text-muted-foreground size-4" aria-hidden />

@@ -5,4 +5,5 @@ export type PageTarget =
   | { readonly kind: 'web'; readonly url: string }
   | { readonly kind: 'words'; readonly name: string }
 
-export type TargetOf = (destination: string) => PageTarget
+/** `guessed` is a value that may be a link, where nothing in the export says it is one. */
+export type TargetOf = (destination: string, guessed?: boolean) => PageTarget

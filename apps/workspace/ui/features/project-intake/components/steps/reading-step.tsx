@@ -59,7 +59,7 @@ export function ReadingStep({
   const values = documentValues(view)
   const arrival = useArrivalOrder(values.map((value) => value.key))
   const shown = foundValues(view, arrival)
-  const add: AddDocumentsProps | undefined = canUpload ? { projectId, uploading, onFiles } : undefined
+  const add: AddDocumentsProps | undefined = canUpload ? { uploading, onFiles } : undefined
   const tools: DocumentTools = {
     reread: canDecide && phase === 'ready' ? { busy, onReread } : undefined,
   }

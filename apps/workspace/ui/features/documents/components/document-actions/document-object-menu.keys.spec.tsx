@@ -154,7 +154,7 @@ describe('DocumentObjectMenu — the ⋯ in the Tab order', () => {
         <RovingGrid>
           {folders.map((folder) => (
             <FolderObjectMenu key={folder.id} folder={folder} folders={folders} onOpen={vi.fn()} onRename={vi.fn()} onDelete={vi.fn()}>
-              <FolderCard folder={folder} itemCount={1} onOpen={vi.fn()} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} actions={<FolderActionsTrigger />} />
+              <FolderCard folder={folder} itemCount={1} onOpen={vi.fn()} onRenameFolder={vi.fn()} actions={<FolderActionsTrigger />} editing={false} onEditingChange={vi.fn()} />
             </FolderObjectMenu>
           ))}
         </RovingGrid>

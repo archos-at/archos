@@ -2,7 +2,7 @@
 
 import { File, FileText, Image as ImageIcon, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { documentStatusFacts, type DocumentStatusVariant } from '@/lib/documents/document-status'
+import { documentStatusFacts } from '@/lib/documents/document-status'
 import {
   surfaceStateLabel,
   surfaceStateOf,
@@ -33,12 +33,6 @@ export function fileTypeIcon(contentType: string | null | undefined, filename?: 
   return File
 }
 
-export type StatusVariant = DocumentStatusVariant
-
-export function documentStatusVariant(status: string | null | undefined): StatusVariant {
-  return surfaceStateVariant(surfaceStateOf(status))
-}
-
 export function isSettlingStatus(status: string | null | undefined): boolean {
   return documentStatusFacts(status)?.phase === 'in-flight'
 }
@@ -64,7 +58,8 @@ export function failedWithPreviousVersion(file: {
 }
 
 export function isNeverIndexed(file: { status?: string | null }): boolean {
-  return isNeverIndexedStatus(file.status)
+  const facts = documentStatusFacts(file.status)
+  return facts !== null && facts.variant === 'secondary' && facts.phase === 'terminal'
 }
 
 export function isHeldStatus(status: string | null | undefined): boolean {
@@ -80,18 +75,9 @@ export function isReadyToAskAbout(file: ListedDocument & { status?: string | nul
   return isCitable(file) || (isPageFile(file) && !isHeldStatus(file.status))
 }
 
-export function isNeverIndexedStatus(status: string | null | undefined): boolean {
-  const facts = documentStatusFacts(status)
-  return facts !== null && facts.variant === 'secondary' && facts.phase === 'terminal'
-}
-
 function labelOfState(state: SurfaceState, status: string | null | undefined, t: Translator): string {
   if (state === 'unknown' && status) console.warn(`[document-status] Undeclared status "${status}", rendering as unknown`)
   return surfaceStateLabel(state, t)
-}
-
-export function documentStatusLabel(status: string | null | undefined, t: Translator): string {
-  return labelOfState(surfaceStateOf(status), status, t)
 }
 
 interface DocumentStatusBadgeProps {

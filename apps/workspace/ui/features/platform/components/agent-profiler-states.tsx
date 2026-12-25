@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react'
 import { ItemList } from '@/components/ui/item'
-import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function ListSkeleton(): JSX.Element {
@@ -34,16 +33,4 @@ export function TimelineSkeleton(): JSX.Element {
       ))}
     </div>
   )
-}
-
-export function ErrorAlert({
-  title,
-  onRetry,
-  busy,
-}: {
-  title: string
-  onRetry: () => void
-  busy: boolean
-}): JSX.Element {
-  return <LoadError title={title} onRetry={onRetry} retrying={busy} />
 }

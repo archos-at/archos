@@ -8,21 +8,13 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { canonicalBimRuleId, rulesWithOpenWork, type BimRuleResult } from '@/lib/bim/rules'
+import { canonicalBimRuleId, rulesWithOpenWork } from '@/lib/bim/rules'
 import { ModelOpenLink } from '../model-open-link'
 import { useProjectRuleFacts } from '@/features/bim/hooks/use-bim-model'
-import { useModelQuery } from '../../hooks/use-model-query'
+import { selectCompliance, useModelQuery } from '@/features/bim/chat-card-queries'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
 import { CardShell } from './card-shell'
 import { NoModel } from './no-model'
-
-const pickCompliance = (payload: Record<string, unknown>) =>
-  payload.compliance
-    ? {
-        rules: payload.compliance as BimRuleResult[],
-        truncated: payload.truncated === true,
-      }
-    : undefined
 
 export interface IfcComplianceCardProps {
   title: string
@@ -56,7 +48,7 @@ export function IfcComplianceCard({
     }),
     [facts.buildingClass, facts.mainUse]
   )
-  const query = useModelQuery(facts.ready ? (model?.id ?? null) : null, request, pickCompliance)
+  const query = useModelQuery(facts.ready ? (model?.id ?? null) : null, request, selectCompliance)
   const { data: run, isLoading: queryLoading, error } = query
   const rules = run?.rules ?? null
   const isLoading = queryLoading || !facts.ready

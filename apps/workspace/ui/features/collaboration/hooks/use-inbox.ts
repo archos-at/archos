@@ -11,8 +11,6 @@ export interface UseInboxBadgeResult {
   pending: number
   /** News not opened yet; nothing that already waits is in it. */
   unread: number
-  connected: boolean
-  refresh: () => void
 }
 
 export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClient): UseInboxBadgeResult {
@@ -24,11 +22,11 @@ export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClien
       const data = await client.summary()
       setCounts({ pending: Math.max(0, data.pending), unread: Math.max(0, data.unread) })
     } catch {
-      // Keep the last known count. A failed poll must not blank the badge —
+      // Keep the last known count: a failed poll must not blank the badge.
     }
   }, [enabled, client])
 
-  const { connected } = useLiveEvents({
+  useLiveEvents({
     enabled,
     onEvent: (event) => {
       if (event.kind !== 'inbox.changed') return
@@ -46,19 +44,14 @@ export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClien
     if (enabled) setAppBadge(pending)
   }, [enabled, pending])
 
-  return { pending, unread, connected, refresh: () => void refresh() }
+  return { pending, unread }
 }
 
 export interface UseInboxListResult {
   items: InboxItemView[]
-  pending: number
   counts: InboxListResponse['counts']
   loading: boolean
   error: boolean
-  mutationError: boolean
-  dismissMutationError: () => void
-  mutating: boolean
-  connected: boolean
   refresh: () => void
   hasMore: boolean
   loadingMore: boolean
@@ -71,7 +64,7 @@ export interface UseInboxListResult {
   snooze: (itemId: string, until: string) => Promise<boolean>
   unsnooze: (itemId: string) => Promise<boolean>
   unarchiveAll: (archivedAt: string) => Promise<boolean>
-  archive: (itemId: string) => Promise<void>
+  archive: (itemId: string) => Promise<boolean>
   unarchive: (itemId: string) => Promise<boolean>
 }
 
@@ -90,12 +83,9 @@ export function useInboxList(
   useEffect(() => {
     itemsRef.current = items
   }, [items])
-  const [pending, setPending] = useState(0)
   const [counts, setCounts] = useState<InboxListResponse['counts']>(NO_COUNTS)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [mutationError, setMutationError] = useState(false)
-  const [mutating, setMutating] = useState(false)
   const [cursor, setCursor] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadMoreFailed, setLoadMoreFailed] = useState(false)
@@ -123,7 +113,6 @@ export function useInboxList(
       setItems(rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true))))
       setLoadedFilter(filter)
       loadedFilterRef.current = filter
-      setPending(Math.max(0, first.pending))
       setCounts(first.counts)
       setCursor(next)
       setError(false)
@@ -139,6 +128,11 @@ export function useInboxList(
       if (seq === requestSeq.current) setLoading(false)
     }
   }, [enabled, filter, client])
+
+  const refreshOpenShelf = useRef(refresh)
+  useEffect(() => {
+    refreshOpenShelf.current = refresh
+  }, [refresh])
 
   const { connected } = useLiveEvents({
     enabled,
@@ -179,22 +173,17 @@ export function useInboxList(
 
   const mutate = useCallback(
     async (run: () => Promise<unknown>, closes?: CloseNotificationsRequest): Promise<boolean> => {
-      setMutating(true)
-      setMutationError(false)
       try {
         await run()
         if (closes) void closeNotifications(closes).catch(() => undefined)
-        await refresh()
+        await refreshOpenShelf.current()
         if (!connected) announceHere({ kind: 'inbox.changed', pending: -1 })
         return true
       } catch {
-        setMutationError(true)
         return false
-      } finally {
-        setMutating(false)
       }
     },
-    [refresh, connected],
+    [connected],
   )
 
   const optimistic = useCallback(
@@ -205,6 +194,7 @@ export function useInboxList(
       closes?: CloseNotificationsRequest,
     ): Promise<boolean> => {
       const before = itemsRef.current
+      const shelf = loadedFilterRef.current
       setItems((current) =>
         current.flatMap((item) => {
           if (ids !== 'all' && !ids.includes(item.id)) return [item]
@@ -213,7 +203,7 @@ export function useInboxList(
         })
       )
       const ok = await mutate(run, closes)
-      if (!ok) setItems(before)
+      if (!ok && loadedFilterRef.current === shelf) setItems(before)
       return ok
     },
     [mutate],
@@ -277,9 +267,7 @@ export function useInboxList(
   )
 
   const archive = useCallback(
-    async (itemId: string) => {
-      await optimistic(() => null, [itemId], () => client.archive(itemId), { itemIds: [itemId] })
-    },
+    async (itemId: string): Promise<boolean> => optimistic(() => null, [itemId], () => client.archive(itemId), { itemIds: [itemId] }),
     [optimistic, client],
   )
 
@@ -291,15 +279,10 @@ export function useInboxList(
   const stale = loadedFilter !== filter
   return {
     items: stale ? NO_ITEMS : items,
-    pending,
     counts,
     loading: loading || stale,
     error,
-    mutationError,
-    dismissMutationError: () => setMutationError(false),
-    mutating,
-    connected,
-    refresh: () => void refresh(),
+    refresh: () => void refreshOpenShelf.current(),
     hasMore: cursor !== null,
     loadingMore,
     loadMoreFailed,

@@ -10,6 +10,7 @@ import {
   ReplacedDocumentGoneError,
   RACED_UPLOAD_ATTEMPTS,
   retryRacedUpload,
+  UploadAlreadyMadeError,
 } from './unique-conflicts'
 
 function violation(constraintName: string): Error {
@@ -19,6 +20,10 @@ function violation(constraintName: string): Error {
 }
 
 describe('mapDocumentInsertError', () => {
+  it('names a document the same sending already made', () => {
+    expect(mapDocumentInsertError(violation('documents_pkey'), 'x')).toBeInstanceOf(UploadAlreadyMadeError)
+  })
+
   it('leaves every other 23505 on documents alone', () => {
     const other = violation('uniq_documents_authored_ref_producer_per_project')
     expect(mapDocumentInsertError(other, 'x')).toBe(other)

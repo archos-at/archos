@@ -13,6 +13,7 @@ import {
   worstStatus,
 } from './kit'
 import { sketchPolygon, sketchRect, type Point } from './rough'
+import { toCentimetres } from '../lib/diagram-dimensions'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, NormReferenceData } from '@/shared/cards/schemas'
@@ -30,6 +31,7 @@ interface StairDiagramCardProps {
 const FALLBACK_RISE_CM = 17.5
 const FALLBACK_GOING_CM = 28
 const FALLBACK_WIDTH_CM = 100
+const MOST_RISERS_DRAWN = 30
 
 export const StairDiagramCard: FC<StairDiagramCardProps> = ({
   title,
@@ -41,10 +43,10 @@ export const StairDiagramCard: FC<StairDiagramCardProps> = ({
   reference,
 }) => {
   const t = useTranslations(chatCopy)
-  const n = Math.max(1, Math.min(riser_count, 30))
-  const rise = riser_height.value ?? FALLBACK_RISE_CM
-  const going = tread_depth.value ?? FALLBACK_GOING_CM
-  const flightWidth = width.value ?? FALLBACK_WIDTH_CM
+  const n = Math.max(1, Math.min(riser_count, MOST_RISERS_DRAWN))
+  const rise = toCentimetres(riser_height) ?? FALLBACK_RISE_CM
+  const going = toCentimetres(tread_depth) ?? FALLBACK_GOING_CM
+  const flightWidth = toCentimetres(width) ?? FALLBACK_WIDTH_CM
 
   const runC = n * going
   const riseC = n * rise
@@ -75,11 +77,11 @@ export const StairDiagramCard: FC<StairDiagramCardProps> = ({
   const hasGeometry = riser_height.value != null && tread_depth.value != null
   const pitchNote = hasGeometry
     ? t('cards.schematics.stair.stepNotation', {
-        count: n,
+        count: riser_count,
         rise: fmtNum(rise),
         going: fmtNum(going),
       })
-    : t('cards.schematics.stair.stepCount', { count: n })
+    : t('cards.schematics.stair.stepCount', { count: riser_count })
 
   const mid = Math.min(Math.max(Math.round(n / 4), 1), n)
   const riseX = X((mid - 1) * going) - 12

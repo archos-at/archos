@@ -33,8 +33,6 @@ const ROOT = process.cwd()
 const ERROR_MESSAGE_CHILD_ALLOWED: Record<string, string> = {
   'features/documents/components/upload-tray.tsx':
     'the upload-failure branch only: use-file-upload writes that text through uploadFailureSentence (dictionary); the ingest branch goes through IngestFailureNotice',
-  'features/documents/components/FileUploadZone.tsx':
-    'the upload-failure branch only, as in upload-tray; the ingest branch goes through IngestFailureNotice',
 }
 
 const TOAST_OF_BODY_ALLOWED: Record<string, string> = {

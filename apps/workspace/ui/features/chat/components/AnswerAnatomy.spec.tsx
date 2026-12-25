@@ -22,8 +22,6 @@ const verdictCard: AnatomyVerdict = {
     edition: 'Ausgabe Mai 2023',
     excerpt: null,
   },
-  confidence: null,
-  confidence_reason: null,
 }
 
 const header = (container: HTMLElement): HTMLElement => {
@@ -47,17 +45,6 @@ describe('AnatomyMasthead verdict path', () => {
       head.textContent?.indexOf('In GK 4 gilt REI 60.') ?? 0
     )
     expect(screen.getByText('REI 60')).toHaveClass('card-figure-30')
-  })
-
-  test("the verdict's own confidence sits beside the figure, as on the retired card", () => {
-    render(
-      <AnatomyMasthead
-        verdict={{ ...verdictCard, confidence: 'high', confidence_reason: 'Direkt aus Tabelle 1b.' }}
-        summary="S."
-      />
-    )
-    expect(screen.getByText('hohe Sicherheit')).toBeInTheDocument()
-    expect(screen.getByText('Direkt aus Tabelle 1b.')).toBeInTheDocument()
   })
 })
 

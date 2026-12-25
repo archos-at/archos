@@ -107,6 +107,7 @@ export function RootSortDialog({
       (next) => {
         if (id !== session.current) return
         setSummary(next)
+        if (next.run?.review) setReviewed(next.run.review)
         if (next.run && changedListing(next.run.status)) onAppliedRef.current?.()
       },
       () => {

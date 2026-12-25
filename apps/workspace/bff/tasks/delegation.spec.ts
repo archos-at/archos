@@ -252,7 +252,7 @@ describe('delegateTask', () => {
       expect(submitAgentRun).not.toHaveBeenCalled()
       expect(run?.status).toBe('failed')
       expect(run?.error).toContain('zu lang')
-      expect(run?.error).toContain(`Mit ${PRODUCT_NAME} besprechen`)
+      expect(run?.error).toContain(`„${PRODUCT_NAME} fragen“ am Dokument`)
       expect(insertedDefinition.plan.prompt).not.toContain('Absatz.')
     })
 

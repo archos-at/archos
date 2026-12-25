@@ -37,7 +37,7 @@ vi.mock('@/hooks/use-last-project-section', () => ({
   pruneProjectSections: () => {},
 }))
 vi.mock('@/features/collaboration/hooks/use-inbox', () => ({
-  useInboxBadge: () => ({ pending: 0, connected: true, refresh: () => {} }),
+  useInboxBadge: () => ({ pending: 0, unread: 0 }),
 }))
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: null, signOut: vi.fn() }) }))
 vi.mock('@/components/brand/logo', () => ({ Logo: () => <span>wordmark</span> }))

@@ -53,10 +53,11 @@ export function createDocumentWatch({
       const answer = reads.get(row.serverFileId ?? '')
       if (!answer) continue
       if (answer.kind === 'gone') {
+        store().dismissTrackedFiles([row.id])
         watched.delete(row.id)
         continue
       }
-      const patch = trackedPatchFromStatus(answer.fields.status, answer.fields.errorMessage)
+      const patch = trackedPatchFromStatus(answer.fields.status, answer.fields.errorMessage, answer.fields.quarantine)
       if (!patch) {
         const stage = inFlightPatch(row, answer.fields.inFlight)
         if (stage) store().updateTrackedFile(row.id, stage)

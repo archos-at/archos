@@ -13,6 +13,14 @@ export function territoryName(territoryId: string, locale: string): string | nul
   return null
 }
 
+export const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return url
+  }
+}
+
 export const CLAIM_FIELDS = [
   'name',
   'title',

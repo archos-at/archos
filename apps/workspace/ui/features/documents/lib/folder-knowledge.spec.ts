@@ -11,12 +11,10 @@ import {
   talliesFromSummary,
   type KnowledgeTally,
   emptyTally,
-  filesInSubtree,
   isUnplaced,
   readShare,
   readStateOf,
   selectInBrief,
-  subtreeFolderIds,
   subtreeTallies,
   tallyOf,
   type ReadState,
@@ -211,32 +209,6 @@ describe('subtreeTallies', () => {
   })
 })
 
-describe('subtreeFolderIds', () => {
-  it('is null for the shelf root, meaning everything', () => {
-    expect(subtreeFolderIds(TREE, null)).toBeNull()
-  })
-
-  it('holds the folder and every folder beneath it, not its siblings', () => {
-    expect(subtreeFolderIds(TREE, 'A')).toEqual(new Set(['A', 'B', 'C']))
-    expect(subtreeFolderIds(TREE, 'B')).toEqual(new Set(['B', 'C']))
-  })
-})
-
-describe('filesInSubtree', () => {
-  const files = [
-    file({ id: 'fa', folderId: 'A' }),
-    file({ id: 'fb', folderId: 'B' }),
-    file({ id: 'fc', folderId: 'C' }),
-    file({ id: 'fd', folderId: 'D' }),
-    file({ id: 'shelf', folderId: null }),
-  ]
-
-  it('returns the documents anywhere under a folder, and only those', () => {
-    expect(filesInSubtree(files, TREE, 'B').map((f) => f.id)).toEqual(['fb', 'fc'])
-    expect(filesInSubtree(files, TREE, 'A').map((f) => f.id)).toEqual(['fa', 'fb', 'fc'])
-  })
-})
-
 describe('buildFolderBrief', () => {
   const r1 = file({
     id: 'r1',
@@ -314,12 +286,8 @@ describe('buildFolderBrief', () => {
     ])
   })
 
-  it('lists the documents that need a person, by why, and those still being read', () => {
-    const brief = buildFolderBrief(files, TREE, 'A')
-    expect(brief.attention.failed).toEqual([f1])
-    expect(brief.attention.held).toEqual([q1])
-    expect(brief.attention.unplaced).toEqual([u1])
-    expect(brief.reading).toEqual([p1])
+  it('lists the documents whose reading failed', () => {
+    expect(buildFolderBrief(files, TREE, 'A').attention.failed).toEqual([f1])
   })
 
   it('builds the shelf root from every document', () => {
@@ -465,9 +433,9 @@ describe('selectInBrief', () => {
     expect(brief.photos?.count).toBe(1)
   })
 
-  it('opens the readable documents in no document type, the set the brief lists as unplaced', () => {
+  it('opens the readable documents in no document type, as many as the brief counts as unplaced', () => {
     expect(ids({ kind: 'unplaced' })).toEqual(['untyped'])
-    expect(brief.attention.unplaced.map((f) => f.id)).toEqual(['untyped'])
+    expect(brief.tally.unplaced).toBe(1)
   })
 })
 

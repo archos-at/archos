@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { draftFileResponseSchema } from './document-draft-filing'
 
 export const conversationDraftPreviewSchema = z.object({
   path: z.string(),
@@ -8,6 +9,7 @@ export const conversationDraftPreviewSchema = z.object({
   bytes: z.number().int().nonnegative(),
   mediaType: z.string().optional(),
   filedAtVersion: z.number().int().nonnegative().nullable().optional(),
+  filing: draftFileResponseSchema.nullable().optional(),
 })
 
 export type ConversationDraftPreview = z.infer<typeof conversationDraftPreviewSchema>

@@ -12,6 +12,8 @@ import { isPicture } from './page-upload'
 export interface FileHost {
   readonly upload: (file: File) => Promise<JSONContent>
   readonly onFailed: (file: File) => void
+  /** Uploaded, and on no page: it was left before they arrived. */
+  readonly onLeftBehind: (files: readonly File[]) => void
   readonly waiting: (name: string) => string
 }
 
@@ -145,7 +147,14 @@ function placeFiles(tr: Transaction, upload: Upload, blocks: readonly PageNode[]
   if (isLeftOver && tr.doc.resolve($line.pos + line.nodeSize).nodeAfter?.isTextblock) tr.delete($line.pos, $line.pos + line.nodeSize)
 }
 
+function askBeforeClosing(): () => void {
+  const ask = (event: BeforeUnloadEvent): void => event.preventDefault()
+  window.addEventListener('beforeunload', ask)
+  return () => window.removeEventListener('beforeunload', ask)
+}
+
 async function run(view: EditorView, upload: Upload, host: FileHost): Promise<void> {
+  const mayClose = askBeforeClosing()
   const uploaded = await Promise.all(
     upload.files.map((file) =>
       host.upload(file).catch(() => {
@@ -155,8 +164,13 @@ async function run(view: EditorView, upload: Upload, host: FileHost): Promise<vo
       })
     )
   )
+  mayClose()
   upload.onSettled?.()
-  if (view.isDestroyed) return
+  if (view.isDestroyed) {
+    const leftBehind = upload.files.filter((_, at) => uploaded[at])
+    if (leftBehind.length > 0) host.onLeftBehind(leftBehind)
+    return
+  }
   const { schema, tr } = view.state
   const here = key.getState(view.state)?.running.find(({ id }) => id === upload.id)
   const blocks = uploaded.flatMap((block) => (block ? [schema.nodeFromJSON(block)] : []))
@@ -185,7 +199,7 @@ const holdsFiles = (event: DragEvent): boolean => event.dataTransfer?.types.incl
 
 export const PageUploads = Extension.create<{ host: FileHost }>({
   name: 'pageUploads',
-  addOptions: () => ({ host: { upload: () => Promise.reject(new Error('Nowhere to upload to')), onFailed: () => undefined, waiting: (name) => name } }),
+  addOptions: () => ({ host: { upload: () => Promise.reject(new Error('Nowhere to upload to')), onFailed: () => undefined, onLeftBehind: () => undefined, waiting: (name) => name } }),
   extendNodeSchema: () => ({ disableDropCursor: (view: EditorView, _over: unknown, event: DragEvent) => !view.dragging && holdsFiles(event) }),
   addProseMirrorPlugins() {
     const { host } = this.options

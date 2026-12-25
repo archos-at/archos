@@ -123,7 +123,7 @@ const SHARING_STATE = {
   entries: [
     { person: PEOPLE[ANNA], role: 'owner', reason: 'creator', grantedBy: null },
     { person: PEOPLE[ME], role: 'collaborator', reason: 'grant', grantedBy: ANNA },
-    { person: PEOPLE[TOBIAS], role: 'collaborator', reason: 'visibility-project', grantedBy: null },
+    { person: PEOPLE[TOBIAS], role: 'collaborator', reason: 'grant', grantedBy: ANNA },
   ],
 }
 

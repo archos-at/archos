@@ -11,8 +11,8 @@ vi.mock('@/lib/projects/document-bin-runs/client', () => ({
 }))
 
 import { toast } from 'sonner'
-import { fetchDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
-import { followBinRun, useDocumentBinRun } from './use-document-bin-run'
+import { restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
+import { useDocumentBinRun } from './use-document-bin-run'
 
 const file = (id: string): FileItem => ({
   id,
@@ -141,18 +141,5 @@ describe('useDocumentBinRun', () => {
     await act(() => hook.result.current.binMany(['document:a', 'document:b']))
     expect(rows().sort()).toEqual(['a', 'b'])
     expect(toast.error).toHaveBeenCalled()
-  })
-})
-
-describe('followBinRun', () => {
-  it('reads the run until it stops working, riding out a failed read', async () => {
-    vi.mocked(fetchDocumentBinRun)
-      .mockRejectedValueOnce(new Error('blip'))
-      .mockResolvedValueOnce(view({ status: 'binning', done: 1 }))
-      .mockResolvedValueOnce(view({ status: 'binned', done: 2 }))
-    const wait = vi.fn(async () => undefined)
-    const done = await followBinRun(view({ status: 'binning' }), wait)
-    expect(done.status).toBe('binned')
-    expect(fetchDocumentBinRun).toHaveBeenCalledTimes(3)
   })
 })

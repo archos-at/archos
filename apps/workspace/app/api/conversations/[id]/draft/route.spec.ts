@@ -19,6 +19,11 @@ vi.mock('@/lib/sharing/access', () => ({
   requireResourceAccess: requireResourceAccessMock,
 }))
 
+vi.mock('@/lib/conversations/repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/conversations/repository')>()),
+  findConversationInOrg: vi.fn(async () => ({ id: 'conv-1', organizationId: 'org_1', projectId: null })),
+}))
+
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 
 import { GET } from './route'
@@ -52,6 +57,7 @@ describe('GET /api/conversations/[id]/draft', () => {
       content: '# A\n',
       version: 2,
       bytes: 4,
+      filing: null,
     })
     expect(requireResourceAccessMock).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user_1', organizationId: 'org_1' }),

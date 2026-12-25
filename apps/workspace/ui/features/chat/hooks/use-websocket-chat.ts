@@ -382,7 +382,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         addErrorCard('system.unknown', 'No active conversation')
         return false
       }
-      const { canvas, subject, beside, sourcePreset } = askContextOf(conversationId, asked)
+      const { canvas, subject, beside } = askContextOf(conversationId, asked)
       if (isOpenChat(conversationId)) keepAskedArea(messageId, !asked && canvas ? takeAskFrame(canvas.documentId) : null)
       const subjectName = subject?.filename?.trim() || subject?.title?.trim() || undefined
       const effort = reasoningEffort ?? useEffortStore.getState().levelForSend(conversationId)
@@ -410,7 +410,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(canvas?.element ? { focus_element: focusElementOf(canvas.element) } : {}),
         ...(canvas?.passage ? { focus_passage: focusPassageOf(canvas.passage) } : {}),
         ...(canvas?.replyInThread ? { reply_in_thread: true } : {}),
-        source_preset: sourcePreset,
         reasoning_effort: effort,
         ...(posthogSessionId ? { posthog_session_id: posthogSessionId } : {}),
         ...(clientTools.length ? { client_tools: clientTools } : {}),

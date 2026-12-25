@@ -16,13 +16,14 @@ type Candidate = Awaited<ReturnType<typeof listAssignmentCandidates>>[number]
 /** Gives a question on a plan to a colleague, who then has it in their inbox instead. */
 export function InboxPassOn({ mark, viewerId, markClient, onPassed }: { mark: AnnotationView; viewerId: string | null; markClient: InboxMarkClient; onPassed: () => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
-  const [people, setPeople] = useState<Candidate[] | null>(null)
+  const [people, setPeople] = useState<Candidate[] | 'failed' | null>(null)
 
   const load = (open: boolean): void => {
-    if (!open || people) return
+    if (!open || Array.isArray(people)) return
+    setPeople(null)
     listAssignmentCandidates('document', mark.documentId, { access: 'write' }).then(
       (all) => setPeople(all.filter((person) => person.userId !== viewerId)),
-      () => setPeople([])
+      () => setPeople('failed')
     )
   }
   const pass = (person: Candidate): void => {
@@ -43,12 +44,17 @@ export function InboxPassOn({ mark, viewerId, markClient, onPassed }: { mark: An
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-72 min-w-56 overflow-y-auto">
-        {people?.map((person) => (
-          <DropdownMenuItem key={person.userId} onSelect={() => pass(person)}>
-            {person.name}
-          </DropdownMenuItem>
-        ))}
-        {people?.length === 0 && <DropdownMenuItem disabled>{t('inbox.passOn.nobody')}</DropdownMenuItem>}
+        {people === 'failed' ? (
+          <DropdownMenuItem disabled>{t('inbox.passOn.failed')}</DropdownMenuItem>
+        ) : people?.length === 0 ? (
+          <DropdownMenuItem disabled>{t('inbox.passOn.nobody')}</DropdownMenuItem>
+        ) : (
+          people?.map((person) => (
+            <DropdownMenuItem key={person.userId} onSelect={() => pass(person)}>
+              {person.name}
+            </DropdownMenuItem>
+          ))
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -29,7 +29,7 @@ export function useInboundMailAddress(
     try {
       setState({ kind: 'ready', address: await client.get(projectId) })
     } catch {
-      setState({ kind: 'error' })
+      setState((current) => (current.kind === 'ready' ? current : { kind: 'error' }))
     }
   }, [client, projectId])
 
