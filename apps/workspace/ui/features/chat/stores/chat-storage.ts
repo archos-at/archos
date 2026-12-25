@@ -4,7 +4,7 @@ import { pruneMessageForStorage } from '../lib/prune-message-for-storage'
 import { hasLiveRun } from '../lib/session-activity'
 import { startsTurn } from '../lib/turn-row'
 import {
-  logStorageAvailability,
+  logStorageUnavailable,
   logStorageEviction,
   logStorageFailure,
   logStorageMigration,
@@ -414,7 +414,7 @@ export const createResilientStorage = (): PersistStorage<PersistedChatState> | u
     if (typeof localStorage === 'undefined') throw new Error('no localStorage')
     localStorage.getItem('')
   } catch {
-    logStorageAvailability(false)
+    logStorageUnavailable()
     return undefined
   }
 

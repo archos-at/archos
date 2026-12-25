@@ -1,16 +1,9 @@
 'use client'
 
 import { useEffect, useRef, type FC } from 'react'
-import { Link2 } from 'lucide-react'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { useTranslations } from '@/i18n'
-import { chatCopy } from '@/i18n/namespaces/chat'
-import { LawTextDialog } from '@/features/knowledge/components/ris-document-dialog'
-import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
-import type { SourceTint } from '@/lib/source-kinds'
 import { citedAndOpenedPage, type CitationRef } from '../../lib/citations'
-import { CopySourceCitationButton } from '../CopyCitation'
-import { CopyCitationLinkButton } from '../CopyCitationLink'
+import { CitationLawTextDialog } from './citation-law-text-dialog'
 import { useCitationDownload } from './use-citation-download'
 import { useCitationTarget } from './use-citation-target'
 import { useDocumentPreview } from './use-document-preview'
@@ -52,6 +45,15 @@ export const SourceDocumentDialog: FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDocument])
 
+  const shownRef = useRef(false)
+  useEffect(() => {
+    if (isOpen) shownRef.current = true
+    else if (shownRef.current) {
+      shownRef.current = false
+      onClose()
+    }
+  }, [isOpen, onClose])
+
   const downloadStartedRef = useRef(false)
   useEffect(() => {
     if (!downloadTarget || downloadStartedRef.current) return
@@ -72,22 +74,14 @@ export const SourceDocumentDialog: FC<{
 
   if (isRis && target.kind === 'ris') {
     return (
-      <LawTextDialog
+      <CitationLawTextDialog
+        target={target}
+        citation={citation}
+        signal={citation.document.tint}
         open={open}
         onOpenChange={(next) => {
           if (!next) onClose()
         }}
-        url={target.url}
-        title={target.title}
-        highlight={target.snippet}
-        highlightColor={`var(--source-${citation.document.tint})`}
-        headerChip={<RisHeaderChip signal={citation.document.tint} />}
-        headerActions={
-          <span className="flex shrink-0 items-center gap-2">
-            <CopyCitationLinkButton citation={citation} icon={<Link2 className="size-3" />} />
-            <CopySourceCitationButton citation={citation} />
-          </span>
-        }
       />
     )
   }
@@ -95,9 +89,4 @@ export const SourceDocumentDialog: FC<{
   if (downloadTarget) return null
   if (!isDocument) return null
   return <>{dialog}</>
-}
-
-const RisHeaderChip: FC<{ signal: SourceTint }> = ({ signal }) => {
-  const t = useTranslations(chatCopy)
-  return <SourceSignalChip signal={signal}>{t('sourcePreview.risDocument')}</SourceSignalChip>
 }

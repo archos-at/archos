@@ -48,7 +48,7 @@ const openAnswerDetails = async (): Promise<void> => {
   expect(trigger).toHaveAttribute('aria-expanded', 'true')
 }
 
-describe('the answer', () => {
+describe('a degraded answer', () => {
   test('names WHY the search stopped, on the line that says it stopped', async () => {
     render(
       <AgentResponse

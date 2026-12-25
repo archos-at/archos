@@ -15,7 +15,7 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 
 const note = chatCopy.messages.en.answerSources.lookupFoundNothing
 
-describe('the answer', () => {
+describe('a lookup that found nothing', () => {
   test('an answer whose search found nothing says what it rests on, without opening anything', () => {
     render(
       <AgentResponse

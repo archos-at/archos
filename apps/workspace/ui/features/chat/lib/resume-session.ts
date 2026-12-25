@@ -15,8 +15,7 @@ const timeOf = (value: Date | string | number): number => {
 
 export function resumableSessionId(
   sessions: readonly ResumableSession[],
-  now: number = Date.now(),
-  windowMs: number = RESUME_WINDOW_MS
+  now: number = Date.now()
 ): string | null {
   let newest: ResumableSession | null = null
   let newestAt = Number.NEGATIVE_INFINITY
@@ -30,7 +29,7 @@ export function resumableSessionId(
   if (!newest || newest.messages.length === 0) return null
 
   const age = Math.max(0, now - newestAt)
-  return age <= windowMs ? newest.id : null
+  return age <= RESUME_WINDOW_MS ? newest.id : null
 }
 
 export interface ArrivalConversation extends ResumableSession {

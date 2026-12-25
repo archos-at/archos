@@ -163,13 +163,17 @@ export const useCopyCitations = (
 
   const copy = async (format: CitationFormat): Promise<void> => {
     let text: string
+    let plain = false
     try {
-      text = await renderCitations(citations, format, new Date(), styles)
+      text = await renderCitations(citations, format, new Date(), styles, () => {
+        plain = true
+      })
     } catch {
       toast.error(t('answerSources.copyFailed'))
       return
     }
     await copyText(text, flashCopied, t('answerSources.copyFailed'))
+    if (plain) toast.warning(t('answerSources.copiedAsPlainList', { format: t(`answerSources.formats.${format}.label`) }))
   }
 
   return { copied, copy }

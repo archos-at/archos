@@ -24,6 +24,7 @@ import {
   type ProjectMemoryEntry,
 } from '@/adapters/api/project-memory-client'
 import { applyProjectProfileFact } from '@/adapters/api/project-profile-client'
+import { invalidateProjectFacts } from '@/hooks/use-project-facts'
 
 export interface ClosingDebriefProps {
   projectId: string
@@ -139,6 +140,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
       setBusy(`fact:${key}`)
       try {
         await applyProjectProfileFact(projectId, key, value)
+        invalidateProjectFacts(projectId)
         router.refresh()
       } catch {
         toast.error(t('lifecycle.debrief.errors.save'))

@@ -52,31 +52,19 @@ export const logExternalStorageEvent = (
   })
 }
 
-export const logStoreHydration = (
-  success: boolean,
-  sessionCount: number,
-  userId: string | null
-): void => {
+export const logStoreHydration = (sessionCount: number, userId: string | null): void => {
   if (process.env.NODE_ENV !== 'development') return
 
-  if (success) {
-    console.debug(`${LOG_PREFIX} Store hydrated from localStorage: ${sessionCount} sessions`, {
-      userId,
-      timestamp: getTimestamp(),
-    })
-  } else {
-    console.warn(`${LOG_PREFIX} Store hydration failed - starting with empty state`, {
-      timestamp: getTimestamp(),
-    })
-  }
+  console.debug(`${LOG_PREFIX} Store hydrated from localStorage: ${sessionCount} sessions`, {
+    userId,
+    timestamp: getTimestamp(),
+  })
 }
 
-export const logStorageAvailability = (available: boolean): void => {
+export const logStorageUnavailable = (): void => {
   if (process.env.NODE_ENV !== 'development') return
 
-  if (!available) {
-    console.warn(`${LOG_PREFIX} localStorage not available - persistence disabled`, {
-      timestamp: getTimestamp(),
-    })
-  }
+  console.warn(`${LOG_PREFIX} localStorage not available - persistence disabled`, {
+    timestamp: getTimestamp(),
+  })
 }

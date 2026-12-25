@@ -399,6 +399,26 @@ describe('AnswerFeedback', () => {
       expect(capturePosthog).not.toHaveBeenCalled()
     })
 
+    test('shows no vote when two quick presses both fail', async () => {
+      const user = userEvent.setup()
+      const answers: ((response: Response) => void)[] = []
+      mockFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise<Response>((resolve) => answers.push(resolve)) : okJson({ feedback: [] }),
+      )
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+      const rejected = { ok: false, status: 500, json: async () => ({}) } as unknown as Response
+
+      await user.click(upThumb())
+      await user.click(downThumb())
+      await waitFor(() => expect(answers).toHaveLength(1))
+      answers[0]!(rejected)
+      await waitFor(() => expect(answers).toHaveLength(2))
+      answers[1]!(rejected)
+
+      await waitFor(() => expect(downThumb()).toHaveAttribute('aria-pressed', 'false'))
+      expect(upThumb()).toHaveAttribute('aria-pressed', 'false')
+    })
+
     test('keeps the written note, and says so, when the server rejects it', async () => {
       const user = userEvent.setup()
       render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)

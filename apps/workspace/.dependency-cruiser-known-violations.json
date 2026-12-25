@@ -601,40 +601,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/ProjectProfilePatchCard.tsx",
-    "to": "ui/features/chat/hooks/use-project-facts.ts",
-    "unresolvedTo": "@/features/chat/hooks/use-project-facts",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ProposalReceipts.tsx",
-    "to": "ui/features/chat/hooks/use-project-facts.ts",
-    "unresolvedTo": "@/features/chat/hooks/use-project-facts",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/RevisionCompareCard.tsx",
     "to": "ui/features/documents/components/revision-compare/lib/tint.ts",
     "unresolvedTo": "@/features/documents/components/revision-compare/lib/tint",
@@ -1250,7 +1216,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/ris-preview-chip.tsx",
+    "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
     "to": "ui/features/knowledge/components/ris-document-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/ris-document-dialog",
     "dependencyTypes": [
@@ -1267,41 +1233,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/ris-preview-chip.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/source-document-dialog.tsx",
-    "to": "ui/features/knowledge/components/ris-document-dialog.tsx",
-    "unresolvedTo": "@/features/knowledge/components/ris-document-dialog",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/source-document-dialog.tsx",
+    "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
     "to": "ui/features/layout/components/SourceSignalChip.tsx",
     "unresolvedTo": "@/features/layout/components/SourceSignalChip",
     "dependencyTypes": [

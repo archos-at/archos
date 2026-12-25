@@ -27,7 +27,7 @@ const copy = {
   truncatedEmpty: chatCopy.messages.en.answerSources.researchTruncatedWithoutSources,
 }
 
-describe('the answer', () => {
+describe('an answer cut short', () => {
   test('a turn that found nothing gets the sentence that is true of it', async () => {
     render(
       <AgentResponse content="Dazu habe ich nichts gefunden." researchTruncated />

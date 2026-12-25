@@ -2,37 +2,6 @@ import { render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ErrorBanner } from './ErrorBanner'
 
-vi.mock('../lib/error-registry', () => ({
-  getErrorMeta: (code: string) => {
-    const registry: Record<
-      string,
-      { title: string; defaultMessage: string; status: 'error' | 'warning' | 'info'; retryable?: boolean }
-    > = {
-      'agent.zdr_refused': {
-        title: 'Model not available under zero data retention',
-        defaultMessage: 'An organization admin must choose a ZDR model.',
-        status: 'error',
-        retryable: false,
-      },
-      'connection.failed': {
-        title: 'Connection Failed',
-        defaultMessage: 'Unable to connect to the server. Please check your network connection.',
-        status: 'error',
-      },
-      'agent.response_interrupted': {
-        title: 'Response Interrupted',
-        defaultMessage: 'Your previous request was not completed.',
-        status: 'warning',
-      },
-    }
-    return registry[code] || {
-      title: 'Error',
-      defaultMessage: 'An error occurred',
-      status: 'error',
-    }
-  },
-}))
-
 describe('ErrorBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks()

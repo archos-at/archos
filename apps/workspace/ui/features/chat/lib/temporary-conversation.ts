@@ -133,10 +133,6 @@ export function useTemporarySwitch(conversationId: string | null | undefined): T
   return stored ? DRAFT_ON : OFF
 }
 
-export function useConversationTemporary(conversationId: string | null | undefined): boolean {
-  return useTemporarySwitch(conversationId).statement === 'temporary'
-}
-
 export function resetTemporarySettling(): void {
   for (const actor of actors.values()) actor.stop()
   actors.clear()

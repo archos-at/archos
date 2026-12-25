@@ -253,6 +253,7 @@ export const chat: typeof en.chat = {
     copyCitationAria: 'Zitat kopieren: {label}',
     copyFailed: 'Das Zitat konnte nicht kopiert werden.',
     citeAll: 'Zitieren',
+    copiedAsPlainList: 'Der Export als {format} ist fehlgeschlagen. Stattdessen wurde eine einfache Quellenliste kopiert.',
     citeAsLabel: 'Alle Quellen kopieren als',
     formats: {
       quotes: { label: 'Zitiertext', hint: 'Die belegten Sätze, als Liste' },
@@ -2187,6 +2188,14 @@ export const chat: typeof en.chat = {
     retry: 'Erneut versuchen',
   },
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Antwort hat zu lange gedauert',
+      message: 'Die Antwort hat zu lange gedauert und wurde abgebrochen. Bitte fragen Sie noch einmal, am besten enger gefasst.',
+    },
+    providerBusy: {
+      title: 'KI-Anbieter ausgelastet',
+      message: 'Der KI-Anbieter ist gerade ausgelastet, deshalb gibt es keine Antwort. Bitte fragen Sie in einer Minute noch einmal.',
+    },
     connectionLost: {
       title: 'Verbindung getrennt',
       message: 'Die Verbindung zum Server wurde getrennt. Bitte überprüfen Sie Ihr Netzwerk.',

@@ -44,7 +44,7 @@ const readSource = (overrides: Partial<CitationSource> = {}): CitationSource => 
 
 const CITED = 'Die Antwort [1].\n\n## Quellen\n[1] OIB-Richtlinie 2 — https://example.org/oib2'
 
-describe('the answer', () => {
+describe('the sources that were read', () => {
   test('read-but-uncited documents render as collapsed muted chips', async () => {
     render(
       <AgentResponse

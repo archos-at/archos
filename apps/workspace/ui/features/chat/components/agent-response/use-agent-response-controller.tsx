@@ -59,7 +59,7 @@ import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
-import { useProjectFacts } from '../../hooks/use-project-facts'
+import { useProjectFacts } from '@/hooks/use-project-facts'
 import { isNotRegulated, searchedSources } from '../../lib/answer-data'
 import { useAnswerPlaceLinks } from '../../hooks/use-answer-place-links'
 

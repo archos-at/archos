@@ -7,7 +7,7 @@ import { isAwaitingServerMessages } from './chat-storage'
 import { isEmptyChat } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { turnStateFor } from './messages-store'
-import { runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
+import { runningTurnIn, SAID_MESSAGE_TYPES, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { turnStartedBy } from '../lib/turn-row'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
@@ -234,8 +234,7 @@ export const createSessionNavigationSlice: StateCreator<
     )
     if (turnState.isStreaming || turnState.pendingInteraction) return
 
-    const meaningfulTypes = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
-    const last = conversation.messages.findLast((m) => meaningfulTypes.has(m.messageType ?? ''))
+    const last = conversation.messages.findLast((m) => SAID_MESSAGE_TYPES.has(m.messageType ?? ''))
     const mine = !last?.authorUserId || last.authorUserId === get().currentUserId
     const isAskedOf = ({ promptFor }: ChatMessage): boolean => !promptFor || promptFor === get().currentUserId
     const turnId =

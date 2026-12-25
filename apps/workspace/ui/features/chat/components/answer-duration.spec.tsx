@@ -14,7 +14,7 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 const answeredIn = (duration: string) =>
   chatCopy.messages.en.answerDetails.duration.replace('{duration}', duration)
 
-describe('the answer', () => {
+describe('how long an answer took', () => {
   test('shows how long the answer took inside the details', async () => {
     render(
       <AgentResponse

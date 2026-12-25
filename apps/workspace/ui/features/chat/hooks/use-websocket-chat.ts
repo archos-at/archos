@@ -29,8 +29,8 @@ import {
   openCanvasFocus,
   registerCanvasChatSender,
   registerCanvasChatSteerer,
+  type CanvasChatSteer,
   type CanvasFocus,
-  type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
 import { askContextOf, chatInStore, isOpenChat, sendMetadataOf } from '../lib/ask-context'
 import { takeAskFrame } from '../ask-frame'
@@ -54,12 +54,7 @@ import { viewerClientTools } from '../lib/viewer-actions'
 import { ownProjectOf } from '../lib/own-project'
 import { titledByFirstMessage } from '../lib/conversation-title'
 
-export type {
-  SendMessageFailure,
-  SendMessageMention,
-  SendMessageOptions,
-  SendMessageOutcome,
-} from '../lib/send-message-result'
+export type { SendMessageOutcome } from '../lib/send-message-result'
 export { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, type SteerOptions, type TurnDriver } from '../lib/turn-driver'
 
 type LocalConversations = {
@@ -125,19 +120,13 @@ interface UseWebSocketChatOptions {
   canCollaborate?: boolean
 }
 
-export interface SteerRequest {
-  text: string
-  focusRegion?: CanvasFocusRegion | null
-  onLeftover?: (text: string) => void
-}
-
 interface UseWebSocketChatReturn {
   sendMessage: (content: string, options?: SendMessageOptions) => boolean | Promise<SendMessageOutcome>
   respondToInteraction: RespondToInteraction
   noteSendIntent: () => void
   isLoading: boolean
   pendingInteraction: PendingInteraction | null
-  steer: (request: SteerRequest) => boolean
+  steer: (request: CanvasChatSteer) => boolean
   canSteer: boolean
 }
 
@@ -409,13 +398,15 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
       }
-      afterTemporarySettled(conversationId, () =>
+      const isWanted = () => useChatStore.getState().turns[messageId]?.phase === 'running'
+      afterTemporarySettled(conversationId, () => {
+        if (!isWanted()) return
         afterConnectorChoicesSaved(conversationId, {
-          isWanted: () => useChatStore.getState().turns[messageId]?.phase === 'running',
+          isWanted,
           start: () => ensureDriver(conversationId).ask(question),
           hold: () => hooksRef.current.onConnectorsNotSaved(conversationId, messageId),
         })
-      )
+      })
       return true
     },
     [addErrorCard, ensureDriver]
@@ -540,7 +531,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
   )
 
   const steer = useCallback(
-    ({ text, focusRegion, onLeftover }: SteerRequest): boolean => {
+    ({ text, focusRegion, onLeftover }: CanvasChatSteer): boolean => {
       const { currentConversation, turns } = useChatStore.getState()
       const running = runningTurnIn(turns, currentConversation?.id)
       const driver = pool.get(running?.conversationId)
