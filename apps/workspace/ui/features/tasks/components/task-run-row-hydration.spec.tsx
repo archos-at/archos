@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { I18nProvider } from '@/i18n'
 import type { TaskRunView } from '../lib/task-view'
-import { TaskCard } from './task-card'
+import { TaskRunRow } from './task-run-row'
 
 const task: TaskRunView = {
   id: 'task-1',
@@ -28,9 +28,11 @@ const task: TaskRunView = {
   error: null,
 }
 
-const card = (): ReactElement => (
+const row = (): ReactElement => (
   <I18nProvider initialLocale="de" fixedLocale>
-    <TaskCard projectId="p1" task={task} onSelect={() => {}} />
+    <ul>
+      <TaskRunRow task={task} onSelect={() => {}} />
+    </ul>
   </I18nProvider>
 )
 
@@ -39,12 +41,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('a task card rendered on the server and hydrated a minute later', () => {
+describe('a run row rendered on the server and hydrated a minute later', () => {
   it('hydrates without a mismatch, then says how long ago in words', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-15T12:00:30Z'))
     const container = document.createElement('div')
-    container.innerHTML = renderToString(card())
+    container.innerHTML = renderToString(row())
     document.body.append(container)
 
     vi.setSystemTime(new Date('2026-10-15T12:01:40Z'))
@@ -52,7 +54,7 @@ describe('a task card rendered on the server and hydrated a minute later', () =>
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     let root: ReturnType<typeof hydrateRoot> | undefined
     await act(async () => {
-      root = hydrateRoot(container, card(), { onRecoverableError: recoverable })
+      root = hydrateRoot(container, row(), { onRecoverableError: recoverable })
     })
     expect(recoverable).not.toHaveBeenCalled()
     expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/hydrat/i)

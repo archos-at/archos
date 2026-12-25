@@ -33,46 +33,23 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
-import type { Translator } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { memoryTopicsCopy } from '@/i18n/namespaces/memory-topics'
 import { personalMemoryCopy } from '@/i18n/namespaces/personal-memory'
-import { noteRefusalKind, type NoteRefusalKind } from '@/lib/knowledge/note-refusal'
+import { noteRefusalKind } from '@/lib/knowledge/note-refusal'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import {
+  addProjectMemoryItem,
+  listProjectMemory,
+  removeProjectMemoryItem,
+  updateProjectMemoryItem,
+  type ProjectMemoryUpdate,
+} from '@/adapters/api/project-memory-client'
 import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
-
-interface MemoryPage {
-  items: MemoryItem[]
-  nextCursor: string | null
-  topics?: MemoryTopicCount[]
-}
 
 interface ProjectMemoryPanelProps {
   projectId: string
   readOnly?: boolean
-}
-
-async function requestJson<T>(
-  url: string,
-  init?: RequestInit,
-  t?: Translator,
-  refused?: (kind: NoteRefusalKind) => string
-): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: init?.body ? { 'Content-Type': 'application/json', ...init.headers } : init?.headers,
-  })
-  if (!res.ok) {
-    const body: unknown = res.status === 400 && refused ? await res.json().catch(() => null) : null
-    const kind = noteRefusalKind((body as { details?: unknown } | null)?.details)
-    if (kind && refused) throw new Error(refused(kind))
-    throw new Error(
-      t
-        ? t('memory.errors.requestFailed', { status: res.status })
-        : `Request failed (${res.status})`
-    )
-  }
-  if (res.status === 204) return undefined as T
-  return (await res.json()) as T
 }
 
 export function ProjectMemoryPanel({
@@ -82,7 +59,6 @@ export function ProjectMemoryPanel({
   const t = useTranslations(projectsCopy)
   const tNote = useTranslations(personalMemoryCopy)
   const tTopic = useTranslations(memoryTopicsCopy)
-  const refused = (kind: NoteRefusalKind): string => tNote(`refused.${kind}`)
   const kindLabels = useMemoryKindLabels()
   const [items, setItems] = useState<MemoryItem[] | null>(null)
   const [topics, setTopics] = useState<MemoryTopicCount[]>([])
@@ -99,22 +75,21 @@ export function ProjectMemoryPanel({
   const [addTopic, setAddTopic] = useState<string | null>(null)
   const [addBusy, setAddBusy] = useState(false)
 
-  const baseUrl = `/api/projects/${projectId}/memory`
-  const orgUrl = '/api/organization/memory'
-
-  const itemUrl = (item: MemoryItem) =>
-    item.scope === 'organization' ? `${orgUrl}/${item.id}` : `${baseUrl}/${item.id}`
+  const failureText = useCallback(
+    (err: unknown, fallback: string): string => {
+      if (!(err instanceof ApiRequestError)) return err instanceof Error ? err.message : fallback
+      const kind = err.status === 400 ? noteRefusalKind(err.details) : null
+      return kind ? tNote(`refused.${kind}`) : t('memory.errors.requestFailed', { status: err.status })
+    },
+    [t, tNote]
+  )
 
   const load = useCallback(
     (signal: { cancelled: boolean }, { silent = false }: { silent?: boolean } = {}) => {
       if (!silent) setError(null)
       let shelfTopics: MemoryTopicCount[] = []
       collectPages<MemoryItem>((cursor) =>
-        requestJson<MemoryPage>(
-          `${baseUrl}?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-          undefined,
-          t
-        ).then((page) => {
+        listProjectMemory<MemoryItem>(projectId, { limit: 200, cursor }).then((page) => {
           shelfTopics = page.topics ?? []
           return page
         })
@@ -127,10 +102,10 @@ export function ProjectMemoryPanel({
         })
         .catch((err: unknown) => {
           if (signal.cancelled || silent) return
-          setError(err instanceof Error ? err.message : t('memory.errors.loadFailed'))
+          setError(failureText(err, t('memory.errors.loadFailed')))
         })
     },
-    [baseUrl, t]
+    [projectId, t, failureText]
   )
 
   useEffect(() => {
@@ -166,21 +141,15 @@ export function ProjectMemoryPanel({
     setItems((prev) => (prev ? prev.map((it) => (it.id === updated.id ? updated : it)) : prev))
   }
 
-  const patchItem = async (target: MemoryItem, body: Record<string, unknown>) => {
+  const patchItem = async (target: MemoryItem, update: ProjectMemoryUpdate): Promise<boolean> => {
     setBusyId(target.id)
     try {
-      const { item } = await requestJson<{ item: MemoryItem }>(
-        itemUrl(target),
-        {
-          method: 'PATCH',
-          body: JSON.stringify(body),
-        },
-        t,
-        refused
-      )
+      const { item } = await updateProjectMemoryItem<MemoryItem>(projectId, target, update)
       replaceItem(item)
+      return true
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('memory.errors.updateFailed'))
+      toast.error(failureText(err, t('memory.errors.updateFailed')))
+      return false
     } finally {
       setBusyId(null)
     }
@@ -189,11 +158,11 @@ export function ProjectMemoryPanel({
   const deleteItem = async (target: MemoryItem) => {
     setBusyId(target.id)
     try {
-      await requestJson<undefined>(itemUrl(target), { method: 'DELETE' }, t)
+      await removeProjectMemoryItem(projectId, target)
       setItems((prev) => (prev ? prev.filter((it) => it.id !== target.id) : prev))
       toast.success(t('memory.deleted'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('memory.errors.deleteFailed'))
+      setError(failureText(err, t('memory.errors.deleteFailed')))
     } finally {
       setBusyId(null)
       setConfirmingDeleteId(null)
@@ -211,20 +180,16 @@ export function ProjectMemoryPanel({
     if (!content) return
     setAddBusy(true)
     try {
-      const { item } = await requestJson<{ item: MemoryItem }>(
-        addScope === 'organization' ? orgUrl : baseUrl,
-        {
-          method: 'POST',
-          body: JSON.stringify({ kind: addKind, content, topic: addTopic }),
-        },
-        t,
-        refused
+      const { item } = await addProjectMemoryItem<MemoryItem>(
+        projectId,
+        { kind: addKind, content, topic: addTopic },
+        addScope
       )
       setItems((prev) => (prev ? [item, ...prev] : [item]))
       closeAdd()
       toast.success(t('memory.added'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('memory.errors.addFailed'))
+      setError(failureText(err, t('memory.errors.addFailed')))
     } finally {
       setAddBusy(false)
     }
@@ -239,7 +204,7 @@ export function ProjectMemoryPanel({
   const submitEdit = async (target: MemoryItem) => {
     const content = editDraft.trim()
     if (!content) return
-    await patchItem(target, { content })
+    if (!(await patchItem(target, { content }))) return
     setEditingId(null)
     toast.success(t('memory.updated'))
   }

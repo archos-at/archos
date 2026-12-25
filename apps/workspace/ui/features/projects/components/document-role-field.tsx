@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
+import { LoadError } from '@/components/ui/load-error'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { loadUploadScreeningPolicy } from '@/adapters/api/upload-screening-policy'
@@ -66,7 +67,7 @@ export function DocumentRoleField({
   const definition = documentRoleDefinition(role)
   const tFiles = useTranslations(filesCopy)
   const tRole = useTranslations(projectsCopy, 'intake.documentRole')
-  const { bindings, documents, refresh } = useDocumentRoles(projectId)
+  const { bindings, documents, failed, refresh } = useDocumentRoles(projectId)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -284,6 +285,10 @@ export function DocumentRoleField({
   const selectable = documents.filter((document) => !alreadyBound.has(document.id))
   const full = definition.cardinality === 'one' && mine.length + held.length > 0
 
+  if (failed) {
+    return <LoadError title={tRole('loadFailed')} onRetry={() => void refresh()} />
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <NameConflictDialog prompt={conflictPrompt} />
@@ -419,9 +424,6 @@ export function DocumentRoleField({
         </Button>
       </div>
 
-      {/* Drag and drop is a pointer gesture; on a touch screen the line would
-          promise something the reader cannot do, and it took the place of the
-          two buttons above. */}
       <div
         {...dragHandlers}
         aria-label={tRole('dropAria', { role: definition.label })}

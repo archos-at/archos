@@ -104,6 +104,7 @@ export const tasks: typeof en.tasks = {
     hiddenKept: '{count, plural, one {Zur Grundlage gehört eine Datei, die Sie nicht öffnen können. Sie bleibt beim Speichern erhalten.} other {Zur Grundlage gehören # Dateien, die Sie nicht öffnen können. Sie bleiben beim Speichern erhalten.}}',
   },
   board: {
+    loadError: 'Die Aufgaben konnten nicht geladen werden.',
     upcoming: 'Als Nächstes',
     pinned: 'Angeheftet',
     all: 'Alle Aufgaben',
@@ -136,6 +137,7 @@ export const tasks: typeof en.tasks = {
     promptCustomized: 'Ihre eigene Fassung der Vorlage „{name}“. Änderungen an der Vorlage kommen hier nicht an.',
   },
   pane: {
+    pinError: 'Das Anheften hat nicht geklappt.',
     pause: 'Zeitplan pausieren',
     resume: 'Zeitplan fortsetzen',
     pin: 'Anheften',
@@ -217,11 +219,8 @@ export const tasks: typeof en.tasks = {
   card: {
     openAria: '„{title}“ öffnen',
     unreviewed: 'Noch nicht geprüft',
-    toReview: 'Zu prüfen',
   },
   result: {
-    document: 'Dokument öffnen',
-    conversation: 'Im Chat fortsetzen',
     latest: 'Letztes Ergebnis',
     showLatest: 'Letztes Ergebnis zeigen',
     openReport: 'Bericht öffnen',

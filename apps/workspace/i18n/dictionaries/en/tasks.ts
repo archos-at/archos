@@ -102,6 +102,7 @@ export const tasks = {
     hiddenKept: '{count, plural, one {The basis includes a file you may not open. It stays when you save.} other {The basis includes # files you may not open. They stay when you save.}}',
   },
   board: {
+    loadError: 'The tasks could not be loaded.',
     upcoming: 'Up next',
     pinned: 'Pinned',
     all: 'All tasks',
@@ -134,6 +135,7 @@ export const tasks = {
     promptCustomized: 'Your own version of the template “{name}”. Changes to the template do not reach this task.',
   },
   pane: {
+    pinError: 'Pinning did not work.',
     pause: 'Pause schedule',
     resume: 'Resume schedule',
     pin: 'Pin',
@@ -215,11 +217,8 @@ export const tasks = {
   card: {
     openAria: 'Open “{title}”',
     unreviewed: 'Not reviewed yet',
-    toReview: 'To review',
   },
   result: {
-    document: 'Open document',
-    conversation: 'Continue in chat',
     latest: 'Latest result',
     showLatest: 'Show the latest result',
     openReport: 'Open report',

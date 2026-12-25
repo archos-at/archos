@@ -100,7 +100,6 @@
   "/dev/storage-usage",
   "/dev/stream-socket",
   "/dev/task-created-card",
-  "/dev/task-list",
   "/dev/turn-outcomes",
   "/dev/upload-history",
   "/dev/upload-summary",

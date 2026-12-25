@@ -1,30 +1,18 @@
 import type { TaskRunView } from '@/lib/tasks/task-wire'
-import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
+import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { isBrokenRunStatus, runThreadHref } from '@/lib/tasks/run-display'
 
 export type { TaskRunView } from '@/lib/tasks/task-wire'
 
-const ACTIVE_STATUSES: ReadonlySet<TaskRunStatus> = new Set(['queued', 'running'])
-
-
 export function isActiveTask(task: TaskRunView): boolean {
-  return ACTIVE_STATUSES.has(task.status)
+  return isActiveTaskRunStatus(task.status)
 }
-
-export type TaskResultTarget = { kind: 'document' | 'conversation'; href: string } | null
 
 export const taskThreadHref = runThreadHref
 
-export function taskResultTarget(projectId: string, task: TaskRunView): TaskResultTarget {
-  const project = encodeURIComponent(projectId)
-  if (task.filedDocumentId) {
-    return {
-      kind: 'document',
-      href: `/app/projects/${project}/files?doc=${encodeURIComponent(task.filedDocumentId)}`,
-    }
-  }
-  const thread = taskThreadHref(projectId, task)
-  return thread ? { kind: 'conversation', href: thread } : null
+export function filedDocumentHref(projectId: string, task: TaskRunView): string | null {
+  if (!task.filedDocumentId) return null
+  return `/app/projects/${encodeURIComponent(projectId)}/files?doc=${encodeURIComponent(task.filedDocumentId)}`
 }
 
 export const TASK_FILTERS = ['all', 'active', 'unreviewed', 'failed'] as const
