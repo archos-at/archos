@@ -136,6 +136,8 @@ async def _drive(
     answering = bind_reply(turn.reply)
     try:
         await _run_in_session(turn, request, session_manager=session_manager, socket=socket, caller=caller, tags=tags)
+    except TurnFenced:
+        raise
     except Exception as exc:
         record_turn_error(_error_for(exc).code, str(exc))
         raise

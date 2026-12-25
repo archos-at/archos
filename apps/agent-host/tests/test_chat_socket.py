@@ -2272,6 +2272,22 @@ async def test_a_starved_renewal_task_cannot_leave_a_stale_still_the_owner(harne
     assert log.count("A", "write") == 1
 
 
+async def test_a_turn_that_lost_its_conversation_is_not_traced_as_a_failure(harness, monkeypatch):
+    traced: list[str] = []
+    monkeypatch.setattr(chat_run, "record_turn_error", lambda code, message=None: traced.append(code))
+
+    async def turn(request, ask):
+        yield TextMessageStartBody(message_id="m")
+        raise TurnFenced("another replica owns the conversation")
+
+    sock = harness(turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert sock.events()[-1]["outcome"] == "cancelled"
+    assert traced == []
+
+
 async def test_a_write_in_flight_when_the_deadline_passes_lands_before_a_new_owner_can_take_the_marker(
     harness, monkeypatch
 ):
