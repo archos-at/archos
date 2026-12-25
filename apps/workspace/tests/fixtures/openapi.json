@@ -41068,7 +41068,8 @@
                     "anyOf": [
                       {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 99999999.9999
                       },
                       {
                         "type": "null"
@@ -41079,7 +41080,8 @@
                     "anyOf": [
                       {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 99999999.9999
                       },
                       {
                         "type": "null"

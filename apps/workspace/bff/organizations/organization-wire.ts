@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { locales } from '@/i18n/config'
 import { memoryTopicField } from '@/lib/memory-topics/wire'
 import { DELETED_FOLDER_CONTENT_POLICIES } from '@/lib/authz/folder-access-rule'
+import { budgetLimitSchema } from '@/lib/budgets/platform-contract'
 import {
   PROJECT_MEMORY_CONFIDENCES,
   PROJECT_MEMORY_KINDS,
@@ -19,13 +20,11 @@ export const webSearchPutSchema = z.object({
   enabled: z.boolean().describe('true lets ' + PRODUCT_NAME + ' search the web for this organization; false keeps every answer inside it.'),
 })
 
-const limitSchema = z.number().min(0).finite().nullable()
-
 export const budgetPutSchema = z.object({
   scope: z.enum(['organization', 'member', 'project']),
   subjectId: z.string().min(1).max(120).nullable().optional(),
-  dailyLimit: limitSchema,
-  monthlyLimit: limitSchema,
+  dailyLimit: budgetLimitSchema,
+  monthlyLimit: budgetLimitSchema,
   note: z.string().trim().max(500).nullable().optional(),
 })
 
