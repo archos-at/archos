@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from agent import project_context
+from agent.common.tool_facts import collecting_facts
 from agent.tools.bim import model_query
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import QUERY_UNAVAILABLE_TEXT
@@ -329,6 +330,19 @@ class TestWhatTheModelIsToldOfAnAnswer:
         text = await model_query.present(*answered(structured, {"op": "elements"}), {})
 
         assert f"/app/projects/{PROJECT}/model?model=Haus-A.ifc&element=G1" in text
+
+    async def test_an_answer_is_evidence_for_the_answer_check_and_a_refusal_is_none(self, monkeypatch) -> None:
+        monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
+        structured = {"op": "overview", "model": {"filename": "Haus-A.ifc"}, "summary": "120 Bauteile."}
+        problem = {"status": 409, "code": "MODEL_NOT_READY", "detail": "Model is still being extracted"}
+
+        with collecting_facts() as read:
+            await model_query.present(*answered(structured, {"op": "overview"}), {})
+        with collecting_facts() as refused:
+            await model_query.present(*answered(None, {"op": "overview"}, is_error=True, problem=problem), {})
+
+        assert "Model: Haus-A.ifc" in read.evidence and "120 Bauteile." in read.evidence
+        assert refused.evidence == ""
 
     async def test_a_model_not_ready_is_the_answer_for_the_turn(self) -> None:
         problem = {"status": 409, "code": "MODEL_NOT_READY", "detail": "Model is still being extracted"}
