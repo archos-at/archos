@@ -81,6 +81,7 @@ SEARCH_BODY = {
     "hits": [_hit("Detail Traufe.pdf"), _hit("Honorar.pdf", FEES)],
     "projectsInScope": 12,
     "projectsSearched": 8,
+    "projectsUnread": [],
     "nextOffset": 8,
     "handOut": _hand_out(OTHER_COLLECTION, FEES, restricting=True),
 }
