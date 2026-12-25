@@ -270,7 +270,7 @@ export function PlanComparisonLine({ comparison, narrow }: { comparison: Compare
         <SwatchLabel ink={NEWER_INK}>{t('compare.legendNewer')}</SwatchLabel>
         <SwatchLabel ink={OLDER_INK}>{t('compare.legendOlder')}</SwatchLabel>
       </ul>
-      <ToolbarIconButton aria-label={t('compare.takeOffPlan')} title={t('compare.takeOffPlan')} data-attr="plan-comparison-off" onClick={() => takeComparisonOff(comparison.key)}>
+      <ToolbarIconButton aria-label={t('compare.hideChanges')} title={t('compare.hideChanges')} data-attr="plan-comparison-off" onClick={() => takeComparisonOff(comparison.key)}>
         <X aria-hidden />
       </ToolbarIconButton>
     </FloatingToolbar>

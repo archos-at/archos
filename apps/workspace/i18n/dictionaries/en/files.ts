@@ -1464,7 +1464,7 @@ export const files = {
     pageGroupShown: 'on screen',
     changeShow: 'Change {number}: {label}. Show on the page.',
     onPlanAgainst: 'Compared with {name}',
-    takeOffPlan: 'Take the changes off the plan',
+    hideChanges: 'Hide the changes',
     previousChange: 'Previous change',
     nextChange: 'Next change',
     changesFound: '{count, plural, one {# change} other {# changes}}',

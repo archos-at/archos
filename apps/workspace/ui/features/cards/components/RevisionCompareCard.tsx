@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, type FC } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
 import { HeightExpand } from '@/components/motion/height-arrival'
-import { Card } from '@/components/ui/card'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { PlaceDot } from '@/components/ui/place-dot'
 import { showCitedInView } from '@/features/chat/cited-in-view'
@@ -113,7 +112,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
   }
 
   return (
-    <Card data-testid="revision-compare-card" data-shows-beside="" className="bg-card border-base gap-0 overflow-hidden border p-0 shadow-none">
+    <div data-testid="revision-compare-card" data-shows-beside="" className="bg-card text-card-foreground rounded-surface border-base flex flex-col overflow-hidden border">
       <HeightExpand open={!(isOnItsWay ? hasLeft : onPlan)} testId="revision-compare-picture">
         <button
           ref={picture}
@@ -200,6 +199,6 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
           <ChevronRight aria-hidden className="size-3.5" />
         </button>
       )}
-    </Card>
+    </div>
   )
 }

@@ -1482,7 +1482,7 @@ export const files: typeof en.files = {
     pageGroupShown: 'angezeigt',
     changeShow: 'Änderung {number}: {label}. Auf der Seite zeigen.',
     onPlanAgainst: 'Verglichen mit {name}',
-    takeOffPlan: 'Änderungen vom Plan nehmen',
+    hideChanges: 'Änderungen ausblenden',
     previousChange: 'Vorherige Änderung',
     nextChange: 'Nächste Änderung',
     changesFound: '{count, plural, one {# Änderung} other {# Änderungen}}',
