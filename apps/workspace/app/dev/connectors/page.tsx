@@ -217,7 +217,6 @@ function ConnectorsPreview(): JSX.Element {
           user={{ name: 'Anna Berger', email: 'a.berger@huber-architektur.at' }}
           organizationName="Huber Architektur ZT GmbH"
           authRequired={false}
-          canViewOrganization
           canAccessOfficeShelf
           canAccessInbox
           showAutomation

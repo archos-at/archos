@@ -25,10 +25,6 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-vi.mock('@/hooks/use-last-project-section', () => ({
-  useRecordProjectSection: () => {},
-  pruneProjectSections: () => {},
-}))
 
 vi.mock('./connection-band', () => ({
   ConnectionBand: ({ appearance = 'band' }: { appearance?: string }) =>

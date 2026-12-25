@@ -60,7 +60,6 @@ function RailSwitchPreview(): JSX.Element {
           user={USER}
           organizationName={ORGANIZATION}
           authRequired={false}
-          canViewOrganization
           canAccessOfficeShelf
           canAccessInbox
           showAutomation

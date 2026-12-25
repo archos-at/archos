@@ -35,12 +35,10 @@ export default function SearchShellPreview(): JSX.Element {
         organizationName="Musterarchitektur ZT GmbH"
         authRequired={false}
         canManageOrganization
-        canViewOrganization
         canManagePlatform={false}
         canAccessOfficeShelf
         canAccessInbox
         showAutomation={false}
-        showModels={false}
         tours={NO_TOURS}
         overlay={null}
       >

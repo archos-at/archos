@@ -52,12 +52,11 @@ const shell = (over: Partial<AppShellChromeProps> = {}): JSX.Element => (
     projectOverviewAfter={<div data-testid="recently-deleted" />}
     authRequired={false}
     canManageOrganization={false}
-    canViewOrganization={false}
     canManagePlatform={false}
     canAccessOfficeShelf={false}
     canAccessInbox={false}
     showAutomation={false}
-    showModels={false}
+
     tours={{ welcome: false, project: false }}
     overlay={null}
     {...over}

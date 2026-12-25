@@ -2789,7 +2789,6 @@
   "ui/features/whats-new/components/whats-new-notice-settings.spec.tsx": 221,
   "ui/features/whats-new/components/whats-new-notice.spec.tsx": 224,
   "ui/hooks/use-inbound-mail-waiting.spec.tsx": 464,
-  "ui/hooks/use-last-project-section.spec.ts": 117,
   "ui/hooks/use-session-url.ask-from-document.spec.ts": 225,
   "ui/hooks/use-session-url.return.spec.ts": 135,
   "ui/hooks/use-session-url.side-switch.spec.ts": 133,

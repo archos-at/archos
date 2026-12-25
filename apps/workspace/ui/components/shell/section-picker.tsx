@@ -4,7 +4,6 @@ import type { JSX } from 'react'
 import Link from 'next/link'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { CountPill } from '@/components/ui/count-pill'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,7 +46,6 @@ export function SectionPicker({
               <Link href={item.href} replace aria-current={active ? 'page' : undefined} className={active ? 'font-medium' : undefined}>
                 <item.icon className="text-muted-foreground size-4" aria-hidden />
                 <span className="min-w-0 truncate">{item.label}</span>
-                {item.count != null && item.count > 0 && <CountPill tone="muted" count={item.count} aria-label={item.countLabel} />}
                 {active && <Check className="ml-auto size-4" aria-hidden />}
               </Link>
             </DropdownMenuItem>

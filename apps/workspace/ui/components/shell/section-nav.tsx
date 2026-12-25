@@ -200,22 +200,6 @@ function SectionNavLink({
           alone were four boxes to guess, and a strip that scrolled cut „Papierkorb“ off (review of 2026-11-10, finding 2). */}
       <Icon className={cn('size-4 shrink-0', variant !== 'rail' && 'phone:hidden', onTrack && 'md:@max-[52rem]/section:hidden')} aria-hidden />
       <span>{item.label}</span>
-      {/* `null` is a count still on its way: its width is held (an invisible pill), so the tabs after it do not move
-          when it lands. `undefined` is a tab without a count. */}
-      {item.count === null && (
-        <CountPill tone="muted" aria-hidden className={cn(onTrack ? !active && 'bg-background' : 'bg-background')}>
-          <span className="invisible before:content-['8']" />
-        </CountPill>
-      )}
-      {item.count != null && item.count > 0 && (
-        <CountPill
-          tone="muted"
-          aria-label={item.countLabel}
-          title={item.countLabel}
-          className={cn(active !== onTrack && 'bg-background')}
-          {...(item.countMore ? { children: <span aria-hidden>{`${item.count}+`}</span> } : { count: item.count })}
-        />
-      )}
     </Link>
   )
 }

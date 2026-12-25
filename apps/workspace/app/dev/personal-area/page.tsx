@@ -98,7 +98,6 @@ function PersonalAreaPreview(): JSX.Element {
           user={USER}
           organizationName={ORGANIZATION}
           authRequired={false}
-          canViewOrganization
           canAccessOfficeShelf
           canAccessInbox
           showAutomation

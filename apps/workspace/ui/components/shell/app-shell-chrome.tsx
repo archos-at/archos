@@ -41,13 +41,11 @@ export interface AppShellChromeProps {
   authRequired: boolean
   organizations?: SwitchableOrganization[]
   canManageOrganization: boolean
-  canViewOrganization: boolean
   canManagePlatform: boolean
   canAccessOfficeShelf: boolean
   canAccessOfficeStandards?: boolean
   canAccessInbox: boolean
   showAutomation: boolean
-  showModels: boolean
   inboundMail?: boolean
   tours: TourEligibility
   lastSide?: RailSide
@@ -118,7 +116,6 @@ export function AppShellChrome({
         canAccessOfficeStandards={chrome.canAccessOfficeStandards}
         canAccessInbox={chrome.canAccessInbox}
         showAutomation={chrome.showAutomation}
-        showModels={chrome.showModels}
         inboundMailEnabled={chrome.inboundMail}
         phoneMenuMark={chrome.phoneMenuMark}
       />
