@@ -105,7 +105,7 @@ def _built_requests(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     for case, tool, arguments in CASES:
         opener = _Opener(_Reply(json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"content": []}}), "application/json"))
         monkeypatch.setattr(bff_http, "_opener", opener)
-        client.call_tool(tool, arguments, _envelope(), answer_message_id=ANSWER_MESSAGE_ID)
+        client.call_tool_result(tool, arguments, _envelope(), answer_message_id=ANSWER_MESSAGE_ID)
         request = opener.request
         built.append(
             {
@@ -181,7 +181,7 @@ def test_client_reads_what_the_route_answers(case: str, monkeypatch: pytest.Monk
     assert entry["status"] == 200
     tool, arguments = next((t, a) for n, t, a in CASES if n == case)
     monkeypatch.setattr(bff_http, "_opener", _Opener(_reply_for(entry)))
-    text = client.call_tool(tool, arguments, _envelope())
+    text = client.call_tool_result(tool, arguments, _envelope()).text
     assert not text.startswith("Error:"), text
     for needle in EXPECTED_TEXT[case]:
         assert needle in text
@@ -222,7 +222,7 @@ def test_client_words_the_route_refusals(case: str, monkeypatch: pytest.MonkeyPa
     assert entry["status"] in (401, 403)
     monkeypatch.setattr(bff_http, "_opener", _Opener(_reply_for(entry)))
     with pytest.raises(client.WorkspaceError) as caught:
-        client.call_tool("search-operations", {"query": "x"}, _envelope())
+        client.call_tool_result("search-operations", {"query": "x"}, _envelope())
     assert caught.value.status == entry["status"]
     assert str(caught.value).startswith(f"the workspace server refused the call ({entry['status']}): ")
     assert len(str(caught.value)) > len("the workspace server refused the call (401): ")
@@ -231,7 +231,7 @@ def test_client_words_the_route_refusals(case: str, monkeypatch: pytest.MonkeyPa
 def test_a_tool_level_error_comes_back_as_text(monkeypatch: pytest.MonkeyPatch) -> None:
     entry = _responses()["responses"]["unknown_operation"]
     monkeypatch.setattr(bff_http, "_opener", _Opener(_reply_for(entry)))
-    text = client.call_tool("describe-operation", {"name": "nope"}, _envelope())
+    text = client.call_tool_result("describe-operation", {"name": "nope"}, _envelope()).text
     assert text.startswith("Error: Not found: no operation is called")
 
 

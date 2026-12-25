@@ -60,13 +60,6 @@ def _handshake_envelope(scope: Mapping[str, Any]) -> RequestContext | None:
     )
 
 
-def handshake_conversation_binding(scope: Mapping[str, Any]) -> tuple[bool, str | None]:
-    envelope = _handshake_envelope(scope)
-    if envelope is None:
-        return False, None
-    return True, envelope.conversation_id
-
-
 def _org_id_from_scope(scope: Mapping[str, Any]) -> str | None:
     for raw_name, raw_value in scope.get("headers", []) or []:
         name = raw_name.decode() if isinstance(raw_name, bytes) else str(raw_name)
