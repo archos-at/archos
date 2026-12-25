@@ -13,7 +13,6 @@ vi.mock('@/lib/auth/session', () => ({
 vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true }))
 vi.mock('@/lib/conversations/chat-route', () => ({ chatRouteElsewhere: elsewhere }))
 vi.mock('@/lib/db/tenant-context', () => ({ runWithTenantSlot: (fn: () => unknown) => fn() }))
-vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Berlin' }))
 vi.mock('./personal-chat-client', () => ({ PersonalChatClient: () => null }))
 
 import { CadOfferProvider } from '@/features/cad'
@@ -56,7 +55,7 @@ describe('the server tells the personal chat whether it resumes one, so its firs
   test('no personal chat to resume: the greeting, with the name the server knows and the office’s look on offer once the first steps are done', async () => {
     cookieNames.add('chat_resume.p1')
     const arrival = await arrivalOf({})
-    expect(arrival).toMatchObject({ resumes: false, greetingName: 'Anna Berger', timeZone: 'Europe/Berlin' })
+    expect(arrival).toMatchObject({ resumes: false, greetingName: 'Anna Berger' })
     expect((arrival.standing as ReactElement<{ children: ReactNode[] }>).props.children).toContainEqual(<LookOfferOnArrival />)
   })
 

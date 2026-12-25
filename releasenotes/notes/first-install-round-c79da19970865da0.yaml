@@ -3,8 +3,6 @@
 # date: 2026-12-24
 fixes:
   - >
-    After midnight the start page no longer wishes you a good evening: until five in the morning it says hello.
-  - >
     An answer that looked nothing up no longer claims to rest on general expertise; its line now says only that
     nothing was looked up and no source is cited.
   - >

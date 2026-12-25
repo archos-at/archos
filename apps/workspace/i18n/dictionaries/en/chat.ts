@@ -191,7 +191,6 @@ export const chat = {
     points: '{count} open points for you',
   },
   greeting: {
-    smallHours: 'Hello',
     morning: 'Good morning',
     afternoon: 'Good afternoon',
     evening: 'Good evening',

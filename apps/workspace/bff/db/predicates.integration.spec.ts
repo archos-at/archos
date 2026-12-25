@@ -5,7 +5,7 @@ import { and, eq, inArray, not, or, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { deletionQueue } from './schema/deletion-queue'
 import { documents } from './schema/documents'
-import { atInstant, calendarDayOf, isNotTrue } from './predicates'
+import { atInstant, isNotTrue } from './predicates'
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = 'org_predicates'
@@ -50,18 +50,6 @@ describe.skipIf(!url)('predicates and drizzle’s own SQL, against Postgres', ()
     const [row] = await asPlatform(() => db.select({ at: documents.updatedAt }).from(documents).where(eq(documents.organizationId, ORG)).limit(1))
     expect(await names(eq(documents.updatedAt, row!.at))).toEqual([])
     expect(await names(atInstant(documents.updatedAt, row!.at))).toEqual(['Plan 1.pdf', 'Plan 2.pdf'])
-  })
-
-  it('puts an instant on the calendar day its zone’s clocks show', async () => {
-    const justAfterMidnightInVienna = sql`'2026-12-23T23:12:00Z'::timestamptz`
-    const [row] = await asPlatform(() =>
-      db
-        .select({ vienna: calendarDayOf(justAfterMidnightInVienna, 'Europe/Vienna'), utc: calendarDayOf(justAfterMidnightInVienna, 'UTC') })
-        .from(documents)
-        .where(eq(documents.organizationId, ORG))
-        .limit(1)
-    )
-    expect(row).toEqual({ vienna: '2026-12-24', utc: '2026-12-23' })
   })
 
   it('binds an outer column inside a selected subquery to the outer row', async () => {

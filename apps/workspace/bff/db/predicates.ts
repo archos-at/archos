@@ -25,8 +25,3 @@ export function fromDayOn(column: SQLWrapper, { day, timeZone }: DayInZone): SQL
 export function throughDayOn(column: SQLWrapper, { day, timeZone }: DayInZone): SQL<boolean> {
   return sql<boolean>`${column} < ((${day}::date + 1)::timestamp AT TIME ZONE ${timeZone}::text)`
 }
-
-/** The calendar day, YYYY-MM-DD, on which the instant falls on the clocks of that zone. */
-export function calendarDayOf(column: SQLWrapper, timeZone: string): SQL<string> {
-  return sql<string>`to_char(${column} AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD')`
-}

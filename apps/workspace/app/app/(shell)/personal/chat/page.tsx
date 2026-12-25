@@ -12,7 +12,6 @@ import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { CadOffer, OpenModelProvider } from '@/features/cad'
 import { officeBesideModel } from '@/lib/cad/office'
-import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { PersonalChatClient } from './personal-chat-client'
 
 interface PersonalChatPageProps {
@@ -36,7 +35,6 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
     const arrival = {
       resumes: await chatArrivalResumes(null, search),
       greetingName: session?.name ?? null,
-      timeZone: session?.organizationId ? await officeTimeZone(session.organizationId) : undefined,
       standing: (
         <div className="flex flex-col items-center gap-4">
           {steps ? <FirstSteps {...steps} /> : <LookOfferOnArrival />}

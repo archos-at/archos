@@ -17,11 +17,6 @@ vi.mock('./activity-repository', () => ({
   countAskingPeople: (...args: unknown[]) => countAskingPeople(...args),
 }))
 
-const officeTimeZone = vi.fn(async () => 'Europe/Vienna')
-vi.mock('@/lib/organizations/time-zone', () => ({
-  officeTimeZone: (...args: unknown[]) => officeTimeZone(...(args as [])),
-}))
-
 import { getProjectActivity } from './activity'
 
 const session = { organizationId: 'org-1', userId: 'u1' } as AuthorizedSession
@@ -52,32 +47,6 @@ describe('getProjectActivity', () => {
     expect(activity.daily.at(-1)).toEqual({ day: '2026-10-09', questions: 4 })
     expect(activity.questionsThisMonth).toBe(6)
     expect(activity.peopleThisMonth).toBe(3)
-  })
-
-  test('a question at 00:12 in Vienna counts on that day there, not on the day before in UTC', async () => {
-    vi.setSystemTime(new Date('2026-12-23T23:12:00Z'))
-    countQuestionsPerDay.mockResolvedValue([{ day: '2026-12-24', questions: 27 }])
-
-    const activity = await getProjectActivity(session, 'p1')
-
-    expect(activity.daily.at(-1)).toEqual({ day: '2026-12-24', questions: 27 })
-    expect(officeTimeZone).toHaveBeenCalledWith('org-1')
-    expect(activity.daily[0]?.day).toBe('2026-11-25')
-    expect(countQuestionsPerDay).toHaveBeenCalledWith('org-1', 'p1', { day: '2026-11-25', timeZone: 'Europe/Vienna' })
-    expect(countAskingPeople).toHaveBeenCalledWith('org-1', 'p1', { day: '2026-12-01', timeZone: 'Europe/Vienna' })
-  })
-
-  test('the month begins at midnight on the office’s clocks', async () => {
-    vi.setSystemTime(new Date('2026-11-30T23:30:00Z'))
-    countQuestionsPerDay.mockResolvedValue([
-      { day: '2026-11-30', questions: 5 },
-      { day: '2026-12-01', questions: 1 },
-    ])
-
-    const activity = await getProjectActivity(session, 'p1')
-
-    expect(activity.questionsThisMonth).toBe(1)
-    expect(activity.daily.at(-1)).toEqual({ day: '2026-12-01', questions: 1 })
   })
 
   test('checks project view access before reading anything', async () => {

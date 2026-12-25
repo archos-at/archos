@@ -13,7 +13,6 @@ vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () =>
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn(async () => ({ name: 'Holzbau Wien' })) }))
 vi.mock('@/lib/conversations/chat-route', () => ({ chatRouteElsewhere: elsewhere }))
 vi.mock('@/lib/db/tenant-context', () => ({ runWithTenantSlot: (fn: () => unknown) => fn() }))
-vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Berlin' }))
 vi.mock('./project-chat-client', () => ({ ProjectChatClient: () => null }))
 
 import ProjectChatPage from './page'
@@ -56,7 +55,7 @@ describe('the server tells the chat whether this side resumes one, so its first 
 
   test('no chat to resume on this project: the greeting', async () => {
     cookieNames.add('chat_resume.p2')
-    expect(await arrivalOf({})).toMatchObject({ resumes: false, greetingName: 'Anna Berger', timeZone: 'Europe/Berlin' })
+    expect(await arrivalOf({})).toMatchObject({ resumes: false, greetingName: 'Anna Berger' })
   })
 
   test('a chat to resume on this project: the skeleton, unless a new chat was asked for', async () => {
