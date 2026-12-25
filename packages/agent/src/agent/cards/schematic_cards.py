@@ -95,6 +95,13 @@ class DimensionCheck(CardModel):
     )
 
 
+def _read_in(unit: str, card: CardModel, *checks: str) -> None:
+    for name in checks:
+        check: DimensionCheck | None = getattr(card, name)
+        if check is not None and "unit" not in check.model_fields_set:
+            setattr(card, name, check.model_copy(update={"unit": unit}))
+
+
 class SectionStorey(CardModel):
     model_config = ConfigDict(
         json_schema_extra={"description": "One storey in a building cross-section, drawn as a band to scale."}
@@ -278,10 +285,8 @@ class SetbackPlanCard(CardModel):
 
     @model_validator(mode="after")
     def _ratio_units(self) -> SetbackPlanCard:
-        if self.coverage is not None and "unit" not in self.coverage.model_fields_set:
-            self.coverage = self.coverage.model_copy(update={"unit": "%"})
-        if self.density is not None and "unit" not in self.density.model_fields_set:
-            self.density = self.density.model_copy(update={"unit": ""})
+        _read_in("%", self, "coverage")
+        _read_in("", self, "density")
         return self
 
 
@@ -305,6 +310,11 @@ class EgressDiagramCard(CardModel):
     start_label: str | None = Field(default="ungünstigster Punkt", description="Label for the path start")
     exit_label: str | None = Field(default="Treppenhaus", description="Label for the path end/exit")
     reference: NormReference = Field(description="Source of the escape-length limit (OIB 2)")
+
+    @model_validator(mode="after")
+    def _units(self) -> EgressDiagramCard:
+        _read_in("m", self, "total_length")
+        return self
 
 
 class Obstruction(CardModel):
@@ -341,6 +351,11 @@ class DaylightIncidenceCard(CardModel):
     reference: NormReference = Field(description="Source of the daylight requirement (OIB 3)")
     note: str | None = Field(default=None, description="Optional clarification")
 
+    @model_validator(mode="after")
+    def _units(self) -> DaylightIncidenceCard:
+        _read_in("m²", self, "glass_area")
+        return self
+
 
 class GuardrailCheckCard(CardModel):
     model_config = ConfigDict(
@@ -366,6 +381,11 @@ class GuardrailCheckCard(CardModel):
     reference: NormReference = Field(description="Source of the guardrail limits (OIB 4)")
     note: str | None = Field(default=None, description="Optional clarification")
 
+    @model_validator(mode="after")
+    def _units(self) -> GuardrailCheckCard:
+        _read_in("m", self, "fall_height")
+        return self
+
 
 class StagingAreaPlan(CardModel):
     model_config = ConfigDict(json_schema_extra={"description": "The fire-brigade Aufstellfläche geometry."})
@@ -373,6 +393,11 @@ class StagingAreaPlan(CardModel):
     width: DimensionCheck = Field(description="Aufstellfläche width (m)")
     length: DimensionCheck = Field(description="Aufstellfläche length (m)")
     distance_to_facade: DimensionCheck | None = Field(default=None, description="Distance to the facade (m)")
+
+    @model_validator(mode="after")
+    def _units(self) -> StagingAreaPlan:
+        _read_in("m", self, "width", "length", "distance_to_facade")
+        return self
 
 
 class FireAccessPlanCard(CardModel):
@@ -402,3 +427,8 @@ class FireAccessPlanCard(CardModel):
     building_class: str | None = Field(default=None, description="The building's Gebäudeklasse (drives the limit)")
     reference: NormReference = Field(description="Source of the access requirements (OIB 2 / TRVB)")
     note: str | None = Field(default=None, description="Optional clarification")
+
+    @model_validator(mode="after")
+    def _units(self) -> FireAccessPlanCard:
+        _read_in("m", self, "route_width", "gate_clearance_height", "walk_distance_to_entrance")
+        return self
