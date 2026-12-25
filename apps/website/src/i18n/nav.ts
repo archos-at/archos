@@ -38,7 +38,7 @@ export function navigation(locale: Locale) {
       },
       {
         title: ui.footerKnowledge,
-        links: [link('glossary', ui.navGlossary), link('architectureAi', ui.navArchitectureAi), link('blog', ui.navBlog)],
+        links: [link('glossary', ui.navGlossary), link('architectureAi', ui.navArchitectureAi), link('comparison', ui.navComparison), link('blog', ui.navBlog)],
       },
       {
         title: ui.footerCompany,

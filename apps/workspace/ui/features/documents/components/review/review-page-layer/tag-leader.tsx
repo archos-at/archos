@@ -1,4 +1,5 @@
 import type { CSSProperties, JSX } from 'react'
+import type { PinTip } from '@/components/ui/comment-pin'
 import { cn } from '@/lib/utils'
 import type { TagSpot } from '../../../lib/plan-tag-layout'
 
@@ -8,6 +9,10 @@ export const ledAt = (x: number, y: number, spot: Pick<TagSpot, 'dx' | 'dy'>): C
   left: `calc(${share(x)} + ${spot.dx}px)`,
   top: `calc(${share(y)} + ${spot.dy}px)`,
 })
+
+/** The corner of a pin that faces its point, `end` being the way from the point to the pin's middle. */
+export const tipTowards = (end: { x: number; y: number }): PinTip =>
+  `${end.y > 0 ? 'top' : 'bottom'}-${end.x < 0 ? 'right' : 'left'}`
 
 /** A dot in the tag's ink on its point and a 1 px leader to its body's middle, both haloed in paper. */
 export function TagLeader({

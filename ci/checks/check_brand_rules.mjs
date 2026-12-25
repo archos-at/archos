@@ -30,7 +30,7 @@ const EMOJI = /[\p{Emoji_Presentation}\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B5
  * on word boundaries. Sources: Markenbasis p.12 ("Feste Begriffe", "Nicht so") and p.2 (Antonyme).
  */
 export const BANNED_TERMS = [
-  { pattern: /\bcopilot\b/i, reason: 'the product is a Workspace or a Plattform, never a Copilot (Markenbasis, Feste Begriffe)' },
+  { pattern: /(?<!\bMicrosoft (?:365 )?)\bcopilot\b/i, reason: 'the product is a Workspace or a Plattform, never a Copilot (Markenbasis, Feste Begriffe)' },
   { pattern: /\b(?:KI|AI)[- ]?(?:Workspace|Tool|Lösung|Solution)\b/i, reason: 'not "KI-Workspace"/"KI-Tool": AI is a property, not the product (Markenbasis, Feste Begriffe)' },
   { pattern: /\b(?:LLMs?|large language models?|reasoning[- ]?(?:modell|model)\w*|agentic)\b/i, reason: 'planning language, not AI jargon: say Modell, Planstand, Baurecht (Markenbasis, Planungssprache statt KI-Sprache)' },
   { pattern: /\b(?:revolution\w*|disrupt\w*|bahnbrechend\w*|game[- ]?changer\w*|next[- ]level|superkr(?:a|ä)ft\w*|superpower\w*)\b/i, reason: 'progress without utopia: no revolution or hype words (Markenbasis, Fortschritt ohne Utopie)' },
