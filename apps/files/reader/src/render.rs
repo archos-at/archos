@@ -1,4 +1,4 @@
-use crate::footprint::{Footprint, Shrunk};
+use crate::footprint::{Footprint, SHRINKS, Shrunk};
 use crate::geometry::Rect;
 use hayro::hayro_interpret::{InterpreterSettings, TransformExt};
 use hayro::hayro_syntax::page::Page;
@@ -18,7 +18,8 @@ const RGB_BYTES_PER_PIXEL: u64 = 3;
 const FITTING_BYTES_PER_PIXEL: u64 = 16;
 const SCALED_BYTES_PER_PIXEL: u64 = 6;
 const COEFFICIENT_BYTES_PER_SAMPLE: u64 = 2;
-const SHRUNK_QUALITY: u8 = 90;
+const SHRUNK_QUALITIES: [u8; 5] = [90, 70, 50, 30, 10];
+const MOST_PIXELS_LEFT_WHOLE: u64 = 1 << 20;
 
 #[derive(Debug, Clone)]
 pub struct Raster {
@@ -65,10 +66,19 @@ pub(crate) fn shrunk_in(file: &mut [u8], shrunk: &[Shrunk]) {
 }
 
 fn shrunk_in_place(slot: &mut [u8], by: u32) {
-    let smaller = smaller_jpeg(slot, by).filter(|smaller| smaller.len() <= slot.len()).unwrap_or_default();
+    let smaller = match SHRINKS.into_iter().filter(|coarser| *coarser >= by).find_map(|by| smaller_jpeg(slot, by)) {
+        Some(smaller) => smaller,
+        None if left_whole(slot) => return,
+        None => Vec::new(),
+    };
     let (head, tail) = slot.split_at_mut(smaller.len());
     head.copy_from_slice(&smaller);
     tail.fill(0);
+}
+
+fn left_whole(bytes: &[u8]) -> bool {
+    let mut decoder = Decoder::new(bytes);
+    decoder.read_info().is_ok() && decoder.info().is_some_and(|info| pixels(info.width.into(), info.height.into()) <= MOST_PIXELS_LEFT_WHOLE)
 }
 
 fn smaller_jpeg(bytes: &[u8], by: u32) -> Option<Vec<u8>> {
@@ -86,9 +96,11 @@ fn smaller_jpeg(bytes: &[u8], by: u32) -> Option<Vec<u8>> {
         return None;
     }
     let samples = decoder.decode().ok()?;
-    let mut out = Vec::new();
-    JpegEncoder::new_with_quality(&mut out, SHRUNK_QUALITY).write_image(&samples, u32::from(width), u32::from(height), colour).ok()?;
-    Some(out)
+    SHRUNK_QUALITIES.into_iter().find_map(|quality| {
+        let mut out = Vec::new();
+        JpegEncoder::new_with_quality(&mut out, quality).write_image(&samples, u32::from(width), u32::from(height), colour).ok()?;
+        (out.len() <= bytes.len()).then_some(out)
+    })
 }
 
 pub(crate) fn drawn(page: &Page<'_>, footprint: &Footprint, canvas: Canvas) -> Option<Raster> {
