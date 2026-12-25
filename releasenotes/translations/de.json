@@ -1136,6 +1136,10 @@
     "de": "Ein als PDF oder DXF gespeicherter Grundriss benennt jetzt jeden Raum mit seiner Nettofläche, so positioniert, dass Türöffnungsbereiche und Wände frei bleiben. Umlaute und das Quadratmetersymbol in einer DXF-Datei werden jetzt in CAD-Programmen korrekt dargestellt."
   },
   {
+    "en": "A folded sidebar no longer makes the page jump while it loads.",
+    "de": "Eine eingeklappte Seitenleiste lässt die Seite beim Laden nicht mehr springen."
+  },
+  {
     "en": "A folder can now say what belongs in it, in Dateien and in the Büroablage, and Piloti reads that when it works with your files.",
     "de": "Ein Ordner kann jetzt angeben, welche Inhalte hineingehören – in Dateien und in der Büroablage – und Piloti berücksichtigt das bei der Arbeit mit Ihren Dateien."
   },
@@ -5280,6 +5284,10 @@
     "de": "Ordner, die Seitenleiste der Vorschau und der E-Mail-Reader verwenden dieselben weißen Flächen; Listeneinträge sind durch eine einheitliche Linie getrennt. Im Dark Mode hebt sich die E-Mail-Liste vom Seitenhintergrund ab."
   },
   {
+    "en": "Folding the sidebar away and bringing it back is now one smooth movement, and every icon stays exactly where it was.",
+    "de": "Das Ein- und Ausklappen der Seitenleiste erfolgt jetzt flüssig, und alle Icons bleiben genau an ihrem Platz."
+  },
+  {
     "en": "Follow-up questions are answered sooner, because only the cited passages of the last answer travel with the conversation.",
     "de": "Anschlussfragen sind schneller beantwortet, weil nur noch die belegten Fundstellen der letzten Antwort im Gespräch mitwandern."
   },
@@ -7466,6 +7474,10 @@
   {
     "en": "Points you pick to align a page, and the check of a site photo, start at once too.",
     "de": "Auch das Ausrichten einer Seite anhand ausgewählter Punkte und das Überprüfen eines Baustellenfotos starten sofort."
+  },
+  {
+    "en": "Press G and wait a moment: the sidebar shows the key for each place, also on your personal side.",
+    "de": "Drücken Sie G und warten Sie einen Moment: In der Seitenleiste wird der Schlüssel für jeden Ort angezeigt, auch in Ihrem persönlichen Bereich."
   },
   {
     "en": "Press a number in an answer and your assistant opens the cited passage, marked on its page. When it answers from your documents itself, it can check each quote and show which ones do not stand in the document.",
@@ -10004,6 +10016,10 @@
     "de": "Die Sidebar ist etwas breiter, sodass die meisten Projektnamen vollständig angezeigt werden."
   },
   {
+    "en": "The sidebar is calmer: one switch between Personal and Project, your project's name as a plain line below it, one highlighted row for the place you are at, and the inbox as a row of its own with its count.",
+    "de": "Die Seitenleiste ist übersichtlicher: ein Umschalter zwischen Persönlich und Projekt, darunter der Projektname als einfache Zeile, eine hervorgehobene Zeile für den aktuellen Bereich und der Posteingang als eigene Zeile mit Anzahl."
+  },
+  {
     "en": "The sidebar now switches between „Persönlich“ and „Projekt“: under Persönlich are your chats without a project and „Meine Ablage“, a shelf of your own that nobody else in the office sees. In the review you can measure distances, paths and areas on a PDF drawing, snapped to its lines and to a scale you set once for all pages, and ARCHOS can measure for you in the chat. A project can now hold several buildings on one site, and the Bürobibliothek has its own Papierkorb.",
     "de": "Die Seitenleiste wechselt jetzt zwischen „Persönlich“ und „Projekt“: Unter Persönlich finden Sie Ihre Chats ohne Projekt und „Meine Ablage“, eine eigene Ablage, die sonst niemand im Büro sieht. In der Prüfung messen Sie Strecken, Wege und Flächen auf einem PDF-Plan, eingerastet auf seine Linien und auf einen Maßstab, den Sie einmal für alle Seiten setzen, und ARCHOS misst auf Wunsch im Chat für Sie. Ein Projekt kann jetzt mehrere Gebäude auf einem Grundstück umfassen, und die Bürobibliothek hat einen eigenen Papierkorb."
   },
@@ -11666,6 +11682,10 @@
   {
     "en": "When you stop a document that is being read, it now stays stopped: it no longer briefly shows as being read again, and starting it again right away begins a fresh read.",
     "de": "Wenn Sie das Lesen eines Dokuments anhalten, bleibt es jetzt angehalten: Es wird nicht mehr kurzzeitig wieder als gelesen angezeigt, und wenn Sie es sofort erneut starten, beginnt ein neuer Lesevorgang."
+  },
+  {
+    "en": "When you switch between Personal and Project, the page now moves along with the switch, like a swipe. Before, it was replaced in one jump.",
+    "de": "Wenn Sie zwischen Personal und Project wechseln, bewegt sich die Seite jetzt wie bei einem Swipe mit. Bisher wurde sie in einem Sprung ersetzt."
   },
   {
     "en": "When you take a mail out of its thread, every thread of the project is offered as its new place, not only the first ones. The date on an open point is now the date where you are.",
