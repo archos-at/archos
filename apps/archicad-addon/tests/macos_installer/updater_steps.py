@@ -62,7 +62,11 @@ class UpdaterSteps:
         kept = subprocess.run([*right, "read", TRUST_RIGHT], capture_output=True, check=True, timeout=60).stdout
         subprocess.run([*right, "write", TRUST_RIGHT, "allow"], check=True, timeout=60)
         added = ["sudo", "security", "add-trusted-cert", "-d", "-r", "trustRoot", "-k", TRUSTED, certificate]
-        subprocess.run(added, check=True, timeout=120)
+        try:
+            subprocess.run(added, check=True, timeout=120)
+        except BaseException:
+            self.distrust(certificate, kept)
+            raise
         return kept
 
     def distrust(self, certificate: Path, kept: bytes) -> None:
