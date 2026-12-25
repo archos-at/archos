@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useChatStore } from './store'
-import { readStoredChat } from './stores/chat-storage'
+import { readStoredChat } from '@/test-utils/stored-chat'
 import type { Conversation } from './types'
 import { STORAGE_KEY } from './store.fixtures'
 

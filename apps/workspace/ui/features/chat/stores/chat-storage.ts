@@ -144,26 +144,6 @@ const asStoredIndex = (value: unknown): StoredIndex | null => {
   return Array.isArray(conversations) ? (value as StoredIndex) : null
 }
 
-export const readStoredChat = (name: string): PersistedChatStorageValue | null => {
-  const index = asStoredIndex(parseJson(localStorage.getItem(chatIndexKey(name))))
-  if (!index) return null
-  const conversations = index.state.conversations.map((entry) => {
-    const messages = parseJson(localStorage.getItem(chatMessagesKey(name, entry.id)))
-    return { ...entry, messages: Array.isArray(messages) ? (messages as ChatMessage[]) : [] }
-  })
-  return {
-    version: index.version,
-    state: {
-      currentUserId: index.state.currentUserId ?? null,
-      conversations: conversations as Conversation[],
-      currentConversation: (index.state.currentConversation ?? null) as unknown as Conversation | null,
-      composerDrafts: index.state.composerDrafts ?? {},
-      composerMentions: index.state.composerMentions ?? {},
-      lastChatBySide: index.state.lastChatBySide ?? {},
-    },
-  }
-}
-
 type StoredMessages = {
   messages: readonly ChatMessage[]
   chars: number
