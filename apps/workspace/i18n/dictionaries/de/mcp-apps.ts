@@ -14,7 +14,7 @@ export const mcpApps: typeof en = {
   },
   planCompare: {
     keep: 'Punkt festhalten',
-    kept: 'Als offener Punkt festgehalten',
+    kept: 'Festgehalten',
     keepLabel: 'Was zu klären ist',
     keepSave: 'Festhalten',
     keepCancel: 'Abbrechen',

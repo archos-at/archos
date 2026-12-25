@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { BARE_SHEET, type SheetInk } from '@/components/place-marks'
-import { imageSource, loadImage, overlayPictureInks, overlaySource, useInkUnder, type PageSize, type PageSource } from '@/features/documents/revision-overlay'
+import { imageSource, loadImage, overlayPictureInks, overlaySource, useInkUnder, inksWhereNoLabelBelongs, type PageSize, type PageSource } from '@/features/documents/revision-overlay'
 import type { CompareAlignment } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
 import type { Sheets } from './plan-stage'
 
 interface Overlay {
   source: PageSource
+  weighed: PageSource
   size: PageSize
 }
 
@@ -27,7 +28,8 @@ const overlayOf = async (sheets: Sheets, alignment: CompareAlignment | null): Pr
       return { source, size: await source.pageSize(1) }
     }),
   )
-  return { source: within(newer.size, overlaySource(older, newer, alignment, overlayPictureInks)), size: newer.size }
+  const drawnWith = (inks: typeof inksWhereNoLabelBelongs) => within(newer.size, overlaySource(older, newer, alignment, inks))
+  return { source: drawnWith(overlayPictureInks), weighed: drawnWith(inksWhereNoLabelBelongs), size: newer.size }
 }
 
 /** Both sheets as one drawing, and where on it a dot covers least. Without it (`failed`) the newer sheet stands alone. */
@@ -44,7 +46,7 @@ export function useChangesOverlay(sheets: Sheets, alignment: CompareAlignment | 
       current = false
     }
   }, [sheets, alignment])
-  const { ink, read } = useInkUnder(overlay?.source ?? NOTHING, 1, overlay?.size.width ?? 0, '', overlay !== null)
+  const { ink, read } = useInkUnder(overlay?.weighed ?? NOTHING, 1, overlay?.size.width ?? 0, '', overlay !== null)
   return { overlay, ink: read ? ink : BARE_SHEET, settled: read || failed }
 }
 

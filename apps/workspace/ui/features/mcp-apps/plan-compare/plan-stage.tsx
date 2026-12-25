@@ -174,31 +174,35 @@ function Divider({ frame, width, at, onMove }: DividerProps) {
   }
   const percent = Math.round(at * 100)
   const inwards = Math.max(0, HANDLE_ROOM - at * width) - Math.max(0, HANDLE_ROOM - (1 - at) * width)
+  const hold = { onPointerDown: grab, onPointerMove: drag, onPointerUp: () => setHeld(false), onPointerCancel: () => setHeld(false) }
+  const across = { transform: `translateX(${share(at)})` }
   return (
-    <div className="pointer-events-none absolute inset-0" style={{ transform: `translateX(${share(at)})` }}>
-      <span aria-hidden className="bg-paper-ink absolute inset-y-0 left-0 w-px" />
-      <div
-        role="slider"
-        style={{ translate: `${inwards}px 0` }}
-        tabIndex={0}
-        aria-label={t('planCompare.divider')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-valuetext={t('planCompare.dividerAt', { share: percent })}
-        data-testid="plan-stage-divider"
-        onKeyDown={turn}
-        onPointerDown={grab}
-        onPointerMove={drag}
-        onPointerUp={() => setHeld(false)}
-        onPointerCancel={() => setHeld(false)}
-        className="group pointer-events-auto absolute inset-y-0 -left-5 flex w-10 cursor-ew-resize touch-none items-end justify-center pb-3 outline-none!"
-      >
-        <span className="bg-paper-ink text-paper-ink-foreground group-focus-visible:ring-ring relative flex size-9 items-center justify-center rounded-full shadow-md transition-transform duration-quick group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-active:scale-95 motion-reduce:transition-none">
-          <ChevronsLeftRight aria-hidden className="size-4" />
-        </span>
+    <>
+      <div className="pointer-events-none absolute inset-0" style={across}>
+        <span aria-hidden className="bg-paper-ink absolute inset-y-0 left-0 w-px" />
+        <div aria-hidden {...hold} className="pointer-events-auto absolute inset-y-0 -left-3 w-6 cursor-ew-resize touch-none" />
       </div>
-    </div>
+      <div className="pointer-events-none absolute inset-0 z-10" style={across}>
+        <div
+          role="slider"
+          style={{ translate: `${inwards}px 0` }}
+          tabIndex={0}
+          aria-label={t('planCompare.divider')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={t('planCompare.dividerAt', { share: percent })}
+          data-testid="plan-stage-divider"
+          onKeyDown={turn}
+          {...hold}
+          className="group pointer-events-auto absolute bottom-2 -left-5.5 flex size-11 cursor-ew-resize touch-none items-center justify-center outline-none!"
+        >
+          <span className="bg-paper-ink text-paper-ink-foreground group-focus-visible:ring-ring relative flex size-9 items-center justify-center rounded-full shadow-md transition-transform duration-quick group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-active:scale-95 motion-reduce:transition-none">
+            <ChevronsLeftRight aria-hidden className="size-4" />
+          </span>
+        </div>
+      </div>
+    </>
   )
 }
 

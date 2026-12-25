@@ -5,7 +5,7 @@ import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { PlaceDot } from '@/components/ui/place-dot'
-import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
@@ -36,7 +36,14 @@ async function sheetsOf(app: ViewProps['app'], pair: ComparePair, longSide: numb
 export function PlanCompareView({ app, input, result, hostContext }: ViewProps) {
   const first = useMemo(() => (result ? comparedPageOf(result) : null), [result])
   const pair = useMemo(() => pairOfInput(input), [input])
-  if (!result) return <Waiting />
+  if (!result) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Waiting />
+        <BlankSheet />
+      </div>
+    )
+  }
   if (!first || !pair) return <Unreadable />
   return <Comparison app={app} first={first} pair={pair} hostContext={hostContext} />
 }
@@ -92,7 +99,10 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
             <ChevronLeft aria-hidden />
           </Button>
           <span className="text-muted-foreground min-w-14 text-center text-xs tabular-nums" aria-live="polite">
-            {turning ? t('planCompare.turning') : t('planCompare.page', { page })}
+            {turning && <span className="sr-only">{t('planCompare.turning')}</span>}
+            <span aria-hidden={turning || undefined} className={cn('transition-opacity duration-quick', turning && 'opacity-50')}>
+              {t('planCompare.page', { page })}
+            </span>
           </span>
           <Button variant="ghost" size="icon" data-testid="plan-compare-next" disabled={turning || missing?.isBeyond} onClick={() => void turnTo(page + 1)} aria-label={t('planCompare.nextPage')}>
             <ChevronRight aria-hidden />
@@ -115,7 +125,7 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
             {sheets.sheets ? (
               <PlanStage key={page} sheets={sheets.sheets} compared={compared} mode={mode} picked={picked} hovered={hovered} zoom={zoom} onZoom={jump} onPick={pick} onHover={setHovered} onLetGo={() => setPicked(null)} />
             ) : (
-              <div aria-hidden data-testid="plan-stage-loading" className="bg-sheet rounded-control aspect-[1.414] w-full animate-skeleton-shimmer shadow-sm motion-reduce:animate-none" />
+              <BlankSheet />
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <ToggleGroup type="single" segmented value={mode} onValueChange={(value) => value && setMode(value as CompareMode)} aria-label={t('planCompare.mode')}>
@@ -131,6 +141,8 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
     </div>
   )
 }
+
+const BlankSheet = () => <div aria-hidden data-testid="plan-stage-loading" className="bg-sheet rounded-control aspect-[1.414] w-full animate-skeleton-shimmer shadow-sm motion-reduce:animate-none" />
 
 function useSheets(app: ViewProps['app'], pair: ComparePair, page: number, closer: boolean) {
   const [loaded, setLoaded] = useState<{ page: number; pixels: number; sheets: Sheets } | { page: number; failed: true } | null>(null)
@@ -188,11 +200,11 @@ function Changes({ app, documentId, page, compared, picked, hovered, notes, onNo
               onClick={() => onPick(picked === change ? null : change)}
               onPointerEnter={({ pointerType }) => pointerType === 'mouse' && onHover(change)}
               onPointerLeave={() => onHover(null)}
-              className={cn('rounded-control hover:bg-hover flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left text-sm transition-colors duration-quick', FOCUS_RING, (picked === change || hovered === change) && 'bg-hover')}
+              className={cn('rounded-control hover:bg-hover flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left text-sm transition-colors duration-quick', FOCUS_RING_INSET, (picked === change || hovered === change) && 'bg-hover')}
             >
               <PlaceDot mark={index + 1} active={picked === change} />
               <span className="min-w-0 flex-1 text-pretty">{change.label}</span>
-              {notes[keyOf(index)]?.step === 'kept' && <Check role="img" aria-label={t('planCompare.kept')} data-testid="plan-compare-kept" className="text-muted-foreground size-4 shrink-0" />}
+              {notes[keyOf(index)]?.step === 'kept' && picked !== change && <Check role="img" aria-label={t('planCompare.kept')} data-testid="plan-compare-kept" className="text-muted-foreground size-4 shrink-0" />}
             </button>
             <Arrival evenly>{picked === change && <ChangeActions note={notes[keyOf(index)] ?? NOTHING_NOTED} onNote={(part) => onNote(keyOf(index), part)} app={app} change={change} number={index + 1} documentId={documentId} page={page} name={compared.newerName} />}</Arrival>
           </li>

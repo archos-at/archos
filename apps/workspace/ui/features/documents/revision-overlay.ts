@@ -1,5 +1,5 @@
 export { overlaySource } from './components/revision-compare/lib/overlay-source'
 export { imageSource, loadImage } from './components/revision-compare/lib/page-source'
-export { overlayPictureInks } from './components/revision-compare/lib/tint'
+export { overlayPictureInks, inksWhereNoLabelBelongs } from './components/revision-compare/lib/tint'
 export { useInkUnder } from './components/revision-compare/use-ink-under'
 export type { PageSize, PageSource } from './components/revision-compare/types'

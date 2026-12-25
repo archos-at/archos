@@ -1,6 +1,6 @@
 'use client'
 
-import type { KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent } from 'react'
 import { Check, MapPin } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,8 @@ interface ChangeActionsProps {
 export function ChangeActions({ note: { body, step, isAsked }, onNote, app, change, number, documentId, page, name }: ChangeActionsProps) {
   const t = useTranslations(mcpAppsCopy)
   const presses = usePresses()
+  const note = useRef<HTMLDivElement>(null)
+  const backToChange = () => note.current?.closest('li')?.querySelector('button')?.focus({ preventScroll: true })
 
   const keep = async () => {
     const words = body?.trim()
@@ -45,6 +47,7 @@ export function ChangeActions({ note: { body, step, isAsked }, onNote, app, chan
     try {
       const { x, y, w, h } = change
       await callTool(app, PLAN_COMPARE_TOOLS.point, { documentId, page, shape: 'region', x, y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y), body: words, proposed: false })
+      backToChange()
       onNote({ step: 'kept', body: null })
       void tellAssistant(app, `The person kept change ${number} on page ${page} of "${name}" as an open point: "${words}"`)
     } catch {
@@ -52,7 +55,10 @@ export function ChangeActions({ note: { body, step, isAsked }, onNote, app, chan
     }
   }
 
-  const cancel = () => onNote({ body: null, step: 'open' })
+  const cancel = () => {
+    backToChange()
+    onNote({ body: null, step: 'open' })
+  }
   const leave = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
     event.stopPropagation()
@@ -61,7 +67,7 @@ export function ChangeActions({ note: { body, step, isAsked }, onNote, app, chan
 
   if (body !== null) {
     return (
-      <div className="flex flex-col gap-2 p-2">
+      <div ref={note} className="flex flex-col gap-2 p-2">
         <Textarea autoFocus rows={2} value={body} onFocus={({ currentTarget }) => currentTarget.setSelectionRange(currentTarget.value.length, currentTarget.value.length)} onKeyDown={leave} onChange={(event) => onNote({ body: event.target.value })} aria-label={t('planCompare.keepLabel')} maxLength={2000} data-testid="plan-compare-point-body" />
         <Arrival>
           {step === 'failed' && (

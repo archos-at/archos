@@ -42,7 +42,7 @@ export function paperVariables(): Record<`--${string}`, string> {
 
 export type LayInks = (older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: { width: number; height: number }) => void
 
-function mostInkAtOrBeside(ink: Float32Array, { width, height }: { width: number; height: number }): Float32Array {
+function mostInkAtOrBeside(ink: Float32Array, { width, height }: { width: number; height: number }): Float32Array<ArrayBuffer> {
   const across = new Float32Array(ink.length)
   const nearby = new Float32Array(ink.length)
   for (let cell = 0; cell < ink.length; cell += 1) {
@@ -56,21 +56,47 @@ function mostInkAtOrBeside(ink: Float32Array, { width, height }: { width: number
   return nearby
 }
 
-/** `overlayInks` for two pictures of pages: their pixels never fall on each other exactly, so ink within a pixel of the other sheet's ink is the same line. */
-export const overlayPictureInks: LayInks = (older, newer, raster) => {
+interface ChangedInk {
+  after: Float32Array
+  gone: Float32Array
+  added: Float32Array
+}
+
+/** Two pictures of a page never fall on each other exactly, so ink within a pixel of the other sheet's ink is the same line. */
+function changedInk(older: Uint8ClampedArray, newer: Uint8ClampedArray, raster: { width: number; height: number }): ChangedInk {
   const inkOf = (pixels: Uint8ClampedArray): Float32Array => new Float32Array(pixels.length / 4).map((_, cell) => darkness(pixels, cell * 4))
   const [before, after] = [inkOf(older), inkOf(newer)]
   const [aroundBefore, aroundAfter] = [mostInkAtOrBeside(before, raster), mostInkAtOrBeside(after, raster)]
+  return {
+    after,
+    gone: before.map((ink, cell) => Math.max(0, ink - aroundAfter[cell])),
+    added: after.map((ink, cell) => Math.max(0, ink - aroundBefore[cell])),
+  }
+}
+
+export const overlayPictureInks: LayInks = (older, newer, raster) => {
+  const { after, gone, added } = changedInk(older, newer, raster)
   for (let cell = 0; cell < after.length; cell += 1) {
-    const gone = Math.max(0, before[cell] - aroundAfter[cell])
-    const added = Math.max(0, after[cell] - aroundBefore[cell])
     for (let channel = 0; channel < 3; channel += 1) {
       newer[cell * 4 + channel] =
         255 -
-        (after[cell] - added) * (255 - UNCHANGED_INK[channel]) -
-        gone * (255 - OLDER_INK[channel]) -
-        added * (255 - NEWER_INK[channel])
+        (after[cell] - added[cell]) * (255 - UNCHANGED_INK[channel]) -
+        gone[cell] * (255 - OLDER_INK[channel]) -
+        added[cell] * (255 - NEWER_INK[channel])
     }
     newer[cell * 4 + 3] = 255
+  }
+}
+
+const KEEPS_CLEAR = 4
+const CHANGED = 0.3
+
+export const inksWhereNoLabelBelongs: LayInks = (older, newer, raster) => {
+  const { after, gone, added } = changedInk(older, newer, raster)
+  let changed = after.map((_, cell) => Math.max(gone[cell], added[cell]) > CHANGED ? 1 : 0)
+  for (let step = 0; step < KEEPS_CLEAR; step += 1) changed = mostInkAtOrBeside(changed, raster)
+  for (let cell = 0; cell < after.length; cell += 1) {
+    const shade = 255 * (1 - Math.max(changed[cell], after[cell] * (1 - UNCHANGED_INK[0] / 255)))
+    newer.set([shade, shade, shade, 255], cell * 4)
   }
 }
