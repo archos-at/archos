@@ -138,7 +138,7 @@ export default function TurnOutcomesPage() {
   }, [id, auto, scenario])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <div className="bg-background flex h-screen flex-col">
           <nav

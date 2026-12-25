@@ -105,7 +105,7 @@ export default function WorkspacePreviewPage(): JSX.Element {
   const [, , scope, projectId, section, place] = pathname.split('/')
   const inProject = scope === 'projects' && projectId === AUTOMATION_PROJECT_ID
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <AppShellChrome
           projects={PROJECTS}

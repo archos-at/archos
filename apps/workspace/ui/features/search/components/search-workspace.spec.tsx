@@ -34,7 +34,7 @@ const PROJECT = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
 
 function german(ui: ReactElement): ReturnType<typeof render> {
   return render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
@@ -483,7 +483,7 @@ describe('SearchWorkspaceView', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'x', filters: { currentOnly: true } }))
     const onRetry = vi.fn()
     rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <SearchWorkspaceView
           surface={{ kind: 'office' }}
           state={EMPTY_SEARCH_STATE}

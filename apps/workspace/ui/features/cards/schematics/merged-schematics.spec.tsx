@@ -6,7 +6,7 @@ import { densityReadout, SetbackPlanCard } from './SetbackPlanCard'
 
 const render = (ui: ReactElement) =>
   rtlRender(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )

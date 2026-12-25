@@ -62,7 +62,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 
 export default function JobRunHistoryDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="job-run-history-preview"
         className="min-h-dvh bg-background p-8 text-foreground"

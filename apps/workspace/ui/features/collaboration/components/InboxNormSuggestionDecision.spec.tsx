@@ -41,7 +41,7 @@ const confirm = (dialog: HTMLElement) => userEvent.click(within(dialog).getByRol
 
 const german = (decisions: InboxNormDecisionClient) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <NormDialogProvider dialog={NormDialog}>
         <InboxNormSuggestionDecision proposalId={PROPOSAL} client={decisions} />
       </NormDialogProvider>

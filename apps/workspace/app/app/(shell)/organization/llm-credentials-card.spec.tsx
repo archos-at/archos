@@ -55,7 +55,7 @@ describe('LlmCredentialsCard BYOK key input', () => {
       )
     )
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <LlmCredentialsCard />
       </I18nProvider>
     )

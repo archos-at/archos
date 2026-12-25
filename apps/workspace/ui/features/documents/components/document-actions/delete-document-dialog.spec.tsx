@@ -8,7 +8,7 @@ const actions = (erases: boolean) => ({ name: 'Leitfaden.pdf', isDeleting: false
 
 function renderDialog(scope: DocumentScope, erases: boolean) {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <DeleteDocumentDialog open onOpenChange={() => {}} scope={scope} actions={actions(erases)} />
     </I18nProvider>
   )

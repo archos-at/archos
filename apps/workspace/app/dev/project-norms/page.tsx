@@ -95,7 +95,7 @@ const decisions: InboxNormDecisionClient = {
 
 export default function ProjectNormsPreview(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <NormDialogProvider dialog={NormDialog}>
           <main className="mx-auto grid max-w-3xl gap-8 p-4 md:p-8">

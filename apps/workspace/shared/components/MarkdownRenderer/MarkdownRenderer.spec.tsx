@@ -182,7 +182,7 @@ describe('MarkdownRenderer', () => {
 
     test('a screen reader hears the state as a word, not a glyph', () => {
       const { container } = render(
-        <I18nProvider initialLocale="de" fixedLocale>
+        <I18nProvider initialLocale="de">
           <MarkdownRenderer content={'- [x] Nachweis erbracht\n- [ ] Nachweis offen'} />
         </I18nProvider>
       )

@@ -59,7 +59,7 @@ function Preview(): JSX.Element {
   const lang = params?.get('lang') ?? 'de'
   const locale: Locale = isLocale(lang) ? lang : 'de'
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <div data-testid="status-screens-preview">
         <Screen screen={params?.get('screen') ?? null} locale={locale} />
       </div>

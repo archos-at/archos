@@ -406,7 +406,7 @@ function AnswerFeedbackPreview() {
   const projectOf = (id: string): string => SCOPE_PROJECTS.find((project) => project.id === id)?.name ?? id
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="answer-feedback-preview"
         className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-6 md:px-8 md:py-8"

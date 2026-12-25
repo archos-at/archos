@@ -112,7 +112,7 @@ export default function OrganizationAccessDevPage(): JSX.Element {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

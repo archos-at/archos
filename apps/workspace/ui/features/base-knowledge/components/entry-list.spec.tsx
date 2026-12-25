@@ -15,7 +15,7 @@ const TOPICS = BASE_KNOWLEDGE_FOLDERS.folders.map((folder) => ({ id: folder.id, 
 
 function renderList(onFilters = vi.fn(), onTopic = vi.fn(), { entries = BASE_KNOWLEDGE_ENTRIES, filters = {} }: { entries?: typeof BASE_KNOWLEDGE_ENTRIES; filters?: Partial<BaseKnowledgeFilters> } = {}) {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <EntryList
           list={{

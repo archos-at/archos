@@ -211,7 +211,7 @@ export default function ComposerAddresseePreviewPage(): JSX.Element {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="composer-addressee-preview"
         className={cn('mx-auto flex w-full max-w-3xl flex-col gap-8 p-8 text-foreground', CHAT_COLUMN)}

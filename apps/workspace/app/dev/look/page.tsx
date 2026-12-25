@@ -97,7 +97,7 @@ const Preview: FC = () => {
 
 export default function LookPreviewPage() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

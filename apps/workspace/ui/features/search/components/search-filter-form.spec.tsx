@@ -10,7 +10,7 @@ import { PartyNameFilter, SearchFilterForm } from './search-filter-form'
 
 function form(onChange = vi.fn()) {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <SearchFilterForm state={EMPTY_SEARCH_STATE} onChange={onChange} defaultOpen />
     </I18nProvider>
   )
@@ -31,7 +31,7 @@ describe('completions from the documents', () => {
 
   function withSource(children: ReactNode) {
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <SuggestSourceProvider value={source}>{children}</SuggestSourceProvider>
       </I18nProvider>
     )
@@ -114,7 +114,7 @@ describe('SearchFilterForm', () => {
       )
     }
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <Form />
       </I18nProvider>
     )

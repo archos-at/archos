@@ -191,7 +191,7 @@ export function TaskListPreview({ now }: { now: number }) {
   const { tasks, arriving } = fixtures(now)
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div
         data-testid="task-list-preview"
         className="bg-background flex min-h-screen flex-col items-center gap-10 p-10"

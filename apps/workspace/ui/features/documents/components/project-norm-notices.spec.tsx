@@ -72,7 +72,7 @@ const notices = (
   onAwaited?: (ids: readonly string[]) => void,
   folderId: string | null = null
 ) => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     <NormDialogProvider dialog={NormDialog}>
       <ProjectNormNotices projectId={PROJECT} folderId={folderId} run={run} awaiting={awaiting} onAwaited={onAwaited} />
     </NormDialogProvider>

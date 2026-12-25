@@ -33,7 +33,7 @@ const classTokens = (node: ts.Node): string[] => {
 
 const renderDe = (ui: ReactElement) =>
   rtlRender(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )

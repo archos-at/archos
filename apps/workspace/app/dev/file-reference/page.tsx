@@ -151,7 +151,7 @@ const Stage: FC = () => {
 
 export default function FileReferencePreview() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div
         data-testid="file-reference-preview"
         className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-8"

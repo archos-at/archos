@@ -24,7 +24,7 @@ const Preview: FC = () => (
 
 export default function WorkReportPreviewPage() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )
