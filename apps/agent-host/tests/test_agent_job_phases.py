@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from agent.common import MODEL_OVERRIDES_HEADER
+from agent.common.model_overrides import MODEL_OVERRIDES_HEADER
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent.project_context import PROJECT_ID_HEADER
 from agent.project_context import PROJECT_MEMORY_HEADER
