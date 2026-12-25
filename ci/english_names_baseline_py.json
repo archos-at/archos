@@ -13,7 +13,6 @@
   "packages/knowledge-layer/tests/test_vector_store_adapter.py": 1,
   "packages/knowledge-layer/tests/test_vector_store_store.py": 3,
   "packages/knowledge-layer/tests/test_vector_store_structural_fetch.py": 3,
-  "packages/ris-adapter/tests/test_register.py": 1,
   "evals/answer_loop/loop_eval_flags.py": 2,
   "tests/knowledge_layer_tests/test_read_passage.py": 1,
   "tests/knowledge_layer_tests/test_restricted_reads.py": 3

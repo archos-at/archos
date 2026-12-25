@@ -3,9 +3,8 @@
 import type { JSX } from 'react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { BookOpen, CheckCircle2, ChevronDown, FileText, XCircle } from 'lucide-react'
+import { CheckCircle2, ChevronDown, FileText, XCircle } from 'lucide-react'
 
-import { Arrival } from '@/components/motion/height-arrival'
 import {
   AnimatePresence,
   motion,
@@ -27,7 +26,6 @@ import { useTranslations } from '@/i18n'
 import { runsCopy } from '@/i18n/namespaces/runs'
 import { RUN_PHASES, type RunStatus } from '@/lib/runs/run-ledger-types'
 import {
-  activePhase,
   basisReceipt,
   isLiveStatus,
   phaseState,
@@ -73,9 +71,6 @@ export function RunBlock({
   onAnswer,
   onRetry,
   onCancel,
-  onWriteNow,
-  onAddDocument,
-  addDocumentFailure,
   onOpenDocument,
   reviewHref,
   reportHref,
@@ -183,33 +178,6 @@ export function RunBlock({
       </Button>
     ) : null
 
-  const writeNow: ReactNode =
-    onWriteNow && live && activePhase(ledger) === 'researching' ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        className="h-7 px-2 text-xs"
-        onClick={() => void onWriteNow()}
-        data-testid="run-action-write-now"
-      >
-        {t('action.writeNow')}
-      </Button>
-    ) : null
-
-  const addDocument: ReactNode =
-    onAddDocument && live ? (
-      <Button
-        size="sm"
-        variant="ghost"
-        className="text-muted-foreground h-7 gap-1 px-2 text-xs"
-        onClick={onAddDocument}
-        data-testid="run-action-add-document"
-      >
-        <BookOpen className="size-3.5" aria-hidden />
-        {t('documents.addAction')}
-      </Button>
-    ) : null
-
   const receipt = basisReceipt(ledger)
 
   const [confirmingCancel, setConfirmingCancel] = useState(false)
@@ -287,8 +255,6 @@ export function RunBlock({
             </CollapsibleTrigger>
             <span className="ml-auto flex shrink-0 items-center gap-1">
               <RunElapsed ledger={ledger} live={live} />
-              {writeNow}
-              {addDocument}
               {stop}
               {action}
             </span>
@@ -344,22 +310,6 @@ export function RunBlock({
               </motion.span>
             </AnimatePresence>
           </p>
-
-          {/* A refused or failed „Unterlage hinzufügen", where it was pressed:
-              the picker has closed, and a document that silently never reached
-              the run reads as one the run is about to read. */}
-          <Arrival>
-            {addDocumentFailure && (
-              <p
-                className="text-error flex items-start gap-1.5 text-xs leading-[1.5]"
-                role="alert"
-                data-testid="run-add-document-failure"
-              >
-                <XCircle className="mt-0.5 size-3 shrink-0" aria-hidden />
-                <span>{addDocumentFailure}</span>
-              </p>
-            )}
-          </Arrival>
         </div>
 
         {/* The body grows out of the stand — height plus opacity, a

@@ -7,7 +7,6 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tracing::{info, warn};
 
-const BATCH: u8 = 4;
 const RESTS: Duration = Duration::from_secs(60);
 const BEATS_PER_LEASE: u32 = 3;
 
@@ -18,40 +17,20 @@ pub(crate) struct Sweep {
     pub(crate) patience: Patience,
 }
 
-#[derive(Debug, Default, Clone, Copy)]
-struct Tally {
-    cut: usize,
-    skipped: usize,
-    later: usize,
-}
-
-impl Tally {
-    fn count(&mut self, recut: &Recut) {
-        match recut {
-            Recut::Cut { .. } => self.cut += 1,
-            Recut::Skipped(_) => self.skipped += 1,
-            Recut::Later => self.later += 1,
-        }
-    }
-}
-
 impl Sweep {
     pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) {
         while !*stop.borrow() {
             self.give_up_crashed().await;
-            let leased = match self.hands.db.lease_outdated_cuts(i64::from(BATCH), self.lease).await {
+            let leased = match self.hands.db.lease_outdated_cuts(1, self.lease).await {
                 Ok(leased) => leased,
                 Err(error) => {
                     warn!(%error, "no document cut by an older version could be leased");
                     Vec::new()
                 }
             };
-            let full = leased.len() == usize::from(BATCH);
-            let tally = self.swept(leased, &stop).await;
-            if tally.cut + tally.skipped + tally.later > 0 {
-                info!(cut = tally.cut, skipped = tally.skipped, later = tally.later, "a batch of documents cut by an older version was cut again");
-            }
-            if full && tally.later == 0 {
+            if let Some(document) = leased.first()
+                && !matches!(self.swept(document, stop.clone()).await, Recut::Later)
+            {
                 continue;
             }
             tokio::select! {
@@ -76,21 +55,17 @@ impl Sweep {
         }
     }
 
-    async fn swept(&self, leased: Vec<Document>, stop: &watch::Receiver<bool>) -> Tally {
-        let mut tally = Tally::default();
-        for document in leased {
-            let recut = if *stop.borrow() || tally.later > 0 { Recut::Later } else { self.cut_again(&document, stop.clone()).await };
-            tally.count(&recut);
-            match self.hands.db.recut(&document, &recut).await {
-                Ok(true) => {}
-                Ok(false) => info!(document = %document.id.0, "a document cut again was taken over by another claim"),
-                Err(error) => warn!(document = %document.id.0, %error, "a document cut again keeps its lease until it lapses"),
-            }
+    async fn swept(&self, document: &Document, stop: watch::Receiver<bool>) -> Recut {
+        let recut = self.cut_again(document, stop).await;
+        match self.hands.db.recut(document, &recut).await {
+            Ok(true) => info!(document = %document.id.0, ?recut, "a document cut by an older version was taken up"),
+            Ok(false) => info!(document = %document.id.0, "a document cut again was taken over by another claim"),
+            Err(error) => warn!(document = %document.id.0, %error, "a document cut again keeps its lease until it lapses"),
         }
-        if tally.cut > 0 {
+        if matches!(recut, Recut::Cut { .. }) {
             self.hands.news.spread();
         }
-        tally
+        recut
     }
 
     async fn cut_again(&self, document: &Document, mut stop: watch::Receiver<bool>) -> Recut {

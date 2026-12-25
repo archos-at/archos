@@ -1,25 +1,24 @@
 from __future__ import annotations
 
 import math
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from knowledge_layer import embedding as embedding_module
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.search import bm25_text
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import store as store_module
-from knowledge_layer.vector_store import writes
+from knowledge_layer_testing import chunk_writer
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 from knowledge_layer_testing.vector_store import TEST_OFFICE
+from knowledge_layer_testing.vector_store import chunk_texts
 from knowledge_layer_testing.vector_store import record as _record
 from knowledge_layer_testing.vector_store import vector as _vector
 
 from agent import project_context
 
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
-
-FACTS_BY_FILE = writes.facts_by_file
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -29,7 +28,6 @@ def _cosine(a: list[float], b: list[float]) -> float:
 
 @pytest.fixture
 def retriever(qdrant_store, monkeypatch) -> LlamaIndexRetriever:
-    monkeypatch.setattr(writes, "facts_by_file", lambda scope, names=None, *, document_ids=None: {})
     monkeypatch.setattr(project_context, "get_organization_id_from_context", lambda: "org_test")
     instance = LlamaIndexRetriever({"embed_model": "test-model", "embed_base_url": "https://test"})
     instance._initialized = True
@@ -40,24 +38,11 @@ def retriever(qdrant_store, monkeypatch) -> LlamaIndexRetriever:
 
 
 def _row(text: str, file_name: str, **metadata: Any) -> ChunkRecord:
-    return _record(text, file_name, page_label="2", _node_content="{...}", **metadata)
+    return _record(text, file_name, page_label="2", **metadata)
 
 
-def _metadata_rows(monkeypatch, rows: dict[str, dict[str, Any]]) -> None:
-    def documents(scope, names=None, *, document_ids=None):
-        wanted = set(names or rows)
-        return [
-            SimpleNamespace(file_name=name, document_id=None, **row) for name, row in rows.items() if name in wanted
-        ]
-
-    monkeypatch.setattr("agent.knowledge.get_documents", documents)
-    monkeypatch.setattr("agent.knowledge.get_available_documents", documents)
-
-
-def _ingest(retriever: LlamaIndexRetriever, scope: str, rows: list[ChunkRecord], **config: Any) -> None:
-    for file_name in sorted({row.metadata["file_name"] for row in rows}):
-        mine = [row for row in rows if row.metadata["file_name"] == file_name]
-        writes.write_chunks(scope, file_name, mine, identity=retriever._identity(), config=config)
+def _ingest(retriever: LlamaIndexRetriever, scope: str, rows: list[ChunkRecord], **document: Any) -> None:
+    upsert(store_module.get_store(retriever._identity()), scope, rows, document)
 
 
 async def test_retrieve_answers_from_qdrant_with_the_chunk_contract(retriever):
@@ -65,7 +50,7 @@ async def test_retrieve_answers_from_qdrant_with_the_chunk_contract(retriever):
         _row("Die Fluchtwege sind in Gebäudeklasse 4 rauchfrei auszuführen.", "brandschutz.pdf"),
         _row("Die Tragwerksplanung berücksichtigt die Holzbauweise.", "statik.pdf"),
     ]
-    _ingest(retriever, "proj_a", rows, organization_id=TEST_OFFICE, project_id="p1", document_id="d1")
+    _ingest(retriever, "proj_a", rows, office_id=TEST_OFFICE, document_id="d1")
 
     result = await retriever.retrieve("Fluchtweg", "proj_a", top_k=2)
 
@@ -74,7 +59,7 @@ async def test_retrieve_answers_from_qdrant_with_the_chunk_contract(retriever):
     assert top.file_name == "brandschutz.pdf" and top.page_number == 2
     assert top.chunk_id == rows[0].chunk_id
     assert top.score == pytest.approx(max(0.0, _cosine(_vector("Fluchtweg"), rows[0].embedding)), abs=1e-3)
-    assert "office_id" not in top.metadata and "_node_content" not in top.metadata
+    assert "office_id" not in top.metadata
     assert "indexed_at" not in top.metadata
     assert [chunk.retrieval_rank for chunk in result.chunks] == list(range(len(result.chunks)))
 
@@ -132,7 +117,7 @@ def test_a_foreign_embedder_is_refused_on_write(retriever):
     store_module.reset_store()
     other = {"embed_fingerprint": "other-fp", "embed_model": "other-model"}
     with pytest.raises(RuntimeError, match="embedding mismatch"):
-        writes.write_chunks("proj_a", "b.pdf", [_row("y", "b.pdf")], identity=other)
+        upsert(store_module.get_store(other), "proj_a", [_row("y", "b.pdf")])
     store_module.reset_store()
     assert store_module.get_store(retriever._identity()).count("proj_a") == 1
 
@@ -149,17 +134,10 @@ async def test_find_text_applies_the_phrase_pattern(retriever):
     assert [chunk.file_name for chunk in chunks] == ["a.pdf"]
 
 
-def test_the_write_carries_the_ids_the_collection_name_implied(retriever):
-    _ingest(retriever, "archiv_org_9", [_row("Ablage", "a.pdf")], document_id="doc-1")
-    store = store_module.get_store()
-    assert store.count("archiv_org_9", {"office_id": "org_9"}) == 1
-    assert store.count("archiv_org_9", {"grid_document_id": "doc-1"}) == 1
-
-
-def test_the_write_stamps_when_it_happened(retriever, monkeypatch):
-    monkeypatch.setattr(writes.time, "time", lambda: 1_700_000_000.5)
+def test_the_newest_and_the_oldest_write_of_a_scope(retriever, monkeypatch):
+    monkeypatch.setattr(chunk_writer.time, "time", lambda: 1_700_000_000.5)
     _ingest(retriever, "s_conv", [_row("eins", "a.pdf")])
-    monkeypatch.setattr(writes.time, "time", lambda: 1_700_000_900.0)
+    monkeypatch.setattr(chunk_writer.time, "time", lambda: 1_700_000_900.0)
     _ingest(retriever, "s_conv", [_row("zwei", "b.pdf")])
     store = store_module.get_store()
     assert store.newest("s_conv", "indexed_at") == 1_700_000_900
@@ -174,15 +152,13 @@ def test_a_rewrite_of_the_same_records_overwrites_and_never_duplicates(retriever
     assert store_module.get_store().count("proj_a") == 2
 
 
-def test_deletes_go_by_chunk_file_and_scope(retriever):
+def test_deletes_go_by_chunk_and_scope(retriever):
     rows = [_row("eins", "a.pdf"), _row("zwei", "a.pdf"), _row("drei", "b.pdf")]
     _ingest(retriever, "proj_a", rows)
     _ingest(retriever, "proj_b", [_row("vier", "a.pdf")])
     store = store_module.get_store()
     store.delete_chunks("proj_a", [rows[0].chunk_id, "no-such-chunk"])
     assert store.count("proj_a") == 2
-    store.delete_file("proj_a", "a.pdf")
-    assert store.count("proj_a") == 1
     store.delete_scope("proj_a")
     assert store.count("proj_a") == 0
     assert store.count("proj_b") == 1, "a delete names its scope and never reaches another"
@@ -196,7 +172,7 @@ def test_removing_an_office_copy_leaves_no_point_of_it(retriever):
     store = store_module.get_store()
     assert store.count(scope, {"file_name": "OENORM.pdf"}) == 2, "the control: the copy was indexed"
 
-    store.delete_file(scope, "OENORM.pdf")
+    store.delete_chunks(scope, list(chunk_texts(scope, {"file_name": "OENORM.pdf"})))
 
     assert store.count(scope, {"file_name": "OENORM.pdf"}) == 0
     assert store.count(scope, {"knowledge_edition_id": "ed-1"}) == 0
@@ -218,27 +194,6 @@ def test_a_long_delete_goes_in_bounded_requests(retriever, monkeypatch):
     monkeypatch.setattr(store.client, "delete", counted)
     store.delete_chunks("proj_a", [row.chunk_id for row in rows])
     assert calls["delete"] == 3 and store.count("proj_a") == 0
-
-
-def test_a_write_the_store_refuses_raises(retriever, monkeypatch):
-
-    def refused(*args: Any, **kwargs: Any) -> None:
-        raise ConnectionError("qdrant down")
-
-    monkeypatch.setattr(store_module, "_sleep", lambda seconds: None)
-    monkeypatch.setattr(store_module.get_store().client, "upsert", refused)
-    with pytest.raises(ConnectionError):
-        _ingest(retriever, "proj_a", [_row("eins", "a.pdf")])
-
-
-def test_an_ingest_job_stamps_the_projects_facts_on_its_chunks(retriever):
-    facts = {"federal_state": "wien", "building_class": [4], "construction_method": ["holzbau"]}
-    _ingest(retriever, "proj_a", [_row("eins", "a.pdf")], project_facts=facts, project_status="closed")
-    _ingest(retriever, "proj_a", [_row("zwei", "b.pdf")])
-    store = store_module.get_store()
-    assert store.count("proj_a", {"project_facts.construction_method": "holzbau", "project_status": "closed"}) == 1
-    _ingest(retriever, "proj_a", [_row("drei", "c.pdf")], project_facts=facts, project_status="archived")
-    assert store.count("proj_a", {"project_facts.construction_method": "holzbau"}) == 1
 
 
 async def test_search_grouped_carries_each_chunks_fused_score(retriever):
@@ -394,7 +349,6 @@ def metadata_store(tmp_path, monkeypatch):
     from agent.knowledge import configure_summary_db
     from agent.knowledge import factory
 
-    monkeypatch.setattr(writes, "facts_by_file", FACTS_BY_FILE)
     factory._document_metadata_store = None
     configure_summary_db(f"sqlite:///{tmp_path / 'summaries.db'}")
     yield
@@ -469,7 +423,7 @@ def test_umlaut_stopwords_never_reach_bm25_whatever_their_frequency(retriever):
 
 def _write(retriever: LlamaIndexRetriever, scope: str, texts: list[str]) -> None:
     records = [_record(text, f"{scope}_{i}.pdf") for i, text in enumerate(texts)]
-    store_module.get_store(retriever._identity()).upsert(scope, records)
+    upsert(store_module.get_store(retriever._identity()), scope, records)
 
 
 @pytest.fixture

@@ -31,7 +31,7 @@ RunStatus = Literal[
 TERMINAL_RUN_STATUSES: tuple[str, ...] = ("done", "failed", "cancelled", "interrupted")
 
 RUN_STATUS_MOVES: dict[str, tuple[str, ...]] = {
-    "created": ("running", "waiting", "done", "failed", "cancelled"),
+    "created": ("running", "waiting", "done", "failed", "cancelled", "interrupted"),
     "running": ("waiting", "done", "failed", "cancelled", "interrupted"),
     "waiting": ("running", "done", "failed", "cancelled"),
     "done": ("interrupted",),

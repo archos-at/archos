@@ -267,8 +267,9 @@ const ENTRIES = [
       'Quote numbers as returned, without rounding, converting or summing a declared quantity from its parts, and pass only ' +
       'GlobalIds a call returned; never read a measurement off a plan from `view` or `draw`. A script-run also gets the ' +
       'evidence: `measurements` (each value with provenance, tolerance, method and the elements it was read from), `reads` ' +
-      '(the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON). `briefing`, `find_elements` and ' +
-      '`element` are instant; the first geometric call on a model takes seconds, later ones milliseconds.',
+      '(the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON, the file it made in `data.file`). ' +
+      '`briefing`, `find_elements` and `element` are instant; the first geometric call on a model takes seconds, later ones ' +
+      'milliseconds.',
     reads: 'project',
     answersWithRecords: true,
   },

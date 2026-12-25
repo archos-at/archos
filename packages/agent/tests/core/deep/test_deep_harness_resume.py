@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_harness
+from agent_testing.grounding import grounding_hit
 from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
@@ -17,7 +18,6 @@ from agent.common import licensed_recall
 from agent.common import licensed_text
 from agent.common import prompt_caching
 from agent.common.grounding_block import GroundingBlock
-from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import render_grounding_block
@@ -37,23 +37,13 @@ COLLECTION = "office-org-a"
 
 
 def _licensed_block() -> str:
-    hit = GroundingHit(
-        citation_key="oenorm_b_1600.pdf, p.12",
+    hit = grounding_hit(
         file_name="oenorm_b_1600.pdf",
-        page=12,
         shelf="office_shelf",
         collection=COLLECTION,
-        doc_class=None,
         display_title="ÖNORM B 1600",
-        folder_path=None,
         clause="4.3",
-        score=0.9,
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=None,
         body=PASSAGE,
-        body_truncated=False,
         licence=TERMS,
     )
     token = begin_grounding_capture(licensed_text=True)

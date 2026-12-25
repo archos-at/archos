@@ -273,16 +273,10 @@ describe('while the agent works', () => {
 
 describe('how a turn that ended stands (statusOf)', () => {
   const ended = (patch: Partial<TurnView>): TurnView => ({ ...initialTurnView('t', 'conv'), phase: 'finished', ...patch })
-  const result = (patch: Record<string, unknown>) => ({ message_id: 'm', text: 'x', ...patch }) as TurnView['result']
 
-  it('reads the outcome, not the phase: a refusal and a full queue are not answers to keep', () => {
+  it('reads the outcome, not the phase: a refusal is not an answer to keep', () => {
     expect(statusOf(ended({ outcome: 'answered' }))).toBe('answered')
     expect(statusOf(ended({ outcome: 'refused' }))).toBe('declined')
-    expect(statusOf(ended({ outcome: 'answered', result: result({ job_admission_rejected: true }) }))).toBe('declined')
-    expect(statusOf(ended({ outcome: 'handed_off' }))).toBe('handedOff')
-    expect(statusOf(ended({ outcome: 'answered', result: result({ run: { run_id: 'r', run_message_id: 'rm' } }) }))).toBe(
-      'handedOff'
-    )
     expect(statusOf(ended({ outcome: 'cancelled' }))).toBe('stopped')
     expect(statusOf({ ...initialTurnView('t', 'conv') })).toBe('thinking')
     expect(statusOf(ended({ phase: 'failed' }))).toBe('failed')

@@ -82,7 +82,7 @@ class TestWhichFile:
 
         assert isinstance(result, list) and "Rendered page 1 of 'OIB-RL2.pdf'" in result[0]["text"]
         assert stored == [] and calls == []
-        assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+        assert {asked.organization for asked in service.asked} == {"platform"}
 
     async def test_an_inventory_name_in_a_chat_is_read_from_its_collection_and_glows_there(
         self, stored, calls, lookups

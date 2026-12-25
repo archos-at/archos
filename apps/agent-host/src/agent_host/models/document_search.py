@@ -1,7 +1,6 @@
 from typing import Annotated
 from typing import Literal
 
-from pydantic import AliasChoices
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
@@ -12,22 +11,6 @@ from agent.knowledge.dossier import DocumentType
 from .requests import ProjectFacts
 from .requests import ProjectStatus
 from .requests import _FactToken
-
-
-class DocumentSearchRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=1000, description="Natural-language search query")
-    top_k: int = Field(40, ge=1, le=100, description="Max chunks to retrieve before document-centric aggregation")
-    top_k_files: int = Field(20, ge=1, le=100, description="Max documents to return after aggregation")
-    snippet_max_chars: int = Field(
-        300,
-        ge=100,
-        le=1500,
-        description=(
-            "Max characters kept from each document's best-matching chunk. 300 for a hit list a person scans; "
-            "the cross-project lookups (ADR-0094) ask for more, because their snippet is the evidence the agent "
-            "answers from and cites: it cannot open another project's document further."
-        ),
-    )
 
 
 class DocumentSearchHit(BaseModel):
@@ -45,7 +28,7 @@ class DocumentSearchHit(BaseModel):
     lexical: bool | None = Field(
         None,
         description=(
-            "The grouped search only: whether one of the document's ranked passages holds a word of the query "
+            "Whether one of the document's ranked passages holds a word of the query "
             "(the BM25 or an exact-term channel ranked it), rather than matching by meaning alone"
         ),
     )
@@ -74,19 +57,13 @@ _ReferenceText = Annotated[str, StringConstraints(strip_whitespace=True, min_len
 class SimilarityWeights(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-    federal_state: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("federal_state", "bundesland"))
-    building_class: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("building_class", "gebaeudeklasse"))
-    building_class_adjacent: float = Field(
-        0, ge=0, le=100, validation_alias=AliasChoices("building_class_adjacent", "gebaeudeklasse_adjacent")
-    )
-    construction_method: float = Field(
-        0, ge=0, le=100, validation_alias=AliasChoices("construction_method", "bauweise")
-    )
-    use: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("use", "nutzung"))
-    use_max: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("use_max", "nutzung_max"))
-    work_type: float = Field(0, ge=0, le=100, validation_alias=AliasChoices("work_type", "vorhabensart"))
+    federal_state: float = Field(0, ge=0, le=100)
+    building_class: float = Field(0, ge=0, le=100)
+    building_class_adjacent: float = Field(0, ge=0, le=100)
+    construction_method: float = Field(0, ge=0, le=100)
+    use: float = Field(0, ge=0, le=100)
+    use_max: float = Field(0, ge=0, le=100)
+    work_type: float = Field(0, ge=0, le=100)
 
     def to_store(self) -> dict[str, float]:
         return self.model_dump()

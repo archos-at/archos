@@ -1,7 +1,8 @@
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
-use image::RgbImage;
+use image::codecs::jpeg::JpegEncoder;
+use image::{Rgb, RgbImage, imageops};
 use reader::{KEPT_CONTENT, LARGEST_CONTENT, MOST_PAGES, OpenError, PageError, Pdf};
 use testing::bulk::{self, READ_LONG_SIDE};
 use testing::pdf::{Sheet, document, gradient, jpeg};
@@ -124,6 +125,45 @@ fn a_photo_far_finer_than_it_is_drawn_is_decoded_at_the_size_it_is_drawn_and_loo
     let blank = drawn.pixels().filter(|pixel| pixel.0.iter().all(|value| *value > 240)).count();
     let pixels = u64::from(drawn.width()) * u64::from(drawn.height());
     assert!(u64::try_from(blank)? * 10 < pixels, "the photo is drawn, not left out: {blank} of {pixels} pixels are blank");
+    Ok(())
+}
+
+fn grainy(width: u32, height: u32, quality: u8) -> Result<Vec<u8>, image::ImageError> {
+    let mut seed = 0x2545_F491_u32;
+    let grains = RgbImage::from_fn(width / 4, height / 4, |_, _| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        Rgb([90 + (seed % 60) as u8; 3])
+    });
+    let photo = imageops::resize(&grains, width, height, imageops::FilterType::Triangle);
+    let mut out = Vec::new();
+    JpegEncoder::new_with_quality(&mut out, quality).encode_image(&photo)?;
+    Ok(out)
+}
+
+fn blank_share(drawn: &RgbImage) -> f64 {
+    let blank = drawn.pixels().filter(|pixel| pixel.0.iter().all(|value| *value > 240)).count();
+    blank as f64 / drawn.pixels().len() as f64
+}
+
+#[test]
+fn a_photo_kept_in_few_bytes_is_drawn_when_a_smaller_copy_at_full_quality_needs_more() -> Outcome {
+    const A3_LANDSCAPE: (f32, f32) = (1191.0, 842.0);
+    const LONG_SIDE: u32 = 1024;
+    for (pixels, quality) in [((2_400, 1_600), 12), ((64, 48), 1)] {
+        let photo = grainy(pixels.0, pixels.1, quality)?;
+        let half = image::load_from_memory(&photo)?.resize_exact(pixels.0 / 2, pixels.1 / 2, imageops::FilterType::Triangle);
+        let mut copied = Vec::new();
+        JpegEncoder::new_with_quality(&mut copied, 90).encode_image(&half)?;
+        assert!(copied.len() > photo.len(), "half the pixels at full quality are to need more than the {} bytes of the photo: {}", photo.len(), copied.len());
+        let shown = (pixels.0 as f32 / 2_400.0 * A3_LANDSCAPE.0, pixels.1 as f32 / 1_600.0 * A3_LANDSCAPE.1);
+        let sheet = Sheet::white_keyed(&photo, pixels, A3_LANDSCAPE).drawn_at([shown.0, 0.0, 0.0, shown.1, 0.0, A3_LANDSCAPE.1 - shown.1]);
+        let pdf = Pdf::open(document(&[sheet])?)?;
+        let drawn = image::load_from_memory(&pdf.render_measured(1, &pdf.footprint(1)?, None, LONG_SIDE)?.png()?)?.into_rgb8();
+        let photo_on_page = imageops::crop_imm(&drawn, 0, 0, drawn.width() * pixels.0 / 2_400, drawn.height() * pixels.1 / 1_600).to_image();
+        assert!(blank_share(&photo_on_page) < 0.1, "the photo of {pixels:?} pixels is left out: {} of its place is blank", blank_share(&photo_on_page));
+    }
     Ok(())
 }
 

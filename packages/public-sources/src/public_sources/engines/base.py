@@ -39,9 +39,6 @@ class ParsedDocument:
     version: str = ""
     passages: tuple[Passage, ...] = field(default_factory=tuple)
 
-    def passage(self, anchor: str) -> Passage | None:
-        return next((p for p in self.passages if p.anchor == anchor), None)
-
 
 class Engine:
     name: ClassVar[str]

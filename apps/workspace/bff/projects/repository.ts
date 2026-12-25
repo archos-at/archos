@@ -461,23 +461,3 @@ export async function findProjectCollectionName(
   )
   return row?.collectionName ?? null
 }
-
-export async function findProjectIdByCollectionName(
-  collectionName: string,
-  organizationId: string
-): Promise<string | null> {
-  const db = getDb()
-  const [row] = await withTenant({ organizationId }, () =>
-    db
-      .select({ id: projects.id })
-      .from(projects)
-      .where(
-        and(
-          eq(projects.collectionName, collectionName),
-          eq(projects.organizationId, organizationId)
-        )
-      )
-      .limit(1)
-  )
-  return row?.id ?? null
-}

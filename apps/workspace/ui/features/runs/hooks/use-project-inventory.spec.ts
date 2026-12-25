@@ -30,10 +30,10 @@ describe('useProjectInventory', () => {
     const { result } = renderHook(() => useProjectInventory('proj-1', true))
 
     await waitFor(() => expect(result.current.documents).not.toBeNull())
-    expect(result.current.documents?.map((doc) => [doc.name, doc.shelf])).toEqual([
+    expect(result.current.documents?.map((doc) => [doc.name, doc.source])).toEqual([
       ['Statik.pdf', 'project'],
       ['Bestand.pdf', 'project'],
-      ['Detail.pdf', 'office_shelf'],
+      ['Detail.pdf', 'office'],
     ])
   })
 
@@ -66,31 +66,5 @@ describe('useProjectInventory', () => {
     const { result } = renderHook(() => useProjectInventory('proj-1', true))
 
     await waitFor(() => expect(result.current.documents?.map((doc) => doc.name)).toEqual(['Plan.pdf']))
-  })
-
-  it('marks a document indexed in a restricted folder’s collection, and only that one', async () => {
-    server.use(
-      shelfGet('project', '/api/documents', () =>
-        HttpResponse.json({
-          documents: [
-            { ...row('p1', 'Abmahnung.pdf'), collectionName: 'proj_3f8b0d2e_r0123456789ab' },
-            { ...row('p2', 'Plan.pdf'), collectionName: 'proj_3f8b0d2e' },
-          ],
-          nextCursor: null,
-        })
-      ),
-      shelfGet('office_shelf', '/api/documents', () =>
-        HttpResponse.json({ documents: [{ ...row('a1', 'Detail.pdf'), collectionName: 'archiv_org_1' }] })
-      )
-    )
-
-    const { result } = renderHook(() => useProjectInventory('proj-1', true))
-
-    await waitFor(() => expect(result.current.documents).not.toBeNull())
-    expect(result.current.documents?.map((doc) => [doc.name, doc.restricted])).toEqual([
-      ['Abmahnung.pdf', true],
-      ['Plan.pdf', false],
-      ['Detail.pdf', false],
-    ])
   })
 })

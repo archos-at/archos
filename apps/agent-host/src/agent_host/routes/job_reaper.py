@@ -150,12 +150,6 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
-"""Module-level reference for graceful shutdown cancellation."""
-
-
-"""Module-level reference for the chat checkpoint reaper (shutdown cancellation)."""
-
-
 PG_ADVISORY_LOCK_ID = 0x41495143_4C45414E
 
 

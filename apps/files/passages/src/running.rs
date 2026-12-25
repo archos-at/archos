@@ -1,4 +1,4 @@
-use super::leaf::{Leaf, matches};
+use super::leaf::Leaf;
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -46,7 +46,7 @@ pub(super) fn running_lines(leaves: &[&Leaf<'_>], reach: Reach) -> HashSet<(u32,
     let counts = PageCounts::of(edges, leaves.len());
     let struck: Vec<(u32, String)> = edges().map(|(page, text)| (page, counts.strike(page, text, true))).collect();
     let repeated = usual(struck.iter().cloned(), leaves.len());
-    let mut changing = usual(struck.iter().filter(|(_, text)| matches(&LETTER, text)).map(|(page, text)| (*page, numberless(text))), leaves.len());
+    let mut changing = usual(struck.iter().filter(|(_, text)| LETTER.is_match(text)).map(|(page, text)| (*page, numberless(text))), leaves.len());
     changing.retain(|title| struck.iter().filter(|(_, text)| numberless(text) == *title).map(|(_, text)| text).collect::<HashSet<_>>().len() > 1);
     let mut shown: HashMap<String, String> = HashMap::new();
     let mut running = |page: u32, edge: bool, text: &str| {

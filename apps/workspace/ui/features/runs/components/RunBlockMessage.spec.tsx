@@ -7,12 +7,10 @@ vi.mock('./RunBlock', () => ({
     ledger,
     title,
     onCancel,
-    addDocumentFailure,
   }: {
     ledger: { status: string }
     title?: string | null
     onCancel?: (() => void) | null
-    addDocumentFailure?: string | null
   }) => (
     <div
       data-testid="run-block"
@@ -20,7 +18,6 @@ vi.mock('./RunBlock', () => ({
       data-cancellable={onCancel ? 'true' : undefined}
     >
       {title}
-      {addDocumentFailure && <p data-testid="run-add-document-failure">{addDocumentFailure}</p>}
     </div>
   ),
 }))
@@ -57,9 +54,6 @@ describe('RunBlockMessage', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('running'),
       cancel: null,
-      writeNow: null,
-      addDocument: null,
-      addDocumentFailure: null,
     })
 
     render(<RunBlockMessage message={message({ content: 'Der Bericht' })} answer={answer} />)
@@ -71,9 +65,6 @@ describe('RunBlockMessage', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('done'),
       cancel: null,
-      writeNow: null,
-      addDocument: null,
-      addDocumentFailure: null,
     })
 
     render(<RunBlockMessage message={message({ content: 'Der Bericht' })} answer={answer} />)
@@ -87,29 +78,10 @@ describe('RunBlockMessage', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('interrupted'),
       cancel: null,
-      writeNow: null,
-      addDocument: null,
-      addDocumentFailure: null,
     })
 
     render(<RunBlockMessage message={message({ content: 'Der Bericht' })} answer={answer} />)
 
     expect(screen.getByTestId('agent-response')).toBeInTheDocument()
-  })
-
-  it('words any other failed add itself', () => {
-    vi.mocked(useRunLedger).mockReturnValue({
-      ledger: ledger('running'),
-      cancel: null,
-      writeNow: null,
-      addDocument: vi.fn(),
-      addDocumentFailure: { message: null },
-    })
-
-    render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)
-
-    expect(screen.getByTestId('run-add-document-failure')).toHaveTextContent(
-      'The document did not reach the run. Please try again.'
-    )
   })
 })

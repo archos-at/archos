@@ -347,7 +347,7 @@ class TestTheSocket:
     def test_a_question_the_turn_stops_to_ask_is_skipped_in_a_valid_client_message(self):
         from agent.common import wire_v2
 
-        turn, replies = self._fold("turn-hitl-handoff.jsonl")
+        turn, replies = self._fold("turn-hitl.jsonl")
 
         assert len(replies) == 1
         frame = replies[0].model_dump(mode="json", exclude_defaults=True)

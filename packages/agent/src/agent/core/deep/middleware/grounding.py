@@ -29,12 +29,12 @@ from agent.citations.session import record_turn_capture
 from agent.citations.session import set_session_registry
 from agent.common import content_to_text
 from agent.common import nested_calls
-from agent.common.data_sources import FILESYSTEM_READ_TOOLS
 from agent.common.data_sources import source_id_for_call
 from agent.common.door_operations import handle_of
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import record_grounding_block
 from agent.common.nested_calls import Grounded
+from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import collecting_facts
 from agent.common.tool_facts import facts_of
@@ -211,16 +211,7 @@ def _captured_sources(
 
 
 def _captured(message: Any, names: frozenset[str], registry: SourceRegistry | None, handles: Mapping[str, str]) -> Any:
-    if not isinstance(message, ToolMessage) or not message.content or message.status == "error":
-        return message
-    bound_as = message.name or ""
-    tool_name = handles.get(bound_as, bound_as)
-    content = content_to_text(message.content) if isinstance(message.content, list) else str(message.content)
-    if registry is None:
-        return message
-    return _labelled(
-        message, _capture_sources(tool_name, content, names, registry, message.artifact, bound_as=bound_as)
-    )
+    return _labelled(message, _captured_sources(message, names, registry, handles))
 
 
 def _labelled(message: Any, labelled: Labelled) -> Any:
@@ -245,16 +236,15 @@ def _capture_sources(
     content: str,
     source_tool_names: frozenset[str],
     registry: SourceRegistry,
-    artifact: Any = None,
-    bound_as: str | None = None,
+    artifact: Any,
+    bound_as: str,
 ) -> Labelled:
-    if (bound_as if bound_as is not None else tool_name) not in source_tool_names:
+    if bound_as not in source_tool_names:
         return []
-    source_id = source_id_for_call(tool_name)
-    if source_id is None and not is_look_tool(tool_name):
+    if source_id_for_call(tool_name) is None and not is_look_tool(tool_name):
         logger.debug("[CitationRegistry] Skipping non-data-source tool result from %s", tool_name)
         return []
-    sources = extract_sources_from_tool_result(tool_name, content, source_id=source_id, artifact=artifact)
+    sources = extract_sources_from_tool_result(tool_name, content, artifact=artifact)
     labelled = [(source, registry.add_passage(source)) for source in sources]
     record_turn_capture([source for source in sources if not is_look_place(source)])
     if sources:

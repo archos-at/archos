@@ -10,7 +10,6 @@ from ifc_spatial.accessibility_constants import OUTSIDE_PROBE
 from ifc_spatial.accessibility_floor import _frame_of
 from ifc_spatial.accessibility_floor import _free_floor
 from ifc_spatial.accessibility_floor import _no_plane
-from ifc_spatial.accessibility_floor import _plan_silhouette
 from ifc_spatial.accessibility_floor import _spaces_by_side
 from ifc_spatial.accessibility_records import _Frame
 from ifc_spatial.accessibility_records import _FreeFloor
@@ -19,6 +18,7 @@ from .envelope import Answer
 from .envelope import MissingFact
 from .envelope import computed
 from .envelope import undecidable
+from .geometry import plan_silhouette
 from .model import SpatialModel
 from .operators import DIMENSION_TOLERANCE
 from .operators import FENESTRATION
@@ -188,7 +188,7 @@ def _limiting(
         geo = model.geometry(obstacle["globalId"])
         if geo is None:
             continue
-        silhouette = _plan_silhouette(geo.triangles)
+        silhouette = plan_silhouette(geo.triangles)
         if silhouette is None:
             continue
         try:

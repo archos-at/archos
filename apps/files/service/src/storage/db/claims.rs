@@ -10,30 +10,32 @@ const FIRST_DELAY_SECONDS: f64 = 5.0;
 const LONGEST_DELAY_SECONDS: f64 = 900.0;
 
 impl Db {
-    pub(crate) async fn probe(&self, waiting: Waiting, org: Option<&Org>) -> Result<bool, DbError> {
+    pub(crate) async fn probe(&self, waiting: Waiting, org: Option<&Org>, except: &[Org]) -> Result<bool, DbError> {
         let probed = sqlx::query(
             "UPDATE files.document SET due = now(), changed = now()
              WHERE id = (SELECT id FROM files.document
-                         WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND done < asked AND failed IS NULL AND held IS NULL
+                         WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND org <> ALL($3) AND done < asked AND failed IS NULL AND held IS NULL
                            AND due > now() AND (lease_until IS NULL OR lease_until <= now())
                          ORDER BY due LIMIT 1 FOR UPDATE SKIP LOCKED)",
         )
         .bind(waiting)
         .bind(org)
+        .bind(except.iter().map(Org::as_str).collect::<Vec<_>>())
         .execute(&self.pool)
         .await?;
         Ok(probed.rows_affected() > 0)
     }
 
-    pub(crate) async fn woken(&self, waiting: Waiting, org: Option<&Org>) -> Result<u64, DbError> {
+    pub(crate) async fn woken(&self, waiting: Waiting, org: Option<&Org>, except: &[Org]) -> Result<u64, DbError> {
         let woken = sqlx::query(
             "UPDATE files.document SET due = now(), delays = 0, changed = now()
              WHERE id IN (SELECT id FROM files.document
-                          WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND done < asked AND failed IS NULL AND held IS NULL AND due > now()
+                          WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND org <> ALL($3) AND done < asked AND failed IS NULL AND held IS NULL AND due > now()
                           ORDER BY id FOR UPDATE SKIP LOCKED)",
         )
         .bind(waiting)
         .bind(org)
+        .bind(except.iter().map(Org::as_str).collect::<Vec<_>>())
         .execute(&self.pool)
         .await?;
         Ok(woken.rows_affected())

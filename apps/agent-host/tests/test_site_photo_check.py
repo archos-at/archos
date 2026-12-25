@@ -60,15 +60,17 @@ def licence(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def asked(monkeypatch):
-    calls: dict = {"which": [], "verdict": [], "pick": "none", "verdicts": []}
+    calls: dict = {"which": [], "verdict": [], "pick": "none", "verdicts": [], "offices": []}
 
     async def decide(state, questions, **kwargs):
         calls["which"].append(list(questions["mark"]["criteria"]))
+        calls["offices"].append(kwargs.get("organization_id"))
         pick = calls["pick"]
         return Decision(answers={"mark": {"type": "choice", "choice": pick, "probabilities": {pick: 0.8}}})
 
     async def decide_many(states, questions, **kwargs):
         calls["verdict"].append(states)
+        calls["offices"].append(kwargs.get("organization_id"))
         return calls["verdicts"][: len(states)] or [None] * len(states)
 
     monkeypatch.setattr("agent.knowledge.site_photo_check.decisions.decide", decide)
@@ -95,13 +97,13 @@ def _body(*marks: dict) -> dict:
     return {"photo": {"collection": "proj_a", "file_name": "Foto.jpg", "document_id": PHOTO_ID}, "marks": list(marks)}
 
 
-async def _post(body: dict):
+async def _post(body: dict, office: str | None = None):
     app = FastAPI()
     router = APIRouter()
     route.add_site_photo_check_routes(router)
     app.include_router(router)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        return await client.post(URL, json=body)
+        return await client.post(URL, json=body, headers={"x-organization-id": office} if office else {})
 
 
 async def test_the_mark_the_photo_shows_comes_back_with_its_verdict(asked):
@@ -122,6 +124,14 @@ async def test_the_mark_the_photo_shows_comes_back_with_its_verdict(asked):
         "photo_unread": False,
     }
     assert asked["which"] == [["m0", "m1", "none"]]
+
+
+async def test_the_photo_is_judged_for_the_office_that_asks(asked):
+    asked["pick"] = "m0"
+
+    await _post(_body(_mark("a")), office="org_1")
+
+    assert asked["offices"] == ["org_1", "org_1"]
 
 
 async def test_a_licensed_plan_not_confirmed_for_ai_is_never_shown(asked):

@@ -51,8 +51,6 @@ export const errors = {
       'This conversation draws on a folder with restricted access or on another project, so nothing from it can be filed there: that place is visible to people who may not read the restricted folder or the other project. Filing works only into a folder restricted at least as narrowly, and never for content from other projects.',
     revision:
       'This document is in a folder with restricted access, so {productName} cannot revise it: the task for that would be visible to everyone in the project, including people not cleared for that folder. Request the changes without {productName}.',
-    planDocument:
-      'A document you named sits in a folder with restricted access, so it cannot be handed to a research run: a run’s documents and its report are visible to everyone in the project, including people not cleared for that folder.',
     taskBasis:
       'A file you chose sits in a folder with restricted access, so a task cannot read it: a task’s result is visible to everyone in the project, including people not cleared for that folder. Remove the file from the task.',
   },

@@ -15,16 +15,10 @@ from typing import Any
 
 from agent.common import files_grant
 from agent.common.bff_http import SignedEnvelope
-from agent.common.human_prompt import human_response
-from agent.common.human_prompt import interaction_request
 from agent.common.licensed_text import LICENSED_TRACE_TAG
 from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
 from agent.common.wire_v2 import EventBody
-from agent.common.wire_v2 import InteractionRequestBody
-from agent.common.wire_v2 import InteractionResolvedBody
-from agent.common.wire_v2 import InteractionResolvedValue
-from agent.common.wire_v2 import InteractionResponse
 from agent.common.wire_v2 import RunErrorBody
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import ShownAnswer
@@ -44,7 +38,6 @@ from agent.turn.response import answer_message_id
 from agent.turn.streaming import TurnTextFold
 from agent_host.after_terminal_writes import in_background
 from agent_host.chat_wire import TurnWire
-from agent_host.chat_wire import _now_ms
 from agent_host.internal_api import MessageWrite
 from agent_host.internal_api import SaveOutcome
 from agent_host.internal_api import post_internal_conversation_message
@@ -56,12 +49,8 @@ from agent_host.socket_identity import may_act_for
 from agent_host.turn_fence import TurnFence
 from agent_host.turn_outcome_notice import turn_outcome_report
 from agent_host.turn_record import turn_row_metadata
-from nat.plugin_api import HumanResponse
-from nat.plugin_api import InteractionPrompt
 
 logger = logging.getLogger(__name__)
-
-HITL_RESPONSE_TIMEOUT_SECONDS = float(os.getenv("HITL_RESPONSE_TIMEOUT_SECONDS", "1800"))
 
 TURN_DEADLINE_SECONDS = float(os.getenv("CHAT_TURN_DEADLINE_SECONDS", "2700"))
 
@@ -160,17 +149,12 @@ async def _after_terminal(turn: RunningTurn) -> None:
         logger.warning("What follows the terminal of turn %s failed", turn.wire.turn_id, exc_info=True)
 
 
-class InteractionExpired(TimeoutError): ...
-
-
 class TurnDeadlineExceeded(Exception): ...
 
 
 class TurnDeadline:
     def __init__(self, seconds: float | None = None) -> None:
         self.seconds = TURN_DEADLINE_SECONDS if seconds is None else seconds
-        self._timeout: asyncio.Timeout | None = None
-        self._left: float | None = None
 
     @contextlib.asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
@@ -183,34 +167,11 @@ class TurnDeadline:
         timeout = asyncio.timeout(self.seconds if self.seconds > 0 else None)
         try:
             async with timeout:
-                self._timeout = timeout
                 yield
         except TimeoutError as exc:
             if not timeout.expired():
-                raise  # the workflow's own, e.g. InteractionExpired
+                raise  # the workflow's own
             raise TurnDeadlineExceeded(f"no result within the turn's {self.seconds:.0f}s") from exc
-        finally:
-            self._timeout = None
-
-    def pause(self) -> None:
-        timeout = self._timeout
-        if timeout is None or timeout.expired() or self._left is not None or timeout.when() is None:
-            return
-        self._left = max(0.0, timeout.when() - asyncio.get_running_loop().time())
-        timeout.reschedule(None)
-
-    def resume(self) -> None:
-        timeout, left = self._timeout, self._left
-        self._left = None
-        if timeout is None or left is None or timeout.expired():
-            return
-        timeout.reschedule(asyncio.get_running_loop().time() + left)
-
-
-@dataclass
-class PendingInteraction:
-    prompt: InteractionPrompt
-    answer: asyncio.Future[HumanResponse]
 
 
 @dataclass
@@ -221,7 +182,6 @@ class RunningTurn:
     task: asyncio.Task[None] | None = None
     fold: TurnTextFold = field(default_factory=TurnTextFold)
     shown: ShownAnswer | None = None
-    pending: PendingInteraction | None = None
     deadline: TurnDeadline = field(default_factory=TurnDeadline)
     holds_marker: bool = False
     guard: TurnFence | None = None
@@ -275,47 +235,6 @@ class RunningTurn:
         self._followed = True
         answer_finished.report_turn_finished(self)
         in_background(_after_terminal(self))
-
-    async def ask(self, prompt: InteractionPrompt) -> HumanResponse:
-        expires_at = _now_ms() + int(HITL_RESPONSE_TIMEOUT_SECONDS * 1000)
-        self.pending = PendingInteraction(prompt=prompt, answer=asyncio.get_running_loop().create_future())
-        await self.wire.send(InteractionRequestBody(value=interaction_request(prompt, expires_at=expires_at)))
-        try:
-            response = await self._wait_for_person(self.pending.answer)
-        except TimeoutError:
-            await self._resolved(prompt, "expired")
-            raise InteractionExpired(f"interaction {prompt.id} expired unanswered") from None
-        except asyncio.CancelledError:
-            await self._resolved(prompt, "cancelled")
-            raise
-        finally:
-            self.pending = None
-        await self._resolved(prompt, "answered")
-        return response
-
-    async def _wait_for_person(self, answer: asyncio.Future[HumanResponse]) -> HumanResponse:
-        self.deadline.pause()
-        try:
-            return await asyncio.wait_for(answer, timeout=HITL_RESPONSE_TIMEOUT_SECONDS)
-        finally:
-            self.deadline.resume()
-
-    async def _resolved(self, prompt: InteractionPrompt, outcome: str) -> None:
-        value = InteractionResolvedValue(interaction_id=prompt.id, outcome=outcome)
-        await self.wire.send(InteractionResolvedBody(value=value))
-
-    def answer(self, message: InteractionResponse, *, subject: str | None, internal: bool) -> str | None:
-        pending = self.pending
-        if pending is None or pending.prompt.id != message.interaction_id or pending.answer.done():
-            return "no_pending_interaction"
-        if not may_act_for(self.asker_subject, subject, internal=internal):
-            return "not_asker"
-        try:
-            response = human_response(pending.prompt.content, message.answer)
-        except ValueError:
-            return "invalid_message"
-        pending.answer.set_result(response)
-        return None
 
     async def steer(self, message: Steer, *, subject: str | None, internal: bool, author: str | None) -> str | None:
         if not may_act_for(self.asker_subject, subject, internal=internal):

@@ -52,21 +52,6 @@ def set_turn_intent(
     _turn_shelves.set(shelves_for_turn(source_preset=source_preset))
 
 
-def set_focused_file_name(name: str | None) -> None:
-    set_turn_intent(file_name=name)
-
-
-def set_focus(
-    *,
-    file_name: str | None = None,
-    shelf: str | None = None,
-    source_preset: object = None,
-    include_shelves: object = None,
-) -> None:
-    del include_shelves
-    set_turn_intent(file_name=file_name, shelf=shelf, source_preset=source_preset)
-
-
 def get_focused_file_name() -> str | None:
     return _focused_file_name.get()
 

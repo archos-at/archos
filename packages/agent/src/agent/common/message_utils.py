@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import logging
 from collections.abc import Sequence
 
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
-
-logger = logging.getLogger(__name__)
 
 
 def content_to_text(content: object) -> str:
@@ -55,17 +52,3 @@ def turn_question_index(messages: Sequence[object]) -> int | None:
 def turn_question(messages: Sequence[object]) -> HumanMessage | None:
     index = turn_question_index(messages)
     return messages[index] if index is not None else None  # type: ignore[return-value]
-
-
-def get_latest_user_query(messages: list[BaseMessage]) -> str:
-    question = turn_question(messages)
-    if question is not None:
-        return content_to_text(question.content)
-
-    if messages:
-        last_message = messages[-1]
-        if hasattr(last_message, "content"):
-            return content_to_text(last_message.content)
-
-    logger.warning("No user message found in conversation history, returning empty string")
-    return ""

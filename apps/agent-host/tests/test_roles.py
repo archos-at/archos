@@ -191,8 +191,7 @@ def test_each_role_serves_what_its_deployment_is_there_for(route_sets):
     assert {("WS", plugin.CHAT_SOCKET_PATH), ("GET", CHAT_OCCUPANCY_PATH), ("POST", DESIGN_PREVIEW_PATH)} <= chat
     assert {
         ("POST", "/v1/documents/learned"),
-        ("POST", "/v1/jobs/async/submit"),
-        ("GET", "/v1/jobs/async/job/{job_id}/stream"),
+        ("POST", "/v1/jobs/async/job/{job_id}/cancel"),
         ("POST", "/v1/maintenance/housekeeping/ghost-jobs"),
         ("POST", "/v1/admin/oib/sync"),
         ("GET", "/v1/oib/status"),
@@ -317,10 +316,6 @@ def test_a_worker_built_without_a_web_role_fails_before_it_connects_to_anything(
 @pytest.fixture
 def drains(monkeypatch):
     calls: list[str] = []
-    manager = MagicMock()
-
-    async def shutdown(timeout: float) -> None:
-        calls.append(f"sse closed ({timeout:g}s)")
 
     async def drain_chat(timeout=None) -> int:
         calls.append("chat turns drained")
@@ -329,23 +324,21 @@ def drains(monkeypatch):
     async def dispose() -> None:
         calls.append("engines disposed")
 
-    manager.shutdown = shutdown
-    monkeypatch.setattr(plugin, "get_connection_manager", lambda: manager)
     monkeypatch.setattr(plugin, "drain_chat_turns", drain_chat)
     monkeypatch.setattr(plugin.EventStore, "dispose_all_engines_async", dispose)
     return calls
 
 
-async def test_chat_waits_for_the_turns_it_holds_and_closes_no_sse_stream(drains):
+async def test_chat_waits_for_the_turns_it_holds(drains):
     await plugin.drain_owned_work(WebRole.CHAT)
 
     assert drains == ["chat turns drained", "engines disposed"]
 
 
-async def test_api_closes_its_sse_streams_and_waits_for_no_chat_turn(drains):
+async def test_api_waits_for_no_chat_turn(drains):
     await plugin.drain_owned_work(WebRole.API)
 
-    assert drains == ["sse closed (5s)", "engines disposed"]
+    assert drains == ["engines disposed"]
 
 
 @pytest.mark.parametrize("role", ["chat", "api"])

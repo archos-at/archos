@@ -20,6 +20,7 @@ from starlette.routing import Route
 from public_sources.egress import MAX_BODY_BYTES
 from public_sources.egress import EgressRefused
 from public_sources.egress import guarded_client
+from public_sources.routing import FINAL_URL_HEADER
 from public_sources.routing import REFUSED_HEADER
 from public_sources.routing import RETURNED_HEADERS
 from public_sources.source import _HOST_RE
@@ -70,10 +71,10 @@ def make_app(*, transport: httpx.AsyncBaseTransport | None = None) -> Starlette:
         except (httpx.HTTPError, _TooLarge) as exc:
             logger.warning("unavailable source=%s host=%s: %s", source.id, urlparse(url).hostname, exc)
             return Response(f"source unavailable: {exc}", status_code=502)
-        status, content, upstream_headers = upstream
+        status, content, upstream_headers, reached = upstream
         _log_fetched(source.id, url, status, len(content))
         returned = {name: upstream_headers[name] for name in RETURNED_HEADERS if name in upstream_headers}
-        return Response(content, status_code=status, headers=returned)
+        return Response(content, status_code=status, headers={**returned, FINAL_URL_HEADER: reached})
 
     async def health(_: Request) -> Response:
         return JSONResponse({"ok": True})
@@ -204,7 +205,7 @@ async def _send(client: httpx.AsyncClient, method: str, url: str, headers: dict,
     request = client.build_request(method, url, headers=headers, content=body or None)
     response = await client.send(request, stream=True)
     try:
-        return response.status_code, await _bounded_body(response), response.headers
+        return response.status_code, await _bounded_body(response), response.headers, str(response.url)
     finally:
         await response.aclose()
 

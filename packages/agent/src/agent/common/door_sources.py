@@ -7,8 +7,6 @@ from typing import Any
 from agent.common.grounding_block import GroundingHit
 from agent.common.licensed_text import quotable
 from agent.common.source_kinds import Shelf
-from agent.common.source_records import SourceRevision
-from agent.common.source_records import SourceVersion
 
 logger = logging.getLogger(__name__)
 
@@ -75,30 +73,16 @@ def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
 
-def _version(source: dict[str, Any]) -> SourceVersion | None:
-    version_id, number = _text(source.get("versionId")), source.get("versionNumber")
-    content_hash = _text(source.get("contentHash"))
-    named = version_id is not None and isinstance(number, int)
-    if not named and content_hash is None:
-        return None
-    return SourceVersion(id=version_id if named else None, number=number if named else None, content_hash=content_hash)
-
-
 def _hit(source: dict[str, Any]) -> GroundingHit:
     citation = _text(source.get("citation"))
     if citation is None:
         raise ValueError("a source without its citation")
     shelf = _text(source.get("shelf"))
-    version_date = _text(source.get("versionDate"))
     licensed = source.get(LICENSED_TEXT_KEY)
     page, page_end = source.get("page"), source.get("pageEnd")
     body = licensed if isinstance(licensed, str) and licensed else source.get("text")
     image_index = source.get("imageIndex")
     nested = {key: source[key] for key in _NESTED if source.get(key) is not None}
-    if "revision" not in nested and version_date:
-        nested["revision"] = SourceRevision(date=version_date)
-    if "version" not in nested and (flat_version := _version(source)) is not None:
-        nested["version"] = flat_version
     return GroundingHit.model_validate(
         {
             "citation_key": citation,

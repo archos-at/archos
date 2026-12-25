@@ -8,7 +8,7 @@ from langchain_core.messages import BaseMessage
 from agent.common.message_utils import content_to_text
 from agent.common.prompt_caching import MAX_BLOCK_BREAKPOINTS
 from agent.common.prompt_caching import TooManyBreakpointsError
-from agent.common.prompt_caching import cached_context_message
+from agent.common.prompt_caching import cached_system_message
 from agent.common.prompt_caching import check_breakpoint_budget
 from agent.common.prompt_caching import count_block_breakpoints
 from agent.common.prompt_caching import prompt_cache_extra_body
@@ -94,6 +94,6 @@ async def test_changed_office_instructions_keep_the_system_message_and_arrive_as
 
 
 def test_a_fifth_breakpoint_is_refused_before_it_reaches_a_provider():
-    request = [cached_context_message(str(i)) for i in range(MAX_BLOCK_BREAKPOINTS + 1)]
+    request = [cached_system_message(str(i)) for i in range(MAX_BLOCK_BREAKPOINTS + 1)]
     with pytest.raises(TooManyBreakpointsError):
         check_breakpoint_budget(request)

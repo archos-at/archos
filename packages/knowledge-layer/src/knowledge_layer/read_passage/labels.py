@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from difflib import get_close_matches
 from typing import Any
 
@@ -10,12 +11,36 @@ from agent.common.clause_labels import shown_clause
 from .fetch import _fetch_all
 from .models import Fetched
 from .models import PassageTarget
+from .outline import _MAX_OUTLINE_CHUNKS
+from .outline import _addresses
+from .ranges import _passage_filters
 from .suggestions import _no_passage_message
 
 _MAX_SAME_HEADINGS = 40
 _MAX_CLAUSES = 1_000
 _MAX_SIMILAR = 3
 _SIMILAR_CUTOFF = 0.75
+
+
+@dataclass(frozen=True)
+class Place:
+    clause: str | None
+    chunks: list[Any]
+    failures: list[BaseException]
+
+
+async def read_place(targets: Sequence[PassageTarget], clause: str | None, page: int | None, query: str) -> Place:
+    place = await _addressed(targets, clause, page, query)
+    if clause and not place.chunks and not place.failures and (stored := await stored_clause(targets, clause)):
+        return await _addressed(targets, stored, page, query)
+    return place
+
+
+async def _addressed(targets: Sequence[PassageTarget], clause: str | None, page: int | None, query: str) -> Place:
+    fetched = await _fetch_all(
+        list(targets), lambda target: _passage_filters(target, clause, page), query, _MAX_OUTLINE_CHUNKS
+    )
+    return Place(clause, [chunk for chunk in fetched.chunks if _addresses(chunk, clause, page)], fetched.failures)
 
 
 async def stored_clause(targets: Sequence[PassageTarget], clause: str) -> str | None:

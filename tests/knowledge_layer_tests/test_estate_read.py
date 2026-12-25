@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+import tracemalloc
 from types import SimpleNamespace
 
 import pytest
@@ -28,11 +30,15 @@ from knowledge_layer_testing.estate_read import _page_reader
 
 from agent.common import file_service
 from agent.common.grounding_block import get_grounding_block
+from agent.common.licensed_text import LICENSED
+from agent.common.licensed_text import LicenceTerms
 from agent.common.stored_file import StoredFile
 from agent.common.tool_facts import collecting_facts
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
 
 
@@ -154,6 +160,21 @@ class TestTheBlocks:
         assert [(hit.page, hit.body, hit.citation_key) for hit in result.hits] == [(None, "b", "Notiz.txt")]
         assert "lines 2-2 of 3" in result.text and "Next: offset=2." in result.text
 
+    async def test_a_page_a_text_file_does_not_have_is_said_and_one_it_has_is_not_the_whole_file(self) -> None:
+        backend = _backend(page_reader=_page_reader({"Notiz.txt": {1: "a", 2: "b\nc"}}))
+
+        beyond = await backend.read_file("/project/Notiz.txt", pages="3")
+        assert beyond.status == "empty"
+        assert beyond.text == "/project/Notiz.txt has 2 page(s); page(s) 3 do not exist."
+
+        second = await backend.read_file("/project/Notiz.txt", pages="2")
+        assert [hit.body for hit in second.hits] == ["b\nc"]
+        assert "whole file." not in second.text and "That is page(s) 2 of 2." in second.text
+        assert 'Next: pages="2", offset=1.' in (await backend.read_file("/project/Notiz.txt", pages="2", limit=1)).text
+
+        for whole in ({}, {"pages": "1-2"}):
+            assert "That is the whole file." in (await backend.read_file("/project/Notiz.txt", **whole)).text
+
     async def test_a_rebuilt_document_says_so(self) -> None:
         backend = _backend(page_reader=_page_reader({"Brandschutzkonzept.pdf": PAGES}, origin="chunks"))
         result = await backend.read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1")
@@ -179,6 +200,67 @@ class TestTheBlocks:
         assert result.status == "empty" and "has 3 page(s)" in result.text
 
 
+class TestTheLicenceOfARead:
+    @pytest.fixture
+    def asked(self, monkeypatch) -> list[tuple[str, bool]]:
+        asked: list[tuple[str, bool]] = []
+
+        def licence(collection, file_name, *, unindexed=None, document_id=None):
+            asked.append((file_name, threading.current_thread() is threading.main_thread()))
+            return LicenceTerms(licence_class=LICENSED)
+
+        monkeypatch.setattr("knowledge_layer.estate.render.document_licence", licence)
+        return asked
+
+    async def test_several_pages_ask_the_store_once_and_off_the_event_loop(self, asked) -> None:
+        result = await _backend().read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1-3")
+        assert [hit.licence.licensed for hit in result.hits] == [True, True, True]
+        assert asked == [("Brandschutzkonzept.pdf", False)]
+
+    async def test_a_window_of_a_text_file_asks_off_the_event_loop_too(self, asked) -> None:
+        result = await _backend().read_file("/project/Notiz.txt")
+        assert [hit.licence.licensed for hit in result.hits] == [True]
+        assert asked == [("Notiz.txt", False)]
+
+
+class _Clauses:
+    def __init__(self, stored: dict[str, str]) -> None:
+        self.chunks = [
+            Chunk(
+                chunk_id=clause,
+                content=text,
+                score=0.7,
+                file_name=BSK.file_name,
+                page_number=3,
+                display_citation=f"{BSK.file_name}, p.3",
+                content_type=ContentType.TEXT,
+                metadata={"clause_id": clause, "page_label": "3"},
+            )
+            for clause, text in stored.items()
+        ]
+
+    async def retrieve(self, query, collection_name, top_k, filters):
+        return SimpleNamespace(chunks=list(self.chunks), success=True, error_message=None)
+
+
+class TestAClauseOfAFile:
+    PATH = "/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md"
+
+    async def _read(self, monkeypatch, clause: str, stored: dict[str, str]):
+        monkeypatch.setattr("agent.knowledge.factory.get_active_retriever", lambda: _Clauses(stored))
+        return await _backend().read_file(self.PATH, clause=clause)
+
+    async def test_it_brings_the_clauses_below_it(self, monkeypatch) -> None:
+        stored = {"3.5": "Fluchtwege:", "3.5.1": "Höchstens 40 m.", "3.6": "Aufzüge."}
+        result = await self._read(monkeypatch, "3.5", stored)
+        assert [hit.body for hit in result.hits] == ["Fluchtwege:", "Höchstens 40 m."]
+
+    async def test_the_label_a_result_showed_opens_it(self, monkeypatch) -> None:
+        result = await self._read(monkeypatch, "Fluchtwege", {"-- BÜRO › Fluchtwege": "Ins Freie."})
+        assert [hit.body for hit in result.hits] == ["Ins Freie."]
+        assert f"{self.PATH}, clause Fluchtwege." in result.text
+
+
 class TestPageAddresses:
     def test_the_three_spellings(self) -> None:
         assert parse_pages("3") == [3]
@@ -191,6 +273,16 @@ class TestPageAddresses:
     def test_what_cannot_be_served_is_refused_with_the_rule(self, raw: str) -> None:
         with pytest.raises(PagesRefused):
             parse_pages(raw)
+
+    def test_a_range_past_the_limit_is_refused_before_it_is_built(self) -> None:
+        tracemalloc.start()
+        try:
+            with pytest.raises(PagesRefused):
+                parse_pages("1-2000000")
+            _now, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert peak < 1_000_000
 
     def test_lines_map_onto_the_pages_they_fall_on(self) -> None:
         pages = [stored_pages.Page(number=n, text="a\nb") for n in (1, 2, 3)]
@@ -225,7 +317,7 @@ class TestStoredPages:
         ]
         assert service.routes == [PAGE_TEXTS]
         assert service.asked[-1].path == f"/v1/files/{FILE_ID}/pages"
-        assert service.asked[-1].headers["x-organization-id"] == ORGANISATION
+        assert service.asked[-1].organization == ORGANISATION
         assert service.off_contract == []
 
     async def test_only_the_wanted_pages_are_asked_for(self, service) -> None:

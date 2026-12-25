@@ -3,14 +3,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from agent.common.german_text import DEFAULT_DF_CEILING_MIN_TOTAL
+from agent.common.german_text import DEFAULT_DF_CEILING_RATIO
+
 logger = logging.getLogger(__name__)
 
 RRF_K = 60
-
-try:
-    from agent.common.legal_terms import extract_exact_terms  # type: ignore
-except ImportError:  # knowledge_layer usable without the agent package
-    extract_exact_terms = None  # type: ignore
 
 
 def fuse_with_ranks(
@@ -48,14 +46,6 @@ def reciprocal_rank_fusion(
     top_n: int | None = None,
 ) -> list[Any]:
     return [chunk for chunk, _fused_rank, _fused_score in fuse_with_ranks(channels, k=k, top_n=top_n)]
-
-
-try:
-    from agent.common.german_text import DEFAULT_DF_CEILING_MIN_TOTAL  # type: ignore
-    from agent.common.german_text import DEFAULT_DF_CEILING_RATIO  # type: ignore
-except ImportError:  # knowledge_layer usable without the agent package
-    DEFAULT_DF_CEILING_RATIO = 0.25  # type: ignore[assignment]
-    DEFAULT_DF_CEILING_MIN_TOTAL = 25  # type: ignore[assignment]
 
 
 def selective_terms(

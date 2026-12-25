@@ -2078,7 +2078,6 @@ export const files: typeof en.files = {
       checkFixedDone: '{productName} hat in den Verläufen geantwortet',
       openConversation: 'Chat',
       declined: '{productName} hat das nicht übernommen. Den Grund lesen Sie oben.',
-      handedOff: '{productName} recherchiert das ausführlich. Das Ergebnis kommt im Chat.',
       stopped: 'Diese Antwort wurde angehalten.',
       empty: '{productName} hat am Dokument gearbeitet statt in Worten zu antworten.',
       degradedRegion: '{productName} konnte den markierten Ausschnitt nicht sehen und hat zum ganzen Dokument geantwortet.',

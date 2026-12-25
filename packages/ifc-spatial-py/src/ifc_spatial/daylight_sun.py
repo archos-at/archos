@@ -258,9 +258,9 @@ def _sun_caveat(
     parts = [
         "Das ist der Sonnenstand, KEINE Besonnungsstudie: die Antwort sagt, wo die Sonne steht, nicht, was "
         "beschattet ist. Ob der Strahl beim Fenster ankommt, entscheiden Nachbargebäude, Gelände, Balkone "
-        "und Dachüberstände — davon kennt diese Datei nur, was in ihr modelliert ist. Für die Verschattung "
-        "die Richtung `directionInModel` an ray() bzw. obstructions() übergeben; alles außerhalb des Modells "
-        "bleibt unberücksichtigt.",
+        "und Dachüberstände — davon kennt diese Datei nur, was in ihr modelliert ist. Ob ein "
+        "Bauteil dieses Modells vor einem Fenster steht, prüft light_incidence unter einem vorgegebenen Winkel; "
+        "alles außerhalb des Modells bleibt unberücksichtigt.",
         f"Koordinaten: {coordinate_source}."
         + (
             " Diese Koordinaten stehen NICHT in der Datei — sie stammen aus dem Aufruf. Ob sie zu diesem "
@@ -321,8 +321,7 @@ def _not_georeferenced(model: SpatialModel, method: str) -> Answer[Any]:
                     "und Länge nur mit den Parametern genau dieser Projektion zurückrechnen — dafür fehlt "
                     "dieser Bibliothek die Projektionsbibliothek, und eine Näherung wäre um Kilometer "
                     "daneben. Abhilfe: am IfcSite zusätzlich RefLatitude und RefLongitude setzen (in Revit "
-                    "und ArchiCAD der Standort des Projekts), oder sunPosition() mit latitude/longitude "
-                    "aufrufen."
+                    "und ArchiCAD der Standort des Projekts) und neu exportieren."
                 ),
             ),
         )
@@ -337,8 +336,7 @@ def _not_georeferenced(model: SpatialModel, method: str) -> Answer[Any]:
                 "Verwalten → Standort; ArchiCAD: Optionen → Projektstandort) und mitexportieren — dann "
                 "stehen Breite und Länge am IfcSite. Ein angenommener Standort wird hier nicht eingesetzt: "
                 "48° statt 47° Breite verschiebt die Sonnenhöhe um ein Grad, und der Fehler ist an der "
-                "Antwort nicht zu erkennen. Wer die Koordinaten hat, kann sie sunPosition() direkt "
-                "übergeben."
+                "Antwort nicht zu erkennen."
             ),
         ),
     )

@@ -91,9 +91,10 @@ def test_the_contents_page_is_a_listing_and_the_law_is_not():
 
 
 async def test_a_listing_is_never_ingested(monkeypatch):
+    from public_sources.client import Document
+
     from agent.knowledge.law_lookup import ingest
     from agent.knowledge.law_lookup.candidates import Candidate
-    from agent.knowledge.law_lookup.client import Document
     from agent.knowledge.law_lookup.fetch import FetchedDocument
     from agent.knowledge.law_lookup.source import law_source
 

@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
+from public_sources.routing import final_url
+
 _PLACEHOLDER_RE = re.compile(r"\{(\w+)(?:\[(\w+)\])?\}")
 
 
@@ -68,7 +70,6 @@ class Fetched:
     body: bytes
     etag: str = ""
     version: str = ""
-    extra: dict[str, str] = field(default_factory=dict)
 
     @property
     def sha256(self) -> str:
@@ -93,6 +94,11 @@ class SearchHit:
 @dataclass(frozen=True)
 class SearchResult:
     hits: tuple[SearchHit, ...] = ()
+
+
+def if_changed_since(args: Mapping[str, Any]) -> dict[str, str] | None:
+    etag = str(args.get("etag") or "")
+    return {"If-None-Match": etag} if etag else None
 
 
 class AccessConfig(Strict):
@@ -129,7 +135,7 @@ class AccessType:
         if response.status_code >= 400:
             raise AccessError(f"{self.source.id}: HTTP {response.status_code} for {response.url}")
         return Fetched(
-            url=str(response.url),
+            url=final_url(response),
             status=response.status_code,
             content_type=response.headers.get("content-type", ""),
             body=response.content,

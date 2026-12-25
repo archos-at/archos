@@ -11,12 +11,12 @@ from knowledge_layer.browse import stemmed_pattern
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import LlamaIndexRetriever
-from knowledge_layer.vector_store import ChunkRecord
-from knowledge_layer.vector_store import build_payload
 from knowledge_layer.vector_store import chunk_metadata
 from knowledge_layer.vector_store import retrieval
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import scope_filter
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import build_payload
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import vector
 from knowledge_layer_testing.vector_store import write

@@ -11,7 +11,6 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware import AgentState
 from langchain.agents.middleware import ModelRequest
 from langchain.agents.middleware import ModelResponse
-from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import AnyMessage
@@ -19,7 +18,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.runtime import Runtime
 
 from agent.common import LLMProvider
-from agent.common import LLMRole
+from agent.common.model_retry import model_retry
 from agent.common.request_llm_context import read_request_llm_context
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.stack import BuildContext
@@ -33,7 +32,7 @@ async def turn_llm_provider(boot: LLMProvider) -> LLMProvider:
 
 def turn_model(context: ChatTurnContext | None) -> BaseChatModel | None:
     provider = context.extras.get(TURN_LLM_PROVIDER) if context is not None else None
-    return provider.get(LLMRole.RESEARCHER) if isinstance(provider, LLMProvider) else None
+    return provider.get() if isinstance(provider, LLMProvider) else None
 
 
 class TurnFreshState(AgentState):
@@ -93,16 +92,5 @@ def turn_fresh() -> dict[str, Any]:
     return {**TURN_FRESH, "answer_result": None}
 
 
-def transient_model_error(exc: Exception) -> bool:
-    import openai
-
-    if isinstance(exc, (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError)):
-        return True
-    return isinstance(exc, openai.APIStatusError) and 500 <= exc.status_code < 600
-
-
 def middleware(build: BuildContext) -> list[Any]:
-    retry = ModelRetryMiddleware(
-        max_retries=2, backoff_factor=2.0, initial_delay=1.0, retry_on=transient_model_error, on_failure="error"
-    )
-    return [TurnStartMiddleware(turn_fresh()), retry, TurnModelMiddleware()]
+    return [TurnStartMiddleware(turn_fresh()), model_retry(), TurnModelMiddleware()]

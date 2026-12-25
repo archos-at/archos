@@ -228,19 +228,21 @@ class TestTheOrganization:
         assert openrouter.data_policy_for("org_here") is ZERO_DATA_RETENTION
 
     def test_byok_on_openrouter_is_held_to_the_zone(self, cell, monkeypatch):
+        from agent.common import bff_http
         from agent.common import llm_credentials
 
-        class Reply:
-            def raise_for_status(self):
-                return None
+        stored = {"id": "c", "provider": "openrouter", "baseUrl": GLOBAL_BASE, "apiKey": "k"}
+        asked = []
 
-            def json(self):
-                return {"credential": {"id": "c", "provider": "openrouter", "baseUrl": GLOBAL_BASE, "apiKey": "k"}}
+        def get_json(path, *, query, timeout):
+            asked.append((path, query))
+            return {"credential": stored}
 
         monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
-        monkeypatch.setattr("httpx.get", lambda *a, **k: Reply())
+        monkeypatch.setattr(bff_http, "get_json", get_json)
         credential = llm_credentials._fetch_credential("org_byok")
         assert credential.base_url == EU_BASE
+        assert asked == [("/api/internal/llm-credential", {"organizationId": "org_byok"})]
 
 
 class TestPolicy:

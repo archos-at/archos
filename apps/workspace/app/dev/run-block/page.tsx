@@ -131,20 +131,6 @@ export default function RunBlockPreview(): JSX.Element {
             </Panel>
 
             <Panel
-              title="Läuft — eine Unterlage wurde abgelehnt"
-              note="„Unterlage hinzufügen“ hat eine Unterlage aus einem eingeschränkten Ordner genannt. Der Auswahldialog ist schon zu; die Ablehnung steht deshalb unter der Statuszeile, im Wortlaut der API, bis zum nächsten Versuch. Ohne sie sähe die Unterlage aus, als käme sie in der nächsten Runde dran."
-            >
-              <RunBlock
-                ledger={RUN_RUNNING}
-                title={TITLE}
-                projectId={PROJECT}
-                onCancel={() => {}}
-                onAddDocument={() => {}}
-                addDocumentFailure="Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff, deshalb lässt sie sich einer Recherche nicht als Unterlage mitgeben: Unterlagen und Bericht einer Recherche sind für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind."
-              />
-            </Panel>
-
-            <Panel
               title="Wartet auf Sie"
               note={PRODUCT_NAME + " hat eine Rückfrage. Der Block öffnet sich von selbst, die Zeile sagt, wo geantwortet wird, „Antworten“ ist die eine Aktion im Stand und „Abbrechen“ steht leise daneben. Die Uhr läuft weiter: gewartet wird auf die Person, nicht auf " + PRODUCT_NAME + "."}
             >

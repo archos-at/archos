@@ -24,11 +24,7 @@ class ResearchAgentState(BaseModel):
     user_info: dict[str, Any] | None = None
     available_documents: list[AvailableDocument] | None = None
     in_flight_documents: list[str] | None = None
-    tasks_allowed: bool = True
     licensed_text_allowed: bool = False
-    confined: bool = False
-    retrieval_round: int = 0
-    retrieval_rounds: list[dict[str, Any]] = []
     project_context: str | None = None
     platform_lessons: str | None = None
     org_instructions: str | None = None
@@ -54,7 +50,6 @@ class ResearchAgentState(BaseModel):
     retrieval_ledger: list[dict[str, Any]] | None = None
     quote_stamps: list[dict[str, Any]] | None = None
     skills_activated: list[str] | None = None
-    skills_applied: list[str] | None = None
     skills_hidden: list[str] | None = None
     reasoning_effort: str | None = None
     research_truncated: bool | None = None

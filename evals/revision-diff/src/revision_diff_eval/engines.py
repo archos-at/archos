@@ -55,7 +55,7 @@ def geometry(stored: Stored) -> Report:
             reports.append(PageReport(page, "fell_back", fault, seconds))
             continue
         reports.append(PageReport(page, "aligned", None, seconds))
-        places += [Place(page, _box(region)) for region in found.regions]
+        places += [Place(page, _box(region)) for region in found.shown]
         places += [Place(page, _spanned(move.before, move.after)) for move in found.moves]
     return Report(pair.name, ENGINE_GEOMETRY, tuple(reports), tuple(places))
 

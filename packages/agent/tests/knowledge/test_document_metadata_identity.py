@@ -107,7 +107,6 @@ class TestTwoDocumentsOfOneName:
             EG: "Einreichung/EG",
             OG: "Einreichung/OG",
         }
-        assert store.get_person_tags_batch(COLLECTION, [], document_ids=[EG, OG]) == {EG: ["EG"]}
         assert store.get_display_title(COLLECTION, "Plan.pdf", document_id=OG) == "Grundriss OG"
         assert len(store.get_all(COLLECTION)) == 2
 
@@ -227,17 +226,6 @@ class TestTwoDocumentsOfOneName:
         documents = _by_id(store, ALT, NEU, OG)
         assert (documents[ALT].superseded_by_id, documents[NEU].superseded_by_id) == (None, OG)
 
-    def test_a_rename_moves_the_name_and_the_links_to_it(self, store):
-        _two_plans(store)
-        store.register(COLLECTION, "Plan_alt.pdf", "Ältere Fassung.", document_id=ALT)
-        store.link_revision(COLLECTION, "Plan_alt.pdf", "Plan.pdf", older_id=ALT, newer_id=OG)
-
-        assert store.set_file_name(COLLECTION, OG, "Plan 2.pdf")
-
-        documents = _by_id(store, EG, OG, ALT)
-        assert (documents[EG].file_name, documents[OG].file_name) == ("Plan.pdf", "Plan 2.pdf")
-        assert documents[ALT].superseded_by == "Plan 2.pdf"
-
 
 class TestRowsWithoutAnId:
     def test_a_name_keyed_row_still_reads_and_writes_by_name(self, store):
@@ -268,13 +256,6 @@ class TestRowsWithoutAnId:
             EG: ("Erdgeschoss.", ["Grundriss"]),
             OG: ("Obergeschoss.", ["Schnitt"]),
         }
-
-    def test_a_rename_by_id_never_reaches_a_row_without_one(self, store):
-        store.register(COLLECTION, "Plan.pdf", "EG.")
-
-        assert store.set_file_name(COLLECTION, EG, "Plan 2.pdf", previous_file_name="Plan.pdf") is False
-
-        assert [(doc.file_name, doc.document_id) for doc in store.get_all(COLLECTION)] == [("Plan.pdf", None)]
 
     def test_a_link_written_by_name_still_reads(self, store):
         store.register(COLLECTION, "alt.pdf", "Alt.")
@@ -497,4 +478,3 @@ class TestTheFacadeMarksFolderCardsById:
         factory.set_document_tags_by_person(COLLECTION, "Plan.pdf", ["EG"], document_id=EG)
 
         assert marked == [([], [EG]), ([], [OG]), (["OIB.pdf"], []), ([], [EG])]
-        assert factory.get_document_person_tags(COLLECTION, [], document_ids=[EG, OG]) == {EG: ["EG"]}

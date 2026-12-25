@@ -75,8 +75,7 @@ process starts (both web roles, the job worker, the folder-cards worker) and ref
 start a deployment people sign in to (`REQUIRE_AUTH=true`) while one of them is
 set to anything but empty, `0`, `false`, `no` or `off`, or one of its files exists. To use such a vendor,
 set its row to `active` with the copy the page needs, which lists it publicly,
-and the boot passes. A latent row whose switch no process can see (Datadog's
-browser SDK, injected by an overlay) says why in `no_boot_check`.
+and the boot passes.
 
 Beside it, `agent.common.residency.assert_residency` runs in the same three
 places. With `RESIDENCY_CELL` set it refuses a cell `configs/residency/cells.yaml`
@@ -98,7 +97,6 @@ cannot ship unlisted.
 
 | Field | Values |
 |---|---|
-| `kind` | `processor` |
 | `status` | `active` (in use), `conditional` (only when an office or the operator configures it), `latent` (refused at boot) |
 | `name`, `entity_country`, `processing_countries` | the legal entity, its seat, where the data is processed (ISO 3166, or `various`/`global`) |
 | `transfer` | `eea` (no third-country transfer), `eu_storage_us_access` (stored in the EU by a US group), `third_country`. The page renders the safeguard from it |

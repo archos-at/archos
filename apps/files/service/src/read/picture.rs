@@ -128,7 +128,8 @@ impl Opened {
 }
 
 pub(crate) fn thumbnail_key(original: &str, kind: Kind) -> String {
-    format!("{original}{}.thumb.jpg", by_sheets(kind))
+    let layout = if kind == Kind::Picture { ".upright" } else { by_sheets(kind) };
+    format!("{original}{layout}.thumb.jpg")
 }
 
 fn beginning((width, height): (f32, f32)) -> Option<Rect> {

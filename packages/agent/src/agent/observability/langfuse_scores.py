@@ -545,10 +545,6 @@ def _credentials() -> tuple[str, str, str] | None:
     return host, public_key, secret_key
 
 
-def scores_enabled() -> bool:
-    return _credentials() is not None
-
-
 def score_body(score: RuntimeScore, *, trace_id: str, writer: str, environment: str | None) -> dict[str, Any]:
     body: dict[str, Any] = {
         "id": score_id(trace_id=trace_id, writer=writer, name=score.name, item=score.item),

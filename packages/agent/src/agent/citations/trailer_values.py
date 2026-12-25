@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Sequence
 from typing import Any
 
 from agent.citations.citation_keys import parse_citation_key
 from agent.citations.entries import SourceEntry
-
-logger = logging.getLogger(__name__)
-
 
 _VALUE_ZAHL_RE = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:m²|m³|cm\b|mm\b|km\b|m\b|dB\b|%|°C\b|kWh\b|Stpl\.?\b|Stück\b|kg\b|\bh\b|min\b)",
@@ -82,40 +78,6 @@ def drop_ungrounded_trailer_values(
             isinstance(document, str) and _names_turn_source(document, names)
         ):
             pruned.pop("verdict", None)
-
-    takeaways = pruned.get("takeaways")
-    if isinstance(takeaways, list):
-        kept: list[dict[str, Any]] = []
-        for item in takeaways:
-            if not isinstance(item, dict):
-                continue
-            text = str(item.get("text") or "")
-            detail = item.get("detail")
-            if _copyable_value_present(text) and not (isinstance(detail, str) and _names_turn_source(detail, names)):
-                continue
-            if (
-                isinstance(detail, str)
-                and detail.strip()
-                and _copyable_value_present(detail)
-                and not _names_turn_source(detail, names)
-            ):
-                item = {key: value for key, value in item.items() if key != "detail"}
-            kept.append(item)
-        if kept:
-            pruned["takeaways"] = kept
-        else:
-            pruned.pop("takeaways", None)
-
-    callout = pruned.get("callout")
-    if isinstance(callout, dict):
-        detail = callout.get("detail")
-        if (
-            isinstance(detail, str)
-            and detail.strip()
-            and _copyable_value_present(detail)
-            and not _names_turn_source(detail, names)
-        ):
-            pruned["callout"] = {key: value for key, value in callout.items() if key != "detail"}
 
     if not any(key != "v" for key in pruned):
         return None
