@@ -704,6 +704,7 @@ export const organization = {
     listLabel: 'Files held back',
     empty: 'Nothing is waiting for review',
     emptyHint: 'When the content check holds a file back, it appears here. You see the files you may review.',
+    more: 'More files are held back than this list shows. The next ones move up as you decide.',
     whereProject: 'Project {name}',
     whereProjectUnknown: 'A project',
     whereOfficeShelf: 'Office library',

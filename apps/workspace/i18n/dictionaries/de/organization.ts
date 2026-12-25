@@ -718,6 +718,7 @@ export const organization: typeof en.organization = {
     empty: 'Nichts wartet auf Prüfung',
     emptyHint:
       'Hält die Inhaltsprüfung eine Datei zurück, erscheint sie hier. Sie sehen die Dateien, die Sie prüfen dürfen.',
+    more: 'Es sind mehr Dateien zurückgehalten, als diese Liste zeigt. Die nächsten rücken nach, sobald Sie entscheiden.',
     whereProject: 'Projekt {name}',
     whereProjectUnknown: 'Ein Projekt',
     whereOfficeShelf: 'Bürobibliothek',

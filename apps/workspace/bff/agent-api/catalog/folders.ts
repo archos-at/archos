@@ -371,7 +371,8 @@ export const foldersOperations = [
     summary: 'List the quarantine queue',
     description:
       'Documents the content check held back that the person may allow or delete: org admins see the ' +
-      "organization's queue, project admins their projects' part, everyone else an empty `items` list.",
+      "organization's queue, project admins their projects' part, everyone else an empty `items` list. " +
+      '`more` says that held files are left which the list does not show.',
     method: 'GET',
     path: '/api/quarantine',
     spansProjects: 'always',
