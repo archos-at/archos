@@ -340,7 +340,7 @@ features:
     uses:
       - event: model_check_run
       - event: model_check_exported
-    clicks: [model-check-run, model-check-export-bcf, bim-confirm-save, model-details-check]
+    clicks: [model-check-ask, model-check-export-bcf, bim-confirm-save, model-details-check]
   - id: model.marks
     capability: The building model
     label: Annotations on the model

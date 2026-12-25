@@ -1,0 +1,44 @@
+---
+import '../../styles/pictures/phone.css';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import { sourceIcon } from '../../lib/pictures';
+import Icon from './Icon.astro';
+import PhoneAgent from './PhoneAgent.astro';
+import PhoneComposer from './PhoneComposer.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { derivation: c, phone, shelves } = copy[locale];
+const cited = phone.answer.flatMap((part) => part.sources);
+---
+
+<div class="phone-page">
+  <p class="phone-greeting fades" data-greeting>{phone.greeting}</p>
+  <p class="app-bubble phone-message" data-message>{phone.asks}</p>
+  <PhoneAgent working={c.reading}>
+    <p class="phone-answer">{phone.answer.map((part) => {
+      const [, before, last] = part.text.match(/^(.*?)(\S+)$/) ?? [];
+      return <span class="fades" data-part>{before}<span class="phone-kept">{last}{part.sources.map((source) => {
+        const index = cited.indexOf(source);
+        return <button type="button" class="app-number" data-shows={index} data-shelf={c.sources[source].shelf} aria-pressed="false">{index + 1}</button>;
+      })}</span></span>;
+    })}</p>
+  </PhoneAgent>
+  <div class="takes-turns phone-passages">
+    {cited.map((source, i) => {
+      const { shelf, title, page, quote } = c.sources[source];
+      return (
+        <button type="button" class="phone-passage" data-passage={i} data-shelf={shelf} tabindex="-1">
+          <span class="phone-kind"><Icon name={sourceIcon(c.sources[source])} />{shelves[shelf]}<b class="app-number">{i + 1}</b></span>
+          <strong>{title}</strong>{' '}<small>{page}</small>
+          <q>{quote}</q>
+        </button>
+      );
+    })}
+  </div>
+  <PhoneComposer placeholder={phone.ask} />
+</div>

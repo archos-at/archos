@@ -1,0 +1,11 @@
+---
+interface Props {
+  name: string;
+  person: 'jonathan' | 'lena' | 'tobias';
+}
+
+const { name, person } = Astro.props;
+const initials = name.split(' ').map((part) => part[0]).join('');
+---
+
+<span class="app-face" data-person={person} aria-hidden="true">{initials}</span>
