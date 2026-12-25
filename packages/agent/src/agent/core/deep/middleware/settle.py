@@ -30,7 +30,6 @@ from agent.common.answer_markdown import answer_meta_from_fields
 from agent.common.answer_markdown import derive_answer_kind
 from agent.common.answer_markdown import header_text
 from agent.common.answer_markdown import proposed_work
-from agent.common.answer_markdown import skills_read
 from agent.common.answer_markdown import unread_parts
 from agent.common.answer_markdown import with_card_fences
 from agent.common.answer_markdown_stream import read_answer
@@ -39,7 +38,6 @@ from agent.common.focus_file import get_focused_document_id
 from agent.common.quote_stamps import stamp_quote_lines
 from agent.core.answer_check import Answered
 from agent.core.answer_check import evidence_for
-from agent.core.answer_check import prose_without_references
 from agent.core.answer_check import turn_check_context
 from agent.core.answer_pipeline import FinalAnswer
 from agent.core.answer_pipeline import _emit_answer_scores
@@ -190,13 +188,12 @@ async def settle_answer(
         quotes_verified=not grounding.unverified_quotes,
         unverified_quote_count=len(grounding.unverified_quotes),
         source_lookup_attempted=_source_lookup_attempted(turn),
-        answer_meta=_gated(read.meta, content, registry, lookup_found_nothing=found_nothing),
+        answer_meta=_gated(read.meta, registry, lookup_found_nothing=found_nothing),
         cited=cited,
         removed_citations=grounding.removed_citations,
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
         lookup_found_nothing=found_nothing,
-        skills_applied=skills_read([call for m in turn for call in getattr(m, "tool_calls", None) or ()]),
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))
@@ -261,14 +258,9 @@ def _derived_meta(written: AnswerMeta | None, turn: Sequence[Any]) -> AnswerMeta
     )
 
 
-def _gated(
-    meta: AnswerMeta, content: str, registry: SourceRegistry, *, lookup_found_nothing: bool
-) -> dict[str, Any] | None:
-    prose = prose_without_references(content)
+def _gated(meta: AnswerMeta, registry: SourceRegistry, *, lookup_found_nothing: bool) -> dict[str, Any] | None:
     gated = gate_answer_meta(
         meta,
-        prose_chars=len(prose),
-        prose=prose,
         agent_authored_documents=agent_authored_document_names(registry),
         lookup_found_nothing=lookup_found_nothing,
     )
