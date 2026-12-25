@@ -88,12 +88,13 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
     expect(shown()?.displayName).toBe('New')
   })
 
-  it('applies an edit to an open search hit the listing does not hold', () => {
-    const hit = file('in-subfolder')
+  it('applies an edit to an open search hit the listing does not hold, and drops what was said about its old name', () => {
+    const hit = { ...file('in-subfolder'), revisionFacts: { revision: 'C', fileNameSaysIndex: 'B' } }
     const { result } = renderHook(() => useFileWorkspacePreview({ copyItems, shelf, state: stateWith([], [hit]) }))
     act(() => result.current.selectFile(hit.id))
     act(() => result.current.handlers.onRenamed(hit.id, 'Umbenannt'))
     expect(shown()?.displayName).toBe('Umbenannt')
+    expect(shown()?.revisionFacts).toEqual({ revision: 'C' })
   })
 })
 

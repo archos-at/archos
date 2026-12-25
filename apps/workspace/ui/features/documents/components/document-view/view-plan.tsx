@@ -24,6 +24,8 @@ import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
+import { FileNameIndexNote } from '@/features/documents/file-name-index-note'
+import { indexCodeOf } from '../file-list-columns'
 import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
@@ -281,7 +283,16 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         stageCorner={
           interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
-            <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+            <div className="flex flex-wrap items-center gap-1">
+              <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+              {review.revisions.isCurrent && (
+                <FileNameIndexNote
+                  inName={file.revisionFacts?.fileNameSaysIndex}
+                  titleBlock={indexCodeOf(file)}
+                  className="bg-desk rounded-control px-2.5 py-1"
+                />
+              )}
+            </div>
           ) : undefined
         }
         stageOverlay={

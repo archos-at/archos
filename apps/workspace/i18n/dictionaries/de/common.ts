@@ -211,4 +211,7 @@ export const common: typeof en.common = {
     deletedOnTitle: 'Der Ordner, aus dem das stammt, wurde am {date} endgültig gelöscht.',
     erased: 'Inhalt entfernt: Quelle gelöscht',
   },
+  indexInName: {
+    says: 'Dateiname nennt Index {inName}, Plankopf Index {titleBlock}',
+  },
 }

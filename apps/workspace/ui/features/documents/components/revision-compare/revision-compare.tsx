@@ -23,6 +23,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { ChangesButton } from './changes-button'
 import { ChangeList, ChangesRail } from './change-list'
+import { FileNameIndexNotes } from '@/features/documents/file-name-index-note'
 import type { MarkPlaces } from './mark-place'
 import { RecheckList } from './recheck-list'
 import { heldMoves } from './lib/findings'
@@ -491,7 +492,7 @@ export function RevisionCompare({
           )}
         </DialogHeader>
 
-        {finalNotice || (wide && (blocked || !span.differs)) ? (
+        {finalNotice || (wide && !visual.indexDisagreements?.length && (blocked || !span.differs)) ? (
           <div />
         ) : (
           <div
@@ -505,12 +506,10 @@ export function RevisionCompare({
               {phone && <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">{sheetControls}</div>}
               {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
             </div>}
+            <FileNameIndexNotes found={visual.indexDisagreements} />
             {!blocked && span.differs && (
               <p className="text-warning text-xs" role="status" data-testid="compare-page-count-note">
-                {t('compare.pageCountDiffers', {
-                  older: olderSource?.pageCount ?? 0,
-                  newer: newerSource?.pageCount ?? 0,
-                })}
+                {t('compare.pageCountDiffers', { older: olderSource?.pageCount ?? 0, newer: newerSource?.pageCount ?? 0 })}
               </p>
             )}
           </div>

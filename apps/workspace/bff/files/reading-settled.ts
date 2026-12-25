@@ -17,8 +17,8 @@ export async function runReadingSettled(organizationId: string, payload: Reading
   if (!row || row.status !== 'completed') return
   const reading = { documentId: told.id, metadata: metadataOfLearned(told), superseded: supersededOf(told) }
   await projectReadings(organizationId, [reading])
-  publishShelfChanged(organizationId, documentShelf(row))
   await storePageMapOf(organizationId, told)
+  publishShelfChanged(organizationId, documentShelf(row))
   await storePermitRecordOf(organizationId, told)
   if (await linkChosenRevision(organizationId, row, attempt)) await projectReadings(organizationId, [reading])
 }

@@ -8,9 +8,13 @@ import type { Document } from '@/lib/db/schema/documents'
 
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
+vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
+vi.mock('@/lib/sheets/drawn-documents', () => ({ documentsDrawnOnPageOne: vi.fn(async () => new Set(['doc-b', 'doc-a'])) }))
 
 import { getAccessibleDocument } from './access'
-import { compareRevisionVisually } from './revision-compare-service'
+import { deliveryOf } from './index-in-name'
+import { reconcileDocumentStatuses } from './reconcile-status'
+import { compareRevisionVisually } from './revision-visual-compare'
 import { NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession
@@ -58,11 +62,25 @@ describe('compareRevisionVisually', () => {
     mockFetch.mockResolvedValue(answer({ regions: [REGION], summary: ['Die Wand ist nach Osten gerückt.'] }))
     vi.mocked(getAccessibleDocument).mockReset()
     documentsById(NEWER, OLDER)
+    vi.mocked(reconcileDocumentStatuses).mockImplementation(async (rows) => rows as never)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
+  })
+
+  it('says which of the two files is named with another index than its title block prints', async () => {
+    documentsById(doc({ id: 'doc-b', filename: 'Plan_Index_B.pdf' }), doc({ id: 'doc-a', filename: 'Plan_Index_A.pdf' }))
+    const read = (row: unknown) => {
+      const { id, filename } = row as Document
+      return { id, filename, contentHash: 'h', pageCount: 1, metadata: deliveryOf({ name: filename }, 'h'), revisionFacts: { revision: id === 'doc-b' ? 'C' : 'A' } }
+    }
+    vi.mocked(reconcileDocumentStatuses).mockImplementation(async (rows) => rows.map(read) as never)
+
+    const result = await compareRevisionVisually(session, 'doc-b', 'doc-a', 1)
+
+    expect(result.index_disagreements).toEqual([{ name: 'Plan_Index_B.pdf', name_says_index: 'B', title_block_says_index: 'C' }])
   })
 
   it('asks for READ access to both documents, tells the backend their ids beside their file names and the page, and returns boxes and words', async () => {

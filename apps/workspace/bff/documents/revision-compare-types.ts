@@ -136,6 +136,13 @@ const listOf = <T>(raw: unknown, schema: z.ZodType<T>, max: number): T[] =>
     .flatMap((parsed) => (parsed.success ? [parsed.data] : []))
     .slice(0, max)
 
+const nameAgainstTitleBlockSchema = z.object({
+  name: z.string().min(1),
+  name_says_index: z.string().min(1).max(16),
+  title_block_says_index: z.string().min(1).max(16),
+})
+export type NameAgainstTitleBlock = z.infer<typeof nameAgainstTitleBlockSchema>
+
 export type CompareMethod = 'geometry' | 'vision'
 
 /** [a, b, c, d, e, f]: a point (x, y) in shares of the older page lies at (a·x + c·y + e, b·x + d·y + f) on the newer. */
@@ -149,6 +156,7 @@ export interface RevisionVisualChanges {
   facts?: CompareFacts | null
   openings?: CompareOpening[]
   moves?: CompareMove[]
+  index_disagreements?: NameAgainstTitleBlock[]
 }
 
 const matrixSchema = z.array(z.number().finite()).length(6)
@@ -168,7 +176,9 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
     .flatMap((line) => (typeof line === 'string' && line.trim() ? [line.trim()] : []))
     .slice(0, MAX_SUMMARY_LINES)
   const words = regions.length === 0 && summary.length === 0 ? [NO_VISIBLE_CHANGE] : summary
-  if (body.method !== 'geometry') return { regions, summary: words }
+  const disagreements = listOf(body.index_disagreements, nameAgainstTitleBlockSchema, 2)
+  const named = disagreements.length > 0 ? { index_disagreements: disagreements } : {}
+  if (body.method !== 'geometry') return { regions, summary: words, ...named }
   const placed = alignmentSchema.safeParse(body.alignment)
   const facts = factsSchema.safeParse(body.facts)
   return {
@@ -179,5 +189,6 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
     facts: facts.success ? facts.data : null,
     openings: listOf(body.openings, openingSchema, MAX_OPENINGS),
     moves: listOf(body.moves, moveSchema, MAX_MOVES),
+    ...named,
   }
 }

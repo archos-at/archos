@@ -1,5 +1,5 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
-import { compareRevisionVisually } from '@/lib/documents/revision-compare-service'
+import { compareRevisionVisually } from '@/lib/documents/revision-visual-compare'
 import { revisionCompareBodySchema } from '@/lib/documents/revision-compare-types'
 
 type Params = { id: string }

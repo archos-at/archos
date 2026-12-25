@@ -197,6 +197,12 @@ describe('RevisionCompare pages', () => {
     expect(screen.getAllByTestId('compare-page')).toHaveLength(1)
   })
 
+  it('says beside sheets of one length that a file name states another index', async () => {
+    visual.current = idleVisual({ indexDisagreements: [{ name: 'Grundriss_C.pdf', name_says_index: 'C', title_block_says_index: 'B' }] })
+    await open(setup(1, 1))
+    expect(screen.getByRole('note')).toHaveTextContent('Grundriss_C.pdf: File name says index C, title block index B')
+  })
+
   it('does not keep a page number that does not exist in the box', async () => {
     await open(setup(5, 5))
     const box = within(screen.getByRole('navigation')).getByRole('textbox')
@@ -374,6 +380,15 @@ describe('RevisionCompare: the agent marks the changes', () => {
     expect(screen.queryByText('Alt')).not.toBeInTheDocument()
     expect(mark()).toHaveTextContent('Page 1 is marked')
     expect(mark()).toBeDisabled()
+  })
+
+  it('says which of the two files is named with another index than its title block prints', async () => {
+    visual.current = idleVisual({
+      state: 'done',
+      indexDisagreements: [{ name: 'Grundriss_B.pdf', name_says_index: 'B', title_block_says_index: 'C' }],
+    })
+    await open(setup(1, 1))
+    expect(screen.getByRole('note')).toHaveTextContent('Grundriss_B.pdf: File name says index B, title block index C')
   })
 
   it('keeps the facts about the whole page off the single changes, also when there are as many', async () => {

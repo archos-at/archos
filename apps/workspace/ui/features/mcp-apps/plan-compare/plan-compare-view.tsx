@@ -10,6 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import { cn } from '@/lib/utils'
+import { FileNameIndexNotes } from '@/features/documents/file-name-index-note'
 import type { CompareRegion } from '@/lib/documents/revision-compare-types'
 import { callTool, pictureOf, ToolRefusal, tellAssistant } from '../host/call-tool'
 import { EnlargeButton } from '../host/enlarge-button'
@@ -115,6 +116,7 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
           {t('planCompare.against', { name: compared.olderName })}
         </p>
       </header>
+      <FileNameIndexNotes found={compared.indexDisagreements} />
       {missing && <Notice testId="plan-compare-missing">{t('planCompare.noPage', { page: missing.page })}</Notice>}
       <div className={cn('grid gap-4', fullscreen && 'md:grid-cols-[minmax(0,1fr)_22rem]')}>
         {sheets.state === 'failed' ? (

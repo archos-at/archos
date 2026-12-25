@@ -15,13 +15,9 @@ import type { Document } from '@/lib/db/schema/documents'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { collectionFileRef } from './collection-file-ref'
 import { loadForRevisions } from './revision-access'
-import { parseRevisionVisualChanges, type RevisionVisualChanges } from './revision-compare-types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const BACKEND_TIMEOUT_MS = 120_000
-
-const compareUrl = (backendUrl: string, collectionName: string): string =>
-  `${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/revision-compare`
 
 export async function postToBackend(session: AuthorizedSession, url: string, body: object): Promise<Response> {
   try {
@@ -72,26 +68,4 @@ export async function loadRevisionPair(session: AuthorizedSession, newerId: stri
     })
   }
   return [newer, older]
-}
-
-export async function compareRevisionVisually(
-  session: AuthorizedSession,
-  newerId: string,
-  olderId: string,
-  page: number,
-): Promise<RevisionVisualChanges & { older_name: string; newer_name: string }> {
-  const [newer, older] = await loadRevisionPair(session, newerId, olderId)
-  const response = await postToBackend(session, compareUrl(getBackendUrl(), newer.collectionName), {
-    older: older.filename,
-    newer: newer.filename,
-    older_id: older.id,
-    newer_id: newer.id,
-    page,
-  })
-  if (!response.ok) {
-    console.warn('[Fassung compare] backend refused:', response.status)
-    throw refusalFor(response.status)
-  }
-  const raw: unknown = await response.json().catch(() => null)
-  return { ...parseRevisionVisualChanges(raw), older_name: older.filename, newer_name: newer.filename }
 }

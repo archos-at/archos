@@ -209,4 +209,7 @@ export const common = {
     deletedOnTitle: 'The folder this came from was permanently deleted on {date}.',
     erased: 'Content removed: source deleted',
   },
+  indexInName: {
+    says: 'File name says index {inName}, title block index {titleBlock}',
+  },
 }

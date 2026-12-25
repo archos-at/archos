@@ -449,7 +449,7 @@ describe('what the uploader chose is written on the row, for the declaration to 
 
     await uploadDocument(session, { ...makeInput({ name: 'Grundriss_EG_Index_C.pdf' }), revisionOf: OLDER_ID }, REQUEST)
 
-    expect(rowMetadata()).toEqual({ filingChoice: { revisionOfId: OLDER_ID, chosenAt: expect.any(String) }, ingestContentHash: HASH })
+    expect(rowMetadata()).toMatchObject({ filingChoice: { revisionOfId: OLDER_ID, chosenAt: expect.any(String) }, ingestContentHash: HASH })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'document.uploaded', metadata: expect.objectContaining({ revisionOf: OLDER_ID }) }),
     )
@@ -465,7 +465,7 @@ describe('what the uploader chose is written on the row, for the declaration to 
 
     expect(files.upload).toHaveBeenCalledTimes(1)
     expect(result).toMatchObject({ revisionOfIgnored: reason })
-    expect(rowMetadata()).toBeNull()
+    expect(rowMetadata()).not.toHaveProperty('filingChoice')
     const metadata = vi.mocked(recordAuditEvent).mock.calls.find(([event]) => event.action === 'document.uploaded')?.[0].metadata
     expect(metadata).toMatchObject({ revisionOfIgnored: reason })
     expect(metadata).not.toHaveProperty('revisionOf')
@@ -987,5 +987,16 @@ describe('restricted folders (ADR-0087)', () => {
   it('refuses an upload into a folder the uploader may not see, as not found', async () => {
     await expect(uploadDocument(session, { ...makeInput(), folderId: HIDDEN }, REQUEST)).rejects.toBeInstanceOf(NotFoundError)
     expect(files.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('uploadToShelf — the index a content arrived under', () => {
+  it('records it for the name the file came in under, on a new document and on one that keeps its own name', async () => {
+    await uploadDocument(session, makeInput({ name: 'Plan_Index_B.pdf' }), REQUEST)
+    vi.mocked(findLiveDocumentByFilename).mockResolvedValue(makeLiveDocumentMatch({ id: 'doc-1', filename: 'Plan_Index_B.pdf', contentHash: 'sha256:old' }))
+    await uploadDocument(session, { ...makeInput({ name: 'Plan_Index_B.pdf' }), arrivedAs: 'Plan_Index_C.pdf' }, REQUEST)
+
+    expect(vi.mocked(insertDocument).mock.calls[0][0].metadata).toEqual({ arrivedNameIndex: { index: 'B', contentHash: HASH } })
+    expect(vi.mocked(replaceDocumentFile).mock.calls[0][2].metadata).toEqual({ arrivedNameIndex: { index: 'C', contentHash: HASH } })
   })
 })

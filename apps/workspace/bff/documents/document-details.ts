@@ -20,6 +20,8 @@ import { versionStanding } from './version-standing'
 import { listIssuedRevisionStates } from './sheet-revisions-repository'
 import { currentRevisionOf } from './sheet-revision-facts'
 import { withMappedDrawings } from './dossier'
+import { arrivedNameIndexOf } from './arrived-name-index'
+import { withIndexInName } from './index-in-name'
 import { countDrawingPages } from '@/lib/sheets/service'
 
 const VISUAL_DETAILS_TIMEOUT_MS = 10_000
@@ -119,7 +121,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     tags: reconciled.tags,
     topics: reconciled.topics,
     capture: reconciled.capture,
-    revisionFacts: reconciled.revisionFacts,
+    revisionFacts: withIndexInName({ ...reconciled, arrivedNameIndex: arrivedNameIndexOf(reconciled.metadata) }, mappedDrawings > 0),
     dossier: reconciled.dossier,
     docReferences: reconciled.docReferences,
     coverage: withMappedDrawings(reconciled.coverage ?? null, mappedDrawings),

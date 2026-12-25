@@ -1,5 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/client'
-import { byImportance, isMinor, parseRevisionVisualChanges, type CompareAlignment, type CompareRegion } from '@/lib/documents/revision-compare-types'
+import { byImportance, isMinor, parseRevisionVisualChanges, type CompareAlignment, type CompareRegion, type NameAgainstTitleBlock } from '@/lib/documents/revision-compare-types'
 
 export interface ComparePair {
   newer: string
@@ -16,6 +16,7 @@ export interface ComparedPage {
   /** Places that changed beyond the ones the comparison marks. */
   unmarked: number
   summary: string[]
+  indexDisagreements: NameAgainstTitleBlock[]
 }
 
 type Fields = Readonly<Record<string, unknown>>
@@ -38,7 +39,7 @@ export function comparedPageOf(result: Pick<CallToolResult, 'structuredContent' 
   const olderName = textOf(raw.older_name)
   const newerName = textOf(raw.newer_name)
   if (result.isError || !olderName || !newerName) return null
-  const { regions, summary, alignment, facts } = parseRevisionVisualChanges(raw)
+  const { regions, summary, alignment, facts, index_disagreements: indexDisagreements = [] } = parseRevisionVisualChanges(raw)
   const ranked = byImportance(regions)
   const changes = ranked.filter((region) => !isMinor(region))
   return {
@@ -49,6 +50,7 @@ export function comparedPageOf(result: Pick<CallToolResult, 'structuredContent' 
     minor: changes.length > 0 ? ranked.filter(isMinor) : [],
     unmarked: facts?.unmarked ?? 0,
     summary,
+    indexDisagreements,
   }
 }
 

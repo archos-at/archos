@@ -21,6 +21,7 @@ export interface UseRevisionVisualChanges {
   facts?: CompareFacts | null
   openings?: CompareOpening[]
   moves?: CompareMove[]
+  indexDisagreements?: RevisionVisualChanges['index_disagreements']
   errorStatus: number | null
   run: (page: number) => Promise<void>
 }
@@ -94,6 +95,6 @@ export function useRevisionVisualChanges(
     [newerId, olderId],
   )
 
-  const { regions, summary, alignment, facts, openings, moves } = changes
-  return { state, regions, summary, alignment, facts, openings, moves, errorStatus, run }
+  const { regions, summary, alignment, facts, openings, moves, index_disagreements: indexDisagreements } = changes
+  return { state, regions, summary, alignment, facts, openings, moves, indexDisagreements, errorStatus, run }
 }
