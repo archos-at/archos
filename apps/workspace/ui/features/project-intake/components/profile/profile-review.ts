@@ -1,7 +1,7 @@
 import type { Locale, Translator } from '@/i18n'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import { baseKeyOf, displayValue, questionForKey } from '../../lib/display'
-import type { DerivationReview, IntakeDecision, IntakeView, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
+import type { DerivationReview, IntakeDecision, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
 
 export const TOP_FINDINGS = 5
 

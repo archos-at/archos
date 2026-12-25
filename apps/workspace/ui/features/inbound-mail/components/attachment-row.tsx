@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,

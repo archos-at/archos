@@ -3,7 +3,7 @@ import { resolveDocumentsByName } from '@/features/documents/lib/documents-by-na
 import { resolveDocumentsById } from '@/features/documents/documents-by-id'
 import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { isUuidString } from '@/lib/ids'
-import { renderCrop } from '@/features/knowledge/lib/render-crop'
+import { renderCrop } from '@/features/knowledge/page-clip'
 import { pageTextChunks } from '@/features/knowledge/lib/pdf-text-chunks'
 import { locatePassage, passageBounds } from '@/features/knowledge/lib/passage-highlight'
 import { documentParameters, loadPdfjs, readPageTextItems } from '@/features/knowledge/lib/pdfjs-runtime'
