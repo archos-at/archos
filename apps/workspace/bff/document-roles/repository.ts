@@ -5,7 +5,7 @@ import { documentVisibleTo, internalRead, type DocumentReader } from '@/lib/docu
 import { documentRoles } from '@/lib/db/schema/document-roles'
 import { documents } from '@/lib/db/schema/documents'
 import type { DbTransaction } from '@/lib/storage/repository'
-import type { DocumentRole, RoleConfidence, RoleSource } from '@/lib/project-profile/document-roles'
+import type { DocumentRole } from '@/lib/project-profile/document-roles'
 
 export interface DocumentRoleBinding {
   id: string
@@ -13,8 +13,6 @@ export interface DocumentRoleBinding {
   documentId: string
   role: DocumentRole
   scopeInstanceId: string | null
-  confidence: RoleConfidence
-  source: RoleSource
   createdBy: string
   createdAt: Date
   filename: string
@@ -27,8 +25,6 @@ const SELECTION = {
   documentId: documentRoles.documentId,
   role: documentRoles.role,
   scopeInstanceId: documentRoles.scopeInstanceId,
-  confidence: documentRoles.confidence,
-  source: documentRoles.source,
   createdBy: documentRoles.createdBy,
   createdAt: documentRoles.createdAt,
   filename: documents.filename,
@@ -89,8 +85,6 @@ export interface InsertBindingInput {
   documentId: string
   role: DocumentRole
   scopeInstanceId: string | null
-  confidence: RoleConfidence
-  source: RoleSource
   createdBy: string
 }
 
