@@ -1,15 +1,11 @@
 import 'server-only'
 import { withSystemReader } from '@/lib/db/tenant-context'
-import type { ReadingFailure } from './reading-failure'
 import { markDocumentIngestFailed } from './repository/failing'
-import { listStuckExtractions, type StuckBecause, type StuckExtraction } from './repository/ingest-state'
+import { listStuckExtractions, type StuckExtraction } from './repository/ingest-state'
 
 export const STUCK_AFTER_MINUTES = 15
 
 export const STUCK_BATCH = 50
-
-/** A job that never started read nothing, so the person may simply read again; one that died may have choked on the file. */
-const FAILED_AS: Readonly<Record<StuckBecause, ReadingFailure>> = { job_lost: 'extraction_failed', never_started: 'dispatch_failed' }
 
 export interface StuckProcessingSweepResult {
   checked: number
@@ -23,11 +19,11 @@ async function recoverRows(rows: StuckExtraction[]): Promise<StuckProcessingSwee
   for (const row of rows) {
     try {
       const failed = await withSystemReader(row.organizationId, 'ingestion-recovery', () =>
-        markDocumentIngestFailed(row.id, row.organizationId, FAILED_AS[row.because], 'sweep', { backgroundJobId: row.jobId })
+        markDocumentIngestFailed(row.id, row.organizationId, 'extraction_failed', 'sweep', { backgroundJobId: row.jobId })
       )
       result[failed ? 'failed' : 'gone'] += 1
     } catch (error) {
-      console.error('[documents] could not fail document', row.id, 'left at processing by an extraction that will not end', error)
+      console.error('[documents] could not fail document', row.id, 'left at processing by a dead extraction', error)
       result.errors += 1
     }
   }

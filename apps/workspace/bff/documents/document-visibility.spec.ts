@@ -387,7 +387,7 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   },
   'lib/documents/repository/ingest-state.ts#listStuckExtractions': {
     makes: ['internal:ingest'],
-    why: 'Sweep: model extractions whose job was lost or never started, held by definition while they run. Ids to a job, nothing to a person.',
+    why: 'Sweep: model extractions whose job was lost, held by definition while they run. Ids to a job, nothing to a person.',
   },
   'lib/documents/repository/ingest-state.ts#listUnsettledDocuments': {
     makes: ['internal:ingest'],

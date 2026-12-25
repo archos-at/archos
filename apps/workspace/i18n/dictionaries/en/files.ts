@@ -1326,7 +1326,6 @@ export const files = {
     headlineAll: '{count, plural, one {The document is read} other {All # documents read}}',
     headlineAllOfKnowledge: '{count, plural, one {The one knowledge-base document is read} other {All # knowledge-base documents read}}',
     headlineSome: '{readable} of {count, plural, one {# document} other {# documents}} read',
-    headlineReading: '{count, plural, one {The document is being read} other {All # documents are being read}}',
     headlineNone: '{count, plural, one {The document is not read yet} other {None of the # documents read yet}}',
     headlineNothingToRead: '{count, plural, one {# document, not part of the knowledge base} other {# documents, none part of the knowledge base}}',
     unreadHint: '{count, plural, one {# document could not be read.} other {# documents could not be read.}}',
