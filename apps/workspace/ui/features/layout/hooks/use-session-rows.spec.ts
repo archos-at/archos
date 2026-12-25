@@ -42,7 +42,7 @@ describe('useSessionRows', () => {
     const waiting = (patch: Partial<Conversation['messages'][number]> = {}): Conversation => ({
       ...conversation('waiting', new Date(2026, 8, 26)),
       messages: [
-        { id: 'w-1', role: 'assistant', content: 'Files: Share file', timestamp: new Date(2026, 8, 26), messageType: 'prompt', promptId: 'p1', promptProposalId: 'prop-1', ...patch },
+        { id: 'w-1', role: 'assistant', content: 'Files: Share file', timestamp: new Date(), messageType: 'prompt', promptId: 'p1', promptProposalId: 'prop-1', ...patch },
       ],
     })
     const activityWith = (chat: Conversation) => {

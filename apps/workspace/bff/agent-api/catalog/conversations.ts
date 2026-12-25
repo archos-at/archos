@@ -53,7 +53,7 @@ export const conversationsOperations = [
     summary: 'List the conversations the person can see',
     description:
       'The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and ' +
-      'unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
+      'what calls the person there: a question that waits for them, or an answer they have not read. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
       'Its ids feed conversation-get `view: one` and `view: messages`.',
     method: 'GET',
     path: '/api/conversations',

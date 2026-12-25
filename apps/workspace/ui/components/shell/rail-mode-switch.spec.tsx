@@ -122,3 +122,26 @@ describe('folded, the switch stands upright: the person on top, the project belo
     expect(push.mock.calls).toEqual([['/app/projects/p1/chat']])
   })
 })
+
+describe('a chat that waits on the other side', () => {
+  const showCalling = (mode: RailMode, count: number, collapsed = false) =>
+    render(
+      <RailChatsSource value={{ items: [], allHref: '/app/personal/chat', callingOnOtherSide: count }}>
+        <Switch standing={mode} projectIds={['p1']} collapsed={collapsed} />
+      </RailChatsSource>
+    )
+
+  test('puts the dot on the half that leads there, and says how many', () => {
+    showCalling('project', 2)
+    expect(screen.getByRole('link', { name: /Personal/ })).toContainElement(screen.getByTestId('rail-mode-calling'))
+    expect(screen.getByTestId('rail-mode-calling')).toHaveTextContent('2 chats are waiting for you')
+  })
+
+  test('none, no dot; and folded, it stands on the person’s tile', () => {
+    const { unmount } = showCalling('project', 0)
+    expect(document.querySelector('[data-slot="your-turn-dot"]')).toBeNull()
+    unmount()
+    showCalling('project', 1, true)
+    expect(document.querySelector('[data-slot="your-turn-dot"]')?.closest('a')).toHaveAttribute('href', '/app/personal/chat')
+  })
+})
