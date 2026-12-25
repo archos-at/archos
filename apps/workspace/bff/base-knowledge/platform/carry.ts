@@ -1,6 +1,7 @@
 import 'server-only'
 import { sql } from 'drizzle-orm'
-import { recordAuditEvent, SYSTEM_ACTORS } from '@/lib/audit/service'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
+import { SYSTEM_ACTORS } from '@/lib/audit/service'
 import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import type { CarriedFrom } from '@/lib/db/schema/knowledge-platform'
 import { decideInTransaction, type KnowledgeAuditAction } from './decide'
@@ -243,7 +244,5 @@ async function publishCarried(id: string, ctx: CarryContext): Promise<void> {
 }
 
 async function carryAudit(action: KnowledgeAuditAction, targetId: string, metadata: Record<string, string | number | boolean>): Promise<void> {
-  const organizationId = await getPlatformOrganizationId()
-  if (!organizationId) return
-  await recordAuditEvent({ organizationId, actor: { userId: CARRY_ACTOR }, action, targetType: 'knowledge_change_request', targetId, metadata })
+  await recordPlatformAuditEvent({ actor: { userId: CARRY_ACTOR }, action, targetType: 'knowledge_change_request', targetId, metadata })
 }

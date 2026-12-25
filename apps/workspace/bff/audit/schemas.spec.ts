@@ -32,7 +32,7 @@ function carriesAction(node: ts.Node): node is ActionCarrier {
 function emittedAuditActions(): string[] {
   return productionSources(SOURCE_ROOT).flatMap((file) => {
     const source = parseSource(file, SOURCE_ROOT)
-    const writesAudit = nodesOf(source, ts.isIdentifier).some((id) => id.text.startsWith('recordAuditEvent'))
+    const writesAudit = nodesOf(source, ts.isIdentifier).some((id) => /^record(Platform)?AuditEvent/.test(id.text))
     if (!writesAudit) return []
     return nodesOf(source, carriesAction).flatMap((carrier) =>
       nodesOf(carrier, ts.isStringLiteralLike).map((literal) => literal.text),
