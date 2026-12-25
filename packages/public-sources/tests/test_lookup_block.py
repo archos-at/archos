@@ -91,6 +91,21 @@ def test_a_released_record_is_still_checked_and_a_licensed_one_refused():
         )
 
 
+def test_a_released_record_carrying_retired_lookup_keys_is_still_read():
+    from public_sources.source import parse_released_source
+
+    lookup = _listed_portal()["lookup"]
+    old = _listed_portal(
+        case_law_signals=["ruling"],
+        search_guidance="Search terms.",
+        collections=[{**lookup["collections"][0], "guide": "the code", "plannable": False}],
+    )
+
+    assert parse_released_source(old).lookup == parse_released_source(_listed_portal()).lookup
+    with pytest.raises(SourceError, match="case_law_signals"):
+        parse_source(old)
+
+
 def _listed_portal(**lookup) -> dict:
     return {
         "id": "xa-gazette",
