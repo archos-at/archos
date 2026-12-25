@@ -39,12 +39,13 @@ beforeEach(() => {
 
 describe('JOB_HANDLERS.project_intake_read', () => {
   it('starts the reading as the uploader’s session of today', async () => {
+    const read = { projectId: PROJECT, requester: { userId: 'anna', email: 'anna@example.test' } }
     expect(await JOB_HANDLERS.project_intake_read({ organizationId: 'org-1', payload, attempts: 1 })).toEqual({
       done: true,
-      payload,
+      payload: read,
     })
     expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({ userId: 'anna', email: 'anna@example.test', organizationId: 'org-1' })
-    expect(runIntakeReadSlice).toHaveBeenCalledWith(NOW_SESSION, payload)
+    expect(runIntakeReadSlice).toHaveBeenCalledWith(NOW_SESSION, read)
   })
 
   it('ends quietly for an uploader who left', async () => {

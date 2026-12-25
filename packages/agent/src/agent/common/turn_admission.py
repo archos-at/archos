@@ -39,10 +39,7 @@ def _org_key(organization_id: str) -> str:
     return f"turns:active:{organization_id}"
 
 
-class TurnAdmissionError(RuntimeError):
-    def __init__(self, message: str, retry_after_seconds: int = 15):
-        super().__init__(message)
-        self.retry_after_seconds = retry_after_seconds
+class TurnAdmissionError(RuntimeError): ...
 
 
 _local_slots: dict[str, dict[str, float]] = {}

@@ -55,7 +55,7 @@ import { CHUNKS_PER_SLICE, ROOT_SORT_CHUNK } from './root-sort-types'
 const SESSION = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
 const PAYLOAD: RootSortPayload = {
   runId: '00000000-0000-4000-8000-0000000000aa',
-  requester: { userId: 'user-1', email: 'a@b.c', organizationMembershipId: 'm1', role: 'member', permissions: [] },
+  requester: { userId: 'user-1', email: 'a@b.c' },
 }
 const ids = (count: number, prefix = 'd') => Array.from({ length: count }, (_, index) => `${prefix}${index}`)
 

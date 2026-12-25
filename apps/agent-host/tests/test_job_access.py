@@ -341,4 +341,4 @@ def test_job_routes_under_auth_through_the_middleware_chain(db_url, auth_on, mon
 
     assert internal.status_code == 404
     assert internal.json()["detail"] == "Job not found: job-missing"
-    assert no_token.status_code == 403
+    assert no_token.status_code == 401

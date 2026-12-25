@@ -13,7 +13,6 @@ import { formatRelativeTime } from '@/lib/format'
 import { keepUnitsTogether } from '@/lib/text/keep-units'
 import { termSegments } from '@/lib/text/term-segments'
 import {
-  isPageHit,
   SEARCH_KINDS,
   type AnnotationHit,
   type ConversationHit,
@@ -203,7 +202,7 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
   return (
     <ResultRow
       href={documentHitHref(hit, from)}
-      icon={isPageHit(hit) ? NotebookText : FileText}
+      icon={hit.isPage ? NotebookText : FileText}
       ownIcon={hit.pageIcon}
       title={
         <>

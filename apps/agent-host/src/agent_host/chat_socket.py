@@ -71,7 +71,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-REFUSAL_RETRY_AFTER_SECONDS = 5
 
 BUSY_REFUSAL = "The conversation is running another turn; ask again once it has finished."
 
@@ -253,7 +252,7 @@ class ChatSocket:
         return await self.registry.hold_conversation(message.conversation_id, message.message_id)
 
     async def _refuse(self, turn: RunningTurn, text: str) -> None:
-        refusal = TurnRefusal(text, retry_after_seconds=REFUSAL_RETRY_AFTER_SECONDS)
+        refusal = TurnRefusal(text)
         await turn.finish(refused(refusal, message_id=turn.message_id))
         turn.after_terminal()
         self.registry.finish_turn(turn)
