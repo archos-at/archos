@@ -2289,6 +2289,14 @@
         "Eintrag im Projektgedächtnis ändern"
       ]
     },
+    "memory-get#decision-topics": {
+      "en": [
+        "topics used for decisions"
+      ],
+      "de": [
+        "Themen der Entscheidungen"
+      ]
+    },
     "memory-get#organization": {
       "en": [
         "organization memory"
@@ -2836,6 +2844,14 @@
       ],
       "de": [
         "Rechtsgrundlage bestätigen"
+      ]
+    },
+    "project-update#decision-topic": {
+      "en": [
+        "rename a decision topic"
+      ],
+      "de": [
+        "Thema der Entscheidungen umbenennen"
       ]
     },
     "project-update#delete": {

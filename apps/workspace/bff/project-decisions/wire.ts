@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
 import { calendarDaySchema } from '@/lib/calendar-day'
-import { MEMORY_TOPIC_MAX_LENGTH, memoryTopicField } from '@/lib/memory-topics/wire'
+import { MEMORY_TOPIC_MAX_LENGTH, memoryTopicField, memoryTopicRenameSchema } from '@/lib/memory-topics/wire'
 import {
   DECISION_ACTS,
   DECISION_ANSWERS,
@@ -45,6 +45,14 @@ const revision = z.number().int().min(1).describe('The `revision` last read. Ano
 const teamStatement = sentence
   .nullable()
   .describe('With `internal`: what everyone else in the project reads in its place. Null leaves them a hint whom to ask.')
+
+const appliesTo = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_DECISION_PART)
+  .nullable()
+  .describe('The part of the project it is about, such as "Haus B" or "Dach", in the spelling the project uses. Null or left out: the whole project.')
 
 const decider = {
   decidedByUserId: z
@@ -93,7 +101,7 @@ const replacedSchema = z
       .max(MAX_DECISION_PART)
       .nullable()
       .optional()
-      .describe('The part it replaces the earlier one for, such as "Haus B". The earlier one then goes on holding for the rest.'),
+      .describe('The part it replaces the earlier one for, such as "Haus B". The earlier one then goes on holding for the rest. Null: all of it. Left out: the part this decision applies to, where the earlier one covers more.'),
   })
   .strict()
 const replaces = z
@@ -108,6 +116,7 @@ export const recordDecisionSchema = z
     statement: sentence.describe('What was decided, or the question still open, in one sentence and in the person’s words. A leaning is an open question.'),
     open: z.boolean().optional().describe('True for a question nobody has decided yet.'),
     topic: memoryTopicField.optional(),
+    appliesTo: appliesTo.optional(),
     ...decider,
     reason: reason.optional().describe('Why, only where somebody said it.'),
     source: z
@@ -140,6 +149,7 @@ export const correctDecisionSchema = z
     revision,
     statement: sentence.optional().describe('A slip, not a change of mind: a changed decision is a new one that replaces this.'),
     topic: memoryTopicField.optional(),
+    appliesTo: appliesTo.optional(),
     reason: reason.optional(),
     decidedOn: decider.decidedOn,
     basis: decider.basis,
@@ -208,6 +218,13 @@ export type DecisionAnswerRequest = AnswerDecisionsRequest['answers'][number]
 export const listDecisionsQuerySchema = z.object({
   standing: z.enum(DECISION_STANDINGS).optional().describe('Only these: `confirmed` holds now, `unconfirmed` waits for one person, `open` is undecided, `replaced` and `not_decided` are history.'),
   topic: z.string().max(200).optional().describe('Only this topic, as `topics` of the answer names it.'),
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('Only those that hold every one of these words, in the sentence, question, reason, topic or a decider without an account. Part of a word is enough: `window` finds `windowsill`.'),
   waitingForMe: z.enum(['true']).optional().describe('Only what the person has to confirm.'),
   ...pageQueryShape,
 })
@@ -252,6 +269,8 @@ export const decisionViewSchema = z.object({
   statement: z.string(),
   question: z.string().nullable(),
   topic: z.string().nullable(),
+  /** Null: the whole project. */
+  appliesTo: z.string().nullable(),
   standing: z.enum(DECISION_STANDINGS),
   decidedByUserId: z.string().nullable(),
   decidedByName: z.string().nullable(),
@@ -279,8 +298,8 @@ export type DecisionView = z.infer<typeof decisionViewSchema>
 
 /** A decision as the card of a change to it shows it. */
 export const namedDecisionSchema = decisionViewSchema.pick({
-  id: true, number: true, statement: true, question: true, standing: true, topic: true, reason: true, decidedByName: true, decidedOn: true, basis: true,
-  teamStatement: true, replaces: true, sources: true, revision: true,
+  id: true, number: true, statement: true, question: true, standing: true, topic: true, appliesTo: true, reason: true, decidedByName: true, decidedOn: true, basis: true,
+  teamStatement: true, internal: true, replaces: true, sources: true, revision: true,
 })
 export type NamedDecision = z.infer<typeof namedDecisionSchema>
 
@@ -331,6 +350,18 @@ export const answeredDecisionsSchema = z.object({
   ),
 })
 export type AnsweredDecisions = z.infer<typeof answeredDecisionsSchema>
+
+const topicCounts = z.array(z.object({ name: z.string(), count: z.number() }))
+/** The names to choose from, most used first. */
+export const decisionTopicsSchema = z.object({
+  topics: topicCounts,
+  /** Used in other projects this person opens, and not yet in this one. */
+  officeTopics: topicCounts,
+  parts: topicCounts,
+})
+export type DecisionTopics = z.infer<typeof decisionTopicsSchema>
+export const renameDecisionTopicSchema = memoryTopicRenameSchema.strict()
+export type RenameDecisionTopicRequest = z.infer<typeof renameDecisionTopicSchema>
 
 export const DECISION_PARAM = 'decision'
 export const decisionsHref = (projectId: string): string => `/app/projects/${encodeURIComponent(projectId)}/files/decisions`

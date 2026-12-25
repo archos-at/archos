@@ -1,4 +1,5 @@
 import 'server-only'
+import { sharedDecisions } from '@/lib/project-decisions/shared-log'
 import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NotFoundError } from '@/lib/api/errors'
 import { getBackendUrl } from '@/lib/backend-proxy'
@@ -108,11 +109,14 @@ async function fingerprintOperations(
 }
 
 async function knownDecisionsOf(projectId: string, organizationId: string): Promise<string[]> {
-  const items = await listProjectMemory(projectId, { organizationId })
-  return items
-    .filter((item) => item.kind === 'decision' || item.kind === 'constraint')
+  const [logged, items] = await Promise.all([
+    sharedDecisions(organizationId, [projectId], { standing: 'confirmed', limit: EXPERIENCE_KNOWN_DECISIONS_MAX }),
+    listProjectMemory(projectId, { organizationId }),
+  ])
+  const noted = items.filter((item) => item.kind === 'decision' || item.kind === 'constraint').map((item) => item.content)
+  return [...logged.map((decision) => decision.statement), ...noted]
     .slice(0, EXPERIENCE_KNOWN_DECISIONS_MAX)
-    .map((item) => item.content.slice(0, EXPERIENCE_KNOWN_DECISION_MAX_CHARS))
+    .map((content) => content.slice(0, EXPERIENCE_KNOWN_DECISION_MAX_CHARS))
 }
 
 async function writeDecisions(projectId: string, decisions: ExperienceDecision[]): Promise<number> {

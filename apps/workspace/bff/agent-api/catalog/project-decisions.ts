@@ -5,6 +5,7 @@ import {
   decideQuestionSchema,
   listDecisionsQuerySchema,
   recordDecisionSchema,
+  renameDecisionTopicSchema,
   setAttachedSchema,
   setReplacedSchema,
 } from '@/lib/project-decisions/wire'
@@ -129,5 +130,30 @@ export const projectDecisionOperations = [
     body: setAttachedSchema,
     ...readFirst(DECISION_OPERATIONS.attach),
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/attachments/route'),
+  },
+  {
+    name: 'project-decision-topics',
+    domain: 'projects',
+    summary: 'List the topics and parts decisions are sorted by',
+    description:
+      'The topics of the project’s decision log and the parts of the project its decisions apply to, most used first, and `officeTopics`: names the ' +
+      'office already uses in the person’s other projects. Take one of these before you make up a new one.',
+    method: 'GET',
+    path: '/api/projects/[id]/decisions/topics',
+    params: projectParams,
+    load: () => import('@/app/api/projects/[id]/decisions/topics/route'),
+  },
+  {
+    name: 'project-decision-topic-rename',
+    domain: 'projects',
+    summary: 'Rename or merge a topic of the decision log',
+    description:
+      'Moves every decision of the project from topic `from` to `to`; an existing `to` merges, `to: null` ungroups. Each keeps the change in its history. ' +
+      'Answers `{ moved }`. Only a project lead.',
+    method: 'PATCH',
+    path: '/api/projects/[id]/decisions/topics',
+    params: projectParams,
+    body: renameDecisionTopicSchema,
+    load: () => import('@/app/api/projects/[id]/decisions/topics/route'),
   },
 ] as const satisfies readonly AgentOperation[]

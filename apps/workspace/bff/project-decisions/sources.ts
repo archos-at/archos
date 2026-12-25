@@ -12,7 +12,6 @@ import { documentsAttached, stateKey, versionsOfStates, type AttachedDocument } 
 import type { DecisionDocumentState } from './vocabulary'
 import type { DecisionSourceView } from './wire'
 
-export const FIRST_REVISION = 1
 
 /** A document as it is attached: its name and the state it is in are kept, so that a later one shows. */
 export async function documentToAttach(session: AuthorizedSession, { projectId }: DecisionScope, documentId: string) {
@@ -107,7 +106,7 @@ export function sourceView(source: ProjectDecisionSourceRow, seen: Seen, row: Pr
     versionId,
     addedByName: reader.nameOf(source.addedBy),
     addedAt: source.createdAt.toISOString(),
-    later: source.addedRevision > FIRST_REVISION && row.confirmedAt !== null && source.createdAt > row.confirmedAt,
+    later: row.confirmedRevision !== null && source.addedRevision > row.confirmedRevision,
     mayTakeOff: reader.writes && state !== null && source.quote === null && (reader.leads || answersFor.includes(reader.userId)),
   }
 }

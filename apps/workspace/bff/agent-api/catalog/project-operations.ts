@@ -63,7 +63,7 @@ export const projectUpdate = mergeOperations({
   domain: 'projects',
   summary:
     'Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a ' +
-    'person on its record (grants no access)',
+    'person on its record (grants no access); rename a topic of its decisions',
   description:
     'One change to one project per call (`projectId` from project-list); `set` says which, so each change is judged and ' +
     'confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and ' +
@@ -74,7 +74,8 @@ export const projectUpdate = mergeOperations({
     'the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such ' +
     'as an external planner, which grants no access: who may open the project is a project role the person sets; ' +
     '`person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, ' +
-    'its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first.',
+    'its exact name) and `restore` brings it back until it is purged; `decision-topic` renames or merges a topic of its decision log, for a ' +
+    'project lead. Read the current state with project-get first.',
   discriminator: 'set',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-update']),
 })

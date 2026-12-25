@@ -2852,6 +2852,20 @@
     "project-restore"
    ]
   },
+  "project-update#decision-topic": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-topic-rename"
+   ]
+  },
   "project-check#classification": {
    "kind": "variant",
    "domain": "projects",
@@ -5192,6 +5206,20 @@
    "reason": null,
    "routes": [
     "organization-memory-list"
+   ]
+  },
+  "memory-get#decision-topics": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-topics"
    ]
   },
   "memory-change#create": {

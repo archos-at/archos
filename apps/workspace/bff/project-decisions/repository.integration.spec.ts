@@ -9,6 +9,16 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { DecisionReader, NewDecision, Replaced } from './repository'
 
+const embedder = vi.hoisted(() => ({ vectors: null as Record<string, number[]> | null, asked: [] as string[] }))
+vi.mock('@/lib/upload-screening/service', () => ({ maskChatText: vi.fn(async (_organizationId: string, text: string) => ({ text: text.replaceAll('Huber', '[Name]') })) }))
+vi.mock('@/lib/knowledge/embeddings', async (original) => ({
+  ...(await original<typeof import('@/lib/knowledge/embeddings')>()),
+  embedNotes: async (texts: string[]) => {
+    embedder.asked.push(...texts)
+    return embedder.vectors && texts.map((text) => ({ vector: embedder.vectors![text] ?? [0, 0, 1], fingerprint: 'test-embedder' }))
+  },
+}))
+
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
 const ORG = `org_decisions_${STAMP}`
@@ -47,7 +57,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   const insert = (statement: string, values: Partial<NewDecision> = {}, replaces: Replaced[] = [], by = lead) =>
     repo.insertDecision(
       {
-        organizationId: ORG, projectId, statement, question: null, teamStatement: null, topic: null, decidedByUserId: null, decidedByName: null,
+        organizationId: ORG, projectId, statement, question: null, teamStatement: null, topic: null, appliesTo: null, decidedByUserId: null, decidedByName: null,
         decidedOn: null, basis: null, reason: null, internal: false, restrictedFolderIds: null, createdBy: LEAD, byAgent: false, ...waiting, ...values,
       },
       { sources: [], replaces, reader: by, actor: person(LEAD) }
@@ -231,6 +241,87 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
       expect(await as(OTHER_ORG, () => db.select().from(table).where(eq(table.organizationId, ORG)))).toEqual([])
     }
     await expect(record('fremd', { ...confirmed, organizationId: OTHER_ORG })).rejects.toThrow()
+  })
+
+  describe('what everybody in the project reads of it', () => {
+    const shared = async (standing: 'confirmed' | 'open' | 'unconfirmed', near?: { vector: number[]; fingerprint: string }) =>
+      (await import('./shared-log')).sharedDecisions(ORG, [otherProjectId], { standing, limit: 50, near })
+    const inOther = (statement: string, values: Partial<NewDecision> = {}, replaces: Replaced[] = []) => record(statement, { ...confirmed, projectId: otherProjectId, ...values }, replaces)
+
+    it('holds what is in force, names the parts that no longer are, and never an internal one', async () => {
+      const facade = await inOther('Fassade in Klinker', { decidedOn: '2026-10-01', topic: 'Fassade' })
+      const roof = await inOther('Dach in Blech', { decidedOn: '2026-09-01' })
+      await inOther('Fassade Haus B in Lärche', { decidedOn: '2026-10-12' }, [{ decisionId: facade.id, onlyFor: 'Haus B' }])
+      await inOther('Haus C verputzt', { internal: true }, [{ decisionId: facade.id, onlyFor: 'Haus C' }])
+      await inOther('Dach begrünt', { decidedOn: '2026-10-02' }, [{ decisionId: roof.id, onlyFor: null }])
+      await inOther('Honorar pauschal', { internal: true })
+      const shown = (await shared('confirmed')).filter(({ statement }) => statement !== 'Anderswo')
+    expect(shown.map(({ statement, day, replacedFor }) => [statement, day, replacedFor])).toEqual([
+        ['Fassade Haus B in Lärche', '2026-10-12', []],
+        ['Dach begrünt', '2026-10-02', []],
+        ['Fassade in Klinker', '2026-10-01', ['Haus B', null]],
+      ])
+    })
+
+    it('stands in the prompt with its number and whether it holds, names masked', async () => {
+      const { buildDecisionLogBlock } = await import('./prompt-block')
+      expect(await buildDecisionLogBlock(randomUUID(), ORG)).toBe('DECISION_LOG v1\n(nothing recorded yet)')
+      await inOther('Huber wählt die Fliesen', waiting)
+      await inOther('Welche Heizung?', { status: 'open', confirmedBy: null, confirmedAt: null, askedUserId: null, question: 'Welche Heizung?' })
+      const block = await buildDecisionLogBlock(otherProjectId, ORG)
+      expect(block).toMatch(/- \[No\. \d+ \| not confirmed, does not hold yet \| [\d-]+] "\[Name] wählt die Fliesen"/)
+      expect(block).toMatch(/- \[No\. \d+ \| open question \| [\d-]+] "Welche Heizung\?"/)
+      expect(block).toContain('| holds | Fassade | 2026-10-01 | replaced for Haus B, a part] "Fassade in Klinker"')
+      expect(block).not.toMatch(/Honorar|Haus C|Dach in Blech/)
+    })
+
+    it('is found by meaning once that is kept, and a corrected sentence is read anew', async () => {
+      const { keepMeaningOf } = await import('./shared-log')
+      const heating = await inOther('Luft-Wasser-Gerät im Keller')
+      const fees = await inOther('Pauschale 40.000', { internal: true })
+      const near = { vector: [1, 0, 0], fingerprint: 'test-embedder' }
+      const relevanceOf = async (statement: string) => (await shared('confirmed', near)).find((one) => one.statement === statement)?.relevance
+
+      embedder.vectors = { 'Luft-Wasser-Gerät im Keller': [1, 0, 0], 'Fernwärme im Keller': [0, 1, 0] }
+      await Promise.all([heating, fees].map(({ id }) => keepMeaningOf(ORG, id)))
+      expect((await shared('confirmed', near))[0]).toMatchObject({ statement: 'Luft-Wasser-Gerät im Keller', relevance: 1 })
+      expect(embedder.asked).not.toContain('Pauschale 40.000')
+
+      embedder.vectors = null
+      await repo.changeDecision(heating, 'corrected', person(LEAD), { statement: 'Fernwärme im Keller' })
+      expect(await relevanceOf('Fernwärme im Keller')).toBeNull()
+      embedder.vectors = { 'Fernwärme im Keller': [0, 1, 0] }
+      await keepMeaningOf(ORG, heating.id)
+      expect(await relevanceOf('Fernwärme im Keller')).toBe(0)
+      embedder.vectors = null
+    })
+
+    it('is listed by the words it holds, also inside a longer word', async () => {
+      const sought = async (words: string) =>
+        (await repo.listDecisionRows({ organizationId: ORG, projectId: otherProjectId }, lead, { words }, PAGE)).map((row) => row.statement)
+      expect(await sought('LÄRCHE haus')).toEqual(['Fassade Haus B in Lärche'])
+      expect(await sought('klinker fassade')).toEqual(['Fassade in Klinker'])
+      expect(await sought('100%')).toEqual([])
+    })
+  })
+
+  it('renames a topic for the whole project, one entry each, and leaves alone what the lead was never shown', async () => {
+    const [plain, hidden, unsorted, hiddenUnsorted] = [
+      await record('Tür T1 in Eiche', { ...confirmed, topic: 'Tueren' }),
+      await record('Tür T2 nach Angebot', { ...confirmed, topic: 'Tueren', internal: true, createdBy: ENGINEER, confirmedBy: ENGINEER, askedUserId: null }),
+      await record('Schwelle bleibt', { ...confirmed, topic: null }),
+      await record('Skonto für Türen', { ...confirmed, topic: null, internal: true, createdBy: ENGINEER, confirmedBy: ENGINEER, askedUserId: null }),
+    ]
+    const other = reader(JUNIOR, { leads: true })
+    expect(await repo.moveTopic(scope(), other, person(JUNIOR), 'Tueren', 'Türen')).toBe(1)
+    const topicOf = async (id: string) => (await repo.findDecision(scope(), id, reader(id === plain.id || id === unsorted.id ? JUNIOR : ENGINEER)))?.topic
+    expect([await topicOf(plain.id), await topicOf(hidden.id)]).toEqual(['Türen', 'Türen'])
+    expect((await repo.listDecisionEvents(ORG, plain.id)).map(({ act, before, revision }) => [act, before, revision])).toContainEqual(['corrected', { fields: { topic: 'Tueren' } }, 2])
+    await repo.moveTopic(scope(), other, person(JUNIOR), null, 'Rest')
+    expect([await topicOf(unsorted.id), await topicOf(hiddenUnsorted.id)]).toEqual(['Rest', null])
+
+    const across = (await repo.countTopicsAcross(ORG, [projectId])).find(({ name }) => name === 'Türen')
+    expect(across?.count).toBe(1)
   })
 
   it('goes with its project, history included', async () => {

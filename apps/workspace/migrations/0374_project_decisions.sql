@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   "question" text,
   "team_statement" text,
   "topic" text,
+  "applies_to" text,
   "status" text NOT NULL,
   "decided_by_user_id" text,
   "decided_by_name" text,
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   "asked_user_id" text,
   "confirmed_by" text,
   "confirmed_at" timestamp with time zone,
+  "confirmed_revision" integer,
   "internal" boolean DEFAULT false NOT NULL,
   "restricted_folder_ids" uuid[],
   "revision" integer DEFAULT 1 NOT NULL,
@@ -43,7 +45,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   CONSTRAINT project_decisions_status_known CHECK ("status" IN ('open', 'unconfirmed', 'confirmed', 'not_decided')),
   CONSTRAINT project_decisions_basis_known CHECK ("basis" IS NULL OR "basis" IN ('in_writing', 'by_word')),
   CONSTRAINT project_decisions_confirmed_by_a_person
-    CHECK (("status" = 'confirmed') = ("confirmed_by" IS NOT NULL) AND ("confirmed_by" IS NULL) = ("confirmed_at" IS NULL)),
+    CHECK (("status" = 'confirmed') = ("confirmed_by" IS NOT NULL) AND ("confirmed_by" IS NULL) = ("confirmed_at" IS NULL) AND ("confirmed_by" IS NULL) = ("confirmed_revision" IS NULL)),
   CONSTRAINT project_decisions_one_person_asked CHECK ("status" <> 'unconfirmed' OR "asked_user_id" IS NOT NULL),
   CONSTRAINT project_decisions_one_decider CHECK ("decided_by_user_id" IS NULL OR "decided_by_name" IS NULL),
   CONSTRAINT project_decisions_folders_mean_internal CHECK ("restricted_folder_ids" IS NULL OR ("internal" AND cardinality("restricted_folder_ids") > 0)),
@@ -51,7 +53,8 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   CONSTRAINT project_decisions_team_statement_length
     CHECK ("team_statement" IS NULL OR char_length(btrim("team_statement")) BETWEEN 1 AND 1000),
   CONSTRAINT project_decisions_reason_length CHECK (char_length("reason") <= 2000),
-  CONSTRAINT project_decisions_decider_length CHECK (char_length("decided_by_name") <= 120)
+  CONSTRAINT project_decisions_decider_length CHECK (char_length("decided_by_name") <= 120),
+  CONSTRAINT project_decisions_applies_to_length CHECK ("applies_to" IS NULL OR char_length(btrim("applies_to")) BETWEEN 1 AND 120)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decisions_number" ON "project_decisions" ("project_id", "number");
@@ -146,6 +149,22 @@ CREATE INDEX IF NOT EXISTS "idx_project_decision_sources_document" ON "project_d
 CREATE INDEX IF NOT EXISTS "idx_project_decision_sources_organization_id" ON "project_decision_sources" ("organization_id");
 --> statement-breakpoint
 SELECT secure_table('project_decision_sources', 'organization_id = current_org()');
+--> statement-breakpoint
+-- What a decision means, for finding it from other projects. Made from the sentence
+-- after it is stored; `meant` says of which wording, so a corrected one is made anew.
+CREATE TABLE IF NOT EXISTS "project_decision_meanings" (
+  "decision_id" uuid PRIMARY KEY NOT NULL,
+  "organization_id" text NOT NULL,
+  "meant" text NOT NULL,
+  "embedding" real[] NOT NULL,
+  "embedding_model" text NOT NULL,
+  CONSTRAINT project_decision_meanings_decision_fk
+    FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_project_decision_meanings_organization_id" ON "project_decision_meanings" ("organization_id");
+--> statement-breakpoint
+SELECT secure_table('project_decision_meanings', 'organization_id = current_org()');
 --> statement-breakpoint
 -- After secure_table, which grants them. A cascade from the project still deletes: it runs as the owner.
 DO $$ BEGIN

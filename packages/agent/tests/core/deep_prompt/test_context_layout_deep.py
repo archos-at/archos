@@ -51,6 +51,7 @@ def _context(recalled: list[str] | None = None, **turn):
         project_memory=STANDING,
         office_memory='OFFICE_MEMORY v1\n- [org-wide | decision] "Schleuse zum Stiegenhaus"',
         recalled_memory="RECALLED_MEMORY v1\n" + "\n".join(recalled) if recalled else None,
+        decision_log='DECISION_LOG v1\n- [No. 3 | holds | Fassade | 2026-10-12] "Fassade in Lärche"',
         proposal_decisions='PROPOSAL_DECISIONS v1\n- [declined] "GK 5"',
         review_decisions='REVIEW_DECISIONS v1\n- [Aktenvermerk.md | changes_requested] "Schallschutz"',
         folder_descriptions='FOLDER_DESCRIPTIONS v1\n- [Projekt | Fotos] "Baustellenfotos"',
@@ -85,6 +86,7 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         "Tiefgarage geplant",
         "Schleuse zum Stiegenhaus",
         "Feuerwehraufzug?",
+        "Fassade in Lärche",
         '"GK 5"',
         "Schallschutz",
         "Baustellenfotos",
@@ -122,6 +124,7 @@ def test_the_breakpoint_follows_the_parts_that_hold_across_conversations_of_the_
     after = ids[ids.index("project.folders") + 1 : -1]
     assert after == [
         "platform.lessons",
+        "project.log",
         "project.decisions",
         "office.memory",
         "project.memory",

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import {
   DECISION_ACTS,
   DECISION_SOURCES,
@@ -35,6 +35,7 @@ export const projectDecisions = pgTable(
     question: text('question'),
     teamStatement: text('team_statement'),
     topic: text('topic'),
+    appliesTo: text('applies_to'),
     status: text('status').$type<DecisionStatus>().notNull(),
     decidedByUserId: text('decided_by_user_id'),
     decidedByName: text('decided_by_name'),
@@ -44,6 +45,8 @@ export const projectDecisions = pgTable(
     askedUserId: text('asked_user_id'),
     confirmedBy: text('confirmed_by'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    /** The revision the yes was given to: what came later, whoever confirmed did not see. */
+    confirmedRevision: integer('confirmed_revision'),
     internal: boolean('internal').notNull().default(false),
     restrictedFolderIds: uuid('restricted_folder_ids').array(),
     revision: integer('revision').notNull().default(1),
@@ -65,11 +68,15 @@ export const projectDecisions = pgTable(
     basisKnown: check('project_decisions_basis_known', sql`${table.basis} IS NULL OR ${table.basis} IN (${list(DECISION_BASES)})`),
     confirmedByAPerson: check(
       'project_decisions_confirmed_by_a_person',
-      sql`(${table.status} = 'confirmed') = (${table.confirmedBy} IS NOT NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL)`
+      sql`(${table.status} = 'confirmed') = (${table.confirmedBy} IS NOT NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedAt} IS NULL) AND (${table.confirmedBy} IS NULL) = (${table.confirmedRevision} IS NULL)`
     ),
     onePersonAsked: check('project_decisions_one_person_asked', sql`${table.status} <> 'unconfirmed' OR ${table.askedUserId} IS NOT NULL`),
     oneDecider: check('project_decisions_one_decider', sql`${table.decidedByUserId} IS NULL OR ${table.decidedByName} IS NULL`),
     foldersMeanInternal: check('project_decisions_folders_mean_internal', sql`${table.restrictedFolderIds} IS NULL OR (${table.internal} AND cardinality(${table.restrictedFolderIds}) > 0)`),
+    appliesToLength: check(
+      'project_decisions_applies_to_length',
+      sql`${table.appliesTo} IS NULL OR char_length(btrim(${table.appliesTo})) BETWEEN 1 AND ${max(MAX_DECISION_PART)}`
+    ),
     statementLength: check('project_decisions_statement_length', sql`char_length(btrim(${table.statement})) BETWEEN 1 AND ${max(MAX_DECISION_STATEMENT)}`),
     teamStatementLength: check(
       'project_decisions_team_statement_length',
@@ -205,3 +212,23 @@ export const projectDecisionSources = pgTable(
   })
 )
 export type ProjectDecisionSourceRow = typeof projectDecisionSources.$inferSelect
+
+/** What a decision means, for finding it from other projects; `meant` is the wording it was made from. */
+export const projectDecisionMeanings = pgTable(
+  'project_decision_meanings',
+  {
+    decisionId: uuid('decision_id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    meant: text('meant').notNull(),
+    embedding: real('embedding').array().notNull(),
+    embeddingModel: text('embedding_model').notNull(),
+  },
+  (table) => ({
+    decisionFk: foreignKey({
+      name: 'project_decision_meanings_decision_fk',
+      columns: [table.decisionId],
+      foreignColumns: [projectDecisions.id],
+    }).onDelete('cascade'),
+    organizationIdx: index('idx_project_decision_meanings_organization_id').on(table.organizationId),
+  })
+)
