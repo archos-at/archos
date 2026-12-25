@@ -12,6 +12,7 @@ import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { admitFileBeforeReading } from '@/lib/documents/upload-admission'
 import { projectShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
+import type { MailInFlight, SettledAttachment } from '@/lib/jobs-queue/types'
 import { createProjectFolder, ensureProjectFolderPaths } from '@/lib/projects/folder-service'
 import { domainOf as domainOfAddress } from '@/lib/mail-thread/mail-threading'
 import type { NameMatch } from '@/lib/upload-screening/name-screen'
@@ -75,6 +76,7 @@ export interface FilingContext extends ArchiveFiling {
   archive: ArchiveRef
   folders: Map<string, string>
   deadline: number
+  inFlight: MailInFlight | null
   uploadBatch: ImportBatch
   threadBatch: ImportBatch | null
 }
@@ -97,13 +99,15 @@ export async function recordNameStops(context: FilingContext, filed: FiledMail):
 }
 
 export function filingContext(
-  input: Omit<FilingContext, 'folders' | 'deadline' | 'holder' | 'folderTree' | 'threadBatch' | 'locale'> & {
+  input: Omit<FilingContext, 'folders' | 'deadline' | 'inFlight' | 'holder' | 'folderTree' | 'threadBatch' | 'locale'> & {
     deadline?: number
+    inFlight?: MailInFlight | null
     locale: MailThreadLocale
   },
 ): FilingContext {
   return {
     deadline: Number.POSITIVE_INFINITY,
+    inFlight: null,
     ...input,
     holder: randomUUID(),
     folderTree: new FolderTree(input.mailImport.organizationId, input.mailImport.projectId),
@@ -128,11 +132,16 @@ export async function fileMail(context: FilingContext, mail: ArchiveMail): Promi
   }
   const origin = mailOriginOf(context, mail)
   const outcomes: ArchiveAttachmentOutcome[] = []
-  const claimed = new Set<string>()
+  const settled = settledAttachments(context, mail, folder)
+  const claimed = new Set(settled.flatMap((entry) => (entry.filed ? [documentNameMatchKey(entry.filename)] : [])))
 
   for (const attachment of sent) {
-    if (Date.now() >= context.deadline) throw new SliceBudgetSpentError()
-    const outcome = await fileAttachment(context, mail, folder, attachment, claimed, origin)
+    let outcome = settled.find((entry) => entry.index === attachment.index)
+    if (!outcome) {
+      if (Date.now() >= context.deadline) throw new SliceBudgetSpentError()
+      outcome = { index: attachment.index, ...(await fileAttachment(context, mail, folder, attachment, claimed, origin)) }
+      settled.push(outcome)
+    }
     if (outcome.filed) {
       result.filesFiled += 1
       outcomes.push({
@@ -159,6 +168,14 @@ export async function fileMail(context: FilingContext, mail: ArchiveMail): Promi
     result.threadsAppended = entry.threadJoined ? 1 : 0
   }
   return result
+}
+
+function settledAttachments(context: FilingContext, mail: ArchiveMail, folder: MailFolder | null): SettledAttachment[] {
+  if (!folder) return []
+  if (context.inFlight?.position !== mail.position || context.inFlight.folderId !== folder.id) {
+    context.inFlight = { position: mail.position, folderId: folder.id, attachments: [] }
+  }
+  return context.inFlight.attachments
 }
 
 function mailOriginOf(context: FilingContext, mail: ArchiveMail): MailOriginIngestFacts {
