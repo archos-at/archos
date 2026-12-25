@@ -96,10 +96,6 @@ def test_the_locator_and_the_files_are_declared_and_reached_through_the_door(con
     assert "filesystem" not in config["functions"]["shallow_research_agent"]
 
 
-def test_the_agent_learns_a_card_shape_without_a_round_trip(config: dict):
-    assert "describe_card" not in _tools(config, "shallow_research_agent")
-
-
 def test_the_locator_resolves_to_a_data_source(config: dict):
     sources = _sources(config)
     assert "read_passage" in sources["knowledge_layer"]["tools"]

@@ -10977,186 +10977,6 @@
       "type": "json_schema"
     }
   },
-  "tool:chat.files.drafts+skills:edit_file": {
-    "description": "Changes part of a draft: replaces `old_string`, which must occur exactly once (or pass `replace_all=true`), with `new_string`. Copy `old_string` verbatim from read_file's output below its `@@ … @@` header, anchored on a heading and covering the whole paragraph you change. Only /drafts/ is editable.",
-    "schema": {
-      "properties": {
-        "file_path": {
-          "description": "Absolute path to the file to edit. Must be absolute, not relative.",
-          "type": "string"
-        },
-        "new_string": {
-          "description": "The text to replace old_string with. Must be different from old_string.",
-          "type": "string"
-        },
-        "old_string": {
-          "description": "The exact text to find and replace. Must be unique in the file unless replace_all is True.",
-          "type": "string"
-        },
-        "replace_all": {
-          "default": false,
-          "description": "If True, replace all occurrences of old_string. If False (default), old_string must be unique.",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "file_path",
-        "old_string",
-        "new_string"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.drafts+skills:ls": {
-    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation, nothing of /project/ or /office/. Call it before a revision when the path of the draft is not known.",
-    "schema": {
-      "properties": {
-        "path": {
-          "description": "Absolute path to the directory to list. Must be absolute, not relative.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.drafts+skills:read_file": {
-    "description": "Reads a draft from the working directory. The output starts with a header line `@@ lines … @@` that belongs to the display and not to the document; the lines below it are the document verbatim. Read before a revision, so that `old_string` comes verbatim from the document. What stands here, the answer wrote itself; evidence comes from the source tools. It also reads a skill's instructions: the `SKILL.md` at a path the Skills section lists, under `/skills/`. Pass `limit=1000` so the whole method arrives in one read. A file the skill links beside it is at `/skills/<name>/<path>`.",
-    "schema": {
-      "properties": {
-        "file_path": {
-          "description": "Absolute path to the file to read. Must be absolute, not relative.",
-          "type": "string"
-        },
-        "limit": {
-          "default": 100,
-          "description": "Maximum number of lines to read. Use for pagination of large files.",
-          "type": "integer"
-        },
-        "offset": {
-          "default": 0,
-          "description": "Line number to start reading from (0-indexed). Use for pagination of large files.",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "file_path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.drafts+skills:write_file": {
-    "description": "Writes a draft as Markdown at `/drafts/<name>.md` (short, lowercase, hyphens). For a commissioned document (Aktenvermerk, Protokoll, Checkliste, Flächenaufstellung): write it here, complete and starting with a `# ` heading, rather than in the answer, which then says in one sentence what was written. The person sees a draft only once present_draft shows it. A draft is written once: an existing path is refused, and edit_file changes it. Only /drafts/ is writable.",
-    "schema": {
-      "properties": {
-        "content": {
-          "description": "The text content to write to the file. This parameter is required.",
-          "type": "string"
-        },
-        "file_path": {
-          "description": "Absolute path where the file should be written. Must be absolute, not relative.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "file_path",
-        "content"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.drafts:edit_file": {
-    "description": "Changes part of a draft: replaces `old_string`, which must occur exactly once (or pass `replace_all=true`), with `new_string`. Copy `old_string` verbatim from read_file's output below its `@@ … @@` header, anchored on a heading and covering the whole paragraph you change. Only /drafts/ is editable.",
-    "schema": {
-      "properties": {
-        "file_path": {
-          "description": "Absolute path to the file to edit. Must be absolute, not relative.",
-          "type": "string"
-        },
-        "new_string": {
-          "description": "The text to replace old_string with. Must be different from old_string.",
-          "type": "string"
-        },
-        "old_string": {
-          "description": "The exact text to find and replace. Must be unique in the file unless replace_all is True.",
-          "type": "string"
-        },
-        "replace_all": {
-          "default": false,
-          "description": "If True, replace all occurrences of old_string. If False (default), old_string must be unique.",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "file_path",
-        "old_string",
-        "new_string"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.drafts:ls": {
-    "description": "Lists the drafts of this conversation. The working directory is at `/drafts/` and contains only what was written in this conversation, nothing of /project/ or /office/. Call it before a revision when the path of the draft is not known.",
-    "schema": {
-      "properties": {
-        "path": {
-          "description": "Absolute path to the directory to list. Must be absolute, not relative.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.drafts:read_file": {
-    "description": "Reads a draft from the working directory. The output starts with a header line `@@ lines … @@` that belongs to the display and not to the document; the lines below it are the document verbatim. Read before a revision, so that `old_string` comes verbatim from the document. What stands here, the answer wrote itself; evidence comes from the source tools.",
-    "schema": {
-      "properties": {
-        "file_path": {
-          "description": "Absolute path to the file to read. Must be absolute, not relative.",
-          "type": "string"
-        },
-        "limit": {
-          "default": 100,
-          "description": "Maximum number of lines to read. Use for pagination of large files.",
-          "type": "integer"
-        },
-        "offset": {
-          "default": 0,
-          "description": "Line number to start reading from (0-indexed). Use for pagination of large files.",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "file_path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.drafts:write_file": {
-    "description": "Writes a draft as Markdown at `/drafts/<name>.md` (short, lowercase, hyphens). For a commissioned document (Aktenvermerk, Protokoll, Checkliste, Flächenaufstellung): write it here, complete and starting with a `# ` heading, rather than in the answer, which then says in one sentence what was written. The person sees a draft only once present_draft shows it. A draft is written once: an existing path is refused, and edit_file changes it. Only /drafts/ is writable.",
-    "schema": {
-      "properties": {
-        "content": {
-          "description": "The text content to write to the file. This parameter is required.",
-          "type": "string"
-        },
-        "file_path": {
-          "description": "Absolute path where the file should be written. Must be absolute, not relative.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "file_path",
-        "content"
-      ],
-      "type": "object"
-    }
-  },
   "tool:chat.files.own:edit_file": {
     "description": "Changes part of a draft: replaces `old_string`, which must occur exactly once (or pass `replace_all=true`), with `new_string`. Copy `old_string` verbatim from read_file's output below its `@@ … @@` header, anchored on a heading and covering the whole paragraph you change. Only /drafts/ is editable.",
     "schema": {
@@ -11332,31 +11152,6 @@
       "required": [
         "file_path",
         "content"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.skills:read_file": {
-    "description": "Reads a skill's instructions: the `SKILL.md` at a path the Skills section lists, under `/skills/`. Pass `limit=1000` so the whole method arrives in one read. A file the skill links beside it is at `/skills/<name>/<path>`.",
-    "schema": {
-      "properties": {
-        "file_path": {
-          "description": "Absolute path to the file to read. Must be absolute, not relative.",
-          "type": "string"
-        },
-        "limit": {
-          "default": 100,
-          "description": "Maximum number of lines to read. Use for pagination of large files.",
-          "type": "integer"
-        },
-        "offset": {
-          "default": 0,
-          "description": "Line number to start reading from (0-indexed). Use for pagination of large files.",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "file_path"
       ],
       "type": "object"
     }
@@ -12782,20 +12577,6 @@
       "type": "object"
     }
   },
-  "tool:unbound:describe_card": {
-    "description": "Return the exact JSON shape, the shared building blocks and a worked example for one or more card types, so you can fill `emit_card` in correctly on the first attempt. Pass `card_types`: one type name, or several separated by commas. Call this once for the types you intend to emit; the shapes stay in context afterwards.",
-    "schema": {
-      "properties": {
-        "card_types": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "card_types"
-      ],
-      "type": "object"
-    }
-  },
   "tool:unbound:drawing_measure": {
     "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points. Points are [x, y]; `start` and `end` (`from`, `to`) are the two.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `start` and `end` placed near the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `start`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `start`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which you pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, place it with annotation-create, shape `line`, `path` or `polygon`, on the points answered; the server measures it again. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and do not work a length out yourself from a printed scale. Quote every number as returned, with its interval and provenance.",
     "schema": {
@@ -13105,20 +12886,6 @@
       },
       "required": [
         "operation"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:unbound:emit_card": {
-    "description": "Render a rich UI card alongside your answer, in addition to your written reply — always write the prose too: delete the cards mentally and the answer must still answer. On an ordinary turn put your cards in the `cards` field of your answer envelope instead, in the same message as the answer — that costs no further call; this tool is for a card you must show BEFORE the answer is written. Several cards are one call: pass a JSON array of card objects.\n\nMARKDOWN FIRST. The answer's own Markdown carries rows of values, cases and options (a table; a\nStatus column renders its words as marks, and `trifft zu` marks the row that holds for this\nproject), a Verfahren or a run of Fristen (a numbered list, or a ```mermaid flowchart TD when it\nforks), and the wording an answer turns on (a cited blockquote > „…“ [N]). A card is only for what\nMarkdown cannot carry: an interaction, geometry drawn to scale from measurements, a number the card\ncomputes (calculation), or a live binding to the building model.\n\nWHEN TO EMIT ONE. A row that matches your answer is a reason to reach for that card — a stair, a\nclear width or an escape route written out as prose makes the reader rebuild in their head the\ndrawing the card would have shown them. Emit it where the match is clear and the card\ncarries more than the sentence beside it. Naming the card IS the decision: once you can say which\ncard this answer is, emitting it is the step that follows, not a second judgement.\nThe trigger, the card, and under it what fills that card well:\n  a riser, tread or stair width            -> stair_diagram\n  a clear width, ramp or turning circle    -> dimension_diagram\n  an escape route with segments            -> egress_diagram\n  a fall height, railing or opening        -> guardrail_check\n  a distance to a parcel edge, or Bebauungsgrad, Bebauungsdichte or GFZ -> setback_plan\n      For coverage and GFZ, give `coverage` / `density` with the Bebauungsplan's limit in\n      `required` and leave `value` empty: the card derives it from the areas (`parcel_area_m2`,\n      `footprint_area_m2` where the plot is not the drawn rectangle, `gross_floor_area_m2` for the\n      GFZ). A pure density question leaves `sides` empty; a limit the Bebauungsplan did not give\n      you stays out.\n  a barrier-free lift: cabin width, cabin depth, door -> dimension_diagram\n      shape `lift_cabin`, with Kabinenbreite, Kabinentiefe and lichte Türbreite as its dimensions.\n      Whether a lift is required at all is a sentence with its Fundstelle, not a field.\n  a number the answer WORKED OUT rather than looked up, other than the four rules of the row below -> calculation\n      Supply the operands (label, value, unit) and the rule's limit; the card computes, rounds and\n      judges, and there is no result field, on purpose. The rule's multiplier is a `factor`, never\n      a second operand, and an operand you do not have stays empty — the card renders „nicht\n      berechenbar\". Never for a number merely cited: one operand is the sentence beside it, typeset\n      twice.\n  a U-value from its layers, the Schrittmaßregel, an escape route's Gehweglänge, or a Lichteintrittsfläche against the Bodenfläche -> formula\n      Name the rule and its case (`stair_type`, `component` and `measure`, `start`) and fill each\n      input from a source, with `source` saying where it is written; an input you do not have stays\n      null. The card owns the bounds: it reads them from the Richtlinie's table for that case, so\n      you write no limit and no figure in the title, a label or the note. It computes, judges and\n      lets the reader change the inputs for a what-if, so the prose names the verdict and points at\n      the card instead of restating the computed number.\n  the user wants to SEE or OPEN the building and the project may hold several models -> ifc_model_picker\n      The ifc_model_picker is the answer to \"zeig mir das Modell\" / \"welches Modell soll ich\n      öffnen\": emit it INSTEAD of writing the file names as a prose bullet list. It renders the\n      project's models as tiles the user clicks to open the viewer directly — you supply only the\n      heading, never the file names, so there is nothing to get wrong. You do not need to call\n      bim-model-query first to list them.\n\nWHAT MAY GO ON ONE. Never fabricate a field, a reference or a number to fill a card out — a card\nwith an invented limit in it is worse than the prose alone, because it is the part that gets\nscreenshotted into a submission. A value you do not have is left out or marked \"needs_input\", never\nestimated to make the card look finished. This rule outranks every trigger above.\n\nWHEN NOT TO. One card is usually the right number, two the ceiling, none the normal case. A\none-line factual answer earns none: the card would only repeat the sentence above it. A card that\nshows what a table or a sentence in the prose already shows is a restatement: keep the prose, cut\nthe card.\n\nHOW. Pass `card_json`: a JSON object with a `type` field plus that type's fields. Fill it from the type's line below and the rules above; you are not shown every shape up front, and you do not need to look one up first — if a field is wrong, the error hands you that type's full shape and a worked example, so an unfamiliar shape is never a reason to skip a card the answer called for. Fields marked * are required; omit optional ones rather than passing null. Numbers are plain JSON numbers. For schematic cards, supply the measured/actual value from the question or project profile and the OIB limit in `required`; if a value is unknown, omit it and set that check's status to \"needs_input\" — never estimate.\n\nCard types:\n  - \"project_profile_patch\": Propose an update to the project brief (hard project facts) — applied only if the user accepts.\n  - \"calculation\": Emit for the arithmetic behind a number — the Rechenweg a Ziviltechniker re-checks.\n  - \"formula\": Emit for a number worked out by one of four named rules, so the reader can ask \"what if\" on the card.\n  - \"building_section\": A to-scale building cross-section (schematic) drawn from storey heights.\n  - \"stair_diagram\": A staircase drawn to scale (schematic section) with step-geometry checks.\n  - \"dimension_diagram\": A parametric accessibility/geometry schematic with dimension arrows.\n  - \"setback_plan\": A top-down site plan (schematic): parcel, footprint, setbacks, coverage and GFZ.\n  - \"egress_diagram\": A schematic escape-route (Fluchtweg) path with the total length checked.\n  - \"daylight_incidence\": A daylight (Belichtung) schematic: the 45° free-light line vs obstructions.\n  - \"guardrail_check\": An Absturzsicherung (guardrail) elevation with the interacting limits.\n  - \"fire_access_plan\": A fire-brigade access (Feuerwehrzufahrt) site plan schematic.\n  - \"ifc_viewer\": The project's IFC model, rendered in 3D, with findings highlighted on it.\n  - \"ifc_compliance\": The Prüfbuch: OIB requirements with their verdict against this model.\n  - \"ifc_schedule\": The project's Raumbuch (room schedule) straight from the model.\n  - \"ifc_element\": One element of the model, in full, with a link into the 3D view.\n  - \"ifc_diff\": What changed between two revisions of the model.\n  - \"ifc_model_picker\": A clickable list of the project's IFC models — pick one to open in the viewer.\n\nCards that ask the user to confirm something (\"project_profile_patch\"):\n  These are not presentation: they ask the user to authorize a real, persisted change, and\n  their answer is remembered. Emit one only for a specific change worth interrupting for,\n  grounded in something the user said in this conversation. At most one per turn.\n  Never emit one speculatively, to ask a question you could ask in prose, or to restate a\n  change the user already confirmed, because the click itself authorizes the change.",
-    "schema": {
-      "properties": {
-        "card_json": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "card_json"
       ],
       "type": "object"
     }
