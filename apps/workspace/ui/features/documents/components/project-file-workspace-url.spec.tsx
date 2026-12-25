@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -9,7 +8,7 @@ import type { DocumentWireRow } from '../lib/file-item'
 import { SETTLING_POLL_MS } from '../hooks/use-settling-refresh'
 import { useProjectDocuments } from '../hooks/use-project-documents'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { findFileButton, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { findFileButton, inProjectFrame, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
 const mockUploadFiles = vi.fn()
 
@@ -65,19 +64,6 @@ vi.mock('../hooks/use-project-documents', () => ({
     error: null,
     clearError: vi.fn(),
   })),
-}))
-
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
 }))
 
 vi.mock('@/shared/context', () => ({
@@ -216,8 +202,8 @@ describe('ProjectFileWorkspace — folders are addressable', () => {
     searchParams = new URLSearchParams('folder=f-2')
     render()
 
-    const back = await screen.findByTestId('folder-back')
-    expect(back).toHaveTextContent('Planung')
+    const back = await screen.findByTestId('page-header-up')
+    expect(back).toHaveAccessibleName(/Planung/)
 
     fireEvent.click(back)
     const href = String(routerPush.mock.calls.at(-1)?.[0])
@@ -292,12 +278,9 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     searchParams = new URLSearchParams()
     rerender(
       <>
-        <ProjectFileWorkspace
-          projectId="proj-1"
-          projectName="Test"
-          collectionName="test-coll"
-          initialFiles={[doc]}
-        />
+        {inProjectFrame(
+          <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" initialFiles={[doc]} />,
+        )}
         <FilePreviewHost />
       </>,
     )

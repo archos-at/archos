@@ -2250,7 +2250,6 @@
   "ui/features/documents/components/file-text-page.spec.tsx": 1365,
   "ui/features/documents/components/file-tiles-keyboard.spec.tsx": 1229,
   "ui/features/documents/components/file-workspace-search.spec.tsx": 708,
-  "ui/features/documents/components/files-header-controls.inbound-mail.spec.tsx": 409,
   "ui/features/documents/components/files-header-controls.spec.tsx": 385,
   "ui/features/documents/components/files-phone-rules.spec.tsx": 108,
   "ui/features/documents/components/FileUploadZone.spec.tsx": 1079,

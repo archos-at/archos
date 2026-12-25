@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@/test-utils'
+import { act, render, screen, waitFor } from '@/test-utils'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { DocumentView } from './document-view'
 
@@ -8,6 +8,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/app/projects/proj-1/files',
   useSearchParams: () => new URLSearchParams(''),
 }))
+
+const shownPages = vi.hoisted((): (number | null)[] => [])
 
 vi.mock('@/features/knowledge/components/pdf-document-view', () => ({
   PdfDocumentView: ({
@@ -20,17 +22,20 @@ vi.mock('@/features/knowledge/components/pdf-document-view', () => ({
     regions?: readonly { box: number[] }[] | null
     highlightColor?: string
     focus?: { page: number; key: string; box?: number[] } | null
-  }) => (
-    <div
-      data-testid="inline-viewer"
-      data-page={page ?? ''}
-      data-regions={regions?.length ?? 0}
-      data-tint={highlightColor ?? ''}
-      data-focus-page={focus?.page ?? ''}
-      data-focus-key={focus?.key ?? ''}
-      data-focus-box={focus?.box?.join(',') ?? ''}
-    />
-  ),
+  }) => {
+    if (shownPages.at(-1) !== (page ?? null)) shownPages.push(page ?? null)
+    return (
+      <div
+        data-testid="inline-viewer"
+        data-page={page ?? ''}
+        data-regions={regions?.length ?? 0}
+        data-tint={highlightColor ?? ''}
+        data-focus-page={focus?.page ?? ''}
+        data-focus-key={focus?.key ?? ''}
+        data-focus-box={focus?.box?.join(',') ?? ''}
+      />
+    )
+  },
 }))
 
 const FILE = {
@@ -113,5 +118,32 @@ describe('„An dieser Stelle öffnen“ brings the cited place into view', () =
 
     expect(screen.getByTestId('inline-viewer').dataset.focusKey).toMatch(/^cited:cite_b:/)
     expect(screen.getByTestId('inline-viewer').dataset.focusKey).not.toBe(first)
+  })
+  it('leaves the reader on the page read since when the view gets wider or narrower', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(480)
+    const reflows: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          reflows.push(callback)
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    )
+    render(<DocumentView placement="beside" file={FILE} projectId="proj-1" />)
+    await screen.findByTestId('inline-viewer')
+    act(() => useFilePreviewStore.getState().setViewerTarget({ fileId: FILE.id, page: 4, passage: null, regions: null, key: 'cite_a' }))
+    await waitFor(() => expect(screen.getByTestId('inline-viewer')).toHaveAttribute('data-page', '4'))
+    shownPages.length = 0
+
+    width.mockReturnValue(1100)
+    act(() => reflows.forEach((reflow) => reflow()))
+    expect(screen.getByTestId('document-view')).toHaveAttribute('data-width', 'wide')
+    await act(async () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))))
+
+    expect(shownPages).toEqual([4])
   })
 })

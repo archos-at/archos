@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -8,7 +7,7 @@ import { ProjectFileWorkspace } from './project-file-workspace'
 import type { DocumentWireRow } from '../lib/file-item'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { existing, findFileButton, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { existing, findFileButton, openFileFilter, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
 const mockUploadFiles = vi.fn()
 
@@ -64,19 +63,6 @@ vi.mock('../hooks/use-project-documents', () => ({
     error: null,
     clearError: vi.fn(),
   })),
-}))
-
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
 }))
 
 vi.mock('@/shared/context', () => ({
@@ -222,7 +208,7 @@ describe('ProjectFileWorkspace — a picked file the project already holds', () 
     )
     renderWithCorpus()
 
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
+    await openFileFilter()
     await userEvent.click(await screen.findByLabelText(`By ${PRODUCT_NAME}`))
     await waitFor(() => expect(searches.at(-1)).toContain('authoredBy=agent'))
     await userEvent.keyboard('{Escape}')

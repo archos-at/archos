@@ -364,11 +364,9 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
           folders={tree}
           currentFolderId={null}
           onNavigate={navigate}
-          rootLabel={t('folders.all')}
           newFolderLabel={t('folders.newTopic')}
           onCreateFolder={canManage ? (name, parentId) => folderAction(() => createBaseKnowledgeFolder({ name, ...(parentId ? { parentId } : {}) })) : undefined}
           itemCount={list.counts.all}
-          rootToolsElsewhere={phone}
         />
       )}
       <div

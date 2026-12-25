@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -61,19 +60,6 @@ vi.mock('../hooks/use-project-documents', () => ({
     error: null,
     clearError: vi.fn(),
   })),
-}))
-
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
 }))
 
 vi.mock('@/shared/context', () => ({
@@ -286,7 +272,7 @@ describe('ProjectFileWorkspace — dragging a folder into a folder', () => {
     searchParams = new URLSearchParams('folder=f-a')
     renderWithFolders()
 
-    const root = await screen.findByRole('button', { name: 'All Files' })
+    const root = await screen.findByTestId('crumb-drop-root')
     fireEvent.dragOver(root, { dataTransfer: folderDragTransfer('f-a1') })
     fireEvent.drop(root, { dataTransfer: folderDragTransfer('f-a1') })
 

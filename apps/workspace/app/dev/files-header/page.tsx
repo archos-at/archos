@@ -32,14 +32,14 @@ function Header() {
           phone={phone}
           view={view}
           onViewChange={setView}
-          renderFilter={(compact) => (
+          renderFilter={(anchored) => (
             <FileFilterMenu
               canCollaborate
               filters={filters}
               onFiltersChange={setFilters}
               sort={sort}
               onSortChange={setSort}
-              compact={compact}
+              anchored={anchored}
             />
           )}
           search={{ value: query, onChange: setQuery, onSubmit: () => {}, onClear: () => setQuery('') }}

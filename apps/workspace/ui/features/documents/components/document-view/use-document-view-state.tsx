@@ -112,7 +112,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onMoved,
     onArranged,
     onCopy,
-    showMetadataPanel = true,
     visible = true,
     showModels = true,
     canCollaborate = false,
@@ -124,7 +123,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     currentProject?.status === 'closed' && scope !== 'officeShelf' && (projectId ?? currentProject.id) === currentProject.id
       ? (projectName ?? currentProject.name)
       : null
-  const showIndexedSection = showMetadataPanel && !isNeverIndexed(file)
+  const showIndexedSection = !isNeverIndexed(file)
   const indexedReady = showIndexedSection && isCitableStatus(file.status)
   const indexedPending = showIndexedSection && isSettlingStatus(file.status)
   const showIndexedHeading = indexedReady || indexedPending
@@ -192,8 +191,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
 
   const [wellRef, wellSeen] = useSeenOnce<HTMLDivElement>()
   const pagesInWell = surface.kind === 'pages' && Boolean(previewUrl)
-  const reviewEnabled = pagesInWell && showMetadataPanel && !isHeld
-  const opened = visible && showMetadataPanel && !isHeld
+  const reviewEnabled = pagesInWell && !isHeld
+  const opened = visible && !isHeld
   useEffect(() => {
     if (opened) void inboxClient.markRevisionRead(file.id).catch(() => undefined)
   }, [opened, file.id])
@@ -214,7 +213,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       chatHosted,
     },
   }), file.id)
-  const textMarked = isText && (opensAsPage || Boolean(previewText)) && showMetadataPanel && !isHeld
+  const textMarked = isText && (opensAsPage || Boolean(previewText)) && !isHeld
   const passageMarks = usePassageMarks(file.id, { enabled: textMarked, viewerUserId, revision: reviewRevision })
   const discussion = isText ? passageMarks.review : review
   const discussed = reviewEnabled || textMarked
@@ -481,7 +480,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
 
   const { details, detailsFailed, detailsLoading, retryDetails } = useVisualDetails({
     file,
-    showMetadataPanel,
     hasVisualContent,
     setShownPage,
     turnFrame,
@@ -511,7 +509,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const actions = useDocumentActions({ document: file, scope, onReingested, onDeleted: handleDeleted })
   const pageHref = documentPageHref({ scope, projectId, folderId: file.folderId, documentId: file.id })
   const protocolFiling =
-    projectId && scope !== 'officeShelf' && closedProjectName === null && review.canAnnotate
+    projectId && scope !== 'officeShelf' && closedProjectName === null && discussion.canAnnotate
       ? { target: { projectId, folderId: file.folderId ?? null }, documentName: actions.name }
       : null
 
@@ -642,7 +640,6 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     setShownPage,
     setSimilarAsk,
     showIndexedHeading,
-    showMetadataPanel,
     showModels,
     showPage,
     shownFinding,

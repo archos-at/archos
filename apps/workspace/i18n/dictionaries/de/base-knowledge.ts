@@ -45,7 +45,6 @@ export const baseKnowledge = {
     deleteTopic: 'Thema „{name}“ löschen …',
     newTopic: 'Thema anlegen',
     topics: 'Themen',
-    all: 'Normen & Richtlinien',
     elsewhere: 'Liegt in der Bürobibliothek außerhalb dieses Bereichs',
   },
   list: {

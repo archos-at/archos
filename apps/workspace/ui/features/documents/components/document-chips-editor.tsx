@@ -34,8 +34,6 @@ export interface DocumentChipsEditorProps {
   labelOf?: (item: string) => string
   /** Whether a text that stands for no item stays in the field when it is left. */
   keepsUnresolved?: boolean
-  readOnly?: boolean
-  emptyText?: string
   whileTyping?: (field: ChipsField) => ReactNode
 }
 
@@ -54,8 +52,6 @@ export function DocumentChipsEditor({
   maxLength,
   labelOf = (item) => item,
   keepsUnresolved = false,
-  readOnly = false,
-  emptyText,
   whileTyping,
 }: DocumentChipsEditorProps): JSX.Element {
   const t = useTranslations(filesCopy)
@@ -125,22 +121,19 @@ export function DocumentChipsEditor({
               className="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-control px-2 py-0.5 text-xs font-medium"
             >
               {labelOf(item)}
-              {!readOnly && (
-                <button data-attr="files-remove-tag"
-                  type="button"
-                  onClick={() => void save(items.filter((existing) => existing !== item))}
-                  disabled={saving}
-                  aria-label={t('preview.removeTag', { tag: labelOf(item) })}
-                  className="duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors ease-out focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
-              )}
+              <button data-attr="files-remove-tag"
+                type="button"
+                onClick={() => void save(items.filter((existing) => existing !== item))}
+                disabled={saving}
+                aria-label={t('preview.removeTag', { tag: labelOf(item) })}
+                className="duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors ease-out focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
             </span>
           ))}
         </PresentChips>
-        {items.length === 0 && readOnly && emptyText && <span className="text-muted-foreground text-xs">{emptyText}</span>}
-        {!readOnly && items.length < max && (
+        {items.length < max && (
           <span className="relative inline-flex items-center">
             {/* Follows the field's own left padding, which grows with it. */}
             <Plus
@@ -172,7 +165,7 @@ export function DocumentChipsEditor({
           </span>
         )}
       </div>
-      {!readOnly && typing && whileTyping?.({ text, items, saving, add })}
+      {typing && whileTyping?.({ text, items, saving, add })}
     </div>
   )
 }

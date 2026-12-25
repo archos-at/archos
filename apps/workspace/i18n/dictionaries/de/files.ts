@@ -159,7 +159,6 @@ export const files: typeof en.files = {
     linkCopyFailed: 'Der Link konnte nicht kopiert werden',
     originPathCopyFailed: 'Pfad konnte nicht kopiert werden',
     tags: 'Schlagwörter',
-    noTags: 'Keine Schlagwörter',
     tagsSaveError: 'Schlagwörter konnten nicht gespeichert werden. Bitte erneut versuchen.',
     addTagPlaceholder: 'Schlagwort hinzufügen',
     addTagLabel: 'Schlagwort hinzufügen',
@@ -555,6 +554,8 @@ export const files: typeof en.files = {
     moveRefusedReadOnly: 'Verschoben wurde nichts: Einen der beiden Ordner dürfen Sie nur lesen.',
     moveUndoMovedSince: 'Nicht zurückgeholt: Die Datei wurde inzwischen in einen anderen Ordner verschoben.',
     moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',
+    moveRefusedNameTaken: 'Verschoben wurde nichts: In „{folder}“ gibt es schon ein Dokument „{name}“.',
+    moveRefusedLegalHold: 'Verschoben wurde nichts: „{name}“ unterliegt einer rechtlichen Sperre und kann nicht zur Fassung eines anderen Dokuments werden.',
     nameTaken: 'In „{parent}“ gibt es schon einen Ordner „{name}“.',
     allFiles: 'Alle Dateien',
     backTo: 'Zurück zu {name}',
@@ -1162,8 +1163,6 @@ export const files: typeof en.files = {
     movedAsRevision: '„{name}“ ist jetzt eine neue Fassung von „{existing}“',
   },
   inboundMail: {
-    open: 'E-Mail-Eingang',
-    waitingAria: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
     sendByMail: 'Per E-Mail senden …',
     sendByMailHint: 'E-Mails an die E-Mail-Adresse des Projekts weiterleiten',
     waitingLine: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
@@ -1677,9 +1676,6 @@ export const files: typeof en.files = {
       blurb: 'Veröffentlichen macht Fassung {number} zu der Fassung, aus der {productName} antwortet.',
     },
     archiveSection: {
-      heading: 'Aus der Dateiliste nehmen',
-      blurb:
-        'Stilllegen nimmt die Datei aus der Dateiliste und aus der Wissensbasis. Gelöscht wird nichts.',
       confirmTitle: 'Diese Datei stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
       consequences: {
@@ -1692,8 +1688,6 @@ export const files: typeof en.files = {
       },
     },
     archivePage: {
-      heading: 'Aus der Dateiliste nehmen',
-      blurb: 'Stilllegen nimmt die Seite aus der Dateiliste und aus der Wissensbasis. Gelöscht wird nichts.',
       confirmTitle: 'Diese Seite stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
       consequences: {
@@ -1870,7 +1864,6 @@ export const files: typeof en.files = {
       moved: 'Jemand hat den Punkt gerade geändert. Hier steht jetzt der aktuelle Stand.',
       saveFailed: 'Die Änderung wurde nicht gespeichert.',
     },
-    open: 'Offene Punkte',
     title: 'Offene Punkte',
     filters: {
       label: 'Filter',

@@ -4,9 +4,10 @@ import type { JSX } from 'react'
 import Link from 'next/link'
 import { Clock, UserRound } from 'lucide-react'
 import { CommentPin } from '@/components/ui/comment-pin'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { CLAUSE_JOIN, formatCalendarDay, localCalendarDay } from '@/lib/format'
+import { CLAUSE_JOIN, formatCalendarDay, formatDate, localCalendarDay, officeDay } from '@/lib/format'
 import { projectIssueHref, type ProjectIssueView } from '@/lib/project-issues/wire'
 import { cn } from '@/lib/utils'
 import { isPlainClick } from '@/shared/utils/plain-click'
@@ -15,11 +16,12 @@ import { markRowClassName } from '../review/mark-row'
 export function IssueRow({ issue, viewerId, onOpen }: { issue: ProjectIssueView; viewerId: string | null; onOpen: () => void }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
+  const hydrated = useHydrated()
   const overdue = issue.dueOn !== null && issue.dueOn < localCalendarDay()
   const mine = issue.assigneeUserId !== null && issue.assigneeUserId === viewerId
   const from = t('openPoints.issue.from', {
     name: issue.createdByName ?? t('openPoints.issue.someone'),
-    date: formatCalendarDay(issue.createdAt.slice(0, 10), locale),
+    date: hydrated ? formatDate(issue.createdAt, locale) : formatCalendarDay(officeDay(new Date(issue.createdAt)), locale),
   })
   const who = issue.assigneeName && (
     <span className="inline-flex min-w-0 items-center gap-0.5">

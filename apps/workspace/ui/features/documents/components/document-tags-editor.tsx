@@ -11,12 +11,10 @@ export function DocumentTagsEditor({
   fileId,
   initialTags,
   onTagsUpdated,
-  readOnly = false,
 }: {
   fileId: string
   initialTags: string[]
   onTagsUpdated?: (fileId: string, tags: string[]) => void
-  readOnly?: boolean
 }) {
   const t = useTranslations(filesCopy)
   const labelOf = (tag: string): string => tagLabel(tag, t)
@@ -74,8 +72,6 @@ export function DocumentTagsEditor({
       placeholder={t('preview.addTagPlaceholder')}
       addLabel={t('preview.addTagLabel')}
       inputClassName="w-28 pointer-coarse:w-36"
-      readOnly={readOnly}
-      emptyText={t('preview.noTags')}
       whileTyping={vocabulary}
     />
   )

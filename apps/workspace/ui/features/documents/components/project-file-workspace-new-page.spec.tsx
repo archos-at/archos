@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -10,7 +9,7 @@ import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { ProjectFileWorkspace } from './project-file-workspace'
 import { OfficeShelfWorkspace } from './office-shelf-workspace'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { existing, resetPreviewStore } from './project-file-workspace.fixtures'
+import { existing, inProjectFrame, resetPreviewStore } from './project-file-workspace.fixtures'
 import { createdPage, pageRoute } from '../hooks/new-page.fixtures'
 import { newPageGivenUp } from '../pages/lib/new-page-opening'
 import { pageOpened } from '../pages/lib/open-pages'
@@ -31,19 +30,6 @@ vi.mock('sonner', () => ({
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
 vi.mock('@/hooks/use-coarse-pointer', () => ({ useCoarsePointer: () => false }))
-
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
-}))
 
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
@@ -72,9 +58,8 @@ const openAdd = async () => {
 
 const openId = () => useFilePreviewStore.getState().file?.id ?? null
 
-const project = (props: Partial<Parameters<typeof ProjectFileWorkspace>[0]> = {}) => (
-  <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" initialFiles={[existing]} initialFolders={FOLDERS} {...props} />
-)
+const project = (props: Partial<Parameters<typeof ProjectFileWorkspace>[0]> = {}) =>
+  inProjectFrame(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" initialFiles={[existing]} initialFolders={FOLDERS} {...props} />)
 
 let route = pageRoute()
 

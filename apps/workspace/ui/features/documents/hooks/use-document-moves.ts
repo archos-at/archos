@@ -9,7 +9,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { FileItem, FolderItem } from '../file-types'
-import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
+import { moveRefusalText, refusalOf, throwUnlessOk } from '../lib/move-refusal'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 import {
   moveConflictRow,
@@ -68,17 +68,6 @@ export function useDocumentMoves(
     (folderId: string | null) =>
       folderId ? (folders.find((folder) => folder.id === folderId)?.name ?? '') : t('folders.allFiles'),
     [folders, t]
-  )
-
-  const refusalMessage = useCallback(
-    (refusal: ShelfRefusal | null): string => {
-      if (refusal === 'ifcRestricted') return t('folders.access.ifcRefused')
-      if (refusal === 'readOnly') return t('folders.moveRefusedReadOnly')
-      if (refusal === 'movedSince') return t('folders.moveUndoMovedSince')
-      if (refusal === 'gone') return t('folders.moveRefusedGone')
-      return t('actions.moveError')
-    },
-    [t]
   )
 
   const settleResolved = useCallback(
@@ -165,12 +154,12 @@ export function useDocumentMoves(
         seen.current.set(documentId, file)
         const refusal = refusalOf(error)
         if (refusal === 'movedSince') notifyDocumentsChanged()
-        toast.error(refusalMessage(refusal))
+        toast.error(moveRefusalText(refusal, t, { name, folder: folderLabel(folderId) }) ?? t('actions.moveError'))
       } finally {
         inFlight.current -= 1
       }
     },
-    [files, moved, folderLabel, refusalMessage, askConflicts, askAbout, settleResolved, t]
+    [files, moved, folderLabel, askConflicts, askAbout, settleResolved, t]
   )
   undo.current = (documentId, folderId, from) => dropInFolder(documentId, folderId, { undoes: { from } })
 

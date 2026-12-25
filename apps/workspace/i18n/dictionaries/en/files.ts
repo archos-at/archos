@@ -155,7 +155,6 @@ export const files = {
     linkCopyFailed: "The link couldn't be copied",
     originPathCopyFailed: "Path couldn't be copied",
     tags: 'Tags',
-    noTags: 'No tags',
     tagsSaveError: "Tags couldn't be saved. Please try again.",
     addTagPlaceholder: 'Add tag',
     addTagLabel: 'Add tag',
@@ -548,6 +547,8 @@ export const files = {
     moveRefusedReadOnly: 'Nothing was moved: you may only read one of the two folders.',
     moveUndoMovedSince: 'Not moved back: the file has been moved to another folder in the meantime.',
     moveRefusedGone: 'Nothing was moved: that folder no longer exists.',
+    moveRefusedNameTaken: 'Nothing was moved: “{folder}” already has a document named “{name}”.',
+    moveRefusedLegalHold: 'Nothing was moved: “{name}” is under a legal hold and cannot become a revision of another document.',
     nameTaken: '“{parent}” already has a folder named “{name}”.',
     allFiles: 'All Files',
     backTo: 'Back to {name}',
@@ -1149,8 +1150,6 @@ export const files = {
     movedAsRevision: '“{name}” is now a new revision of “{existing}”',
   },
   inboundMail: {
-    open: 'Project mail',
-    waitingAria: '{count, plural, one {# mail waiting to be filed} other {# mails waiting to be filed}}',
     sendByMail: 'Send by mail …',
     sendByMailHint: 'Forward mail to the project mail address',
     waitingLine: '{count, plural, one {# mail waits to be filed} other {# mails wait to be filed}}',
@@ -1660,9 +1659,6 @@ export const files = {
       blurb: 'Publishing makes revision {number} the one {productName} answers from.',
     },
     archiveSection: {
-      heading: 'Take out of the file list',
-      blurb:
-        'Retiring removes the file from the file list and from the knowledge base. Nothing is deleted.',
       confirmTitle: 'Retire this file?',
       confirmTitleNamed: 'Retire “{filename}”?',
       consequences: {
@@ -1674,8 +1670,6 @@ export const files = {
       },
     },
     archivePage: {
-      heading: 'Take out of the file list',
-      blurb: 'Retiring removes the page from the file list and from the knowledge base. Nothing is deleted.',
       confirmTitle: 'Retire this page?',
       confirmTitleNamed: 'Retire “{filename}”?',
       consequences: {
@@ -1851,7 +1845,6 @@ export const files = {
       moved: 'Someone changed this point just now. You see its current state.',
       saveFailed: 'The change was not saved.',
     },
-    open: 'Open points',
     title: 'Open points',
     filters: {
       label: 'Filters',

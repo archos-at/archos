@@ -13,7 +13,6 @@ import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } fro
 import { AssignmentFaces } from './assignment-faces'
 import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_DATE_WIDTH, FILE_LIST_END_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
-export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
 import { fileExtensionLabel, isPageFile } from '../document-kind'
 import { MarkedSnippet } from './semantic-match'
@@ -128,21 +127,7 @@ export function FileListView({
 
   return (
     <div className="@container/filelist px-2 pb-4 pt-1 md:-mx-2 md:px-0">
-      {/* `table-fixed` IS THE TRUNCATION. Every filename cell below already
-          carries `truncate`, and under the browser's default `table-layout: auto`
-          that class did nothing at all: auto layout sizes a column to its
-          content's minimum, a filename does not wrap, so the minimum IS the whole
-          name. Measured on a 390px phone the Name column came out 437px inside a
-          308px wrapper — the `overflow-x-auto` on the Table primitive caught it,
-          so nothing looked broken, and the reader simply had to drag the list
-          sideways to find out what any of their documents were called.
-          Dropping columns as the list narrows (below) never touched this: it
-          removes the columns that were not the problem.
-
-          Fixed layout makes the declared widths mean what they say and hands the
-          rest to the one `w-auto` column, so the name gets whatever the viewport
-          has left and the ellipsis finally engages. Desktop is unchanged in
-          practice — there the name column was already taking the remainder. */}
+      {/* `table-fixed` is what makes the cells' `truncate` work: an auto layout is as wide as the longest name. */}
       <FileListLayoutContext.Provider value={layout}>
       <RovingFocusContext.Provider value={area.store}>
       <Table

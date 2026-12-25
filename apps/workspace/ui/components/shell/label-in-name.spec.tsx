@@ -29,7 +29,9 @@ const FOLDER: Parameters<typeof FolderCard>[0] = {
   itemCount: 6,
   onOpen: vi.fn(),
   onRenameFolder: noop,
-  onDeleteFolder: noop,
+  actions: null,
+  editing: false,
+  onEditingChange: vi.fn(),
 }
 
 const CONTROLS: Record<string, JSX.Element> = {
