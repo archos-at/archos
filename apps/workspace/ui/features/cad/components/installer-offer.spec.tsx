@@ -28,12 +28,12 @@ describe('the installer offered on a computer', () => {
   it('is told once, with the kind of computer and how many files there are, never a name or an address', () => {
     at('MacIntel')
     const { rerender } = render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <InstallerOffer installers={[installer('windows'), installer('macos')]} />
       </I18nProvider>
     )
     rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <InstallerOffer installers={[installer('windows'), installer('macos')]} />
       </I18nProvider>
     )

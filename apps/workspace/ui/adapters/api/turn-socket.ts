@@ -84,6 +84,18 @@ const withRegionFor = (message: ClientMessage, accepts: ReadonlySet<string>): Se
   return { ...message, focus_region: boxOfRegion(message.focus_region) }
 }
 
+const GATED_FIELDS = [
+  ['posthog_session_id'],
+  ['focus_region'],
+  ['focus_element'],
+  ['focus_passage'],
+  ['reply_in_thread'],
+  ['trigger'],
+  ['if_idle'],
+  ['client_tools'],
+  ['beside_document_id', 'beside_file_name'],
+] as const
+
 export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>): SentMessage | null => {
   if (message.type === 'steer') return accepts.has('steer') ? withRegionFor(message, accepts) : null
   if (message.type === 'cancel_turn' && message.shown && !accepts.has('cancel_turn.shown')) {
@@ -92,41 +104,10 @@ export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>):
   }
   if (message.type !== 'user_message') return message
   let shaped = message
-  if (shaped.posthog_session_id !== undefined && !accepts.has('user_message.posthog_session_id')) {
-    const { posthog_session_id: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.focus_region !== undefined && !accepts.has('user_message.focus_region')) {
-    const { focus_region: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.focus_element !== undefined && !accepts.has('user_message.focus_element')) {
-    const { focus_element: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.focus_passage !== undefined && !accepts.has('user_message.focus_passage')) {
-    const { focus_passage: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.reply_in_thread !== undefined && !accepts.has('user_message.reply_in_thread')) {
-    const { reply_in_thread: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.trigger !== undefined && !accepts.has('user_message.trigger')) {
-    const { trigger: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.if_idle !== undefined && !accepts.has('user_message.if_idle')) {
-    const { if_idle: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.client_tools !== undefined && !accepts.has('user_message.client_tools')) {
-    const { client_tools: _unread, ...rest } = shaped
-    shaped = rest
-  }
-  if (shaped.beside_document_id !== undefined && !accepts.has('user_message.beside_document_id')) {
-    const { beside_document_id: _unread, beside_file_name: _name, ...rest } = shaped
-    shaped = rest
+  for (const [field, ...along] of GATED_FIELDS) {
+    if (shaped[field] === undefined || accepts.has(`user_message.${field}`)) continue
+    shaped = { ...shaped }
+    for (const gone of [field, ...along]) delete shaped[gone]
   }
   if (shaped.answer_read_in !== undefined && !accepts.has('user_message.answer_read_in')) {
     const { answer_read_in: _unread, ...rest } = shaped

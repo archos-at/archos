@@ -320,3 +320,20 @@ describe('ClosingDebrief', () => {
     expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
   })
 })
+
+describe('ClosingDebrief after a failed first load', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('drops the load error once a later load worked', async () => {
+    let loads = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/experience')) return Response.json(EXTRACTED)
+      loads += 1
+      return loads === 1 ? new Response('', { status: 500 }) : Response.json({ items: memory })
+    }))
+    render(<ClosingDebrief projectId="p1" profile={profile} canWriteMemory />)
+    expect(await screen.findByText('The project memory could not be loaded.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Read from the documents' }))
+    await waitFor(() => expect(screen.queryByText('The project memory could not be loaded.')).not.toBeInTheDocument())
+  })
+})

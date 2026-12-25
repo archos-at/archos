@@ -11,7 +11,7 @@ declare global {
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <HtmlViewFrame title="Raumflächen" source={{ html: window.__VIEW_HTML__ }} />
     </I18nProvider>,
   )

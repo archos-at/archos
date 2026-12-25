@@ -220,23 +220,21 @@ lookup:
       kind: statute
       level: national
       consolidated: true
-      guide: "consolidated FEDERAL law (Bundesgesetze, Verordnungen des Bundes)."
     - id: LrKons
       kind: statute
       level: subdivision
       consolidated: true
-      guide: "consolidated STATE law — Bauordnungen, Bautechnikgesetze, Garagengesetze and all other Landesgesetze live here; ALWAYS set `territory` for building-law questions."
-    - {id: BgblAuth, kind: gazette, level: national, guide: "authentic federal gazette — only when the user needs the legally binding promulgation."}
-    - {id: LgblAuth, kind: gazette, level: subdivision, guide: "authentic state gazettes — only when the user needs the legally binding promulgation."}
-    - {id: Begut, kind: draft, guide: "draft bills (legislation in progress)."}
-    - {id: RegV, kind: draft, guide: "government bills (legislation in progress)."}
-    - {id: Vwgh, kind: case_law, guide: "case law of the administrative court."}
-    - {id: Vfgh, kind: case_law, guide: "case law of the constitutional court."}
-    - {id: Justiz, kind: case_law, guide: "civil and criminal case law."}
-    - {id: Bvwg, kind: case_law, guide: "case law of the federal administrative court."}
-    - {id: Lvwg, kind: case_law, level: subdivision, guide: "case law of the state administrative courts."}
-    - {id: Dsk, kind: case_law, guide: "data protection decisions."}
-    - {id: Erlaesse, kind: decree, guide: "federal ministry decrees."}
+    - {id: BgblAuth, kind: gazette, level: national}
+    - {id: LgblAuth, kind: gazette, level: subdivision}
+    - {id: Begut, kind: draft}
+    - {id: RegV, kind: draft}
+    - {id: Vwgh, kind: case_law}
+    - {id: Vfgh, kind: case_law}
+    - {id: Justiz, kind: case_law}
+    - {id: Bvwg, kind: case_law}
+    - {id: Lvwg, kind: case_law, level: subdivision}
+    - {id: Dsk, kind: case_law}
+    - {id: Erlaesse, kind: decree}
   territory:
     argument: federal_state
     table: federal_state
@@ -285,25 +283,6 @@ lookup:
       burgenländischer: Burgenland
       burgenländisches: Burgenland
       burgenländischem: Burgenland
-    fact_keys: [federal_state]
-    fact_values:
-      vienna: Wien
-      lower_austria: Niederösterreich
-      upper_austria: Oberösterreich
-      styria: Steiermark
-      carinthia: Kärnten
-      salzburg: Salzburg
-      tyrol: Tirol
-      vorarlberg: Vorarlberg
-      burgenland: Burgenland
-      outside_austria: ""
-  case_law_signals: [vwgh, vfgh, judikatur, erkenntnis, entscheidung, geschäftszahl, geschaeftszahl, beschluss, urteil]
-  search_guidance: |-
-    Search term rules:
-    - `terms` must be German legal terminology; strip filler words. Prefer the statutory term (e.g. "Stellplatzverpflichtung" not "Parkplätze vorgeschrieben").
-    - Use `title` only when the user names a specific law ("Bauordnung für Wien", "Garagengesetz").
-    - Dates only when the request clearly constrains time (decision periods, version in force at a date).
-    - Keep `reasoning` to one short sentence.
   namespace: ris
   unplaced_collection: kons
   consolidated_urls: [GeltendeFassung, /Bundesnormen/, /Landesnormen/]

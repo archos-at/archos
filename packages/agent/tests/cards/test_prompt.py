@@ -6,15 +6,9 @@ from agent.cards.catalog import MODEL_BACKED_CARD_TYPES
 from agent.cards.catalog import render_card_catalog
 from agent.cards.catalog import render_card_index
 from agent.cards.prompt import build_card_generation_prompt
-from agent.cards.register import _build_tool_description
 
 
 class TestCatalogSharedAcrossSurfaces:
-    def test_the_tool_embeds_the_card_index(self):
-        description = _build_tool_description()
-        assert render_card_index(exclude=CHAT_ONLY_CARD_TYPES) in description
-        assert render_card_catalog() not in description
-
     def test_post_hoc_generation_embeds_the_catalog_minus_the_model_cards(self):
         catalog = render_card_catalog(include_model_backed=False, exclude=CHAT_ONLY_CARD_TYPES)
         assert catalog in build_card_generation_prompt()
@@ -44,9 +38,8 @@ class TestCatalogSharedAcrossSurfaces:
 
 
 class TestTheDoctrineReachesThePostHocPath:
-    def test_both_surfaces_render_the_one_doctrine(self):
-        assert render_card_doctrine() in _build_tool_description()
-        assert render_card_doctrine(include_ifc_triggers=False, include_craft=False) in build_card_generation_prompt()
+    def test_the_post_hoc_prompt_renders_the_one_doctrine(self):
+        assert render_card_doctrine() in build_card_generation_prompt()
 
 
 class TestWhatThePostHocPathIsNotToldToDo:

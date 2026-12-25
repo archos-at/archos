@@ -8,7 +8,7 @@ import { FieldShortcut, MatchedText, ResultsBody, useSwitchedView } from './sear
 
 const inGerman = (ui: ReactElement) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )

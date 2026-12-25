@@ -63,7 +63,7 @@ import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
-import { useProjectFacts } from '../../hooks/use-project-facts'
+import { useProjectFacts } from '@/hooks/use-project-facts'
 import { isNotRegulated, searchedSources } from '../../lib/answer-data'
 import { useAnswerPlaceLinks } from '../../hooks/use-answer-place-links'
 
@@ -77,7 +77,6 @@ export function useAgentResponseController({
   content,
   timestamp,
   answerDurationMs,
-  variant = 'default',
   cards,
   citations,
   conversationId,
@@ -497,7 +496,7 @@ export function useAgentResponseController({
             context={anatomy.context}
             kind={answerMeta?.kind}
             caret={
-              writingSummary && <StreamingCaret idle={paced.idle} veil={variant !== 'inline'} />
+              writingSummary && <StreamingCaret idle={paced.idle} />
             }
           />
         </motion.div>
@@ -655,6 +654,5 @@ export function useAgentResponseController({
     hasFeedback,
     inert,
     excerptSourceId,
-    variant,
   }
 }

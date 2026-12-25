@@ -21,15 +21,7 @@ export const tenantContent = (reason: string): TenantContentExposure => ({
   withheld: { category: 'tenant-content', reason },
 })
 
-export interface RetiredExposure extends Exposure {
-  readonly withheld: { readonly category: 'product-config'; readonly reason: string }
-}
-
-export const retired = (reason: string): RetiredExposure => ({
-  withheld: { category: 'product-config', reason },
-})
-
-export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure | RetiredExposure
+export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure
 
 type PlatformOperationName = (typeof platformOperations)[number]['name']
 
@@ -70,9 +62,6 @@ export const PLATFORM_EXPOSURE = {
   'platform-model-defaults-update': PLATFORM_PUBLIC,
   'platform-model-search': PLATFORM_PUBLIC,
   'platform-norm-registry-get': PLATFORM_PUBLIC,
-  'platform-norm-registry-update': retired(
-    'the norm registry takes no edits since ADR-0175 and answers 409: norms change through a change request (platform-knowledge-change-request-create)',
-  ),
   'platform-norm-verify': PLATFORM_PUBLIC,
   'platform-org-budget-get': PLATFORM_PUBLIC,
   'platform-org-budget-update': PLATFORM_PUBLIC,

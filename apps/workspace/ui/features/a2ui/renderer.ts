@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react'
+import { createListeners } from '@/shared/utils/listeners'
 
 export type Renderer = typeof import('./react-catalog')
 
 let renderer: Renderer | 'failed' | null = null
-const listeners = new Set<() => void>()
+const { subscribe, emit } = createListeners()
 if (typeof window !== 'undefined') {
   void import('./react-catalog')
     .then((loaded) => {
@@ -13,12 +14,7 @@ if (typeof window !== 'undefined') {
       console.warn('[A2UI] renderer failed to load; drawing cards directly', error)
       renderer = 'failed'
     })
-    .finally(() => listeners.forEach((listener) => listener()))
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+    .finally(() => emit())
 }
 
 /** Null until the chunk arrives. A spec gets it loaded from the start (config/test-runner/setup.ts). */

@@ -6,6 +6,7 @@ import {
   buildingClassNumber,
   federalStateToken,
   germanNumber,
+  withoutThousandsSeparators,
   profileDisagreements,
 } from './profile-contradictions'
 import type { ProfileFacts } from '@/lib/project-profile/fact-values'
@@ -61,6 +62,8 @@ describe('the readings', () => {
     expect(germanNumber('1.245')).toBe(1245)
     expect(germanNumber('1 245')).toBe(1245)
     expect(germanNumber('812,40')).toBe(812.4)
+    expect(germanNumber('0.500')).toBe(0.5)
+    expect(withoutThousandsSeparators('0.500 m')).toBe('0.500 m')
     expect(germanNumber('ca. 800')).toBeNull()
     expect(germanNumber('800–850')).toBeNull()
   })

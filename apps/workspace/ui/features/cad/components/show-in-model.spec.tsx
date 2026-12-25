@@ -11,7 +11,7 @@ function drawn(guids: readonly string[]) {
   const show = vi.fn<CadClient['show']>(() => Promise.resolve({ shown: guids.length, notFound: 0 }))
   const client = { ...HTTP_CAD_CLIENT, live: false, show } as unknown as CadClient
   const within = (children: ReactNode) => (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <CadClientProvider value={client}>{children}</CadClientProvider>
     </I18nProvider>
   )

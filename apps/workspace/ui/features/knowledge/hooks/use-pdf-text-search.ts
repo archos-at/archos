@@ -73,14 +73,19 @@ export function usePdfTextSearch({
       for (let number = 1; number <= doc.numPages; number += 1) {
         let index = pageIndexes.current.get(number)
         if (!index) {
-          const pdfPage = await doc.getPage(number)
-          if (cancelled) return
-          const items = await readPageTextItems(pdfPage)
-          if (cancelled) return
-          const unscaled = pdfPage.getViewport({ scale: 1 })
-          pageWidths.current.set(number, unscaled.width)
-          index = buildPassageIndex(pageTextChunks(items, unscaled.transform), canvasMeasure())
-          pageIndexes.current.set(number, index)
+          try {
+            const pdfPage = await doc.getPage(number)
+            if (cancelled) return
+            const items = await readPageTextItems(pdfPage)
+            if (cancelled) return
+            const unscaled = pdfPage.getViewport({ scale: 1 })
+            pageWidths.current.set(number, unscaled.width)
+            index = buildPassageIndex(pageTextChunks(items, unscaled.transform), canvasMeasure())
+            pageIndexes.current.set(number, index)
+          } catch {
+            if (cancelled) return
+            continue
+          }
         }
         for (const rects of findOccurrences(index, searchedQuery)) found.push({ page: number, rects })
       }
@@ -132,5 +137,5 @@ export function usePdfTextSearch({
     scrollRef.current?.focus({ preventScroll: true })
   }, [])
 
-  return { queryTooShort, shownHit, stepHit, searchMarks, openSearch, closeSearch }
+  return { stepHit, searchMarks, openSearch, closeSearch }
 }

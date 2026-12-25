@@ -11,7 +11,6 @@ export const MAX_ISSUER_CHARS = 200
 
 export { GATE_STATES, type GateState } from '../wire/vocab'
 
-export { SITE_UNKNOWN_REASONS } from '../wire/vocab'
 
 export const SITE_CERTAINTY = ['verified', 'unverified'] as const
 

@@ -35,6 +35,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { proposalCursorOf } from './types'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { FileOperationPayload } from './types'
 
@@ -381,6 +382,18 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
       await expect(
         shelved(ORG, { operation: 'create_folder', operations: [{ folder_name: 'X' }] })
       ).rejects.toThrow()
+    })
+
+    it('pages on from a proposal that was withdrawn since the last page', async () => {
+      const move = (document: string): FileOperationPayload => ({ operation: 'move', operations: [{ document, source: 'office', target_folder: 'Normen' }], basis: 'name' })
+      const older = (await shelved(ORG, move('erstes.pdf'))).row
+      const newer = (await shelved(ORG, move('zweites.pdf'))).row
+      const after = proposalCursorOf(newer)
+      expect(await repo.deleteUndecidedProposedChange(ORG, newer.id, stale())).toBe(true)
+
+      const next = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], after, limit: 50 })
+
+      expect(next.map((entry) => entry.id)).toContain(older.id)
     })
 
     it('shows another organization none of it', async () => {

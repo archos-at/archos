@@ -33,6 +33,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import type { SiteCandidate } from '@/lib/site-resolution/wire'
 import { createSiteResolutionClient } from '@/lib/site-resolution/client'
 import { MAX_INTAKE_DESCRIPTION_LENGTH } from '@/lib/project-intake/types'
 import { currentMonth } from '@/lib/projects/month'
@@ -96,11 +97,13 @@ export function CreateProjectForm({
     .min(1, t('form.nameRequired'))
     .max(255, t('form.nameTooLong'))
 
+  const initialSite = initial?.country ? sitePlaceOf({ country: initial.country, state: null }) : EMPTY_SITE_PLACE
+
   const form = useAppForm({
     defaultValues: {
       name: initial?.name ?? '',
       address: { text: initial?.address ?? '', place: null, site: null } as AddressValue,
-      site: initial?.country ? sitePlaceOf({ country: initial.country, state: null }) : EMPTY_SITE_PLACE,
+      site: initialSite,
       description: initial?.description ?? '',
       state: 'active' as CreateProjectState,
       outcome: '' as ProjectOutcome | '',
@@ -145,6 +148,16 @@ export function CreateProjectForm({
     },
     [dropKey]
   )
+  /** What a picked address filled into the country and state goes with it; the person's own choice stays. */
+  function followAddress(previous: SiteCandidate | null | undefined, next: SiteCandidate | null | undefined): void {
+    if (next) return form.setFieldValue('site', sitePlaceOf(next))
+    if (!previous) return
+    const filled = sitePlaceOf(previous)
+    const current = form.getFieldValue('site')
+    if (current.country === filled.country && current.federalState === filled.federalState) {
+      form.setFieldValue('site', initialSite)
+    }
+  }
   function forgetDrop(): void {
     discardDroppedFiles(dropKey)
     holding.current = false
@@ -212,8 +225,9 @@ export function CreateProjectForm({
             <AddressField
               value={address.state.value}
               onChange={(next) => {
+                const previous = form.getFieldValue('address').site
                 address.handleChange(next)
-                if (next.site) form.setFieldValue('site', sitePlaceOf(next.site))
+                followAddress(previous, next.site)
               }}
               disabled={isSubmitting}
               {...addressClients}

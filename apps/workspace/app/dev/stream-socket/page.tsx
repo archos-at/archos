@@ -422,7 +422,7 @@ export default function StreamSocketPage() {
   }, [query])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <FloatingThread
           ready={ready}

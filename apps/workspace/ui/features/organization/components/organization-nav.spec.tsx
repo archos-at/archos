@@ -28,7 +28,7 @@ describe('OrganizationNav', () => {
 
   test('names its places in German where the office reads German, and no model a building could be', () => {
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <OrganizationNav sections={['models', 'compliance', 'enterprise']} />
       </I18nProvider>
     )

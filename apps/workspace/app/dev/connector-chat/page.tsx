@@ -119,7 +119,7 @@ export default function ConnectorChatPreview() {
   if (process.env.NODE_ENV !== 'development') notFound()
   const asked = useSearchParams().get('approval')
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>{asked === null ? <Everything /> : <ApprovalChat asked={asked} />}</AppConfigProvider>
     </I18nProvider>
   )

@@ -275,7 +275,6 @@ def _callbacks(scope: JobScope, request: JobRequest, fn_config: Any) -> tuple[li
     scope.ledger = RunLedgerFold(
         job_id=request.job_id,
         run_id=request.run_id,
-        event_store=event_store,
         basis=[doc.model_dump() for doc in plan_documents.basis] if plan_documents else None,
     )
     scope.event_store = scope.ledger.observing(event_store)

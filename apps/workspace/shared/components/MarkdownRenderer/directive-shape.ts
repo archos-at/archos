@@ -272,9 +272,10 @@ const ACTION_HEADERS: Record<'who' | 'what' | 'by' | 'source', ReadonlySet<strin
 
 function actionColumns(head: Row): Record<keyof typeof ACTION_HEADERS, number> {
   const headers = head.cells.map((cell) => cellText(cell).toLocaleLowerCase('de'))
+  const named = new Set(headers.flatMap((header, at) => (Object.values(ACTION_HEADERS).some((words) => words.has(header)) ? [at] : [])))
   const find = (role: keyof typeof ACTION_HEADERS, fallback: number) => {
     const at = headers.findIndex((header) => ACTION_HEADERS[role].has(header))
-    return at >= 0 ? at : fallback < headers.length ? fallback : -1
+    return at >= 0 ? at : fallback < headers.length && !named.has(fallback) ? fallback : -1
   }
   return { who: find('who', 0), what: find('what', 1), by: find('by', 2), source: find('source', 3) }
 }

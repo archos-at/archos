@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
-import { projectIdFromPathname } from '@/components/shell/org-sections'
+import { projectIdFromPathname, under } from '@/components/shell/org-sections'
 import { PERSONAL_CHAT_PATH, railModeOf } from '@/components/shell/rail-mode'
 import { readLastProjectId } from '@/components/shell/recent-projects'
 import { shownSide, useRailSide } from '@/components/shell/rail-side'
@@ -31,7 +31,6 @@ export function newestWithCurrent<T>(rows: readonly T[], limit: number, isCurren
   return current ? [...rows.slice(0, limit - 1), current] : newest
 }
 
-const under = (pathname: string, base: string): boolean => pathname === base || pathname.startsWith(`${base}/`)
 
 export function RailChatsProvider({
   children,

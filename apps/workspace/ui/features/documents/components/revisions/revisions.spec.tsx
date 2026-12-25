@@ -107,6 +107,15 @@ describe('OlderRevisionPanel (v7)', () => {
       ({ id: item.annotationId, number: item.number, title: `Item ${item.number}`, body: '', status: 'resolved', authorKind: 'person', createdBy: 'user_me', canEdit: false, canDelete: false, replies: [] }) as unknown as AnnotationView
   )
 
+  it('dates the close and a response by the day here, as the revisions menu does', () => {
+    vi.stubEnv('TZ', 'Europe/Vienna')
+    const people = view.review!.people.map((person) => (person.response ? { ...person, respondedAt: '2026-11-18T23:30:00Z' } : person))
+    render(<OlderRevisionPanel view={{ ...view, review: { ...view.review!, closedAt: '2026-11-20T23:30:00Z', people } }} items={items} onOpen={vi.fn()} />)
+    expect(screen.getByTestId('review-older-panel')).toHaveTextContent('closed 21 Nov')
+    expect(screen.getByTestId('review-older-panel')).toHaveTextContent('comments, proceed · 19 Nov')
+    vi.unstubAllEnvs()
+  })
+
   it('shows the review of that time read-only: its closed items, who was in it, and its minutes', async () => {
     const user = userEvent.setup()
     const onOpen = vi.fn()

@@ -55,6 +55,7 @@ export const common: typeof en.common = {
   },
   states: {
     loading: 'Wird geladen…',
+    loadingName: 'Wird geladen',
     saving: 'Wird gespeichert…',
     saved: 'Gespeichert',
     error: 'Etwas ist schiefgelaufen',
@@ -82,6 +83,7 @@ export const common: typeof en.common = {
     linkPlaceholder: 'https://…',
     linkApply: 'Übernehmen',
     linkRemove: 'Link entfernen',
+    linkRefused: 'Nur Web- und E-Mail-Adressen lassen sich verlinken.',
     bulletList: 'Aufzählung',
     orderedList: 'Nummerierte Liste',
     quote: 'Zitat',

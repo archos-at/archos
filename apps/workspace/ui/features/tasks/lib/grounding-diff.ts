@@ -77,6 +77,12 @@ export function groundingChange(
   return { first: false, same, added, removed, newer, guidelinesAdded, guidelinesRemoved }
 }
 
+export function latestGrounded<Run extends { grounding?: GroundingSnapshot | null }>(
+  newestFirst: readonly Run[],
+): Run | null {
+  return newestFirst.find((run) => run.grounding != null) ?? null
+}
+
 export function versionsAsOf(run: { createdAt: string; grounding?: GroundingSnapshot | null }): string {
   return run.grounding?.pinnedFrom?.runAt ?? run.createdAt
 }

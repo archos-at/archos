@@ -291,7 +291,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               }
                               endedAs={endedAs}
                               isRecoveryPending={isRecovering}
-                              enabledDataSources={turn?.question.enabledDataSources}
                               messageFiles={turn?.question.messageFiles}
                               userQuestion={turn?.question.content}
                               besidePrompt={endedOnPrompt || endsOnApproval(message)}

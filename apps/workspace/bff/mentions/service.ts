@@ -8,10 +8,10 @@ import type { MentionRequest } from '@/lib/db/schema/mention-requests'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { publishToUsers } from '@/lib/events/bus'
 import { inboxGroupKey } from '@/lib/inbox/registry'
+import { requestedInboxTargets } from './requested-targets'
 import {
   emitInboxItems,
   resolveInboxItemsFor,
-  type InboxResolutionTarget,
 } from '@/lib/inbox/service'
 import { requireResourceAccess, type ResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory, unknownPerson } from '@/lib/sharing/directory'
@@ -25,7 +25,6 @@ import {
   listOpenRequestsForResource,
   listOpenRequestsForSubject,
   resolveRequests,
-  voidOpenRequestsForResource,
   voidOpenRequestsForSubject,
 } from './repository'
 import {
@@ -55,17 +54,6 @@ export async function voidRequestsForSubject(
   subjectUserId: string,
 ): Promise<number> {
   const voided = await voidOpenRequestsForSubject(resourceType, resourceId, subjectUserId)
-  if (voided.length === 0) return 0
-
-  await resolveInboxItemsFor(requestedInboxTargets(voided))
-  return voided.length
-}
-
-export async function voidRequestsForResource(
-  resourceType: ShareableResourceType,
-  resourceId: string,
-): Promise<number> {
-  const voided = await voidOpenRequestsForResource(resourceType, resourceId)
   if (voided.length === 0) return 0
 
   await resolveInboxItemsFor(requestedInboxTargets(voided))
@@ -546,21 +534,6 @@ async function publishAwaiting(
     awaitingUserIds,
   })
   return awaitingUserIds
-}
-
-function requestedInboxTargets(requests: MentionRequest[]): InboxResolutionTarget[] {
-  return requests
-    .filter((request) => request.anchorId)
-    .map((request) => ({
-      organizationId: request.organizationId,
-      recipientUserId: request.requestedOf,
-      groupKey: inboxGroupKey(
-        'mention.requested',
-        request.resourceType,
-        request.resourceId,
-        request.anchorId,
-      ),
-    }))
 }
 
 function answeredGroupKey(request: MentionRequest): string {

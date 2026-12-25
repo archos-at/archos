@@ -17,11 +17,12 @@ Function = ast.FunctionDef | ast.AsyncFunctionDef
 Functions = dict[str, list[Function]]
 
 
-def runtime_modules() -> dict[str, ast.Module]:
+def runtime_modules(mentioning: str = "") -> dict[str, ast.Module]:
     return {
-        str(path.relative_to(ROOT)): ast.parse(path.read_text(encoding="utf-8"))
+        str(path.relative_to(ROOT)): ast.parse(source)
         for root in SOURCES
         for path in sorted(root.rglob("*.py"))
+        if mentioning in (source := path.read_text(encoding="utf-8"))
     }
 
 

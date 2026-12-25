@@ -81,13 +81,13 @@ export function germanNumber(value: unknown): number | null {
   if (!/^\d[\d.,]*$/.test(text)) return null
   let normalized: string
   if (text.includes(',')) normalized = text.replace(/\./g, '').replace(',', '.')
-  else if (/^\d{1,3}(\.\d{3})+$/.test(text)) normalized = text.replace(/\./g, '')
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(text)) normalized = text.replace(/\./g, '')
   else normalized = text
   if (!/^\d+(\.\d+)?$/.test(normalized)) return null
   return Number(normalized)
 }
 
-const GROUPED_THOUSANDS = /^-?\d{1,3}(?:(?:\.\d{3})+(?!\d|\.\d)|(?: \d{3})+(?!\d))/
+const GROUPED_THOUSANDS = /^-?[1-9]\d{0,2}(?:(?:\.\d{3})+(?!\d|\.\d)|(?: \d{3})+(?!\d))/
 
 /** A figure at the start of the text without the dots or spaces that group its thousands: 1.250,50 and 1 250,50 are 1250,50. */
 export function withoutThousandsSeparators(text: string): string {

@@ -7,13 +7,13 @@ import { EDGE_STROKE } from './flow-node-data'
 import { nodeTypes } from './flow-nodes'
 import { SPINE_Y, ROW_GAP, PAD, SHEET_EDGE, SPINE_X, FanLayout } from './flow-layout'
 import { spinePath, type FlowEdge, type FlowPoint } from './flow-edges'
-import { BuiltGraph, animateFrontier, keepEdgeIdentity } from './build-graph'
+import { BuiltGraph, animateFrontier } from './build-graph'
 
 const MIN_HEIGHT = 120
 
 const ARRIVING = 'animate-in fade-in-0 duration-base motion-reduce:animate-none'
 
-type Box = { left: number; top: number; width: number; height: number }
+type Box = { left: number; top: number }
 
 export function edgeEnds(
   edge: FlowEdge,
@@ -36,8 +36,6 @@ const measureBoxes = (rows: HTMLElement): Map<string, Box> => {
     boxes.set(element.dataset.id, {
       left: row.offsetLeft + element.offsetLeft,
       top: row.offsetTop + element.offsetTop,
-      width: element.offsetWidth,
-      height: element.offsetHeight,
     })
   })
   return boxes
@@ -60,13 +58,10 @@ export const FlowInner: FC<{ built: BuiltGraph; layout: FanLayout; live: boolean
   }, [rows])
 
   const frontierKey = live ? (rows.at(-1) ?? []).join('|') : ''
-  const keptEdgesRef = useRef<FlowEdge[]>([])
-  const renderedEdges = useMemo(() => {
-    const newestRow = frontierKey ? frontierKey.split('|') : []
-    const kept = keepEdgeIdentity(keptEdgesRef.current, animateFrontier(edges, newestRow))
-    keptEdgesRef.current = kept
-    return kept
-  }, [edges, frontierKey])
+  const renderedEdges = useMemo(
+    () => animateFrontier(edges, frontierKey ? frontierKey.split('|') : []),
+    [edges, frontierKey]
+  )
 
   const seen = useRef<{ rows: Set<string>; nodes: Set<string> } | null>(null)
   const previouslySeen = seen.current
@@ -136,7 +131,6 @@ export const FlowInner: FC<{ built: BuiltGraph; layout: FanLayout; live: boolean
     <div
       style={{
         ['--banner-w' as string]: `${layout.contentW}px`,
-        ['--source-w' as string]: `${layout.colW}px`,
         minHeight: live ? MIN_HEIGHT : undefined,
       }}
       className="w-full"

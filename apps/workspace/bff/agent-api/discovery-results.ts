@@ -118,7 +118,7 @@ export function fromOperationResult(
     return outside.failed ? answered : withRecords(answered, { [EVIDENCE_KEY]: printed.slice(0, MAX_EVIDENCE_CHARS) })
   }
   const { pictures, rest } = op.picturesIn?.(body) ?? { pictures: [], rest: body }
-  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, rest) : printReceipt(asked, { op, input, body: rest, ...receipt })
+  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, rest) : printReceipt(asked, { op, input, body: rest, replayed: result.replayed, ...receipt })
   const answer = said(text, body)
   if ((page ?? 1) === 1) answer.content.push(...pictures.map(({ mimeType, base64 }) => ({ type: 'image' as const, mimeType, data: base64 })))
   const evidence = evidenceOf(result.body)

@@ -9,7 +9,7 @@ import { countsOfRows, normDialogSettled, normDialogShown } from '@/components/n
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { NormRecognition } from '@/lib/base-knowledge/wire'
-import type { NormsFetch } from '@/lib/office-shelf/project-norms/client'
+import type { JsonFetch } from '@/lib/api/json-client'
 import type { NormDestination, NormOffer } from '@/lib/office-shelf/project-norms/wire'
 import { EditionMissingError, placeNormRows, type NormPlacing } from '../lib/project-norm-placing'
 
@@ -55,7 +55,7 @@ export interface ProjectNormDialogProps {
   projectId: string
   offers: readonly NormOffer[] | null
   canManageOfficeShelf: boolean
-  run?: NormsFetch
+  run?: JsonFetch
   onClose: () => void
   onPlaced: (placing: NormPlacing) => void
 }

@@ -22,13 +22,11 @@ import {
   TASK_REVIEWS,
   TASK_RUN_STATUSES,
   TASK_RUN_TRIGGERS,
-  TASK_STATUSES,
   type DefinitionTrigger,
   type TaskKind,
   type TaskReview,
   type TaskRunStatus,
   type TaskRunTrigger,
-  type TaskStatus,
 } from '@/lib/tasks/task-vocabulary'
 import { projects } from './projects'
 
@@ -37,7 +35,7 @@ export { TASK_KINDS, type TaskKind }
 export { DELEGATABLE_TASK_KINDS }
 export type DelegatableTaskKind = (typeof DELEGATABLE_TASK_KINDS)[number]
 
-export { TASK_STATUSES, type TaskStatus, TASK_REVIEWS, type TaskReview }
+export { TASK_REVIEWS, type TaskReview }
 
 export const TASK_FILING_STATUSES = ['queued', 'filed', 'refused', 'failed'] as const
 export type TaskFilingStatus = (typeof TASK_FILING_STATUSES)[number]

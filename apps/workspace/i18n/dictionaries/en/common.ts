@@ -53,6 +53,7 @@ export const common = {
   },
   states: {
     loading: 'Loading…',
+    loadingName: 'Loading',
     saving: 'Saving…',
     saved: 'Saved',
     error: 'Something went wrong',
@@ -80,6 +81,7 @@ export const common = {
     linkPlaceholder: 'https://…',
     linkApply: 'Apply',
     linkRemove: 'Remove link',
+    linkRefused: 'Only web and email addresses can be linked.',
     bulletList: 'Bulleted list',
     orderedList: 'Numbered list',
     quote: 'Quote',

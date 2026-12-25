@@ -8,10 +8,6 @@ export function shelfChoices(personal = true): string {
   return `"${OFFICE_SHELF}" for the office shelf${own}, or a project id from project-list`
 }
 
-export function shelfMeaning(personal = true): string {
-  return `${shelfChoices(personal)}${personal ? ', which only its owner reaches' : ''}`
-}
-
 export function shelfRefusalText(subject: string, given?: unknown, personal = true): string {
   const said = given === undefined ? 'needs' : `got ${JSON.stringify(given)} for`
   return `${subject} ${said} ${SHELF_WORD}: ${shelfChoices(personal)}. project-list lists the projects.`

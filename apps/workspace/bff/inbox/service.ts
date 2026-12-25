@@ -5,7 +5,6 @@ export { emitInboxItems, upsertWaves } from './inbox-emission'
 export {
   markInboxItemsInertAnchoredOn,
   markInboxItemsInertWithin,
-  markItemsInertForDeletedResource,
   markItemsInertForSubject,
   nudgeInbox,
   openRecipientsOf,

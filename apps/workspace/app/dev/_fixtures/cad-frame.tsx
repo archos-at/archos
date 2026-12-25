@@ -16,7 +16,7 @@ export function CadFrame({ children }: { children: ReactNode }): JSX.Element {
     setReady(true)
   }, [dark])
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       {ready ? children : null}
     </I18nProvider>
   )

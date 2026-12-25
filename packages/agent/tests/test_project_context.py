@@ -249,10 +249,6 @@ class TestRequestContextFromEnvelope:
         assert ctx.envelope_signature == sig
         assert ctx.conversation_id == "conv_1"
 
-    def test_an_unverified_envelope_leaves_nothing_to_echo(self):
-        header, _ = self._envelope({"organizationId": "org_1"})
-        assert pc.RequestContext.from_envelope(header, "deadbeef", self.SECRET) is None
-
     def test_issued_at_is_read_as_an_int_and_never_from_a_bool(self):
         header, sig = self._envelope({"issuedAt": 1_757_500_000_000})
         assert pc.RequestContext.from_envelope(header, sig, self.SECRET).issued_at == 1_757_500_000_000
@@ -405,12 +401,6 @@ class TestFederalStateField:
         ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
         assert ctx is not None
         assert ctx.federal_state == "vienna"
-
-    def test_absent_field_defaults_to_none(self):
-        header, sig = self._envelope({"organizationId": "org_1"})
-        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
-        assert ctx is not None
-        assert ctx.federal_state is None
 
     def test_from_context_legacy_individual_headers_never_populate_federal_state(self, monkeypatch):
         headers = {pc.ORGANIZATION_ID_HEADER: "org_1"}

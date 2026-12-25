@@ -24,7 +24,6 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
     addMore: 'Weitere Ordner wählen',
     dropOverlay: 'Ordner hier ablegen',
     unsupportedOverlay: 'Dieser Dateityp wird nicht unterstützt',
-    sent: 'Die Auswahl ist unterwegs. Prüfen Sie im Dialog, wohin jede Datei kommt.',
   },
   tree: {
     label: 'Ordner der Auswahl',

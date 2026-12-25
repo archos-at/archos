@@ -453,7 +453,7 @@ export const foldersOperations = [
     summary: 'Read who may open a project folder',
     description:
       'The folder’s access as it is now: `{ mode: "inherit" }`, or `{ mode: "custom", everyoneReads, people: [{ userId, level }] }`. ' +
-      'Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. ' +
+      'Needs manage rights on the project and write access on the folder, as a change would. Change it with access-change `act: folder-access`. ' +
       'Folder ids come from folder-list.',
     method: 'GET',
     path: '/api/projects/[id]/folders/[folderId]/access',

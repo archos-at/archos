@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import type { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 
@@ -17,7 +18,7 @@ export async function askAgent<T extends AgentAnswer>(
   timeoutMs: number
 ): Promise<AskedAgent<T>> {
   try {
-    const response = await fetch(`${getBackendUrl()}${path}`, {
+    const response = await agentHostFetch(`${getBackendUrl()}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-organization-id': organizationId },
       body: JSON.stringify(body),

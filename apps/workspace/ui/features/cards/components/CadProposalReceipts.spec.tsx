@@ -44,7 +44,7 @@ const Office = ({
   children: ReactNode
 }): JSX.Element => (
   <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <CadClientProvider value={fakeCadClient(SCENES.linked, changes)}>
         <ProposalTransportProvider value={transport}>{children}</ProposalTransportProvider>
       </CadClientProvider>

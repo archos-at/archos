@@ -106,7 +106,7 @@ describe('the AI settings and the page about Archicad', () => {
   const INSTALLER: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: null }
   const bothPages = (standing: ZdrStanding) => {
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
           <ZdrPolicySection zdrOnly={standing.zdrOnly} zdrApplicable={standing.zdrApplicable} provider={null} coverage={standing.zdrCoverage} onChanged={vi.fn()} />
           <OfficeCopyingProvider initial={{ on: true, choice: { kind: 'default' } }} canEdit save={(on) => Promise.resolve({ on, choice: { kind: 'default' } })}>

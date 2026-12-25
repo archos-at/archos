@@ -18,13 +18,21 @@ function useHeadingId(node: ExtraProps['node'], children: ReactNode): string {
 
 type HeadingProps = React.ComponentPropsWithoutRef<'h1'> & ExtraProps
 
+function plainHeading(Tag: 'h3' | 'h4' | 'h5' | 'h6', className: string) {
+  return function PlainHeading({ children, node }: HeadingProps) {
+    const id = useHeadingId(node, children)
+    return (
+      <Tag id={id} className={className}>
+        {children}
+      </Tag>
+    )
+  }
+}
+
 export function MarkdownH1({ children, node }: HeadingProps) {
   const id = useHeadingId(node, children)
   return (
-    <h1
-      id={id}
-      className="text-foreground mb-3 mt-8 block scroll-mt-4 text-xl font-medium"
-    >
+    <h1 id={id} className="text-foreground mb-3 mt-8 block scroll-mt-4 text-xl font-medium">
       {children}
     </h1>
   )
@@ -59,41 +67,7 @@ export function MarkdownH2({ children, node, id: givenId, className: givenClass 
   )
 }
 
-export function MarkdownH3({ children, node }: HeadingProps) {
-  const id = useHeadingId(node, children)
-  return (
-    <h3
-      id={id}
-      className="text-foreground mb-2 mt-6 block scroll-mt-4 text-base font-medium hyphens-manual"
-    >
-      {children}
-    </h3>
-  )
-}
-
-export function MarkdownH4({ children, node }: HeadingProps) {
-  const id = useHeadingId(node, children)
-  return (
-    <h4 id={id} className="text-foreground mb-1 mt-3 block scroll-mt-4 text-sm font-medium">
-      {children}
-    </h4>
-  )
-}
-
-export function MarkdownH5({ children, node }: HeadingProps) {
-  const id = useHeadingId(node, children)
-  return (
-    <h5 id={id} className="text-foreground mb-1 mt-3 block scroll-mt-4 text-sm font-medium">
-      {children}
-    </h5>
-  )
-}
-
-export function MarkdownH6({ children, node }: HeadingProps) {
-  const id = useHeadingId(node, children)
-  return (
-    <h6 id={id} className="text-subtle mb-1 mt-3 block scroll-mt-4 text-sm font-medium">
-      {children}
-    </h6>
-  )
-}
+export const MarkdownH3 = plainHeading('h3', 'text-foreground mb-2 mt-6 block scroll-mt-4 text-base font-medium hyphens-manual')
+export const MarkdownH4 = plainHeading('h4', 'text-foreground mb-1 mt-3 block scroll-mt-4 text-sm font-medium')
+export const MarkdownH5 = plainHeading('h5', 'text-foreground mb-1 mt-3 block scroll-mt-4 text-sm font-medium')
+export const MarkdownH6 = plainHeading('h6', 'text-subtle mb-1 mt-3 block scroll-mt-4 text-sm font-medium')

@@ -1,21 +1,21 @@
 import type { StateCreator } from 'zustand'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { useLayoutStore } from '@/features/layout/store'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
-import { isAwaitingServerMessages } from './chat-storage'
-import { hasLiveRun, hasNoUserChatMessages } from '../lib/session-activity'
+import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
+import { isEmptyChat } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { questionOfTurn, replyTurnId } from '@/lib/turns/reply-turn'
 import { turnStateFor } from './messages-store'
-import { questionIdOfTurn, runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
+import { questionIdOfTurn, runningTurnIn, SAID_MESSAGE_TYPES, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
 import { sourcesOfConversation } from '../lib/conversation-sources'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
 
-const MEANINGFUL = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
 const ANSWERS = new Set(['assistant', 'agent_response', 'error'])
 
 const answeredSince = (conversation: Conversation, resumable: SessionsSlice['resumableTurn']): boolean => {
@@ -33,7 +33,7 @@ const turnOfPrompt = (conversationId: string, prompt: ChatMessage, userId: strin
     : undefined)
 
 const unansweredTurnIn = ({ id, messages }: Conversation, userId: string | null): string | undefined => {
-  const last = messages.findLast((m) => MEANINGFUL.has(m.messageType ?? ''))
+  const last = messages.findLast((m) => SAID_MESSAGE_TYPES.has(m.messageType ?? ''))
   if (last?.unsent) return undefined
   const turnId = last?.messageType === 'user' ? last.id : last?.messageType === 'prompt' ? turnOfPrompt(id, last, userId) : undefined
   const asker = turnId && questionOfTurn(messages, id, turnId)?.authorUserId
@@ -59,8 +59,7 @@ const maybeDiscardAbandonedUploadOnlySession = (
   const conv = conversations.find((c) => c.id === sessionId && c.userId === currentUserId)
   if (!conv) return
   if (isAwaitingServerMessages(conv.id) || hydratingConversationIds.has(conv.id)) return
-  if (!hasNoUserChatMessages(conv.messages)) return
-  if (hasLiveRun(conv.messages)) return
+  if (!isEmptyChat(conv)) return
   if (get().composerDrafts[conv.id]?.trim()) return
 
   const docsInFlight = useDocumentsStore
@@ -73,8 +72,9 @@ const maybeDiscardAbandonedUploadOnlySession = (
 
   discardSessionDocumentsResources(sessionId)
   get()
-    .deleteConversation(sessionId)
+    .deleteConversation(sessionId, { onlyIfEmpty: true })
     .catch((err: unknown) => {
+      if (err instanceof ApiRequestError && err.reason === 'not_empty') return markAwaitingServerMessages(sessionId)
       console.warn('[sessions] discarding an empty chat failed; it stays listed:', sessionId, err)
     })
 }

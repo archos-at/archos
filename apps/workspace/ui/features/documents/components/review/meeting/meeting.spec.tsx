@@ -7,6 +7,7 @@ import { recordedLine } from '../../../hooks/use-review-meeting'
 import { absentNames, MeetingStatus } from './meeting-header'
 import { MeetingRecord } from './meeting-record'
 import { MinutesPaper } from './minutes-paper'
+import { StartMeetingDialog } from './start-meeting-dialog'
 
 const MEETING: MeetingView = {
   id: 'meeting-1',
@@ -30,6 +31,22 @@ describe('the meeting header', () => {
     expect(absentNames(MEETING.people)).toBe('MEP, Client')
     render(<MeetingStatus meeting={{ day: '2026-12-04', sheets: [{ documentId: 'a', name: 'A', items: [] }, { documentId: 'b', name: 'B', items: [] }] }} />)
     expect(screen.getByTestId('meeting-status')).toHaveTextContent(/^Meeting · 4 Dec · sheet set$/)
+  })
+})
+
+describe('StartMeetingDialog', () => {
+  it('starts nothing from a list that failed to load again', async () => {
+    const proposal = vi.fn()
+    proposal.mockResolvedValueOnce({ sheets: [{ documentId: 'a-102', name: 'A' }], people: [] }).mockRejectedValueOnce(new Error('offline'))
+    const meeting = { proposal, start: vi.fn() }
+    const dialog = (open: boolean) => <StartMeetingDialog open={open} onOpenChange={vi.fn()} documentId="a-102" me="user_miriam" meeting={meeting} />
+    const { rerender } = render(dialog(true))
+    await vi.waitFor(() => expect(screen.getByTestId('start-meeting-submit')).toBeEnabled())
+
+    rerender(dialog(false))
+    rerender(dialog(true))
+    await screen.findByRole('alert')
+    expect(screen.getByTestId('start-meeting-submit')).toBeDisabled()
   })
 })
 

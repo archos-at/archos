@@ -17,7 +17,7 @@ const client = (): OfficeCadClient => ({
 })
 const draw = (card: ReactNode, locale: 'de' | 'en' = 'de') =>
   render(
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       {card}
     </I18nProvider>
   )

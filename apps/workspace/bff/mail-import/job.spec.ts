@@ -15,7 +15,7 @@ vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/jobs-queue/repository', () => ({ findOpenJobId: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn(async () => ({ jobId: 'job_next' })) }))
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: vi.fn(async () => ({
+  resolvePinnedRequesterSessionStrict: vi.fn(async () => ({
     userId: 'user_anna',
     email: '',
     organizationMembershipId: 'om_1',
@@ -93,7 +93,7 @@ import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
 import { findRootProjectFolderByName } from '@/lib/projects/folder-service'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { resolveShelfFolderPath } from '@/lib/documents/folder-path'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
@@ -716,7 +716,7 @@ describe('sweepStaleMailImports', () => {
       row({ id: 'left', status: 'importing' }),
     ])
     vi.mocked(findOpenJobId).mockResolvedValue(null)
-    vi.mocked(resolvePinnedRequesterSession)
+    vi.mocked(resolvePinnedRequesterSessionStrict)
       .mockResolvedValueOnce({ userId: 'user_anna' } as never)
       .mockResolvedValueOnce(null)
 

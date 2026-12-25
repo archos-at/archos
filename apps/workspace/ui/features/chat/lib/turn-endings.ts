@@ -3,6 +3,7 @@ import { runErrorCard, type RunErrorCard } from './run-error'
 import { endsOnApproval, startsTurn, turnStartedBy } from './turn-row'
 import { mapServerMessagesToChatMessages } from './server-message-mapper'
 import { questionIdOfTurn } from './turn-selectors'
+import { conversationById } from './conversation-records'
 import { useChatStore } from '../store'
 import type { ChatMessage } from '../types'
 
@@ -10,12 +11,7 @@ const store = () => useChatStore.getState()
 
 export const ending = new Set<string>()
 
-const ownerOf = (view: TurnView) => {
-  const { currentConversation, conversations } = store()
-  return currentConversation?.id === view.conversationId
-    ? currentConversation
-    : conversations.find((conversation) => conversation.id === view.conversationId)
-}
+const ownerOf = (view: TurnView) => conversationById(store(), view.conversationId)
 
 const partialAnswerOf = (view: TurnView): ChatMessage | undefined => {
   if (!view.messageId) return undefined

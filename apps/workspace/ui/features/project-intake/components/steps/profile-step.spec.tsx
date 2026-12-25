@@ -42,7 +42,7 @@ function Framed(props: ProfileStepProps): JSX.Element {
 
 function setup(view: IntakeView, { busy = false, locale = 'en' }: { busy?: boolean; locale?: Locale } = {}) {
   return render(
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
     <Framed
       view={view}
       projectId={view.projectId}

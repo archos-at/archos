@@ -11,7 +11,10 @@ from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_scale import ScaleReading
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
+from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import page_box
 
 MAX_REGIONS = 24
 MAX_CHECKED = 12
@@ -54,13 +57,31 @@ def scale_line(reading: ScaleReading) -> str:
     return f"1:{reading.ratio:.4g}, {reading.state}, from {reading.label}{behind}{warned}"
 
 
+_PROBES = (0.5, 0.1, 0.9, 0.3, 0.7)
+
+
+def _size_of(box: Box) -> float:
+    return (box[2] - box[0]) * (box[3] - box[1])
+
+
+def _own_place(box: Box, boxes: Sequence[Box]) -> Point:
+    """A point of the region that no smaller region lies over, else its centre."""
+    smaller = [other for other in boxes if _size_of(other) < _size_of(box)]
+    places = [
+        (box[0] + (box[2] - box[0]) * across, box[1] + (box[3] - box[1]) * down)
+        for down in _PROBES
+        for across in _PROBES
+    ]
+    return next((place for place in places if not any(contains(found, place) for found in smaller)), places[0])
+
+
 def _region_rows(sheet: Sheet, calibrations: Sequence[Calibration]) -> list[str]:
     boxes = [calibration.box for calibration in calibrations] + [region.box for region in sheet.regions]
-    boxes = list(dict.fromkeys(boxes)) or [sheet_scale.page_box(sheet)]
+    boxes = list(dict.fromkeys(boxes)) or [page_box(sheet)]
     rows = []
     for box in boxes[:MAX_REGIONS]:
-        centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
-        rows.append(f"  region {_box(sheet, box)}: {scale_line(sheet_scale.scale_at(sheet, centre, calibrations))}")
+        reading = sheet_scale.scale_at(sheet, _own_place(box, boxes), calibrations)
+        rows.append(f"  region {_box(sheet, box)}: {scale_line(reading)}")
     if len(boxes) > MAX_REGIONS:
         rows.append(f"  ({len(boxes) - MAX_REGIONS} more regions are not listed)")
     return rows

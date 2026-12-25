@@ -82,6 +82,7 @@ const client = vi.hoisted(() => ({
   cutStoppedAnswer: vi.fn().mockResolvedValue(undefined),
   generateTitle: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
+  setTemporary: vi.fn(),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
 const switchChatConnector = vi.hoisted(() => vi.fn())
@@ -93,6 +94,8 @@ import { startSavingChats } from '../save-chats'
 import { resetUnsaved } from '../lib/unsaved-chats'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { chooseConnector, resetConnectorChoices } from '../lib/connector-choices'
+import { markConversationOnServer, resetConversationsOnServer } from '../conversation-on-server'
+import { resetTemporarySettling, setConversationTemporary } from '../lib/temporary-conversation'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
@@ -191,6 +194,27 @@ beforeEach(() => {
   useAskedArea.setState({ area: null })
 })
 afterEach(() => vi.useRealTimers())
+
+describe('a question while the temporary switch is being stored', () => {
+  afterEach(() => {
+    resetTemporarySettling()
+    resetConversationsOnServer()
+  })
+
+  it('is not asked once it was stopped while it waited', async () => {
+    markConversationOnServer(CONVERSATION)
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (conversation: { temporary: boolean }) => void
+    client.setTemporary.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    act(() => setConversationTemporary(CONVERSATION, true))
+
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    act(() => useChatStore.getState().stopStreaming())
+    await act(async () => store({ temporary: true }))
+
+    expect(sentOf('user_message')).toEqual([])
+  })
+})
 
 describe('a question while a connector is being switched off', () => {
   afterEach(resetConnectorChoices)

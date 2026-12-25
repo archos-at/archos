@@ -45,15 +45,15 @@ export interface AgentOperation {
   readonly params?: z.ZodObject
   readonly query?: z.ZodObject
   readonly body?: z.ZodType
-  readonly agentBody?: z.ZodType
   readonly unshownFields?: readonly string[]
+  /** Secrets of the answer: the first call has them, the copy kept for a repeat does not. */
+  readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
   readonly readOnly?: boolean
   readonly destructive?: boolean
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
-  /** The write this answer prepared: the door puts it before the person at once, instead of waiting for the agent to ask. */
   readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
   readonly proposedOnceAs?: (input: OperationInput) => string | undefined
   readonly takesWithout?: true

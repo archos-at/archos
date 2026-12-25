@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import io
 
 import numpy as np
@@ -13,7 +14,7 @@ from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 from agent.drawings import sheet_reading
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import sheet_from_plain
-from agent.tools.drawings import sheet_source
+from agent_testing.pictures import rendered_once
 
 
 def sheet_of(page: SheetPage) -> Sheet:
@@ -48,5 +49,5 @@ def scanned(data: bytes, page: int = 1, *, seed: int = 7) -> bytes:
 def plan_sheet(data: bytes, page: int = 1) -> Sheet:
     plain = read_sheet(data, page)
     sheet = sheet_from_plain(plain, group_figures(plain["characters"]), overstruck_glyphs(plain["characters"]))
-    sheet.memo[sheet_reading.PAGE_RENDER] = sheet_source.page_render(data, page)
+    sheet.memo[sheet_reading.PAGE_RENDER] = functools.partial(rendered_once, data, page)
     return sheet

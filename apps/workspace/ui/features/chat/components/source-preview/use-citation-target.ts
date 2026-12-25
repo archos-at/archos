@@ -6,13 +6,16 @@ import { documentProjectId } from './citation-label'
 import type { SourcePreviewIndex } from './source-preview-index'
 import { useConversationId, useSourcePreviewIndex } from './use-source-preview-index'
 
-export function useCitationTarget({ document, locus }: CitationRef): {
+export function useCitationTarget(
+  { document, locus }: CitationRef,
+  projectId?: string | null
+): {
   target: CitationTarget
   previewIndex: SourcePreviewIndex | null
 } {
   const chatProjectId = useChatStore((s) => s.projectId)
   const previewIndex = useSourcePreviewIndex(
-    documentProjectId(document, chatProjectId),
+    documentProjectId(document, projectId === undefined ? chatProjectId : projectId),
     useConversationId(),
     !document.url,
     citedFileName(document),

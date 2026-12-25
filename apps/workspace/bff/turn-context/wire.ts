@@ -42,4 +42,3 @@ export const turnContextApiResponseSchema = z.object({ data: turnContextResponse
 
 export type TurnContextRequest = z.infer<typeof turnContextRequestSchema>
 export type TurnContextResponse = z.infer<typeof turnContextResponseSchema>
-export type TurnContextApiResponse = z.infer<typeof turnContextApiResponseSchema>

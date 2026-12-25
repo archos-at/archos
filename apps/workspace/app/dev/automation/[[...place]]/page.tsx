@@ -21,7 +21,7 @@ export default function AutomationDevPage({ params }: { params: Promise<{ place?
   const recommended = place?.[0] === 'recommended'
   const pathname = recommended ? `${BASE}/recommended` : BASE
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main data-testid="automation-preview" className="bg-background text-foreground flex h-dvh flex-col">
         <ProjectSectionFrame
           projectId={AUTOMATION_PROJECT_ID}

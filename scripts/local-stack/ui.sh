@@ -118,6 +118,7 @@ ui_build() {
   (cd "$LOCAL_STACK_UI_DIR" && env NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" \
     bun run build) >"$LOG_DIR/build.log" 2>&1 </dev/null ||
     { tail -n 40 "$LOG_DIR/build.log" >&2; die "the production build failed; its log is above ($LOG_DIR/build.log)"; }
+  say "ui: $(grep -m 1 -o 'Compiled.*' "$LOG_DIR/build.log" || echo built)"
   echo "$is" >"$stamp"
 }
 

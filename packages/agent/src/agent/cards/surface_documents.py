@@ -10,10 +10,13 @@ from agent.cards.surface_browse import _browse_workspace_search
 from agent.cards.surface_browse import _search_line
 from agent.cards.surface_ranking import MAX_SURFACED_FILES
 from agent.cards.surface_ranking import SurfaceMode
+from agent.cards.surface_retrieval import SearchUnavailable
 from agent.cards.surface_retrieval import _surface_named
 from agent.cards.surface_retrieval import _surface_search
 from agent.cards.surface_targets import _filename_mentioned_in_query
 from agent.cards.surface_targets import _match_known_filename
+from agent.cards.surface_targets import _shelf_sources
+from agent.cards.surface_targets import _source_for_target
 from agent.cards.surface_targets import _target_collections
 from agent.cards.surface_targets import _target_shelves
 from agent.common.tool_declaration import NotASource
@@ -98,6 +101,18 @@ async def surface_documents(tool_config: SurfaceDocumentsConfig, builder: Builde
 
 
 async def _surface_for(query: str, filename: str | None, title: str | None, mode: str | None, shelf: str | None) -> str:
+    try:
+        return await _search_and_offer(query, filename, title, mode, shelf)
+    except SearchUnavailable:
+        return (
+            f"Error: the file search did not answer, so it is not known whether {filename or query!r} is there. "
+            "Do not say the file is missing: say that the search is unavailable right now."
+        )
+
+
+async def _search_and_offer(
+    query: str, filename: str | None, title: str | None, mode: str | None, shelf: str | None
+) -> str:
     from agent.knowledge.inventory import shelf_hint_from_query
 
     scoped_entries, scope = _scope_from_context()
@@ -109,7 +124,7 @@ async def _surface_for(query: str, filename: str | None, title: str | None, mode
     if not targets:
         return _nothing_in_scope(resolved_shelf)
 
-    meta = await _fetch_document_metadata(targets)
+    meta = await _fetch_document_metadata(targets, scoped_entries)
     known_names = list(meta.keys())
 
     named = filename
@@ -255,23 +270,27 @@ def _offer_card(
     return briefing
 
 
-async def _fetch_document_metadata(collections: list[str]) -> dict[str, dict]:
+async def _fetch_document_metadata(collections: list[str], scoped: list | None) -> dict[str, dict]:
     from agent.knowledge.factory import get_available_documents_async
 
-    async def _for(collection: str) -> list:
+    async def _for(collection: str) -> list | None:
         try:
             return await get_available_documents_async(collection)
         except Exception:
-            logger.debug("surface_documents: metadata lookup failed for %s", collection, exc_info=True)
-            return []
+            logger.warning("surface_documents: metadata lookup failed for %s", collection, exc_info=True)
+            return None
 
+    listed = await asyncio.gather(*(_for(c) for c in collections))
+    if all(docs is None for docs in listed):
+        raise SearchUnavailable
     out: dict[str, dict] = {}
-    for docs in await asyncio.gather(*(_for(c) for c in collections)):
-        _add_documents(out, docs)
+    by_collection = _shelf_sources(scoped)
+    for collection, docs in zip(collections, listed, strict=True):
+        _add_documents(out, docs or [], _source_for_target(collection, by_collection))
     return out
 
 
-def _add_documents(out: dict[str, dict], docs: list) -> None:
+def _add_documents(out: dict[str, dict], docs: list, source: str | None) -> None:
     for doc in docs:
         name = getattr(doc, "file_name", None)
         if name and name not in out:
@@ -279,4 +298,5 @@ def _add_documents(out: dict[str, dict], docs: list) -> None:
                 "summary": getattr(doc, "summary", None),
                 "tags": getattr(doc, "tags", None),
                 "folder_path": getattr(doc, "folder_path", None),
+                "source": source,
             }

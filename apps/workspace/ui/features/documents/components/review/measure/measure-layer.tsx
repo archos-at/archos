@@ -19,6 +19,7 @@ import { isLive, type AnnotationView } from '@/lib/annotations/types'
 import { cn } from '@/lib/utils'
 import type { DocumentReview } from '../../../hooks/use-document-review'
 import type { PageSize } from '../../../hooks/use-sheet-tape'
+import { px, share } from '../../../lib/sheet-pointing'
 import { DetectedRoomsLayer } from './detected-rooms-layer'
 import { formatOnSheet, formatProvisional, formatRounded } from '../../../lib/tape-format'
 import { spreadLabels } from './label-spread'
@@ -30,24 +31,8 @@ export type MeasureLayerReview = Pick<
 > &
   Partial<Pick<DocumentReview, 'rooms'>>
 
-const share = (
-  element: HTMLElement,
-  event: { clientX: number; clientY: number }
-): PagePoint | null => {
-  const rect = element.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0) return null
-  const clamp = (value: number) => Math.min(1, Math.max(0, value))
-  return [
-    clamp((event.clientX - rect.left) / rect.width),
-    clamp((event.clientY - rect.top) / rect.height),
-  ]
-}
-
 const override = (event: { ctrlKey: boolean; metaKey: boolean }): boolean =>
   event.ctrlKey || event.metaKey
-
-const px = (points: readonly PagePoint[], size: PageSize): MeasureMarkPoint[] =>
-  points.map(([x, y]) => [x * size.width, y * size.height] as const)
 
 const LABEL_GAP_PX = 8
 const DRAG_PX = 6

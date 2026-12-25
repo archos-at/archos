@@ -107,7 +107,7 @@ export default function WorkspacePreviewPage(): JSX.Element {
   const [, , scope, projectId, section, place] = pathname.split('/')
   const inProject = scope === 'projects' && projectId === AUTOMATION_PROJECT_ID
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       <AppConfigProvider config={config}>
         <AppShellChrome
           projects={PROJECTS}
@@ -115,12 +115,10 @@ export default function WorkspacePreviewPage(): JSX.Element {
           organizationName="Architekturbüro Nord"
           authRequired={false}
           canManageOrganization={false}
-          canViewOrganization
           canManagePlatform={false}
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
-          showModels={false}
           tours={NO_TOURS}
           overlay={null}
         >

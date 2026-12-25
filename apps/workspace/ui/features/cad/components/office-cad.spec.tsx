@@ -21,7 +21,7 @@ const client = (over: Partial<OfficeCadClient> = {}): OfficeCadClient => ({
 })
 const draw = (card: ReactNode) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {card}
     </I18nProvider>
   )

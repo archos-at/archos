@@ -1,0 +1,54 @@
+'use client'
+
+import { useEffect, useSyncExternalStore } from 'react'
+import { projectFactResolver, type ProjectFactResolver } from '@/lib/project-profile/answer-bindings'
+import { createListeners } from '@/shared/utils/listeners'
+
+type Entry = { state: 'loading' } | { state: 'ready'; resolve: ProjectFactResolver } | { state: 'failed' }
+
+const entries = new Map<string, Entry>()
+const { subscribe, emit: notify } = createListeners()
+
+async function load(projectId: string): Promise<void> {
+  entries.set(projectId, { state: 'loading' })
+  try {
+    const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/profile`)
+    if (!response.ok) throw new Error(String(response.status))
+    const data = (await response.json()) as { profile?: unknown }
+    entries.set(projectId, { state: 'ready', resolve: projectFactResolver(data?.profile) })
+  } catch {
+    entries.set(projectId, { state: 'failed' })
+  }
+  notify()
+}
+
+export function invalidateProjectFacts(projectId: string | null): void {
+  if (!projectId || !entries.has(projectId)) return
+  void load(projectId)
+}
+
+export function useProjectFacts(projectId: string | null | undefined, profile?: unknown): ProjectFactResolver | null {
+  const entry = useSyncExternalStore(
+    subscribe,
+    () => (projectId ? entries.get(projectId) : undefined),
+    () => undefined
+  )
+  const wanted = profile === undefined
+  useEffect(() => {
+    if (!wanted || !projectId) return
+    const known = entries.get(projectId)
+    if (!known || known.state === 'failed') void load(projectId)
+  }, [wanted, projectId])
+  if (profile !== undefined) return fixedResolver(profile)
+  return entry?.state === 'ready' ? entry.resolve : null
+}
+
+const fixed = new WeakMap<object, ProjectFactResolver>()
+function fixedResolver(profile: unknown): ProjectFactResolver {
+  if (typeof profile !== 'object' || profile === null) return projectFactResolver(profile)
+  const known = fixed.get(profile)
+  if (known) return known
+  const resolve = projectFactResolver(profile)
+  fixed.set(profile, resolve)
+  return resolve
+}

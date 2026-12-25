@@ -8,10 +8,12 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { getDb } from '@/lib/db'
 import { taskTemplates, type TaskTemplateRow } from '@/lib/db/schema/task-templates'
 import { taskDefinitions, type TaskDefinition } from '@/lib/db/schema/task-model'
+import { requireMaySeeSubject } from '@/lib/tasks/subject-access'
 import * as tasks from '@/lib/tasks/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { BUILTIN_TEMPLATES } from './catalog'
-import { detachFollowers, promptOf, templatesFor, UUID } from './follow'
+import { isUuid } from '@/lib/ids'
+import { detachFollowers, promptOf, templatesFor } from './follow'
 import { TEMPLATE_PAGE_MAX_LIMIT, type EditTemplateInput, type SaveAsTemplateInput, type TaskTemplatePage, type TaskTemplateView, type TemplateCadence, type TemplateListQuery } from './wire'
 
 const MAX_OFFICE_TEMPLATES = 200
@@ -95,7 +97,7 @@ export async function listTaskTemplates(
 }
 
 async function editableTemplate(session: AuthorizedSession, templateId: string): Promise<TaskTemplateRow> {
-  const [row] = UUID.test(templateId)
+  const [row] = isUuid(templateId)
     ? await getDb()
         .select()
         .from(taskTemplates)
@@ -169,6 +171,7 @@ export async function saveTaskAsTemplate(
   await requireProjectAccess(session, projectId, 'project:skills:manage')
   const definition = await tasks.findDefinition(taskId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
+  await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
   const grounding = definition.plan.grounding
   const prompt = promptOf(definition.plan, await templatesFor(session.organizationId, [definition.plan]))
   const from = definition.plan.templateId

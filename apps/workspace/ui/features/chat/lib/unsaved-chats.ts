@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { SignedInPerson } from '@/shared/session/who-is-signed-in'
+import { createListeners } from '@/shared/utils/listeners'
 
 export interface UnsavedMessage {
   id: string
@@ -41,17 +42,8 @@ const STORAGE_PREFIX = 'chat-unsaved:'
 const chats = new Map<string, UnsavedChat>()
 const onlyInThisTab = new Set<string>()
 const restored = new Set<string>()
-const listeners = new Set<() => void>()
+const { subscribe, emit } = createListeners()
 let sender: ((conversationId: string) => Promise<void>) | null = null
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-function emit(): void {
-  for (const listener of listeners) listener()
-}
 
 function stored(conversationId: string): UnsavedChat | undefined {
   try {

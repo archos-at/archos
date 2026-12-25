@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({ handle: 'db' })) }))
 vi.mock('@/lib/conversations/repository', () => ({ insertMessages: vi.fn() }))
@@ -30,7 +30,7 @@ vi.mock('@/lib/turns/turn-context', async () => {
 })
 
 import { ForbiddenError } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { expectRegistered } from '@/test-utils/audit'
@@ -110,7 +110,7 @@ beforeEach(() => {
   vi.mocked(findWake).mockResolvedValue(WAKE)
   vi.mocked(settleWake).mockResolvedValue(true)
   vi.mocked(countWakes).mockResolvedValue(0)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(SESSION)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(SESSION)
   vi.mocked(getAccessibleDocument).mockResolvedValue(DOC)
   vi.mocked(findDocumentAnnotation).mockResolvedValue(MARK)
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(
@@ -402,9 +402,9 @@ describe('asked again when the job runs', () => {
   })
 
   it('a person who left, or a switch turned off since, wakes nothing', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce(null)
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce({ ...SESSION, featureFlags: [] })
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce({ ...SESSION, featureFlags: [] })
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
 
     expect(runHeadlessTurn).not.toHaveBeenCalled()
@@ -439,7 +439,7 @@ describe('asked again when the job runs', () => {
     vi.mocked(findWake).mockResolvedValue({ ...WAKE, status: 'started' })
 
     await expect(runAgentWake('org_1', PAYLOAD, NOT_LAST)).resolves.toEqual({ done: true, payload: PAYLOAD })
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
     expect(runHeadlessTurn).not.toHaveBeenCalled()
   })
 })

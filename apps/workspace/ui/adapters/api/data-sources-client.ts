@@ -1,10 +1,3 @@
-import { apiConfig } from './config'
-
-const getBaseUrl = (): string => {
-  const isBrowser = typeof window !== 'undefined'
-  return isBrowser ? '' : apiConfig.baseUrl
-}
-
 export interface DataSourceFromAPI {
   id: string
   name: string
@@ -19,58 +12,33 @@ export interface DataSourcesResponse {
   knowledge_layer: boolean
 }
 
-export interface DataSourcesClientOptions {
-  authToken?: string
-}
-
 async function handleApiError(response: Response, context: string): Promise<never> {
   const error = await response.json().catch(() => ({}))
   throw new Error(error?.error?.message || `${context}: ${response.statusText}`)
 }
 
-export const createDataSourcesClient = (options: DataSourcesClientOptions = {}) => {
-  const { authToken } = options
+export const createDataSourcesClient = () => ({
+  async getDataSources(signal?: AbortSignal): Promise<DataSourcesResponse> {
+    const response = await fetch('/api/v1/data_sources', {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+    })
 
-  const getHeaders = (): Record<string, string> => {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+    if (!response.ok) {
+      await handleApiError(response, 'Failed to fetch data sources')
     }
-    if (authToken) {
-      headers['Authorization'] = `Bearer ${authToken}`
+
+    const data = (await response.json()) as { data_sources?: DataSourceFromAPI[] }
+    const rawDataSources = data.data_sources ?? []
+
+    const hasKnowledgeLayer = rawDataSources.some((source) => source.id === 'knowledge_layer')
+
+    const filteredDataSources = rawDataSources.filter((source) => source.id !== 'knowledge_layer')
+
+    return {
+      data_sources: filteredDataSources,
+      knowledge_layer: hasKnowledgeLayer,
     }
-    return headers
-  }
-
-  return {
-    async getDataSources(signal?: AbortSignal): Promise<DataSourcesResponse> {
-      const baseUrl = getBaseUrl()
-      const url = baseUrl ? `${baseUrl}/v1/data_sources` : '/api/v1/data_sources'
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: getHeaders(),
-        signal,
-      })
-
-      if (!response.ok) {
-        await handleApiError(response, 'Failed to fetch data sources')
-      }
-
-      const data = await response.json()
-
-      const rawDataSources: DataSourceFromAPI[] = Array.isArray(data)
-        ? data
-        : (data.data_sources ?? [])
-
-      const hasKnowledgeLayer = rawDataSources.some((source) => source.id === 'knowledge_layer')
-
-      const filteredDataSources = rawDataSources.filter((source) => source.id !== 'knowledge_layer')
-
-      return {
-        data_sources: filteredDataSources,
-        knowledge_layer: hasKnowledgeLayer,
-      }
-    },
-  }
-}
-
-export type DataSourcesClient = ReturnType<typeof createDataSourcesClient>
+  },
+})

@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/documents/model-extraction-job', () => ({ runBimExtractJob: vi.fn() }))
 vi.mock('@/lib/documents/ingest-recovery', () => ({
   runReingestFailedSlice: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock('@/lib/project-intake/service', () => ({
   runIntakeReadSlice: vi.fn(async (_session: unknown, payload: unknown) => ({ done: true, payload })),
 }))
 
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { runIntakeReadSlice } from '@/lib/project-intake/service'
 import { JOB_HANDLERS } from './handlers'
@@ -34,7 +34,7 @@ const NOW_SESSION = { userId: 'anna', organizationId: 'org-1', role: 'member' } 
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(NOW_SESSION)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(NOW_SESSION)
 })
 
 describe('JOB_HANDLERS.project_intake_read', () => {
@@ -43,13 +43,13 @@ describe('JOB_HANDLERS.project_intake_read', () => {
       done: true,
       payload,
     })
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({ userId: 'anna', email: 'anna@example.test', organizationId: 'org-1' })
+    expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({ userId: 'anna', email: 'anna@example.test', organizationId: 'org-1' })
     expect(runIntakeReadSlice).toHaveBeenCalledWith(NOW_SESSION, payload)
   })
 
   it('ends quietly for an uploader who left', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
     expect(await JOB_HANDLERS.project_intake_read({ organizationId: 'org-1', payload, attempts: 1 })).toMatchObject({ done: true })
     expect(runIntakeReadSlice).not.toHaveBeenCalled()
   })

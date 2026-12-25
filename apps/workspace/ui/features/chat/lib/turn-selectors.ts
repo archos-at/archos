@@ -49,10 +49,10 @@ export const turnStateFor = (
   }
 }
 
-const SAID: ReadonlySet<string> = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
+export const SAID_MESSAGE_TYPES: ReadonlySet<string> = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
 
 const lastSaidIn = (messages: readonly ChatMessage[] | undefined): ChatMessage | undefined =>
-  messages?.findLast((message) => SAID.has(message.messageType ?? ''))
+  messages?.findLast((message) => SAID_MESSAGE_TYPES.has(message.messageType ?? ''))
 
 export const openQuestionIn = (messages: readonly ChatMessage[] | undefined): PendingInteraction | null => {
   const last = lastSaidIn(messages)

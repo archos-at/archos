@@ -31,6 +31,7 @@ export const notifications = {
   },
   devices: {
     title: 'Your devices',
+    loadFailed: 'Your devices could not be loaded.',
     empty: 'No device receives notifications yet.',
     thisDevice: 'This device',
     lastDelivered: 'Last notified {time}',

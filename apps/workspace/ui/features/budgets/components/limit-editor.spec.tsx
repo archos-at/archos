@@ -34,7 +34,7 @@ describe('the limit dialog (LimitEditor)', () => {
   it('opens with the stored limit written the way the reader types it, so it can be saved unchanged', async () => {
     const user = userEvent.setup()
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         {editor('1.125000')}
       </I18nProvider>
     )

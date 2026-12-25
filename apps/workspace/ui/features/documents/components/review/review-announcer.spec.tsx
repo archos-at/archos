@@ -26,8 +26,8 @@ function reviewWith(annotations: Array<Pick<AnnotationView, 'id' | 'number'>>, a
       },
     },
     annotations,
-    piloti: { asks },
-  } as unknown as Pick<DocumentReview, 'room' | 'annotations' | 'piloti'>
+    agent: { asks },
+  } as unknown as Pick<DocumentReview, 'room' | 'annotations' | 'agent'>
   const hint = (event: Omit<Changed, 'kind'>) => act(() => listeners.forEach((listener) => listener({ kind: 'annotations.changed', ...event })))
   return { review, hint }
 }

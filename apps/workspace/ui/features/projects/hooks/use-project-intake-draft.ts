@@ -7,11 +7,13 @@ import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import type { ProjectProfile } from '@/lib/project-profile/types'
 import { useTranslations } from '@/i18n'
+import { toast } from 'sonner'
 
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { maxBuildingNumber } from '../components/project-intake-buildings'
 import { draftShouldWinInEditMode, type Answers, type IntakeDraft } from '../components/project-intake-helpers'
-import { pendingBindsFromDraft, type PendingRoleBind } from '../lib/pending-role-binds'
+import { pendingBindsFromDraft, withMovedBuildings, type PendingRoleBind } from '../lib/pending-role-binds'
+import { rebaseIntakeAnswers } from '../lib/rebase-intake-answers'
 
 interface UseProjectIntakeDraftOptions {
   projectId: string
@@ -49,6 +51,7 @@ export function useProjectIntakeDraft({
     },
     []
   )
+  const [base, setBase] = useState({ profile: initialProfile, version: initialProfileVersion })
   const [draftSaved, setDraftSaved] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
 
@@ -70,6 +73,7 @@ export function useProjectIntakeDraft({
       .then((data: ProjectIntakeDefinition) => {
         if (cancelled) return
         setDefinition(data)
+        setBase({ profile: initialProfile, version: initialProfileVersion })
 
         let restored = false
         try {
@@ -140,7 +144,23 @@ export function useProjectIntakeDraft({
   }, [setError])
 
   useEffect(() => {
-    if (loading) return
+    if (loading || !definition || initialProfileVersion === base.version) return
+    const rebased = rebaseIntakeAnswers(
+      { answers, buildings },
+      base.profile,
+      initialProfile,
+      definition
+    )
+    buildingCounter.current = Math.max(buildingCounter.current, maxBuildingNumber(rebased.buildings))
+    setBuildings(rebased.buildings)
+    setAnswers(pruneStaleConditionalAnswers(rebased.answers, definition))
+    updatePendingBinds((binds) => withMovedBuildings(binds, rebased.newIdOf))
+    setBase({ profile: initialProfile, version: initialProfileVersion })
+    toast.info(t('intake.conflictMerged'))
+  }, [loading, definition, initialProfile, initialProfileVersion, base, answers, buildings, updatePendingBinds, t])
+
+  useEffect(() => {
+    if (loading || !definition) return
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(
@@ -151,7 +171,7 @@ export function useProjectIntakeDraft({
             pendingBinds,
             currentStep,
             savedAt: Date.now(),
-            baseVersion: typeof initialProfileVersion === 'number' ? initialProfileVersion : null,
+            baseVersion: typeof base.version === 'number' ? base.version : null,
           } satisfies IntakeDraft)
         )
         setDraftSaved(true)
@@ -160,7 +180,7 @@ export function useProjectIntakeDraft({
       }
     }, 500)
     return () => clearTimeout(timer)
-  }, [answers, buildings, pendingBinds, currentStep, STORAGE_KEY, loading, initialProfileVersion])
+  }, [answers, buildings, pendingBinds, currentStep, STORAGE_KEY, loading, definition, base])
 
   useEffect(() => {
     if (draftSaved) {
@@ -170,10 +190,9 @@ export function useProjectIntakeDraft({
   }, [draftSaved])
 
   return {
+    base,
     definition,
-    setDefinition,
     loading,
-    setLoading,
     currentStep,
     setCurrentStep,
     answers,
@@ -181,17 +200,12 @@ export function useProjectIntakeDraft({
     buildings,
     setBuildings,
     pendingBinds,
-    setPendingBinds,
     pendingBindsRef,
     updatePendingBinds,
     buildingCounter,
     draftSaved,
-    setDraftSaved,
-    loadAttempt,
-    setLoadAttempt,
     retryLoad,
     STORAGE_KEY,
-    LEGACY_STORAGE_KEYS,
     isEdit,
   }
 }

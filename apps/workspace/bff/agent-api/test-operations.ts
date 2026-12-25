@@ -174,7 +174,6 @@ export function fakeCatalog(operations: readonly AgentOperation[], merged: reado
   const findMergedOperation = (name: string) => merged.find((op) => op.name === name)
   const variantOfRoute = (name: string) => variants.get(name)
   return {
-    doorNameOf: (route: string) => merged.find(({ variants }) => Object.values(variants).some((one) => 'name' in one && one.name === route))?.name ?? route,
     AGENT_OPERATIONS: operations,
     MERGED_OPERATIONS: merged,
     DOOR_OPERATIONS: door,
@@ -182,6 +181,7 @@ export function fakeCatalog(operations: readonly AgentOperation[], merged: reado
     findMergedOperation,
     findDoorOperation: (name: string): DoorOperation | undefined => findMergedOperation(name) ?? findOperation(name),
     variantOfRoute,
+    doorNameOf: (name: string) => variants.get(name)?.operation ?? name,
     variantKeyOfRoute: (name: string) => {
       const of = variants.get(name)
       return of && variantKey(of.operation, of.variant)

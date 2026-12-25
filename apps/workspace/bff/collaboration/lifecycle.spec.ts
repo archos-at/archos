@@ -174,7 +174,6 @@ import { getDb } from '@/lib/db'
 import type { MentionRequest } from '@/lib/db/schema/mention-requests'
 import type { ResourceRole, ResourceVisibility } from '@/lib/db/schema/resource-shares'
 import { publishToUsers } from '@/lib/events/bus'
-import { INBOX_TYPE_DEFINITIONS } from '@/lib/inbox/registry'
 import {
   countInboxBadge,
   deleteItemsForResource,
@@ -466,16 +465,13 @@ describe('the orphan sweep (matrix A6)', () => {
 })
 
 describe('inbox retention (matrix A7, spec IB-15)', () => {
-  it('deletes only items older than the LONGEST registered retention window', async () => {
+  it('deletes only items older than a year', async () => {
     vi.mocked(pruneInboxItemsOlderThan).mockResolvedValue(12)
     const now = new Date('2026-07-30T12:00:00.000Z')
 
     const result = await pruneExpiredInboxItems(now)
 
-    const longestDays = Math.max(
-      ...Object.values(INBOX_TYPE_DEFINITIONS).map((definition) => definition.retentionDays),
-    )
-    const expected = new Date(now.getTime() - longestDays * 24 * 60 * 60 * 1000)
+    const expected = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
     expect(pruneInboxItemsOlderThan).toHaveBeenCalledWith(expected, 1000)
     expect(result).toEqual({ deleted: 12, cutoff: expected.toISOString() })
     expect(expected.getTime()).toBeLessThan(now.getTime())

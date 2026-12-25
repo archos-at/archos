@@ -143,11 +143,16 @@ export const createSessionServerSyncSlice: StateCreator<
 
       const open = get().currentConversation
       const refreshedOpen = open ? merged.find((c) => c.id === open.id) : undefined
-      const openChanged = refreshedOpen !== undefined && (refreshedOpen.contentLocked === true) !== (open?.contentLocked === true)
+      const lockChanged = refreshedOpen !== undefined && (refreshedOpen.contentLocked === true) !== (open?.contentLocked === true)
+      const retitled =
+        open && refreshedOpen && refreshedOpen.title !== open.title
+          ? { ...open, title: refreshedOpen.title, titleProvisional: refreshedOpen.titleProvisional }
+          : undefined
+      const nextOpen = lockChanged ? refreshedOpen : retitled
       set(
         {
           conversations: merged,
-          ...(openChanged ? { currentConversation: refreshedOpen } : {}),
+          ...(nextOpen ? { currentConversation: nextOpen } : {}),
         },
         false,
         'loadServerConversations'

@@ -6,6 +6,7 @@ import { overviewLines } from './open-model-overview'
 import type { CadModelNames } from '@/lib/cad/wire'
 import { oneLine, quotedWord } from '@/lib/agent-api/print/cell'
 import { isRecord } from '@/lib/agent-api/json-record'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
 
@@ -75,14 +76,9 @@ const STATUS_WORDS: Record<ProposedChangeStatus, string> = {
   dismissed: 'dismissed by the person',
 }
 
-const clip = (text: string, max: number): string => {
-  const line = text.replace(/\s+/g, ' ').trim()
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line
-}
-
 function proposalLine(proposal: WorkspaceProposalFact): string {
-  const parts = [proposal.id, STATUS_WORDS[proposal.status], `${proposal.kind}: ${clip(proposal.summary, MAX_PROPOSAL_LINE_CHARS)}`]
-  if (proposal.outcome && proposal.outcome.trim()) parts.push(clip(proposal.outcome, MAX_PROPOSAL_LINE_CHARS))
+  const parts = [proposal.id, STATUS_WORDS[proposal.status], `${proposal.kind}: ${excerptAround(proposal.summary, null, MAX_PROPOSAL_LINE_CHARS)}`]
+  if (proposal.outcome && proposal.outcome.trim()) parts.push(excerptAround(proposal.outcome, null, MAX_PROPOSAL_LINE_CHARS))
   return `- ${parts.join(' · ')}`
 }
 
@@ -99,7 +95,7 @@ function audienceLine(conversation: WorkspaceFacts['conversation']): string {
 }
 
 function openModelLine({ name, linked, selected }: OpenModelFact): string {
-  const named = `"${clip(name, MAX_PROPOSAL_LINE_CHARS)}"`
+  const named = `"${excerptAround(name, null, MAX_PROPOSAL_LINE_CHARS)}"`
   if (!linked) return `open in the asker's Archicad: ${named}, linked to no project (cad-change \`act: link\` makes it this one's when the asker says so)`
   const chosen = selected === 0 ? 'nothing selected' : `${selected} element(s) selected, which "this" and "here" mean (cad-read, \`selected: true\`)`
   return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read and changed through cad-change \`act: preview\`, which writes nothing and puts the change on a card for the asker · ${chosen}`
@@ -107,7 +103,7 @@ function openModelLine({ name, linked, selected }: OpenModelFact): string {
 
 function filedModelLine(models: readonly FiledModelFact[]): string {
   const states = models.map(
-    ({ name, at, by }) => `"${clip(name, MAX_PROPOSAL_LINE_CHARS)}", state of ${at}${by ? ` by ${clip(by, MAX_PROPOSAL_LINE_CHARS)}` : ''}`
+    ({ name, at, by }) => `"${excerptAround(name, null, MAX_PROPOSAL_LINE_CHARS)}", state of ${at}${by ? ` by ${excerptAround(by, null, MAX_PROPOSAL_LINE_CHARS)}` : ''}`
   )
   return (
     `this project's model is not open in the asker's Archicad; filed in the project: ${states.join(' · ')}. ` +
@@ -118,7 +114,7 @@ function filedModelLine(models: readonly FiledModelFact[]): string {
 function connectorsLine(connectors: readonly WorkspaceConnectorFact[]): string {
   const shown = connectors
     .slice(0, MAX_WORKSPACE_CONNECTORS)
-    .map(({ name, signedIn }) => `${quotedWord(clip(name, MAX_CONNECTOR_NAME_CHARS))}${signedIn ? '' : ' (not signed in)'}`)
+    .map(({ name, signedIn }) => `${quotedWord(excerptAround(name, null, MAX_CONNECTOR_NAME_CHARS))}${signedIn ? '' : ' (not signed in)'}`)
   const more = connectors.length - shown.length
   return (
     `connectors the asker switched on for this chat, their own services outside the workspace: ${shown.join(', ')}` +
@@ -158,7 +154,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
       MODEL_CHANGES_HEADER,
-      ...facts.modelChanges.map((fact) => `- ${clip(fact, MAX_MODEL_CHANGE_CHARS)}`)
+      ...facts.modelChanges.map((fact) => `- ${excerptAround(fact, null, MAX_MODEL_CHANGE_CHARS)}`)
     )
   }
   if (facts.officeConventions && facts.officeConventions.length > 0) lines.push(...facts.officeConventions)
@@ -193,10 +189,10 @@ export function proposalOutcomeOf(results: unknown): string | null {
   if (!Array.isArray(results)) return null
   const said = results.flatMap((result) => {
     if (!isRecord(result)) return []
-    if (result.ok === false && typeof result.reason === 'string') return [`failed: ${quotedWord(clip(oneLine(result.reason), MAX_ANSWER_CLIP_CHARS))}`]
+    if (result.ok === false && typeof result.reason === 'string') return [`failed: ${quotedWord(excerptAround(oneLine(result.reason), null, MAX_ANSWER_CLIP_CHARS))}`]
     if (result.ok === true && typeof result.itemId === 'string') return [`created ${result.itemId}`]
     if (result.ok === true && typeof result.answer === 'string') {
-      return [`answered, more of it with proposal-get: ${quotedWord(clip(oneLine(result.answer), MAX_ANSWER_CLIP_CHARS))}`]
+      return [`answered, more of it with proposal-get: ${quotedWord(excerptAround(oneLine(result.answer), null, MAX_ANSWER_CLIP_CHARS))}`]
     }
     return []
   })

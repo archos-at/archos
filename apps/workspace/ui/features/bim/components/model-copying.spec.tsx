@@ -27,7 +27,7 @@ vi.mock('@/adapters/api/model-states-client', () => ({
 
 const draw = (mayChange: boolean, pause: CadClient['pause'] = vi.fn()) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <CadClientProvider value={{ ...fakeCadClient(SCENES['browser-new']), pause }}>
         <ModelCopying projectId="p1" documentId="doc-1" mayChange={mayChange} />
       </CadClientProvider>

@@ -97,7 +97,7 @@ const ChosenWithDetails = ({ change: chosen }: { change: ChangeOnCard }) => {
 const draw = (children: ReactNode, own: CadClient = client()) =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <CadClientProvider value={own}>{children}</CadClientProvider>
       </I18nProvider>
     </AppConfigProvider>

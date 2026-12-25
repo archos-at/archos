@@ -122,10 +122,22 @@ export function GuestLinkReveal({ made, onDone }: { made: InviteGuestResponse; o
   )
 }
 
-export function GuestLinkList({ links }: { links: Pick<GuestLinks, 'links' | 'revoke'> }): JSX.Element | null {
+export function GuestLinkList({ links }: { links: Pick<GuestLinks, 'links' | 'unread' | 'revoke' | 'reload'> }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const [failed, setFailed] = useState(false)
+  if (links.unread) {
+    return (
+      <div className="flex items-center justify-between gap-3">
+        <p role="alert" className="text-destructive text-sm">
+          {t('review.guestLinks.loadFailed')}
+        </p>
+        <Button type="button" variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => void links.reload().catch(() => {})} data-attr="review-guest-links-retry">
+          {t('review.guestLinks.retry')}
+        </Button>
+      </div>
+    )
+  }
   if (links.links.length === 0) return null
   const day = (iso: string) => formatShortDay(dayOf(iso), locale, localCalendarDay())
   const stateOf = (link: GuestLinkView) =>

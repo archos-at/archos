@@ -5,7 +5,6 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import {
   markItemsInertAnchoredOn,
-  markItemsInertForResource,
   markItemsInertForSubjectRow,
   openRecipientsOfGroup,
   reopenItemsAnchoredOn,
@@ -95,11 +94,4 @@ export async function markItemsInertForSubject(
     await publishToUser(subjectUserId, { kind: 'inbox.changed', pending: -1 })
   }
   return affected
-}
-
-export async function markItemsInertForDeletedResource(
-  resourceType: ShareableResourceType,
-  resourceId: string,
-): Promise<number> {
-  return markItemsInertForResource(resourceType, resourceId)
 }

@@ -7,7 +7,6 @@ import unicodedata
 from agent import project_context
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
-from agent.common.bff_http import SignedEnvelope
 from agent.common.retrieval_status import SUBJECT_ABSENT
 from agent.common.retrieval_status import SUBJECT_EDITED
 from agent.common.retrieval_status import SUBJECT_EMPTY
@@ -50,8 +49,8 @@ def draft_path(display_name: str) -> str:
 
 
 async def _fetch(version_id: str, organization_id: str, conversation_id: str, user_id: str | None) -> dict | StatusStep:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not (header and signature):
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         logger.warning("Subject version %s not read: the turn carries no signed request context", version_id)
         return subject_document_step(loaded=False, version_id=version_id, reason=SUBJECT_REFUSED)
     try:
@@ -60,7 +59,7 @@ async def _fetch(version_id: str, organization_id: str, conversation_id: str, us
             version_id,
             organization_id,
             conversation_id,
-            SignedEnvelope(header=header, signature=signature),
+            signed,
             user_id,
             turn_answer_message_id(conversation_id),
         )

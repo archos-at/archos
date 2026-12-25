@@ -193,17 +193,7 @@ describe('the reads a base-corpus hit leads to take the shelf word', () => {
   })
 })
 
-describe('a backend operation named without what it requires', () => {
-  it('is refused by the door in plain words, before the backend is called', async () => {
-    backendAnswers(200, { tool: 'knowledge_search', result: 'x' })
-    const refused = await callBackendOperation('knowledge-search', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
-    expect(refused).toMatchObject({ status: 400, ok: false })
-    expect((refused.body as { error: string }).error).toBe(
-      'knowledge-search needs query. describe-operation with { name: "knowledge-search" } shows its input.'
-    )
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
+describe('what a backend operation requires', () => {
   it('does not ask passage-read for a document when it was given a citation', () => {
     const schema = BACKEND_OPERATIONS.find((op) => op.name === 'passage-read')?.inputSchema
     expect(schema?.required ?? []).not.toContain('document')

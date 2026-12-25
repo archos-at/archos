@@ -540,7 +540,7 @@ export default function ModelMarksDevPage(): JSX.Element {
     [scene]
   )
   return (
-    <I18nProvider initialLocale={params.get('locale') === 'de' ? 'de' : 'en'} fixedLocale>
+    <I18nProvider initialLocale={params.get('locale') === 'de' ? 'de' : 'en'}>
       <PersonInks inks={INKS} />
       <CadClientProvider value={client}>
         <CadOfficeProvider value={scene && NO_OFFICE}>

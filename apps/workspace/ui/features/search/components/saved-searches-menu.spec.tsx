@@ -12,7 +12,7 @@ vi.mock('sonner', () => ({ toast }))
 
 function german(ui: ReactElement): ReturnType<typeof render> {
   return render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )

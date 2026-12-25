@@ -39,6 +39,7 @@ export function useConnectionRecovery(onRecovered: () => void): void {
       delayRef.current * BACKOFF_FACTOR,
       MAX_DELAY_MS
     )
+    clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => void checkHealth(), applyJitter(delayRef.current))
   }, [dismissConnectionErrors, onRecovered])
 

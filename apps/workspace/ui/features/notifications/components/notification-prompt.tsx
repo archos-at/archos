@@ -67,8 +67,8 @@ export function NotificationPrompt({ className }: { className?: string }): JSX.E
   return <NotificationPromptView push={push} dismissed={dismissed} onDismiss={dismiss} className={className} />
 }
 
-export function promptIsDue(push: Pick<UsePushNotificationsResult, 'phase' | 'thisDeviceOn'>, dismissed: boolean): boolean {
-  return push.phase === 'ready' && !push.thisDeviceOn && !dismissed
+export function promptIsDue(push: Pick<UsePushNotificationsResult, 'phase' | 'deviceList' | 'thisDeviceOn'>, dismissed: boolean): boolean {
+  return push.phase === 'ready' && push.deviceList === 'ready' && !push.thisDeviceOn && !dismissed
 }
 
 export function NotificationPromptView({

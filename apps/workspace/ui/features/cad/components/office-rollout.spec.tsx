@@ -36,7 +36,7 @@ const decided = (on: boolean): Promise<ModelSharingStanding> => Promise.resolve(
 let copying = { initial: DEFAULT, canEdit: true, save: decided }
 const card = (...installers: CadInstaller[]) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
         <OfficeCopyingProvider {...copying}>
           <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', keeping, models, gateway }} />
@@ -246,7 +246,7 @@ describe('the decision whether models are copied', () => {
       deleteCopies: () => Promise.resolve(),
     }
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
           <OfficeCopyingProvider {...copying}>
             <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', keeping: KEEPS_NOTHING, models, gateway }} />
@@ -305,7 +305,7 @@ describe('when a model is copied', () => {
       deleteCopies: () => Promise.resolve(),
     }
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
           <OfficeCopyingProvider {...copying}>
             <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', keeping, models, gateway }} />

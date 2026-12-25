@@ -49,7 +49,6 @@ backend:
   # The Python packages (ADR-0145 row 6); ifc-spatial-py is the packages tier's.
   - 'packages/knowledge-layer/**'
   - 'packages/public-sources/**'
-  - 'packages/ris-adapter/**'
   - 'packages/tavily-web-search/**'
   - 'tests/**'
   - 'configs/**'

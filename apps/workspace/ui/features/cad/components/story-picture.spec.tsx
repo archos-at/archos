@@ -10,7 +10,7 @@ const column = (guid: string, x: number) => ({
 })
 const plan = { story: 0, storyName: 'EG', shapes: [column('guid-1', 0), column('guid-2', 5)] }
 const picture = (words?: ReadonlyMap<string, readonly string[]>, belongsTo = 'a') => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     <StoryPicture belongsTo={belongsTo} plan={plan} label="EG" toneOf={() => 'changes'} words={words} />
   </I18nProvider>
 )

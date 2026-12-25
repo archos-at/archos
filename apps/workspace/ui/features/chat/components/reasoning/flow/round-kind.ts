@@ -1,12 +1,6 @@
 import type { Translator } from '@/i18n'
 import { type LinkSelection } from '../../../lib/work-list'
 
-export const SPINE_FOLD_THRESHOLD = 3
-
-export function defaultFoldedRounds(_count: number): Set<number> {
-  return new Set()
-}
-
 const OPEN_TOOLS: ReadonlySet<string> = new Set(['read_file', 'read_passage'])
 
 const toolBase = (tool: string): string =>

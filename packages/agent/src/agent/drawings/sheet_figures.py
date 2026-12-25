@@ -9,7 +9,6 @@ from typing import Literal
 from agent.drawings.sheet_types import Figure
 
 Kind = Literal["dimension", "level_mark", "opening_size", "scale_note", "room_stamp", "other"]
-KINDS: tuple[Kind, ...] = ("dimension", "level_mark", "opening_size", "scale_note", "room_stamp", "other")
 ConventionName = Literal["metres_and_centimetres", "centimetres", "undetermined"]
 
 _SUPERSCRIPT = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")

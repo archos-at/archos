@@ -4,7 +4,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 import { clampPage } from '../lib/pdf-zoom'
 import type { PdfDocumentViewProps } from '../components/pdf-document-view-props'
-import { ANNOUNCE_DELAY_MS, CURRENT_PAGE_BAND, scrollBehavior } from '../components/pdf-document-view-helpers'
+import { scrollTravel } from '@/components/motion'
+import { ANNOUNCE_DELAY_MS, CURRENT_PAGE_BAND } from '../components/pdf-document-view-helpers'
 
 export interface PdfPageNavigationArgs {
   focus: PdfDocumentViewProps['focus']
@@ -67,7 +68,7 @@ export function usePdfPageNavigation({
       const top =
         pageNode.getBoundingClientRect().top - frameNode.getBoundingClientRect().top + frameNode.scrollTop
       setCurrentPage(target)
-      frameNode.scrollTo({ top: Math.max(0, top - 12 - (parseFloat(getComputedStyle(pageNode).scrollMarginTop) || 0)), behavior: scrollBehavior(true) })
+      frameNode.scrollTo({ top: Math.max(0, top - 12 - (parseFloat(getComputedStyle(pageNode).scrollMarginTop) || 0)), behavior: scrollTravel() })
     },
     [doc],
   )
@@ -88,7 +89,7 @@ export function usePdfPageNavigation({
     frameNode.scrollTo({
       top: Math.max(0, pointTop - frameBox.height * (focus.anchor ?? 0.5)),
       ...(pointLeft === null ? {} : { left: Math.max(0, pointLeft - frameBox.width / 2) }),
-      behavior: scrollBehavior(!focus.instant),
+      behavior: focus.instant ? 'auto' : scrollTravel(),
     })
   }, [focusKey, doc, pagesSized])
 
@@ -122,5 +123,5 @@ export function usePdfPageNavigation({
     }
   }, [doc, reportsViewport, pagesSized])
 
-  return { goToPage, focusKey, focusRef, onViewportRef, reportsViewport }
+  return { goToPage }
 }

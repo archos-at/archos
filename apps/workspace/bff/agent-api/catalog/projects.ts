@@ -231,7 +231,6 @@ export const projectsOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/members/[assignmentId]',
     params: memberParams,
-    destructive: true,
     sensitivity: 'access',
     load: () => import('@/app/api/projects/[id]/members/[assignmentId]/route'),
   },
@@ -272,7 +271,6 @@ export const projectsOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/memory/[itemId]',
     params: memoryItemParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/memory/[itemId]/route'),
   },
   {
@@ -491,7 +489,6 @@ export const projectsOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/people/[personId]',
     params: personParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/people/[personId]/route'),
   },
   {
@@ -558,7 +555,6 @@ export const projectsOperations = [
     method: 'POST',
     path: '/api/projects/[id]/experience',
     params: projectParams,
-    idempotent: false,
     load: () => import('@/app/api/projects/[id]/experience/route'),
   },
   {

@@ -8,7 +8,7 @@ import { ORGANIZATION_SECTIONS } from './organization-nav'
 
 const way = (canRollOut: boolean) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <OfficeCadWay canRollOut={canRollOut} />
     </I18nProvider>
   )

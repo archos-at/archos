@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -8,6 +9,7 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from typing import NamedTuple
 
 from fixture_bff import ROOT
 from fixture_bff import _fold
@@ -122,23 +124,27 @@ def _stem(word: str) -> str:
     return word
 
 
-def _words(text: str) -> list[str]:
-    return [word for word in _NOT_ALNUM.split(_fold(text)) if len(word) >= MIN_WORD_LENGTH]
+class Words(NamedTuple):
+    tokens: tuple[str, ...]
+    one_per_line: str
+    stems: frozenset[str]
+
+    @classmethod
+    def of(cls, tokens: tuple[str, ...]) -> Words:
+        return cls(tokens, "".join(f"\n{token}" for token in tokens), frozenset(map(_stem, tokens)))
+
+    def contain(self, word: str) -> bool:
+        if _stem(word) in self.stems:
+            return True
+        return len(word) >= WORD_PREFIX_MIN_LENGTH and f"\n{word}" in self.one_per_line
 
 
-def _matches(word: str, token: str) -> bool:
-    if token == word:
-        return True
-    if len(word) >= WORD_PREFIX_MIN_LENGTH and token.startswith(word):
-        return True
-    return _stem(token) == _stem(word)
+@functools.lru_cache(maxsize=2**12)
+def _words(text: str) -> Words:
+    return Words.of(tuple(word for word in _NOT_ALNUM.split(_fold(text)) if len(word) >= MIN_WORD_LENGTH))
 
 
-def _contains(words: list[str], word: str) -> bool:
-    return any(_matches(word, token) for token in words)
-
-
-def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
+def _index(op: dict[str, Any]) -> tuple[Words, Words, Words]:
     variants = list(op.get("variants", {}).values())
     routes = [name for variant in variants for name in variant["routes"].values()]
     name = " ".join([op["name"], *routes])
@@ -171,7 +177,7 @@ def _values(op: dict[str, Any]) -> list[str]:
     return list(_summaries(op))
 
 
-def _variant_indexes(op: dict[str, Any]) -> list[tuple[list[str], list[str], list[str]]]:
+def _variant_indexes(op: dict[str, Any]) -> list[tuple[Words, Words, Words]]:
     return [
         (
             _words(" ".join([op["name"], value, *variant["routes"].values()])),
@@ -193,22 +199,22 @@ def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -
         if not indexed:
             return 1.0
         if word not in rarity:
-            df = sum(1 for fields in indexed if any(_contains(field, word) for field in fields))
+            df = sum(1 for fields in indexed if any(field.contain(word) for field in fields))
             rarity[word] = math.log(1 + len(indexed) / (1 + df))
         return rarity[word]
 
-    def fit(fields: tuple[list[str], list[str], list[str]]) -> float:
+    def fit(fields: tuple[Words, Words, Words]) -> float:
         if not groups:
             return 1 if lists_all else 0
         name, summary, description = fields
-        lead = summary[0] if summary else None
+        lead = Words.of(summary.tokens[:1])
 
         def place(word: str) -> int:
             return (
-                (3 if _contains(name, word) else 0)
-                + (2 if _contains(summary, word) else 0)
-                + (1 if _contains(description, word) else 0)
-                + (1 if lead is not None and _matches(word, lead) else 0)
+                (3 if name.contain(word) else 0)
+                + (2 if summary.contain(word) else 0)
+                + (1 if description.contain(word) else 0)
+                + (1 if lead.contain(word) else 0)
             )
 
         total = 0.0
@@ -321,7 +327,7 @@ class FixtureWorkspace:
         asked = [group for group in groups if group[0] not in STOPWORDS] or groups
 
         def coverage(hit: dict[str, Any]) -> int:
-            tokens = set(_words(hit["name"]))
+            tokens = _words(hit["name"]).tokens
             return sum(1 for group in asked if any(word in tokens for word in group))
 
         return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: (-hit["score"], -coverage(hit)))

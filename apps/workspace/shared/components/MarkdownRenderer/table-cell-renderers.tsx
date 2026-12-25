@@ -76,7 +76,7 @@ export function MarkdownCell({ children, align, style, node }: React.ComponentPr
     )
   }
   const caseIndex = properties.dataCaseIndex
-  const decided = cases !== null && caseIndex !== undefined
+  const decided = cases !== null && cases.known && caseIndex !== undefined
   const holds = decided && Number(caseIndex) === cases.match
   let content: ReactNode = children
   if (decided && properties.dataCaseStatus) {

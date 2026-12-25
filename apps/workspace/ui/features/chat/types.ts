@@ -48,6 +48,8 @@ export type ErrorCode =
   | 'agent.response_failed'
   | 'agent.response_interrupted'
   | 'agent.no_response'
+  | 'agent.answer_timed_out'
+  | 'agent.provider_busy'
   | 'agent.workflow_error'
   | 'agent.zdr_refused'
   | 'research.queue_full'
@@ -91,7 +93,6 @@ export interface ChatMessage {
   thinkingSteps?: StoredThinkingStep[]
   citations?: CitationSource[]
   deepResearchJobId?: string
-  enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   answerExcerpt?: AnswerExcerpt
   replacesMessageId?: string

@@ -29,7 +29,7 @@ const CONFIRMED = BASE_KNOWLEDGE_ENTRIES.find((entry) => entry.id === 'oenorm-b-
 
 function renderSheet(entry: BaseKnowledgeEntry, onChanged = vi.fn()) {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <EntryPage entry={entry} onBack={vi.fn()} onOpenEdition={vi.fn()} canManage rootId={BASE_KNOWLEDGE_FOLDERS.rootId} folders={BASE_KNOWLEDGE_FOLDERS.folders} territories={BASE_KNOWLEDGE_TERRITORIES} onChanged={onChanged} />
       </TooltipProvider>
@@ -76,7 +76,7 @@ describe('EntryPage', () => {
     const checked: BaseKnowledgeEntry = { ...CONFIRMED, freshness: { ...CONFIRMED.freshness, lastCheck: { checkedAt: '2026-12-01T09:00:00.000Z', checkedBy: 'user-1', result: 'current', note: null } } }
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(checked)))
     const page = (entry: BaseKnowledgeEntry, onChanged = vi.fn()) => (
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <TooltipProvider>
           <EntryPage entry={entry} onBack={vi.fn()} onOpenEdition={vi.fn()} canManage rootId={BASE_KNOWLEDGE_FOLDERS.rootId} folders={BASE_KNOWLEDGE_FOLDERS.folders} territories={BASE_KNOWLEDGE_TERRITORIES} onChanged={onChanged} />
         </TooltipProvider>
@@ -165,7 +165,7 @@ describe('EntryPage', () => {
     const fetchMock = vi.fn(async () => Response.json(BOUGHT))
     vi.stubGlobal('fetch', fetchMock)
     const page = (entry: BaseKnowledgeEntry) => (
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <TooltipProvider>
           <EntryPage entry={entry} onBack={vi.fn()} onOpenEdition={vi.fn()} canManage rootId={BASE_KNOWLEDGE_FOLDERS.rootId} folders={BASE_KNOWLEDGE_FOLDERS.folders} territories={BASE_KNOWLEDGE_TERRITORIES} onChanged={vi.fn()} />
         </TooltipProvider>

@@ -39,7 +39,6 @@ import { landingDelays, type LandingDelays } from '../lib/choreography'
 import { docProvenance } from '../lib/doc-provenance'
 import { completedBeforeLabel, statusLine } from '../lib/run-status-lines'
 import { RunStatusGlyph } from './RunStatusGlyph'
-import { isZdrPolicyRefusal } from '@/lib/model-config/zdr-refusal'
 import { PhaseActs } from './run-block/run-phase-acts'
 import { RoundRow } from './run-block/run-round-row'
 import { RunElapsed } from './run-block/run-elapsed'
@@ -64,17 +63,10 @@ export function RunBlock({
   ledger,
   title,
   projectId,
-  filesToProject,
   reportShownAbove,
   review,
-  defaultOpen,
-  onAnswer,
-  onRetry,
   onCancel,
   onOpenDocument,
-  reviewHref,
-  reportHref,
-  className,
 }: RunBlockProps): JSX.Element {
   const t = useTranslations(runsCopy)
   const reduced = useReducedMotion()
@@ -92,9 +84,9 @@ export function RunBlock({
   const statusWord = t(`status.${status}`)
   const name = title?.trim() || t('block.untitled')
 
-  const [open, setOpen] = useState<boolean>(status === 'waiting' || (defaultOpen ?? live))
+  const [open, setOpen] = useState<boolean>(status === 'waiting' || live)
   const userToggledRef = useRef(false)
-  const autoOpenedRef = useRef(defaultOpen ?? live)
+  const autoOpenedRef = useRef(live)
   const prevLiveRef = useRef(live)
   useEffect(() => {
     if (live === prevLiveRef.current) return
@@ -123,60 +115,10 @@ export function RunBlock({
     setOpen(next)
   }
 
-  const reviewed = !!review
   const fileHref =
     status === 'done' && projectId && ledger.result?.fileId
       ? documentFilesHref(projectId, ledger.result.fileId)
       : null
-  const action: ReactNode =
-    status === 'waiting' && onAnswer ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        className="h-7 px-2 text-xs"
-        onClick={onAnswer}
-        data-testid="run-action-answer"
-      >
-        {t('action.answer')}
-      </Button>
-    ) : status === 'done' && !reviewed && reviewHref ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        className="h-7 px-2 text-xs"
-        asChild
-        data-testid="run-action-review"
-      >
-        <Link href={reviewHref}>{t('action.review')}</Link>
-      </Button>
-    ) : status === 'done' && reviewed && reportHref ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        className="h-7 px-2 text-xs"
-        asChild
-        data-testid="run-action-open-report"
-      >
-        <Link href={reportHref}>{t('action.openReport')}</Link>
-      </Button>
-    ) : (status === 'failed' || status === 'cancelled') && onRetry && !isZdrPolicyRefusal(ledger.error?.reason) ? (
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-7 px-2 text-xs"
-        onClick={onRetry}
-        data-testid="run-action-retry"
-      >
-        {t('action.retry')}
-      </Button>
-    ) : fileHref ? (
-      <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs" asChild>
-        <Link href={fileHref} data-testid="run-file-link">
-          <FileText className="size-3.5" aria-hidden />
-          {t('action.openInProject')}
-        </Link>
-      </Button>
-    ) : null
 
   const receipt = basisReceipt(ledger)
 
@@ -194,7 +136,7 @@ export function RunBlock({
       </Button>
     ) : null
 
-  const line = statusLine(t, ledger, status, tallies, filesToProject ?? false, reportShownAbove ?? false)
+  const line = statusLine(t, ledger, status, tallies, reportShownAbove)
   const before =
     status === 'failed' || status === 'cancelled'
       ? completedBeforeLabel(t, ledger, tallies)
@@ -202,9 +144,7 @@ export function RunBlock({
   const reviewLine = !review
     ? null
     : review.decision === 'accepted'
-      ? review.by
-        ? t('review.accepted', { name: review.by })
-        : t('review.acceptedAnon')
+      ? t('review.acceptedAnon')
       : review.reason
         ? t('review.rejected', { reason: review.reason })
         : t('review.rejectedAnon')
@@ -220,20 +160,16 @@ export function RunBlock({
       aria-label={t('block.aria', { title: name, status: statusWord })}
       data-testid="run-block"
       data-status={status}
-      className={cn(
-        'border-border bg-card w-full overflow-hidden rounded-xl border',
-        className
-      )}
+      className="border-border bg-card w-full overflow-hidden rounded-xl border"
     >
       <Collapsible open={open} onOpenChange={handleOpenChange}>
         {/* The stand: what it is, how long it has taken, where it stands — in
             that order, top to bottom, the way the document panel puts its badge
             over its track over its sentence. */}
         <div className="flex flex-col gap-2 px-3 py-2.5" data-testid="run-stand">
-          {/* WRAPS. „Abbrechen" beside „Antworten" is the widest the stand ever
-              gets, and at a phone's 390px it took the title down to three
-              characters. Wrapping puts the clock and the buttons on their own
-              line there and changes nothing where the row already fits. */}
+          {/* WRAPS. At a phone's 390px the clock and the buttons took the title
+              down to three characters; wrapping puts them on their own line
+              there and changes nothing where the row already fits. */}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <CollapsibleTrigger asChild>
               {/* No aria-label: it would override the visible content, which is
@@ -256,7 +192,14 @@ export function RunBlock({
             <span className="ml-auto flex shrink-0 items-center gap-1">
               <RunElapsed ledger={ledger} live={live} />
               {stop}
-              {action}
+              {fileHref && (
+                <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs" asChild>
+                  <Link href={fileHref} data-testid="run-file-link">
+                    <FileText className="size-3.5" aria-hidden />
+                    {t('action.openInProject')}
+                  </Link>
+                </Button>
+              )}
             </span>
           </div>
 

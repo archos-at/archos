@@ -1,5 +1,7 @@
 import {
+  ANSWER_DEGRADED_REASONS,
   LEGACY_DEGRADED_REASON,
+  type AnswerDegradedReason,
   type StoredAction,
   type StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
@@ -98,21 +100,13 @@ export const deepResearchCutoff = (steps: readonly StatusRow[]): DeepResearchCut
   }
 }
 
-export const ANSWER_DEGRADATIONS = [
-  'no_report_file',
-  'no_valid_citations',
-  'cards_generation_failed',
-  'basis_unread',
-] as const
-export type AnswerDegradation = (typeof ANSWER_DEGRADATIONS)[number]
-
-export const answerDegradations = (steps: readonly StatusRow[]): AnswerDegradation[] => {
+export const answerDegradations = (steps: readonly StatusRow[]): AnswerDegradedReason[] => {
   const detail = lastStatusDetail(steps, ['degraded'])
   if (detail?.degraded !== true) return []
-  const out: AnswerDegradation[] = []
+  const out: AnswerDegradedReason[] = []
   for (const token of stringsOf(detail.reasons)) {
-    const reason = (LEGACY_DEGRADED_REASON[token] ?? token) as AnswerDegradation
-    if (ANSWER_DEGRADATIONS.includes(reason) && !out.includes(reason)) out.push(reason)
+    const reason = (LEGACY_DEGRADED_REASON[token] ?? token) as AnswerDegradedReason
+    if (ANSWER_DEGRADED_REASONS.includes(reason) && !out.includes(reason)) out.push(reason)
   }
   return out
 }

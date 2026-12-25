@@ -33,7 +33,7 @@ function Placed({ scene, children }: { scene: CadScene; children: ReactNode }) {
 const draw = (scene: CadScene, children: ReactNode, client: CadClient = fakeCadClient(scene)) =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <CadClientProvider value={client}>
           <Placed scene={scene}>{children}</Placed>
         </CadClientProvider>

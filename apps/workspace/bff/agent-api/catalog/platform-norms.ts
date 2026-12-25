@@ -1,4 +1,4 @@
-import { putNormRegistryBodySchema, verifyNormRequestSchema } from '@/lib/norms/schemas'
+import { verifyNormRequestSchema } from '@/lib/norms/schemas'
 import type { AgentOperation } from '../operation'
 
 export const platformNormOperations = [
@@ -7,23 +7,10 @@ export const platformNormOperations = [
     domain: 'platform',
     summary: 'Read the norm registry',
     description:
-      'The registry of building-law norms the agent cites, with its version number. Read it before platform-norm-registry-update, ' +
-      'which writes the whole registry back at the next version.',
+      'The registry of building-law norms the agent cites, with its version number. It takes no edits: norms change through ' +
+      'a change request (platform-knowledge-change-request-create).',
     method: 'GET',
     path: '/api/platform/norms',
-    load: () => import('@/app/api/platform/norms/route'),
-  },
-  {
-    name: 'platform-norm-registry-update',
-    domain: 'platform',
-    summary: 'Replace the norm registry',
-    description:
-      'Writes the complete norm registry (`{ version, registry }`) as read from platform-norm-registry-get; a stale version, or ' +
-      'any write once platform knowledge is on (use platform-knowledge-change-request-create), is refused (409). Audited.',
-    method: 'PUT',
-    path: '/api/platform/norms',
-    body: putNormRegistryBodySchema,
-    destructive: true,
     load: () => import('@/app/api/platform/norms/route'),
   },
   {

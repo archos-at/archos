@@ -21,7 +21,6 @@ import { pages } from './pages'
 import { skills } from './skills'
 import { jobs } from './jobs'
 import { tasks } from './tasks'
-import { documentNotices } from './document-notices'
 import { runs } from './runs'
 import { members } from './members'
 import { onboarding } from './onboarding'
@@ -93,7 +92,6 @@ export const de: Dictionary = {
   skills,
   jobs,
   tasks,
-  documentNotices,
   runs,
   members,
   onboarding,

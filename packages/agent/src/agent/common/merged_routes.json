@@ -4328,9 +4328,6 @@
       ]
     },
     "platform-norm-registry-get": {},
-    "platform-norm-registry-update": {
-      "body": true
-    },
     "platform-norm-verify": {
       "body": true
     },

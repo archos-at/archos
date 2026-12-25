@@ -617,6 +617,9 @@ export const collaboration: typeof en.collaboration = {
       taskRunCompleted: {
         title: '{productName} hat „{subject}“ erledigt',
         body: 'Öffnen Sie den Eintrag, um das Ergebnis zu sehen.',
+        variants: {
+          not_filed: { body: 'Das Ergebnis konnte nicht als Dokument abgelegt werden. Sie finden es im Verlauf der Aufgabe.' },
+        },
       },
       mailImportCompleted: {
         title: '„{subject}“ ist importiert',

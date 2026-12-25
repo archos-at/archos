@@ -102,7 +102,7 @@ lookup:
     gazettes: [AS, BBl]
     as_amended: [i.d.F.]
   collections:
-    - {id: cc, kind: statute, level: national, consolidated: true, guide: "consolidated FEDERAL law (Bundesgesetze, Verordnungen des Bundes)."}
+    - {id: cc, kind: statute, level: national, consolidated: true}
   consolidated_urls: [/eli/cc/]
   wording:
     source: Fedlex

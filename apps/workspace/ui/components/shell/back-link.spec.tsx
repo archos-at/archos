@@ -49,7 +49,7 @@ describe('BackLink — where it points', () => {
 
   test('says the way back to a place in one plain German phrase', async () => {
     writeTrail(visits('/app/profile', '/app/office-shelf'))
-    render(<I18nProvider initialLocale="de" fixedLocale><BackLink fallbackHref="/app" fallbackLabel="Zurück" /></I18nProvider>)
+    render(<I18nProvider initialLocale="de"><BackLink fallbackHref="/app" fallbackLabel="Zurück" /></I18nProvider>)
     await waitFor(() => expect(screen.getByTestId('back-link').textContent).toBe('Zurück zu Ihrem Profil'))
   })
 

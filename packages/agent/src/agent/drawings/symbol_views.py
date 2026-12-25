@@ -8,6 +8,8 @@ import numpy as np
 from agent.drawings import sheet_reading
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import centre_of
+from agent.drawings.sheet_types import longer_side
 
 PAGE_PX = sheet_reading.IMAGE_LONG_SIDE_PX
 TILE_PX = 320
@@ -22,13 +24,9 @@ SHOWN = 9
 FRAME = (220, 40, 40)
 
 
-def _size(box: Box) -> float:
-    return max(box[2] - box[0], box[3] - box[1])
-
-
 def _render(sheet: Sheet, boxes: Sequence[Box]):
     long_pt = max(sheet.width_pt, sheet.height_pt)
-    wanted = SYMBOL_PX / max(float(np.median([_size(box) for box in boxes])), 1.0) * long_pt
+    wanted = SYMBOL_PX / max(float(np.median([longer_side(box) for box in boxes])), 1.0) * long_pt
     side = next((side for side in RENDER_SIDES if side >= wanted), RENDER_SIDES[-1])
     image = sheet_reading.page_image(sheet, side).convert("RGB")
     return image, sheet_reading.factor_of(sheet, image)
@@ -38,8 +36,8 @@ def _tile(image, factor: float, box: Box):
     from PIL import Image
     from PIL import ImageDraw
 
-    reach = _size(box) * (0.5 + CONTEXT / 2)
-    middle = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+    reach = longer_side(box) * (0.5 + CONTEXT / 2)
+    middle = centre_of(box)
     left, top = round((middle[0] - reach) * factor), round((middle[1] - reach) * factor)
     side = max(1, round(2 * reach * factor))
     tile = Image.new("RGB", (side, side), "white")
@@ -100,7 +98,7 @@ def closeups_png(sheet: Sheet, boxes: Sequence[Box]) -> bytes:
 def page_png(sheet: Sheet, boxes: Sequence[Box]) -> bytes:
     from PIL import ImageDraw
 
-    image = sheet_reading.page_image(sheet, PAGE_PX).convert("RGB").copy()
+    image = sheet_reading.page_image(sheet, PAGE_PX).convert("RGB")
     factor = sheet_reading.factor_of(sheet, image)
     draw = ImageDraw.Draw(image)
     for box in boxes:

@@ -48,6 +48,15 @@ function fingerprintsOf(input: OperationInput, prefix: string): { current: strin
 
 const KEEP_ATTEMPTS = 3
 
+export const NOT_KEPT = 'Shown only in the first answer to this call.'
+
+function keepable(kept: Kept, shownOnce: readonly string[] = []): Kept {
+  const { body } = kept.result
+  if (shownOnce.length === 0 || !isRecord(body)) return kept
+  const masked = Object.fromEntries(Object.entries(body).map(([name, value]) => [name, shownOnce.includes(name) ? NOT_KEPT : value]))
+  return { ...kept, result: { ...kept.result, body: masked } }
+}
+
 const DETERMINISTIC_REFUSALS: ReadonlySet<number> = new Set([400, 404, 422])
 export const keptStatus = (status: number, mayHaveRun = false): boolean =>
   (status >= 200 && status < 300) || DETERMINISTIC_REFUSALS.has(status) || (mayHaveRun && status >= 500)
@@ -73,7 +82,7 @@ const readKept = (cacheKey: string) => getCachedOrRefuse<Kept | null>(cacheKey, 
 async function runClaimed(
   cacheKey: string,
   claimKey: string,
-  mayHaveRun: boolean,
+  op: AgentOperation,
   run: () => Promise<Kept>,
 ): Promise<{ kept: Kept | null; ran: boolean }> {
   const owner = randomUUID()
@@ -83,7 +92,7 @@ async function runClaimed(
     const earlier = await readKept(cacheKey)
     if (earlier) return { kept: earlier, ran: false }
     const kept = await run()
-    if (keptStatus(kept.result.status, mayHaveRun)) release = await keepResult(cacheKey, kept)
+    if (keptStatus(kept.result.status, op.outsideAnswer !== undefined)) release = await keepResult(cacheKey, keepable(kept, op.shownOnce))
     return { kept, ran: true }
   } finally {
     for (let attempt = 1; release && attempt <= KEEP_ATTEMPTS; attempt += 1) release = !(await releaseClaim(claimKey, owner))
@@ -110,7 +119,7 @@ export async function oncePerKey(
   try {
     kept = await readKept(cacheKey)
     if (!kept) {
-      const first = await runClaimed(cacheKey, `${space}:idempotency-claim:${caller}`, op.outsideAnswer !== undefined, async () => ({
+      const first = await runClaimed(cacheKey, `${space}:idempotency-claim:${caller}`, op, async () => ({
         fingerprint,
         result: await run(),
       }))

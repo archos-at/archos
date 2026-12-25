@@ -23,7 +23,7 @@ describe('/dev/inbox', () => {
     expect(items.map((item) => item.type).sort()).toEqual([...NORM_NOTICE_TYPES].sort())
     for (const item of items) {
       render(
-        <I18nProvider initialLocale="de" fixedLocale>
+        <I18nProvider initialLocale="de">
           <NormDialogProvider dialog={NormDialog}>
             <InboxNormActions item={item} notice={normNoticeOf(item)!} />
           </NormDialogProvider>

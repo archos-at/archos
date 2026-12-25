@@ -27,7 +27,7 @@ const wanted = new URL(location.href).searchParams.get('table') as keyof typeof 
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <TooltipProvider>
         <main className={CHAT_COLUMN}>
           <div className={`${THREAD_COLUMN} ${THREAD_GUTTER}`}>

@@ -172,7 +172,7 @@ export default function DocumentLifecycleDevPage({
   }
   const variant = use(searchParams).variant
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {variant === 'archive' ? <ArchiveFixture /> : <DocumentLifecycleFixtures />}
     </I18nProvider>
   )

@@ -42,7 +42,7 @@ const RECOGNITION: NormRecognition = {
 
 function renderDialog(onSettled = vi.fn(), onClose = vi.fn()) {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <NormDialog recognition={RECOGNITION} onClose={onClose} onSettled={onSettled} />
     </I18nProvider>,
   )
@@ -81,7 +81,7 @@ describe('NormDialog', () => {
       ],
     }
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <NormDialog recognition={recognition} onClose={vi.fn()} onSettled={vi.fn()} />
       </I18nProvider>,
     )
@@ -112,7 +112,7 @@ describe('NormDialog', () => {
       ],
     }
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <NormDialog recognition={recognition} onClose={vi.fn()} onSettled={vi.fn()} />
       </I18nProvider>,
     )
@@ -184,7 +184,7 @@ describe('NormDialog with a destination', () => {
   function renderWithDestination(confirm = vi.fn(async () => undefined)) {
     const onSettled = vi.fn()
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <NormDialog
           recognition={recognition}
           onClose={vi.fn()}

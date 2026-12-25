@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { NotFoundError, UpstreamError } from '@/lib/api/errors'
@@ -46,7 +47,7 @@ export async function getDocumentVisualDetails(
 
   let res: Response
   try {
-    res = await fetch(collectionFileUrl(getBackendUrl(), ref, '/visual-details'), {
+    res = await agentHostFetch(collectionFileUrl(getBackendUrl(), ref, '/visual-details'), {
       headers: { ...internalServiceHeaders(getBackendUrl()), 'x-organization-id': session.organizationId },
       signal: AbortSignal.timeout(VISUAL_DETAILS_TIMEOUT_MS),
     })

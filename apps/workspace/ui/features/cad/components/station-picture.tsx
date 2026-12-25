@@ -17,7 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { Logo } from '@/components/brand/logo'
+import { BRAND_MARK, PRODUCT_NAME } from '@/lib/brand'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import type { Notice, WaitingKind } from '../lib/station'
@@ -77,7 +77,9 @@ export function StationPicture({ kind }: { kind: PicturedKind }): JSX.Element {
       </span>
       <span className={line} />
       <Tile>
-        <Logo kind="icon" size="medium" />
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox={BRAND_MARK.viewBox} fill="currentColor" className="text-foreground aspect-square h-5 w-auto shrink-0" role="img" aria-label={PRODUCT_NAME}>
+          <path d={BRAND_MARK.path} />
+        </svg>
       </Tile>
     </div>
   )

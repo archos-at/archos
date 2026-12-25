@@ -33,7 +33,7 @@ describe('the models an office uses', () => {
 
   it('are named as a person reads them, with the id only for whoever points at it', async () => {
     render(
-      <I18nProvider initialLocale="en" fixedLocale>
+      <I18nProvider initialLocale="en">
         <ModelConfigCard />
       </I18nProvider>
     )

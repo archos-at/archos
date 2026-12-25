@@ -52,7 +52,7 @@ def _client() -> SourceClient:
     global _RIS_CLIENT
     if _RIS_CLIENT is None:
         from public_sources.client import SourceClient
-        from ris_adapter.client import RIS_SOURCE_ID
+        from public_sources.law_lookups import RIS_SOURCE_ID
 
         _RIS_CLIENT = SourceClient(RIS_SOURCE_ID, timeout=_TIMEOUT_SECONDS)
     return _RIS_CLIENT
@@ -71,7 +71,7 @@ def add_ris_routes(router: APIRouter) -> None:
         _: None = Depends(_require_internal_token),
     ) -> dict:
         from public_sources.client import SourceRequestError
-        from ris_adapter.client import build_document_url
+        from public_sources.law_lookups import build_document_url
 
         from agent.knowledge.law_lookup.as_of import today
         from agent.knowledge.law_lookup.cache import fetch_document_cached

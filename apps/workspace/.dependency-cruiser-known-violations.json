@@ -53,23 +53,6 @@
   {
     "type": "dependency",
     "from": "ui/components/projects/project-atoms.tsx",
-    "to": "ui/features/projects/lib/project-initials.ts",
-    "unresolvedTo": "@/features/projects/lib/project-initials",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-import-features"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/components/projects/project-atoms.tsx",
     "to": "ui/features/projects/lib/project-name.ts",
     "unresolvedTo": "@/features/projects/lib/project-name",
     "dependencyTypes": [
@@ -601,40 +584,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/ProjectProfilePatchCard.tsx",
-    "to": "ui/features/chat/hooks/use-project-facts.ts",
-    "unresolvedTo": "@/features/chat/hooks/use-project-facts",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/ProposalReceipts.tsx",
-    "to": "ui/features/chat/hooks/use-project-facts.ts",
-    "unresolvedTo": "@/features/chat/hooks/use-project-facts",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/RevisionCompareCard.tsx",
     "to": "ui/features/documents/components/revision-compare/lib/tint.ts",
     "unresolvedTo": "@/features/documents/components/revision-compare/lib/tint",
@@ -843,23 +792,6 @@
     "from": "ui/features/chat/components/agent-response/use-agent-response-controller.tsx",
     "to": "ui/features/layout/lib/file-reference-markers.ts",
     "unresolvedTo": "@/features/layout/lib/file-reference-markers",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/AgentPrompt.tsx",
-    "to": "ui/features/cards/components/card-chrome.ts",
-    "unresolvedTo": "@/features/cards/components/card-chrome",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1165,23 +1097,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/PlanChecklist.tsx",
-    "to": "ui/features/runs/components/DocumentsDialog.tsx",
-    "unresolvedTo": "@/features/runs/components/DocumentsDialog",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-document-dialog.tsx",
     "to": "ui/features/knowledge/components/pdf-viewer-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/pdf-viewer-dialog",
@@ -1284,7 +1199,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/ris-preview-chip.tsx",
+    "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
     "to": "ui/features/knowledge/components/ris-document-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/ris-document-dialog",
     "dependencyTypes": [
@@ -1301,41 +1216,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/ris-preview-chip.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/source-document-dialog.tsx",
-    "to": "ui/features/knowledge/components/ris-document-dialog.tsx",
-    "unresolvedTo": "@/features/knowledge/components/ris-document-dialog",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/source-document-dialog.tsx",
+    "from": "ui/features/chat/components/source-preview/citation-law-text-dialog.tsx",
     "to": "ui/features/layout/components/SourceSignalChip.tsx",
     "unresolvedTo": "@/features/layout/components/SourceSignalChip",
     "dependencyTypes": [
@@ -2114,23 +1995,6 @@
       "aliased-tsconfig-paths",
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/jobs/components/job-run-history.tsx",
-    "to": "ui/features/tasks/lib/task-view.ts",
-    "unresolvedTo": "@/features/tasks/lib/task-view",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
       "import"
     ],
     "rule": {
@@ -3822,23 +3686,6 @@
   {
     "type": "dependency",
     "from": "ui/features/project-intake/components/profile/excerpt-loader.ts",
-    "to": "ui/features/knowledge/lib/pdf-raster.ts",
-    "unresolvedTo": "@/features/knowledge/lib/pdf-raster",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/components/profile/excerpt-loader.ts",
     "to": "ui/features/knowledge/lib/pdf-text-chunks.ts",
     "unresolvedTo": "@/features/knowledge/lib/pdf-text-chunks",
     "dependencyTypes": [
@@ -4611,23 +4458,6 @@
     "from": "ui/features/tasks/components/run-result.tsx",
     "to": "ui/features/runs/components/RunBlock.tsx",
     "unresolvedTo": "@/features/runs/components/RunBlock",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/tasks/components/task-card.tsx",
-    "to": "ui/features/runs/components/RunBlockLine.tsx",
-    "unresolvedTo": "@/features/runs/components/RunBlockLine",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

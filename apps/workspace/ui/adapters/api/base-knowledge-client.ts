@@ -18,7 +18,8 @@ import type {
   UpdateEntryBody,
 } from '@/lib/base-knowledge/wire'
 import { MAX_ENTRY_PAGE } from '@/lib/base-knowledge/wire'
-import { ApiRequestError } from './api-error'
+import { changeDocuments } from '@/lib/documents/document-changes'
+import { refusalOf } from './api-error'
 
 export type { BaseKnowledgeEntry, BaseKnowledgeFolder, BaseKnowledgeFolders, BaseKnowledgeList, BulkEntriesResult, NormRecognition, SettleProposalsResult }
 
@@ -26,12 +27,7 @@ const ENDPOINT = '/api/base-knowledge'
 const jsonHeaders: HeadersInit = { 'Content-Type': 'application/json' }
 
 async function json<T>(response: Response, what: string): Promise<T> {
-  if (!response.ok) {
-    const problem = (await response.json().catch(() => null)) as { detail?: unknown; error?: unknown } | null
-    const said = problem?.detail ?? problem?.error
-    const detail = typeof said === 'string' ? said : `Failed to ${what}: ${response.status}`
-    throw new ApiRequestError(detail, response.status)
-  }
+  if (!response.ok) throw await refusalOf(response, `Failed to ${what}`)
   return (await response.json()) as T
 }
 
@@ -51,13 +47,13 @@ export const getBaseKnowledgeEntry = async (entryId: string): Promise<BaseKnowle
 
 export const renameBaseKnowledgeFolder = async (folderId: string, name: string): Promise<void> => {
   await json(
-    await fetch(`/api/office-shelf/folders/${encodeURIComponent(folderId)}`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ name }) }),
+    await changeDocuments(`/api/office-shelf/folders/${encodeURIComponent(folderId)}`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ name }) }),
     'rename the folder',
   )
 }
 
 export const deleteBaseKnowledgeFolder = async (folderId: string): Promise<void> => {
-  await json(await fetch(`/api/office-shelf/folders/${encodeURIComponent(folderId)}`, { method: 'DELETE' }), 'delete the folder')
+  await json(await changeDocuments(`/api/office-shelf/folders/${encodeURIComponent(folderId)}`, { method: 'DELETE' }), 'delete the folder')
 }
 
 export const listBaseKnowledgeFolders = async (): Promise<BaseKnowledgeFolders> => {
@@ -78,18 +74,18 @@ export const createBaseKnowledgeFolder = async (body: CreateFolderBody): Promise
   json(await fetch(`${ENDPOINT}/folders`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }), 'create a folder')
 
 export const bulkBaseKnowledge = async (body: BulkEntriesBody): Promise<BulkEntriesResult> =>
-  json(await fetch(`${ENDPOINT}/bulk`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }), 'change entries')
+  json(await changeDocuments(`${ENDPOINT}/bulk`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }), 'change entries')
 
 export const updateBaseKnowledge = async (entryId: string, body: UpdateEntryBody): Promise<BaseKnowledgeEntry> =>
   json(
-    await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify(body) }),
+    await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify(body) }),
     'update base knowledge',
   )
 
 export const addBaseKnowledgeEdition = async (entryId: string, file: File): Promise<BaseKnowledgeEntry> => {
   const form = new FormData()
   form.append('file', file)
-  return json(await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}/editions`, { method: 'POST', body: form }), 'add an edition')
+  return json(await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}/editions`, { method: 'POST', body: form }), 'add an edition')
 }
 
 export const confirmBaseKnowledge = async (entryId: string, body: ConfirmEntryBody): Promise<BaseKnowledgeEntry> =>
@@ -123,7 +119,7 @@ export const recordBaseKnowledgeCheck = async (entryId: string, body: RecordChec
   )
 
 export const removeBaseKnowledge = async (entryId: string): Promise<void> => {
-  await json<unknown>(await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'DELETE' }), 'remove base knowledge')
+  await json<unknown>(await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'DELETE' }), 'remove base knowledge')
 }
 
 export const recognizeNorms = async (body: RecognizeBody): Promise<NormRecognition> =>
@@ -139,7 +135,7 @@ export function onNormsSettled(listener: NormsSettledListener): () => void {
 
 export const settleNorms = async (body: SettleProposalsBody): Promise<SettleProposalsResult> => {
   const result: SettleProposalsResult = await json(
-    await fetch(`${ENDPOINT}/settle`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }),
+    await changeDocuments(`${ENDPOINT}/settle`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }),
     'settle norms',
   )
   for (const listener of normsSettledListeners) listener(result)
@@ -147,11 +143,11 @@ export const settleNorms = async (body: SettleProposalsBody): Promise<SettleProp
 }
 
 export const unlistBaseKnowledge = async (entryId: string): Promise<BaseKnowledgeUnlisting> =>
-  json(await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}/unlist`, { method: 'POST' }), 'take it off the norms')
+  json(await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}/unlist`, { method: 'POST' }), 'take it off the norms')
 
 export const relistBaseKnowledge = async (entryId: string, folderId: string | null): Promise<BaseKnowledgeEntry> =>
   json(
-    await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}/relist`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ folderId }) }),
+    await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}/relist`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ folderId }) }),
     'keep it as a standard again',
   )
 

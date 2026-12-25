@@ -127,9 +127,4 @@ describe('/dev/turn-outcomes scenarios', () => {
     expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID })
   })
 
-  it('hitl_plan: the plan prompt, then the answer', () => {
-    const { messages } = play('hitl_plan')
-    expect(messages.find((m) => m.messageType === 'prompt')?.content).toMatch(/plan_json/)
-    expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID })
-  })
 })

@@ -112,7 +112,6 @@ export function collectStructuredContextFields(
       if (
         isFreeText(question) ||
         question.type === 'info_placeholder' ||
-        question.type === 'upload' ||
         question.type === 'document_role'
       )
         continue

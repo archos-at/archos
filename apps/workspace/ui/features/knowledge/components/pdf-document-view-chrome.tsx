@@ -1,4 +1,4 @@
-import { useState, type FC, type JSX, type ReactNode } from 'react'
+import { useState, type FC } from 'react'
 
 import { AlertTriangle, Check, ExternalLink, LockKeyhole, Quote, RotateCcw, TextSearch } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
@@ -7,17 +7,11 @@ import { EmptyState } from '@/components/ui/empty-state'
 
 import { Input } from '@/components/ui/input'
 
-import { cn } from '@/lib/utils'
-
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 
 import { QuoteSelection } from './pdf-document-view-helpers'
-
-export function HostGround({ className, children }: { className?: string; children?: ReactNode }): JSX.Element {
-  return <div className={cn('relative min-h-0 min-w-0', className)}>{children}</div>
-}
 
 export const PdfFailure: FC<{ href: string; missing: boolean; onRetry: () => void }> = ({ href, missing, onRetry }) => {
   const t = useTranslations(knowledgeCopy)

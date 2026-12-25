@@ -60,7 +60,7 @@ function draw(children: ReactNode, over: Partial<CadClient>) {
   }
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <CadClientProvider value={client}>{children}</CadClientProvider>
       </I18nProvider>
     </AppConfigProvider>

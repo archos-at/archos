@@ -51,7 +51,7 @@ export default function PersonalDraftCardPreview() {
   if (!ready) return null
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div data-testid="personal-draft-card-preview" className="flex min-h-screen flex-col items-center gap-10 bg-background p-4 sm:p-10">
         <Panel title="Persönlicher Chat, noch nicht abgelegt" note="Ohne Projekt legt die Karte in Meine Ablage, nicht ins Projekt.">
           <FileDraftCard

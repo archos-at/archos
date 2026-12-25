@@ -1,3 +1,5 @@
+'use client'
+
 import type { CSSProperties, FC, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -5,6 +7,9 @@ import { PRESSABLE } from '@/components/ui/press'
 import { Spinner } from '@/components/ui/spinner'
 import { iconForTint, sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
 import type { SourceTint } from '@/lib/source-kinds'
+import type { HoverPopover } from '@/hooks/use-hover-popover'
+import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
 import { passageInWords } from '@/lib/documents/passage-in-words'
 import { isTextFileName } from '@/lib/documents/text-file-name'
 import type { CitationRef } from '../../lib/citations'
@@ -145,5 +150,33 @@ export const CitationFace: FC<CitationFaceProps> = ({
         )}
       </span>
     </>
+  )
+}
+
+type ChipFaceButtonProps = Omit<CitationFaceProps, 'variant'> & {
+  variant: CitationVariant
+  className?: string
+  peek: HoverPopover
+  onOpen?: () => void
+  resolving?: boolean
+}
+
+export const ChipFaceButton: FC<ChipFaceButtonProps> = ({ className, peek, onOpen, resolving, ...face }) => {
+  const t = useTranslations(chatCopy)
+  const name = t('sourcePreview.chipAria', { label: face.label })
+  return (
+    <button
+      data-attr={onOpen ? 'chat-open' : undefined}
+      type="button"
+      className={cn(faceClasses(face.variant), className)}
+      style={faceStyle(face.variant, face.signal)}
+      {...peek.triggerProps}
+      onClick={onOpen}
+      aria-busy={resolving || undefined}
+      aria-label={name}
+      title={onOpen && !face.citation ? name : undefined}
+    >
+      <CitationFace {...face} />
+    </button>
   )
 }

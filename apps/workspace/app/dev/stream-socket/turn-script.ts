@@ -46,7 +46,7 @@ export const buildTurnScript = (speed: number, { scenario = 'happy', error }: Sc
   const recordings =
     scenario === 'two-turns'
       ? [STREAM_FRAMES.oib2, STREAM_FRAMES.varianten]
-      : [scenario === 'deep' ? STREAM_FRAMES.deep : STREAM_FRAMES.oib2]
+      : [STREAM_FRAMES.oib2]
   const turns = recordings.map((recording, index) => {
     const ids = { conversationId: CONVERSATION_PLACEHOLDER, turnId: TURN_PLACEHOLDER, messageId: answerMessageId(index) }
     const frames = v2Scenario(scenario, recording, ids, speed, index === 0 ? error : undefined).map(({ at, frame }) => ({

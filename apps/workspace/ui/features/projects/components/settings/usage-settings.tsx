@@ -11,41 +11,20 @@ import { Item, ItemActions, ItemContent, ItemList, ItemTitle } from '@/component
 import { BudgetMeter } from '@/features/budgets/components/budget-meter'
 import { LimitEditor } from '@/features/budgets/components/limit-editor'
 import { useLocale, useTranslations } from '@/i18n'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatCredits, formatTokens } from '@/lib/format'
 import { modelName } from '@/lib/model-config/model-makers'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 
-type BudgetUnit = 'credit' | 'token'
-
-interface Limits {
-  dailyLimit: number | null
-  monthlyLimit: number | null
-}
-
-interface UsageWindow {
-  amount: number
-  events: number
-}
-
-export interface ProjectUsageView {
-  unit: BudgetUnit
-  day: UsageWindow
-  month: UsageWindow
-  perModel: Array<{ model: string; month: UsageWindow }>
-  projectLimit: Limits | null
-  orgLimit: Limits
-  blockedScope: 'organization' | 'member' | 'project' | null
-}
-
 export interface UsageSettingsProps {
   projectId: string
-  usage: ProjectUsageView
+  usage: ProjectUsage
   canEditLimit: boolean
 }
 
-function effectiveLimit(project: number | null, org: number | null): number | null {
+export function effectiveLimit(project: number | null, org: number | null): number | null {
   if (project === null) return org
   if (org === null) return project
   return Math.min(project, org)
@@ -63,7 +42,7 @@ export function UsageSettings({ projectId, usage, canEditLimit }: UsageSettingsP
       value: onOwnKey ? formatTokens(value, locale) : formatCredits(value, locale),
     })
   const unitWord = tOrg(onOwnKey ? 'budgets.unitTokens' : 'budgets.unitCredits')
-  const limitsLabel = (limits: Limits): string | null => {
+  const limitsLabel = (limits: ProjectUsage['orgLimit']): string | null => {
     const parts: string[] = []
     if (limits.dailyLimit !== null)
       parts.push(`${amountLabel(limits.dailyLimit)}/${tOrg('budgets.perDay')}`)

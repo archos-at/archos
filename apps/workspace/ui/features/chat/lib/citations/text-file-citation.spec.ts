@@ -4,7 +4,7 @@ import type { CitationSource } from '../../types'
 import { toQuoteList, toTechnicalText } from '../source-citation'
 import { buildCitationModel } from './build'
 import { encodeCitationLink, parseCitationLink, resolveCitationLink } from './deep-link'
-import { citationNumbers, documentClauses, documentPages, locusOf, refPage } from './model'
+import { citationNumbers, documentClauses, documentPages, refPage } from './model'
 import { resolveCitationTarget } from './target'
 import { referencesByNumber } from './views'
 
@@ -43,7 +43,7 @@ describe('the passages of a cited Markdown file', () => {
     expect(documentPages(document)).toEqual([])
     expect(refPage({ document, locus: document.loci[0] })).toBeUndefined()
     expect(documentClauses(document)).toEqual(['3.1'])
-    expect(locusOf(cited('Protokoll.md', 1, 1)).page).toBeUndefined()
+    expect(document.loci.map((locus) => locus.page)).toEqual([undefined, undefined])
   })
 
   it('keep the page a PDF is cited by', () => {
@@ -85,10 +85,5 @@ describe('where a cited text file opens', () => {
     const supersededBy = { id: 'newer', filename: 'Protokoll v2.md' }
     const [row] = stored('Protokoll.md', 'text/markdown').storedDocuments
     expect(resolveCitationTarget(documentOf(cited('Protokoll.md', 1, 2)), { storedDocuments: [{ ...row!, supersededBy }] })).toMatchObject({ kind: 'document', supersededBy })
-  })
-
-  it('still hands out a drawing nothing here can show as a download', () => {
-    const target = resolveCitationTarget(documentOf(cited('Schnitt.dwg', 1, 2)), stored('Schnitt.dwg', 'image/vnd.dwg'))
-    expect(target.kind).toBe('download')
   })
 })

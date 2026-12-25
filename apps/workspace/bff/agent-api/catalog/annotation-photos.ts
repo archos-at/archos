@@ -2,10 +2,7 @@ import { z } from 'zod'
 import { annotationPhotoQuerySchema, MAX_ANNOTATION_PHOTO_BYTES, MAX_DRAFT_PHOTOS } from '@/lib/annotation-photos/wire'
 import type { AgentOperation } from '../operation'
 import { uploadBodySchemaWith } from '../upload-wire'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 const photoParams = documentParams.extend({
   photoId: z.string().describe('The photo id, from issue-comment-change `act: photo-add` or an issue’s or reply’s `photos` in issue-get `view: one`.'),

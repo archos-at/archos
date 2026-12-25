@@ -30,6 +30,7 @@ export interface ExecutionContext {
   projectId: string | null
   request: Request
   folders: (shelf: Shelf) => Promise<FolderRow[]>
+  forgetFolders: (shelf: Shelf) => void
   createTarget: ((shelf: Shelf) => Promise<string>) | null
   newFolder: NewFolder | null
 }
@@ -206,6 +207,7 @@ const EXECUTORS: Record<FileOperationPayload['operation'], Executor> = {
       context.session
     )
     if (!outcome.ok) throw new Error(outcome.error)
+    context.forgetFolders('project')
   },
 
   assign: async (item, context) => {
@@ -255,6 +257,9 @@ export async function applyFileOperations(
         cache.set(shelf, pending)
       }
       return pending
+    },
+    forgetFolders: (shelf) => {
+      cache.delete(shelf)
     },
     createTarget: newFolder
       ? (shelf) => {

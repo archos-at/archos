@@ -13,7 +13,7 @@ vi.mock('@/lib/auth/session', () => ({
     permissions: [],
   })),
 }))
-vi.mock('@/lib/authz/nav', () => ({ getNavFlags: vi.fn(async () => ({ canViewOrganization: true })) }))
+vi.mock('@/lib/authz/nav', () => ({ getNavFlags: vi.fn(async () => ({ canManagePlatform: true })) }))
 vi.mock('@/lib/projects/service', () => ({ listProjects: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({ lastProjectActivityByUser: vi.fn(async () => ({})) }))
 vi.mock('@/lib/project-intake/repository', () => ({ listOpenIntakes: vi.fn(async () => []) }))
@@ -51,7 +51,7 @@ describe('the projects the shell is drawn with', () => {
       projects: [],
       projectsFailed: true,
       organizationName: 'Studio Nord',
-      navFlags: { canViewOrganization: true },
+      navFlags: { canManagePlatform: true },
     })
     expect(warn).toHaveBeenCalledWith('[best-effort] shell projects failed:', down)
     warn.mockRestore()

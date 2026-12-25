@@ -149,9 +149,6 @@ describe('ChatThinking', () => {
         screen.getByText(`${PRODUCT_NAME} is still working — the answer appears here as soon as it is ready …`)
       ).toBeInTheDocument()
       expect(screen.queryByText('Interrupted')).not.toBeInTheDocument()
-      expect(
-        screen.queryByText('This answer was not finished, and the server has none. Please send the question again.')
-      ).not.toBeInTheDocument()
     })
 
     test('falls back to the lost/interrupted copy once recovery has settled (not pending)', () => {

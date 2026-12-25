@@ -42,7 +42,7 @@ vi.mock('@/features/chat/store', () => {
   return { useChatStore }
 })
 
-vi.mock('@/features/chat/hooks/use-project-facts', () => ({
+vi.mock('@/hooks/use-project-facts', () => ({
   invalidateProjectFacts: (projectId: string) => invalidateProjectFacts(projectId),
   useProjectFacts: () => null,
 }))
@@ -627,7 +627,7 @@ describe('operation proposal with a proposal_id', () => {
   const inGerman = (operation: string, summary: string) => {
     serve(operationProposal({ payload: { operation, input: { params: { id: 'd-1' }, body: { name: 'Neu.pdf' } }, summary } }))
     return render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <OperationReceipt proposalId={PROPOSAL_ID} title={summary} operation={operation} input={{}} />
       </I18nProvider>
     )

@@ -16,7 +16,7 @@ export const queryParams = z.object({
     .string()
     .max(255)
     .describe(
-      'The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named.'
+      'The BIM model (revision) id, from bim-model-get `view: list`.'
     ),
 })
 

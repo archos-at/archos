@@ -73,8 +73,6 @@ const pageRuns = (pages: readonly number[]): number[][] => {
 const runLabel = (run: readonly number[]): string =>
   run.length === 1 ? String(run[0]) : `${run[0]}\u2013${run.at(-1)}`
 
-export const pageRanges = (pages: readonly number[]): string => pageRuns(pages).map(runLabel).join(', ')
-
 const MAX_PAGE_RUNS = 3
 
 const pageLabel = (t: Translator, pages: readonly number[]): string => {

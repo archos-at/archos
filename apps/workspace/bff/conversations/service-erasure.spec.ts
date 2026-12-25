@@ -183,6 +183,18 @@ describe('discarding a chat that holds attachments', () => {
     expect(discardConversationDrafts).not.toHaveBeenCalled()
   })
 
+  it('erases nothing when only an empty chat was to go and this one holds a message', async () => {
+    vi.mocked(markConversationDeleting).mockResolvedValue(null)
+
+    const error = await deleteConversation(session, CONVERSATION_ID, { onlyIfEmpty: true }).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ConflictError)
+    expect((error as ConflictError).details).toEqual({ reason: 'not_empty' })
+    expect(markConversationDeleting).toHaveBeenCalledWith(CONVERSATION_ID, 'org_1', 'user_me', { onlyIfEmpty: true })
+    expect(purgeSessionDocuments).not.toHaveBeenCalled()
+    expect(deleteConversationInOrg).not.toHaveBeenCalled()
+  })
+
   it('KEEPS the conversation when the external cleanup could not finish', async () => {
     vi.mocked(purgeSessionDocuments).mockResolvedValue({
       ok: false,
@@ -211,7 +223,7 @@ describe('a chat erasure the request could not finish is retried', () => {
   it('queues the retry with the mark, in the requester’s name', async () => {
     await deleteConversation(session, CONVERSATION_ID)
 
-    expect(markConversationDeleting).toHaveBeenCalledWith(CONVERSATION_ID, 'org_1', 'user_me')
+    expect(markConversationDeleting).toHaveBeenCalledWith(CONVERSATION_ID, 'org_1', 'user_me', { onlyIfEmpty: false })
   })
 
   it('closes the queued retry only once the rows and the collaboration rows are gone', async () => {

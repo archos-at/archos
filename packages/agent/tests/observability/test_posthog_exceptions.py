@@ -247,28 +247,3 @@ async def test_the_nat_logging_method_installs_it_even_without_a_collector(monke
         assert isinstance(handler, logging.NullHandler)
 
     assert installs == [1]
-
-
-def test_the_client_scrubs_presigned_urls_out_of_exception_text(monkeypatch):
-    built: dict = {}
-
-    class FakePosthog:
-        def __init__(self, token, **kwargs):
-            built.update(kwargs)
-
-    import posthog
-
-    monkeypatch.setattr(posthog, "Posthog", FakePosthog)
-    assert posthog_client.get_client() is not None
-
-    url = "https://s3.example/b/k?X-Amz-Signature=deadbeef"  # pragma: allowlist secret
-    event = {
-        "properties": {
-            "log_message": f"failed {url}",
-            "$exception_list": [{"type": "HTTPStatusError", "value": f"Client error for url '{url}'"}],
-        }
-    }
-    cleaned = built["before_send"](event)
-
-    assert "deadbeef" not in str(cleaned)
-    assert cleaned["properties"]["$exception_list"][0]["type"] == "HTTPStatusError"

@@ -107,7 +107,7 @@ export function ChangeList({
     if (pinned === null || !list) return
     const row = list.querySelector<HTMLElement>(`[data-change="${pinned}"]`)
     if (!row) return
-    const top = row.offsetTop - list.offsetTop
+    const top = row.offsetTop
     if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = top - list.clientHeight / 2 + row.offsetHeight / 2
     }

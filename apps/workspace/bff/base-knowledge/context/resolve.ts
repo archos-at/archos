@@ -10,7 +10,6 @@ import { interpretedEditions } from './interpretations'
 import { periodsOf } from './periods'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationTransition } from '../wire/vocab'
 import {
-  GATE_STATES,
   MAX_CONTEXT_TEXT_CHARS,
   MAX_CONTEXT_USES,
   MAX_CONTEXT_EDITIONS,
@@ -166,10 +165,6 @@ export { countryOf }
 export function releasedCountries(released: readonly Jurisdiction[], entitled: readonly string[]): string[] {
   const named = new Set(released.flatMap((item) => countryOf(item.territoryId) ?? []))
   return [...new Set(entitled)].filter((country) => named.has(country)).sort()
-}
-
-export function weakerGate(a: GateState, b: GateState): GateState {
-  return GATE_STATES.indexOf(a) <= GATE_STATES.indexOf(b) ? a : b
 }
 
 export function coverageAt(

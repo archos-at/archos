@@ -8,7 +8,6 @@ import { proposalIdOf } from '@/lib/turns/stopped-answer'
 import type { AnswerCard, NormReferenceData } from '@/shared/cards/schemas'
 
 export interface AnatomyVerdict {
-  type: 'verdict_header'
   verdict: string
   subject: string
   reference: NormReferenceData | null
@@ -50,7 +49,6 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
 
   const verdict: AnatomyVerdict | undefined = meta.verdict
     ? {
-        type: 'verdict_header',
         verdict: meta.verdict.value,
         subject: meta.verdict.subject,
         reference: meta.verdict.reference

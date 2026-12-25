@@ -34,9 +34,8 @@ const skillsForRun = vi.fn()
 vi.mock('./script-run-skills', () => ({ RUN_SKILLS_ROOT: '/workspace/skills/', skillsForRun: (...args: unknown[]) => skillsForRun(...args) }))
 
 const designForRun = vi.fn()
-vi.mock('./script-run-design', () => ({
-  RUN_DESIGN_ROOT: '/workspace/design/',
-  NO_DESIGN: { files: [], name: null, revision: null, leftOut: null },
+vi.mock('./script-run-design', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./script-run-design')>()),
   designForRun: (...args: unknown[]) => designForRun(...args),
 }))
 

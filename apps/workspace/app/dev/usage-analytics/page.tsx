@@ -19,7 +19,7 @@ function Preview(): JSX.Element {
   const locale: Locale = lang === 'en' ? 'en' : 'de'
 
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="min-h-dvh bg-background px-4 py-10" data-testid="usage-analytics-preview">
         <h1 className="mx-auto mb-6 max-w-2xl font-mono text-xs text-muted-foreground">
           /dev/usage-analytics — Nutzungsanalyse ({locale})

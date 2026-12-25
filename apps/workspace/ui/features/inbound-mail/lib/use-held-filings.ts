@@ -5,6 +5,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { toast, type ExternalToast } from 'sonner'
 import type { InboundMailSummaryView, InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
 import type { ThreadNameStop } from './draft'
+import { createListeners } from '@/shared/utils/listeners'
 
 export interface HoldInput {
   ids: readonly string[]
@@ -28,11 +29,7 @@ let filings: ReadonlyMap<string, string | null> = new Map()
 let nameStops: ReadonlyMap<string, ThreadNameStop> = new Map()
 let settled = 0
 let lastKey = 0
-const listeners = new Set<() => void>()
-
-function emit(): void {
-  for (const listener of listeners) listener()
-}
+const { subscribe, emit } = createListeners()
 
 function setFilings(change: ReadonlyArray<readonly [string, string | null | undefined]>): void {
   const next = new Map(filings)
@@ -98,11 +95,6 @@ function hold(input: HoldInput, holdMs: number): void {
   })
   holds.set(key, { ...input, toastId, cancel })
   setFilings(input.ids.map((id) => [id, null]))
-}
-
-const subscribe = (listener: () => void): (() => void) => {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
 }
 
 export interface HeldFilings {

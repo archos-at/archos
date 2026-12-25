@@ -25,13 +25,6 @@ export const AUDIENCE_READS: Readonly<Record<string, { carries: ReadCarries; rea
   'project-profile-get': { carries: 'projectFacts', reason: 'the project’s profile, gated by project:view alone' },
 }
 
-export const LINK_BEARING_OPERATIONS: ReadonlySet<string> = new Set([
-  'document-download',
-  'document-preview-get',
-  'document-thumbnail-get',
-  'bim-model-source-get',
-])
-
 export function sharedConversationReadRefusal(): string {
   return READ_REFUSALS.shared
 }

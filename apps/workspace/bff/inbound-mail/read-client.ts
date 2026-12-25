@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-url'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -98,7 +99,7 @@ export interface MailFileRef {
 
 export async function readMail(file: MailFileRef, timeoutMs: number = MAIL_READ_TIMEOUT_MS): Promise<MailRead> {
   const baseUrl = getBackendUrl()
-  const response = await fetch(`${baseUrl}/v1/mail/read`, {
+  const response = await agentHostFetch(`${baseUrl}/v1/mail/read`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...internalServiceHeaders(baseUrl) },
     body: JSON.stringify({ organization_id: file.organizationId, file_id: file.fileId }),

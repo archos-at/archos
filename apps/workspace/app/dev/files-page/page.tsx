@@ -148,7 +148,7 @@ export default function FilesPageDevPage(): JSX.Element {
 function FilesPageInLocale(): JSX.Element {
   const locale = useSearchParams()?.get('lang') === 'en' ? 'en' : 'de'
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       <FilesPageInShell />
     </I18nProvider>
   )

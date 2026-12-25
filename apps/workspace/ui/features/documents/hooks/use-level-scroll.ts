@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { ringForKeys } from '@/components/ui/overlay-focus'
 import { findRovingItem, ROVING_ITEM, rovingKey } from './use-roving-focus'
-import { typingInto } from './use-selection-gestures'
+import { typing } from '@/components/ui/typing-target'
 
 interface TreeFolder {
   id: string
@@ -94,7 +94,7 @@ export function useLevelScroll<T extends HTMLElement>({
         : restore.focus
           ? findRovingItem(rovingKey('folder', restore.focus), element)
           : null
-    if (target && !typingInto(document.activeElement)) target.focus({ preventScroll: true, ...ringForKeys() })
+    if (target && !typing(document.activeElement)) target.focus({ preventScroll: true, ...ringForKeys() })
   })
 
   return ref

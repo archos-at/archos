@@ -12,8 +12,8 @@ import {
   readRoomPage,
   revertRoomCorrection,
   roomsExportHref,
-  RoomsRequestError,
 } from '@/lib/document-rooms/client'
+import { RequestError } from '@/lib/api/json-client'
 import { NO_ROOM_TOTALS } from '@/lib/document-rooms/room-facts'
 import type {
   RoomPageView,
@@ -410,7 +410,7 @@ export function usePlanRooms({
   const refused = useCallback(
     async (room: RoomView, error: unknown, failed: string, signal?: AbortSignal) => {
       replace(room)
-      if (error instanceof RoomsRequestError && error.status === 409) {
+      if (error instanceof RequestError && error.status === 409) {
         toast(t('card.changed'))
         await reload(room.page, signal)
         return

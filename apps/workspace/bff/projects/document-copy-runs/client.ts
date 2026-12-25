@@ -1,4 +1,5 @@
-import { postJson, requestAs } from '@/lib/projects/run-client'
+import { json } from '@/lib/api/json-client'
+import { requestAs } from '@/lib/projects/run-client'
 import {
   copyTargetListSchema,
   documentCopyRunSchema,
@@ -30,7 +31,7 @@ export function startDocumentCopyRun(
     folderId,
     ...(target ? { target } : {}),
   }
-  return requestAs(documentCopyRunSchema, DOCUMENT_COPY_RUNS_PATH, postJson(body))
+  return requestAs(documentCopyRunSchema, DOCUMENT_COPY_RUNS_PATH, json('POST', body))
 }
 
 export function fetchCopyTargets(): Promise<CopyTargetList> {
@@ -45,7 +46,7 @@ export function resolveDocumentCopyRun(
   runId: string,
   choices: readonly { documentId: string; choice: CopyChoice | 'skip' }[]
 ): Promise<DocumentCopyRunView> {
-  return requestAs(documentCopyRunSchema, `${runPath(runId)}/resolve`, postJson({ choices }))
+  return requestAs(documentCopyRunSchema, `${runPath(runId)}/resolve`, json('POST', { choices }))
 }
 
 export function undoDocumentCopyRun(runId: string): Promise<DocumentCopyRunView> {

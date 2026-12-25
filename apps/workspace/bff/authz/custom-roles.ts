@@ -3,6 +3,7 @@ import { ConflictError, ForbiddenError, NotFoundError, BadRequestError } from '@
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getCached, invalidateCached } from '@/lib/cache'
+import { fileSlug } from '@/lib/text/latinize'
 import { getWorkOS } from '@/lib/workos/client'
 import { ORG_PERMISSION_SPECS } from './catalog'
 import { hasPermission, ORG_PERMISSIONS, type KnownPermission } from './permissions'
@@ -94,23 +95,8 @@ function assertGrantable(session: AuthorizedSession, permissions: readonly strin
   }
 }
 
-const UMLAUTS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/ä/g, 'ae'],
-  [/ö/g, 'oe'],
-  [/ü/g, 'ue'],
-  [/ß/g, 'ss'],
-]
-
 export function customRoleSlug(name: string): string {
-  let folded = name.normalize('NFKC').toLocaleLowerCase('de')
-  for (const [pattern, replacement] of UMLAUTS) folded = folded.replace(pattern, replacement)
-  const body = folded
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48)
-    .replace(/-+$/g, '')
+  const body = fileSlug(name, { maxLength: 48 })
   if (!body) throw new BadRequestError('A role name needs at least one letter or digit')
   return `org-${body}`
 }
@@ -165,21 +151,24 @@ export async function updateCustomRole(
 ): Promise<OrganizationRoleView> {
   requireRoleManager(session)
   const role = await requireCustomRole(session.organizationId, slug)
+  const added = input.permissions?.filter((permission) => !role.permissions.includes(permission))
+  if (added) assertGrantable(session, added)
   const workos = getWorkOS()
-  if (input.name !== undefined || input.description !== undefined) {
-    await workos.authorization.updateOrganizationRole(session.organizationId, slug, {
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-    })
-  }
   let permissions = role.permissions
-  if (input.permissions !== undefined) {
-    const added = input.permissions.filter((permission) => !role.permissions.includes(permission))
-    assertGrantable(session, added)
-    permissions = input.permissions
-    await workos.authorization.setOrganizationRolePermissions(session.organizationId, slug, { permissions })
+  try {
+    if (input.name !== undefined || input.description !== undefined) {
+      await workos.authorization.updateOrganizationRole(session.organizationId, slug, {
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+      })
+    }
+    if (input.permissions !== undefined) {
+      permissions = input.permissions
+      await workos.authorization.setOrganizationRolePermissions(session.organizationId, slug, { permissions })
+    }
+  } finally {
+    await forgetRoles(session.organizationId)
   }
-  await forgetRoles(session.organizationId)
   await auditRole(session, 'org.role.updated', slug, permissions, request)
   return {
     slug,

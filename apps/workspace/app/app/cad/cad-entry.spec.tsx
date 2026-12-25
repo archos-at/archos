@@ -17,7 +17,7 @@ const OFFICE = { name: 'Berger', organizations: [], canCreateProjects: false, ma
 
 const enter = (spoken: 'de' | null, office: typeof OFFICE | null = OFFICE) =>
   render(
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <CadEntry spoken={spoken} office={office} />
     </I18nProvider>
   )

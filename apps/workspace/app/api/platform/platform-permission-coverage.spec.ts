@@ -109,7 +109,6 @@ const EXPECTED: Record<string, string> = {
   'model-defaults/route.ts GET': 'settingsView',
   'model-defaults/route.ts PUT': 'settingsManage',
   'norms/route.ts GET': 'settingsView',
-  'norms/route.ts PUT': 'settingsManage',
   'norms/verify/route.ts POST': 'settingsManage',
   'organizations/[organizationId]/storage/route.ts GET': 'organizationsView',
   'organizations/[organizationId]/storage/route.ts PUT': 'organizationsManage',

@@ -242,7 +242,6 @@ export const chat: typeof en.chat = {
     pages: 'S. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
-    more: '+{count} weitere',
     showAll: 'Alle {count} Quellen zeigen',
     sheetDescription: 'Alle Quellen, die diese Antwort zitiert.',
     count: '{count, plural, one {# Quelle} other {# Quellen}}',
@@ -255,6 +254,7 @@ export const chat: typeof en.chat = {
     copyCitationAria: 'Zitat kopieren: {label}',
     copyFailed: 'Das Zitat konnte nicht kopiert werden.',
     citeAll: 'Zitieren',
+    copiedAsPlainList: 'Der Export als {format} ist fehlgeschlagen. Stattdessen wurde eine einfache Quellenliste kopiert.',
     citeAsLabel: 'Alle Quellen kopieren als',
     formats: {
       quotes: { label: 'Zitiertext', hint: 'Die belegten Sätze, als Liste' },
@@ -428,6 +428,7 @@ export const chat: typeof en.chat = {
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
     renameTitled: '„{title}“ umbenennen',
     renameInputAria: 'Sitzungstitel',
+    renameFailed: 'Der neue Titel wurde nicht gespeichert.',
   },
   cards: {
     askAbout: {
@@ -1134,9 +1135,6 @@ export const chat: typeof en.chat = {
     },
     plan: {
       points: 'Abschnitte',
-      addPoint: 'Abschnitt ergänzen',
-      addPlaceholder: 'Weiteren Abschnitt eintragen …',
-      removePoint: 'Abschnitt streichen: {point}',
       genre: 'Art des Berichts',
       genres: {
         inspection_report: 'Prüfbericht',
@@ -1151,30 +1149,13 @@ export const chat: typeof en.chat = {
         label: 'Unterlagen',
         basis: 'Vollständig lesen:',
         excluded: 'Ausgeschlossen:',
-        none: 'Keine Unterlagen benannt – die Recherche liest, was sie findet.',
-        choose: 'Unterlagen wählen',
-        removeRead: 'Nicht mehr vollständig lesen: {name}',
-        removeExcluded: 'Nicht mehr ausgeschlossen: {name}',
       },
-      frame: 'Datengrundlage',
-      frameNote: 'Die im Eingabefeld gewählten Quellen. Ändern Sie sie dort, bevor Sie den Plan genehmigen.',
     },
     awaitingOther: '{productName} wartet auf {name}',
     awaitingSomeone: '{productName} wartet auf eine andere Person',
     needsInput: '{productName} benötigt Ihre Eingabe',
     receivedInput: '{productName} hat Ihre Eingabe erhalten',
-    approvePlan: 'Plan genehmigen',
-    startResearch: 'Recherche starten',
-    answerShallow: 'Kurz beantworten',
-    answerShallowAria: 'Frage kurz beantworten, ohne Deep Research',
-    cancelResearch: 'Abbrechen',
-    cancelResearchAria: 'Recherche abbrechen',
-    selectOption: 'Option auswählen: {option}',
     yourResponse: 'Ihre Antwort:',
-    approvalInstructionThreeWay:
-      'Starten Sie die Recherche, lassen Sie Ihre Frage stattdessen kurz beantworten, oder brechen Sie ab.',
-    durationHint:
-      'Eine Recherche dauert einige Minuten und kostet mehr als eine kurze Antwort.',
     planPreviewHeading: 'Rechercheplan',
     planTitleLabel: 'Titel:',
     planSectionsLabel: 'Abschnitte:',
@@ -2302,11 +2283,16 @@ export const chat: typeof en.chat = {
     showDetails: 'Details anzeigen',
     hideDetails: 'Details ausblenden',
     retry: 'Erneut versuchen',
-    reference: 'Referenz für den Support',
-    referenceCopyAria: 'Referenz {id} kopieren',
-    referenceCopied: 'Referenz kopiert',
   },
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Antwort hat zu lange gedauert',
+      message: 'Die Antwort hat zu lange gedauert und wurde abgebrochen. Bitte fragen Sie noch einmal, am besten enger gefasst.',
+    },
+    providerBusy: {
+      title: 'KI-Anbieter ausgelastet',
+      message: 'Der KI-Anbieter ist gerade ausgelastet, deshalb gibt es keine Antwort. Bitte fragen Sie in einer Minute noch einmal.',
+    },
     connectionLost: {
       title: 'Verbindung getrennt',
       message: 'Die Verbindung zum Server wurde getrennt. Bitte überprüfen Sie Ihr Netzwerk.',
