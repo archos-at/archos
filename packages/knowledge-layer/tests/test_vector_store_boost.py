@@ -8,7 +8,6 @@ import uuid
 import pytest
 from knowledge_layer.vector_store import LIKENESS
 from knowledge_layer.vector_store import Boost
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import FactWeights
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import boost_terms
@@ -19,6 +18,8 @@ from knowledge_layer.vector_store import parse_boost
 from knowledge_layer.vector_store import project_payload
 from knowledge_layer.vector_store import ranking_formula
 from knowledge_layer.vector_store import schema
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 from qdrant_client import models
 
 DIM = 8
@@ -107,8 +108,7 @@ def _record(file_name: str, embedding: list[float], tags: list[str] | None = Non
 
 
 def _project(store: QdrantStore, scope: str, facts: dict | None, *records: ChunkRecord, status: str = "closed") -> None:
-    enrichment = project_payload(facts, status) if facts is not None else None
-    store.upsert(scope, list(records), enrichment)
+    upsert(store, scope, records, project_payload(facts, status) if facts is not None else None)
 
 
 def _order(groups) -> list[str]:
@@ -328,7 +328,7 @@ def _many_projects(store: QdrantStore, count: int = 12, per: int = 8) -> list[st
             )
             for n in range(per)
         ]
-        store.upsert(scope, records)
+        upsert(store, scope, records)
         scopes.append(scope)
     return scopes
 

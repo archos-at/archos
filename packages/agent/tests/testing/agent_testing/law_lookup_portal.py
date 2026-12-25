@@ -287,12 +287,12 @@ async def session(
     picker_call: Any = None,
 ) -> AsyncIterator[Session]:
     del planner_call, picker_call
+    from public_sources.client import SourceClient
     from public_sources.source import parse_released_source
 
     from agent.common.norm_registry import NormRegistry
     from agent.knowledge.law_lookup import LawLookupToolConfig
     from agent.knowledge.law_lookup import law_lookup
-    from agent.knowledge.law_lookup.client import SourceClient
     from agent.knowledge.law_lookup.source import law_source_from_record
     from nat.builder.function import LambdaFunction  # noqa: TID251
 
@@ -300,8 +300,8 @@ async def session(
     registry = NormRegistry(entries=list(catalog)) if catalog is not None else None
     transport = portal.transport()
 
-    def _client(law, **kwargs):
-        return SourceClient(law, **kwargs, transport=transport, max_retries=1)
+    def _client(source, **kwargs):
+        return SourceClient(source, **kwargs, transport=transport, max_retries=1)
 
     config = LawLookupToolConfig(source=FALLBACK_SOURCE, tool_name="law_lookup", ingest_into_knowledge=False)
     _reset_shared_cache()

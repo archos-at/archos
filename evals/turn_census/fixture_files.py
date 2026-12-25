@@ -13,8 +13,9 @@ from typing import Any
 import yaml
 from fixture_bff import ROOT
 
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for part in (ROOT, ROOT / "packages" / "knowledge-layer" / "testing"):
+    if str(part) not in sys.path:
+        sys.path.insert(0, str(part))
 
 from evals.intake.fixture import FixtureFile  # noqa: E402  (the intake fixture's own record)
 from evals.intake.fixture import load_fixture  # noqa: E402
@@ -182,9 +183,9 @@ def seed(project: FilesProject | None = None, *, embed: Any = None) -> dict[str,
     from fixture_bff import production_embedder
     from knowledge_layer.embedding import embed_fingerprint_metadata
     from knowledge_layer.search import LlamaIndexRetriever
-    from knowledge_layer.vector_store import ChunkRecord
     from knowledge_layer.vector_store import get_store
-    from knowledge_layer.vector_store import write_chunks
+    from knowledge_layer_testing.chunk_writer import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import upsert
 
     from agent.knowledge.document_metadata_store import DocumentMetadataStore
 
@@ -219,13 +220,12 @@ def seed(project: FilesProject | None = None, *, embed: Any = None) -> dict[str,
                 ChunkRecord(s["chunk_id"], s["text"], list(v), s["metadata"], ordinal=s["ordinal"])
                 for s, v in zip(specs, vectors, strict=True)
             ]
-            config = {
-                "organization_id": ORGANIZATION_ID,
-                "project_id": PROJECT_ID,
+            document = {
+                "office_id": ORGANIZATION_ID,
                 "document_id": document_id(project, file.name),
                 "folder_path": file.folder or None,
             }
-            written[file.name] = write_chunks(project.collection, file.name, records, identity=identity, config=config)
+            written[file.name] = upsert(store, project.collection, records, document)
     return written
 
 

@@ -254,6 +254,10 @@ class Source(_Strict):
             raise SourceError(f"source {self.id!r} was not loaded from a file")
         return self._directory
 
+    @property
+    def namespace(self) -> str:
+        return (self.lookup.namespace if self.lookup else "") or self.id
+
     def allows(self, url: str) -> bool:
         return url_on_hosts(url, self.hosts)
 
@@ -270,16 +274,6 @@ class Source(_Strict):
             raise SourceError(
                 f"{url!r} is not an https URL on a host of source {self.id!r} (hosts: {', '.join(self.hosts)})"
             )
-
-    def access_config(self):
-        from public_sources.access import access_type
-
-        return access_type(self.protocol).config_model.model_validate(self.access)
-
-    def engine_config(self):
-        from public_sources.engines import engine_type
-
-        return engine_type(self.format).config_model.model_validate(self.engine)
 
 
 def parse_source(raw: dict[str, Any], directory: Path | None = None) -> Source:
@@ -331,7 +325,7 @@ def sources_dir(path: str | os.PathLike[str] | None = None) -> Path:
     default = Path(DEFAULT_SOURCES_DIR)
     if default.is_dir():
         return default
-    return Path(__file__).resolve().parents[3] / DEFAULT_SOURCES_DIR
+    return Path(__file__).resolve().parents[4] / DEFAULT_SOURCES_DIR
 
 
 def load_sources(path: str | os.PathLike[str] | None = None) -> dict[str, Source]:

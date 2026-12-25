@@ -14,10 +14,6 @@ UNDECLARED: dict[str, tuple[str, str]] = {
     "emit_card": ("no_collection_content", "pushes a card the model composed from what it already read"),
     "describe_card": ("no_collection_content", "returns a card type's schema"),
     "data_source_registry": ("no_collection_content", "configuration only"),
-    "ris_search": ("external", "the Austrian legal information system"),
-    "ris_catalog_lookup": ("external", "the RIS catalog"),
-    "ris_fetch_document": ("external", "the Austrian legal information system"),
-    "ris_lookup": ("external", "the Austrian legal information system"),
     "law_lookup": (
         "external",
         "a public law source, read through its source record; the chat reads it through law-lookup",

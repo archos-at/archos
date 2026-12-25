@@ -104,6 +104,49 @@ async def test_the_monitor_takes_a_baseline_then_reports_a_change_and_the_terms(
     assert moved.anchors == ("para_1",)
 
 
+@pytest.mark.parametrize(
+    "record",
+    [
+        synthetic_source(
+            monitor={"kind": "etag", "probe": {"operation": "document", "args": {"id": "code"}}},
+        ),
+        synthetic_source(
+            protocol="http_eli",
+            access={"eli": "https://gazette.xa.example/{work}", "args": {"work": "[a-z-]+"}},
+            monitor={"kind": "etag", "probe": {"operation": "expression", "args": {"work": "building-code"}}},
+            fixtures=[
+                {
+                    "name": "code",
+                    "operation": "expression",
+                    "args": {"work": "building-code"},
+                    "responses": {SYNTHETIC_URL: {"content_type": "text/html", "text": SYNTHETIC_PAGE}},
+                    "expect": {"title": "Building Code of Xanadu"},
+                }
+            ],
+        ),
+    ],
+    ids=["web_document", "http_eli"],
+)
+async def test_an_etag_monitor_asks_only_for_a_newer_page_and_keeps_what_it_saw(record):
+    etags = {"now": '"v1"'}
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.headers.get("if-none-match") == etags["now"]:
+            return httpx.Response(304)
+        return httpx.Response(
+            200, headers={"content-type": "text/html", "etag": etags["now"]}, content=SYNTHETIC_PAGE.encode()
+        )
+
+    source = parse_inline_source(record)
+    first = await probe(source, Seen(), inner=httpx.MockTransport(site))
+    same = await probe(source, first.current, inner=httpx.MockTransport(site))
+    assert first.current.etag == '"v1"'
+    assert (same.changed, same.current) == (False, first.current)
+
+    etags["now"] = '"v2"'
+    assert (await probe(source, same.current, inner=httpx.MockTransport(site))).changed
+
+
 async def test_a_terms_page_off_the_hosts_is_not_fetched():
     record = synthetic_source()
     record["terms"]["url"] = "https://elsewhere.example/terms"

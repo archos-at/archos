@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from public_sources.access.base import fold
 from public_sources.access.base import placeholders
+from public_sources.client import SourceRequestError
 
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import Provision
@@ -15,7 +16,6 @@ from agent.knowledge.law_lookup.as_of import in_force_on
 from agent.knowledge.law_lookup.as_of import not_ended_on
 from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import today
-from agent.knowledge.law_lookup.client import SourceRequestError
 from agent.knowledge.law_lookup.named_law import runs_in
 from agent.knowledge.law_lookup.named_law import searched_titles
 from agent.knowledge.law_lookup.named_law import words_of as title_words
@@ -61,7 +61,6 @@ class Candidate:
 class Search:
     law: LawSource
     client: object
-    catalog_path: str = ""
 
 
 async def collect_candidates(search: Search, address: Address, trace: LookupTrace, as_of: str = "", query: str = ""):
@@ -165,7 +164,7 @@ def catalog_candidates(address: Address, search: Search) -> list[Candidate]:
     from agent.common.norm_registry import focus_entries
     from agent.common.norm_registry import load_registry
 
-    catalog = load_registry(search.catalog_path or None)
+    catalog = load_registry()
     if catalog is None or not address.law:
         return []
     found = named_entries(catalog.entries, address.law, search.law)
@@ -187,7 +186,7 @@ def _naming_score(entry, wanted: tuple[str, ...], law: LawSource) -> int:
 def territory_example(search: Search, territory: str, matched: list[str] | tuple[str, ...] = ()) -> str:
     from agent.common.norm_registry import load_registry
 
-    catalog = load_registry(search.catalog_path or None) if territory else None
+    catalog = load_registry() if territory else None
     if catalog is None:
         return ""
     own = [

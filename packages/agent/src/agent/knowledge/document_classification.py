@@ -76,4 +76,3 @@ DOCUMENT_TYPE_CRITERIA: dict[str, str] = {
     "Foto": "A photograph of a building, a site or a situation.",
     "Sonstiges": "Anything else: minutes, a list, a schedule, a form, a presentation.",
 }
-

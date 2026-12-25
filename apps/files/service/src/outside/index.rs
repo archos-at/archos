@@ -76,7 +76,7 @@ const STEMMED_FIELD: &str = "text_stem";
 const CONTENT_HASH_FIELD: &str = "content_hash";
 const READ_FROM_A_DIGEST: [&str; 1] = ["ifc"];
 const STEMMER_LANGUAGE: &str = "german";
-const KEYWORD_FIELDS: [&str; 52] = [
+const KEYWORD_FIELDS: [&str; 46] = [
     "approved_by",
     "authored_by",
     "chunk_id",
@@ -91,16 +91,12 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "doc_class",
     "document_id",
     "document_type",
-    "dossier_facts",
     "drawing_scale",
     "drawing_type",
     "file_name",
     "folder_ancestors",
-    "folder_path",
     "grid_document_id",
     "guideline",
-    "image_format",
-    "image_key",
     "kind",
     "knowledge_edition_id",
     "licence_class",
@@ -108,7 +104,6 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "page_end",
     "page_label",
     "paragraph_refs",
-    "parties",
     "producer",
     "project_facts.bauweise",
     "project_facts.bundesland",
@@ -118,7 +113,6 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "project_facts.uses",
     "project_facts.vorhabensart",
     "project_facts.work_type",
-    "project_id",
     "project_status",
     "punkt_id",
     "punkt_parent_id",
@@ -130,12 +124,10 @@ const KEYWORD_FIELDS: [&str; 52] = [
     "tags",
     "topics",
 ];
-const INTEGER_FIELDS: [&str; 15] = [
+const INTEGER_FIELDS: [&str; 12] = [
     "chunk_ordinal",
     "clause_depth",
-    "image_index",
     "indexed_at",
-    "pages_not_read",
     "project_facts.building_class",
     "project_facts.gebaeudeklasse",
     "punkt_depth",
@@ -143,11 +135,9 @@ const INTEGER_FIELDS: [&str; 15] = [
     "section_order",
     "section_part",
     "segment_index",
-    "stored_image_index",
     "table_index",
     "table_part",
 ];
-const DATETIME_FIELDS: [&str; 2] = ["added_at", "document_date"];
 const BOOL_FIELDS: [&str; 2] = ["released", "superseded"];
 const DOC_CLASSES_STORED_UNDER_OLD_NAMES: [(&str, &str); 9] = [
     ("oib_guideline", "oib_richtlinie"),
@@ -890,8 +880,8 @@ mod index_rules {
     #[test]
     fn every_payload_index_is_named_once() {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
-        assert_eq!(names.len(), 74);
-        assert_eq!(wanted_fields().len(), 74);
+        assert_eq!(names.len(), 63);
+        assert_eq!(wanted_fields().len(), 63);
     }
 
     #[test]

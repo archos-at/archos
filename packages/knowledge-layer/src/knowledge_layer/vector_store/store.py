@@ -6,7 +6,6 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -21,17 +20,12 @@ from qdrant_client.http.exceptions import UnexpectedResponse
 from .config import REQUEST_TIMEOUT_SECONDS
 from .config import qdrant_api_key
 from .config import qdrant_url
-from .payload import ChunkRecord
-from .payload import build_payload
-from .payload import point_id
 from .schema import ALIASES
 from .schema import BM25_FOLDED_STOPWORDS
 from .schema import BM25_MODEL
 from .schema import BM25_OPTIONS
 from .schema import CHUNK_ID_FIELD
-from .schema import DENSE
 from .schema import DOCUMENT_ID_FIELD
-from .schema import LEXICAL
 from .schema import SCOPE_FIELD
 from .schema import TEXT_FIELD
 from .schema import Physical
@@ -46,7 +40,6 @@ from .scope import scope_filter
 
 logger = logging.getLogger(__name__)
 
-UPSERT_BATCH = 64
 SCROLL_PAGE = 256
 FACET_LIMIT = 100_000
 DELETE_BATCH = 1024
@@ -196,7 +189,7 @@ class QdrantStore:
     def _ensure_indexes(self, alias: str) -> None:
         try:
             ensure_payload_indexes(self.client, alias)
-        except Exception:  # noqa: BLE001 - see the docstring; the refusal surfaces on the query
+        except Exception:  # noqa: BLE001 - the query that needs a missing index is the one refused
             logger.error("Qdrant %s: could not create missing payload indexes", alias, exc_info=True)
 
     def bm25_length(self, scope: str) -> dict[str, float]:
@@ -220,37 +213,6 @@ class QdrantStore:
             raise RuntimeError(f"{ALIASES[physical]}: {mismatch}")
         self._verified.add(physical)
 
-    def upsert(
-        self,
-        scope: str,
-        records: Sequence[ChunkRecord],
-        enrichment: Mapping[str, Any] | None = None,
-    ) -> int:
-        usable = [record for record in records if record.embedding is not None and len(record.embedding)]
-        if not usable:
-            return 0
-        alias = self.ensure(scope, len(usable[0].embedding))
-        length = self.bm25_length(scope)
-        for start in range(0, len(usable), UPSERT_BATCH):
-            batch = usable[start : start + UPSERT_BATCH]
-            points = [self._point(scope, record, enrichment, length) for record in batch]
-            with_retry(f"upsert into {scope}", lambda: self.client.upsert(alias, points, wait=True))
-        return len(usable)
-
-    @staticmethod
-    def _point(
-        scope: str,
-        record: ChunkRecord,
-        enrichment: Mapping[str, Any] | None,
-        length: Mapping[str, float] | None = None,
-    ) -> models.PointStruct:
-        vector: dict[str, Any] = {DENSE: [float(value) for value in record.embedding]}
-        if (record.text or "").strip():
-            vector[LEXICAL] = bm25(record.text, length)
-        return models.PointStruct(
-            id=point_id(record.chunk_id), vector=vector, payload=build_payload(scope, record, enrichment)
-        )
-
     def _delete(self, scope: str, *conditions: models.Condition) -> None:
         if not self.exists(scope):
             return
@@ -265,12 +227,6 @@ class QdrantStore:
             batch = ids[start : start + DELETE_BATCH]
             self._delete(scope, models.FieldCondition(key=CHUNK_ID_FIELD, match=models.MatchAny(any=batch)))
 
-    def delete_file(self, scope: str, file_name: str, matches: Callable[[str], bool] | None = None) -> None:
-        names = {file_name}
-        if matches is not None:
-            names.update(name for name in self.file_names(scope) if matches(name))
-        self._delete(scope, models.FieldCondition(key="file_name", match=models.MatchAny(any=sorted(names))))
-
     def delete_scope(self, scope: str) -> None:
         self._delete(scope)
 
@@ -279,14 +235,6 @@ class QdrantStore:
         if len(response.hits) >= FACET_LIMIT:
             logger.warning("Qdrant %s: more than %d values of %s; the list is truncated", alias, FACET_LIMIT, key)
         return {str(hit.value): int(hit.count) for hit in response.hits}
-
-    def _facet(self, alias: str, key: str, facet_filter: models.Filter | None) -> list[str]:
-        return list(self._facet_counts(alias, key, facet_filter))
-
-    def file_names(self, scope: str) -> list[str]:
-        if not self.exists(scope):
-            return []
-        return self._facet(self.alias(scope), "file_name", scope_filter([scope]))
 
     def file_counts(self, scope: str) -> dict[str, int]:
         if not self.exists(scope):
@@ -297,35 +245,13 @@ class QdrantStore:
         if not self.exists(scope):
             return []
         unclaimed = models.IsEmptyCondition(is_empty=models.PayloadField(key=DOCUMENT_ID_FIELD))
-        return self._facet(self.alias(scope), "file_name", scope_filter([scope], None, unclaimed))
-
-    def scopes(self, physical: Physical) -> list[str]:
-        return list(self.scope_counts(physical))
+        return list(self._facet_counts(self.alias(scope), "file_name", scope_filter([scope], None, unclaimed)))
 
     def scope_counts(self, physical: Physical) -> dict[str, int]:
         alias = ALIASES[physical]
         if not any(entry.alias_name == alias for entry in self.client.get_aliases().aliases):
             return {}
         return self._facet_counts(alias, SCOPE_FIELD, kind_filter("chunk"))
-
-    def chunk_ids(self, scope: str) -> Iterable[str]:
-        if not self.exists(scope):
-            return
-        query_filter = scope_filter([scope])
-        offset: Any = None
-        while True:
-            page, offset = self.client.scroll(
-                self.alias(scope),
-                scroll_filter=query_filter,
-                limit=SCROLL_PAGE * 8,
-                offset=offset,
-                with_payload=[CHUNK_ID_FIELD],
-                with_vectors=False,
-            )
-            for record in page:
-                yield str((record.payload or {}).get(CHUNK_ID_FIELD) or record.id)
-            if offset is None:
-                return
 
     def facet_counts(
         self, scope: str, key: str, filters: dict[str, Any] | None = None, *extra: models.Condition | models.Filter

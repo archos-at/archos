@@ -95,7 +95,6 @@ model_vendors:
 posthog_destinations:
   01a163d8-dfc6-0000-3e2d-82d9d653bc47: the older feedback workflow, archived on 2026-10-27 (deploy/posthog/README.md); it posts nothing
 env:
-  DEFAULT_BASE_URL: a Python constant in ris-adapter (src/client.py), not a variable; it holds RIS's base URL from configs/sources/at/ris/source.yml, whose hosts public-sources.yaml lists
   A11Y_BASE_URL: the accessibility audit script's target, our own app
   ADMIN_TOKEN: a token our own admin routes check
   ANSWER_CARDS_KEY: a constant's name, not a variable
@@ -300,9 +299,12 @@ packages:
     - 'py:pypdfium2'
     - 'py:python-dotenv'
     - 'py:python-multipart'
+    - 'py:pyyaml'
     - 'py:regex'
     - 'py:shapely'
+    - 'py:starlette'
     - 'py:striprtf'
+    - 'py:uvicorn'
     - 'py:validators'
   'assets it would fetch are self-hosted: Excalidraw fonts (EXCALIDRAW_ASSET_PATH), pdf.js cmaps and fonts (public/pdfjs), PDF fonts from local files, Geist from the package':
     - 'js:@excalidraw/excalidraw'
@@ -339,6 +341,7 @@ packages:
     - 'js:ws'
     - 'py:asyncpg'
     - 'py:hatchet-sdk'
+    - 'py:httpcore'
     - 'py:httpx'
     - 'py:langfuse'
     - 'py:langgraph-checkpoint-postgres'

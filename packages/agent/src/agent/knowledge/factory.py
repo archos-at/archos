@@ -469,5 +469,3 @@ def unregister_summary(
 
 def clear_collection_summaries(collection: str) -> None:
     _get_document_metadata_store().clear_collection(collection)
-
-

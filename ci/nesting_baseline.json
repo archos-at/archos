@@ -20,7 +20,6 @@
   "apps/agent-host/src/agent_host/routes/job_reaper.py": 1,
   "apps/agent-host/src/agent_host/routes/lesson_distill.py": 3,
   "apps/agent-host/src/agent_host/routes/maintenance.py": 2,
-  "apps/agent-host/src/agent_host/routes/norms.py": 1,
   "apps/agent-host/src/agent_host/routes/oib.py": 1,
   "apps/agent-host/src/agent_host/routes/revision_compare.py": 1,
   "packages/agent/src/agent/auth/utils.py": 3,
@@ -134,7 +133,6 @@
   "packages/knowledge-layer/src/knowledge_layer/search/requery.py": 12,
   "packages/knowledge-layer/src/knowledge_layer/search/rerank.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/search/retriever.py": 2,
-  "packages/knowledge-layer/src/knowledge_layer/vector_store/folders.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/payload.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/rebuild.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/retrieval.py": 5,
@@ -143,7 +141,5 @@
   "packages/knowledge-layer/src/knowledge_layer/vector_store/similar.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/store.py": 3,
   "packages/public-sources/src/public_sources/engines/ris_xml.py": 4,
-  "packages/ris-adapter/src/ris_adapter/client.py": 2,
-  "packages/ris-adapter/src/ris_adapter/register.py": 6,
   "packages/tavily-web-search/src/tavily_web_search/register.py": 11
 }

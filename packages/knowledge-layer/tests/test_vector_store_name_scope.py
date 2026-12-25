@@ -5,46 +5,12 @@ from types import SimpleNamespace
 import pytest
 from knowledge_layer.search import hit_metadata
 from knowledge_layer.search import superseded
-from knowledge_layer.vector_store import QdrantStore
-from knowledge_layer.vector_store import write_chunks
-from knowledge_layer_testing.vector_store import IDENTITY
-from knowledge_layer_testing.vector_store import record
 from qdrant_client import models
 
 pytestmark = pytest.mark.filterwarnings("ignore:Payload indexes have no effect:UserWarning")
 
 SCOPE = "proj_name_scope"
 PLAN = "Plan.pdf"
-
-
-def _payloads(store: QdrantStore) -> dict[str, dict]:
-    return {str(point.payload["chunk_id"]): dict(point.payload) for point in store.scroll(SCOPE)}
-
-
-def _legacy_row(folder_path: str) -> SimpleNamespace:
-    return SimpleNamespace(
-        file_name=PLAN,
-        document_id=None,
-        tags=[],
-        topics=[],
-        superseded_by=None,
-        doc_class=None,
-        folder_path=folder_path,
-    )
-
-
-def test_a_write_by_id_never_takes_a_namesakes_facts_by_name(local_qdrant_store, monkeypatch):
-    from agent import knowledge
-
-    monkeypatch.setattr(
-        knowledge,
-        "get_documents",
-        lambda collection, filenames, *, document_ids=None: [] if document_ids else [_legacy_row("Fremd")],
-    )
-
-    write_chunks(SCOPE, PLAN, [record("EG", PLAN, chunk_id="a2")], identity=IDENTITY, config={"document_id": "doc-a"})
-
-    assert _payloads(local_qdrant_store)["a2"].get("folder_path") is None
 
 
 def _hit(document_id: str | None) -> SimpleNamespace:
