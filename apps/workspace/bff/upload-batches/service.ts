@@ -97,7 +97,7 @@ export async function acceptedUploadBatchId(
   const batch = await findOwnUploadBatch(session, rawId).catch(() => null)
   if (!batch || batch.sealedAt || batch.scope !== shelf.scope) return null
   if (shelf.scope === 'project' && batch.projectId !== shelf.projectId) return null
-  await recordBatchActivity(batch.id)
+  await recordBatchActivity(batch)
   return batch.id
 }
 

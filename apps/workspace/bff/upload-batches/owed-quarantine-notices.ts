@@ -1,6 +1,7 @@
 import 'server-only'
 import { changeCachedOrRefuse } from '@/lib/cache'
 
+/** One list for the whole deployment, read by the sweep alone. It holds ids, and each notice is sent inside its own organization. */
 const KEY = 'upload-batches:owed-quarantine-notices'
 const KEPT_MS = 24 * 60 * 60_000
 

@@ -85,5 +85,5 @@ async function isAbandoned(batch: UploadBatch, now: Date): Promise<boolean> {
   if (!idleSince(new Date(batch.createdAt))) return false
   const latest = await latestBatchDocumentAt(batch.organizationId, batch.id)
   if (latest !== null && !idleSince(latest)) return false
-  return !(await tookAFileLately(batch.id))
+  return !(await tookAFileLately(batch))
 }

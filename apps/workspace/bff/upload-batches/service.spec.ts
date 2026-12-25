@@ -206,9 +206,9 @@ describe('acceptedUploadBatchId', () => {
 
   it('keeps the batch from counting as abandoned with every file sent to it, whatever becomes of the file', async () => {
     setCacheStore(new InProcessStore())
-    expect(await tookAFileLately(BATCH_ID)).toBe(false)
+    expect(await tookAFileLately(batch())).toBe(false)
     await acceptedUploadBatchId(session, BATCH_ID, project)
-    expect(await tookAFileLately(BATCH_ID)).toBe(true)
+    expect(await tookAFileLately(batch())).toBe(true)
   })
 
   it.each([

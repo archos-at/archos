@@ -90,7 +90,7 @@ describe('sweepUploadBatches', () => {
       batch('sent-again', 3 * ABANDONED_AFTER_MS, false),
       batch('stopped', 3 * ABANDONED_AFTER_MS, false),
     ])
-    await recordBatchActivity('sent-again')
+    await recordBatchActivity(batch('sent-again', 0, false))
 
     await sweepUploadBatches(NOW)
 
