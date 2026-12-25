@@ -28,7 +28,7 @@ export function UndoButton({ number, busy, onClick }: { number: number; busy: bo
 export function ShowButton({ label, onClick }: { label: string; onClick: () => void }): JSX.Element {
   const t = useTranslations(chatCopy)
   return (
-    <Button type="button" variant="ghost" size="sm" onClick={onClick} aria-label={label}>
+    <Button type="button" variant="ghost" size="sm" onClick={onClick} aria-label={label} data-attr="agent-mark-show">
       {t('cards.canvasActivity.show')}
     </Button>
   )

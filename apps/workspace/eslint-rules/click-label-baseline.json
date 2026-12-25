@@ -104,7 +104,6 @@
   "ui/features/cards/components/canvas-activity-card/set-row.tsx": 4,
   "ui/features/cards/components/canvas-activity-card/undo-controls.tsx": 1,
   "ui/features/cards/components/CanvasActivityCard.tsx": 2,
-  "ui/features/cards/components/ClampedText.tsx": 1,
   "ui/features/cards/components/confidential-release-notice.tsx": 1,
   "ui/features/cards/components/document-surface.tsx": 1,
   "ui/features/cards/components/DocumentAnswerCard.tsx": 1,
