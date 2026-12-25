@@ -24,6 +24,7 @@ from ifc_spatial.operators_constants import COORDINATE_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_constants import DIMENSION_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_constants import FENESTRATION  # noqa: F401
 from ifc_spatial.operators_constants import FURNISHING  # noqa: F401
+from ifc_spatial.operators_constants import GLAZING
 from ifc_spatial.operators_constants import MIN_INTRUSION  # noqa: F401
 from ifc_spatial.operators_constants import SIDE_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_facade import facade_plane_of  # noqa: F401
@@ -202,8 +203,6 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
 
     openings: list[dict[str, Any]] = []
     without_geometry: list[str] = []
-    GLAZING = ("IfcWindow", "IfcDoor", "IfcPlate")
-
     space_geo = model.geometry(space_global_id)
     z_band = None
     if space_geo is not None and space_geo.triangles is not None and len(space_geo.triangles):
@@ -212,10 +211,10 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
 
     seen: set[str] = set()
     for ref in bounding.value or []:
-        if ref.ifc_type not in GLAZING or ref.global_id in seen:
+        element = model.file.by_guid(ref.global_id)
+        if ref.global_id in seen or not any(element.is_a(name) for name in GLAZING):
             continue
         seen.add(ref.global_id)
-        element = model.file.by_guid(ref.global_id)
         voids = [rel.RelatingOpeningElement for rel in (getattr(element, "FillsVoids", []) or [])]
         area = None
         via = "IfcOpeningElement"
@@ -227,7 +226,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
             area = _clear_opening_area(model, element, z_band)
             via = (
                 "Verglasungsfeld (Vorhangfassade, Rahmen enthalten)"
-                if ref.ifc_type == "IfcPlate"
+                if element.is_a("IfcPlate")
                 else "Bauteilkörper (Rahmen enthalten)"
             )
         if not area:

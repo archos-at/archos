@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+from ifc_spatial import operators as op
+from ifc_spatial.model import SpatialModel
+from ifc_writer import Writer
+from ifc_writer import gid
+
+ROOM_WIDTH = 4.0
+WALL = 0.2
+HEIGHT = 3.0
+PITCH = ROOM_WIDTH + WALL
+
+
+def _room(index: int) -> str:
+    return gid(f"Space{index}")
+
+
+def _door(index: int) -> str:
+    return gid(f"Door{index}")
+
+
+def _row(
+    path: Path,
+    rooms: int,
+    *,
+    doors: Sequence[int],
+    without_body: Sequence[int] = (),
+    window_type: str | None = None,
+    doubled_boundary: tuple[int, int] | None = None,
+) -> SpatialModel:
+    """A row of rooms between two facades that run along all of them. Door n stands in the wall before room n."""
+    w = Writer("Raeume in einer Reihe")
+    building = w.product("IfcBuilding", "Building", "Haus", CompositionType="ELEMENT")
+    storey = w.product("IfcBuildingStorey", "Storey", "Erdgeschoss", CompositionType="ELEMENT", Elevation=0.0)
+    w.rel("IfcRelAggregates", "Aggr1", RelatingObject=w.project, RelatedObjects=[building])
+    w.rel("IfcRelAggregates", "Aggr2", RelatingObject=building, RelatedObjects=[storey])
+
+    length = rooms * PITCH + WALL
+    spaces = [
+        w.product(
+            "IfcSpace",
+            f"Space{index}",
+            f"Raum {index}",
+            None
+            if index in without_body
+            else (index * PITCH + WALL, (index + 1) * PITCH, WALL, PITCH, 0.0, HEIGHT - WALL),
+        )
+        for index in range(rooms)
+    ]
+    w.rel("IfcRelAggregates", "Aggr3", RelatingObject=storey, RelatedObjects=spaces)
+
+    south = w.product("IfcWall", "South", "Fassade Sued", (0.0, length, 0.0, WALL, 0.0, HEIGHT))
+    north = w.product("IfcWall", "North", "Fassade Nord", (0.0, length, PITCH, PITCH + WALL, 0.0, HEIGHT))
+    elements = [south, north]
+    cross_walls = [
+        w.product(
+            "IfcWall",
+            f"Wall{index}",
+            f"Querwand {index}",
+            (index * PITCH, index * PITCH + WALL, WALL, PITCH, 0.0, HEIGHT),
+        )
+        for index in range(rooms + 1)
+    ]
+    elements += cross_walls
+
+    def opening(tag: str, wall: Any, filler: Any, coords: tuple[float, float, float, float, float, float]) -> None:
+        void = w.product("IfcOpeningElement", f"{tag}V", f"{tag}V", coords)
+        w.rel("IfcRelVoidsElement", f"{tag}W", RelatingBuildingElement=wall, RelatedOpeningElement=void)
+        w.rel("IfcRelFillsElement", f"{tag}F", RelatingOpeningElement=void, RelatedBuildingElement=filler)
+
+    for index in doors:
+        coords = (index * PITCH, index * PITCH + WALL, 1.8, 2.6, 0.0, 2.1)
+        door = w.product("IfcDoor", f"Door{index}", f"Tuer {index}", coords, OverallHeight=2.1, OverallWidth=0.8)
+        elements.append(door)
+        if doubled_boundary is not None and doubled_boundary[0] == index:
+            for face in range(2):
+                w.rel(
+                    "IfcRelSpaceBoundary",
+                    f"Bound{face}",
+                    RelatingSpace=spaces[doubled_boundary[1]],
+                    RelatedBuildingElement=door,
+                    PhysicalOrVirtualBoundary="PHYSICAL",
+                    InternalOrExternalBoundary="EXTERNAL",
+                )
+        else:
+            opening(f"Door{index}", cross_walls[index], door, coords)
+    if window_type is not None:
+        coords = (1.2, 3.2, 0.0, WALL, 0.9, 2.1)
+        window = w.product(window_type, "Window", "Fenster", coords, OverallHeight=1.2, OverallWidth=2.0)
+        elements.append(window)
+        opening("Window", south, window, coords)
+    w.rel("IfcRelContainedInSpatialStructure", "Cont", RelatingStructure=storey, RelatedElements=elements)
+    return w.write(path / "reihe.ifc")
+
+
+@pytest.mark.parametrize("window_type", ["IfcWindow", "IfcWindowStandardCase"])
+def test_a_window_lets_light_in_whatever_subtype_the_export_writes(tmp_path: Path, window_type: str) -> None:
+    model = _row(tmp_path, 1, doors=[0], window_type=window_type)
+    answer = op.light_entry_area(model, _room(0))
+    assert gid("Window") in {entry["globalId"] for entry in answer.value["openings"]}

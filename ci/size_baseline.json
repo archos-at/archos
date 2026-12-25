@@ -57,7 +57,7 @@
     "packages/ifc-spatial-py/src/ifc_spatial/fire_escape.py::escape_level": 109,
     "packages/ifc-spatial-py/src/ifc_spatial/fire_separation.py::_separating_caveat": 88,
     "packages/ifc-spatial-py/src/ifc_spatial/fire_separation.py::separating_elements": 97,
-    "packages/ifc-spatial-py/src/ifc_spatial/operators.py::light_entry_area": 149,
+    "packages/ifc-spatial-py/src/ifc_spatial/operators.py::light_entry_area": 147,
     "packages/ifc-spatial-py/src/ifc_spatial/operators_facade.py::facade_plane_of": 81,
     "packages/ifc-spatial-py/src/ifc_spatial/operators_facade.py::obstructions": 96,
     "packages/ifc-spatial-py/src/ifc_spatial/operators_facade.py::prism": 95,

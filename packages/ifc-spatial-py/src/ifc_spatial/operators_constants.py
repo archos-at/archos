@@ -22,6 +22,8 @@ FENESTRATION = {
     "IfcOpeningElement",
 }
 
+GLAZING = ("IfcWindow", "IfcDoor", "IfcPlate")
+
 FURNISHING = ("IfcFurnishingElement", "IfcFurniture", "IfcSystemFurnitureElement")
 
 CLEAR_HEIGHT_TRANSPARENT = (*FURNISHING, "IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight", "IfcRailing")
