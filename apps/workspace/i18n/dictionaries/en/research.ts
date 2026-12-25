@@ -138,7 +138,6 @@ export const research = {
     statusError: 'Error',
     statusHeld: 'Held back',
     statusStored: 'Filed',
-    statusDeleting: 'Deleting...',
     statusCanceled: 'Canceled',
     dismiss: 'Dismiss {title}',
     deleteDisabled: 'Delete {title} (disabled)',

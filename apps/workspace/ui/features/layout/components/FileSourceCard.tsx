@@ -24,7 +24,6 @@ export type FileSourceStatus =
   | 'held'
   | 'stored'
   | 'error'
-  | 'deleting'
   | 'canceled'
 
 export interface FileSourceCardProps {
@@ -32,7 +31,6 @@ export interface FileSourceCardProps {
   title: string
   fileSize?: number | null
   uploadedAt?: Date | string | null
-  description?: string
   status: FileSourceStatus
   errorMessage?: string
   quarantine?: QuarantineVerdict | null
@@ -76,11 +74,6 @@ const STATUS_CONFIG: Record<
     textClass: 'text-error',
     showSpinner: false,
   },
-  deleting: {
-    labelKey: 'fileSourceCard.statusDeleting',
-    textClass: 'text-muted-foreground',
-    showSpinner: true,
-  },
   canceled: {
     labelKey: 'fileSourceCard.statusCanceled',
     textClass: 'text-muted-foreground',
@@ -105,7 +98,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
   title,
   fileSize,
   uploadedAt,
-  description,
   status,
   errorMessage,
   quarantine = null,
@@ -126,9 +118,8 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
   }
 
   const isProcessing = status === 'uploading' || status === 'ingesting'
-  const isDeleting = status === 'deleting'
   const isCanceled = status === 'canceled'
-  const deleteDisabled = !isCanceled && (isBusy || isProcessing || isDeleting)
+  const deleteDisabled = !isCanceled && (isBusy || isProcessing)
   const canOpen = !!onOpen && status === 'available'
 
   const rowBody = (
@@ -165,11 +156,6 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
             </>
           )}
         </div>
-
-        {/* Description (if provided) */}
-        {description && (
-          <span className="line-clamp-2 text-xs text-muted-foreground">{description}</span>
-        )}
 
         <div className="mt-1 flex items-center gap-2">
           {/* Status indicator */}
@@ -222,7 +208,7 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
         status === 'error' && 'ring-1 ring-error/40'
       )}
       initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: isDeleting ? 0.5 : 1, y: 0 }}
+      animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={cardMotion}
     >

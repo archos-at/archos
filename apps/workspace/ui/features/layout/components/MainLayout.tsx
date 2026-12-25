@@ -288,7 +288,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
         onDeleteSession={handleDeleteSession}
         onDeleteAllSessions={handleDeleteAllSessions}
         onRenameSession={updateConversationTitle}
-        projectId={projectId ?? undefined}
         side={chatSide ? 'project' : 'personal'}
       />
     </div>

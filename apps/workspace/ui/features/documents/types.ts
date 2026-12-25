@@ -14,7 +14,7 @@ export interface UploadIntent {
   onConflict?: SentConflictChoice | null
 }
 
-export type TrackedFileStatus = DocumentFileStatus | 'deleting' | 'canceled' | 'held' | 'stored'
+export type TrackedFileStatus = DocumentFileStatus | 'canceled' | 'held' | 'stored'
 
 export interface TrackedFile {
   id: string
@@ -46,7 +46,6 @@ const SHOWN_STATUS: Record<TrackedFileStatus, string> = {
   ingesting: 'ingesting',
   success: 'completed',
   failed: 'failed',
-  deleting: 'deleting',
   canceled: 'cancelled',
   held: 'quarantined',
   stored: 'stored',

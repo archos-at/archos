@@ -42,7 +42,6 @@ interface SessionsPanelProps {
   onDeleteSession?: (sessionId: string) => void | Promise<void>
   onDeleteAllSessions?: () => void | Promise<void>
   onRenameSession?: (sessionId: string, newTitle: string) => void
-  projectId?: string
   side?: 'personal' | 'project'
 }
 
@@ -54,8 +53,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   onDeleteSession,
   onDeleteAllSessions,
   onRenameSession,
-  projectId,
-  side = projectId ? 'project' : 'personal',
+  side = 'personal',
 }) {
   const t = useTranslations(researchCopy)
   const { locale } = useLocale()

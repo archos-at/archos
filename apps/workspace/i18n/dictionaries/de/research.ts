@@ -144,7 +144,6 @@ export const research: typeof en.research = {
     statusError: 'Fehler',
     statusHeld: 'Zurückgehalten',
     statusStored: 'Abgelegt',
-    statusDeleting: 'Wird gelöscht...',
     statusCanceled: 'Abgebrochen',
     dismiss: '{title} ausblenden',
     deleteDisabled: '{title} löschen (deaktiviert)',

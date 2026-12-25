@@ -26,10 +26,6 @@ import { useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
 
-interface FileSourcesTabProps {
-  onDeleteFile?: (id: string) => void
-}
-
 const UploadErrorAlert: FC<{ message: string; onClose: () => void; className?: string }> = ({
   message,
   onClose,
@@ -56,7 +52,7 @@ const UploadErrorAlert: FC<{ message: string; onClose: () => void; className?: s
   )
 }
 
-export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
+export const FileSourcesTab: FC = () => {
   const t = useTranslations(researchCopy)
   const currentConversationId = useChatStore((state) => state.currentConversation?.id)
   const ensureSession = useChatStore((state) => state.ensureSession)
@@ -194,10 +190,9 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
   const handleConfirmDelete = useCallback(async () => {
     if (fileIdToDelete) {
       await deleteFile(fileIdToDelete)
-      onDeleteFile?.(fileIdToDelete)
       setFileIdToDelete(null)
     }
-  }, [fileIdToDelete, deleteFile, onDeleteFile])
+  }, [fileIdToDelete, deleteFile])
 
   const handleModalOpenChange = useCallback((open: boolean) => {
     setIsDeleteModalOpen(open)
