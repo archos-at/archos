@@ -10,8 +10,9 @@ const DATE = `(?:${YEAR}${SEP}?(?:0[1-9]|1[0-2])${SEP}?(?:0[1-9]|[12]\\d|3[01])|
 const SCALE = `(?:(?:m${SEP}?)?1(?:[:_\\-]|zu)\\d{2,4}|m\\d{2,4})`
 const PAPER_FORMAT = 'a[0-4]'
 const COPY_MARK = '(?: ?\\(\\d{1,2}\\)| \\d{1,2}| - (?:kopie|copy)(?: \\(\\d{1,2}\\))?)'
-const ENDS_THE_NAME = new RegExp(`^[)\\]]?(?:${SEP}+(?:(?:v\\.?${SEP}*)?${DATE}|${SCALE}|${PAPER_FORMAT}))*[)\\]]?${COPY_MARK}?[ _.\\-)\\]]*$`, 'i')
-const DATE_FOLLOWS = new RegExp(`^\\.?${SEP}*${DATE}`)
+const MARK_AFTER_INDEX = new RegExp(`^${SEP}+(?:(?:v${SEP}*)?${DATE}|${SCALE}|${PAPER_FORMAT})(?=${SEP}|$)`, 'i')
+const ENDS_THE_NAME = new RegExp(`^[)\\]]?${COPY_MARK}?[ _.\\-)\\]]*$`, 'i')
+const DATE_FOLLOWS = new RegExp(`^${SEP}*${DATE}`)
 const COMPARABLE = /^(?:[a-z]|\d{1,3})$/i
 
 export interface IndexDisagreement {
@@ -30,6 +31,12 @@ export interface ReadDocument extends NamedDocument {
 const kindOf = (code: string): 'number' | 'letter' => (/^\d/.test(code) ? 'number' : 'letter')
 const sameCode = (code: string): string => (kindOf(code) === 'number' ? String(Number(code)) : code.toUpperCase())
 
+function withoutMarksOneByOne(after: string): string {
+  let rest = after
+  for (let mark = MARK_AFTER_INDEX.exec(rest); mark; mark = MARK_AFTER_INDEX.exec(rest)) rest = rest.slice(mark[0].length)
+  return rest
+}
+
 function statedIndex(name: string): string | null {
   const text = name.normalize('NFC')
   const stem = readsAsFileName(text) ? splitDocumentName(text).stem : text
@@ -38,7 +45,7 @@ function statedIndex(name: string): string | null {
   const code = only[1] ?? only[2]
   const after = stem.slice(only.index + only[0].length)
   const isShortForDatedFrom = /^v$/i.test(code) && DATE_FOLLOWS.test(after)
-  return ENDS_THE_NAME.test(after) && !isShortForDatedFrom ? code : null
+  return ENDS_THE_NAME.test(withoutMarksOneByOne(after)) && !isShortForDatedFrom ? code : null
 }
 
 function recordedIn(metadata: unknown): { index: string; contentHash: string } | null {

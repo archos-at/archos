@@ -45,6 +45,13 @@ describe('indexDisagreement', () => {
     expect(deliveryOf({ name }, HASH)).toEqual({})
   })
 
+  it('reads a name built to stall the reading at once', () => {
+    const marks = '_v.111111'.repeat(5_000)
+
+    expect(deliveryOf({ name: `Plan_Index_B${marks}.pdf` }, HASH)).toEqual({ arrivedNameIndex: { index: 'B', contentHash: HASH } })
+    expect(deliveryOf({ name: `Plan_Index_B${marks}x.pdf` }, HASH)).toEqual({})
+  })
+
   it('records the stated index with the content and no name, and hands a copy what its source recorded', () => {
     const recorded = { arrivedNameIndex: { index: 'B', contentHash: HASH } }
 

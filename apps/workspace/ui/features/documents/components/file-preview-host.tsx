@@ -32,6 +32,7 @@ import { MarkLinkRelease } from './mark-link-release'
 import { NewPageSheet } from './new-page-sheet'
 import { fileItemFromStatus } from '../lib/document-question'
 import { refreshedFileFields } from '../lib/file-item'
+import { renamedTo } from '../lib/renamed-file'
 import { STATUS_FIELDS } from '../lib/document-status-reads'
 import { peekHasRoom } from '../lib/peek-room'
 import {
@@ -330,7 +331,7 @@ export function FilePreviewHost({
         onClose={onPage ? closePage : () => dismissPeek(hide)}
         onExpand={peeking ? expand : undefined}
         onRenamed={(fileId, displayName) => {
-          patchFile(fileId, { displayName })
+          patchFile(fileId, renamedTo(displayName, file.revisionFacts))
           context.onRenamed?.(fileId, displayName)
         }}
         onDeleted={(fileId) => {

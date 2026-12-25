@@ -5,6 +5,7 @@ import { useStableCallback } from '@/hooks/use-stable-callback'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { FileItem } from '../file-types'
 import type { FileShelf } from '../lib/file-shelf'
+import { renamedTo } from '../lib/renamed-file'
 import { useCompareParam } from './use-compare-param'
 import type { CopyItems } from './use-copy-run'
 import { useModelLink } from './use-model-link'
@@ -49,10 +50,7 @@ export function useFileWorkspacePreview({ shelf, state, copyItems }: { shelf: Fi
         dropRef.current(id)
         void reloadSummary()
       },
-      onRenamed: (id, displayName) => {
-        const facts = openableRef.current.find((file) => file.id === id)?.revisionFacts
-        patchFile(id, { displayName, ...(facts && { revisionFacts: { ...facts, fileNameSaysIndex: undefined } }) })
-      },
+      onRenamed: (id, displayName) => patchFile(id, renamedTo(displayName, openableRef.current.find((file) => file.id === id)?.revisionFacts)),
       onMoved: (id, folderId) => {
         patchFile(id, { folderId })
         reloadQuietly()

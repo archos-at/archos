@@ -79,7 +79,7 @@ export async function loadRevisionPair(session: AuthorizedSession, newerId: stri
 }
 
 async function namesAgainstTitleBlocks(session: AuthorizedSession, documents: Document[]): Promise<NameAgainstTitleBlock[]> {
-  const read = await reconcileDocumentStatuses(documents, session.organizationId, 'read').catch(() => [])
+  const read = await reconcileDocumentStatuses(documents, session.organizationId, 'read')
   const named = read.flatMap((document) => {
     const found = indexDisagreement(document)
     return found ? [{ document, found }] : []
@@ -111,7 +111,10 @@ export async function compareRevisionVisually(
     throw refusalFor(response.status)
   }
   const raw: unknown = await response.json().catch(() => null)
-  const disagreements = await namesAgainstTitleBlocks(session, [older, newer])
+  const disagreements = await namesAgainstTitleBlocks(session, [older, newer]).catch((error: unknown) => {
+    console.warn('[Fassung compare] the file names were not held against the title blocks:', error)
+    return []
+  })
   return {
     ...parseRevisionVisualChanges(raw),
     older_name: older.filename,
