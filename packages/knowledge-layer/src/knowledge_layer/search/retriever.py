@@ -129,12 +129,6 @@ class LlamaIndexRetriever(BaseRetriever):
     ) -> RetrievalResult:
         return await asyncio.to_thread(self._retrieve_sync, query, collection_name, top_k, filters)
 
-    async def warm_query(self, query: str) -> None:
-        try:
-            await asyncio.to_thread(self._warm_sync, query)
-        except Exception:  # noqa: BLE001 - a warm-up is worth less than the turn
-            logger.debug("Query warm-up failed", exc_info=True)
-
     async def find_text(
         self,
         collection_name: str,
@@ -223,10 +217,6 @@ class LlamaIndexRetriever(BaseRetriever):
     def warm_components(self) -> None:
         self._ensure_initialized()
         from knowledge_layer.vector_store import find_text  # noqa: F401 - the read path's imports, paid here
-
-    def _warm_sync(self, query: str) -> None:
-        self._ensure_initialized()
-        self._embed_query_cached(query)
 
     def _embed_query_cached(self, query: str) -> list[float]:
         return self._query_embeddings.embed(

@@ -412,13 +412,11 @@ def _cross_encoder(config: KnowledgeRetrievalConfig):
 
 async def _bound_retriever(config: KnowledgeRetrievalConfig, summary_llm_obj) -> Any:
     from agent.knowledge.factory import configure_summary_db
-    from agent.knowledge.factory import set_search_retriever
     from agent.knowledge.norm_store import configure_norm_store
 
     configure_summary_db(config.summary_db)
     configure_norm_store(config.summary_db)
     retriever = _get_retriever(config)
-    set_search_retriever(retriever)
     await _warm_search_path(retriever)
     _initialize_ingestor(config, summary_llm_obj)
     return retriever
@@ -573,12 +571,7 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
 
     search = _search_fn(engine)
 
-    try:
-        yield FunctionInfo.from_fn(
-            search,
-            description=f"{knowledge_search_description(config.match_modes)} {result_budget(top_k, max_per_document)}",
-        )
-    finally:
-        from agent.knowledge.factory import clear_search_retriever
-
-        clear_search_retriever(retriever)
+    yield FunctionInfo.from_fn(
+        search,
+        description=f"{knowledge_search_description(config.match_modes)} {result_budget(top_k, max_per_document)}",
+    )

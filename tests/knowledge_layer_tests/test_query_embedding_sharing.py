@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import asyncio
 import threading
 import time
-from types import SimpleNamespace
 
 from knowledge_layer.search import LlamaIndexRetriever
 
@@ -96,57 +94,6 @@ def test_after_a_shared_failure_the_next_call_tries_again():
 
     assert retriever._embed_query_cached("q") == [1.0]
     assert len(attempts) == 2
-
-
-def test_the_warm_up_leaves_the_embedding_where_the_search_reads_it():
-    retriever, embedder = _retriever()
-
-    asyncio.run(retriever.warm_query("Geländerhöhe Absturzhöhe"))
-    retriever._embed_query_cached("Geländerhöhe Absturzhöhe")
-
-    assert embedder.calls == ["Geländerhöhe Absturzhöhe"]
-
-
-def test_a_failing_warm_up_never_raises():
-    retriever = LlamaIndexRetriever(config={})
-    retriever._initialized = True
-    retriever._embed_model = SimpleNamespace(get_query_embedding=lambda q: 1 / 0)
-
-    asyncio.run(retriever.warm_query("irgendwas"))
-
-
-def test_the_search_retriever_is_warmed_with_the_query_the_tool_will_send(monkeypatch):
-    warmed: list[str] = []
-
-    class _Recorder:
-        async def warm_query(self, query: str) -> None:
-            warmed.append(query)
-
-    monkeypatch.setattr(factory, "_SEARCH_RETRIEVER", _Recorder())
-    monkeypatch.setattr("agent.common.query_expansion.augmented_query", lambda q, **_: f"DE {q}")
-
-    asyncio.run(factory.warm_search_query("stair width"))
-
-    assert warmed == ["DE stair width"]
-
-
-def test_the_warm_up_does_not_count_a_glossary_miss_the_search_will_count(monkeypatch, caplog):
-
-    class _Recorder:
-        async def warm_query(self, query: str) -> None:
-            return None
-
-    monkeypatch.setattr(factory, "_SEARCH_RETRIEVER", _Recorder())
-    with caplog.at_level("INFO", logger="agent.common.query_expansion"):
-        asyncio.run(factory.warm_search_query("What is the quarterly revenue forecast?"))
-
-    assert not [r for r in caplog.records if "no glossary concept" in r.getMessage()]
-
-
-def test_no_search_retriever_means_no_warm_up(monkeypatch):
-    monkeypatch.setattr(factory, "_SEARCH_RETRIEVER", None)
-
-    asyncio.run(factory.warm_search_query("Treppe"))
 
 
 def test_without_a_cache_parallel_callers_still_share_one_embedding(monkeypatch):
