@@ -17,8 +17,6 @@ export type ProjectIntakeQuestionType =
 
 export type IntakeAnswerMode = 'value' | 'estimated' | 'open'
 
-export type YesNoOpen = 'yes' | 'no' | 'open'
-
 export type ProjectIntakeScope = 'project' | 'plot' | 'building'
 
 export interface ProjectIntakeOption {

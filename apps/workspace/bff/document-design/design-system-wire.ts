@@ -40,7 +40,6 @@ export const designSystemGetQuerySchema = z.object({
     .optional()
     .describe('With `path`: that file as `view: import` finds it in this stored document, before a save takes it.'),
 })
-export type DesignSystemGetQuery = z.infer<typeof designSystemGetQuerySchema>
 
 export const DESIGN_SYSTEM_FILE_MAX_BYTES = 16 * 1024 * 1024
 
