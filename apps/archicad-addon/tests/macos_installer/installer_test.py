@@ -119,14 +119,14 @@ class Scenario:
         self.check(self.machine.install() == 0, "the installation succeeds")
         record, installed = self.record(), self.setting("package_version")
         self.check(self.recorded("done") and record["installed"] == record["version"] == installed, "and is recorded")
+        self.installed = record["install"]
         for add_ons, version in ((self.first, 27), (self.second, 29), (self.third, 30), (self.fourth, 28)):
             program = f"WorkspacePanel/WorkspacePanel_AC{version}.bundle/Contents/MacOS/WorkspacePanel_AC{version}"
             self.check((add_ons / program).is_file(), f"the add-on for {version} is in {add_ons.name}")
             self.check(
                 self.is_released_tapir(add_ons, version), f"Tapir for {version} is byte-identical to the release"
             )
-        self.check(self.stored_address() == ADDRESS, "the workspace address is stored")
-        self.installed = record["install"]
+        self.check(self.stored_address() == "https://office.example.com", "the workspace address is stored")
 
     def stored_address(self) -> str:
         return json.loads((self.panel / "installation.json").read_text())["workspaceUrl"]
