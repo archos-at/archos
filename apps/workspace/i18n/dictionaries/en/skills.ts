@@ -176,6 +176,7 @@ export const skills = {
       emptyBody: 'No instructions yet.',
     },
     createTitle: 'New skill',
+    nameTaken: 'This name is already taken. Choose another one.',
     editTitle: 'Edit skill',
     createSubtitle:
       'Author a reusable skill in the agentskills.io format: a name, a description and the instruction body.',
@@ -184,6 +185,7 @@ export const skills = {
     namePlaceholder: 'e.g. oib-fire-check',
     nameHint: 'Lowercase and hyphens. It is exactly what people type after “/” in chat.',
     nameRequired: 'A name is required.',
+    descriptionTag: 'Descriptions must not contain text in angle brackets, such as “<title block>”.',
     nameTooLong: 'Skill names are at most 64 characters.',
     nameInvalid:
       'Skill names must be lowercase a-z/0-9 separated by single hyphens (no leading, trailing or consecutive hyphens).',

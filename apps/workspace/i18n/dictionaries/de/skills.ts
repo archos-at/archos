@@ -180,6 +180,7 @@ export const skills: typeof en.skills = {
     },
     createTitle: 'Neuer Skill',
     editTitle: 'Skill bearbeiten',
+    nameTaken: 'Dieser Name ist schon vergeben. Bitte wählen Sie einen anderen.',
     createSubtitle:
       'Erstellen Sie einen wiederverwendbaren Skill im agentskills.io-Format: Name, Beschreibung und Anweisungstext.',
     editSubtitle:
@@ -188,6 +189,7 @@ export const skills: typeof en.skills = {
     namePlaceholder: 'z. B. oib-fire-check',
     nameHint: 'Kleinbuchstaben und Bindestriche. Genau so rufen Sie den Skill im Chat mit „/“ auf.',
     nameRequired: 'Ein Name ist erforderlich.',
+    descriptionTag: 'Beschreibungen dürfen keinen Text in spitzen Klammern enthalten, etwa „<Plankopf>“.',
     nameTooLong: 'Skill-Namen sind höchstens 64 Zeichen lang.',
     nameInvalid:
       'Skill-Namen bestehen aus Kleinbuchstaben a–z/0–9, getrennt durch einzelne Bindestriche (keine führenden, endenden oder doppelten Bindestriche).',

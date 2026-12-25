@@ -19,6 +19,7 @@ import {
   createSkill,
   deleteSkill,
   updateSkill,
+  SkillApiError,
   type CreateSkillInput,
   type SkillCategoryListItem,
   type SkillScope,
@@ -147,6 +148,11 @@ export function SkillEditorDialog({
 
   const schema = useMemo(() => buildSkillEditorSchema(t), [t])
 
+  const refusalReason = (error: unknown): string | null => {
+    if (!(error instanceof SkillApiError) || error.status >= 500) return null
+    return error.status === 409 ? t('editor.nameTaken') : error.serverMessage
+  }
+
   const form = useAppForm({
     defaultValues: {
       name: source?.name ?? '',
@@ -192,9 +198,10 @@ export function SkillEditorDialog({
           preferred_card_count: preferredCards.length,
         })
         onSaved()
-      } catch {
-        setFormError(t('editor.saveError'))
-        toast.error(t('editor.saveError'))
+      } catch (error) {
+        const reason = refusalReason(error) ?? t('editor.saveError')
+        setFormError(reason)
+        toast.error(reason)
       }
     },
   })
