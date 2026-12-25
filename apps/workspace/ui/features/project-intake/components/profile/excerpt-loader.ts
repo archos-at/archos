@@ -1,4 +1,5 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { documentNameLookupKey, resolveDocumentsByName } from '@/features/documents/lib/documents-by-name'
 import { resolveDocumentsById } from '@/features/documents/documents-by-id'
 import { isUuidString } from '@/lib/ids'
@@ -79,12 +80,11 @@ export async function drawExcerpt(options: {
     if (signal.aborted) return null
 
     const scale = cssWidth / crop.width
-    const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true
     const raster = rasterFor({
       width: cssWidth,
       height: crop.height * scale,
       dpr: typeof window === 'undefined' ? 1 : window.devicePixelRatio,
-      maxPixels: maxCanvasPixels(coarse),
+      maxPixels: maxCanvasPixels(isCoarsePointer()),
     })
     const pixels = scale * raster.ratio
     const viewport = page.getViewport({ scale: pixels, offsetX: -crop.x * pixels, offsetY: -crop.y * pixels })

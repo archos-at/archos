@@ -2705,23 +2705,6 @@
   {
     "type": "dependency",
     "from": "ui/features/layout/components/ComposerAttach.tsx",
-    "to": "ui/features/documents/hooks/use-coarse-pointer.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-coarse-pointer",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/layout/components/ComposerAttach.tsx",
     "to": "ui/features/documents/lib/site-photo.ts",
     "unresolvedTo": "@/features/documents/lib/site-photo",
     "dependencyTypes": [
@@ -4252,23 +4235,6 @@
     "from": "ui/features/project-intake/components/reading/reading-documents-bar.tsx",
     "to": "ui/features/documents/components/project-uppy-upload.tsx",
     "unresolvedTo": "@/features/documents/components/project-uppy-upload",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/components/reading/reading-documents-bar.tsx",
-    "to": "ui/features/documents/hooks/use-coarse-pointer.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-coarse-pointer",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

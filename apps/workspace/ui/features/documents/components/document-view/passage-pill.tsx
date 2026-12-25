@@ -6,7 +6,7 @@ import { SelectionPill, useSelectionReading } from '@/components/ui/selection-pi
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { Passage } from '@/lib/annotations/passage-wire'
-import { useCoarsePointer } from '../../hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { selectedPassage } from '../../lib/selected-passage'
 
 const keepSelection = (event: { preventDefault: () => void }) => event.preventDefault()

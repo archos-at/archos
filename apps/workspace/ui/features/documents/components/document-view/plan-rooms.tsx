@@ -14,6 +14,7 @@ import {
 } from 'react'
 import { MeasureLine } from '@/components/ui/measure-mark'
 import { MEASURE_PROVISIONAL_SIGN, measureLabelClass } from '@/components/ui/measure-mark-recipe'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { countedArea } from '@/lib/document-rooms/room-facts'
@@ -25,7 +26,7 @@ import { at, onPage, placeCard, pointIn } from '../../lib/review-overlay-geometr
 import { roomChipAt } from '../../lib/room-chip'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../lib/sheet-snap'
 import { RoomCard, useAreaText, useRoomWords, type CheckScale } from './room-card'
-import { ABOVE_LOUPE_PX, coarsePointer, RoomLoupe } from './room-loupe'
+import { ABOVE_LOUPE_PX, RoomLoupe } from './room-loupe'
 import { moveOf } from './room-moves'
 import type { PlanRooms } from './use-plan-rooms'
 
@@ -274,7 +275,7 @@ function SelectedRoom({
       revision: room.revision,
       points: withCorner(room.points, corner, room.points[corner]),
       at: room.points[corner],
-      loupe: event.pointerType !== 'mouse' || coarsePointer(),
+      loupe: event.pointerType !== 'mouse' || isCoarsePointer(),
       pointerId: event.pointerId,
     })
   }

@@ -30,6 +30,7 @@ vi.mock('sonner', () => ({
 
 const media = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => media.phone }))
+vi.mock('@/hooks/use-coarse-pointer', () => ({ useCoarsePointer: () => false }))
 
 vi.mock('@/components/shell/project-section-frame', () => ({
   ProjectSectionActions: ({ children }: { children: ReactNode }) => children,

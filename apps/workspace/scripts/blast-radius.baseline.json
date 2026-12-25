@@ -1159,7 +1159,6 @@
   "ui/features/chat/components/marker-pill.ts": 268,
   "ui/features/chat/components/source-preview/citation-face.tsx": 260,
   "ui/features/chat/conversation-on-server.ts": 526,
-  "ui/features/chat/hooks/use-coarse-pointer.ts": 253,
   "ui/features/chat/lib/answer-analytics.ts": 503,
   "ui/features/chat/lib/answer-excerpt.ts": 508,
   "ui/features/chat/lib/citations/build.ts": 879,
