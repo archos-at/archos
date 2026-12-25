@@ -13,10 +13,6 @@ const PRESETS: Record<LlmCredentialProvider, ProviderPreset> = {
   custom: { defaultBaseUrl: null, allowsCustomBaseUrl: true },
 }
 
-export function isKnownProvider(value: string): value is LlmCredentialProvider {
-  return (LLM_CREDENTIAL_PROVIDERS as readonly string[]).includes(value)
-}
-
 export function resolveBaseUrl(provider: LlmCredentialProvider, baseUrl: string | null | undefined): string {
   const preset = PRESETS[provider]
   const supplied = baseUrl?.trim() || null
