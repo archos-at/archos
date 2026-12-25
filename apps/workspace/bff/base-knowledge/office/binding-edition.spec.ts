@@ -73,6 +73,7 @@ function bindingsAt(territoryId: string, date: string, records: unknown[] = RECO
   const context = resolveKnowledgeContext({
     homeCountry: 'AT',
     entitled: new Set(['AT']),
+    released: new Set(['AT']),
     sites: [{ territoryId, certainty: 'verified', basis: 'project' }],
     graph,
     truncated: false,

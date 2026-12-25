@@ -43,6 +43,7 @@ describe('the rule catalogue against the Austria pack', () => {
     resolveKnowledgeContext({
       homeCountry: 'AT',
       entitled: new Set(['AT']),
+      released: new Set(['AT']),
       sites: [{ territoryId: land, certainty: 'verified', basis: 'project' }],
       graph: GRAPH,
       truncated: false,
