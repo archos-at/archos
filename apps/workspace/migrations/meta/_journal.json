@@ -2612,6 +2612,13 @@
       "when": 1797973200000,
       "tag": "0372_code_mode_names_the_call_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797976800000,
+      "tag": "0373_door_width_measures_in_skills",
+      "breakpoints": true
     }
   ]
 }

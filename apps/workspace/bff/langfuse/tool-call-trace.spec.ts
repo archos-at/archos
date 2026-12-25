@@ -134,7 +134,7 @@ describe('toolCallSpan', () => {
     expect(JSON.stringify(unknown)).not.toContain('user_1')
     expect(unknown).toMatchObject({
       name: 'mcp.unknown',
-      attributes: { 'langfuse.observation.level': 'WARNING', 'langfuse.observation.status_message': 'HTTP 404' },
+      attributes: { 'langfuse.observation.level': 'WARNING', 'langfuse.observation.status_message': 'HTTP 404 http_404' },
     })
     expect(unknown.failed).toBeUndefined()
     expect(toolCallSpan({ ...call, status: 502 }, ids)).toMatchObject({ failed: 'HTTP 502', attributes: { 'langfuse.observation.level': 'ERROR' } })
