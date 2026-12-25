@@ -131,7 +131,7 @@ describe('a surface in the export', () => {
 
   it('prints a diagram in a Text tab like one in the prose', () => {
     const printed = text(cardsBlocks([mermaidTab], t))
-    expect(printed).toContain(t('diagramSource', { language: 'mermaid' }))
+    expect(printed).toContain(t('diagramSource'))
     expect(printed).toContain('flowchart TD')
   })
 })
