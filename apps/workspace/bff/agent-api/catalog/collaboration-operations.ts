@@ -146,7 +146,7 @@ export const memoryChange = mergeOperations({
     'with personal-memory-change. What was decided in a project is no note but an entry in its decision log, with who decided it and when, and ' +
     'it holds once that person stands behind it: `decision-record` puts in what was decided or what is still open; `decision-decide` settles an ' +
     'open question; `decision-replaces` says which earlier decisions one takes the place of; `decision-correct` fixes a slip or the topic; ' +
-    '`decision-answer` confirms, passes on or denies what waits for the person. Read the log with project-get `view: decisions`. What somebody ' +
+    '`decision-answer` confirms, passes on or denies what waits for the person; `decision-attach` lays files or pages of the project with it or takes them off. Read the log with project-get `view: decisions`. What somebody ' +
     'has to do about a decision is an issue: issue-change.',
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['memory-change']),

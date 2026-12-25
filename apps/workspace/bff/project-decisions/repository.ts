@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, count, desc, eq, inArray, isNotNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { OffsetPage } from '@/lib/api/offset-page'
 import { getDb } from '@/lib/db'
 import { isNotTrue } from '@/lib/db/predicates'
@@ -16,12 +16,14 @@ import {
 } from '@/lib/db/schema/project-decisions'
 import { withTenant } from '@/lib/db/tenant-context'
 import { arrayLiteral } from '@/lib/projects/memory-scope'
-import { MAX_DECISIONS_PER_PROJECT, type DecisionAct, type DecisionSource, type DecisionStanding, type DecisionStatus } from './vocabulary'
+import { MAX_DECISION_DOCUMENTS, MAX_DECISIONS_PER_PROJECT, type DecisionAct, type DecisionSource, type DecisionStanding, type DecisionStatus } from './vocabulary'
 
 export class TooManyDecisionsError extends Error {}
 export class NothingToReplaceError extends Error {}
 export class ReplacementCircleError extends Error {}
 export class DecisionIdTakenError extends Error {}
+export class NothingToTakeOffError extends Error {}
+export class TooManyDocumentsError extends Error {}
 
 export interface DecisionScope {
   readonly organizationId: string
@@ -41,7 +43,11 @@ export interface DecisionActor {
 
 export type Replaced = { decisionId: string; onlyFor: string | null }
 export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'createdAt' | 'updatedAt'> & { id?: string }
-export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName'>
+export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName' | 'documentKind' | 'contentHash'>
+export interface AttachedChange {
+  readonly add: readonly NewDecisionSource[]
+  readonly takeOff: readonly string[]
+}
 export type DecisionChanges = Partial<
   Pick<
     ProjectDecisionRow,
@@ -146,6 +152,25 @@ async function setReplacedIn(
   return earlier
 }
 
+/** Taking a document off hides it from now on; the row stays, so the history can still name it. */
+async function setAttachedIn(tx: DbTransaction, row: ProjectDecisionRow, by: string, { add, takeOff }: AttachedChange): Promise<void> {
+  const own = and(eq(projectDecisionSources.organizationId, row.organizationId), eq(projectDecisionSources.decisionId, row.id), isNull(projectDecisionSources.removedRevision))
+  if (takeOff.length > 0) {
+    const taken = await tx
+      .update(projectDecisionSources)
+      .set({ removedRevision: row.revision })
+      .where(and(own, inArray(projectDecisionSources.id, [...takeOff]), isNotNull(projectDecisionSources.documentName), isNull(projectDecisionSources.quote)))
+      .returning({ id: projectDecisionSources.id })
+    if (taken.length !== new Set(takeOff).size) throw new NothingToTakeOffError()
+  }
+  if (add.length === 0) return
+  await tx
+    .insert(projectDecisionSources)
+    .values(add.map((source) => ({ ...source, organizationId: row.organizationId, decisionId: row.id, addedBy: by, addedRevision: row.revision })))
+  const [held] = await tx.select({ total: count() }).from(projectDecisionSources).where(and(own, isNotNull(projectDecisionSources.documentName)))
+  if (Number(held?.total ?? 0) > MAX_DECISION_DOCUMENTS) throw new TooManyDocumentsError()
+}
+
 /** The first sending already recorded it. An id somebody else used, or used for another sentence, is no repeat. */
 function sameRecording(earlier: ProjectDecisionRow, values: NewDecision): ProjectDecisionRow {
   const same = earlier.projectId === values.projectId && earlier.createdBy === values.createdBy && earlier.statement === values.statement
@@ -155,7 +180,7 @@ function sameRecording(earlier: ProjectDecisionRow, values: NewDecision): Projec
 
 export async function insertDecision(
   values: NewDecision,
-  { source, replaces, reader, actor }: { source: NewDecisionSource | null; replaces: readonly Replaced[]; reader: DecisionReader; actor: DecisionActor }
+  { sources, replaces, reader, actor }: { sources: readonly NewDecisionSource[]; replaces: readonly Replaced[]; reader: DecisionReader; actor: DecisionActor }
 ): Promise<{ row: ProjectDecisionRow; repeated: boolean }> {
   const scope = { organizationId: values.organizationId, projectId: values.projectId }
   return withTenant({ organizationId: scope.organizationId }, () =>
@@ -171,9 +196,9 @@ export async function insertDecision(
         .insert(projectDecisions)
         .values({ ...values, number: Number(taken?.highest ?? 0) + 1 })
         .returning()
-      if (source) await tx.insert(projectDecisionSources).values({ ...source, organizationId: scope.organizationId, decisionId: row.id })
       if (replaces.length > 0) await setReplacedIn(tx, scope, row.id, { replaces, reader })
       await writeEvent(tx, row, 'recorded', actor)
+      await setAttachedIn(tx, row, actor.userId, { add: sources, takeOff: [] })
       return { row, repeated: false }
     })
   )
@@ -188,7 +213,7 @@ export async function changeDecision(
   act: DecisionAct,
   actor: DecisionActor,
   changes: DecisionChanges,
-  replaced?: { replaces: readonly Replaced[]; reader: DecisionReader } | 'nothing-any-more'
+  { replaced, attached }: { replaced?: { replaces: readonly Replaced[]; reader: DecisionReader } | 'nothing-any-more'; attached?: AttachedChange } = {}
 ): Promise<boolean> {
   const { organizationId, projectId, id, revision } = existing
   const scope = { organizationId, projectId }
@@ -206,6 +231,7 @@ export async function changeDecision(
       if (!row) return false
       const earlier = replaced && (await setReplacedIn(tx, scope, id, replaced === 'nothing-any-more' ? null : replaced))
       await writeEvent(tx, row, act, actor, { ...(Object.keys(fields).length > 0 && { fields }), ...(earlier && { replaces: earlier }) })
+      if (attached) await setAttachedIn(tx, row, actor.userId, attached)
       return true
     })
   )
@@ -356,17 +382,6 @@ export async function waitingDecisionsOf(scope: DecisionScope, userId: string): 
       .limit(1)
   )
   return { waiting: Number(rows[0]?.waiting ?? 0), newest: rows[0] ?? null }
-}
-
-export async function listDecisionSources(organizationId: string, decisionId: string): Promise<ProjectDecisionSourceRow[]> {
-  return withTenant({ organizationId }, () =>
-    getDb()
-      .select()
-      .from(projectDecisionSources)
-      .where(and(eq(projectDecisionSources.organizationId, organizationId), eq(projectDecisionSources.decisionId, decisionId)))
-      .orderBy(asc(projectDecisionSources.createdAt))
-      .limit(50)
-  )
 }
 
 /** Oldest first; of a very long history the newest 200. */

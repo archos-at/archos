@@ -2199,6 +2199,14 @@
         "Entscheidung bestätigen"
       ]
     },
+    "memory-change#decision-attach": {
+      "en": [
+        "attach a file to a decision"
+      ],
+      "de": [
+        "Datei zu einer Entscheidung legen"
+      ]
+    },
     "memory-change#decision-correct": {
       "en": [
         "correct the wording of a decision"

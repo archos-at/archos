@@ -336,6 +336,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'project-decision-decide': { step: 'project', phrase: 'decisionDecide', card: 'operation_proposal' },
   'project-decision-replaces-set': { step: 'project', phrase: 'decisionReplaces', card: 'operation_proposal' },
   'project-decision-answer': { step: 'project', phrase: 'decisionAnswer', card: 'operation_proposal' },
+  'project-decision-attachments-set': { step: 'project', phrase: 'decisionAttach', card: 'operation_proposal' },
   'project-issue-assignee-list': { step: 'people', phrase: 'assigneesRead', card: null },
   'project-issue-chat-list': { step: 'annotations', phrase: 'openPointsOfChat', card: null },
   'project-issue-create': { step: 'annotations', phrase: 'openPointHandOver', card: 'operation_proposal' },

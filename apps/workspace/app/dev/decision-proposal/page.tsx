@@ -14,6 +14,7 @@ const TITLES: Readonly<Record<keyof typeof DECISION_DEMO, string>> = {
   moved: 'Inzwischen geändert',
   unreadable: 'Eine der Entscheidungen ist nicht lesbar',
   decide: 'Offene Frage entscheiden',
+  attach: 'Datei dazulegen und eine andere wegnehmen',
 }
 
 export default function DecisionProposalPreviewPage() {

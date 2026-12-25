@@ -136,6 +136,7 @@ const DECISION_COLUMNS = [
   column('reason'),
   column('replaces', 'replaces', (row) => replacing(row.replaces)),
   column('replaced by', 'replacedBy', (row) => replacing(row.replacedBy)),
+  column('with it', 'sources', (row) => recordsIn(row.sources).filter((source) => source.state).map(lyingWith).join(', ')),
   column('revision'),
   column('id'),
 ]
@@ -156,12 +157,33 @@ export const decisions: Chosen = (body) =>
       }
     : null
 
+const DOCUMENT_STATE: Readonly<Record<string, string>> = {
+  changed: 'changed since it was attached',
+  'in-bin': 'in the bin',
+  deleted: 'deleted',
+}
+
+const lyingWith = (source: Row): string => {
+  const name = source.documentName ?? (source.state === 'deleted' ? 'a document' : null)
+  if (source.state && name === null) return 'a document the person may not open'
+  const state = DOCUMENT_STATE[String(source.state)]
+  return `${String(name)}${state ? ` (${state})` : ''}`
+}
+
 const saidAt = (source: Row): string =>
-  source.withheld === 'no-access'
-    ? 'A source the person may not open.'
-    : source.withheld === 'deleted'
-      ? 'A source that has been deleted.'
-      : [source.documentName ?? source.label, source.quote && `“${String(source.quote)}”`, source.documentId && `(document ${String(source.documentId)})`].filter(Boolean).join(' ')
+  [
+    source.label,
+    source.quote && `“${String(source.quote)}”`,
+    source.state && lyingWith(source),
+    source.documentId && `(document ${String(source.documentId)})`,
+    source.later === true && 'attached after the decision was confirmed',
+    source.mayTakeOff === true && `source ${String(source.id)}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+const attachedThen = (what: string, names: unknown): string[] =>
+  Array.isArray(names) && names.length > 0 ? [`${what}: ${names.map((name) => (name === null ? 'a document the person may not open' : String(name))).join(', ')}`] : []
 
 const doneTo = (event: Row): string => {
   const before = Object.entries(isRecord(event.before) ? event.before : {}).map(([field, was]) => `${field} was ${was === null ? 'empty' : `“${String(was)}”`}`)
@@ -170,13 +192,15 @@ const doneTo = (event: Row): string => {
     `${String(event.at)}, ${event.byAgent === true ? 'the agent for ' : ''}${String(event.byName ?? 'someone')}: ${words(String(event.act))}`,
     ...before,
     ...(replacedBefore ? [`replaced ${replacedBefore} until then`] : []),
+    ...attachedThen('attached', event.attached),
+    ...attachedThen('taken off', event.takenOff),
   ].join('; ')
 }
 
 export const decision: Chosen = (body) => {
   if (!isRecord(body.decision)) return null
   const { decision: one } = body
-  const sources = recordsIn(body.sources).map(saidAt).filter(Boolean)
+  const sources = recordsIn(one.sources).map(saidAt).filter(Boolean)
   const history = recordsIn(body.history).map(doneTo)
   return {
     noun: 'decision',
@@ -187,7 +211,7 @@ export const decision: Chosen = (body) => {
       ...(one.internal === true ? [`Internal: only the people it names read it.${one.teamStatement ? ` The team reads “${String(one.teamStatement)}”.` : ''}`] : []),
     ],
     sections: [
-      ...(sources.length > 0 ? [{ lead: 'Where it was said or written:', blocks: sources }] : []),
+      ...(sources.length > 0 ? [{ lead: 'Where it was said and what lies with it:', blocks: sources }] : []),
       ...(history.length > 0 ? [{ lead: 'What was done to it, newest first:', blocks: history }] : []),
     ],
   }

@@ -6,6 +6,7 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 const id = (n: number) => `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`
 const PROJECT_ID = id(90)
 const COLLEAGUE = 'user_anna'
+const SHEET = id(82)
 
 export const DECISION_DEMO = {
   record: id(1),
@@ -16,6 +17,7 @@ export const DECISION_DEMO = {
   moved: id(6),
   unreadable: id(7),
   decide: id(8),
+  attach: id(9),
 } as const
 
 const decision = (n: number, patch: Partial<NamedDecision> & Pick<NamedDecision, 'statement'>): NamedDecision => ({
@@ -30,17 +32,38 @@ const decision = (n: number, patch: Partial<NamedDecision> & Pick<NamedDecision,
   basis: 'by_word',
   teamStatement: null,
   replaces: [],
+  sources: [],
   revision: 1,
   ...patch,
 })
 
 const CLINKER = decision(4, { statement: 'Die Fassade wird mit Klinker verkleidet.', topic: 'Fassade' })
+const attached = (n: number, patch: Partial<NamedDecision['sources'][number]>): NamedDecision['sources'][number] => ({
+  id: id(70 + n),
+  label: null,
+  quote: null,
+  documentName: null,
+  documentId: null,
+  kind: 'file',
+  state: 'here',
+  changedAt: null,
+  versionId: null,
+  addedByName: 'Mia Huber',
+  addedAt: '2026-10-12T09:00:00.000Z',
+  later: false,
+  mayTakeOff: true,
+  ...patch,
+})
 const TIMBER = decision(7, {
   statement: 'Die Fassade wird mit Lärche verkleidet.',
   topic: 'Fassade',
   standing: 'unconfirmed',
   revision: 2,
   replaces: [{ decisionId: CLINKER.id, number: 4, statement: CLINKER.statement, onlyFor: null, confirmed: true }],
+  sources: [
+    attached(1, { documentName: 'Fassadenansicht Süd.pdf', documentId: id(81), state: 'changed', changedAt: '2026-10-12T15:00:00.000Z' }),
+    attached(2, { kind: null, state: 'no-access', mayTakeOff: false }),
+  ],
 })
 const HEATING = decision(8, {
   statement: 'Geheizt wird mit einer Wärmepumpe.',
@@ -83,6 +106,7 @@ const proposal = (
   targets: [
     { type: 'project', id: PROJECT_ID, name: 'Wohnanlage Lindengasse' },
     { type: 'member', id: COLLEAGUE, name: 'Anna Berger' },
+    { type: 'document', id: SHEET, name: 'Variantenvergleich Fassade' },
   ],
   decisions,
 })
@@ -107,6 +131,7 @@ export const DECISION_PROPOSALS: readonly OperationProposal[] = [
         reason: 'Der Klinker ist zu schwer für die Bestandsmauer.',
         source: { label: 'Telefonat mit der Statikerin' },
         replaces: [{ decisionId: CLINKER.id, onlyFor: 'Haus B' }],
+        documentIds: [SHEET],
       },
     },
     [CLINKER]
@@ -137,6 +162,12 @@ export const DECISION_PROPOSALS: readonly OperationProposal[] = [
     DECISION_OPERATIONS.decide,
     { decisionId: ROOF.id, body: { revision: 1, statement: 'Das Dach wird extensiv begrünt.', decidedByName: 'Fam. Lindner', decidedOn: '2026-10-12', basis: 'in_writing' } },
     [ROOF]
+  ),
+  proposal(
+    DECISION_DEMO.attach,
+    DECISION_OPERATIONS.attach,
+    { decisionId: TIMBER.id, body: { revision: 2, documentIds: [SHEET], takeOff: [id(71)] } },
+    [TIMBER]
   ),
 ]
 

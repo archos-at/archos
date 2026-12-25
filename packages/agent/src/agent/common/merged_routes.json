@@ -653,7 +653,8 @@
         "decision-correct": "project-decision-correct",
         "decision-decide": "project-decision-decide",
         "decision-replaces": "project-decision-replaces-set",
-        "decision-answer": "project-decision-answer"
+        "decision-answer": "project-decision-answer",
+        "decision-attach": "project-decision-attachments-set"
       }
     },
     "memory-get": {
@@ -1016,6 +1017,15 @@
       "body": true
     },
     "project-decision-answer": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-attachments-set": {
+      "params": [
+        "decisionId"
+      ],
       "body": true,
       "renamed": {
         "projectId": "params.id"

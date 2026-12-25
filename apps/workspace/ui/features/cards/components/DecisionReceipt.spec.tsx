@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '@/mocks/server'
 import { DECISION_OPERATIONS } from '@/lib/project-decisions/operations'
 import { DECISION_DEMO, DECISION_PROPOSALS } from '@/app/dev/_fixtures/decision-proposal'
+import { everyClearedField, everyDecidedField, everyRecordedField } from '@/app/dev/_fixtures/decision-fields'
 import { hasOwnReceipt, OperationProposalReceipt } from './operation-receipts'
 import { PROPOSAL_ID, resetKit, serve, startRecording } from './proposal-test-kit'
 
@@ -27,6 +28,13 @@ const show = (which: keyof typeof DECISION_DEMO) => {
   serve(proposal)
   const { operation, input, summary } = proposal.payload
   return render(<OperationProposalReceipt proposalId={PROPOSAL_ID} title={summary} operation={operation} input={input} />)
+}
+
+const showBody = (which: keyof typeof DECISION_DEMO, body: Record<string, unknown>) => {
+  const proposal = demo(which)
+  const input = { ...proposal.payload.input, body }
+  serve({ ...proposal, payload: { ...proposal.payload, input } })
+  return render(<OperationProposalReceipt proposalId={PROPOSAL_ID} title="" operation={proposal.payload.operation} input={input} />)
 }
 
 const apply = () => screen.findByRole('button', { name: 'Apply' })
@@ -85,6 +93,18 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(applied).toBe(1)
   })
 
+  it('names what lies with a decision before a yes, and only that there is one where the person may not open it', async () => {
+    show('answer')
+    const [yes] = await screen.findAllByRole('listitem')
+    expect(yes).toHaveTextContent('With itFassadenansicht Süd.pdf (changed since), a document you may not open')
+  })
+
+  it('names what is attached and what is taken off', async () => {
+    show('attach')
+    expect((await screen.findByText('Added')).parentElement).toHaveTextContent('Variantenvergleich Fassade')
+    expect(screen.getByText('Taken off').parentElement).toHaveTextContent('Fassadenansicht Süd.pdf (changed since)')
+  })
+
   it('takes no yes once a decision has moved on', async () => {
     show('moved')
     expect(await screen.findByText('The decision has changed since. Ask for a new proposal.')).toBeInTheDocument()
@@ -96,5 +116,24 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(await screen.findByText('This decision cannot be shown here, so you cannot agree to it here either.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
+  })
+
+  it('shows every field a new decision and a decided question store', async () => {
+    const [clinker, sheet] = [demo('correct').decisions![0]!, demo('record').targets!.find(({ type }) => type === 'document')!]
+    const whole = everyRecordedField({ document: sheet.id, attached: sheet.id, earlier: clinker.id })
+    const first = showBody('record', whole.body)
+    await screen.findByText('Fassade in Lärche')
+    for (const part of [...whole.read, 'Oct 12, 2026', 'by word of mouth', 'Internal', 'Variantenvergleich Fassade', clinker.statement]) expect(first.container).toHaveTextContent(part)
+    first.unmount()
+
+    const decided = everyDecidedField(1)
+    const second = showBody('decide', decided.body)
+    await screen.findByText('Fassade in Lärche')
+    for (const part of [...decided.read, 'Oct 12, 2026', 'in writing']) expect(second.container).toHaveTextContent(part)
+  })
+
+  it('says what a correction takes away', async () => {
+    showBody('correct', everyClearedField(1))
+    expect(await screen.findAllByText('nothing')).toHaveLength(5)
   })
 })

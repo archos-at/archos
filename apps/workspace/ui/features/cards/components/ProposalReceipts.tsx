@@ -15,33 +15,19 @@ import { invalidateProjectFacts } from '@/hooks/use-project-facts'
 import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
-import type { MemoryPayload, OperationTargetView, ProposedChangeResult } from '@/lib/proposals/types'
+import type { MemoryPayload, OperationTargetView } from '@/lib/proposals/types'
 import { humanizeKey } from '@/lib/text/humanize-key'
 import { useCurrentProfile } from '../hooks/use-current-profile'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
 import { isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
-import { ClampedText } from './ClampedText'
 import { OperationList } from './FileOperationRows'
 import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
+import { FailureReasons } from './FailureReasons'
 import { ProposalReceipt } from './ProposalReceipt'
 
-export function FailureReasons({ results }: { results: readonly ProposedChangeResult[] | null }) {
-  const reasons = (results ?? []).flatMap(({ ok, label, reason }) => (ok || !reason ? [] : [{ label, reason }]))
-  if (reasons.length === 0) return null
-  return (
-    <ul className="flex flex-col gap-1" data-testid="proposal-failures">
-      {reasons.map(({ label, reason }, index) => (
-        <li key={`${label}-${index}`} className="card-caption text-muted-foreground flex flex-col">
-          <ClampedText lines={3} className="whitespace-pre-wrap">
-            {reason}
-          </ClampedText>
-        </li>
-      ))}
-    </ul>
-  )
-}
+export { DecisionReceipt } from './DecisionReceipt'
 
 export function FileOperationReceipt({
   proposalId,

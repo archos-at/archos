@@ -5,11 +5,13 @@ import {
   correctDecisionSchema,
   decideQuestionSchema,
   recordDecisionSchema,
+  setAttachedSchema,
   setReplacedSchema,
   type AnswerDecisionsRequest,
   type CorrectDecisionRequest,
   type DecideQuestionRequest,
   type RecordDecisionRequest,
+  type SetAttachedRequest,
   type SetReplacedRequest,
 } from '@/lib/project-decisions/wire'
 
@@ -25,6 +27,7 @@ export type ProposedDecisionChange = About &
     | ({ act: 'decide'; decisionId: string } & DecideQuestionRequest)
     | ({ act: 'correct'; decisionId: string } & CorrectDecisionRequest)
     | ({ act: 'replaces'; decisionId: string } & SetReplacedRequest)
+    | ({ act: 'attach'; decisionId: string } & SetAttachedRequest)
     | ({ act: 'answer' } & AnswerDecisionsRequest)
   )
 
@@ -64,6 +67,10 @@ export function proposedDecisionChange(operation: string, input: Record<string, 
   if (operation === DECISION_OPERATIONS.replaces) {
     const given = parsed(setReplacedSchema, body)
     return given && { ...given, act: 'replaces', decisionId, ...about(given.revision, given.replaces.map((one) => one.decisionId)) }
+  }
+  if (operation === DECISION_OPERATIONS.attach) {
+    const given = parsed(setAttachedSchema, body)
+    return given && { ...given, act: 'attach', decisionId, ...about(given.revision) }
   }
   return null
 }

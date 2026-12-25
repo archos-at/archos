@@ -50,7 +50,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
         organizationId: ORG, projectId, statement, question: null, teamStatement: null, topic: null, decidedByUserId: null, decidedByName: null,
         decidedOn: null, basis: null, reason: null, internal: false, restrictedFolderIds: null, createdBy: LEAD, byAgent: false, ...waiting, ...values,
       },
-      { source: null, replaces, reader: by, actor: person(LEAD) }
+      { sources: [], replaces, reader: by, actor: person(LEAD) }
     )
   const standingOf = async (id: string) => (await repo.findDecision(scope(), id, lead))?.standing
   const statementsFor = async (who: DecisionReader) => (await repo.listDecisionRows(scope(), who, {}, PAGE)).map((row) => row.statement)
@@ -119,7 +119,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     const second = await record('Dach: grün', confirmed, [{ decisionId: first.id, onlyFor: null }])
     const third = await record('Dach: Kies nun doch', confirmed, [{ decisionId: second.id, onlyFor: null }])
     await expect(
-      repo.changeDecision(first, 'replaces_set', person(LEAD), {}, { replaces: [{ decisionId: third.id, onlyFor: null }], reader: lead })
+      repo.changeDecision(first, 'replaces_set', person(LEAD), {}, { replaced: { replaces: [{ decisionId: third.id, onlyFor: null }], reader: lead } })
     ).rejects.toBeInstanceOf(repo.ReplacementCircleError)
     expect((await repo.listDecisionRows(scope(), lead, {}, PAGE)).map((row) => row.statement)).not.toContain('Hier')
   })
@@ -127,7 +127,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
   it('lets two decisions that replace each other at the same moment not both through', async () => {
     const [one, two] = await Promise.all([record('Lift links', confirmed), record('Lift rechts', confirmed)])
     const replace = (newer: typeof one, earlier: typeof one) =>
-      repo.changeDecision(newer, 'replaces_set', person(LEAD), {}, { replaces: [{ decisionId: earlier.id, onlyFor: null }], reader: lead })
+      repo.changeDecision(newer, 'replaces_set', person(LEAD), {}, { replaced: { replaces: [{ decisionId: earlier.id, onlyFor: null }], reader: lead } })
     const both = await Promise.allSettled([replace(one, two), replace(two, one)])
     expect(both.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
   })
@@ -190,7 +190,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     const hidden = await record('Skonto 2 %', { ...confirmed, internal: true })
     const open = await record('Zahlung in 30 Tagen', confirmed)
     const both = await record('Zahlung in 14 Tagen', { ...confirmed, createdBy: JUNIOR }, [hidden, open].map(({ id }) => ({ decisionId: id, onlyFor: null })))
-    await repo.changeDecision(both, 'replaces_set', person(JUNIOR), {}, { replaces: [], reader: reader(JUNIOR) })
+    await repo.changeDecision(both, 'replaces_set', person(JUNIOR), {}, { replaced: { replaces: [], reader: reader(JUNIOR) } })
     expect([await standingOf(hidden.id), await standingOf(open.id)]).toEqual(['replaced', 'confirmed'])
   })
 

@@ -6,8 +6,7 @@ import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import type { CardRenderer } from '@/features/a2ui/catalog'
 import { isDecisionOperation } from '@/lib/project-decisions/operations'
-import { DecisionReceipt } from '@/features/cards/components/DecisionReceipt'
-import { FileOperationReceipt, MemoryReceipt, OperationReceipt } from '@/features/cards/components/ProposalReceipts'
+import { DecisionReceipt, FileOperationReceipt, MemoryReceipt, OperationReceipt } from '@/features/cards/components/ProposalReceipts'
 import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
 
 export interface ProposalTitles {

@@ -7,12 +7,12 @@ import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatDayRange } from '@/lib/format'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import type { NamedDecision } from '@/lib/project-decisions/wire'
+import type { DecisionBasis, NamedDecision } from '@/lib/project-decisions/wire'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { proposedDecisionChange, type ProposedDecisionChange } from '../lib/decision-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
+import { FailureReasons } from './FailureReasons'
 import { ProposalReceipt } from './ProposalReceipt'
-import { FailureReasons } from './ProposalReceipts'
 
 type OperationProposal = Extract<ProposedChangeView, { kind: 'operation' }>
 type Answer = Extract<ProposedDecisionChange, { act: 'answer' }>['answers'][number]
@@ -77,6 +77,11 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
     userId === 'me'
       ? t('cards.decisionProposal.you')
       : (proposal?.targets?.find((target) => target.type === 'member' && target.id === userId)?.name ?? t('cards.decisionProposal.someone'))
+  const known = (basis?: DecisionBasis | null) => (basis ? t(`cards.decisionProposal.bases.${basis}`) : null)
+  /** Taking something away is a change too, so it is said; what the change does not touch is not. */
+  const orNothing = (value: string | null | undefined) => (value === null ? t('cards.decisionProposal.nothing') : value)
+  const documentNames = (ids: readonly string[] = []): string =>
+    ids.map((id) => proposal?.targets?.find((target) => target.type === 'document' && target.id === id)?.name ?? t('cards.decisionProposal.unseenDocument')).join(', ')
   const deciderOf = ({ decidedByUserId, decidedByName }: { decidedByUserId?: string | null; decidedByName?: string | null }) =>
     decidedByUserId ? nameOf(decidedByUserId) : (decidedByName ?? null)
 
@@ -90,11 +95,12 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
             rows={[
               ['decidedBy', decider],
               ['decidedOn', change.decidedOn ? day(change.decidedOn) : null],
-              ['basis', change.basis ? t(`cards.decisionProposal.bases.${change.basis}`) : null],
+              ['basis', known(change.basis)],
               ['topic', change.topic],
               ['reason', change.reason],
               ['source', change.source?.label],
               ['quote', change.source?.quote && t('cards.decisionProposal.quoted', { text: change.source.quote })],
+              ['documents', documentNames([...(change.source?.documentId ? [change.source.documentId] : []), ...(change.documentIds ?? [])])],
               ['replaces', <Replaced key="replaces" links={change.replaces} stored={stored} />, change.replaces.length > 0],
             ]}
           />
@@ -109,7 +115,7 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
         <>
           <Before label="question" decision={stored.get(change.decisionId)} />
           <Sentence>{change.statement}</Sentence>
-          <Facts rows={[['decidedBy', decider], ['decidedOn', change.decidedOn ? day(change.decidedOn) : null], ['reason', change.reason]]} />
+          <Facts rows={[['decidedBy', decider], ['decidedOn', change.decidedOn ? day(change.decidedOn) : null], ['basis', known(change.basis)], ['reason', change.reason]]} />
         </>
       )
     }
@@ -121,11 +127,11 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
           <Facts
             rows={[
               ['newStatement', change.statement],
-              ['topic', change.topic],
-              ['reason', change.reason],
-              ['decidedOn', change.decidedOn ? day(change.decidedOn) : change.decidedOn === null ? t('cards.decisionProposal.nothing') : null],
-              ['basis', change.basis ? t(`cards.decisionProposal.bases.${change.basis}`) : null],
-              ['teamStatement', change.teamStatement],
+              ['topic', orNothing(change.topic)],
+              ['reason', orNothing(change.reason)],
+              ['decidedOn', orNothing(change.decidedOn && day(change.decidedOn))],
+              ['basis', orNothing(change.basis && known(change.basis))],
+              ['teamStatement', orNothing(change.teamStatement)],
             ]}
           />
         </>
@@ -148,6 +154,16 @@ function Change({ change, stored, proposal }: { change: ProposedDecisionChange; 
         </>
       )
     }
+    case 'attach': {
+      const decision = stored.get(change.decisionId)
+      const off = (decision?.sources ?? []).filter((source) => change.takeOff?.includes(source.id))
+      return (
+        <>
+          <Before label="decision" decision={decision} />
+          <Facts rows={[['attached', documentNames(change.documentIds)], ['takenOff', off.map((source) => lying(t, source)).join(', ')]]} />
+        </>
+      )
+    }
     case 'answer':
       return (
         <ul className="flex flex-col gap-3">
@@ -165,9 +181,21 @@ type Translate = ReturnType<typeof useTranslations>
 const named = (t: Translate, { number, statement, onlyFor }: { number: number | null; statement: string | null; onlyFor?: string | null }): string =>
   t(onlyFor ? 'cards.decisionProposal.namedPart' : 'cards.decisionProposal.named', { number: number ?? '', statement: statement ?? '', part: onlyFor ?? '' })
 
+const lying = (t: Translate, { documentName, state }: NamedDecision['sources'][number]): string => {
+  if (documentName === null) return t('cards.decisionProposal.unseenDocument')
+  if (state === 'changed') return t('cards.decisionProposal.changedDocument', { name: documentName })
+  return state === 'deleted' ? t('cards.decisionProposal.goneDocument', { name: documentName }) : documentName
+}
+
 function Answered({ answer, decision, decider, day }: { answer: Answer; decision: NamedDecision | undefined; decider: string | null; day: (value: string) => string }) {
   const t = useTranslations(chatCopy)
   if (!decision) return null
+  const yes = answer.answer === 'yes'
+  /** What stands after the answer: null only where the answer itself takes it away. */
+  const after = <T,>(given: T | null | undefined, stored: T | null) => (given === undefined && yes ? (stored ?? undefined) : given)
+  const [decidedOn, basis] = [after(answer.decidedOn, decision.decidedOn), after(answer.basis, decision.basis)]
+  const orNothing = (value: string | null | undefined) => (value === null ? t('cards.decisionProposal.nothing') : value)
+  const quotes = decision.sources.flatMap(({ quote }) => (quote ? [t('cards.decisionProposal.quoted', { text: quote })] : [])).join(', ')
   const reopened = answer.answer === 'no' && decision.standing === 'unconfirmed' && decision.question
   return (
     <>
@@ -179,15 +207,21 @@ function Answered({ answer, decision, decider, day }: { answer: Answer; decision
       <p className="text-foreground text-sm">{named(t, decision)}</p>
       <Facts
         rows={[
-          ['decidedBy', answer.answer === 'yes' ? decision.decidedByName : null],
-          ['decidedOn', answer.answer === 'yes' && decision.decidedOn && !answer.decidedOn ? day(decision.decidedOn) : answer.decidedOn ? day(answer.decidedOn) : null],
+          ['decidedBy', yes ? decision.decidedByName : null],
+          ['decidedOn', orNothing(decidedOn && day(decidedOn))],
+          ['basis', orNothing(basis && t(`cards.decisionProposal.bases.${basis}`))],
           ['newStatement', answer.statement],
+          ['topic', yes ? decision.topic : null],
+          ['reason', yes ? decision.reason : null],
+          ['teamStatement', yes ? decision.teamStatement : null],
+          ['quote', yes ? quotes : null],
           [
             'replaces',
-            answer.answer === 'yes'
+            yes
               ? decision.replaces.map((link) => (link.number === null ? t('cards.decisionProposal.hidden') : named(t, link))).join(', ') || null
               : null,
           ],
+          ['documents', yes ? decision.sources.filter((source) => source.state !== null).map((source) => lying(t, source)).join(', ') : null],
         ]}
       />
       {reopened && <Note>{t('cards.decisionProposal.reopened', { question: reopened })}</Note>}
@@ -217,7 +251,7 @@ function Replaced({ links, stored }: { links: Earlier; stored: ReadonlyMap<strin
   }).join(', ')
 }
 
-type FactKey = 'decidedBy' | 'decidedOn' | 'basis' | 'topic' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'newStatement' | 'teamStatement'
+type FactKey = 'documents' | 'attached' | 'takenOff' | 'decidedBy' | 'decidedOn' | 'basis' | 'topic' | 'reason' | 'source' | 'quote' | 'replaces' | 'replacedUntilNow' | 'newStatement' | 'teamStatement'
 
 function Facts({ rows }: { rows: readonly (readonly [key: FactKey, value: ReactNode, shown?: boolean])[] }) {
   const t = useTranslations(chatCopy)
