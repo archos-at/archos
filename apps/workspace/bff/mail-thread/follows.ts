@@ -43,6 +43,8 @@ export function followView(follow: MailThreadFollowRow): MailThreadFollowView {
 
 const notFound = () => new NotFoundError('Mail thread not found')
 
+const ranOut = (follow: MailThreadFollowRow, now: Date): boolean => new Date(follow.expiresAt).getTime() <= now.getTime()
+
 export async function followMailThread(
   session: AuthorizedSession,
   projectId: string,
@@ -75,7 +77,7 @@ async function startOrRenew(
 ): Promise<{ follow: MailThreadFollowRow; renewed: boolean }> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const running = await findRunningFollow(threadId, session.userId)
-    if (running && new Date(running.expiresAt).getTime() > now.getTime()) {
+    if (running && !ranOut(running, now)) {
       const follow = await renewFollow(running.id, until, now)
       if (!follow) continue
       await settleFollowExpiring(session.organizationId, [follow.id])
@@ -110,7 +112,8 @@ export async function followByDefault(
   threadId: string,
   now: Date = new Date(),
 ): Promise<FollowByDefault> {
-  if (await findRunningFollow(threadId, session.userId)) return 'running'
+  const running = await findRunningFollow(threadId, session.userId)
+  if (running && !ranOut(running, now)) return 'running'
   try {
     if ((await requireMailReviewer(session, projectId)).closed) return 'refused'
     const thread = await findWritableThread(projectId, threadId, memberReader(session.userId))
@@ -120,6 +123,7 @@ export async function followByDefault(
     if (error instanceof NotFoundError || error instanceof ForbiddenError || isProjectClosedError(error)) return 'refused'
     throw error
   }
+  if (running) await endFollowBySystem(running, 'expired', now)
   const days = MAIL_THREAD_FOLLOW_DEFAULT_DAYS
   const follow = await startFollow({
     organizationId: session.organizationId,
