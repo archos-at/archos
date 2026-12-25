@@ -2,9 +2,8 @@
 
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
-import { ArrowDown } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
-import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
+import { SortableHead } from '@/components/ui/sortable-head'
 import {
   Table,
   TableBody,
@@ -67,43 +66,22 @@ export function OrganizationsCard({
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-full pl-0">{t('citations.colOrganization')}</TableHead>
-                {columns.map((column) => {
-                  const active = sort.key === column.key
-                  return (
-                    <TableHead
-                      key={column.key}
-                      className={cn('text-right last:pr-0', column.className)}
-                      aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
-                    >
-                      <button
-                        type="button"
-                        className={cn(
-                          'hover:text-foreground inline-flex items-center gap-1 rounded-sm',
-                          FOCUS_RING_INSET,
-                          active && 'text-foreground'
-                        )}
-                        onClick={() =>
-                          setSort((current) => ({
-                            key: column.key,
-                            desc: current.key === column.key ? !current.desc : true,
-                          }))
-                        }
-                        aria-label={t('citations.sortBy', { column: column.label })}
-                      >
-                        {/* Leading, so the label's right edge lines up with the
-                            right-aligned figures below it. */}
-                        <ArrowDown
-                          className={cn(
-                            'size-3 transition-[opacity,rotate] duration-quick ease-out motion-reduce:transition-none',
-                            active ? !sort.desc && 'rotate-180' : 'opacity-0'
-                          )}
-                          aria-hidden
-                        />
-                        {column.label}
-                      </button>
-                    </TableHead>
-                  )
-                })}
+                {columns.map((column) => (
+                  <SortableHead
+                    key={column.key}
+                    label={column.label}
+                    ariaLabel={t('citations.sortBy', { column: column.label })}
+                    active={sort.key === column.key}
+                    direction={sort.desc ? 'desc' : 'asc'}
+                    onSort={() =>
+                      setSort((current) => ({
+                        key: column.key,
+                        desc: current.key === column.key ? !current.desc : true,
+                      }))
+                    }
+                    className={cn('text-right last:pr-0 [&>button]:flex-row-reverse', column.className)}
+                  />
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody order={`${sort.key} ${sort.desc}`}>

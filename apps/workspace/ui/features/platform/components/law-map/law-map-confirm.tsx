@@ -44,7 +44,7 @@ export function ConfirmBar({ unit, context, yes }: { unit: ReviewUnit; context: 
           return
         }
         if (!response?.ok) {
-          toast.error(t(saved > 0 ? 'partlySaved' : 'failed', { reason: response ? await refusal(response) : t('unreachable') }))
+          toast.error(response ? t(saved > 0 ? 'partlySaved' : 'failed', { reason: await refusal(response) }) : t('noAnswer'))
           context.onDone(false)
           return
         }

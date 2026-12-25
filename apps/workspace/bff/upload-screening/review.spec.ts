@@ -237,7 +237,7 @@ describe('listQuarantineQueue', () => {
       return { role: 'project-admin' } as Awaited<ReturnType<typeof requireProjectAccess>>
     })
 
-    const items = await listQuarantineQueue(member)
+    const { items } = await listQuarantineQueue(member)
 
     expect(items.map((item) => item.id)).toEqual(['mine-1', 'mine-2'])
     expect(vi.mocked(listQuarantinedDocuments).mock.calls[1]?.[1]).toEqual({ updatedAt: at(57), id: 'other-3' })
@@ -256,7 +256,7 @@ describe('listQuarantineQueue', () => {
       return { role: 'project-admin' } as Awaited<ReturnType<typeof requireProjectAccess>>
     })
 
-    const items = await listQuarantineQueue(member)
+    const { items } = await listQuarantineQueue(member)
 
     expect(items.map((item) => item.id)).toEqual(['a', 'c'])
     expect(items[0]?.verdict?.reasons[0]).toMatchObject({ kind: 'term', term: 'Lohnzettel' })
@@ -267,7 +267,7 @@ describe('listQuarantineQueue', () => {
     vi.mocked(listQuarantinedDocuments)
       .mockResolvedValueOnce([quarantined, { ...quarantined, id: 'doc-f', status: 'failed' as const, errorMessage: 'IFC zu groß' }])
       .mockResolvedValue([])
-    const items = await listQuarantineQueue(orgAdmin)
+    const { items } = await listQuarantineQueue(orgAdmin)
     expect(items.map((item) => [item.id, item.held])).toEqual([
       ['doc-q', 'quarantined'],
       ['doc-f', 'unscreened'],
@@ -275,9 +275,21 @@ describe('listQuarantineQueue', () => {
     expect(items[1]?.verdict).toBeNull()
   })
 
+  it('says that held files are left once the list is full, and only then', async () => {
+    const page = (...ids: string[]) => ids.map((id) => ({ ...quarantined, id }))
+    vi.mocked(listQuarantinedDocuments).mockReset()
+    vi.mocked(listQuarantinedDocuments).mockResolvedValueOnce(page('a', 'b', 'c')).mockResolvedValueOnce(page('d'))
+    const cut = await listQuarantineQueue(orgAdmin)
+    expect([cut.items.map((item) => item.id), cut.more]).toEqual([['a', 'b', 'c'], true])
+
+    vi.mocked(listQuarantinedDocuments).mockResolvedValueOnce(page('a', 'b', 'c')).mockResolvedValueOnce([])
+    const whole = await listQuarantineQueue(orgAdmin)
+    expect([whole.items.length, whole.more]).toEqual([3, false])
+  })
+
   it('gives a member who reviews nothing an empty queue', async () => {
     vi.mocked(listQuarantinedDocuments).mockResolvedValue([quarantined])
-    expect(await listQuarantineQueue(member)).toEqual([])
+    expect(await listQuarantineQueue(member)).toEqual({ items: [], more: false })
   })
 })
 

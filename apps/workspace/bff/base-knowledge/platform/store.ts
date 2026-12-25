@@ -333,7 +333,7 @@ export async function readChangeRequest(id: string): Promise<ChangeRequestView |
   return platformTransaction(async (tx) => {
     const [request] = await tx.select().from(knowledgeChangeRequests).where(eq(knowledgeChangeRequests.id, id))
     if (!request) return null
-    const [revisions, texts, approvals, releases, captures, secondReviewRolesOf, unchecked] = await Promise.all([
+    const [revisions, texts, approvals, releases, captures, secondReviewRolesOf, awaiting, unchecked] = await Promise.all([
       reviewedRevisions(tx, id),
       attachedTexts(tx, id),
       tx.select().from(knowledgeApprovals).where(eq(knowledgeApprovals.changeRequestId, id)).orderBy(knowledgeApprovals.decidedAt),
@@ -345,6 +345,7 @@ export async function readChangeRequest(id: string): Promise<ChangeRequestView |
         .limit(2000),
       captureViews(tx, id),
       secondReviewRoles(tx, id),
+      request.status === 'submitted' ? awaitedApprovalRoles(tx, id) : [],
       tx.execute<{ unchecked: boolean }>(sql`SELECT knowledge_sources_unchecked(${id}::uuid) AS unchecked`),
     ])
     return {
@@ -357,6 +358,7 @@ export async function readChangeRequest(id: string): Promise<ChangeRequestView |
       sourcesUnchecked: unchecked[0]?.unchecked === true,
       warnings: releaseWarnings(request.countryId, revisions),
       secondReviewRoles: request.secondReview === null ? [] : secondReviewRolesOf,
+      awaiting,
       approvals: approvals.map((approval) => ({
         approver: approval.approver,
         role: approval.role,

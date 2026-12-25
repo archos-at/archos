@@ -1,5 +1,6 @@
 import { act, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
 import type { DraftMention } from '@/lib/mentions/mention-text'
@@ -26,6 +27,8 @@ let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
+
+const mockReplaceComposerText = vi.fn()
 
 const mockEnsureConversationExists = vi.fn(async () => {})
 
@@ -57,6 +60,7 @@ function mockChatState() {
     mockDraftsStarted = 0
       return value
     }),
+    replaceComposerText: mockReplaceComposerText,
     composerSubject: mockComposerSubject,
     setComposerSubject: mockSetComposerSubject,
     composerDrafts: mockDrafts,
@@ -78,6 +82,8 @@ function mockChatState() {
     },
   }
 }
+
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
 vi.mock('@/features/chat', () => ({
   useWebSocketChat: vi.fn(() => ({
@@ -367,7 +373,7 @@ describe('InputArea', () => {
       expect(mockSendMessage).toHaveBeenCalledWith('too early')
     })
 
-    test('a prefill does not clobber an existing non-empty draft', () => {
+    test('a prefill does not clobber an existing non-empty draft, and offers to take its place', () => {
       mockDrafts = { 'session-1': 'my own in-progress text' }
       mockComposerPrefill = { text: 'chip suggestion' }
 
@@ -376,6 +382,24 @@ describe('InputArea', () => {
       expect(screen.getByRole('textbox')).toHaveValue('my own in-progress text')
       expect(mockDrafts['session-1']).toBe('my own in-progress text')
       expect(mockComposerPrefill).toBeNull()
+      expect(toast).toHaveBeenCalledOnce()
+      const [, { description, action }] = vi.mocked(toast).mock.calls[0] as unknown as [
+        string,
+        { description: string; action: { onClick: () => void } },
+      ]
+      expect(description).toContain('chip suggestion')
+      action.onClick()
+      expect(mockReplaceComposerText).toHaveBeenCalledWith('chip suggestion', undefined)
+    })
+
+    test('a prefill that is already the draft says nothing', () => {
+      mockDrafts = { 'session-1': 'the same question' }
+      mockComposerPrefill = { text: 'the same question' }
+
+      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+
+      expect(mockComposerPrefill).toBeNull()
+      expect(toast).not.toHaveBeenCalled()
     })
 
     test('a replacing prefill, which the person confirmed, takes the place of the draft and is not sent', () => {

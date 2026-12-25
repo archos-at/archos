@@ -12,7 +12,7 @@ import { LiveDictationStrip } from '@/features/dictation'
 import { InvokedSkillChip } from '@/features/skills/components/InvokedSkillChip'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useMediaQuery } from '@/hooks/use-media-query'
-import { useEnterSends } from '../../hooks/use-enter-sends'
+import { TOUCH_ONLY_QUERY } from '../../lib/composer-newline'
 import type { InputAreaController } from './use-input-area-controller'
 
 function comboboxAttributes(controller: InputAreaController) {
@@ -36,7 +36,7 @@ function comboboxAttributes(controller: InputAreaController) {
 }
 
 export function ComposerField({ controller, resting = false }: { controller: InputAreaController; resting?: boolean }) {
-  const enterSends = useEnterSends()
+  const enterSends = !useMediaQuery(TOUCH_ONLY_QUERY)
   const phone = useMediaQuery(PHONE_QUERY)
   return (
     <>

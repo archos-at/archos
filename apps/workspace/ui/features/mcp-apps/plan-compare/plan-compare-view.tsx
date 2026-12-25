@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -10,6 +10,7 @@ import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import { cn } from '@/lib/utils'
 import type { CompareRegion } from '@/lib/documents/revision-compare-types'
 import { callTool, pictureOf, tellAssistant } from '../host/call-tool'
+import { EnlargeButton } from '../host/enlarge-button'
 import { Notice, Unreadable, Waiting, type ViewProps } from '../host/host-app'
 import { PageExcerpt } from '../host/page-excerpt'
 import { ZoomControls } from '../host/sheet-stage'
@@ -71,12 +72,11 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
   }
 
   const fullscreen = hostContext?.displayMode === 'fullscreen'
-  const mayEnlarge = hostContext?.availableDisplayModes?.includes('fullscreen') ?? false
 
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-page-title min-w-0 font-medium text-balance">{compared.changes.length === 0 ? t('planCompare.unchanged') : t('planCompare.title', { count: compared.changes.length })}</h1>
+        <h1 className="text-page-title min-w-0 font-medium text-balance">{compared.changes.length === 0 ? t('planCompare.unchanged') : t('planCompare.title', { count: compared.changes.length + compared.unmarked })}</h1>
         <div className="flex items-center">
           <Button variant="ghost" size="icon" data-testid="plan-compare-previous" disabled={turning || page === 1} onClick={() => void turnTo(page - 1)} aria-label={t('planCompare.previousPage')}>
             <ChevronLeft aria-hidden />
@@ -87,17 +87,7 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
           <Button variant="ghost" size="icon" data-testid="plan-compare-next" disabled={turning} onClick={() => void turnTo(page + 1)} aria-label={t('planCompare.nextPage')}>
             <ChevronRight aria-hidden />
           </Button>
-          {mayEnlarge && (
-            <Button
-              variant="ghost"
-              size="icon"
-              data-testid="plan-compare-enlarge"
-              onClick={() => void app.requestDisplayMode({ mode: fullscreen ? 'inline' : 'fullscreen' })}
-              aria-label={fullscreen ? t('planCompare.smaller') : t('planCompare.larger')}
-            >
-              {fullscreen ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
-            </Button>
-          )}
+          <EnlargeButton app={app} hostContext={hostContext} />
         </div>
       </header>
       {missing !== null && <Notice testId="plan-compare-missing">{t('planCompare.noPage', { page: missing })}</Notice>}
@@ -165,7 +155,7 @@ interface ChangesProps {
 function Changes({ app, documentId, page, compared, sheets, picked, onPick }: ChangesProps) {
   const t = useTranslations(mcpAppsCopy)
   const [all, setAll] = useState(false)
-  const { changes, minor, summary } = compared
+  const { changes, minor, unmarked, summary } = compared
   if (changes.length === 0) return <Notice testId="plan-compare-summary">{summary.join(' ')}</Notice>
   const rows = all ? changes : changes.slice(0, FIRST_CHANGES)
   return (
@@ -204,6 +194,7 @@ function Changes({ app, documentId, page, compared, sheets, picked, onPick }: Ch
         </Button>
       )}
       {minor.length > 0 && <Notice testId="plan-compare-minor">{t('planCompare.minor', { count: minor.length })}</Notice>}
+      {unmarked > 0 && <Notice testId="plan-compare-unmarked">{t('planCompare.unmarked', { count: unmarked })}</Notice>}
     </div>
   )
 }

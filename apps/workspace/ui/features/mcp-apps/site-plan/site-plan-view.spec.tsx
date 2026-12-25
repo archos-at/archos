@@ -46,10 +46,11 @@ describe('SitePlanView', () => {
     expect(screen.getByTestId('site-gap')).toHaveAttribute('stroke', 'var(--paper-error)')
   })
 
-  it('measures again with the person’s own setback, keeping the file and the other limits', async () => {
+  it('measures again with the person’s own setback on every side, keeping the file and the density', async () => {
     const { calls, told } = shows(buildable(476))
     await userEvent.click(screen.getByTestId('site-setback-more'))
-    expect(calls).toEqual([['dxf-measure', { ...INPUT, operation: 'buildable', parcel: '123/4', setback_m: 3.5 }]])
+    const { setbacks: _setbacks, ...sameSite } = INPUT
+    expect(calls).toEqual([['dxf-measure', { ...sameSite, operation: 'buildable', parcel: '123/4', setback_m: 3.5 }]])
     expect(await screen.findByText(/420\.0 m² inside the setbacks/)).toBeInTheDocument()
     expect(told).toEqual([expect.stringMatching(/3\.5 m .* 420 m² remain.*not a rule/)])
   })

@@ -53,6 +53,7 @@ function server() {
     approval: state.approval,
     secondReview: null,
     secondReviewRoles: [],
+    awaiting: state.status === 'submitted' ? ['domain_expert'] : [],
     approvals: state.approvals,
     releases: state.releases,
     texts: [],
@@ -94,7 +95,7 @@ function server() {
   }
 }
 
-const PERMISSIONS = [PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeWrite, PLATFORM_PERMISSIONS.knowledgeApproveAlone]
+const PERMISSIONS = [PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeWrite, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert, PLATFORM_PERMISSIONS.knowledgeApproveAlone]
 
 let stub: ReturnType<typeof server>
 
@@ -143,7 +144,7 @@ describe('the owner’s path through the law map', () => {
     expect(await screen.findByRole('button', { name: 'Roll back' })).toBeInTheDocument()
   })
 
-  test('says so when a verdict does not reach the server, and lets the reviewer try again', async () => {
+  test('says so when the connection is lost while confirming, and lets the reviewer try again', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST') throw new TypeError('Failed to fetch')
       return stub.fetch(url, init)
@@ -159,7 +160,7 @@ describe('the owner’s path through the law map', () => {
     const tick = screen.queryByRole('checkbox')
     if (tick) await user.click(tick)
     await user.click(yes)
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not saved: the server could not be reached'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('No answer from the server. Check here what is saved before you try again.'))
     expect(yes).toBeEnabled()
   })
 

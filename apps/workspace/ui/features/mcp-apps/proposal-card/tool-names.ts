@@ -1,15 +1,8 @@
-import { APP_TOOLS, APP_VIEWS, PROPOSAL_CARD_URI, type AppToolName } from '@/lib/agent-api/catalog/app-views'
-
-function appTool(operation: 'proposal-apply' | 'proposal-dismiss'): AppToolName {
-  const tool = APP_TOOLS.find((entry) => entry.view === PROPOSAL_CARD_URI && entry.operation === operation)
-  if (!tool) throw new Error(`No app-only tool runs ${operation}`)
-  return tool.name
-}
-
-const view = APP_VIEWS.find((entry) => entry.uri === PROPOSAL_CARD_URI)
+import type { AppToolName } from '@/lib/agent-api/catalog/app-views'
+import type { OperationName } from '@/lib/agent-api/catalog'
 
 export const PROPOSAL_CARD_TOOLS_BY_ROLE = {
-  get: view?.drawsResultOf[0] ?? 'proposal-get',
-  apply: appTool('proposal-apply'),
-  dismiss: appTool('proposal-dismiss'),
-} as const
+  get: 'proposal-get',
+  apply: 'proposal-card-apply',
+  dismiss: 'proposal-card-dismiss',
+} as const satisfies { get: OperationName; apply: AppToolName; dismiss: AppToolName }

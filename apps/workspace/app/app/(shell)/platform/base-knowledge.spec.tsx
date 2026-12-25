@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { act, render, screen, waitFor } from '@/test-utils'
 import { within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
 import { BaseKnowledge } from './base-knowledge'
+import { MAX_POLLS, POLL_INTERVAL_MS } from '@/features/platform/components/knowledge-ingest-watch'
 import type { KnowledgeBaseStatus } from '@/lib/knowledge/service'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { platform as dePlatform } from '@/i18n/dictionaries/de/platform'
@@ -112,6 +113,7 @@ describe('BaseKnowledge', () => {
     vi.mocked(toast.success).mockClear()
   })
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -329,6 +331,32 @@ describe('BaseKnowledge', () => {
         fileNames: ['oib-richtlinie-2.pdf'],
       })
     })
+  })
+
+  test('a re-index longer than the page follows says so, and goes on when asked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const slow = { ...STATUS, files: STATUS.files.map((one, index) => (index === 0 ? { ...one, state: 'pending' as const } : one)) }
+    const fetchSpy = vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(jsonResponse(url.includes('/reingest') ? { queued: ['oib-richtlinie-2.pdf'] } : slow))
+    )
+    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<BaseKnowledge />)
+    await user.click(await screen.findByRole('checkbox', { name: 'Select oib-richtlinie-2.pdf' }))
+    await user.click(within(await screen.findByTestId('data-toolbar-selection')).getByRole('button', { name: /Re-index/i }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Re-index 1 document' }))
+    await waitFor(() => expect(requestsTo(fetchSpy, '/reingest')).toHaveLength(1))
+
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * (MAX_POLLS + 1)))
+    expect(screen.getByTestId('reingest-slow')).toHaveTextContent('This list no longer updates on its own.')
+    const asked = requestsTo(fetchSpy, '/documents').length
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3))
+    expect(requestsTo(fetchSpy, '/documents')).toHaveLength(asked)
+
+    await user.click(screen.getByRole('button', { name: 'Keep checking' }))
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS))
+    expect(screen.queryByTestId('reingest-slow')).not.toBeInTheDocument()
+    expect(requestsTo(fetchSpy, '/documents').length).toBeGreaterThan(asked)
   })
 
   test('re-indexing nothing the corpus still has reports it instead of claiming success', async () => {
