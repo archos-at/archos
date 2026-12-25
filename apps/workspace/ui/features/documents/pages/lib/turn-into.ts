@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
+import { toggleLevel } from '@/lib/text/page-directives'
 import { CITATION } from './page-citations'
-import { toggleLevel } from './page-elements'
 
 export const TURN_INTO = [
   'paragraph',

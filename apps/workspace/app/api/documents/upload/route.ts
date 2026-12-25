@@ -6,6 +6,7 @@ import { readNameConflictResolution } from '@/lib/documents/name-conflict'
 import { readOlderRevisionChoice } from '@/lib/documents/older-revision'
 import { uploadDocument, type UploadConflictPolicy } from '@/lib/documents/shelf-upload'
 import { SHELF_SCOPES, shelfOf } from '@/lib/documents/shelf-scope'
+import { uploadKeyIn } from '@/lib/documents/upload-key'
 import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
 import { uploadToPersonalShelf } from '@/lib/personal-shelf/service'
 import { announceNormReadingAtUpload } from '@/lib/base-knowledge/office/upload-reading-event'
@@ -56,6 +57,7 @@ export const POST = apiRoute(
       originConversationId: text(formData.get('originConversationId')) ?? null,
       onConflict,
       olderRevision: readOlderRevisionChoice(formData.get('olderRevision')),
+      uploadKey: uploadKeyIn(request),
     }
     const { originConversationId } = input
     if (originConversationId) {

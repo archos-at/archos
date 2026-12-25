@@ -1,12 +1,12 @@
 import type { List, ListItem, Paragraph, RootContent } from 'mdast'
 import type { ContainerDirective } from 'mdast-util-directive'
-import { TOGGLE } from '../../pages/lib/page-elements'
+import { TOGGLE_DIRECTIVE } from '@/lib/text/page-directives'
 
 type Blocks = RootContent[]
 
 export function toggle(label: Paragraph['children'], body: Blocks): ContainerDirective {
   const summary: Paragraph = { type: 'paragraph', children: label, data: { directiveLabel: true } as Paragraph['data'] }
-  return { type: 'containerDirective', name: TOGGLE, attributes: {}, children: [summary, ...(body as ContainerDirective['children'])] }
+  return { type: 'containerDirective', name: TOGGLE_DIRECTIVE, attributes: {}, children: [summary, ...(body as ContainerDirective['children'])] }
 }
 
 const isPicture = (block: RootContent): boolean => block.type === 'paragraph' && block.children.length === 1 && block.children[0]?.type === 'image'

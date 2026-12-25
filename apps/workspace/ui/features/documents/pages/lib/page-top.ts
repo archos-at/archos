@@ -1,3 +1,4 @@
+import { Fragment, type Node as PageNode, type Schema } from '@tiptap/pm/model'
 import { Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { closeHistory } from '@tiptap/pm/history'
@@ -5,12 +6,23 @@ import { carryTitleRest } from './title-rest'
 
 export type CaretBeside = 'before' | 'after'
 
+/** A blank line only parts two others, but the last one is where the person goes on. */
+function paragraphsOf(schema: Schema, carried: string): PageNode[] {
+  if (carried.trim() === '') return []
+  return carried
+    .split('\n')
+    .filter((line, at, { length }) => line.trim() !== '' || at === length - 1)
+    .map((line) => schema.node('paragraph', null, line === '' ? [] : schema.text(line)))
+}
+
+/** `before` the words Enter carried over from the title, `after` those typed before the page was there. */
 export function writeAtStart(view: EditorView, carried: string, caret: CaretBeside = 'before'): void {
   const { state } = view
   const tr = closeHistory(state.tr)
-  const wrote = carried.trim() !== ''
-  if (wrote) carryTitleRest(tr.insert(0, state.schema.node('paragraph', null, state.schema.text(carried))), carried)
-  const place = wrote && caret === 'after' ? TextSelection.create(tr.doc, 1 + carried.length) : Selection.atStart(tr.doc)
+  const written = Fragment.from(paragraphsOf(state.schema, carried))
+  if (written.size > 0) tr.insert(0, written)
+  if (written.size > 0 && caret === 'before') carryTitleRest(tr, carried)
+  const place = written.size > 0 && caret === 'after' ? TextSelection.create(tr.doc, written.size - 1) : Selection.atStart(tr.doc)
   view.dispatch(tr.setSelection(place).scrollIntoView())
   view.focus()
 }

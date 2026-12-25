@@ -59,7 +59,7 @@ function putInShape(tr: Transaction, at: number, table: PageNode): void {
   })
 }
 
-function tablesIn(doc: PageNode): { at: number; table: PageNode }[] {
+export function tablesIn(doc: PageNode): { at: number; table: PageNode }[] {
   const found: { at: number; table: PageNode }[] = []
   doc.descendants((node, at) => {
     if (isTable(node)) found.push({ at, table: node })

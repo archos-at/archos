@@ -7,7 +7,8 @@ import { useFilePreviewStore } from '../stores/file-preview-store'
 
 export async function saveTypedAhead(page: PageView, { title, text }: TypedAhead): Promise<PageView> {
   const wanted = fitForPageTitle(title).trim()
-  const markdown = text?.trim() ? `${text.trim()}\n` : null
+  const paragraphs = (text ?? '').split('\n').flatMap((line) => line.trim() || [])
+  const markdown = paragraphs.length > 0 ? `${paragraphs.join('\n\n')}\n` : null
   const named = wanted ? await pageClient.rename(page.id, wanted) : page.title
   if (markdown !== null) await pageClient.save(page.id, markdown, page.contentHash)
   return { ...page, title: named }

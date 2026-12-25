@@ -786,7 +786,7 @@ export const files: typeof en.files = {
     mailArchiveNotHere:
       '{count, plural, one {„{names}“ ist ein Outlook-Archiv und kann} other {„{names}“ sind Outlook-Archive und können}} hier nicht hochgeladen werden. Speichern Sie die wichtigen Mails als PDF und laden Sie diese hoch.',
     dropUnreadable:
-      '{count, plural, one {Eine abgelegte Datei konnte nicht gelesen werden} other {# abgelegte Dateien konnten nicht gelesen werden}} und {count, plural, one {wurde} other {wurden}} nicht hochgeladen. Speichern Sie sie zuerst lokal (etwa aus Outlook oder einem Cloud-Ordner).',
+      '{count, plural, one {Eine abgelegte Datei oder ein abgelegter Ordner konnte nicht gelesen werden} other {# abgelegte Dateien oder Ordner konnten nicht gelesen werden}} und {count, plural, one {wurde} other {wurden}} nicht hochgeladen. Speichern Sie sie zuerst lokal (etwa aus Outlook oder einem Cloud-Ordner).',
     view: {
       label: 'Ansicht',
       cards: 'Kacheln',

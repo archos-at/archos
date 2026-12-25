@@ -320,6 +320,10 @@ export const pages = {
       one: 'One picture was not taken over. Save it and drag it onto the page.',
       other: '{count} pictures were not taken over. Save them and drag them onto the page.',
     },
+    leftBehind: {
+      one: '{name} is not on the page, because you left it before the upload ended. The file lies beside the page.',
+      other: '{count} files are not on the page, because you left it before the upload ended. The files lie beside the page.',
+    },
   },
   filePicker: { title: 'Add a file or plan', search: 'Search by name or content', empty: 'Type to find a file.' },
   icon: {

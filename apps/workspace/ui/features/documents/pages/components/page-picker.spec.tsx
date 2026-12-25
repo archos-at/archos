@@ -50,6 +50,13 @@ describe('picking a page', () => {
     await waitFor(() => expect(rows()).toEqual(['📋ProtokollHaus am Hang', '🧱BauphysikHaus am Hang', 'OhneHaus am Hang']))
   })
 
+  it('leaves out a Markdown file the server knows for no page', async () => {
+    const { handler } = searchRoute(({ scope }) => (scope === 'office' ? [pageHit(9, 'Bericht', { isPage: false }), pageHit(2, 'Bauphysik', { isPage: true })] : []))
+    server.use(handler)
+    open()
+    await waitFor(() => expect(rows()).toEqual(['BauphysikHaus am Hang']))
+  })
+
   it('searches by title as one types, titles before pages that only mention the words', async () => {
     rememberPages([1, 'Protokoll'], [2, 'Bauphysik'])
     const { handler } = searchRoute(({ scope, body }) =>

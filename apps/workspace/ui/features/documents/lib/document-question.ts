@@ -4,17 +4,6 @@ import { isUuid } from '@/lib/ids'
 import type { FileItem } from '../file-types'
 import { toFileItem, type DocumentWireRow } from './file-item'
 
-export function documentAskQuestion(name: string, kind: 'open' | 'keyPoints' | 'oib' = 'open'): string {
-  switch (kind) {
-    case 'keyPoints':
-      return `Was sind die Kernaussagen in „${name}“?`
-    case 'oib':
-      return `Welche OIB-Stellen gelten für „${name}“?`
-    default:
-      return `Was steht in „${name}“?`
-  }
-}
-
 export type OutsideProjectShelf = 'office_shelf' | 'personal'
 
 export type DocumentShelfPlace = { projectId: string } | { projectId: null; shelf: OutsideProjectShelf }

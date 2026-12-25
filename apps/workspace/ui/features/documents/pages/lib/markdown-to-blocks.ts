@@ -4,22 +4,9 @@ import type { ContainerDirective, LeafDirective, TextDirective } from 'mdast-uti
 import { pageIconIn } from '@/lib/pages/page-icon'
 import { ENERGY_CLASS_DIRECTIVE, PLACE_DIRECTIVE, PROJECT_DIRECTIVE, isDirectiveBlock, isDirectiveMarker } from '@/lib/text/answer-directives'
 import { widthsWritten } from '@/lib/text/markdown-table'
-import {
-  CALLOUT,
-  CITE,
-  COLUMN,
-  COLUMNS,
-  CONTENTS,
-  FILE_CARD,
-  OPEN_POINTS,
-  PAGE_CARD,
-  PERSON,
-  TOGGLE,
-  toggleLevel,
-  documentIdIn,
-  isCalloutTone,
-  isRenderedFence,
-} from './page-elements'
+import { CITE_DIRECTIVE } from '@/lib/text/page-citations'
+import { CALLOUT_DIRECTIVE, COLUMN_DIRECTIVE, COLUMNS_DIRECTIVE, CONTENTS_DIRECTIVE, FILE_CARD_DIRECTIVE, OPEN_POINTS_DIRECTIVE, PAGE_CARD_DIRECTIVE, PERSON_DIRECTIVE, TOGGLE_DIRECTIVE, toggleLevel } from '@/lib/text/page-directives'
+import { documentIdIn, isCalloutTone, isRenderedFence } from './page-elements'
 import { CITATION, citationIn } from './page-citations'
 import { plainTextOf, writeMarkdown } from './page-syntax'
 
@@ -70,8 +57,8 @@ function linked(url: string, title: string | null | undefined, children: readonl
 function textDirective(node: TextDirective, reading: Reading): JSONContent[] {
   const label = node.children.map(plainTextOf).join('')
   const attributes = node.attributes ?? {}
-  if (node.name === PERSON && label && attributes.user) return [{ type: 'person', attrs: { user: attributes.user, label } }]
-  const citation = node.name === CITE ? citationIn(label, attributes) : null
+  if (node.name === PERSON_DIRECTIVE && label && attributes.user) return [{ type: 'person', attrs: { user: attributes.user, label } }]
+  const citation = node.name === CITE_DIRECTIVE ? citationIn(label, attributes) : null
   if (citation) return [{ type: CITATION, attrs: { ...citation } }]
   const known = isDirectiveMarker(node.name) || ((node.name === PROJECT_DIRECTIVE || node.name === ENERGY_CLASS_DIRECTIVE || node.name === PLACE_DIRECTIVE) && label !== '')
   if (known) return rawInline(rawOf(node, reading))
@@ -201,14 +188,14 @@ const onlyAttributes = (node: ContainerDirective | LeafDirective, allowed: reado
 function container(node: ContainerDirective, reading: Reading): JSONContent {
   const { label, body } = labelled(node)
   const inside = () => atLeastALine(blocks(body, reading))
-  if (node.name === CALLOUT && label.length === 0 && onlyAttributes(node, ['tone', 'icon'])) {
+  if (node.name === CALLOUT_DIRECTIVE && label.length === 0 && onlyAttributes(node, ['tone', 'icon'])) {
     const { tone, icon } = node.attributes ?? {}
     return { type: 'callout', attrs: { tone: isCalloutTone(tone) ? tone : 'note', icon: pageIconIn(icon) }, content: inside() }
   }
   const level = toggleLevel(node.attributes?.level)
-  if (node.name === TOGGLE && onlyAttributes(node, level ? ['level'] : [])) return { type: 'toggle', attrs: { level }, content: [withContent('toggleSummary', inline(label, reading)), ...inside()] }
-  if (node.name === COLUMNS && label.length === 0 && onlyAttributes(node, [])) {
-    const columns = body.filter((child): child is ContainerDirective => child.type === 'containerDirective' && child.name === COLUMN)
+  if (node.name === TOGGLE_DIRECTIVE && onlyAttributes(node, level ? ['level'] : [])) return { type: 'toggle', attrs: { level }, content: [withContent('toggleSummary', inline(label, reading)), ...inside()] }
+  if (node.name === COLUMNS_DIRECTIVE && label.length === 0 && onlyAttributes(node, [])) {
+    const columns = body.filter((child): child is ContainerDirective => child.type === 'containerDirective' && child.name === COLUMN_DIRECTIVE)
     if (columns.length !== body.length || columns.length < 2) throw new NoBlockForIt()
     return { type: 'columns', content: columns.map((column) => ({ type: 'column', content: atLeastALine(blocks(column.children, reading)) })) }
   }
@@ -225,12 +212,12 @@ function container(node: ContainerDirective, reading: Reading): JSONContent {
 function leaf(node: LeafDirective): JSONContent {
   const label = node.children.map(plainTextOf).join('')
   const { href, project } = node.attributes ?? {}
-  if ((node.name === PAGE_CARD || node.name === FILE_CARD) && documentIdIn(href) && onlyAttributes(node, ['href'])) {
-    return { type: node.name === PAGE_CARD ? 'pageCard' : 'fileCard', attrs: { href, label } }
+  if ((node.name === PAGE_CARD_DIRECTIVE || node.name === FILE_CARD_DIRECTIVE) && documentIdIn(href) && onlyAttributes(node, ['href'])) {
+    return { type: node.name === PAGE_CARD_DIRECTIVE ? 'pageCard' : 'fileCard', attrs: { href, label } }
   }
-  if (node.name === FILE_CARD && label && onlyAttributes(node, [])) return { type: 'fileCard', attrs: { href: '', label } }
-  if (node.name === CONTENTS && !label && onlyAttributes(node, [])) return { type: 'contents' }
-  if (node.name === OPEN_POINTS && project && onlyAttributes(node, ['project'])) return { type: 'openPoints', attrs: { project, label } }
+  if (node.name === FILE_CARD_DIRECTIVE && label && onlyAttributes(node, [])) return { type: 'fileCard', attrs: { href: '', label } }
+  if (node.name === CONTENTS_DIRECTIVE && !label && onlyAttributes(node, [])) return { type: 'contents' }
+  if (node.name === OPEN_POINTS_DIRECTIVE && project && onlyAttributes(node, ['project'])) return { type: 'openPoints', attrs: { project, label } }
   throw new NoBlockForIt()
 }
 
