@@ -11,28 +11,6 @@ export const QDRANT_LOW_MEMORY_MODES = ["no_resident", "no_populate"] as const;
 
 export type QdrantLowMemoryMode = (typeof QDRANT_LOW_MEMORY_MODES)[number];
 
-export const RETIRED_VECTOR_KEYS = [
-  "chromaEnabled",
-  "chromaImage",
-  "chromaMigration",
-  "chromaMigrationScratchSize",
-  "chromaMigrationTimeoutMinutes",
-  "chromaStorageSize",
-  "qdrantEnabled",
-  "vectorBackend",
-] as const;
-
-export function refuseRetiredVectorKeys(cfg: pulumi.Config): void {
-  const set = RETIRED_VECTOR_KEYS.filter((key) => cfg.get(key) !== undefined);
-  if (set.length === 0) return;
-  throw new Error(
-    `${set.map((k) => `grid-oib:${k}`).join(", ")} ${set.length === 1 ? "is" : "are"} retired: Qdrant is ` +
-      "the only vector store and always deployed, and Chroma is gone (ADR-0115). Remove " +
-      `${set.length === 1 ? "it" : "them"} with \`pulumi config rm\`. The one-time move of the Chroma data ` +
-      "has run on every deployment, and its Job is gone.",
-  );
-}
-
 export function loadQdrant(cfg: pulumi.Config, dashboard: QdrantConfig["dashboard"]): QdrantConfig {
   const replicas = positiveInt(cfg, "qdrantReplicas", 3);
   if (replicas === 2) {

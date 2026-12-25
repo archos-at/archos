@@ -11,7 +11,7 @@ import { type BrowserRendererConfig, loadBrowserRenderer } from "./config/browse
 import { type FilesConfig, loadFiles } from "./config/files";
 import { type CodeRunnerConfig, loadCodeRunner } from "./config/code-runner";
 import { type CiRunnersConfig, loadCiRunners } from "./config/ci-runners";
-import { type LangfuseConfig, loadLangfuse, refuseLangfuseV4WriteMode } from "./config/langfuse";
+import { type LangfuseConfig, loadLangfuse } from "./config/langfuse";
 import { LOG_SHIPPER, type ObservabilityConfig, loadObservability } from "./config/observability";
 import { type PostgresConfig, loadPostgres } from "./config/postgres";
 import { type BackgroundWorkConfig, loadBackgroundWork } from "./config/background-work";
@@ -22,7 +22,6 @@ import {
   type QdrantConfig,
   loadQdrantDashboard,
   loadQdrant,
-  refuseRetiredVectorKeys,
 } from "./config/qdrant";
 import { type McpGatewayConfig, loadMcpGateway } from "./config/mcp-gateway";
 import { bool, nodeGroup, num } from "./config/readers";
@@ -162,7 +161,6 @@ export interface DeployConfig {
 
 export function loadConfig(): DeployConfig {
   const cfg = new pulumi.Config();
-  refuseLangfuseV4WriteMode(cfg.get("langfuseV4WriteMode"));
   cpuRequestScale();
 
   const rejectPlaceholder = (key: string, markers: string[]) => {
@@ -214,7 +212,6 @@ export function loadConfig(): DeployConfig {
 
   const dragonflyStores = loadDragonfly(cfg);
 
-  refuseRetiredVectorKeys(cfg);
 
   const appServices = loadAppServices(cfg);
 

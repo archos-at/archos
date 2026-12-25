@@ -807,11 +807,8 @@ Every deployment has moved its vectors out of Chroma: production on
 staging as well. The one-time machinery (the exporter, the importer, the
 one-shot Kubernetes Job and its stack flag, the Compose switch that held the
 base-corpus sync back during an import, and the deploy's vector-store floor)
-was then removed. A stack that still sets the flag fails the plan with the
-keys to `pulumi config rm`, like the other retired vector keys
-(`RETIRED_VECTOR_KEYS` in `deploy/pulumi/src/config/qdrant.ts`). An
-installation still on Chroma would take the procedure and the code from the
-history, at the parent of the commit that removed them.
+was then removed. An installation still on Chroma would take the procedure and
+the code from the history, at the parent of the commit that removed them.
 
 There is no way back to Chroma. A revert of ADR-0115 would bring back a store
 that misses every write Qdrant has taken since the move. A backend image from
