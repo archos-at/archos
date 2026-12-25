@@ -1,5 +1,6 @@
 import 'server-only'
-import { actingProposalId, actingReaderIsAgent } from '@/lib/agent-api/acting-session'
+import { actingProposalId } from '@/lib/agent-api/acting-session'
+import { callDecisionSource, requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { nextOffsetCursor, offsetPageOf } from '@/lib/api/offset-page'
 import { ConflictError, ForbiddenError, isApiError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
@@ -69,7 +70,7 @@ async function deskOf(session: AuthorizedSession, projectId: string, need: 'read
   const access = await requireProjectAccess(session, projectId, need === 'write' ? DOCUMENT_WRITE_PERMISSIONS : 'project:view')
   if (need === 'answer') {
     if (access.closed) await requireProjectAccess(session, projectId, DOCUMENT_WRITE_PERMISSIONS)
-    requireAPerson()
+    requirePersonDecision('Confirming, passing on or denying a decision')
   }
   const { organizationId, userId } = session
   return {
@@ -85,15 +86,11 @@ async function deskOf(session: AuthorizedSession, projectId: string, need: 'read
   }
 }
 
-function requireAPerson(): void {
-  if (actingReaderIsAgent()) {
-    throw new ForbiddenError('Only the person answers this themselves, in ARCHOS under the project’s decisions. Give them the link.', { reason: DECISION_REFUSAL.personOnly })
-  }
-}
+const byAgent = (): boolean => callDecisionSource() === 'agent'
 
-const actorOf = (session: AuthorizedSession): DecisionActor => ({ userId: session.userId, byAgent: actingReaderIsAgent() })
+const actorOf = (session: AuthorizedSession): DecisionActor => ({ userId: session.userId, byAgent: byAgent() })
 /** A card the agent worded and a person pressed is still the agent's sentence, though the person's word. */
-const wordedByAgent = (): boolean => actingReaderIsAgent() || actingProposalId() !== undefined
+const wordedByAgent = (): boolean => byAgent() || actingProposalId() !== undefined
 
 const movedOn = () => new ConflictError('Somebody changed this decision a moment ago. Read it again.', { reason: DECISION_REFUSAL.moved })
 
@@ -192,7 +189,8 @@ export async function readDecision(session: AuthorizedSession, projectId: string
   return {
     decision,
     sources: sources.map((source, index) => {
-      const closed = source.documentName !== null && !opened[index] && source.documentId !== null
+      const folderCloses = source.restrictedFolderId !== null && !desk.reader.readableFolderIds.includes(source.restrictedFolderId)
+      const closed = source.documentId === null ? folderCloses : !opened[index]
       return {
         label: source.label,
         quote: closed ? null : source.quote,
@@ -221,19 +219,16 @@ const mayOpen = (session: AuthorizedSession, documentId: string): Promise<boolea
     }
   )
 
-interface KeptSource {
-  source: NewDecisionSource
-  restrictedFolderId: string | null
-}
-
-async function sourceOf({ session, scope }: Desk, source: NonNullable<RecordDecisionRequest['source']>): Promise<KeptSource> {
+async function sourceOf({ session, scope }: Desk, source: NonNullable<RecordDecisionRequest['source']>): Promise<NewDecisionSource> {
   const words = { label: source.label ?? null, quote: source.quote ?? null }
-  if (!source.documentId) return { source: { ...words, documentId: null, documentName: null }, restrictedFolderId: null }
+  if (!source.documentId) return { ...words, documentId: null, documentName: null, restrictedFolderId: null }
   const document = await getAccessibleDocument(session, source.documentId)
   if (document.projectId !== scope.projectId) throw new NotFoundError('No document of this project has that id.')
   const restricted = document.folderId !== null && (await getRestrictedFolderIds(scope.organizationId, scope.projectId)).includes(document.folderId)
   return {
-    source: { ...words, documentId: document.id, documentName: documentTitle(document) },
+    ...words,
+    documentId: document.id,
+    documentName: documentTitle(document),
     restrictedFolderId: restricted ? document.folderId : null,
   }
 }
@@ -270,7 +265,7 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
     })
   }
   const internal = input.internal ?? false
-  const personSaysSo = !actingReaderIsAgent() && input.source?.quote === undefined
+  const personSaysSo = !byAgent() && input.source?.quote === undefined
   const decided = input.open
     ? { status: 'open' as const, decidedByUserId: null, decidedByName: null, askedUserId: null, confirmedBy: null, confirmedAt: null }
     : await confirmingOf(session, projectId, input, { leads: desk.reader.leads, personSaysSo })
@@ -291,7 +286,7 @@ export async function recordDecision(session: AuthorizedSession, projectId: stri
       createdBy: session.userId,
       byAgent: wordedByAgent(),
     },
-    { source: kept?.source ?? null, replaces: replacedOf(input.replaces ?? []), reader: desk.reader, actor: actorOf(session) }
+    { source: kept, replaces: replacedOf(input.replaces ?? []), reader: desk.reader, actor: actorOf(session) }
   ).catch(refuseReplacement)
   if (repeated) return { decision: await viewOf(desk, row.id) }
   captureServer({
@@ -355,7 +350,7 @@ export async function decideQuestion(
   const desk = await deskOf(session, projectId, 'write')
   const row = await currentAt(desk, decisionId, input.revision)
   if (row.status !== 'open') throw new ConflictError('This is not an open question.', { reason: DECISION_REFUSAL.notOpen })
-  const decided = await confirmingOf(session, projectId, input, { leads: desk.reader.leads, personSaysSo: !actingReaderIsAgent() })
+  const decided = await confirmingOf(session, projectId, input, { leads: desk.reader.leads, personSaysSo: !byAgent() })
   await change(desk, row, 'decided', {
     ...decided,
     statement: input.statement,

@@ -124,6 +124,14 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     expect((await repo.listDecisionRows(scope(), lead, {}, PAGE)).map((row) => row.statement)).not.toContain('Hier')
   })
 
+  it('lets two decisions that replace each other at the same moment not both through', async () => {
+    const [one, two] = await Promise.all([record('Lift links', confirmed), record('Lift rechts', confirmed)])
+    const replace = (newer: typeof one, earlier: typeof one) =>
+      repo.changeDecision(newer, 'replaces_set', person(LEAD), {}, { replaces: [{ decisionId: earlier.id, onlyFor: null }], reader: lead })
+    const both = await Promise.allSettled([replace(one, two), replace(two, one)])
+    expect(both.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+  })
+
   it('takes one of two changes made from the same reading, and keeps the wording from before', async () => {
     const row = await record('Brüstung 1,10', waiting)
     const both = await Promise.all([
@@ -202,6 +210,9 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
     ).rejects.toThrow()
     await expect(raw(sql`update project_decision_events set actor_user_id = 'x' where decision_id = ${row.id}::uuid`)).rejects.toThrow()
     await expect(raw(sql`delete from project_decision_events where decision_id = ${row.id}::uuid`)).rejects.toThrow()
+    await expect(raw(sql`delete from project_decisions where id = ${row.id}::uuid`)).rejects.toThrow()
+    await expect(raw(sql`update project_decision_sources set quote = 'x' where organization_id = ${ORG}`)).rejects.toThrow()
+    await expect(raw(sql`update project_decisions set internal = true, restricted_folder_ids = '{}' where id = ${row.id}::uuid`)).rejects.toThrow()
   })
 
   it('shows another office nothing and lets it write nothing', async () => {

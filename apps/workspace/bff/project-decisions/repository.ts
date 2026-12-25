@@ -39,7 +39,7 @@ export interface DecisionActor {
 
 export type Replaced = { decisionId: string; onlyFor: string | null }
 export type NewDecision = Omit<ProjectDecisionRow, 'id' | 'number' | 'revision' | 'createdAt' | 'updatedAt'> & { id?: string }
-export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName'>
+export type NewDecisionSource = Pick<ProjectDecisionSourceRow, 'label' | 'quote' | 'documentId' | 'documentName' | 'restrictedFolderId'>
 export type DecisionChanges = Partial<
   Pick<
     ProjectDecisionRow,

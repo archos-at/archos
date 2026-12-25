@@ -7,8 +7,8 @@
 -- `project_decisions` holds one sentence per decision. That one was replaced
 -- is not stored: it follows from a confirmed decision in
 -- `project_decision_replacements` that names no part. The history in
--- `project_decision_events` is only added to; a trigger refuses the rest,
--- except where a decision goes with its project.
+-- `project_decision_events` and the sources are only added to, and a decision is
+-- never deleted alone: the runtime role has no right to.
 --
 -- Locks: the keys take SHARE ROW EXCLUSIVE on `projects` and `documents` until
 -- the commit, so writes there wait and reads do not. All tables are empty.
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
   "restricted_folder_ids" uuid[],
   "revision" integer DEFAULT 1 NOT NULL,
   "created_by" text NOT NULL,
-  "by_agent" boolean DEFAULT false NOT NULL,
+  "by_agent" boolean NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT project_decisions_tenant_key UNIQUE ("id", "project_id", "organization_id"),
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS "project_decisions" (
     CHECK (("status" = 'confirmed') = ("confirmed_by" IS NOT NULL) AND ("confirmed_by" IS NULL) = ("confirmed_at" IS NULL)),
   CONSTRAINT project_decisions_one_person_asked CHECK ("status" <> 'unconfirmed' OR "asked_user_id" IS NOT NULL),
   CONSTRAINT project_decisions_one_decider CHECK ("decided_by_user_id" IS NULL OR "decided_by_name" IS NULL),
-  CONSTRAINT project_decisions_folders_mean_internal CHECK ("restricted_folder_ids" IS NULL OR "internal"),
+  CONSTRAINT project_decisions_folders_mean_internal CHECK ("restricted_folder_ids" IS NULL OR ("internal" AND cardinality("restricted_folder_ids") > 0)),
   CONSTRAINT project_decisions_statement_length CHECK (char_length(btrim("statement")) BETWEEN 1 AND 1000),
   CONSTRAINT project_decisions_team_statement_length
     CHECK ("team_statement" IS NULL OR char_length(btrim("team_statement")) BETWEEN 1 AND 1000),
@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS "project_decision_sources" (
   "quote" text,
   "document_id" uuid,
   "document_name" text,
+  "restricted_folder_id" uuid,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT project_decision_sources_decision_fk
     FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
@@ -118,7 +119,7 @@ CREATE TABLE IF NOT EXISTS "project_decision_events" (
   "revision" integer NOT NULL,
   "act" text NOT NULL,
   "actor_user_id" text NOT NULL,
-  "by_agent" boolean DEFAULT false NOT NULL,
+  "by_agent" boolean NOT NULL,
   "before" jsonb,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT project_decision_events_decision_fk
@@ -135,14 +136,8 @@ CREATE INDEX IF NOT EXISTS "idx_project_decision_events_organization_id" ON "pro
 --> statement-breakpoint
 SELECT secure_table('project_decision_events', 'organization_id = current_org()');
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION project_decision_events_only_added() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-  IF pg_trigger_depth() = 1 THEN
-    RAISE EXCEPTION 'The history of a decision is only added to.' USING ERRCODE = 'restrict_violation';
-  END IF;
-  RETURN coalesce(NEW, OLD);
-END
-$$;
---> statement-breakpoint
-CREATE TRIGGER project_decision_events_only_added BEFORE UPDATE OR DELETE ON "project_decision_events"
-  FOR EACH ROW EXECUTE FUNCTION project_decision_events_only_added();
+-- After secure_table, which grants them. A cascade from the project still deletes: it runs as the owner.
+DO $$ BEGIN
+  EXECUTE format('REVOKE DELETE ON project_decisions FROM %I', rls_role('rw'));
+  EXECUTE format('REVOKE UPDATE, DELETE ON project_decision_sources, project_decision_events FROM %I', rls_role('rw'));
+END $$;

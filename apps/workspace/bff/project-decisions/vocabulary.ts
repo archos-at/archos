@@ -41,7 +41,6 @@ export const DECISION_REFUSAL = {
   moved: 'decision-moved-on',
   notYours: 'not-yours-to-answer',
   notCorrectable: 'not-yours-to-correct',
-  personOnly: 'a-person-confirms',
   nobodyConfirms: 'nobody-can-confirm',
   notOpen: 'not-an-open-question',
   notWaiting: 'not-waiting-for-an-answer',

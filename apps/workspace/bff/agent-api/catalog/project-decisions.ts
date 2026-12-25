@@ -98,6 +98,7 @@ export const projectDecisionOperations = [
     path: '/api/projects/[id]/decisions/answers',
     params: projectParams,
     body: answerDecisionsSchema,
+    personDecides: true,
     load: () => import('@/app/api/projects/[id]/decisions/answers/route'),
   },
 ] as const satisfies readonly AgentOperation[]

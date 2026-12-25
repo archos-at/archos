@@ -44,7 +44,7 @@ export const projectDecisions = pgTable(
     restrictedFolderIds: uuid('restricted_folder_ids').array(),
     revision: integer('revision').notNull().default(1),
     createdBy: text('created_by').notNull(),
-    byAgent: boolean('by_agent').notNull().default(false),
+    byAgent: boolean('by_agent').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -65,7 +65,7 @@ export const projectDecisions = pgTable(
     ),
     onePersonAsked: check('project_decisions_one_person_asked', sql`${table.status} <> 'unconfirmed' OR ${table.askedUserId} IS NOT NULL`),
     oneDecider: check('project_decisions_one_decider', sql`${table.decidedByUserId} IS NULL OR ${table.decidedByName} IS NULL`),
-    foldersMeanInternal: check('project_decisions_folders_mean_internal', sql`${table.restrictedFolderIds} IS NULL OR ${table.internal}`),
+    foldersMeanInternal: check('project_decisions_folders_mean_internal', sql`${table.restrictedFolderIds} IS NULL OR (${table.internal} AND cardinality(${table.restrictedFolderIds}) > 0)`),
     statementLength: check('project_decisions_statement_length', sql`char_length(btrim(${table.statement})) BETWEEN 1 AND ${max(MAX_DECISION_STATEMENT)}`),
     teamStatementLength: check(
       'project_decisions_team_statement_length',
@@ -120,6 +120,8 @@ export const projectDecisionSources = pgTable(
     quote: text('quote'),
     documentId: uuid('document_id'),
     documentName: text('document_name'),
+    /** The restricted folder it lay in: once the document is gone, nothing else says who may read its words. */
+    restrictedFolderId: uuid('restricted_folder_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
@@ -155,7 +157,7 @@ export const projectDecisionEvents = pgTable(
     revision: integer('revision').notNull(),
     act: text('act').$type<DecisionAct>().notNull(),
     actorUserId: text('actor_user_id').notNull(),
-    byAgent: boolean('by_agent').notNull().default(false),
+    byAgent: boolean('by_agent').notNull(),
     before: jsonb('before').$type<Record<string, string | null>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
