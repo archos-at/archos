@@ -542,28 +542,3 @@ class TestTheCoverageGate:
         assert format_results(result, "q").startswith(
             f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n{PDF_PAGES_NOTE}\n\ndocument "
         )
-
-
-class TestTheSearchRetrieverHandle:
-    async def test_teardown_clears_the_warm_up_handle(self, loop_harness):
-        from agent.knowledge import factory
-
-        retriever = _FakeRetriever({})
-        loop_harness(retriever, None)
-
-        async with knowledge_retrieval(_config(), MagicMock()):
-            assert factory._SEARCH_RETRIEVER is retriever
-
-        assert factory._SEARCH_RETRIEVER is None
-
-    async def test_teardown_leaves_a_later_tools_handle(self, loop_harness, monkeypatch):
-        from agent.knowledge import factory
-
-        monkeypatch.setattr(factory, "_SEARCH_RETRIEVER", None)
-        loop_harness(_FakeRetriever({}), None)
-        later = object()
-
-        async with knowledge_retrieval(_config(), MagicMock()):
-            factory.set_search_retriever(later)
-
-        assert factory._SEARCH_RETRIEVER is later

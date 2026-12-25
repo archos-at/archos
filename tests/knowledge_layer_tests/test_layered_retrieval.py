@@ -39,14 +39,6 @@ def _collections(config: KnowledgeRetrievalConfig, session_id: str | None) -> li
 
 
 class TestScopedCollections:
-    def test_legacy_fixed_collection_ignores_session(self):
-        config = KnowledgeRetrievalConfig(
-            collection_name="base_corpus",
-            use_fixed_collection=True,
-            include_session_collection=True,
-        )
-        assert _collections(config, "s_abc") == ["base_corpus"]
-
     def test_raw_conversation_id_is_normalized_to_session_collection(self):
         config = KnowledgeRetrievalConfig(
             collection_name="base_corpus",

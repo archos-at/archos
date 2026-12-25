@@ -231,14 +231,15 @@ async def _inject_memory_header(state: Any, request: JobRequest) -> str | None:
     digest = request.project_memory
     if identity.get("project_id") or identity.get("organization_id"):
         try:
-            from agent.knowledge.project_memory import fetch_memory_digest
+            from agent.knowledge.project_memory import fetch_live_memory
 
-            digest = await asyncio.to_thread(
-                fetch_memory_digest,
+            memory = await asyncio.to_thread(
+                fetch_live_memory,
                 project_id=identity.get("project_id"),
                 organization_id=identity.get("organization_id"),
                 query=request.input_text,
             )
+            digest = memory.digest
         except Exception:
             logger.warning(
                 "Job %s: live memory digest fetch failed; using the digest from submit time",

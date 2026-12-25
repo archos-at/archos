@@ -161,9 +161,6 @@ class BaseRetriever(ABC):
         filters: dict[str, Any] | None = None,
     ) -> RetrievalResult: ...
 
-    async def warm_query(self, query: str) -> None:
-        return None
-
     async def search_grouped(
         self,
         query: str,

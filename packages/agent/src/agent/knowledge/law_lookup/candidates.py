@@ -64,10 +64,6 @@ class Search:
     catalog_path: str = ""
 
 
-def _terms(address: Address, query: str) -> str:
-    return " ".join(part for part in (query.strip(), address.law.strip()) if part)
-
-
 async def collect_candidates(search: Search, address: Address, trace: LookupTrace, as_of: str = "", query: str = ""):
     if as_of:
         return await dated_candidates(search, address, trace, as_of, query)
@@ -105,12 +101,7 @@ def candidate_from_address(address: Address, law: LawSource) -> Candidate | None
         return Candidate(title="", url=address.url, citation_url=address.url, origin="address")
     if not address.document_number:
         return None
-    try:
-        url = law.document_url(address.document_number)
-    except Exception:  # noqa: BLE001 — a number the record cannot place is no address
-        return None
-    if not url:
-        return None
+    url = law.document_url(address.document_number)
     return Candidate(title="", url=url, citation_url=url, document_number=address.document_number, origin="address")
 
 
@@ -281,7 +272,7 @@ def _not_in_force(hit, law: LawSource) -> Candidate:
 async def live_candidates(
     search: Search, address: Address, trace: LookupTrace, query: str = "", as_of: str = ""
 ) -> list[Candidate]:
-    if not search.law.lookup.search:
+    if not search.law.lookup.search or not (query.strip() or address.law):
         return []
     plan = search_plan(search, address, trace, query)
     hits = await _hits(search, _search_args(search.law, plan, as_of))
@@ -293,9 +284,32 @@ async def live_candidates(
 async def dated_candidates(
     search: Search, address: Address, trace: LookupTrace, as_of: str, query: str = ""
 ) -> list[Candidate]:
+    addressed = candidate_from_address(address, search.law)
+    if addressed is not None:
+        named = await _law_at(search, address, trace, addressed)
+        if not named.title:
+            return [named]
+        address = replace(address, law=named.title, territory=named.territory or address.territory)
     kept = await addressed_versions(search, address, trace, as_of)
     kept = kept or await matched_provisions(search, address, trace, query, as_of)
     return kept or await live_candidates(search, address, trace, query, as_of)
+
+
+async def _law_at(search: Search, address: Address, trace: LookupTrace, addressed: Candidate) -> Candidate:
+    if address.link is not None:
+        (found,) = await linked_candidates(search, address, trace)
+        if found.title or not found.fetchable:
+            return found
+    source, sign = search.law.wording.source, search.law.section_sign
+    number = address.sections[0] if address.sections else "1"
+    return replace(
+        addressed,
+        url="",
+        unavailable=(
+            f"{source} finds the text of a past day by the name of the law, and this address names one document. Name "
+            f"the {sign} and the law instead, e.g. instrument='{sign} {number} <law>'"
+        ),
+    )
 
 
 async def matched_provisions(

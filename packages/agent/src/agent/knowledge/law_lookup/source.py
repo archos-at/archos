@@ -37,10 +37,6 @@ class LawSource:
         return self.lookup.namespace or self.source.id
 
     @property
-    def subdivision_short(self) -> str:
-        return self.wording.subdivision_short or self.wording.subdivision
-
-    @property
     def section_sign(self) -> str:
         return self.lookup.locus.units[0].sign
 

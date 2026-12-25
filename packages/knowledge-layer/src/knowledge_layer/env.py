@@ -31,6 +31,3 @@ def env_float(name: str, fallback: float, *, minimum: float = _POSITIVE) -> floa
 
 def env_int(name: str, fallback: int, *, minimum: float = _POSITIVE) -> int:
     return int(env_float(name, float(fallback), minimum=minimum))
-
-
-_OFF_VALUES = frozenset({"false", "0", "no", "off"})

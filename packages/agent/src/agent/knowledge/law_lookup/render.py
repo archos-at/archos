@@ -41,12 +41,13 @@ def format_passages(
     trace: LookupTrace | None = None,
 ) -> str:
     asked = trace or LookupTrace()
+    hits = tuple(_hit(passage, law, _read_on(passage, address, law, asked)) for passage in passages)
     return render_grounding_block(
         GroundingBlock(
             preamble="\n".join([*notes, *_preamble_lines(passages, address, law), *facts]),
             degraded_banner="",
-            hits=tuple(_hit(passage, law, _read_on(passage, address, law, asked)) for passage in passages),
-            lanes=_trace_lanes(passages),
+            hits=hits,
+            lanes=citation_lanes(hits),
             tool=tool,
         )
     )
@@ -248,21 +249,6 @@ def _cut_body(body: str) -> tuple[str, bool]:
     if not body.endswith(TRUNCATION_MARKER):
         return body, False
     return body[: -len(TRUNCATION_MARKER)], True
-
-
-def _trace_lanes(passages: list[Passage]) -> tuple[TraceLane, ...]:
-    chunks = [
-        SimpleNamespace(
-            file_name=passage.citation,
-            page_number=None,
-            content=passage.body,
-            content_type=SimpleNamespace(value="text"),
-            score=passage.score,
-            metadata={"collection": passage.collection, "shelf": "base", "doc_class": DOC_CLASS},
-        )
-        for passage in passages
-    ]
-    return _trace_lanes_for_chunks(chunks, {}, {})
 
 
 def lanes_for_hits(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:

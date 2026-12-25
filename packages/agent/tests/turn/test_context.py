@@ -526,7 +526,7 @@ class TestAConfinedTurnOffersNothingTheWholeProjectReads:
 
     async def test_restricted_memory_served_this_turn_confines_it(self, stubs):
         with bound_use(drawable=()) as use:
-            use.note_recorded()  # what `fetch_memory_digest` does on `restrictedFoldersServed`
+            use.note_recorded()  # what `fetch_live_memory` does on `restrictedFoldersServed`
             context = await self._settled(self._signed())
         assert context.confined is True
 

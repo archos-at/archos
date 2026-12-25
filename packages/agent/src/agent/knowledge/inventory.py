@@ -306,10 +306,6 @@ def allocate_inventory_detailed(
         return kept, drops(kept)
 
     nonempty = [shelf for shelf in user_shelves if groups.get(shelf)]
-    if not nonempty:
-        kept = base_docs[:max_documents]
-        return kept, drops(kept)
-
     share = max(1, max_documents // len(nonempty))
     kept = []
     remainder_pool: list[Any] = []
@@ -389,7 +385,6 @@ def _implied_shelves(groups: dict[Shelf, list[Any]]) -> list[Shelf]:
     implied.add(Shelf.BASE)
     if present & {Shelf.OFFICE_SHELF, Shelf.PROJECT, Shelf.SESSION}:
         implied.add(Shelf.OFFICE_SHELF)
-        implied.add(Shelf.BASE)
     if present & {Shelf.PROJECT, Shelf.SESSION}:
         implied.add(Shelf.PROJECT)
     return [shelf for shelf in _INVENTORY_ORDER if shelf in implied]

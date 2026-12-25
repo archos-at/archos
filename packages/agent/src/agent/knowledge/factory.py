@@ -471,27 +471,3 @@ def clear_collection_summaries(collection: str) -> None:
     _get_document_metadata_store().clear_collection(collection)
 
 
-_SEARCH_RETRIEVER: BaseRetriever | None = None
-
-
-def set_search_retriever(retriever: BaseRetriever | None) -> None:
-    global _SEARCH_RETRIEVER
-    _SEARCH_RETRIEVER = retriever
-
-
-def clear_search_retriever(retriever: BaseRetriever) -> None:
-    global _SEARCH_RETRIEVER
-    if _SEARCH_RETRIEVER is retriever:
-        _SEARCH_RETRIEVER = None
-
-
-async def warm_search_query(query: str) -> None:
-    retriever = _SEARCH_RETRIEVER
-    if retriever is None or not query:
-        return
-    try:
-        from agent.common.query_expansion import augmented_query
-
-        await retriever.warm_query(augmented_query(query, log_miss=False))
-    except Exception:  # noqa: BLE001 - a warm-up is worth less than the turn
-        logger.debug("Search warm-up failed", exc_info=True)

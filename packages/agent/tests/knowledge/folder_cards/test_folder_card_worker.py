@@ -246,6 +246,19 @@ class TestBuildCollection:
         assert [prompt.split("\n")[1] for prompt in model.calls].count("Gutachten/Behörde") == 1
         assert "Gutachten/Behörde" in _paths()
 
+    async def test_a_document_filed_after_the_run_read_the_collection_keeps_its_folder_dirty(self, project):
+        def reply(prompt):
+            if prompt.split("\n")[1] == "Gutachten/Behörde":
+                _file("Lageplan.pdf", "Gutachten")
+            return _abstracts(prompt)
+
+        model = FakeModel(reply)
+
+        await _run(model)
+
+        assert "Lageplan.pdf" not in model.calls[-1]
+        assert _paths() == ["Gutachten"]
+
 
 class TestAFailedFolder:
     @staticmethod
@@ -435,6 +448,10 @@ class TestAFailedRead:
         assert _paths() == []
 
 
+def _dropped(project) -> set[str]:
+    return {path for op, _collection, path, _detail in project.points if op == "delete"}
+
+
 class TestTheQdrantPoint:
     async def test_every_card_the_bff_accepted_gets_its_point_with_the_written_card(self, project):
         await _run(FakeModel(_abstracts))
@@ -452,6 +469,59 @@ class TestTheQdrantPoint:
         await _run(FakeModel(_abstracts))
 
         assert ("proj", "Gutachten/Behörde") not in {(c, p) for _op, c, p, _d in project.points}
+
+    async def test_a_folder_that_left_the_collection_loses_its_point_and_those_below_it(self, project):
+        await _run(FakeModel(_abstracts))
+        project.folders -= {("proj", "Gutachten"), ("proj", "Gutachten/Behörde")}
+        queue.mark("proj", ["Gutachten"], ORG)
+
+        await _run(FakeModel(_abstracts))
+
+        assert _dropped(project) == {"Gutachten", "Gutachten/Behörde"}
+        assert queue.carded_folders("proj") == set()
+
+    async def test_the_nightly_reconcile_drops_a_point_no_run_dropped(self, project):
+        await _run(FakeModel(_abstracts))
+        project.folders.discard(("proj", "Gutachten/Behörde"))
+
+        worker.reconcile_collection("proj", ORG)
+
+        assert _dropped(project) == {"Gutachten/Behörde"}
+
+    async def test_a_point_that_could_not_be_dropped_is_tried_again(self, project, monkeypatch):
+        await _run(FakeModel(_abstracts))
+        project.folders.discard(("proj", "Gutachten/Behörde"))
+        with monkeypatch.context() as down:
+            down.setattr(worker, "_drop_point", lambda collection, path: False)
+            worker.reconcile_collection("proj", ORG)
+
+        worker.reconcile_collection("proj", ORG)
+
+        assert _dropped(project) == {"Gutachten/Behörde"}
+
+    async def test_a_renamed_folder_takes_its_point_along_without_a_model_call(self, project):
+        await _run(FakeModel(_abstracts))
+        project.rename("proj", "Gutachten/Behörde", "Gutachten/Baubehörde")
+        factory.rewrite_document_folder_paths("proj", "Gutachten/Behörde", "Gutachten/Baubehörde")
+        queue.drop("proj", "Gutachten")
+        model = FakeModel(_abstracts)
+
+        await _run(model)
+
+        assert model.calls == []
+        assert _dropped(project) == {"Gutachten/Behörde"}
+        assert project.points[-1][:3] == ("put", "proj", "Gutachten/Baubehörde")
+
+    async def test_a_folder_renamed_in_case_only_keeps_the_point_both_names_share(self, project):
+        await _run(FakeModel(_abstracts))
+        project.rename("proj", "Gutachten/Behörde", "Gutachten/BEHÖRDE")
+        factory.rewrite_document_folder_paths("proj", "Gutachten/Behörde", "Gutachten/BEHÖRDE")
+        queue.drop("proj", "Gutachten")
+
+        await _run(FakeModel(_abstracts))
+
+        assert _dropped(project) == set()
+        assert project.points[-1][:3] == ("put", "proj", "Gutachten/BEHÖRDE")
 
     def test_a_point_that_cannot_be_written_never_fails_the_card(self, monkeypatch, caplog):
         from agent.knowledge import factory as knowledge_factory

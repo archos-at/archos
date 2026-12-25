@@ -32,50 +32,39 @@ from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
 from knowledge_layer.browse import fold
 
-from .constants import _PAGES_ITEM  # noqa: F401
-from .constants import DEFAULT_LINE_LIMIT  # noqa: F401
-from .constants import GLOB_TOOL  # noqa: F401
-from .constants import GREP_TOOL  # noqa: F401
-from .constants import IMAGE_EXTENSIONS  # noqa: F401
-from .constants import LS_TOOL  # noqa: F401
-from .constants import MAX_READ_CHARS  # noqa: F401
-from .constants import MAX_READ_PAGES  # noqa: F401
-from .constants import MAX_SUGGESTIONS  # noqa: F401
-from .constants import MODEL_EXTENSIONS  # noqa: F401
-from .constants import READ_FILE_TOOL  # noqa: F401
-from .constants import SUGGESTION_CUTOFF  # noqa: F401
-from .files import EstateFile  # noqa: F401
-from .files import Resolution  # noqa: F401
-from .files import ToolOutput  # noqa: F401
-from .files import _content_type  # noqa: F401
-from .files import estate_file  # noqa: F401
-from .files import no_such_file  # noqa: F401
-from .glob import _glob_flags  # noqa: F401
-from .glob import _names_of  # noqa: F401
-from .glob import _suggestions  # noqa: F401
-from .glob import children  # noqa: F401
-from .glob import glob_files  # noqa: F401
-from .glob import resolve_in  # noqa: F401
+from .constants import DEFAULT_LINE_LIMIT
+from .constants import MAX_READ_CHARS
+from .constants import MODEL_EXTENSIONS
+from .constants import READ_FILE_TOOL
+from .files import EstateFile
+from .files import Resolution
+from .files import ToolOutput
+from .files import estate_file
+from .glob import children
+from .glob import glob_files
+from .glob import resolve_in
 from .glob import resolve_versioned
-from .pages import PagesRefused  # noqa: F401
-from .pages import pages_for_lines  # noqa: F401
-from .pages import pages_label  # noqa: F401
-from .pages import parse_pages  # noqa: F401
-from .render import ReadRowFacts  # noqa: F401
-from .render import _chunk_hit  # noqa: F401
-from .render import _directory_message  # noqa: F401
-from .render import _empty_message  # noqa: F401
-from .render import _model_message  # noqa: F401
-from .render import _older_revision_notice  # noqa: F401
-from .render import _page_hit  # noqa: F401
-from .render import _pages_field  # noqa: F401
-from .render import _read_preamble  # noqa: F401
-from .render import _read_trailer  # noqa: F401
-from .render import _rebuilt_line  # noqa: F401
-from .render import _render  # noqa: F401
-from .render import _settle_listing  # noqa: F401
-from .render import _settle_read  # noqa: F401
-from .render import _store_down  # noqa: F401
+from .pages import PagesRefused
+from .pages import pages_for_lines
+from .pages import pages_label
+from .pages import parse_pages
+from .render import ReadRowFacts
+from .render import _chunk_hit
+from .render import _directory_message
+from .render import _empty_message
+from .render import _model_message
+from .render import _no_such_pages
+from .render import _older_revision_notice
+from .render import _page_hit
+from .render import _pages_field
+from .render import _read_preamble
+from .render import _read_trailer
+from .render import _rebuilt_line
+from .render import _render
+from .render import _settle_listing
+from .render import _settle_read
+from .render import _store_down
+from .render import _window_trailer
 
 if TYPE_CHECKING:
     from .listing import Listing
@@ -283,8 +272,10 @@ class EstateBackend(BackendProtocol):
             return ToolOutput(_store_down(file), status="error")
         if text is None or (not text.pages and not (wanted and text.page_count)):
             return ToolOutput(_empty_message(file), status="empty")
+        if wanted and not any(number in text.by_number for number in wanted):
+            return ToolOutput(_no_such_pages(file, text, wanted), status="empty")
         if not file.paged:
-            return self._render_window(file, text, offset, limit, note)
+            return self._render_window(file, text, wanted, offset, limit, note)
         mapped_note = ""
         if wanted is None and (offset > 0 or limit != DEFAULT_LINE_LIMIT):
             wanted = pages_for_lines(text.pages, offset, limit)
@@ -323,14 +314,6 @@ class EstateBackend(BackendProtocol):
                 break
             served.append(page)
             used += len(page.text)
-        if not served:
-            beyond = text.page_count and max(wanted) > text.page_count
-            message = (
-                f"{file.path} has {text.page_count} page(s); page(s) {pages_label(wanted)} do not exist."
-                if beyond
-                else f"Page(s) {pages_label(wanted)} of {file.path} hold no text."
-            )
-            return ToolOutput(message, status="empty")
         version = SourceVersion.of(text.served)
         hits = tuple(_page_hit(file, page, budget=MAX_READ_CHARS, version=version) for page in served)
         preamble = _read_preamble(file, text, served)
@@ -340,7 +323,13 @@ class EstateBackend(BackendProtocol):
         return _render(hits, preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 
     def _render_window(
-        self, file: EstateFile, text: stored_pages.PageText, offset: int, limit: int, note: str
+        self,
+        file: EstateFile,
+        text: stored_pages.PageText,
+        wanted: list[int] | None,
+        offset: int,
+        limit: int,
+        note: str,
     ) -> ToolOutput:
         lines = "\n\n".join(page.text for page in text.pages if page.text).split("\n")
         start = max(0, offset)
@@ -353,7 +342,7 @@ class EstateBackend(BackendProtocol):
         )
         hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False, version=SourceVersion.of(text.served))
         preamble = f"{one_line(file.path)}, lines {start + 1}-{end} of {len(lines)}."
-        trailer = f"Next: offset={end}." if end < len(lines) else "That is the whole file."
+        trailer = _window_trailer(text, wanted, end if end < len(lines) else None)
         notices = [line for line in (note, version_line(file.row.file_name, text.served), _rebuilt_line(text)) if line]
         return _render((hit,), preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 

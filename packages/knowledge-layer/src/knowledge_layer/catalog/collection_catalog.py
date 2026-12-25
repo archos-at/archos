@@ -191,13 +191,9 @@ class CollectionCatalog:
         return files_from_payloads(collection_name, (record.payload for record in records))
 
     def list_files(self, collection_name: str) -> list[FileInfo]:
-        try:
-            result = list(self._indexed_files(collection_name).values())
-            logger.info(f"Listed {len(result)} files in {collection_name}")
-            return result
-        except Exception as e:
-            logger.error(f"Failed to list files in {collection_name}: {e}")
-            return []
+        result = list(self._indexed_files(collection_name).values())
+        logger.info(f"Listed {len(result)} files in {collection_name}")
+        return result
 
     def get_document_visual_details(
         self, collection_name: str, file_name: str, *, document_id: str | None = None
