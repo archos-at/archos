@@ -4,7 +4,7 @@ import { useLayoutStore } from '@/features/layout/store'
 import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
 import { isAwaitingServerMessages } from './chat-storage'
-import { hasLiveRun, hasNoUserChatMessages } from '../lib/session-activity'
+import { isEmptyChat } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { turnStateFor } from './messages-store'
 import { runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
@@ -42,8 +42,7 @@ const maybeDiscardAbandonedUploadOnlySession = (
   const conv = conversations.find((c) => c.id === sessionId && c.userId === currentUserId)
   if (!conv) return
   if (isAwaitingServerMessages(conv.id) || hydratingConversationIds.has(conv.id)) return
-  if (!hasNoUserChatMessages(conv.messages)) return
-  if (hasLiveRun(conv.messages)) return
+  if (!isEmptyChat(conv)) return
   if (get().composerDrafts[conv.id]?.trim()) return
 
   const docsInFlight = useDocumentsStore
