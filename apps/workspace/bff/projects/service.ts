@@ -20,11 +20,11 @@ import { getProjectOverviewData } from './overview-query'
 import { projectOverviewReader } from './overview-reader'
 import {
   closingProblem,
-  canTransition,
   invalidTransition,
   isProjectClosed,
   keptWhenClosed,
   openToOrganizationWhenClosed,
+  PROJECT_LIFECYCLE,
   type ProjectOutcome,
 } from './project-status'
 import { dateToMonth, isMonth, monthToDate, type Month } from './month'
@@ -319,7 +319,7 @@ export async function setProjectStatus(
   const current = await findProjectInOrg(projectId, session.organizationId)
   if (!current) throw new NotFoundError()
   const from = current.status
-  if (!canTransition(from, change.status)) {
+  if (!PROJECT_LIFECYCLE.canTransition(from, change.status)) {
     throw new ConflictError(`A ${from} project cannot become ${change.status}.`, invalidTransition(from, change.status))
   }
 

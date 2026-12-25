@@ -1,13 +1,10 @@
 import { collectPages } from '@/lib/api/offset-page'
 import { z } from 'zod'
-import { isMonth, type Month } from './month'
 import { PROJECT_STATUSES } from './project-status'
-import type { ProjectPersonInput, ProjectRecordView } from './project-record-types'
+import { projectRecordViewSchema, type ProjectPersonInput, type ProjectRecordView } from './project-record-types'
 
 export const PROJECT_MEMBER_ROLES = ['project-viewer', 'project-contributor', 'project-editor', 'project-admin'] as const
 export type ProjectMemberRoleSlug = (typeof PROJECT_MEMBER_ROLES)[number]
-
-const month = z.custom<Month>((value) => typeof value === 'string' && isMonth(value), 'A month, YYYY-MM.')
 
 const projectBasicsSchema = z.object({
   id: z.string().min(1),
@@ -15,28 +12,6 @@ const projectBasicsSchema = z.object({
   status: z.enum(PROJECT_STATUSES),
 })
 export type ProjectBasics = z.infer<typeof projectBasicsSchema>
-
-const personViewSchema = z.object({
-  id: z.string().nullable(),
-  kind: z.enum(['member', 'former', 'added']),
-  userId: z.string().nullable(),
-  name: z.string(),
-  function: z.string().nullable(),
-  company: z.string().nullable(),
-  startedOn: month.nullable(),
-  endedOn: month.nullable(),
-})
-
-const peopleRecordSchema = z.object({
-  address: z.string().nullable(),
-  startedOn: month.nullable(),
-  startedOnIsDefault: z.boolean(),
-  endedOn: month.nullable(),
-  people: z.array(personViewSchema),
-  rosterKnown: z.boolean(),
-  canEdit: z.boolean(),
-  canErase: z.boolean(),
-}) satisfies z.ZodType<ProjectRecordView>
 
 const rosterMemberSchema = z.object({
   organizationMembershipId: z.string().min(1),
@@ -102,7 +77,7 @@ export function createParticipantsClient(fetchImpl: ParticipantsFetch = defaultF
       return projectBasicsSchema.parse(await request(fetchImpl, projectPath(projectId), 'GET'))
     },
     async peopleRecord(projectId) {
-      return peopleRecordSchema.parse(await request(fetchImpl, `${projectPath(projectId)}/project-record`, 'GET'))
+      return projectRecordViewSchema.parse(await request(fetchImpl, `${projectPath(projectId)}/project-record`, 'GET'))
     },
     async roster(projectId) {
       try {
