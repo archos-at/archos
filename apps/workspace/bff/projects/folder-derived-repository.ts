@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, or, sql, type AnyColumn } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { executeRows } from '@/lib/db/execute-rows'
 import { withTenant } from '@/lib/db/tenant-context'
+import { conversations } from '@/lib/db/schema/conversations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
 import { messages } from '@/lib/db/schema/messages'
@@ -106,6 +107,26 @@ export async function markAnswersSourceDeleted(
   }
 }
 
+const noHoldOn = (kind: 'conversation' | 'project', id: AnyColumn, organizationId: string) =>
+  sql`(${id} IS NULL OR NOT legal_hold_blocks(${kind}, ${id}::text, ${organizationId}))`
+
+export async function conversationsWithoutHold(organizationId: string, conversationIds: readonly string[]): Promise<string[]> {
+  if (conversationIds.length === 0) return []
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.organizationId, organizationId),
+          inArray(conversations.id, [...conversationIds]),
+          noHoldOn('conversation', conversations.id, organizationId)
+        )
+      )
+  )
+  return rows.map((row) => row.id)
+}
+
 export async function replaceRemovedAnswers(
   organizationId: string,
   messageIds: readonly string[],
@@ -122,7 +143,13 @@ export async function replaceRemovedAnswers(
       db
         .update(messages)
         .set({ content: REMOVED_ANSWER_TEXT, metadata: sql`${mark}::jsonb` })
-        .where(and(eq(messages.organizationId, organizationId), inArray(messages.id, chunk)))
+        .where(
+          and(
+            eq(messages.organizationId, organizationId),
+            inArray(messages.id, chunk),
+            noHoldOn('conversation', messages.conversationId, organizationId)
+          )
+        )
         .returning({ id: messages.id })
     )
     replaced += rows.length
@@ -145,7 +172,9 @@ export async function deleteMemoryDrawnFrom(
       .where(
         and(
           eq(projectMemory.organizationId, organizationId),
-          or(fromFolders, ...fromConversations)
+          or(fromFolders, ...fromConversations),
+          noHoldOn('project', projectMemory.projectId, organizationId),
+          noHoldOn('conversation', projectMemory.sourceConversationId, organizationId)
         )
       )
       .returning({ id: projectMemory.id })
