@@ -3,6 +3,6 @@
 # date: 2026-12-25
 fixes:
   - >
-    A warning that a statement of an answer contradicts its source now names the statement, what the source says and
-    the source, when you open the steps of the answer. A contradiction held against nothing you could open yourself is
-    no longer counted.
+    A warning that a statement of an answer contradicts its source now names the statement and what the source says,
+    when you open the steps of the answer, and the document it contradicts when the source is a document. A
+    contradiction held against nothing you could open yourself is no longer counted.
