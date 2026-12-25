@@ -54,7 +54,7 @@ function editionsOf(graph: KnowledgeGraph, workId: string): readonly GraphEditio
   return index.get(workId) ?? []
 }
 
-export type EditionFor = (workId: string) => EditionOnDay
+type EditionFor = (workId: string) => EditionOnDay
 
 function datedEdition(edition: GraphEdition, work: GraphWork | undefined): DatedEdition {
   const countsFromIssue = !work || !LAW_KINDS.has(work.kind) || edition.owner === 'office'
@@ -67,7 +67,7 @@ function datedEdition(edition: GraphEdition, work: GraphWork | undefined): Dated
   }
 }
 
-export function editionsInForceAt(graph: KnowledgeGraph, date: string): EditionFor {
+function editionsInForceAt(graph: KnowledgeGraph, date: string): EditionFor {
   return (workId) => {
     const work = graph.works.get(workId)
     const editions = editionsOf(graph, workId).map((edition) => datedEdition(edition, work))
@@ -331,8 +331,8 @@ export function resolveChain(
   leafId: string,
   date: string,
   building: BuildingScope | null = null,
-  editionFor: EditionFor = editionsInForceAt(graph, date),
 ): ResolvedChain {
+  const editionFor = editionsInForceAt(graph, date)
   const chain = chainAt(leafId, date, graph)
   const relations = effectiveRelations(graph, date)
   const superseded = supersededWorks(graph, relations)
