@@ -140,6 +140,7 @@ export const decisions = {
   takenBack: 'The confirmation is taken back. It waits for an answer again.',
   takenBackAndHolds: 'The confirmation is taken back. {count, plural, one {{statements} holds again.} other {{statements} hold again.}}',
   holdsAgain: '“{statement}” holds again.',
+  staysReplaced: '“{statement}” stays replaced. Something else was recorded since.',
   quoted: '“{statement}”',
   askAgain: {
     title: 'Ask {name} again',

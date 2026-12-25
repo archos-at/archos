@@ -43,6 +43,14 @@ describe('a hint for a decision being typed', () => {
     })
   })
 
+  it('cuts a long sentence without leaving half a character, which the other side would refuse', async () => {
+    vi.mocked(listHolding).mockResolvedValue([held(1, `${'a'.repeat(119)}🏠${'b'.repeat(378)}🏠`, 'Haustechnik')])
+    answers({ folder: null, conflicts: [] })
+    await suggest(`${'c'.repeat(499)}🏠`)
+    const { statement, folders, held: sent } = JSON.parse(String(vi.mocked(agentHostFetch).mock.calls[0]![1]?.body))
+    for (const text of [statement, folders[0].examples[0], sent[0].statement]) expect(text.isWellFormed()).toBe(true)
+  })
+
   it('passes on nothing it did not ask about', async () => {
     answers({ folder: 'Erfunden', conflicts: ['d9', 'd2'] })
     expect(await suggest()).toEqual({ folder: null, conflicts: ['d2'] })

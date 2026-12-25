@@ -142,6 +142,7 @@ export const decisions: typeof en = {
   takenBack: 'Die Bestätigung ist zurückgenommen. Es wartet wieder auf eine Antwort.',
   takenBackAndHolds: 'Die Bestätigung ist zurückgenommen. {count, plural, one {{statements} gilt wieder.} other {{statements} gelten wieder.}}',
   holdsAgain: '„{statement}“ gilt wieder.',
+  staysReplaced: '„{statement}“ bleibt ersetzt. Inzwischen wurde etwas anderes festgehalten.',
   quoted: '„{statement}“',
   askAgain: {
     title: '{name} noch einmal fragen',

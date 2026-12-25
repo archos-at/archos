@@ -942,6 +942,18 @@ it('says what holds again, and stays on the page', async () => {
   expect(heading()).toHaveTextContent('Zink')
 })
 
+it.each([
+  { standing: 'confirmed', said: '“Holzzaun” holds again.' },
+  { standing: 'replaced', said: '“Holzzaun” stays replaced. Something else was recorded since.' },
+] as const)('says after undoing an end how it stands now: $standing', async ({ standing, said }) => {
+  const fence = decision(1, 'Holzzaun', { standing: 'outdated', may: { takeBack: true } })
+  log = [fence]
+  write = () => answered({ ...fence, standing })
+  const user = show(fence)
+  await press(user, 'holdsAgain')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith(said))
+})
+
 it('says who reads an internal decision once it is passed on, and leaves it', async () => {
   log = [waits(1, 'Nachlass 3 %', { folder: 'Honorar', internal: true, readByNames: ['Renate', 'Mia'], createdByName: 'Renate' }), decision(2, 'Pauschale', { folder: 'Honorar' })]
   const passedOn = log[0]

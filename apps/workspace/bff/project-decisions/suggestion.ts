@@ -19,14 +19,15 @@ const TIMEOUT_MS = 6_000
 const answerSchema = z.object({ folder: z.string().nullable(), conflicts: z.array(z.string()) })
 const NOTHING: DecisionSuggestion = { folder: null, conflicts: [] }
 
-const inItsPlace = ({ statement, appliesTo }: Holding): string => (appliesTo ? `${appliesTo}: ${statement}` : statement).slice(0, SENTENCE_LENGTH)
+const cut = (text: string, length: number): string => text.slice(0, length).toWellFormed()
+const inItsPlace = ({ statement, appliesTo }: Holding): string => cut(appliesTo ? `${appliesTo}: ${statement}` : statement, SENTENCE_LENGTH)
 
 function foldersOf(newestFirst: readonly Holding[]): { name: string; examples: string[] }[] {
   const examples = new Map<string, string[]>()
   for (const { folder, statement } of newestFirst) {
     if (folder === null) continue
     const known = examples.get(folder) ?? []
-    if (known.length < EXAMPLES_PER_FOLDER) examples.set(folder, [...known, statement.slice(0, EXAMPLE_LENGTH)])
+    if (known.length < EXAMPLES_PER_FOLDER) examples.set(folder, [...known, cut(statement, EXAMPLE_LENGTH)])
   }
   return [...examples].slice(0, MOST_FOLDERS).map(([name, some]) => ({ name, examples: some }))
 }
@@ -42,7 +43,7 @@ export async function suggestForDecision(session: AuthorizedSession, projectId: 
     const response = await agentHostFetch(`${backend}/v1/decision-suggestion`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...internalServiceHeaders(backend), 'x-organization-id': session.organizationId },
-      body: JSON.stringify({ statement: statement.slice(0, SENTENCE_LENGTH), folders: foldersOf(holding), held }),
+      body: JSON.stringify({ statement: cut(statement, SENTENCE_LENGTH), folders: foldersOf(holding), held }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
