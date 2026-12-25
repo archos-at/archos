@@ -39,6 +39,7 @@ const mapped = (row: ListedConversation, known: Conversation | undefined, curren
     temporary: row.temporary === true,
     startedByAgent: row.startedByAgent === true,
     shared: row.shared === true,
+    attention: locked ? null : (row.attention ?? null),
     subjectResourceType: locked ? null : row.subjectResourceType === 'document' ? 'document' : (known?.subjectResourceType ?? null),
     subjectResourceId: locked ? null : (row.subjectResourceId ?? known?.subjectResourceId ?? null),
   }
@@ -97,6 +98,7 @@ export const createSessionServerSyncSlice: StateCreator<
   Pick<
     SessionsSlice,
     | 'loadServerConversations'
+    | 'expireServerSides'
     | 'hydrateConversationMessages'
     | '_lockConversation'
   >
@@ -235,6 +237,10 @@ export const createSessionServerSyncSlice: StateCreator<
     if (!place) return loadSide(projectId, place).then(() => undefined)
     if (wantConversationId) return askForLink(projectId, place, wantConversationId)
     return loadSideOnce(projectId, place)
+  },
+
+  expireServerSides: () => {
+    for (const load of sideLoads.values()) if (load.settled) load.at = 0
   },
 
   hydrateConversationMessages: async (conversationId: string) => {

@@ -194,8 +194,8 @@ export const research: typeof en.research = {
 
 
   sessionsPanel: {
-    title: 'Chatverlauf',
-    close: 'Chatverlauf schließen',
+    title: 'Alle Chats',
+    close: 'Alle Chats schließen',
     countLabel: '{count, plural, one {# Chat} other {# Chats}}',
     countLabelOne: '1 Chat',
     syncedNote:

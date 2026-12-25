@@ -48,6 +48,20 @@ const overviewBody = {
   recentDocuments: [{ id: 'doc-1', filename: 'Projektbeschreibung.pdf', fileSize: 52128, contentType: 'application/pdf', status: 'completed', createdAt: '2026-10-21T13:29:00.000Z' }],
 }
 
+it('a conversation says what calls the person there, as the rail does with its dot', () => {
+  const chat = (id: string, attention: unknown) => ({ id, title: `Chat ${id}`, visibility: 'private', updatedAt: '2026-10-21T13:28:00.000Z', attention })
+  const rows = [chat('a', { waits: true, unread: 'answered' }), chat('b', { waits: false, unread: 'answered' }), chat('c', { waits: false, unread: 'failed' }), chat('d', null)]
+  const text = printed('conversation-list', { conversations: rows, nextCursor: null })
+  expect(text).toContain('calls the person')
+  const line = (id: string) => text.split('\n').find((one) => one.startsWith(`${id} |`)) ?? ''
+  expect(['a', 'b', 'c', 'd'].map((id) => line(id).match(/waits for their answer|unread answer|answer failed/)?.[0])).toEqual([
+    'waits for their answer',
+    'unread answer',
+    'answer failed',
+    undefined,
+  ])
+})
+
 describe('the project overview print', () => {
   it('prints key facts once with their source, the counts and recent documents, without internal fields', () => {
     const text = printed('project-overview-get', overviewBody)

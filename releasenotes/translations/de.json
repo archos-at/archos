@@ -316,6 +316,10 @@
     "de": "Ein Chat lässt sich neben dem Nachrichtenfeld auf temporär umstellen. Der Assistent merkt sich daraus nichts, und der Chat weist darauf hin, solange die Einstellung aktiviert ist."
   },
   {
+    "en": "A chat in which ARCHOS asked something back before its first answer now gets a name too, and names are short enough to fit the list.",
+    "de": "Auch ein Chat, in dem ARCHOS vor der ersten Antwort zurückgefragt hat, bekommt jetzt einen Namen. Die Namen sind so kurz, dass sie in die Liste passen."
+  },
+  {
     "en": "A chat keeps the laws ARCHOS looked up in it after the weekly cleanup, so it can still quote and reopen them later in that chat. Leftovers of a deleted chat or a removed attachment are still cleaned up.",
     "de": "Ein Chat behält die Gesetze, die ARCHOS darin nachgeschlagen hat, auch nach der wöchentlichen Bereinigung, sodass ARCHOS sie in diesem Chat weiterhin zitieren und erneut öffnen kann. Überreste eines gelöschten Chats oder eines entfernten Anhangs werden weiterhin bereinigt."
   },
@@ -358,6 +362,10 @@
   {
     "en": "A chat whose deletion failed while Piloti was briefly unreachable is now deleted automatically once Piloti is back, instead of staying hidden until someone deleted it again.",
     "de": "Ein Chat, dessen Löschung fehlschlug, weil Piloti kurz nicht erreichbar war, wird jetzt automatisch gelöscht, sobald Piloti wieder erreichbar ist, statt ausgeblendet zu bleiben, bis jemand ihn erneut löscht."
+  },
+  {
+    "en": "A chat with a new answer you have not read yet stands in bold, without a dot.",
+    "de": "Ein Chat mit einer neuen Antwort, die Sie noch nicht gelesen haben, steht fett in der Liste, ohne Punkt."
   },
   {
     "en": "A chat without a project no longer offers to mention a colleague with @, and no longer speaks of a project in its input field. To bring someone in, share the chat through Teilen.",
@@ -2406,6 +2414,10 @@
   {
     "en": "A slow AI can no longer stop Piloti from taking notes at all. The note-taking step now gives up on its own and works again with the very next question, instead of going quiet for everyone.",
     "de": "Eine langsame KI kann Piloti nicht mehr davon abhalten, überhaupt Notizen zu machen. Der Schritt für Notizen gibt jetzt von selbst auf und funktioniert bei der nächsten Frage wieder, statt für alle still zu bleiben."
+  },
+  {
+    "en": "A small ochre dot marks the chats that go no further without you, because ARCHOS asked you something or an answer broke off. They stand on top, also after a reload and on your other devices, until you have answered.",
+    "de": "Ein kleiner ockerfarbener Punkt zeigt die Chats, in denen es ohne Sie nicht weitergeht, weil ARCHOS Sie etwas gefragt hat oder eine Antwort abgebrochen ist. Sie stehen ganz oben, auch nach dem Neuladen und auf Ihren anderen Geräten, bis Sie geantwortet haben."
   },
   {
     "en": "A sorted table fades into its new order. In the project intake, the questions that follow from an answer open below it.",
@@ -7732,6 +7744,10 @@
     "de": "Sie können das Auflösen einer Annotation aus Ihrem Posteingang jetzt einige Sekunden lang mit „Rückgängig“ zurücknehmen, bevor etwas gespeichert wird."
   },
   {
+    "en": "Rest the pointer on a chat to see its full name, what it is waiting for and when it was last active.",
+    "de": "Bleiben Sie mit dem Mauszeiger auf einem Chat, sehen Sie seinen ganzen Namen, worauf er wartet und wann er zuletzt aktiv war."
+  },
+  {
     "en": "Resting on a pin says „Eingebracht von Ihnen“ and „bei Ihnen“, and the tip stays inside the panel. An open annotation is handed on, or taken from its holder, with „Weitergeben“, and names its holder once, on a disc in their colour.",
     "de": "Wenn Sie auf einer Markierung verweilen, werden „Eingebracht von Ihnen“ und „bei Ihnen“ angezeigt; der Hinweis bleibt im Panel. Eine offene Anmerkung können Sie mit „Weitergeben“ weiterreichen oder von der zuständigen Person übernehmen; deren Name erscheint einmalig in einem Kreis in ihrer Farbe."
   },
@@ -8940,6 +8956,10 @@
     "de": "Der Chatverlauf gibt nicht mehr an, dass Ihre Chats nur in diesem Browser gespeichert sind. Sie werden in Ihrem Arbeitsbereich gespeichert und sind auf jedem Gerät verfügbar, auf dem Sie sich anmelden."
   },
   {
+    "en": "The chat list in the sidebar is short and quiet: your five latest chats by name, and „All chats“ always as the last line.",
+    "de": "Die Chatliste in der Seitenleiste ist kurz und ruhig: Ihre fünf letzten Chats mit Namen, und „Alle Chats“ steht immer in der letzten Zeile."
+  },
+  {
     "en": "The chat now tells you before a usage budget runs out: at 80 and 95 percent, when the month's pace would use it up early, and once it is spent, with when it renews and who can raise it.",
     "de": "Der Chat informiert Sie jetzt, bevor Ihr Nutzungskontingent aufgebraucht ist: bei 80 und 95 Prozent, wenn es bei aktuellem Verbrauchstempo vor Monatsende erschöpft wäre, und nach dem Verbrauch – mit Angabe, wann es erneuert wird und wer es erhöhen kann."
   },
@@ -9110,6 +9130,10 @@
   {
     "en": "The document viewer can now tell you whether your office has dealt with a passage before: \"Im Büro nachsehen\" on a cited or selected passage answers in one line, such as \"In 3 Projekten und der Büroablage gefunden\", and lists the passages project by project, each as a quotation with its document, Fassung and page.",
     "de": "Der Dokumenten-Viewer kann Ihnen jetzt sagen, ob Ihr Büro eine Passage schon einmal bearbeitet hat: „Im Büro nachsehen“ bei einer zitierten oder ausgewählten Passage liefert eine einzeilige Antwort, etwa „In 3 Projekten und der Büroablage gefunden“, und listet die Passagen projektweise auf, jeweils als Zitat mit Dokument, Fassung und Seite."
+  },
+  {
+    "en": "The dot also shows when the sidebar is folded, on your phone's menu, and on the other half of the switch between Personal and Project.",
+    "de": "Den Punkt sehen Sie auch in der eingeklappten Seitenleiste, am Menü auf dem Handy und auf der anderen Hälfte des Umschalters zwischen Persönlich und Projekt."
   },
   {
     "en": "The dots in the effort slider no longer seem to slide along with the handle. They now stay in place and grow denser as you turn the effort up.",
