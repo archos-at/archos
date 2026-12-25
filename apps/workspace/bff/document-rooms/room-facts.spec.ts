@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
-import { roomTotals } from './room-facts'
+import { printedArea, roomTotals } from './room-facts'
 import type { RoomPageView, RoomView } from './wire'
 
 const measurement = (value: number): TapeMeasurement => ({
@@ -83,5 +83,20 @@ describe('roomTotals', () => {
       stamps: 1,
       stampsFit: 1,
     })
+  })
+})
+
+describe('printedArea', () => {
+  it.each([
+    ['1.234,56 m²', 1234.56],
+    ["1'234.56 m²", 1234.56],
+    ['F: 1 234,56 m²', 1234.56],
+    ['23.456 m²', 23.456],
+  ])('reads %s with its thousands', (printed, value) => {
+    expect(printedArea({ printedArea: printed })?.value).toBe(value)
+  })
+
+  it.each(['Büro 1 105,23 m²', '1.250 m²'])('reads no number out of %s, which can mean two', (printed) => {
+    expect(printedArea({ printedArea: printed })).toBeNull()
   })
 })
