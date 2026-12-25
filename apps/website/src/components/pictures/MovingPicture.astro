@@ -1,0 +1,59 @@
+---
+import '../../styles/pictures.css';
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import { CROPS, PICTURES, type Crop, type PictureName } from '../../lib/pictures';
+import { SCREENSHOT_QUALITY } from '../../lib/media';
+
+interface Props {
+  name: PictureName;
+  locale: Locale;
+  alt: string;
+  /** The first picture on the page: loaded before anything else. */
+  first?: boolean;
+  class?: string;
+}
+
+const { name, locale, alt, first = false, class: className } = Astro.props;
+const files = import.meta.glob<{ default: ImageMetadata }>('../../assets/pictures/stills/*.webp', { eager: true });
+const still = (crop: Crop) => {
+  const file = files[`../../assets/pictures/stills/${name}-${crop}-${locale}.webp`];
+  if (!file && !import.meta.env.DEV) throw new Error(`No still picture ${name}-${crop}-${locale}: run "bun run stills"`);
+  return file?.default;
+};
+const { hold } = copy[locale];
+const crops = Object.keys(CROPS) as Crop[];
+const sources = await Promise.all(
+  crops.filter(still).map(async (crop) => {
+    const [width, height] = PICTURES[name][crop];
+    const src = still(crop) as ImageMetadata;
+    const widths = [Math.round(width * 0.6), width, Math.round(width * 1.5), src.width].filter((w) => w <= src.width);
+    return { crop, width, height, image: await getImage({ src, widths, quality: SCREENSHOT_QUALITY }) };
+  }),
+);
+const [wide] = sources;
+const ratios = Object.fromEntries(crops.map((crop) => [`--${crop}`, PICTURES[name][crop].join(' / ')]));
+---
+
+<div class:list={['picture', className]} data-picture={name} style={ratios}>
+  {wide && <picture>
+    {sources.slice(1).map(({ crop, image, width, height }) => <source media={CROPS[crop]} srcset={image.srcSet.attribute} sizes="100vw" width={width} height={height} />)}
+    <img
+      src={wide.image.src}
+      srcset={wide.image.srcSet.attribute}
+      sizes="(min-width: 1280px) 1216px, 100vw"
+      width={wide.width}
+      height={wide.height}
+      alt={alt}
+      loading={first ? 'eager' : 'lazy'}
+      fetchpriority={first ? 'high' : undefined}
+      decoding="async"
+    />
+  </picture>}
+  <template><slot /></template>
+  <button type="button" class="picture-hold" data-hold data-pause={hold.pause} data-resume={hold.resume} aria-label={hold.pause} hidden>
+    <svg viewBox="0 0 12 12" aria-hidden="true"><path class="is-pause" d="M2 1h3v10H2zM7 1h3v10H7z" /><path class="is-play" d="M2 1l9 5-9 5z" /></svg>
+  </button>
+</div>

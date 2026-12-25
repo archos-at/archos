@@ -1,0 +1,153 @@
+---
+import plan from '../../assets/pictures/plan.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import identity, { withName } from '../../lib/identity';
+import Face from './Face.astro';
+import Icon from './Icon.astro';
+import MovingPicture from './MovingPicture.astro';
+
+interface Props {
+  locale: Locale;
+  alt: string;
+  class?: string;
+}
+
+const { locale, alt, class: className } = Astro.props;
+const c = withName(copy[locale]);
+const { notes } = c;
+const { people, agent } = notes;
+const short = (name: string) => name.split(' ')[0];
+const ARROW = 'M1.5 1.5 1.5 16.2 5.6 12.6 8.4 18.6 11.1 17.4 8.4 11.5 14 11.5Z';
+const present = [['jonathan', people.jonathan], ['lena', people.lena], ['tobias', people.tobias]] as const;
+const threads = [
+  { number: 1, by: 'tobias', name: people.tobias, ...notes.first, answers: true },
+  { number: 2, by: 'jonathan', name: people.jonathan, ...notes.second, answers: false },
+] as const;
+---
+
+<MovingPicture name="notes" locale={locale} alt={alt} class={className}>
+  <div class="app-window" data-looking={notes.says.looking} data-thanks={notes.says.thanks} data-soon={notes.says.soon}>
+    <div class="app-bar">
+      <p class="app-file"><span class="is-desktop">{notes.project}_</span>{notes.file}</p>
+      <div class="app-faces">
+        {present.map(([person, name]) => <button type="button" data-show={person} aria-label={`${name} ${notes.show}`}><Face name={name} person={person} /></button>)}
+      </div>
+      <span class="app-button is-desktop" aria-hidden="true">{c.askAgent}</span>
+      <span class="app-button is-desktop" aria-hidden="true">{c.details}</span>
+      <span class="app-button is-icon is-desktop" aria-hidden="true"><Icon name="ellipsis" /></span>
+      <span class="app-button is-icon is-bare" aria-hidden="true"><Icon name="x" /></span>
+    </div>
+    <div class="app-desk">
+      <div class="app-sheet" data-plan>
+        <img src={plan.src} width={plan.width} height={plan.height} alt={notes.drawing} draggable="false" />
+        <button type="button" class="notes-area" data-area aria-label={agent.place}><i></i><span class="app-dot app-pops" data-dot>1</span></button>
+        {threads.map((thread) => (
+          <>
+            <button type="button" class="app-pin" data-pin={thread.number} data-person={thread.by} aria-expanded="false" aria-label={`${notes.note} ${thread.number}, ${thread.name}`}>{thread.number}</button>
+            <div class="app-card app-pops" data-card={thread.number} data-person={thread.by}>
+              <div class="app-head">
+                <span class="app-pin is-filled" aria-hidden="true">{thread.number}</span>{notes.note}
+                <button type="button" class="app-button is-icon is-bare" data-close aria-label={c.close}><Icon name="x" /></button>
+              </div>
+              <p class="app-turn"><Face name={thread.name} person={thread.by} />{short(thread.name)}<Icon name="arrow-right" /><Face name={people.lena} person="lena" />{short(people.lena)}<em>· {thread.ask}</em></p>
+              <div class="app-thread">
+                <div class="app-message"><Face name={thread.name} person={thread.by} /><div><strong>{thread.name}</strong> <small>{thread.when}</small><p>{thread.body}</p></div></div>
+                {thread.answers && <div class="grows" data-answer><div><div class="app-message"><Face name={people.lena} person="lena" /><div><strong>{people.lena}</strong> <small>{c.now}</small><p>{notes.first.answer}</p></div></div></div></div>}
+              </div>
+              <p class="app-entry" aria-hidden="true" data-entry={thread.number}><span>{notes.reply}</span><span class="app-mention">{notes.askHere}</span><span class="app-send"><Icon name="arrow-up" /></span></p>
+            </div>
+          </>
+        ))}
+        {(['jonathan', 'lena'] as const).map((person) => (
+          <span class="app-cursor" data-cursor={person} data-person={person} aria-hidden="true">
+            <svg viewBox="0 0 18 20"><path d={ARROW} /></svg>
+            <span class="is-name">{short(people[person])}<span class="is-desktop"> {people[person].split(' ')[1]}</span></span>
+            <span class="is-saying"><small>{people[person]}</small><span data-says></span></span>
+          </span>
+        ))}
+      </div>
+      <span class="app-pager is-desktop" aria-hidden="true"><Icon name="chevron-left" /><b>1</b><span>/ 1</span><Icon name="chevron-right" /><i></i><Icon name="minus" /><Icon name="plus" /></span>
+      <span class="app-tool is-desktop" aria-hidden="true"><Icon name="message-square-plus" /></span>
+    </div>
+    <section class="app-card app-pops notes-agent" data-agent>
+      <div class="app-head notes-agent-head"><span class="app-glyph"><Icon name="sparkles" /></span><strong>{identity.name}</strong><small>{agent.region}</small></div>
+      <div class="notes-agent-body">
+        <p class="app-quote">{agent.question}</p>
+        <div class="takes-turns">
+          <p class="fades" data-working-line><span class="app-shimmer">{agent.working}</span></p>
+          <div class="grows" data-spoken><p class="notes-agent-answer"><span class="app-dot" aria-hidden="true">1</span><span data-text={agent.answer}>{agent.answer}</span></p></div>
+        </div>
+        <div class="grows" data-sources><div><p class="notes-agent-sources">{notes.sources.map((source, i) => <button type="button" class="app-source" data-source={i} data-shelf={source.shelf} aria-expanded="false"><Icon name={source.shelf === 'law' ? 'scale' : 'file-text'} />{source.title}</button>)}</p></div></div>
+      </div>
+      {notes.sources.map((source, i) => (
+        <div class="app-card app-pops app-peek" data-peek={i}>
+          <p data-shelf={source.shelf}><Icon name={source.shelf === 'law' ? 'scale' : 'file-text'} />{c.shelves[source.shelf as keyof typeof c.shelves]}</p>
+          <strong>{source.title}</strong><small>{source.page}</small>
+          <blockquote>{source.quote}</blockquote>
+          <p aria-hidden="true">{c.openAtPage}<Icon name="chevron-right" /></p>
+        </div>
+      ))}
+    </section>
+  </div>
+  <template data-mine>
+    <button type="button" class="app-pin" data-pin="3" data-person="visitor" aria-expanded="true" aria-label={notes.mine.label}>3</button>
+    <div class="app-card app-pops" data-card="3" data-person="visitor">
+      <div class="app-head"><span class="app-pin is-filled" aria-hidden="true">3</span>{notes.note}<button type="button" class="app-button is-icon is-bare" data-close aria-label={c.close}><Icon name="x" /></button></div>
+      <form class="app-entry"><input aria-label={notes.mine.label} placeholder={notes.mine.placeholder} maxlength="80" autocomplete="off" /><button class="app-send" aria-label={notes.mine.send}><Icon name="arrow-up" /></button></form>
+      <div class="app-thread" hidden><div class="app-message"><div><strong>{c.you}</strong> <small>{c.now}</small><p data-body></p></div></div></div>
+    </div>
+  </template>
+</MovingPicture>
+
+<style is:global>
+  [data-picture="notes"] .app-window { left: 40px; right: 40px; top: 32px; bottom: -14px; --k: 0.6161; --pan: 0; }
+  [data-picture="notes"] .app-sheet { left: 24px; top: 16px; width: calc(1740 * var(--k) * 1px); height: calc(484 * var(--k) * 1px); translate: calc(var(--pan) * var(--k) * -1px); transition: translate 1100ms cubic-bezier(0.65, 0, 0.35, 1); cursor: crosshair; touch-action: manipulation; }
+  [data-picture="notes"] .app-sheet > img { display: block; width: 100%; height: auto; pointer-events: none; }
+  [data-picture="notes"] [data-draft] { display: contents; }
+  [data-picture="notes"] .app-pager { left: 50%; bottom: 26px; translate: -50%; }
+  [data-picture="notes"] .app-tool { right: 14px; top: 104px; }
+  [data-picture="notes"] button.app-pin { left: calc(var(--x) * var(--k) * 1px); top: calc(var(--y) * var(--k) * 1px); }
+  [data-picture="notes"] .app-sheet .app-card { left: calc(var(--x) * var(--k) * 1px); top: calc(var(--y) * var(--k) * 1px); width: 272px; }
+  [data-picture="notes"] [data-pin="1"] { --x: 648; --y: 200; }
+  [data-picture="notes"] [data-card="1"] { --x: 706; --y: 26; }
+  [data-picture="notes"] [data-pin="2"] { --x: 446; --y: 262; }
+  [data-picture="notes"] [data-card="2"] { --x: 540; --y: 130; }
+
+  .notes-area { position: absolute; z-index: 2; left: calc(1160 * var(--k) * 1px); top: calc(376 * var(--k) * 1px); width: calc(170 * var(--k) * 1px); height: calc(66 * var(--k) * 1px); padding: 0; border: 0; background: none; }
+  .notes-area > i { position: absolute; inset: 0; border: 1.5px dashed var(--app-mark); border-radius: 4px; background: color-mix(in oklch, var(--app-mark) 7%, transparent); clip-path: inset(-2px calc((1 - var(--drawn, 1)) * 100% - 2px) calc((1 - var(--drawn, 1)) * 100% - 2px) -2px); transition: background-color 160ms; }
+  .notes-area:hover > i { background: color-mix(in oklch, var(--app-mark) 14%, transparent); }
+  .notes-area > .app-dot { position: absolute; left: -10px; top: -10px; box-shadow: 0 0 0 1.5px var(--app-paper); transform-origin: 50% 50%; }
+  .notes-area > .app-dot[data-on] { transition-timing-function: ease-out, cubic-bezier(0.2, 1.5, 0.4, 1), linear; }
+
+  .notes-agent { right: 78px; top: 84px; width: 280px; }
+  .notes-agent-head { padding: 8px 12px; border-bottom: 1px solid var(--app-line); }
+  .notes-agent-head strong { color: var(--app-ink); font-size: 12px; font-weight: 500; }
+  .notes-agent-head small { font-size: 11px; }
+  .notes-agent-body { padding: 12px 12px 6px; }
+  .notes-agent-body .takes-turns { margin-top: 10px; min-height: 26px; }
+  .notes-agent-body .app-shimmer { font-size: 12px; }
+  .notes-agent-answer { display: flex; gap: 8px; }
+  .notes-agent-sources { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 8px; }
+  .notes-agent .app-peek { right: calc(100% + 10px); top: 0; transform-origin: 100% 50%; }
+
+  [data-crop="middle"] .app-window { --pan: 400; left: 20px; right: 20px; }
+  [data-crop="middle"] .notes-agent { right: 24px; }
+  [data-crop="middle"] .app-tool { display: none; }
+  [data-crop="narrow"] .app-window { --k: 0.7; --pan: 612; left: 12px; right: 12px; top: 16px; }
+  [data-crop="narrow"] .app-window.is-panned { --pan: 392; }
+  [data-crop="narrow"] .is-desktop { display: none; }
+  [data-crop="narrow"] .app-sheet { left: 0; top: 40px; }
+  [data-crop="narrow"] [data-card="1"] { --x: 700; --y: -46; }
+  [data-crop="narrow"] [data-card="2"] { --x: 508; --y: 40; }
+  [data-crop="narrow"] .notes-area { left: calc(940 * var(--k) * 1px); }
+  [data-crop="narrow"] .notes-agent { left: 10px; right: 10px; top: auto; bottom: 52px; width: auto; }
+  [data-crop="narrow"] .notes-agent .app-peek { left: 0; right: 0; top: auto; bottom: calc(100% + 8px); width: auto; transform-origin: 50% 100%; }
+</style>
+
+<script>
+  import { mountPicture } from '../../scripts/pictures/player';
+  import { directNotes } from '../../scripts/pictures/notes';
+
+  document.querySelectorAll<HTMLElement>('[data-picture="notes"]').forEach((root) => mountPicture(root, directNotes));
+</script>
