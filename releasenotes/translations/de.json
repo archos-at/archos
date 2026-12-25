@@ -12412,6 +12412,10 @@
     "de": "Sie können ein Gebäudemodell in der aktuellen Ansicht annotieren: Kamera, Schnitt und ausgewählte Elemente bleiben mit der Annotation verknüpft. Diese funktioniert wie eine Annotation auf einer Zeichnung – mit Eintrag im Posteingang, Frist und Thread. „Zur Ansicht wechseln“ öffnet die Ansicht erneut."
   },
   {
+    "en": "You can ask ARCHOS what was decided in a project, or have it write down a decision, which it never confirms for you.",
+    "de": "Sie können ARCHOS fragen, was in einem Projekt beschlossen wurde, oder ARCHOS eine Entscheidung festhalten lassen, die es Ihnen nie bestätigt."
+  },
+  {
     "en": "You can ask the agent about a specific version of a file, for example \"Plan.pdf@v2\". Each time it reads a file, it says which version it read and whether a newer version or an open draft exists.",
     "de": "Sie können den Agenten nach einer bestimmten Version einer Datei fragen, zum Beispiel „Plan.pdf@v2“. Jedes Mal, wenn er eine Datei liest, gibt er an, welche Version er gelesen hat und ob eine neuere Version oder ein offener Entwurf vorhanden ist."
   },
@@ -12678,6 +12682,10 @@
   {
     "en": "Your phone's keyboard finally knows what each field is for: the key that sends a message says \"send\", the one that runs a search says \"search\", and a search box stops capitalising and autocorrecting what you type — so looking for a file by its exact name finds it.",
     "de": "Die Tastatur Ihres Smartphones erkennt endlich, wofür die einzelnen Felder gedacht sind: Die Taste zum Senden einer Nachricht heißt „Senden“, jene für eine Suche „Suchen“, und in einem Suchfeld werden Ihre Eingaben weder automatisch großgeschrieben noch korrigiert – so finden Sie Dateien über ihren exakten Namen."
+  },
+  {
+    "en": "Your project's Ablage now has a place for decisions: write down in one sentence what was decided, sort it into folders, and attach the files or pages it rests on. A decision holds once whoever made it has confirmed it, and one that was replaced can still be found.",
+    "de": "Die Ablage Ihres Projekts bietet jetzt einen Platz für Entscheidungen: Halten Sie in einem Satz fest, was entschieden wurde, ordnen Sie die Entscheidung in Ordner ein und hängen Sie die Dateien oder Seiten an, auf denen sie beruht. Eine Entscheidung gilt, sobald sie von der Person bestätigt wurde, die sie getroffen hat, und auch ersetzte Entscheidungen bleiben auffindbar."
   },
   {
     "en": "Your question stays at the top while the answer arrives, and a short answer no longer jumps down at the end.",
