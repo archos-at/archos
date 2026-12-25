@@ -6,17 +6,6 @@ import type { PhotoCapture } from '@/lib/documents/photo-capture'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 
-export function documentAskQuestion(name: string, kind: 'open' | 'keyPoints' | 'oib' = 'open'): string {
-  switch (kind) {
-    case 'keyPoints':
-      return `Was sind die Kernaussagen in „${name}“?`
-    case 'oib':
-      return `Welche OIB-Stellen gelten für „${name}“?`
-    default:
-      return `Was steht in „${name}“?`
-  }
-}
-
 export type OutsideProjectShelf = 'office_shelf' | 'personal'
 
 export type DocumentShelfPlace = { projectId: string } | { projectId: null; shelf: OutsideProjectShelf }

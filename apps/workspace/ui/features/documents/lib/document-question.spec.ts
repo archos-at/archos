@@ -1,14 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { documentAskQuestion, documentQuestionArrival, documentQuestionHref } from './document-question'
-
-describe('documentAskQuestion', () => {
-  it('names the file so the agent can retrieve it', () => {
-    expect(documentAskQuestion('Brandschutz.pdf')).toContain('Brandschutz.pdf')
-    expect(documentAskQuestion('Brandschutz.pdf', 'keyPoints')).toContain('Brandschutz.pdf')
-    expect(documentAskQuestion('Brandschutz.pdf', 'oib')).toContain('Brandschutz.pdf')
-  })
-})
+import { documentQuestionArrival, documentQuestionHref } from './document-question'
 
 describe('documentQuestionHref', () => {
   it('opens chat with the file as subject and no canned question', () => {
