@@ -114,12 +114,12 @@ function targetEdition(graph: KnowledgeGraph, relation: GraphRelation, editionFo
   return determined(graph, editionFor(relation.toId))
 }
 
-function supersededWorks(graph: KnowledgeGraph, relations: readonly GraphRelation[]): Set<string> {
+function supersededByAnotherWork(graph: KnowledgeGraph, relations: readonly GraphRelation[]): Set<string> {
   return new Set(
     relations
       .filter((relation) => relation.relationType === 'supersedes')
-      .map((relation) => endWork(graph, relation.toId, relation.toType))
-      .filter((id): id is string => id !== null),
+      .filter((relation) => endWork(graph, relation.fromId, relation.fromType) !== endWork(graph, relation.toId, relation.toType))
+      .map((relation) => relation.toId),
   )
 }
 
@@ -140,8 +140,9 @@ function lawSeeds(
       continue
     }
     const found = editionFor(work.id)
-    if (found.status === 'determined') seeds.push({ workId: work.id, editionId: found.edition.id, route })
-    else if (found.reason !== 'no_edition_in_force') undetermined.push({ workId: work.id, reason: found.reason })
+    if (found.status === 'determined') {
+      if (!superseded.has(found.edition.id)) seeds.push({ workId: work.id, editionId: found.edition.id, route })
+    } else if (found.reason !== 'no_edition_in_force') undetermined.push({ workId: work.id, reason: found.reason })
   }
   return { seeds, undetermined }
 }
@@ -335,7 +336,7 @@ export function resolveChain(
   const editionFor = editionsInForceAt(graph, date)
   const chain = chainAt(leafId, date, graph)
   const relations = effectiveRelations(graph, date)
-  const superseded = supersededWorks(graph, relations)
+  const superseded = supersededByAnotherWork(graph, relations)
   const { seeds, undetermined } = lawSeeds(graph, chain, superseded, editionFor)
   const bindings = followRoutes(graph, seeds, relations, editionFor)
   const displaced = displacements(graph, bindings, relations)

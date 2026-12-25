@@ -277,6 +277,24 @@ describe('law and routes', () => {
     expect(usesOf(resolveChain(withdrawn, 'AT-9', '2026-11-10'), 'work:rvs')).toMatchObject([{ role: 'information' }])
   })
 
+  it('lets a law take the place of another, or of one edition of it, and leaves the editions of one law to their dates', () => {
+    const supersedes = (from: string, to: string) => binds('supersedes', from, to, { relationType: 'supersedes', mode: null })
+    const building = (day: string, ...relations: object[]) => {
+      const dated = [
+        ...AUSTRIA,
+        edition('bo-wien-2018', 'bo-wien', null, { inForceFrom: '2018-09-01', inForceTo: '2024-01-01' }),
+        edition('bo-wien-2024', 'bo-wien', null, { inForceFrom: '2024-01-01' }),
+      ]
+      return usesOf(resolveChain(graphFromProposals(parse([...dated, ...relations])), 'AT-9', day), 'work:bo-wien').map((use) => use.editionId)
+    }
+    const amended = supersedes('edition:bo-wien-2024', 'edition:bo-wien-2018')
+    expect(building('2026-11-10', amended)).toEqual(['edition:bo-wien-2024'])
+    expect(building('2020-01-01', amended)).toEqual(['edition:bo-wien-2018'])
+    expect(building('2026-11-10', supersedes('work:wbtv', 'edition:bo-wien-2018'))).toEqual(['edition:bo-wien-2024'])
+    expect(building('2026-11-10', supersedes('work:wbtv', 'edition:bo-wien-2024'))).toEqual([])
+    expect(building('2026-11-10', supersedes('work:wbtv', 'work:bo-wien'))).toEqual([])
+  })
+
   it('reads the scope of the edition chosen for the date, not of another edition of the work (ADR-0178)', () => {
     const thresholds: Record<string, number> = { 'oib-rl-6-2023': 22, 'oib-rl-6-2025': 25 }
     const scoped = graphFromProposals(
