@@ -117,15 +117,6 @@ class CollectionCatalog:
             metadata={"embed_model": self.embed_model_name},
         )
 
-    def create_collection(
-        self,
-        name: str,
-        description: str | None = None,
-        metadata: dict[str, Any] | None = None,
-    ) -> CollectionInfo:
-        info = self._collection_info(name)
-        return info.model_copy(update={"description": description}) if description else info
-
     def delete_collection(self, name: str) -> bool:
         try:
             self._store().delete_scope(name)

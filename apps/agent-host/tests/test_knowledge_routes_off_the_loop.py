@@ -35,10 +35,6 @@ class _RecordingIngestor:
             name=name, backend="test", created_at=datetime(2026, 1, 1), updated_at=datetime(2026, 1, 1)
         )
 
-    def create_collection(self, name, description=None, metadata=None):
-        self._record("create_collection")
-        return self.get_collection(name)
-
     def delete_collection(self, name):
         self._record("delete_collection")
         return True
@@ -101,19 +97,17 @@ async def test_the_ingestor_is_never_called_on_the_event_loop(client, ingestor, 
     async with client as http:
         listed = await http.get("/v1/collections/proj_a/documents")
         details = await http.get("/v1/collections/proj_a/documents/plan.pdf/visual-details")
-        created = await http.post("/v1/collections", json={"name": "proj_b"})
         fetched = await http.get("/v1/collections/proj_b")
         dropped = await http.delete("/v1/collections/proj_b")
 
     assert [row["file_name"] for row in listed.json()] == ["plan.pdf"]
     assert details.json() == {"details": [{"page": 1, "description": "Grundriss"}]}
-    assert created.status_code == 201 and fetched.json()["name"] == "proj_b"
+    assert fetched.json()["name"] == "proj_b"
     assert dropped.json() == {"success": True, "collection": "proj_b"}
 
     called = {name for name, _ in ingestor.calls}
     assert called >= {
         "get_collection",
-        "create_collection",
         "delete_collection",
         "list_files",
         "get_document_visual_details",

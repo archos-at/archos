@@ -107,8 +107,6 @@ class AdapterComplianceTest:
             return all(r.passed for r in self.results)
 
         print("\n--- Phase 2: Collection Management ---")
-        self.results.append(self._run_test("Create collection", self._test_create_collection))
-
         self.results.append(self._run_test("Get collection", self._test_get_collection))
 
         self.results.append(self._run_test("List collections (includes new)", self._test_list_collections))
@@ -159,18 +157,6 @@ class AdapterComplianceTest:
             return False, "Retriever.backend_name is empty"
 
         return True, f"Ingestor: '{ingestor_name}', Retriever: '{retriever_name}'"
-
-    def _test_create_collection(self):
-        from agent.knowledge.schema import CollectionInfo
-
-        result = self.ingestor.create_collection(name=self.collection_name, description="Compliance test collection")
-
-        if not isinstance(result, CollectionInfo):
-            return False, f"Expected CollectionInfo, got {type(result)}"
-        if result.name != self.collection_name:
-            return False, f"Name mismatch: expected '{self.collection_name}', got '{result.name}'"
-
-        return True, f"Created '{result.name}'"
 
     def _test_get_collection(self):
         from agent.knowledge.schema import CollectionInfo

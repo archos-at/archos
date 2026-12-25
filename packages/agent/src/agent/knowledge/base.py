@@ -222,14 +222,6 @@ class BaseIngestor(ABC):
     def backend_name(self) -> str: ...
 
     @abstractmethod
-    def create_collection(
-        self,
-        name: str,
-        description: str | None = None,
-        metadata: dict[str, Any] | None = None,
-    ) -> CollectionInfo: ...
-
-    @abstractmethod
     def delete_collection(self, name: str) -> bool: ...
 
     @abstractmethod
