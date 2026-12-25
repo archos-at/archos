@@ -36,7 +36,10 @@ export function navigation(locale: Locale) {
           link('changelog', ui.changelog),
         ],
       },
-      { title: ui.footerKnowledge, links: [link('blog', ui.navBlog)] },
+      {
+        title: ui.footerKnowledge,
+        links: [link('glossary', ui.navGlossary), link('architectureAi', ui.navArchitectureAi), link('blog', ui.navBlog)],
+      },
       {
         title: ui.footerCompany,
         links: [

@@ -7,8 +7,8 @@
  *   bun ci/checks/check_brand_rules.mjs --require-build   also fail when no built pages exist
  *   bun run check                                       in apps/website (runs this after astro check)
  *
- * Copy: every string of the website's dictionaries (apps/website/src/i18n/ui.ts and
- * src/i18n/pages/*.ts), both locales. Bun runs it because the dictionaries are TypeScript.
+ * Copy: every string of the website's dictionaries (apps/website/src/i18n/ui.ts,
+ * src/i18n/pages/*.ts and the entries in src/i18n/glossary and src/i18n/states), both locales. Bun runs it because the dictionaries are TypeScript.
  * CSS: the website's own CSS (src/styles/site.css, <style> blocks in .astro files) and the
  * design system's stylesheets (packages/brand/css/*.css: components, motion, covers, status, blocks).
  * Media: the built pages in apps/website/dist/client, when a build exists, for the AI tag.
@@ -201,11 +201,12 @@ function filesUnder(dir, suffix) {
 }
 
 async function dictionaries() {
-  const pages = readdirSync(join(WEBSITE, 'src/i18n/pages')).filter((f) => f.endsWith('.ts'))
   const out = []
-  for (const file of pages) {
-    const mod = await import(join(WEBSITE, 'src/i18n/pages', file))
-    out.push({ file: `src/i18n/pages/${file}`, copy: mod.default, filled: false })
+  for (const dir of ['src/i18n/pages', 'src/i18n/glossary', 'src/i18n/states']) {
+    for (const name of readdirSync(join(WEBSITE, dir)).filter((f) => f.endsWith('.ts') && f !== 'index.ts')) {
+      const mod = await import(join(WEBSITE, dir, name))
+      out.push({ file: `${dir}/${name}`, copy: mod.default, filled: false })
+    }
   }
   const ui = await import(join(WEBSITE, 'src/i18n/ui.ts'))
   out.push({ file: 'src/i18n/ui.ts', copy: { de: ui.t('de'), en: ui.t('en') }, filled: true })
