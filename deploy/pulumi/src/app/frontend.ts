@@ -4,7 +4,7 @@ import { DeployConfig } from '../config'
 import { appPullPolicy, frontendImage } from '../config/images'
 import { assertHpaTargetIsProportional, assertMemoryFitsLimit, toResourceRequirements } from '../config/resources'
 import { commonLabels } from "../platform/namespaces";
-import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
+import { installCpuHpa, installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
 import {
   ROLLOUT,
@@ -17,7 +17,6 @@ import { AppSecrets, AppWiring, frontendEnv } from "./config";
 import { installMcpAdmissionSecret, platformMcpServerEnv } from "../platform/mcp-gateway";
 import { formerAgentOriginsEnv } from "./former-domain";
 import { PORT, UID } from "../constants";
-import { cpuUtilizationTarget } from "../config/cpu-requests";
 
 export interface Frontend {
   deployment: k8s.apps.v1.Deployment;
@@ -111,34 +110,7 @@ export function installFrontend(
     { provider: w.provider, dependsOn: deployment },
   );
 
-  const hpa = new k8s.autoscaling.v2.HorizontalPodAutoscaler(
-    "frontend",
-    {
-      metadata: { name: "frontend", namespace: w.namespace, labels },
-      spec: {
-        scaleTargetRef: {
-          apiVersion: "apps/v1",
-          kind: "Deployment",
-          name: deployment.metadata.name,
-        },
-        minReplicas: cfg.frontend.minReplicas,
-        maxReplicas: cfg.frontend.maxReplicas,
-        metrics: [
-          {
-            type: "Resource",
-            resource: {
-              name: "cpu",
-              target: {
-                type: "Utilization",
-                averageUtilization: cpuUtilizationTarget(cfg.frontend.hpaCpuTargetPercent),
-              },
-            },
-          },
-        ],
-      },
-    },
-    { provider: w.provider, dependsOn: deployment },
-  );
+  const hpa = installCpuHpa("frontend", w.namespace, w.provider, labels, deployment, cfg.frontend);
 
   const pdb = installPdb("frontend", w.namespace, w.provider, labels, [deployment]);
 

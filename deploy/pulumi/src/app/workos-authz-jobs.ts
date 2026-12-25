@@ -7,7 +7,7 @@ import { commonLabels } from "../platform/namespaces";
 import { hardenedContainerSecurityContext } from "../platform/security";
 import { JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, UID } from "../constants";
 import { AppSecrets, AppWiring } from "./config";
-import { authzCatalogEnv } from "./job-env";
+import { auditSchemaEnv, authzCatalogEnv } from "./job-env";
 import { logicalName } from "../names";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
@@ -44,7 +44,7 @@ function workosJob(
                 image: frontendImage(cfg),
                 imagePullPolicy: appPullPolicy(cfg, frontendImage(cfg)),
                 securityContext: hardenedContainerSecurityContext(),
-                command: ["node", `dist-scripts/${script}`, "--apply"],
+                command: ["node", script, "--apply"],
                 env,
                 resources: scaledCpuRequest(LIGHT_WORKER_RESOURCES),
               },
@@ -66,8 +66,26 @@ export function reconcileAuthzCatalog(
   return workosJob(
     logicalName("grid-app-authz-catalog"),
     "authz-catalog",
-    "provision-workos-authz.mjs",
+    "dist-scripts/provision-workos-authz.mjs",
     authzCatalogEnv(cfg),
+    w,
+    cfg,
+    secrets,
+    dependsOn,
+  );
+}
+
+export function reconcileAuditSchemas(
+  w: AppWiring,
+  cfg: DeployConfig,
+  secrets: AppSecrets,
+  dependsOn: pulumi.Resource[],
+): k8s.batch.v1.Job {
+  return workosJob(
+    logicalName("grid-app-audit-schemas"),
+    "audit-schemas",
+    "scripts/provision-workos-audit-schemas.mjs",
+    auditSchemaEnv(),
     w,
     cfg,
     secrets,

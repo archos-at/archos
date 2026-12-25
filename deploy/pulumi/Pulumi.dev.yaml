@@ -19,8 +19,6 @@ config:
   grid-oib:seaweedfsGrowVolume: "true"
   grid-oib:seaweedfsBucket: grid-documents
   grid-oib:seaweedfsAccessKey: grid
-  grid-oib:seaweedfsBackendReadSecretKey:
-    secure: AAABAMgLCSPRIGVbS+2Qqu/PaTFNt6j3hrxVVJ5q4noYPVAHqbOErFG7vBMa8KN/e+wmVSy5uybmUvk0FgSeE0TNvRELoEnJLMf+Az7WREs=
   grid-oib:seaweedfsFilerStore: postgres
   grid-oib:seaweedfsFilerStorageSize: 10Gi
   grid-oib:seaweedfsPerOrgBuckets: "true"

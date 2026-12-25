@@ -36,10 +36,34 @@ const ROUTES = [
 ]
 
 /**
+ * A POST that waits as long as its signal says. `fetch` gives up on the answer's headers after
+ * 300 s, below the longest budgets above.
+ *
+ * @typedef {(url: string, options: { method: string, headers: Record<string, string>,
+ *   signal: AbortSignal }) => Promise<Response>} Post
+ * @type {Post}
+ */
+function patientPost(url, options) {
+  /** @type {typeof import('node:http')} */
+  const { request } = require(url.startsWith('https:') ? 'node:https' : 'node:http')
+  return new Promise((resolve, reject) => {
+    request(url, options, (answer) => {
+      /** @type {Buffer[]} */
+      const chunks = []
+      answer.on('data', (chunk) => chunks.push(chunk))
+      answer.on('error', reject)
+      answer.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: answer.statusCode })))
+    })
+      .on('error', reject)
+      .end()
+  })
+}
+
+/**
  * One cycle of one route. Returns the route's JSON answer, or null when it failed.
  *
  * @param {{ backendUrl: string, internalToken: string }} config
- * @param {typeof fetch} fetchImpl
+ * @param {Post} fetchImpl
  * @param {{ failed(f: { kind: string, detail: string }): void, succeeded(): void }} streak
  * @param {{ route: string, timeoutMs: number }} job
  * @param {Pick<Console, 'log' | 'error'>} [log]
@@ -71,9 +95,9 @@ async function runOnce(config, fetchImpl, streak, { route, timeoutMs }, log = co
  * Run every route now, then each on its own period, one cycle at a time per route.
  *
  * @param {{ backendUrl: string, internalToken: string }} config
- * @param {typeof fetch} [fetchImpl]
+ * @param {Post} [fetchImpl]
  */
-function start(config, fetchImpl = fetch) {
+function start(config, fetchImpl = patientPost) {
   for (const job of ROUTES) {
     const streak = createFailureStreak({ label: `${LOG} ${job.route}`, escalateAfter: escalationTicks(job.everyMs) })
     const tick = async () => {
@@ -98,4 +122,4 @@ if (require.main === module) {
   start(configFromEnv())
 }
 
-module.exports = { ROUTES, configFromEnv, runOnce, start }
+module.exports = { ROUTES, configFromEnv, patientPost, runOnce, start }

@@ -244,8 +244,6 @@ def main(argv: list[str]) -> int:
         description="Name each image by what goes into it, and decide which images a CI run must build."
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("hashes").add_argument("rev", nargs="?", default="HEAD")
-    sub.add_parser("inputs").add_argument("image", choices=[image.name for image in IMAGES])
     sub.add_parser("build-args").add_argument("image", choices=[image.name for image in IMAGES])
     plan = sub.add_parser("plan")
     side = plan.add_mutually_exclusive_group(required=True)
@@ -254,12 +252,6 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     week = iso_week(datetime.datetime.now(datetime.UTC).date())
-    if args.command == "hashes":
-        print(json.dumps(hashes(args.rev, week=week), indent=2))
-        return 0
-    if args.command == "inputs":
-        print("\n".join(inputs(next(image for image in IMAGES if image.name == args.image))))
-        return 0
     if args.command == "build-args":
         for key, value in build_args(next(image for image in IMAGES if image.name == args.image)).items():
             print(f"{key}={value}")

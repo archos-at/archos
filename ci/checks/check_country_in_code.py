@@ -209,39 +209,12 @@ def measure(root: Path, paths: list[str], tokens: Tokens) -> dict[str, list[Hit]
     return {key: hits for key, hits in found.items() if hits}
 
 
-def area(key: str) -> str:
-    parts = key.rstrip("/").split("/")
-    depth = 3 if parts[:2] in (["apps", "workspace"], ["packages", "agent"]) else 2
-    if parts[:4] == ["packages", "agent", "src", "agent"]:
-        depth = 5
-    return "/".join(parts[: min(depth, len(parts) - (0 if key.endswith("/") else 1))])
-
-
 def explain(found: dict[str, list[Hit]], only: list[str]) -> None:
     for key in sorted(found):
         if only and not any(key == path or key.startswith(path.rstrip("/") + "/") for path in only):
             continue
         for (kind, text), count in sorted(Counter((hit.kind, hit.text) for hit in found[key]).items()):
             print(f"{key}\t{kind}\t{text}\t{count}")
-
-
-def summarise(found: dict[str, list[Hit]]) -> None:
-    kinds = sorted({hit.kind for hits in found.values() for hit in hits})
-    rows: dict[str, Counter[str]] = {}
-    keys: Counter[str] = Counter()
-    for key, hits in found.items():
-        rows.setdefault(area(key), Counter()).update(hit.kind for hit in hits)
-        keys[area(key)] += 1
-    print("| Area | Paths | Hits | " + " | ".join(kinds) + " |")
-    print("|---|---:|---:|" + "---:|" * len(kinds))
-    for name, row in sorted(rows.items(), key=lambda item: -sum(item[1].values())):
-        print(
-            f"| `{name}` | {keys[name]} | {sum(row.values())} | " + " | ".join(str(row[kind]) for kind in kinds) + " |"
-        )
-    total = Counter(hit.kind for hits in found.values() for hit in hits)
-    print(
-        f"| **Total** | {len(found)} | {sum(total.values())} | " + " | ".join(str(total[kind]) for kind in kinds) + " |"
-    )
 
 
 def _too_many(key: str, count: int, allowed: int) -> str:
@@ -257,7 +230,6 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--update", action="store_true", help="Lower and remove baseline entries; never raise one.")
     mode.add_argument("--rebaseline", action="store_true", help="Record the tree as it is, new hits included.")
     mode.add_argument("--explain", nargs="*", metavar="PATH", help="Print every hit (path, kind, text, count).")
-    mode.add_argument("--summary", action="store_true", help="Print the hits by area and kind as a table.")
     parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
     if sys.version_info < (3, 14):
@@ -265,15 +237,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     root = Path.cwd()
-    whole = args.update or args.rebaseline or args.summary or args.explain is not None
+    whole = args.update or args.rebaseline or args.explain is not None
     named = None if whole else named_files(root, args.paths, SHARED, *ROOTS)
     paths = tracked_sources(root) if named is None else [path for path in named if is_checked(path)]
     found = measure(root, paths, load_tokens(root / TOKENS))
     if args.explain is not None:
         explain(found, args.explain)
-        return 0
-    if args.summary:
-        summarise(found)
         return 0
     current = {key: len(hits) for key, hits in found.items()}
     baseline = ratchet.load(root / BASELINE)

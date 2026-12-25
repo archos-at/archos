@@ -353,18 +353,15 @@ infra:
   # The Node version every job of this tier runs on (setup-node reads it).
   - '.node-version'
   - 'deploy/**'
-  # Parsed by image-dockerfiles.spec.ts and index-online-index-adoption.spec.ts.
+  # Parsed by image-dockerfiles.spec.ts.
   - 'apps/website/Dockerfile'
   - 'apps/website/runtime/server.mjs'
   - 'apps/workspace/migrations/**'
-  - 'apps/workspace/tests/test-utils/sql-statements.ts'
   # deploy/pulumi/src/platform/inbound-mail-worker.spec.ts reads the public site's
   # help and privacy paths the Worker's refusal links to.
   - 'contracts/public-site.json'
   # deploy/pulumi/src/app/housekeeping.spec.ts holds the CronJobs to the housekeeping routes.
   - 'contracts/housekeeping-routes.json'
-  # deploy/pulumi/src/data/qdrant-alerts.spec.ts reads the runbook it links.
-  - 'docs/deployment/qdrant-runbook.md'
   # deploy/pulumi/src/app/image-dockerfiles.spec.ts holds the converter image to every brand face.
   - 'packages/document-design/default/design.json'
   - 'packages/document-design/default/fonts/**'

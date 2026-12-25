@@ -4,14 +4,13 @@ import { DeployConfig } from '../config'
 import { appPullPolicy, webImage } from '../config/images'
 import { assertHpaTargetIsProportional, assertMemoryFitsLimit, toResourceRequirements } from '../config/resources'
 import { webPosthogEnv } from "./posthog-env";
-import { webCmsEnv } from "../platform/cms";
-import { webMailEnv, webMailPodAnnotations } from "./web-mail";
+import { webCmsEnv, webCmsSecretValues } from "../platform/cms";
+import { webMailEnv, webMailSecretValues } from "./web-mail";
 import { commonLabels } from "../platform/namespaces";
-import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
+import { installCpuHpa, installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
-import { ROLLOUT, gracefulShutdown, surgeRollout } from "../platform/rollout";
+import { ROLLOUT, gracefulShutdown, secretChecksum, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
 import { PORT, UID } from "../constants";
-import { cpuUtilizationTarget } from "../config/cpu-requests";
 
 export const WEB_HEALTH_PATH = "/healthz";
 
@@ -20,6 +19,11 @@ export interface Web {
   service: k8s.core.v1.Service;
   hpa: k8s.autoscaling.v2.HorizontalPodAutoscaler;
   pdb: k8s.policy.v1.PodDisruptionBudget;
+}
+
+export function webPodAnnotations(cfg: DeployConfig): Record<string, pulumi.Input<string>> {
+  const values = { ...webMailSecretValues(cfg), ...webCmsSecretValues(cfg) };
+  return Object.keys(values).length > 0 ? secretChecksumAnnotations(secretChecksum(values)) : {};
 }
 
 export function installWeb(
@@ -44,7 +48,7 @@ export function installWeb(
         selector: { matchLabels: labels },
         ...surgeRollout(ROLLOUT.web),
         template: {
-          metadata: { labels, annotations: webMailPodAnnotations(cfg) },
+          metadata: { labels, annotations: webPodAnnotations(cfg) },
           spec: {
             enableServiceLinks: false, // see platform/security.ts — service-link env collisions
             imagePullSecrets,
@@ -109,34 +113,7 @@ export function installWeb(
     { provider, dependsOn: deployment },
   );
 
-  const hpa = new k8s.autoscaling.v2.HorizontalPodAutoscaler(
-    "web",
-    {
-      metadata: { name: "web", namespace, labels },
-      spec: {
-        scaleTargetRef: {
-          apiVersion: "apps/v1",
-          kind: "Deployment",
-          name: deployment.metadata.name,
-        },
-        minReplicas: cfg.web.minReplicas,
-        maxReplicas: cfg.web.maxReplicas,
-        metrics: [
-          {
-            type: "Resource",
-            resource: {
-              name: "cpu",
-              target: {
-                type: "Utilization",
-                averageUtilization: cpuUtilizationTarget(cfg.web.hpaCpuTargetPercent),
-              },
-            },
-          },
-        ],
-      },
-    },
-    { provider, dependsOn: deployment },
-  );
+  const hpa = installCpuHpa("web", namespace, provider, labels, deployment, cfg.web);
 
   const pdb = installPdb("web", namespace, provider, labels, [deployment]);
 

@@ -1,6 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import { bool, num } from "./readers";
-import type { ResourceSpec } from "./resources";
+import type { CpuScaledTier, QueueWorkerTier, ResourceSpec } from "./resources";
 
 export function backendAutoscaled(c: { backend: BackendConfig }): boolean {
   return !c.backend.chatAffinity && c.backend.maxReplicas > c.backend.replicas;
@@ -19,24 +19,9 @@ export interface BackendConfig {
   chatAffinity: boolean;
 }
 
-export interface ApiConfig {
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  hpaCpuTargetPercent: number;
-}
-
-export interface AgentWorkerConfig {
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  concurrency: number;
-  drainSeconds: number;
-}
-
 export function loadChatTier(
   cfg: pulumi.Config,
-): { backend: BackendConfig; api: ApiConfig; conversationBus: boolean; agentWorker: AgentWorkerConfig } {
+): { backend: BackendConfig; api: CpuScaledTier; conversationBus: boolean; agentWorker: QueueWorkerTier } {
   const conversationBus = bool(cfg, "conversationBus", true);
   const backendReplicas = Math.max(1, num(cfg, "backendReplicas", 2));
   const backendMaxReplicas = Math.max(1, num(cfg, "backendMaxReplicas", 3));

@@ -174,6 +174,27 @@ describe("the CMS, switched on", () => {
     expect(env.CMS_REVALIDATE_TOKEN).toEqual({ secretKeyRef: { name: "web-cms", key: "CMS_REVALIDATE_TOKEN" } });
   });
 
+  it("restarts the CMS and the website's pods when a key they share is changed", async () => {
+    const checksum = (name: string) =>
+      new Promise<string>((resolve) =>
+        pulumi.output(find("kubernetes:apps/v1:Deployment", name).spec.template.metadata.annotations).apply((a: Record<string, string>) =>
+          resolve(Object.values(a ?? {})[0]),
+        ),
+      );
+    const before = [await checksum("cms"), await checksum("web")];
+    const settings = {
+      [key("cmsEnabled")]: "true",
+      [key("imageRegistry")]: "registry.example.test/owner",
+      [key("imageTag")]: "sha-0123456789abcdef0123456789abcdef01234567",
+      [key("registryUsername")]: "deploy-bot",
+      [key("registryPassword")]: "placeholder-secret-value", // pragma: allowlist secret
+    };
+    await build({ ...settings, [key("cmsWebsiteApiKey")]: "a-rotated-website-key-of-forty-characters" }); // pragma: allowlist secret
+    expect(await checksum("cms")).not.toBe(before[0]);
+    expect(await checksum("web")).not.toBe(before[1]);
+    await build(settings);
+  }, 120_000);
+
   it("pulls its private image with a pull Secret of its own namespace, as the app's pods do", () => {
     const secret = find("kubernetes:core/v1:Secret", "cms-registry-pull");
     expect(secret.metadata.namespace).toBe("cms");

@@ -10,6 +10,7 @@ import { GATEWAY_NAME } from "./gateway";
 import { MCP_GATEWAY } from "./mcp-gateway-config";
 import { OIDC_CLIENT_SECRET_KEY, platformOidcSecurityPolicySpec } from "./platform-oidc";
 import { commonLabels } from "./namespaces";
+import { secretChecksum, secretChecksumAnnotations } from "./rollout";
 import { onNodeGroup } from "./scheduling";
 import { hardenedContainerSecurityContext } from "./security";
 import { scaledCpuRequest } from "../config/cpu-requests";
@@ -69,25 +70,18 @@ export function cmsDatabaseUrl(password: pulumi.Input<string>): pulumi.Output<st
   return pulumi.interpolate`postgresql://${CMS.owner}:${pulumi.output(password).apply(encodeURIComponent)}@${CMS_PG_HOST}:${PORT.postgres}/${CMS.database}?sslmode=verify-full&sslrootcert=${PG_CA_PATH}`;
 }
 
-function cmsSecret(cfg: DeployConfig, provider: k8s.Provider, dependsOn: pulumi.Resource[]): k8s.core.v1.Secret {
-  return new k8s.core.v1.Secret(
-    "cms-env",
-    {
-      metadata: { name: "cms-env", namespace: CMS.namespace },
-      stringData: {
-        PAYLOAD_SECRET: cfg.cms.secret,
-        DATABASE_URL: cmsDatabaseUrl(cfg.cms.postgres.password),
-        CMS_S3_SECRET_ACCESS_KEY: cfg.cms.s3SecretKey,
-        CMS_ADMIN_PASSWORD: cfg.cms.adminPassword,
-        CMS_WEBSITE_API_KEY: cfg.cms.websiteApiKey,
-        CMS_SOCIAL_HANDOFF_API_KEY: cfg.cms.socialHandoffApiKey,
-        WEBSITE_REVALIDATE_TOKEN: cfg.cms.revalidateToken,
-        CMS_PREVIEW_SECRET: cfg.cms.previewSecret,
-        ...(cfg.mcpGateway.enabled ? { CMS_PLATFORM_MCP_API_KEY: cfg.cms.platformMcpApiKey } : {}),
-      },
-    },
-    { provider, dependsOn },
-  );
+function cmsSecretValues(cfg: DeployConfig): Record<string, pulumi.Input<string>> {
+  return {
+    PAYLOAD_SECRET: cfg.cms.secret,
+    DATABASE_URL: cmsDatabaseUrl(cfg.cms.postgres.password),
+    CMS_S3_SECRET_ACCESS_KEY: cfg.cms.s3SecretKey,
+    CMS_ADMIN_PASSWORD: cfg.cms.adminPassword,
+    CMS_WEBSITE_API_KEY: cfg.cms.websiteApiKey,
+    CMS_SOCIAL_HANDOFF_API_KEY: cfg.cms.socialHandoffApiKey,
+    WEBSITE_REVALIDATE_TOKEN: cfg.cms.revalidateToken,
+    CMS_PREVIEW_SECRET: cfg.cms.previewSecret,
+    ...(cfg.mcpGateway.enabled ? { CMS_PLATFORM_MCP_API_KEY: cfg.cms.platformMcpApiKey } : {}),
+  };
 }
 
 export interface Cms {
@@ -104,7 +98,12 @@ export function installCms(
 ): Cms {
   const namespace = CMS.namespace;
   const labels = commonLabels(CMS.app);
-  const secret = cmsSecret(cfg, provider, dependsOn);
+  const secretValues = cmsSecretValues(cfg);
+  const secret = new k8s.core.v1.Secret(
+    "cms-env",
+    { metadata: { name: "cms-env", namespace }, stringData: secretValues },
+    { provider, dependsOn },
+  );
   const probe = { httpGet: { path: CMS_HEALTH_PATH, port: CMS.port } };
   const image = cmsImage(cfg.images, cfg.cms.imageOverride);
   const deployment = new k8s.apps.v1.Deployment(
@@ -117,7 +116,7 @@ export function installCms(
         minReadySeconds: 10,
         selector: { matchLabels: labels },
         template: {
-          metadata: { labels },
+          metadata: { labels, annotations: secretChecksumAnnotations(secretChecksum(secretValues)) },
           spec: {
             enableServiceLinks: false,
             imagePullSecrets,
@@ -259,13 +258,18 @@ export function installCmsNetworkPolicies(cfg: DeployConfig, provider: k8s.Provi
   ];
 }
 
+export function webCmsSecretValues(cfg: DeployConfig): Record<string, pulumi.Input<string>> {
+  if (!cfg.cms.enabled) return {};
+  return { CMS_API_KEY: cfg.cms.websiteApiKey, CMS_REVALIDATE_TOKEN: cfg.cms.revalidateToken };
+}
+
 export function installWebCmsSecret(cfg: DeployConfig, provider: k8s.Provider, appNamespace: string, dependsOn: pulumi.Resource[]) {
   if (!cfg.cms.enabled) return undefined;
   return new k8s.core.v1.Secret(
     "web-cms",
     {
       metadata: { name: WEB_CMS_SECRET, namespace: appNamespace },
-      stringData: { CMS_API_KEY: cfg.cms.websiteApiKey, CMS_REVALIDATE_TOKEN: cfg.cms.revalidateToken },
+      stringData: webCmsSecretValues(cfg),
     },
     { provider, dependsOn },
   );

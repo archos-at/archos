@@ -23,6 +23,12 @@ check = _load(REPO_ROOT / "ci" / "checks" / "check_data_flow_register.py")
 generate = _load(REPO_ROOT / "scripts" / "generate" / "subprocessor_pages.py")
 
 
+@pytest.fixture
+def tmp_path(tmp_path: Path) -> Path:
+    _git(tmp_path, "init", "-q")
+    return tmp_path
+
+
 @pytest.fixture(scope="module")
 def register():
     return check.load()
@@ -260,7 +266,6 @@ def committed(tmp_path: Path) -> Path:
     (code / "other.py").write_text("x = 1\n")
     (tmp_path / "apps" / "agent-host" / "tests").mkdir()
     (tmp_path / "apps" / "agent-host" / "tests" / "mentions.py").write_text('URL = "https://docs.vendor.io"\n')
-    _git(tmp_path, "init", "-q")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-q", "-m", "x")
     return tmp_path
