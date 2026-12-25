@@ -77,7 +77,11 @@ function harness(initial: FileItem[], ask?: AskNameConflicts) {
   })
   const onSettled = vi.fn()
   const hook = renderHook(() => useSelectionMoveRun({ files: rows, setFiles, folders: FOLDERS, moved, askConflicts: ask, onSettled }))
-  return { hook, rows: () => rows, onSettled }
+  const show = (next: FileItem[]) => {
+    rows = next
+    hook.rerender()
+  }
+  return { hook, rows: () => rows, moved, onSettled, show }
 }
 
 describe('useSelectionMoveRun', () => {
@@ -181,6 +185,30 @@ describe('useSelectionMoveRun', () => {
     expect(errors).toEqual([
       expect.stringContaining('cannot be moved into itself'),
       expect.stringContaining('1 folder stays where it was'),
+    ])
+  })
+
+  it('moves a file to the top level that was cut in a folder no longer on screen', async () => {
+    vi.mocked(startDocumentMoveRun).mockResolvedValue(run({ folderId: null, moved: [{ kind: 'document', id: 'a' }] }))
+    const { hook, show } = harness([file('a', 'plans')])
+    show([file('b', null)])
+    await act(async () => {
+      await hook.result.current.moveItems(['document:a', 'document:b'], null)
+    })
+    expect(startDocumentMoveRun).toHaveBeenCalledWith([{ kind: 'document', id: 'a' }], null)
+    expect(toast.success).toHaveBeenCalled()
+  })
+
+  it('puts a file back into the folder it was cut in, and leaves one it never saw alone', async () => {
+    vi.mocked(startDocumentMoveRun).mockRejectedValue(new Error('offline'))
+    const { hook, moved, show } = harness([file('a', 'plans')])
+    show([])
+    await act(async () => {
+      await hook.result.current.moveItems(['document:a', 'document:unseen'], 'site')
+    })
+    expect(moved.mock.calls).toEqual([
+      ['a', 'site'],
+      ['a', 'plans'],
     ])
   })
 

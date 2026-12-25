@@ -47,8 +47,10 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
   const working = useRef(0)
   const isWorking = useCallback(() => working.current > 0, [])
   const filesNow = useRef(files)
+  const seen = useRef(new Map<string, FileItem>())
   useEffect(() => {
     filesNow.current = files
+    for (const file of files) seen.current.set(file.id, file)
   }, [files])
 
   const folderLabel = useCallback(
@@ -138,25 +140,30 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
 
   const moveItems = useCallback<MoveItems>(
     async (keys, folderId, folderName = folderLabel(folderId)) => {
-      const known = new Map(filesNow.current.map((file) => [file.id, file]))
+      const known = new Map(seen.current)
+      const alreadyThere = new Set(filesNow.current.filter((file) => (file.folderId ?? null) === folderId).map((file) => file.id))
       const items = keys.map(itemOf).filter((item) =>
         item.kind === 'folder'
           ? (folders.find((folder) => folder.id === item.id)?.parentId ?? null) !== folderId && !isWithin(folders, folderId, item.id)
-          : (known.get(item.id)?.folderId ?? null) !== folderId
+          : !alreadyThere.has(item.id)
       )
       if (items.length === 0) return 0
       const mixed = items.some((item) => item.kind === 'folder')
       const previous = new Map<string, string | null>()
       for (const item of items) {
-        if (item.kind !== 'document') continue
-        previous.set(item.id, known.get(item.id)?.folderId ?? null)
+        const file = item.kind === 'document' ? known.get(item.id) : undefined
+        if (!file) continue
+        previous.set(item.id, file.folderId ?? null)
         moved(item.id, folderId)
       }
       working.current += 1
       const toastId = toast.loading(t('selection.moving', { count: items.length }))
       try {
         const started = await followMoveRun(await startDocumentMoveRun(items, folderId))
-        for (const { documentId } of started.conflicts) moved(documentId, previous.get(documentId) ?? null)
+        for (const { documentId } of started.conflicts) {
+          const from = previous.get(documentId)
+          if (from !== undefined) moved(documentId, from)
+        }
         const run = await answerConflicts(started, known)
         settleFiles(run, previous)
         report(run, toastId, folderName, mixed)
