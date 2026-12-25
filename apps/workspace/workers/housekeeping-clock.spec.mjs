@@ -99,6 +99,19 @@ describe('a cycle that runs longer than five minutes', () => {
     }
   })
 
+  it('takes an answer that may have no body', async () => {
+    const server = createServer((request, answer) => answer.writeHead(204).end())
+    await new Promise((done) => server.listen(0, '127.0.0.1', done))
+    try {
+      const url = `http://127.0.0.1:${server.address().port}/`
+      const response = await patientPost(url, { method: 'POST', headers: {}, signal: AbortSignal.timeout(1000) })
+      expect(response.status).toBe(204)
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+
   it('still ends at its own budget', async () => {
     const server = createServer(() => {})
     await new Promise((done) => server.listen(0, '127.0.0.1', done))

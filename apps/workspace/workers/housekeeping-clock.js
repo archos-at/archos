@@ -52,7 +52,10 @@ function patientPost(url, options) {
       const chunks = []
       answer.on('data', (chunk) => chunks.push(chunk))
       answer.on('error', reject)
-      answer.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: answer.statusCode })))
+      answer.on('end', () => {
+        const body = chunks.length > 0 ? Buffer.concat(chunks) : null
+        resolve(new Response(body, { status: answer.statusCode }))
+      })
     })
       .on('error', reject)
       .end()
