@@ -10,8 +10,10 @@ const pointOf = (event: Event): { clientX: number; clientY: number } | null => {
 let stop = (): void => {}
 
 /** What was pressed moves away at once. Quick taps where it stood still mean it, not the drawing under them. */
-export function tapsOnWhatLeft({ clientX, clientY }: { clientX: number; clientY: number }, again: () => void): void {
+export function tapsOnWhatLeft({ clientX, clientY, detail }: Pick<MouseEvent, 'clientX' | 'clientY' | 'detail'>, again: () => void): void {
   stop()
+  const byKeyboard = detail === 0
+  if (byKeyboard) return
   let timer = 0
   const hear = (event: Event): void => {
     const at = pointOf(event)

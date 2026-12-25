@@ -18,7 +18,7 @@ describe('quick taps where something pressed just stood', () => {
 
   it('still mean it and never reach the drawing, while taps elsewhere do', () => {
     const again = vi.fn()
-    tapsOnWhatLeft({ clientX: 100, clientY: 100 }, again)
+    tapsOnWhatLeft({ clientX: 100, clientY: 100, detail: 1 }, again)
     tap(110, 95)
     expect([again.mock.calls.length, drawing.mock.calls.length]).toEqual([1, 0])
     tap(300, 300)
@@ -27,9 +27,16 @@ describe('quick taps where something pressed just stood', () => {
 
   it('mean the drawing again once the hand has rested', () => {
     const again = vi.fn()
-    tapsOnWhatLeft({ clientX: 100, clientY: 100 }, again)
+    tapsOnWhatLeft({ clientX: 100, clientY: 100, detail: 1 }, again)
     vi.advanceTimersByTime(500)
     tap(100, 100)
+    expect([again.mock.calls.length, drawing.mock.calls.length]).toEqual([0, 1])
+  })
+
+  it('leave the drawing alone after a press on the keyboard', () => {
+    const again = vi.fn()
+    tapsOnWhatLeft({ clientX: 0, clientY: 0, detail: 0 }, again)
+    tap(0, 0)
     expect([again.mock.calls.length, drawing.mock.calls.length]).toEqual([0, 1])
   })
 })
