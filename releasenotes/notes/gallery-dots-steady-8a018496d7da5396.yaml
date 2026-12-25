@@ -1,0 +1,6 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    The controls under the website's image gallery no longer shrink for a moment when you move to the next picture.
