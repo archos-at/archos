@@ -11,6 +11,7 @@ from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import stand_in_file_service
 
+from agent import project_context
 from agent.common.bff_http import SignedEnvelope
 from agent.common.files_contract import File
 from agent.knowledge.ifc_spatial_client import ModelSourceRejectedError
@@ -821,7 +822,7 @@ class TestAnEngineRefusalKeepsItsReason:
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
         monkeypatch.setattr(
-            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+            project_context, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
         )
         monkeypatch.setattr(client, "_engine", lambda: (None, []))
         monkeypatch.setattr(client, "model_file", lambda *_: STORED_MODEL)
@@ -1895,7 +1896,7 @@ class TestTheToolBody:
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
         monkeypatch.setattr(
-            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+            project_context, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
         )
 
     @staticmethod
@@ -1926,10 +1927,9 @@ class TestTheToolBody:
         )
 
     def test_no_signed_request_context_is_refused_and_traced_before_the_model_is_touched(self, monkeypatch):
-        from agent.tools.bim import measure_register
         from agent.tools.bim.failures import NO_ENVELOPE_TEXT
 
-        monkeypatch.setattr(measure_register, "get_request_envelope_from_context", lambda: (None, None))
+        monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (None, None))
         assert self._measure(monkeypatch, lambda *_: pytest.fail("ran"), operation="briefing") == (
             NO_ENVELOPE_TEXT,
             "no_envelope",

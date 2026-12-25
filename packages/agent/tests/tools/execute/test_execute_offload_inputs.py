@@ -9,6 +9,7 @@ import pytest
 from agent_testing.code_run import run_report
 from langgraph.store.memory import InMemoryStore
 
+from agent import project_context
 from agent.tools.bim import model_query
 from agent.tools.documents import draft_store
 from agent.tools.documents.draft_store import DraftBackend
@@ -69,7 +70,7 @@ def _sent(body: dict) -> dict[str, bytes]:
 
 
 def _workspace_answers(monkeypatch: pytest.MonkeyPatch, structured: dict[str, Any]) -> None:
-    monkeypatch.setattr(workspace_register, "_envelope", lambda: object())
+    monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: ("c", "s"))
     monkeypatch.setattr(
         workspace_register,
         "call_tool_result",

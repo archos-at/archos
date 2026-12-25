@@ -11,7 +11,6 @@ from functools import partial
 from typing import Any
 
 from agent import project_context
-from agent.common import bff_http
 from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
@@ -128,10 +127,10 @@ def _to_drafts(path: str) -> str:
 
 
 def _headers() -> dict[str, str]:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not (header and signature):
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         raise _Refusal(NO_ENVELOPE, "no_envelope")
-    return bff_http.SignedEnvelope(header=header, signature=signature).headers()
+    return signed.headers()
 
 
 def _too_large(file_name: str, size: int | None, budget: int) -> _Refusal:

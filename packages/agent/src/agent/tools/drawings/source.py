@@ -6,7 +6,6 @@ from collections import OrderedDict
 from dataclasses import dataclass
 
 from agent import project_context
-from agent.common import bff_http
 from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
@@ -64,10 +63,10 @@ async def load_site(document: str, building_layers: tuple[str, ...] = ()) -> Loa
             f"'{resolved.file_name}' is no DXF. dxf_measure reads .dxf files; for an IFC model use ifc_measure, "
             "for a PDF or an image use look."
         )
-    header, signature = project_context.get_request_envelope_from_context()
-    if not (header and signature):
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         return NO_ENVELOPE
-    headers = bff_http.SignedEnvelope(header=header, signature=signature).headers()
+    headers = signed.headers()
     try:
         site = await asyncio.wait_for(
             asyncio.to_thread(

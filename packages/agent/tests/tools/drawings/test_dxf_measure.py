@@ -42,7 +42,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> StandIn:
 
     monkeypatch.setattr(source, "resolve_document", resolve)
     monkeypatch.setattr(source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     store.looked_up = looked_up  # type: ignore[attr-defined]
     yield store
     source.clear_cache()
@@ -178,7 +178,7 @@ async def test_a_name_the_bff_finds_twice_is_a_question_not_the_newest_file(
     def ambiguous(path: str, **kwargs: Any) -> dict[str, Any]:
         raise bff_http.BffRefusedError("refused", status=409, body={"details": {"reason": "ambiguous_name"}})
 
-    monkeypatch.setattr(source.bff_http, "get_json", ambiguous)
+    monkeypatch.setattr(bff_http, "get_json", ambiguous)
 
     text = await _run(operation="overview")
 

@@ -9,7 +9,6 @@ from dataclasses import replace
 from typing import Any
 
 from agent.auth import get_current_principal
-from agent.common.bff_http import SignedEnvelope
 from agent.common.knowledge_context import UNAVAILABLE
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.platform_lessons import LessonsResolution
@@ -179,12 +178,6 @@ async def _platform_lessons(conversation_id: str | None) -> LessonsResolution:
         return LessonsResolution(digest=None, arm="off", failed=True)
 
 
-def _signed_envelope(request: RequestContext) -> SignedEnvelope | None:
-    if not request.envelope_header or not request.envelope_signature:
-        return None
-    return SignedEnvelope(header=request.envelope_header, signature=request.envelope_signature)
-
-
 _UNAVAILABLE_VALUES: dict[str, tuple[str, ...]] = {
     "personalMemory": ("personal_memory",),
     "proposalDecisions": ("proposal_decisions",),
@@ -280,7 +273,7 @@ async def _load_turn_context(
             enabled_stages=turn_flags.enabled_stages,
             personal_memory=blocks.personal_memory,
             temporary=blocks.temporary,
-            envelope=_signed_envelope(request),
+            envelope=request.signed_envelope,
         ),
     )
 
