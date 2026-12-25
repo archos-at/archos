@@ -17,7 +17,7 @@ import { answered } from './file-answers'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { bestEffort } from '@/lib/best-effort'
 import type { DocumentSubmitActor } from '@/lib/db/schema/document-versions'
-import { internalRead } from './document-reader'
+import { internalRead, memberReader } from './document-reader'
 import { documentReadFamily, type DocumentStatus } from './document-status'
 import { FILING_CHOICE_METADATA_KEY, filingChoiceRecord } from './filing-choice'
 import { resolveRevisionOf, type RevisionOfIgnoredReason } from './revision-upload'
@@ -261,7 +261,7 @@ function documentIdOfSending({ organizationId, userId }: AuthorizedSession, inpu
 function placeUpload(session: AuthorizedSession, input: PlaceUploadInput, stored: StoredFile, request: Request | undefined): Promise<Placed> {
   const idOfSending = documentIdOfSending(session, input, stored)
   return retryRacedUpload(async (): Promise<Placed> => {
-    const madeBefore = idOfSending && (await findDocumentInOrg(idOfSending, session.organizationId, internalRead('identity')))
+    const madeBefore = idOfSending && (await findDocumentInOrg(idOfSending, session.organizationId, memberReader(session.userId)))
     if (madeBefore) return { kind: 'unchanged', documentId: madeBefore.id, filename: madeBefore.filename }
     const destination = await destinationFor(session, input, stored.contentHash, request)
     if (destination.kind !== 'new' && destination.kind !== 'replace') return destination
