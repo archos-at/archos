@@ -59,7 +59,7 @@ const ownFamily = (fill: string): boolean =>
 
 const ALLOWED: Record<string, string> = {
   ResizableHandle: 'a 1px divider darkening to ink: a line, not a fill',
-  AnswerFeedback: 'the chosen verdict is an ink disc and holds its ink under the pointer',
+  AnswerFeedbackThumbs: 'the chosen verdict is an ink disc and holds its ink under the pointer',
   Switch: 'an off switch is a track of ink at 12%, not a plane: it steps to 20%',
 }
 

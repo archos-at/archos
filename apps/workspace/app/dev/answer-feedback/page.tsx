@@ -3,7 +3,8 @@
 import { Suspense, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 
-import { AnswerFeedback } from '@/features/chat/components/AnswerFeedback'
+import { AnswerFeedbackReasons, AnswerFeedbackThumbs } from '@/features/chat/components/AnswerFeedback'
+import { useAnswerFeedback } from '@/features/chat/hooks/use-answer-feedback'
 import { AnswerFeedbackHealth } from '@/features/platform/components/answer-feedback-health'
 import { FeedbackExportDialog } from '@/features/platform/components/feedback-export-dialog'
 import { QualityScopeBar, useQualityScopeOptions } from '@/features/platform/components/quality-scope-bar'
@@ -390,6 +391,18 @@ const FOOTNOTE_STATES = [
   },
 ] as const
 
+function Footnote({ conversationId }: { conversationId: string }) {
+  const { state, setFeedback } = useAnswerFeedback('af-msg', conversationId, null)
+  return (
+    <div className="flex flex-col gap-2">
+      <AnswerFeedbackThumbs messageId="af-msg" state={state} setFeedback={setFeedback} />
+      {state?.verdict === 'down' && (
+        <AnswerFeedbackReasons messageId="af-msg" state={state} setFeedback={setFeedback} />
+      )}
+    </div>
+  )
+}
+
 function AnswerFeedbackPreview() {
   const params = useSearchParams()
   const [seed] = useState(() => seededState(params.get('variant')))
@@ -452,7 +465,7 @@ function AnswerFeedbackPreview() {
                 <div className="bg-background rounded-lg border px-4 py-3">
                   <p className="text-foreground text-sm leading-relaxed">{state.answer}</p>
                   <div className="mt-2.5">
-                    <AnswerFeedback messageId="af-msg" conversationId={state.id} />
+                    <Footnote conversationId={state.id} />
                   </div>
                 </div>
                 <p className="text-muted-foreground text-xs">{state.caption}</p>

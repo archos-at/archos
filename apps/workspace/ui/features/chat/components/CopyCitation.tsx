@@ -104,55 +104,52 @@ export const useSourceCitationCopy = (): ((citation: CitationRef, onCopied: () =
     )
 }
 
+export const CitationCopyButton: FC<{
+  copy: (onCopied: () => void) => Promise<void>
+  icon: ReactNode
+  label: string
+  name: string
+  iconOnly: boolean
+}> = ({ copy, icon, label, name, iconOnly }) => {
+  const t = useTranslations(chatCopy)
+  const [copied, flashCopied] = useTransientFlag()
+  const copiedLabel = t('answerSources.copied')
+  const press = { type: 'button', onClick: () => void copy(flashCopied), 'aria-label': name } as const
+
+  return (
+    <>
+      {iconOnly ? (
+        <CopyIconAction copied={copied} icon={icon} label={label} copiedLabel={copiedLabel}>
+          {(face) => (
+            <button data-attr="chat-copy" {...press} className={COPY_ICON_CLASSES}>
+              {face}
+            </button>
+          )}
+        </CopyIconAction>
+      ) : (
+        <button data-attr="chat-copy" {...press} className={COPY_ACTION_CLASSES}>
+          <CopyActionFace copied={copied} icon={icon} label={label} copiedLabel={copiedLabel} />
+        </button>
+      )}
+      <CopiedAnnouncement copied={copied} />
+    </>
+  )
+}
+
 export const CopySourceCitationButton: FC<{ citation: CitationRef; iconOnly?: boolean }> = ({
   citation,
   iconOnly = false,
 }) => {
   const t = useTranslations(chatCopy)
   const copySource = useSourceCitationCopy()
-  const [copied, flashCopied] = useTransientFlag()
-
-  const handleCopy = (): Promise<void> => copySource(citation, flashCopied)
-
-  const name = t('answerSources.copyCitationAria', { label: citation.document.title })
-
-  if (iconOnly) {
-    return (
-      <>
-        <CopyIconAction
-          copied={copied}
-          icon={<Copy aria-hidden="true" className="size-3.5 pointer-coarse:size-4" />}
-          label={t('answerSources.copyCitation')}
-          copiedLabel={t('answerSources.copied')}
-        >
-          {(face) => (
-            <button data-attr="chat-copy" type="button" onClick={() => void handleCopy()} aria-label={name} className={COPY_ICON_CLASSES}>
-              {face}
-            </button>
-          )}
-        </CopyIconAction>
-        <CopiedAnnouncement copied={copied} />
-      </>
-    )
-  }
-
   return (
-    <>
-      <button data-attr="chat-copy"
-        type="button"
-        onClick={() => void handleCopy()}
-        aria-label={name}
-        className={COPY_ACTION_CLASSES}
-      >
-        <CopyActionFace
-          copied={copied}
-          icon={<Copy aria-hidden="true" className="size-3" />}
-          label={t('answerSources.copyCitation')}
-          copiedLabel={t('answerSources.copied')}
-        />
-      </button>
-      <CopiedAnnouncement copied={copied} />
-    </>
+    <CitationCopyButton
+      copy={(onCopied) => copySource(citation, onCopied)}
+      icon={<Copy aria-hidden="true" className={iconOnly ? 'size-3.5 pointer-coarse:size-4' : 'size-3'} />}
+      label={t('answerSources.copyCitation')}
+      name={t('answerSources.copyCitationAria', { label: citation.document.title })}
+      iconOnly={iconOnly}
+    />
   )
 }
 
