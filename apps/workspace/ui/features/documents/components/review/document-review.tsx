@@ -29,7 +29,7 @@ import { DraftCard, ThreadCard, toggleDelegation, type CardPlacement } from './t
 import { rememberToolsIntro, toolsIntroSeen } from '../../lib/review-tools-intro'
 import { walkPosition } from '../../lib/proposal-walk'
 import { pageOf } from '../../lib/review-peers'
-import { typing } from '../../lib/typing-target'
+import { typing } from '@/components/ui/typing-target'
 import { documentReviewOf } from '../../lib/document-review-ask'
 import { ReviewHeader } from './document-review/review-header'
 import { ReviewCardSheet } from './document-review/review-card-sheet'

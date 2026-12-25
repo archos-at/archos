@@ -1,6 +1,6 @@
 'use client'
 
-import { typing } from '../lib/typing-target'
+import { typing } from '@/components/ui/typing-target'
 import { coverPageBehind } from '../lib/cover-page'
 import { pagesTakeKey, stepOfKey, type StepDirection } from '../lib/step-key'
 import { findRovingItem, rovingKey } from '../hooks/use-roving-focus'
