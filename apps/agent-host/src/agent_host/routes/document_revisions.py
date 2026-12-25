@@ -34,10 +34,16 @@ from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
 from .collection_routes import _require_ingestor
-from .document_edits import _no_summary_404
 from .generate_summary import _llm_settings
 
 logger = logging.getLogger(__name__)
+
+
+def _no_summary_404(collection_name: str, file_name: str) -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail=f"No summary found for '{file_name}' in collection '{collection_name}'",
+    )
 
 
 async def _revision_document(document: AvailableDocument, organization_id: str | None) -> RevisionDocument:
