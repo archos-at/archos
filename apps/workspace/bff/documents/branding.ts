@@ -15,7 +15,6 @@ export interface DocumentBrandingTemplate {
   headerWithoutOrganization: string
   footer: string
   prose: string
-  filedFooter: string
   filedProse: string
   disclaimer: string
 }
@@ -45,12 +44,10 @@ export const PLATFORM_DOCUMENT_BRANDING: PlatformDocumentBranding = {
       tagline: 'Die KI-Plattform für Architektur- und Planungsbüros',
       header: 'Erstellt mit {product} für {organization}',
       headerWithoutOrganization: 'Erstellt mit {product}',
-      footer: '{product} · Entwurf, nicht freigegeben',
+      footer: 'Von {product} erstellt',
       prose:
-        'Dieses Dokument hat {product} verfasst. Es ist ein Arbeitsstand und keine ' +
-        'Freigabe: Die fachliche Verantwortung für den Inhalt trägt die Person, die ihn ' +
-        'freigibt — vorher trägt sie niemand.',
-      filedFooter: 'Von {product} erstellt',
+        'Dieses Dokument hat {product} verfasst. Die fachliche Verantwortung für den Inhalt ' +
+        'trägt die Person, die es freigibt; vorher trägt sie niemand.',
       filedProse:
         'Dieses Dokument hat {product} verfasst. Die Person, die es im Projekt abgelegt ' +
         'hat, hat es damit freigegeben und trägt die fachliche Verantwortung für den Inhalt.',
@@ -62,12 +59,10 @@ export const PLATFORM_DOCUMENT_BRANDING: PlatformDocumentBranding = {
       tagline: 'The AI platform for architecture and planning practices',
       header: 'Created with {product} for {organization}',
       headerWithoutOrganization: 'Created with {product}',
-      footer: '{product} · Draft, not approved',
+      footer: 'Created by {product}',
       prose:
-        '{product} wrote this document. It is a working draft and not an approval: ' +
-        'responsibility for its content rests with the person who approves it, and until ' +
-        'then it rests with nobody.',
-      filedFooter: 'Created by {product}',
+        '{product} wrote this document; responsibility for its content rests with the ' +
+        'person who approves it, and until then with nobody.',
       filedProse:
         '{product} wrote this document. The person who filed it in the project signed it ' +
         'off by doing so and is responsible for its content.',
@@ -83,7 +78,6 @@ const templateOverrideSchema = z.object({
   headerWithoutOrganization: z.string().optional(),
   footer: z.string().optional(),
   prose: z.string().optional(),
-  filedFooter: z.string().optional(),
   filedProse: z.string().optional(),
   disclaimer: z.string().optional(),
 })
@@ -211,7 +205,7 @@ export async function resolveDocumentBranding(
       organization ? template.header : template.headerWithoutOrganization,
       values,
     ),
-    footerLine: fillTemplate(input.filed ? template.filedFooter : template.footer, values),
+    footerLine: fillTemplate(template.footer, values),
     prose: fillTemplate(input.filed ? template.filedProse : template.prose, values),
     disclaimer: fillTemplate(template.disclaimer, values),
     logo: branding.logo,
