@@ -341,8 +341,7 @@ const stoppedLate = (view: TurnView, result: TurnResult): TurnView => {
 const afterLocalStop = (view: TurnView, event: WireEvent): TurnView | undefined => {
   if (event.type === 'RUN_FINISHED') {
     const closed = { ...view, result: event.result, steps: closeSteps(view.steps) }
-    const elsewhere = Boolean(event.result.run || event.result.job_admission_rejected)
-    return event.outcome === 'cancelled' || elsewhere ? closed : stoppedLate(closed, event.result)
+    return event.outcome === 'cancelled' ? closed : stoppedLate(closed, event.result)
   }
   if (event.type === 'RUN_ERROR') return { ...view, steps: closeSteps(view.steps) }
   return CONTENT_EVENTS.has(event.type === 'CUSTOM' ? event.name : event.type) ? view : undefined

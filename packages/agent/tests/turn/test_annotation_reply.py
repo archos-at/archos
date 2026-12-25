@@ -166,7 +166,7 @@ class TestTheDecision:
     def test_a_turn_that_asked_nothing_posts_nothing(self) -> None:
         assert fallback_reply_request(None, _finished(), answer_message_id=ANSWER) is None
 
-    @pytest.mark.parametrize("outcome", ["cancelled", "refused", "handed_off"])
+    @pytest.mark.parametrize("outcome", ["cancelled", "refused"])
     def test_only_an_answered_turn_posts(self, outcome) -> None:
         assert fallback_reply_request(_settled(), _finished(outcome=outcome), answer_message_id=ANSWER) is None
 

@@ -22,8 +22,6 @@ from agent.stages.spec import StageContext
 from agent.tools.workspace import register as workspace
 from agent.tools.workspace.client import ToolResult
 from agent.turn import context as turn_context
-from agent.turn.context import TurnContext
-from agent.turn.context import settle_restriction
 from agent.turn.context_client import ContextBlocks
 from agent.turn.context_client import _parse_blocks
 
@@ -41,10 +39,6 @@ def turn():
     token = bind_cross_project_turn(bound)
     yield bound
     reset_cross_project_turn(token)
-
-
-def _context() -> TurnContext:
-    return TurnContext(project_context=None, platform_lessons=None, org_instructions=None, stage_facts=TurnFacts())
 
 
 class TestTheTurnLearnsIt:
@@ -80,16 +74,6 @@ class TestTheTurnLearnsIt:
         await turn_context._load_turn_context(request, conversation_id="c1", query_text="q", resolve_stages=False)
 
         assert turn.drew_on_others
-
-    def test_a_marked_turn_is_confined_and_offers_no_run_and_no_task(self, turn) -> None:
-        request = SimpleNamespace(envelope_header=None, collection_scope=None)
-        assert settle_restriction(_context(), request).confined is False
-
-        turn.drew_on_others = True
-        settled = settle_restriction(_context(), request)
-
-        assert settled.confined
-        assert not settled.tasks_allowed
 
 
 _CROSS_PROJECT = ToolResult(text="refused", is_error=True, problem={"status": 409, "code": "CROSS_PROJECT_MEMORY"})

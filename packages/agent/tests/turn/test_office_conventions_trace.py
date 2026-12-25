@@ -42,7 +42,7 @@ def quiet_setup(monkeypatch):
     monkeypatch.setattr(context_mod, "resolve_platform_lessons", lambda _cid: LessonsResolution(digest=None, arm="off"))
 
     async def flags(**_kw):
-        return TurnFlags(enabled_stages=frozenset(), tasks_allowed=True)
+        return TurnFlags(enabled_stages=frozenset())
 
     monkeypatch.setattr(context_mod, "resolve_turn_flags", flags)
     monkeypatch.setattr(context_mod, "get_user_message_id_from_context", lambda: "msg-1")

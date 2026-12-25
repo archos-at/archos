@@ -2269,9 +2269,7 @@ export const chat = {
     },
     researchQueueFull: {
       title: 'Research is busy',
-      full: 'The research queue is currently full.',
       message: 'The research queue is currently full. Please resend your request in a moment.',
-      retryHint: 'Please try again in about {seconds, plural, one {# second} other {# seconds}}.',
     },
   },
   budgetExhausted: {

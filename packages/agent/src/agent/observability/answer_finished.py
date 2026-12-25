@@ -24,7 +24,6 @@ OUTCOME_OF_FINISHED: Final = {
     "answered": "ok",
     "cancelled": "aborted",
     "refused": "refused",
-    "handed_off": "handed_off",
     "awaiting_input": "awaiting_input",
 }
 

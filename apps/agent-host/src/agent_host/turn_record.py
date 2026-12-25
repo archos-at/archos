@@ -10,7 +10,7 @@ from agent.observability.turn_trace import TRACE_ID_METADATA_KEY
 from agent.observability.turn_trace import trace_id_for_message
 from agent.observability.turn_trace import trace_id_hex
 
-_NOT_METADATA = {"message_id", "text", "cards", "job_admission_rejected", "retry_after_seconds", "run"}
+_NOT_METADATA = {"message_id", "text", "cards", "retry_after_seconds"}
 
 STEP_FRAME_TYPES = frozenset(
     {"STEP_STARTED", "STEP_FINISHED", "SUBAGENT_STARTED", "SUBAGENT_FINISHED", "SUBAGENT_ERROR"}
@@ -23,7 +23,7 @@ MAX_STEP_FRAMES = 7200
 
 def turn_row_metadata(finished: RunFinishedBody) -> dict[str, Any] | None:
     result = finished.result
-    if result.job_admission_rejected or not (result.text.strip() or result.cards):
+    if not (result.text.strip() or result.cards):
         return None
     metadata = result.model_dump(mode="json", exclude_defaults=True, exclude=_NOT_METADATA)
     if result.cards:

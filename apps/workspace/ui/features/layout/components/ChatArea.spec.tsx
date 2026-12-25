@@ -6,6 +6,7 @@ import type { ChatMessage } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import { initialTurnView, type TurnView } from '@/lib/turns/turn-fold'
+import { emptyRunLedger } from '@/lib/runs/run-ledger'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
 import { useChatStore } from '@/features/chat/store'
 
@@ -283,12 +284,10 @@ describe('ChatArea — the live derivation', () => {
   })
 
   test('a turn handed to a run says the task was created, not the provisional message as the answer', () => {
-    const handedOff: ChatStoreFixture = {
-      turns: { 'user-1': { ...initialTurnView('user-1', 'c1'), phase: 'finished', outcome: 'handed_off' } },
-    }
-    use(turnState([question(), answer('Ich lege einen Auftrag an.')], true, handedOff))
+    const run = answer('Ich lege einen Auftrag an.', { runLedger: emptyRunLedger('run-1') })
+    use(turnState([question(), run], true))
     const { rerender, container } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    use(turnState([question(), answer('Ich lege einen Auftrag an.')], false, handedOff))
+    use(turnState([question(), run], false))
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
 
     expect(settleNote(container)).toContain('Task created')
@@ -312,7 +311,6 @@ describe('ChatArea — the live derivation', () => {
   test.each([
     ['answered', 'finished'],
     ['refused', 'finished'],
-    ['handed_off', 'finished'],
     ['cancelled', 'finished'],
     [undefined, 'failed'],
   ] as const)('is not interrupted for a turn that ended %s (%s)', (outcome, phase) => {
