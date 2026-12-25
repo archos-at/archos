@@ -1,9 +1,9 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PageRequestError } from '../../pages/lib/page-client'
-import { sendPersistently } from './page-import-requests'
+import { pageImportRequests, sendPersistently } from './page-import-requests'
 
 const failingWith = (...errors: unknown[]) => {
   const send = vi.fn(async () => {
@@ -35,5 +35,29 @@ describe('sendPersistently', () => {
     const down = failingWith(...Array.from({ length: 9 }, () => new PageRequestError(500, 'UNKNOWN', 'down')))
     await expect(sendPersistently(down, async () => {})).rejects.toThrow('down')
     expect(down).toHaveBeenCalledTimes(5)
+  })
+})
+
+describe('pageImportRequests', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('asks for the folders again when the server is busy, as long after as it says', async () => {
+    vi.useFakeTimers()
+    const answers = [new Response(null, { status: 429, headers: { 'Retry-After': '30' } }), Response.json({ folderIdByPath: { Pläne: 'f1' } })]
+    const fetched = vi.fn(async () => answers.shift() as Response)
+    vi.stubGlobal('fetch', fetched)
+
+    const folders = pageImportRequests({ projectId: 'p1' }, '/api/projects/p1/folders', null).ensureFolders(['Pläne'])
+    const settled = vi.fn()
+    folders.then(settled, settled)
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(settled).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    await expect(folders).resolves.toEqual({ Pläne: 'f1' })
+    expect(fetched).toHaveBeenCalledTimes(2)
   })
 })
