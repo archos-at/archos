@@ -107,6 +107,7 @@ export const lawMap = {
   confirmed: 'Bestätigt.',
   sentBack: 'Mit Ihrer Notiz zurückgeschickt.',
   failed: 'Nicht gespeichert: {reason}',
+  noAnswer: 'Der Server hat nicht geantwortet. Prüfen Sie hier, was gespeichert ist, bevor Sie es noch einmal versuchen.',
   partlySaved: 'Vor dieser Ablehnung wurde nur ein Teil gespeichert: {reason}',
   ownLaw: '{count, plural, one {# mit eigenem Recht} other {# mit eigenem Recht}}',
   sourcesUnchecked: 'Jede Aussage ist bestätigt, aber eine eingefügte Seite oder ein hochgeladener Text muss noch von einer Person mit der Quelle verglichen werden.',

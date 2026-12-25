@@ -6,10 +6,9 @@ import type { FetchSourceOrigin } from '@/lib/db/schema/knowledge-records'
 import type { Tx } from '../store/repository'
 import type { KnownCapture } from './validate'
 import type { CaptureView } from './wire'
+import { isUuid } from '@/lib/ids'
 
 type CaptureRow = typeof knowledgeCitationCaptures.$inferSelect
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const citedCaptureIds = (records: readonly { citations: readonly { captureId?: string }[] }[]): string[] =>
   records.flatMap((record) => record.citations.flatMap((citation) => (citation.captureId ? [citation.captureId] : [])))
@@ -97,7 +96,7 @@ export async function insertCapture(tx: Tx, capture: NewCapture): Promise<Captur
 }
 
 export async function capturesOf(tx: Tx, changeRequestId: string, ids: readonly string[]): Promise<Map<string, KnownCapture>> {
-  const wanted = [...new Set(ids)].filter((id) => UUID.test(id))
+  const wanted = [...new Set(ids)].filter((id) => isUuid(id))
   if (wanted.length === 0) return new Map()
   const rows = await tx
     .select({ id: knowledgeCitationCaptures.id, text: knowledgeCitationCaptures.text, basis: knowledgeCitationCaptures.basis })
@@ -120,7 +119,7 @@ export interface RecordingCapture {
 }
 
 export async function recordingCapturesOf(tx: Tx, changeRequestId: string | null, ids: readonly string[]): Promise<Map<string, RecordingCapture>> {
-  const wanted = [...new Set(ids)].filter((id) => UUID.test(id))
+  const wanted = [...new Set(ids)].filter((id) => isUuid(id))
   if (wanted.length === 0) return new Map()
   const rows = await tx
     .select({

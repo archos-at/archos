@@ -1,12 +1,12 @@
 import { NotFoundError } from '@/lib/api/errors'
-import { apiRoute, parseJsonBody } from '@/lib/api/handler'
+import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
 import {
   deleteConversation,
   getConversation,
   updateConversationEngagement,
   updateConversationTitle,
 } from '@/lib/conversations/service'
-import { updateConversationSchema } from '@/lib/conversations/conversation-wire'
+import { deleteConversationQuerySchema, updateConversationSchema } from '@/lib/conversations/conversation-wire'
 import { setConversationTemporary } from '@/lib/conversations/temporary'
 
 type Params = { id: string }
@@ -19,13 +19,11 @@ export const GET = apiRoute<Params>(
 export const PATCH = apiRoute<Params>(
   async ({ session, params, request }) => {
     const body = await parseJsonBody(request, updateConversationSchema)
-    const flagged =
-      body.temporary === undefined ? null : await setConversationTemporary(session, params.id, body.temporary)
-    if (flagged && !body.engagement && body.title === undefined) return flagged
-    if (body.engagement) {
-      return updateConversationEngagement(session, params.id, body.engagement)
-    }
-    return updateConversationTitle(session, params.id, body.title!)
+    let updated: Awaited<ReturnType<typeof setConversationTemporary>> | null = null
+    if (body.temporary !== undefined) updated = await setConversationTemporary(session, params.id, body.temporary)
+    if (body.title !== undefined) updated = await updateConversationTitle(session, params.id, body.title)
+    if (body.engagement) updated = await updateConversationEngagement(session, params.id, body.engagement)
+    return updated
   },
   {
     authz: {
@@ -35,9 +33,10 @@ export const PATCH = apiRoute<Params>(
 )
 
 export const DELETE = apiRoute<Params>(
-  async ({ session, params }) => {
+  async ({ session, params, request }) => {
+    const { onlyIfEmpty } = parseQuery(request, deleteConversationQuerySchema)
     try {
-      await deleteConversation(session, params.id)
+      await deleteConversation(session, params.id, { onlyIfEmpty: onlyIfEmpty === 'true' })
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error
     }

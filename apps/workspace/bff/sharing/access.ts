@@ -7,12 +7,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ResourceRole, ResourceVisibility, ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { describeResource, roleSatisfies, strongerRole, type ShareableDescriptor } from './registry'
 import { findGrantForSubject } from './repository'
-
-export type AccessReason =
-  | 'creator'
-  | 'grant'
-  | 'visibility-project'
-  | 'visibility-organization'
+import type { AccessReason } from './types'
 
 export interface ResourceAccess {
   role: ResourceRole | null

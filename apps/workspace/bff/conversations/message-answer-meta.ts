@@ -1,3 +1,6 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+import { trimmedText } from './metadata-values'
+
 export const ANSWER_META_VERSION = 1
 
 export const VERDICT_VALUE_MAX_CHARS = 60
@@ -61,7 +64,6 @@ export interface AnswerMetaWork {
 }
 
 export const WORK_SECTIONS = ['done', 'proposed', 'blocked', 'next'] as const
-export type WorkSection = (typeof WORK_SECTIONS)[number]
 
 export interface AnswerMetaCallout {
   kind: AnswerCalloutKind
@@ -82,20 +84,14 @@ export interface AnswerMeta {
   work?: AnswerMetaWork
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.trim().length > 0 ? value.trim().slice(0, max) : undefined
-
 function sanitizeReference(input: unknown): AnswerMetaReference | undefined {
   if (!isRecord(input)) return undefined
-  const document = cap(input.document, MAX_REFERENCE_CHARS)
+  const document = trimmedText(input.document, MAX_REFERENCE_CHARS)
   if (!document) return undefined
   const reference: AnswerMetaReference = { document }
-  const section = cap(input.section, MAX_REFERENCE_CHARS)
+  const section = trimmedText(input.section, MAX_REFERENCE_CHARS)
   if (section) reference.section = section
-  const edition = cap(input.edition, MAX_REFERENCE_CHARS)
+  const edition = trimmedText(input.edition, MAX_REFERENCE_CHARS)
   if (edition) reference.edition = edition
   return reference
 }
@@ -104,7 +100,7 @@ function sanitizeVerdict(input: unknown): AnswerMetaVerdict | undefined {
   if (!isRecord(input)) return undefined
   const raw = typeof input.value === 'string' ? input.value.trim() : ''
   if (!raw || raw.length > VERDICT_VALUE_MAX_CHARS) return undefined
-  const subject = cap(input.subject, MAX_SUBJECT_CHARS)
+  const subject = trimmedText(input.subject, MAX_SUBJECT_CHARS)
   if (!subject) return undefined
   const verdict: AnswerMetaVerdict = { value: raw, subject }
   const reference = sanitizeReference(input.reference)
@@ -118,9 +114,9 @@ function sanitizeTakeaways(input: unknown): AnswerMetaTakeaway[] | undefined {
   for (const raw of input) {
     if (items.length >= MAX_TAKEAWAYS) break
     if (!isRecord(raw)) continue
-    const text = cap(raw.text, MAX_TEXT_CHARS)
+    const text = trimmedText(raw.text, MAX_TEXT_CHARS)
     if (!text) continue
-    const detail = cap(raw.detail, MAX_DETAIL_CHARS)
+    const detail = trimmedText(raw.detail, MAX_DETAIL_CHARS)
     items.push(detail ? { text, detail } : { text })
   }
   return items.length >= 2 ? items : undefined
@@ -132,14 +128,14 @@ function sanitizeWorkItems(input: unknown): AnswerMetaWorkItem[] | undefined {
   for (const raw of input) {
     if (items.length >= WORK_ITEMS_MAX) break
     if (!isRecord(raw)) continue
-    const text = cap(raw.text, WORK_TEXT_MAX_CHARS)
+    const text = trimmedText(raw.text, WORK_TEXT_MAX_CHARS)
     if (!text) continue
     const item: AnswerMetaWorkItem = { text }
-    const ref = cap(raw.ref, WORK_REF_MAX_CHARS)
+    const ref = trimmedText(raw.ref, WORK_REF_MAX_CHARS)
     if (ref) item.ref = ref
-    const who = cap(raw.who, WORK_WHO_MAX_CHARS)
+    const who = trimmedText(raw.who, WORK_WHO_MAX_CHARS)
     if (who) item.who = who
-    const due = cap(raw.due, WORK_DUE_MAX_CHARS)
+    const due = trimmedText(raw.due, WORK_DUE_MAX_CHARS)
     if (due) item.due = due
     items.push(item)
   }
@@ -168,12 +164,12 @@ function sanitizeCallout(input: unknown): AnswerMetaCallout | undefined {
   const raw = typeof input.kind === 'string' ? input.kind : ''
   const kind = Object.hasOwn(LEGACY_CALLOUT_KIND, raw) ? LEGACY_CALLOUT_KIND[raw]! : raw
   if (!(CALLOUT_KINDS as readonly string[]).includes(kind)) return undefined
-  const text = cap(input.text, MAX_TEXT_CHARS)
+  const text = trimmedText(input.text, MAX_TEXT_CHARS)
   if (!text) return undefined
   const callout: AnswerMetaCallout = { kind: kind as AnswerCalloutKind, text }
-  const title = cap(input.title, MAX_TEXT_CHARS)
+  const title = trimmedText(input.title, MAX_TEXT_CHARS)
   if (title) callout.title = title
-  const detail = cap(input.detail, MAX_DETAIL_CHARS)
+  const detail = trimmedText(input.detail, MAX_DETAIL_CHARS)
   if (detail) callout.detail = detail
   return callout
 }

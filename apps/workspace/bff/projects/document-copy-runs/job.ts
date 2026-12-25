@@ -20,14 +20,12 @@ import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/ty
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
 import { folderMatchKey } from '@/lib/projects/folders'
+import { sliceOf } from '@/lib/projects/run-slice'
 import { createCopiedFolder, readableFolders, removeCopiedFolder, type ReadableFolders } from './folders'
 import { nextFreeFolderName } from './naming'
 import { findDocumentCopyRun, listChildFolders, updateDocumentCopyRun } from './repository'
 import { copiesAcross, sourceShelfOf, targetShelfOf } from './shelves'
 import type { CopiedItem, CopyConflict, CopyItem, CopyRefusal, CopyRefusalReason } from './types'
-
-export const COPY_SLICE_ITEMS = 10
-export const COPY_SLICE_BUDGET_MS = 120_000
 
 type CopyOutcome =
   | { copied: CopiedItem }
@@ -216,19 +214,6 @@ async function ownWorkingRun(
 ): Promise<DocumentCopyRun | null> {
   const run = await findDocumentCopyRun(session.organizationId, runId)
   return run && run.status === status && run.requestedBy === session.userId ? run : null
-}
-
-function sliceOf<T>(items: readonly T[], from: number): { take: () => T | undefined; next: () => number } {
-  const started = Date.now()
-  let at = from
-  return {
-    take: () => {
-      if (at >= items.length || at - from >= COPY_SLICE_ITEMS || Date.now() - started > COPY_SLICE_BUDGET_MS) return undefined
-      at += 1
-      return items[at - 1]
-    },
-    next: () => at,
-  }
 }
 
 export async function runCopyItemsSlice(

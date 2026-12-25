@@ -384,15 +384,6 @@ class TestExactSearch:
                 info.input_schema(query="BA-03", match="fuzzy")
 
 
-def test_the_exact_mode_is_never_withheld_as_a_repeat_of_the_ranked_one():
-    from agent.common.tool_calls import fetch_signature
-
-    ranked = fetch_signature({"name": "knowledge_search", "args": {"query": "BA-03"}})
-    exact = fetch_signature({"name": "knowledge_search", "args": {"query": "BA-03", "match": "exact"}})
-    assert ranked != exact
-    assert ranked == fetch_signature({"name": "knowledge_search", "args": {"query": "ba-03", "match": "meaning"}})
-
-
 @pytest.fixture
 def reads_as_an_office():
     with reading_as("org_test"):
@@ -506,13 +497,25 @@ class TestExactSearchReadsTheBaseCorpusLikeTheRankedSearch:
         assert "- aenderungen_oib-rl_2_ausgabe_mai_2023.pdf (Basiswissen): 1×, p. 4" in text
         assert "oib-rl_2_2023.pdf (Basiswissen)" not in text
 
-    async def test_the_callers_filters_reach_the_base_collection_only(self, search_with):
+    async def test_the_callers_filters_reach_every_collection(self, search_with):
         store = search_with(_TextStore([]))
         await _exact(query="BA-03", filters={"content_type": "text"})
         by_collection = {call["collection"]: call["filters"] for call in store.calls}
-        assert by_collection["proj_1"] is None and by_collection["archiv_1"] is None
+        assert by_collection["proj_1"] == by_collection["archiv_1"] == {"content_type": "text"}
         assert {"content_type": "text"} in by_collection["base_corpus"]["$and"]
         assert {"chunking": {"$ne": "page"}} in by_collection["base_corpus"]["$and"]
+
+    async def test_a_filter_the_inventory_cannot_count_claims_no_number_of_documents(self, search_with):
+        search_with(_TextStore([]))
+        assert "Searched: " in await _exact(query="BA-03")
+        assert "Searched: " not in await _exact(query="BA-03", filters={"content_type": "table"})
+
+    async def test_document_type_and_refers_to_narrow_every_collection(self, search_with):
+        store = search_with(_TextStore([]))
+        await _exact(query="BA-03", document_type="permit", refers_to="EN 1992")
+        for call in store.calls:
+            asked = repr(call["filters"])
+            assert "{'document_type': 'permit'}" in asked and "'references': {'$in'" in asked
 
 
 class _FailingStore(_TextStore):

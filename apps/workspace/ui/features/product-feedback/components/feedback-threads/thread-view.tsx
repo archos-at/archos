@@ -17,8 +17,8 @@ import { ThreadMessages } from './thread-messages'
 
 export const THREAD_POLL_MS = 20_000
 
-const reporterMessages = (thread: OwnProductFeedbackThread): number =>
-  thread.messages.filter((message) => message.author === 'reporter').length
+const reporterMessages = (messages: readonly OwnProductFeedbackMessage[]): number =>
+  messages.filter((message) => message.author === 'reporter').length
 
 interface Echo {
   message: OwnProductFeedbackMessage
@@ -62,17 +62,17 @@ export function ThreadView({
   }, [read])
 
   const thread = load.kind === 'ready' ? load.value : null
-  const held = thread ? reporterMessages(thread) : 0
+  const held = reporterMessages(thread?.messages ?? [])
   const pending = echoes.filter((echo) => echo.baseline >= held).map((echo) => echo.message)
   const messages = thread ? [...thread.messages, ...pending] : []
   const teamSpokeLast = messages.at(-1)?.author === 'team'
 
   const reply = async (message: string): Promise<ReplyToFeedbackResult> => {
-    const before = thread ? reporterMessages(thread) : 0
+    const before = reporterMessages(messages)
     const result = await api.reply(reportId, message)
     if (!result.ok) return result
     setLoad({ kind: 'ready', value: result.thread })
-    if (reporterMessages(result.thread) <= before) {
+    if (reporterMessages(result.thread.messages) <= before) {
       const echo: OwnProductFeedbackMessage = {
         id: `pending-${Date.now()}`,
         author: 'reporter',

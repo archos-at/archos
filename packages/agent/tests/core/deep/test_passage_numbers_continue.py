@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_harness
+from agent_testing.grounding import grounding_hit
 from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
@@ -12,7 +13,6 @@ from agent.citations import session as citation_session
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.grounding_block import GroundingBlock
-from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
 
 STAIRS = "Die lichte Durchgangshoehe von Treppen muss mindestens 2,10 m betragen."
@@ -20,27 +20,10 @@ ESCAPE = "Fluchtwege duerfen hoechstens 40 m lang sein."
 THREAD = "conv-old"
 
 
-def _hit(file_name: str, body: str) -> GroundingHit:
-    return GroundingHit(
-        citation_key=f"{file_name}, p.12",
-        file_name=file_name,
-        page=12,
-        shelf="base",
-        collection="base_corpus",
-        doc_class="law",
-        display_title=file_name,
-        folder_path=None,
-        clause="5.1",
-        score=0.9,
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=None,
-        body=body,
-    )
-
-
-HITS = {"Treppe": _hit("oib-rl-4-2023.pdf", STAIRS), "Fluchtweg": _hit("oib-rl-2-2023.pdf", ESCAPE)}
+HITS = {
+    "Treppe": grounding_hit(file_name="oib-rl-4-2023.pdf", doc_class="law", clause="5.1", body=STAIRS),
+    "Fluchtweg": grounding_hit(file_name="oib-rl-2-2023.pdf", doc_class="law", clause="5.1", body=ESCAPE),
+}
 
 
 @tool(description="Search the internal knowledge base.")

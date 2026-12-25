@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db'
 import { documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { FindingState } from './finding'
+import { NOT_DONE } from './not-done'
 import type { SetAsideReason } from './set-aside-wire'
 
 export async function markSetAside(input: {
@@ -27,6 +28,7 @@ export async function markSetAside(input: {
         closedAt: input.at,
         setAsideReason: input.reason,
         setAsideNote: input.note,
+        ...NOT_DONE,
         updatedAt: input.at,
       })
       .where(

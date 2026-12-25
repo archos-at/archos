@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { DocumentStatusBadge } from './document-status'
 
@@ -41,5 +41,17 @@ describe('DocumentStatusBadge state', () => {
     render(<DocumentStatusBadge status="uploading" />)
     const badge = screen.getByText('Uploading').closest('[data-slot="badge"]')
     expect(badge).toHaveAttribute('data-variant', 'info')
+  })
+
+  it('never shows the wire word of an undeclared status', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      render(<DocumentStatusBadge status="quasi-ready" />)
+      expect(screen.getByText('Unknown')).toBeInTheDocument()
+      expect(screen.queryByText('quasi-ready')).toBeNull()
+      expect(warn).toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

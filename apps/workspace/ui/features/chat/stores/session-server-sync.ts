@@ -10,7 +10,7 @@ import {
 } from './chat-storage'
 import { mapServerMessagesToChatMessages } from '../lib/server-message-mapper'
 import { askedBeforeTurn, mergeRemoteMessages } from '../lib/remote-message-merge'
-import { updateConversationInList } from '../lib/conversation-updates'
+import { withConversation } from '../lib/conversation-records'
 import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
 import { isConversationOnServer, markConversationOnServer, wasMintedHere, wasOnServerBefore } from '../conversation-on-server'
 import { runningTurnIn } from '../lib/turn-selectors'
@@ -143,11 +143,16 @@ export const createSessionServerSyncSlice: StateCreator<
 
       const open = get().currentConversation
       const refreshedOpen = open ? merged.find((c) => c.id === open.id) : undefined
-      const openChanged = refreshedOpen !== undefined && (refreshedOpen.contentLocked === true) !== (open?.contentLocked === true)
+      const lockChanged = refreshedOpen !== undefined && (refreshedOpen.contentLocked === true) !== (open?.contentLocked === true)
+      const retitled =
+        open && refreshedOpen && refreshedOpen.title !== open.title
+          ? { ...open, title: refreshedOpen.title, titleProvisional: refreshedOpen.titleProvisional }
+          : undefined
+      const nextOpen = lockChanged ? refreshedOpen : retitled
       set(
         {
           conversations: merged,
-          ...(openChanged ? { currentConversation: refreshedOpen } : {}),
+          ...(nextOpen ? { currentConversation: nextOpen } : {}),
         },
         false,
         'loadServerConversations'
@@ -269,8 +274,7 @@ export const createSessionServerSyncSlice: StateCreator<
 
       set(
         {
-          conversations: updateConversationInList(conversations, hydrated),
-          ...(isCurrent && { currentConversation: hydrated }),
+          ...withConversation(get(), hydrated),
           ...settledPending(),
         },
         false,

@@ -5,6 +5,7 @@ import { alignByPoints, compareAgain as askAgain, readRevisionChanges } from '@/
 import type { AlignByPointsRequest, RevisionChangesResponse } from '@/lib/drawing-reviews/changes-wire'
 import { changesState, type ChangesState } from '../lib/revision-changes'
 import type { useDocumentRoom } from './use-document-room'
+import { useReadAfterMarksChange } from './use-read-after-marks-change'
 
 type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId'>
 
@@ -40,19 +41,7 @@ export function useRevisionChanges({ documentId, enabled, room }: { documentId: 
     void refresh().catch(() => {})
   }, [enabled, refresh])
 
-  const { onAnnotationsChanged } = room
-  useEffect(() => {
-    if (!enabled) return
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const unsubscribe = onAnnotationsChanged(() => {
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void refresh().catch(() => {}), 300)
-    })
-    return () => {
-      unsubscribe()
-      if (timer) clearTimeout(timer)
-    }
-  }, [enabled, onAnnotationsChanged, refresh])
+  useReadAfterMarksChange(room, refresh, { enabled, waitMs: 300, ownToo: true })
 
   const changes = read?.documentId === documentId ? read.changes : null
   const state: ChangesState = !changes ? 'none' : changes.status === 'comparing' ? 'pending' : changesState(changes.comparisons)

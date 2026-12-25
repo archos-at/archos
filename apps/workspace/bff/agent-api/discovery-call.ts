@@ -19,7 +19,7 @@ import {
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
-import { FAILED_HERE, NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
+import { NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
 import { inputRefusal, notRun, routingRefusal } from './input-refusal'
 import { versionConflict } from './version-conflict'
 import { changedOnFailure, nextStepAfter } from './after-refusal'
@@ -173,39 +173,13 @@ export async function readOperationBody(
   if ('refusal' in routed) return { refusal: routingRefusal(found, { ...given }, routed, shownTo(ctx.principal, found)), status: 400 }
   const { op, input } = routed
   if (!annotationsOf(op).readOnlyHint || callDecision(ctx.principal, op) !== 'run') return notARead
-  const startedAt = Date.now()
-  const record = (status: number) =>
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
-  try {
-    const refused = await readGateFor(ctx.principal).beforeRead(op, input)
-    if (refused) {
-      record(403)
-      return { refusal: refused, status: 403 }
-    }
-    const turn = turnOf(ctx.principal)
-    const result = await callOperation(op, withConversationOrigin(op, input, ctx.principal.conversationId), ctx.principal.session, 'agent', {
-      ...reachOf(ctx),
-      ...(turn ? { turn } : {}),
-    })
-    const late = result.ok ? await readGateFor(ctx.principal).afterRead(op, input) : null
-    record(late ? 403 : result.status)
-    if (!result.ok) return { refusal: withFirstWords(result.status, problemOf(result.status, result.body).detail), status: result.status }
-    if (late) return { refusal: late, status: 403 }
-    return { body: result.body }
-  } catch (error) {
-    if (error instanceof OperationInputError) {
-      record(400)
-      return { refusal: inputRefusal(op, error), status: 400 }
-    }
-    if (error instanceof ApiError) {
-      record(error.status)
-      return { refusal: withFirstWords(error.status, error.message), status: error.status }
-    }
-    console.error('[mcp] operation read failed', op.name, error)
-    record(500)
-    return { refusal: `${FAILED_HERE} ${name} did not answer. ${NOTHING_CHANGED}`, status: 500 }
-  }
+  const outcome = await executeOperation(ctx, op, input)
+  if ('refusal' in outcome) return { refusal: textOf(outcome.refusal), status: outcome.status }
+  const { ok, status, body } = outcome.result
+  return ok ? { body } : { refusal: withFirstWords(status, problemOf(status, body).detail), status }
 }
+
+const textOf = (result: CallToolResult): string => result.content.map((block) => (block.type === 'text' ? block.text : '')).join('')
 
 export async function runOperation(ctx: McpCallContext, name: string, given: OperationInput, page?: number): Promise<CallToolResult> {
   const startedAt = Date.now()
@@ -277,8 +251,9 @@ export async function runRoute(
   }
   const task = ctx.answersRunsAsTasks ? startedRunTask(op.name, input.params?.id, outcome.result.body) : null
   if (task) return task
+  const printing = { page, before: outcome.result.replayed ? undefined : before, mayCall: (next: AgentOperation) => canSee(ctx.principal, next) }
   return withRenamedNotice(
-    fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) }),
+    fromOperationResult(op, outcome.result, input, undefined, printing),
     requested
   )
 }

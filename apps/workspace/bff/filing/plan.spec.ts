@@ -164,6 +164,61 @@ describe('planFiling', () => {
     expect(plan.create).toEqual([])
   })
 
+  it('keeps a name suggestion whose judged files are confirmed while one of its files could not be read', () => {
+    const plan = planFiling(
+      input({
+        basis: 'content',
+        documents: DOCUMENTS.slice(0, 2),
+        moves: [move('d1', 'Bescheide'), move('d2', 'Bescheide')],
+        record: [
+          recorded('p-name', 'proposed', [
+            ['MA37_Bescheid.pdf', 'Bescheide'],
+            ['Fristerstreckung.pdf', 'Bescheide'],
+            ['EG.pdf', 'Bescheide'],
+          ]),
+        ],
+      })
+    )
+    expect(plan).toEqual({ create: [], withdraw: [] })
+  })
+
+  it('proposes the files nobody judged again when the rest of their suggestion is withdrawn', () => {
+    const plan = planFiling(
+      input({
+        basis: 'content',
+        documents: DOCUMENTS.slice(0, 2),
+        moves: [move('d1', 'Bescheide'), move('d2', 'Korrespondenz')],
+        record: [
+          recorded('p-name', 'proposed', [
+            ['MA37_Bescheid.pdf', 'Bescheide'],
+            ['Fristerstreckung.pdf', 'Bescheide'],
+            ['EG.pdf', 'Bescheide'],
+          ]),
+        ],
+      })
+    )
+    expect(plan.withdraw).toEqual(['p-name'])
+    expect(
+      plan.create.map((payload) => [payload.basis, payload.operations[0].target_folder, payload.operations.map((item) => item.document)])
+    ).toEqual([
+      ['name', 'Bescheide', ['EG.pdf']],
+      ['content', 'Bescheide', ['MA37_Bescheid.pdf']],
+      ['content', 'Korrespondenz', ['Fristerstreckung.pdf']],
+    ])
+  })
+
+  it('withdraws the suggestion for a file that may no longer be filed', () => {
+    const plan = planFiling(
+      input({
+        basis: 'content',
+        documents: DOCUMENTS.slice(0, 2),
+        restrictedDocumentIds: new Set(['d3']),
+        record: [recorded('p-norm', 'proposed', [['EG.pdf', 'Bescheide']])],
+      })
+    )
+    expect(plan).toEqual({ create: [], withdraw: ['p-norm'] })
+  })
+
   it('never withdraws a chat proposal, one being applied, or anything while the judgement failed', () => {
     const record = [
       recorded('p-chat', 'proposed', [['EG.pdf', 'Bescheide']], { originConversationId: 'conv-1' }),

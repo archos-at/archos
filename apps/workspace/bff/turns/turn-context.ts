@@ -10,7 +10,8 @@ import { getEffectiveModelOverrides } from '@/lib/model-config/service'
 import { getBudgetStatus } from '@/lib/budgets/service'
 import { announceBudgetBlocked } from '@/lib/budgets/budget-events'
 import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
-import { requesterOf, type RequestPerson, type SignedContextKind } from '@/lib/request-context'
+import type { RequestPerson, SignedContextKind } from '@/lib/request-context'
+import { requesterOf } from './turn-headers.js'
 
 export interface TurnBudget {
   remainingOrgUsd: number | null

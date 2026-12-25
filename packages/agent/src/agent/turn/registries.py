@@ -131,7 +131,3 @@ def schedule_registry_persist(conversation_id: str) -> None:
     task = asyncio.get_running_loop().create_task(_persist(conversation_id))
     _persist_tasks.add(task)
     task.add_done_callback(_persist_tasks.discard)
-
-
-def pending_persist_tasks() -> frozenset[asyncio.Task]:
-    return frozenset(_persist_tasks)

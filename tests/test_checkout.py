@@ -339,3 +339,15 @@ def test_a_worktree_that_is_set_up_and_the_main_checkout_hear_nothing(checkout, 
 
     assert launcher(worktree, "first-session").stderr == ""
     assert launcher(checkout, "first-session").stderr == ""
+
+
+def test_the_cloud_session_hook_installs_everything_setup_check_asks_for():
+    checkout = (ROOT / "scripts" / "checkout.sh").read_text(encoding="utf-8")
+    hook = (ROOT / ".claude" / "hooks" / "session-start.sh").read_text(encoding="utf-8")
+    projects = re.search(r"for dir in (.+?); do\n\s+node ", checkout).group(1).split()
+    installed = re.findall(r"^bun_install \S+ (\S+)$", hook, re.MULTILINE)
+
+    assert sorted(installed) == sorted(projects)
+    assert "uv sync --project packages/ifc-spatial-py --all-extras" in hook
+    assert "publish --no-translate" in hook
+    assert "cargo fetch --locked" in hook

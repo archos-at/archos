@@ -1,19 +1,23 @@
-import { createElement } from 'react'
 import { beforeAll, beforeEach, afterEach, expect, vi } from 'vitest'
-import { matchBrowserEvents } from './browser-parity'
+import { matchBrowserEvents, withholdElementAnimations } from './browser-parity'
 import { endCase, startCase } from './case-reset'
 import { runClockAhead } from './clock-ahead'
 import { refuseNetwork } from './network-guard'
 import { closeThePageWhileItsGlobalsStand } from './page-close'
+import { printThePageOnceReadWhilePolling } from './poll-errors'
 import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 import { draftsLeftOpen } from '../../ui/features/documents/lib/drafts-left-open'
 
 const hasDom = typeof document !== 'undefined'
 if (hasDom) {
   matchBrowserEvents()
+  withholdElementAnimations()
   await import('@testing-library/jest-dom/vitest')
-  const { configure } = await import('@testing-library/dom')
-  configure({ asyncUtilTimeout: 15_000 })
+  const { configure, getConfig } = await import('@testing-library/dom')
+  configure(({ getElementError }) => ({
+    asyncUtilTimeout: 15_000,
+    getElementError: printThePageOnceReadWhilePolling(getElementError, getConfig),
+  }))
 }
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
@@ -125,40 +129,6 @@ if (hasDom) {
     return { useRenderer: () => loaded }
   })
 }
-
-const createSvgIcon = (props: Record<string, unknown>, testId: string) => {
-  const {
-    className,
-    role,
-    width,
-    height,
-    style,
-    color,
-    'aria-label': ariaLabel,
-    'aria-hidden': ariaHidden,
-  } = props
-
-  return createElement('svg', {
-    className,
-    role,
-    width,
-    height,
-    style,
-    color,
-    'aria-label': ariaLabel,
-    'aria-hidden': ariaHidden,
-    'data-testid': testId,
-  })
-}
-
-vi.mock('@nv-brand-assets/react-icons', () => ({
-  NvidiaGUIIcon: (props: Record<string, unknown>) =>
-    createSvgIcon(props, 'mock-nvidia-gui-icon'),
-}))
-vi.mock('@nv-brand-assets/react-marketing-icons', () => ({
-  NvidiaMarketingIcon: (props: Record<string, unknown>) =>
-    createSvgIcon(props, 'mock-nvidia-marketing-icon'),
-}))
 
 refuseNetwork()
 closeThePageWhileItsGlobalsStand()

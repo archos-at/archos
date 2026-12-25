@@ -5,12 +5,10 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { ExcerptMargin, OpenPassageButton } from '@/shared/components/MarkdownRenderer/answer-atoms'
 import type { ExcerptSourceProps } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { CitationRef } from '../lib/citations'
-import { citedFileName, resolveCitationTarget } from '../lib/citations/target'
-import { useChatStore } from '../store'
 import { CitationOpenButton, LocusLine } from './citation-card'
 import { useCitationScope } from './CitationScope'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
-import { useSourcePreviewIndex } from './source-preview/use-source-preview-index'
+import { useCitationTarget } from './source-preview/use-citation-target'
 
 export const CitationExcerptSource: FC<ExcerptSourceProps> = ({ number, stamp }) => {
   const scope = useCitationScope()
@@ -36,21 +34,7 @@ function atQuote(citation: CitationRef, stamp: ExcerptSourceProps['stamp']): Cit
 
 const ResolvedExcerptSource: FC<{ citation: CitationRef; verified: boolean }> = ({ citation, verified }) => {
   const [open, setOpen] = useState(false)
-  const projectId = useChatStore((s) => s.projectId)
-  const conversationId = useChatStore((s) => s.currentConversation?.id ?? null)
-  const url = citation.document.url
-  const previewIndex = useSourcePreviewIndex(
-    projectId,
-    conversationId,
-    !url,
-    citedFileName(citation.document),
-    citation.document.storedDocumentId ?? null
-  )
-  const target = resolveCitationTarget(citation.document, {
-    locus: citation.locus,
-    storedDocuments: previewIndex?.storedDocuments,
-    baseCorpusFiles: previewIndex?.baseCorpusFiles,
-  })
+  const { target } = useCitationTarget(citation)
   const openable = target.kind === 'document' || target.kind === 'ris'
   return (
     <>

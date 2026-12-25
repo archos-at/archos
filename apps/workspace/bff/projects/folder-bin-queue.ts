@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -93,6 +93,26 @@ export async function findActiveBinEntry(
         inArray(deletionQueue.status, DELETION_LIFECYCLE.liveStates)
       )
     )
+    .limit(1)
+  return row ?? null
+}
+
+export async function findLatestBinEntry(
+  executor: DbExecutor,
+  organizationId: string,
+  folderId: string
+): Promise<FolderQueueRow | null> {
+  const [row] = await executor
+    .select()
+    .from(deletionQueue)
+    .where(
+      and(
+        eq(deletionQueue.entityType, 'folder'),
+        eq(deletionQueue.entityId, folderId),
+        eq(deletionQueue.organizationId, organizationId)
+      )
+    )
+    .orderBy(desc(deletionQueue.requestedAt))
     .limit(1)
   return row ?? null
 }

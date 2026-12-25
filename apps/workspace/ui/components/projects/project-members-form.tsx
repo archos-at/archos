@@ -2,13 +2,13 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useStore } from '@tanstack/react-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Lock, Search, UserPlus, Users } from 'lucide-react'
 import { collectPages } from '@/lib/api/offset-page'
 import { cn } from '@/lib/utils'
 import { Arrival } from '@/components/motion/height-arrival'
+import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { useAppForm } from '@/components/form'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -42,7 +42,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { InviteToOffice } from './project-members-form/invite-to-office'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { MemberAvatar } from './project-members-form/member-avatar'
+import { PROJECT_MEMBER_ROLES } from '@/lib/projects/participants-client'
 import type { Member, ProjectRole } from './project-members-form/member-types'
 import { MemberSuggestField } from './project-members-form/member-suggest-field'
 import { RoleSelectField } from './project-members-form/role-select-field'
@@ -62,18 +62,7 @@ interface PendingRoleConfirm {
   run: () => Promise<void>
 }
 
-const ROLE_VALUES: ProjectRole[] = [
-  'project-viewer',
-  'project-contributor',
-  'project-editor',
-  'project-admin',
-]
-
 const NO_ACCESS = 'none'
-
-const searchSchema = z.object({
-  query: z.string(),
-})
 
 export function ProjectMembersForm({
   projectId,
@@ -87,7 +76,7 @@ export function ProjectMembersForm({
   const withoutRole = (member: Member): string =>
     t(member.officeAccess ? 'roster.officeAccess' : 'roster.noAccessOption')
   const roleDescription = (role: ProjectRole): string => t(`roleDescriptions.${role}`)
-  const roleOptions = ROLE_VALUES.map((value) => ({
+  const roleOptions = PROJECT_MEMBER_ROLES.map((value) => ({
     value,
     label: roleLabel(value),
     description: roleDescription(value),
@@ -95,7 +84,7 @@ export function ProjectMembersForm({
 
   const inviteSchema = z.object({
     email: z.string().min(1, t('validation.emailRequired')).email(t('validation.emailInvalid')),
-    roleSlug: z.enum(['project-viewer', 'project-contributor', 'project-editor', 'project-admin']),
+    roleSlug: z.enum(PROJECT_MEMBER_ROLES),
   })
 
   const [members, setMembers] = useState<Member[]>([])
@@ -111,11 +100,7 @@ export function ProjectMembersForm({
   const membersRef = useRef<Member[]>([])
   membersRef.current = members
 
-  const searchForm = useAppForm({
-    defaultValues: { query: '' },
-    validators: { onChange: searchSchema },
-  })
-  const query = useStore(searchForm.store, (state) => state.values.query)
+  const [query, setQuery] = useState('')
 
   const load = useCallback(async () => {
     setIsLoading(true)
@@ -384,20 +369,16 @@ export function ProjectMembersForm({
                 </CardDescription>
               </div>
 
-              <searchForm.AppField name="query">
-                {(field) => (
-                  <SearchField
-                    type="text"
-                    className="w-full sm:max-w-xs"
-                    value={field.state.value}
-                    onChange={(value) => field.handleChange(value)}
-                    placeholder={t('roster.searchPlaceholder')}
-                    label={t('roster.searchAria')}
-                    clearLabel={t('roster.clearSearch')}
-                    onClear={() => searchForm.setFieldValue('query', '')}
-                  />
-                )}
-              </searchForm.AppField>
+              <SearchField
+                type="text"
+                className="w-full sm:max-w-xs"
+                value={query}
+                onChange={setQuery}
+                placeholder={t('roster.searchPlaceholder')}
+                label={t('roster.searchAria')}
+                clearLabel={t('roster.clearSearch')}
+                onClear={() => setQuery('')}
+              />
             </div>
           </CardHeader>
 
@@ -419,7 +400,7 @@ export function ProjectMembersForm({
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => searchForm.setFieldValue('query', '')}
+                    onClick={() => setQuery('')}
                   >
                     {t('roster.clearSearch')}
                   </Button>
@@ -438,7 +419,7 @@ export function ProjectMembersForm({
                       className="flex-col items-stretch sm:flex-row sm:items-center"
                     >
                       <ItemMedia>
-                        <MemberAvatar member={member} className="size-9" />
+                        <PersonAvatar person={member} tone="neutral" className="size-9" />
                       </ItemMedia>
                       <ItemContent>
                         <ItemTitle className="flex min-w-0 items-center gap-1.5">

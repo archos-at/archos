@@ -90,7 +90,7 @@ const CARDS = Object.entries(CARD_PREVIEW_FIXTURES) as [string, AnswerCard][]
 export default function A2uiPreviewPage() {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="text-foreground mx-auto flex w-full max-w-[680px] flex-col gap-8 p-6">
         <h1 className="text-lg font-semibold">A2UI — every card through the chat&apos;s path</h1>
         {COMPOSITIONS.map((card, index) => (

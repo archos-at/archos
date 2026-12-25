@@ -17,6 +17,9 @@ vi.mock('@/lib/document-design/repository', () => ({
 vi.mock('@/lib/organizations/repository', () => ({ findOrganization: vi.fn(async () => null) }))
 
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DesignSystemRow } from '@/lib/db/schema/design-systems'
+import { findDesignSystemRow, listDesignSystemFiles } from './repository'
+import { platformDesignSystem } from './resolve'
 import { designSystemFile, getDesignSystem } from './service'
 
 const SESSION = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
@@ -46,10 +49,22 @@ describe('designSystemFile', () => {
   it('answers an embeddable face’s bytes and refuses a face its licence keeps out of files', async () => {
     const font = await designSystemFile(SESSION, 'platform-default', 'fonts/Fixture-Regular.ttf')
     expect(font.headers.get('Content-Type')).toBe('application/octet-stream')
-    expect(font.headers.get('Content-Disposition')).toBe('attachment; filename="Fixture-Regular.ttf"')
+    expect(font.headers.get('Content-Disposition')).toContain('filename="Fixture-Regular.ttf"')
 
     await expect(designSystemFile(SESSION, 'platform-default', 'fonts/Office-Named.otf')).rejects.toThrow(/embed/)
     await expect(designSystemFile(SESSION, 'platform-default', 'fonts/Unlisted.ttf')).rejects.toThrow(/embed/)
+  })
+
+  it('answers a file whose name has more than Latin letters in it', async () => {
+    const { files } = await platformDesignSystem()
+    const row = { id: 'b2c3d4e5-0000-4000-8000-000000000001', organizationId: 'org-1', projectId: null, readme: '', design: JSON.parse(Buffer.from(files.get('design.json')!).toString('utf8')) }
+    vi.mocked(findDesignSystemRow).mockResolvedValueOnce(row as DesignSystemRow)
+    vi.mocked(listDesignSystemFiles).mockResolvedValueOnce(new Map([...files, ['assets/Logo – neu.svg', new TextEncoder().encode('<svg/>')]]))
+
+    const logo = await designSystemFile(SESSION, row.id, 'assets/Logo – neu.svg')
+
+    expect(logo.headers.get('Content-Disposition')).toContain("filename*=UTF-8''Logo%20%E2%80%93%20neu.svg")
+    expect(await logo.text()).toBe('<svg/>')
   })
 
   it('answers no system for an id this office has none of', async () => {

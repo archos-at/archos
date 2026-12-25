@@ -6,7 +6,8 @@ import { DOCUMENT_DRAG_TYPE } from '../hooks/use-document-drag'
 import type { FolderItem } from '../file-types'
 import type { FolderNavigation } from '../lib/file-browser-contract'
 import { FolderTree } from './folder-tree'
-import { FolderTreeColumn, FolderTreeToggle } from './folder-tree-column'
+import { FolderTreeColumn } from './folder-tree-column'
+import { FilesHeaderControls } from './files-header-controls'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
@@ -195,47 +196,57 @@ function Shelf({ folders = FOLDERS }: { folders?: FolderItem[] }) {
   const [shown, setShown] = useFolderTreeShown()
   return (
     <>
-      <FolderTreeToggle shown={shown} onShownChange={setShown} />
+      <FilesHeaderControls
+        phone={false}
+        view="list"
+        onViewChange={vi.fn()}
+        renderFilter={(anchored) => anchored?.anchor}
+        search={{ value: '', onChange: vi.fn(), onSubmit: vi.fn(), onClear: vi.fn() }}
+        tree={{ shown, onShownChange: setShown }}
+      />
       <FolderTreeColumn shown={shown} folderNav={nav({ folders })} shelfKey={SHELF} />
     </>
   )
 }
 
+const pressTreeToggle = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
+  await user.click(screen.getByTestId('files-more'))
+  const toggle = await screen.findByTestId('folder-tree-toggle')
+  expect(toggle).toHaveTextContent(label)
+  await user.click(toggle)
+}
+
 describe('the folder tree column', () => {
-  it('is hidden on a first visit, shown after the toggle, and remembered across a reload', async () => {
+  it('is hidden on a first visit, shown from the menu, and remembered across a reload', async () => {
     viewport(false)
     const user = userEvent.setup()
     const first = render(<Shelf />)
-    expect(await screen.findByRole('button', { name: 'Show the folder sidebar' })).toBeInTheDocument()
     expect(screen.queryByRole('tree')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Show the folder sidebar' }))
-    expect(screen.getByRole('tree')).toBeInTheDocument()
+    await pressTreeToggle(user, 'Show the folder sidebar')
+    expect(await screen.findByRole('tree')).toBeInTheDocument()
     first.unmount()
 
     const reload = render(<Shelf />)
     expect(await screen.findByRole('tree')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Hide the folder sidebar' }))
+    await pressTreeToggle(user, 'Hide the folder sidebar')
     expect(screen.queryByRole('tree')).not.toBeInTheDocument()
     reload.unmount()
 
     render(<Shelf />)
-    await screen.findByRole('button', { name: 'Show the folder sidebar' })
     expect(screen.queryByRole('tree')).not.toBeInTheDocument()
   })
 
-  it('is not there on a phone, nor its toggle', async () => {
+  it('is not there on a phone', async () => {
     viewport(true)
     window.localStorage.setItem('files.tree.shown', 'shown')
     render(<Shelf />)
-    await waitFor(() => expect(screen.queryByTestId('folder-tree-toggle')).not.toBeInTheDocument())
-    expect(screen.queryByTestId('folder-tree-column')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('folder-tree-column')).not.toBeInTheDocument())
   })
 
-  it('is not there on a shelf without folders', async () => {
+  it('is not there on a shelf without folders', () => {
     viewport(false)
     window.localStorage.setItem('files.tree.shown', 'shown')
     render(<Shelf folders={[]} />)
-    await screen.findByTestId('folder-tree-toggle')
     expect(screen.queryByTestId('folder-tree-column')).not.toBeInTheDocument()
   })
 })

@@ -66,7 +66,6 @@ export {
   retryConversationErasure,
 } from './conversation-erasure'
 export { generateConversationTitle, updateConversationTitle } from './conversation-title'
-export type { ConversationTitleMessageInput, GenerateConversationTitleResult } from './conversation-title'
 export type { CreateMessageInput, PersistedMessage } from './message-insert'
 
 export type CreateConversationInput = z.infer<typeof createConversationSchema>

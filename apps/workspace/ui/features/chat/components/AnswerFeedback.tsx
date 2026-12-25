@@ -1,13 +1,12 @@
 'use client'
 
-import { useCallback, useState, type FC, type FormEvent } from 'react'
-import { Check, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { useState, type FC, type FormEvent } from 'react'
+import { ThumbsDown, ThumbsUp } from 'lucide-react'
+import { toast } from 'sonner'
+import { AnimatePresence } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
-import { PRESSABLE } from '@/components/ui/press'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -16,25 +15,14 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { AnswerFeedbackReason } from '@/lib/db/schema/answer-feedback'
-import { useChatStore } from '../store'
-import {
-  useAnswerFeedback,
-  type AnswerFeedbackState,
-} from '../hooks/use-answer-feedback'
+import type { AnswerFeedbackState } from '../hooks/use-answer-feedback'
+import { COPY_ICON_CLASSES } from './CopyCitation'
 
 const REASONS: readonly AnswerFeedbackReason[] = ['inaccurate', 'too_slow', 'wrong_source', 'other']
 
-const thumbBase = cn(
-  'inline-flex size-6 items-center justify-center rounded-control pointer-coarse:size-11',
-  'text-muted-foreground',
-  PRESSABLE,
-  'hover:bg-hover hover:text-foreground',
-  FOCUS_RING
-)
-
 const thumbSelected = 'bg-selected text-foreground hover:bg-selected hover:text-foreground'
 
-type SetFeedback = (next: AnswerFeedbackState | null) => void
+type SetFeedback = (next: AnswerFeedbackState | null) => Promise<boolean>
 type Verdict = AnswerFeedbackState['verdict'] | null
 
 const receiptIdFor = (messageId: string): string => `answer-feedback-receipt-${messageId}`
@@ -45,7 +33,6 @@ export interface AnswerFeedbackThumbsProps {
   setFeedback: SetFeedback
   onVerdict?: (verdict: Verdict) => void
   pending?: boolean
-  className?: string
 }
 
 export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
@@ -54,66 +41,30 @@ export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
   setFeedback,
   onVerdict,
   pending = false,
-  className,
 }) => {
   const t = useTranslations(chatCopy)
-  const swap = useIconSwapTransition()
   const verdict = state?.verdict ?? null
   const receiptId = receiptIdFor(messageId)
 
-  const handleUp = useCallback(() => {
-    const next = verdict === 'up' ? null : 'up'
-    setFeedback(next ? { verdict: next, reason: null, comment: null, expectedAnswer: null } : null)
+  const vote = (pressed: 'up' | 'down'): void => {
+    const next = verdict === pressed ? null : pressed
+    void setFeedback(next ? { verdict: next, reason: null, comment: null, expectedAnswer: null } : null)
     onVerdict?.(next)
-  }, [verdict, setFeedback, onVerdict])
-
-  const handleDown = useCallback(() => {
-    const next = verdict === 'down' ? null : 'down'
-    setFeedback(next ? { verdict: next, reason: null, comment: null, expectedAnswer: null } : null)
-    onVerdict?.(next)
-  }, [verdict, setFeedback, onVerdict])
+  }
 
   return (
     <div
       className={cn(
-        'group/feedback flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-xs',
+        'flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-xs',
         'duration-base transition-opacity ease-out motion-reduce:transition-none',
-        pending && 'opacity-0',
-        className
+        pending && 'opacity-0'
       )}
       inert={pending}
       aria-hidden={pending || undefined}
     >
       {/* What the vote alone commits, stated once, on the vote's own line. */}
-      <p
-        id={receiptId}
-        role="status"
-        tabIndex={-1}
-        className={cn(
-          'sr-only',
-          'duration-quick transition-opacity ease-out motion-reduce:transition-none',
-          verdict === null && 'opacity-0'
-        )}
-      >
-        {verdict !== null && (
-          <>
-            {/* Only the mark moves; the sentence is legible from frame one. */}
-            <motion.span
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-              className="inline-flex"
-              aria-hidden="true"
-            >
-              <Check className="size-3" />
-            </motion.span>
-            {/* What the press COMMITTED, not gratitude. The vote is persisted
-                on the press, so this line is the receipt for it — while the
-                reason and the note below are a second, optional act. Thanking
-                here read as if the exchange were over, directly under an open
-                "Was war das Problem?". */}
-            {t('feedback.voteRecorded')}
-          </>
-        )}
+      <p id={receiptId} role="status" tabIndex={-1} className="sr-only">
+        {verdict !== null && t('feedback.voteRecorded')}
       </p>
       <div className="flex items-center gap-1">
         <Tooltip>
@@ -121,10 +72,10 @@ export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
             <button
               data-attr="chat-up"
               type="button"
-              onClick={handleUp}
+              onClick={() => vote('up')}
               aria-pressed={verdict === 'up'}
               aria-label={t('feedback.helpfulAria')}
-              className={cn(thumbBase, verdict === 'up' && thumbSelected)}
+              className={cn(COPY_ICON_CLASSES, verdict === 'up' && thumbSelected)}
             >
               <ThumbsUp className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
             </button>
@@ -138,10 +89,10 @@ export const AnswerFeedbackThumbs: FC<AnswerFeedbackThumbsProps> = ({
             <button
               data-attr="chat-down"
               type="button"
-              onClick={handleDown}
+              onClick={() => vote('down')}
               aria-pressed={verdict === 'down'}
               aria-label={t('feedback.notHelpfulAria')}
-              className={cn(thumbBase, verdict === 'down' && thumbSelected)}
+              className={cn(COPY_ICON_CLASSES, verdict === 'down' && thumbSelected)}
             >
               <ThumbsDown className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
             </button>
@@ -169,42 +120,44 @@ export const AnswerFeedbackReasons: FC<AnswerFeedbackReasonsProps> = ({
   const t = useTranslations(chatCopy)
   const [comment, setComment] = useState('')
   const [expected, setExpected] = useState('')
+  const [unsaved, setUnsaved] = useState(false)
   const reason = state?.reason ?? null
-  const showNote = state?.verdict === 'down' && !state?.comment && !state?.expectedAnswer
+  const showNote = state?.verdict === 'down' && (unsaved || (!state.comment && !state.expectedAnswer))
   const promptId = `answer-feedback-reason-${messageId}`
   const commentId = `answer-feedback-comment-${messageId}`
   const expectedId = `answer-feedback-expected-${messageId}`
 
-  const handleReason = useCallback(
-    (next: string) => {
-      setFeedback({
-        verdict: 'down',
-        reason: next ? (next as AnswerFeedbackReason) : null,
-        comment: state?.comment ?? null,
-        expectedAnswer: state?.expectedAnswer ?? null,
-      })
-    },
-    [setFeedback, state?.comment, state?.expectedAnswer]
-  )
+  const handleReason = (next: string): void => {
+    void setFeedback({
+      verdict: 'down',
+      reason: next ? (next as AnswerFeedbackReason) : null,
+      comment: state?.comment ?? null,
+      expectedAnswer: state?.expectedAnswer ?? null,
+    })
+  }
 
-  const handleCommentSubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
-      const nextComment = comment.trim()
-      const nextExpected = expected.trim()
-      if (!nextComment && !nextExpected) return
-      setFeedback({
-        verdict: 'down',
-        reason,
-        comment: nextComment || null,
-        expectedAnswer: nextExpected || null,
-      })
+  const handleCommentSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    const nextComment = comment.trim()
+    const nextExpected = expected.trim()
+    if (!nextComment && !nextExpected) return
+    setUnsaved(false)
+    void setFeedback({
+      verdict: 'down',
+      reason,
+      comment: nextComment || null,
+      expectedAnswer: nextExpected || null,
+    }).then((saved) => {
+      setUnsaved(!saved)
+      if (!saved) {
+        toast.error(t('feedback.noteNotSaved'))
+        return
+      }
       setComment('')
       setExpected('')
-      document.getElementById(receiptIdFor(messageId))?.focus({ preventScroll: true })
-    },
-    [comment, expected, setFeedback, reason, messageId]
-  )
+    })
+    document.getElementById(receiptIdFor(messageId))?.focus({ preventScroll: true })
+  }
 
   return (
     <div className="flex max-w-md flex-col gap-2 text-xs">
@@ -279,40 +232,6 @@ export const AnswerFeedbackReasons: FC<AnswerFeedbackReasonsProps> = ({
                 </Button>
               </Field>
             </form>
-          </HeightArrival>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
-export interface AnswerFeedbackProps {
-  messageId: string
-  conversationId?: string | null
-  className?: string
-  pending?: boolean
-}
-
-export const AnswerFeedback: FC<AnswerFeedbackProps> = ({
-  messageId,
-  conversationId,
-  className,
-  pending = false,
-}) => {
-  const projectId = useChatStore((s) => s.projectId)
-  const { state, setFeedback } = useAnswerFeedback(messageId, conversationId, projectId)
-  return (
-    <div className={cn('flex flex-col gap-2', className)}>
-      <AnswerFeedbackThumbs
-        messageId={messageId}
-        state={state}
-        setFeedback={setFeedback}
-        pending={pending}
-      />
-      <AnimatePresence initial={false}>
-        {state?.verdict === 'down' && (
-          <HeightArrival key="reasons" className="w-full">
-            <AnswerFeedbackReasons messageId={messageId} state={state} setFeedback={setFeedback} />
           </HeightArrival>
         )}
       </AnimatePresence>

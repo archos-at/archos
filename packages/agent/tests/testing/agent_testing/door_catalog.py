@@ -10,21 +10,8 @@ FIXTURES = ROOT / "apps" / "workspace" / "tests" / "fixtures"
 
 
 @cache
-def _exposure() -> dict[str, dict[str, Any]]:
-    return json.loads((FIXTURES / "exposure.json").read_text(encoding="utf-8"))["operations"]
-
-
-@cache
 def _catalog() -> list[dict[str, Any]]:
     return json.loads((FIXTURES / "workspace" / "catalog.json").read_text(encoding="utf-8"))["operations"]
-
-
-def exposure_of_route(name: str) -> dict[str, Any] | None:
-    """The exposure row a route runs under: its own, or that of the merged operation's value it is."""
-    rows = _exposure()
-    if name in rows:
-        return rows[name]
-    return next((row for row in rows.values() if name in (row.get("routes") or ())), None)
 
 
 def callable_names() -> set[str]:

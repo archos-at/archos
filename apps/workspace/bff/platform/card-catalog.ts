@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { UpstreamError } from '@/lib/api/errors'
@@ -35,12 +36,11 @@ export const cardCatalogSchema = z.object({
 })
 
 export type CardCatalog = z.infer<typeof cardCatalogSchema>
-export type CardCatalogEntry = z.infer<typeof cardSchema>
 
 export async function getCardCatalog(): Promise<CardCatalog> {
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/platform/cards`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/platform/cards`, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS),

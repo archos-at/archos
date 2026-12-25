@@ -39,7 +39,7 @@ export function voteScope(query: FeedbackQuery, options: VoteScopeOptions = {}):
   if (scope.organizationIds.length) conditions.push(sql`f.organization_id in (${sqlList(scope.organizationIds)})`)
   if (scope.projectIds.length) conditions.push(sql`${VOTE_PROJECT} in (${sqlList(scope.projectIds)})`)
   if (ratings) conditions.push(...ratingsConditions(ratings))
-  if (options.contentBearing) conditions.push(OUTSIDE_RESTRICTED_USE)
+  if (options.contentBearing || ratings?.query) conditions.push(OUTSIDE_RESTRICTED_USE)
 
   return sql`
     from answer_feedback f

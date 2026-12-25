@@ -2,9 +2,10 @@ import type { Editor } from '@tiptap/core'
 import type { Node as PageNode } from '@tiptap/pm/model'
 import { Selection, TextSelection } from '@tiptap/pm/state'
 import { extendAt, extendToRun } from './block-keys'
-import { dropRun, isItem, mayDrop, selectBlocks, type DropPlace } from './block-moves'
+import { dropRun, mayDrop, selectBlocks, type DropPlace } from './block-moves'
 import { BlockSelection, blocksInOrder, blocksOf, caretIn, isList, runBetween, type BlockRun } from './block-selection'
 import { PAGE_CANVAS, type BlockSpot, type Box, type SurfaceBlocks } from './block-surface'
+import { isItem } from './line-places'
 import { isToggle, isToggleOpen } from './open-toggles'
 
 interface FoundBlock {

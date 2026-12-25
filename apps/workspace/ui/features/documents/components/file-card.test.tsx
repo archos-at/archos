@@ -98,6 +98,7 @@ describe('ThumbnailWithFallback', () => {
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'failed')
     )
     expect(screen.getByText('Preview unavailable')).toBeInTheDocument()
+    expect(screen.getByText('Preview unavailable').closest('[aria-hidden]')).toBeNull()
   })
 
   it('de-dups the thumbnail fetch per file id via the module cache', async () => {

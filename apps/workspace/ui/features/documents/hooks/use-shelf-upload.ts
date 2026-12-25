@@ -76,6 +76,8 @@ export function useShelfUpload({
   )
 
   const base = useRef<{ folderId: string | null; path: string | null }>({ folderId: null, path: null })
+  const [plannedFolderId, setPlannedFolderId] = useState<string | null>(null)
+  const plannedFolderName = folders.find((folder) => folder.id === plannedFolderId)?.name ?? null
 
   const send = useCallback(
     (files: File[], options: UploadFilesOptions): Promise<number> => {
@@ -136,6 +138,7 @@ export function useShelfUpload({
     (drop: QueuedDrop): Promise<void> => {
       const target = { folderId: drop.folderId, path: pathOf(drop.folderId) }
       base.current = target
+      setPlannedFolderId(target.folderId)
       const asFiles = drop.asFiles || !takePageExport ? Promise.resolve(drop.files) : takePageExport(drop.files, drop.folderId)
       return asFiles
         .then(unpackArchives)
@@ -313,5 +316,6 @@ export function useShelfUpload({
     onConflictChange: changeConflict,
     conflictPrompt,
     decision,
+    plannedFolderName,
   }
 }

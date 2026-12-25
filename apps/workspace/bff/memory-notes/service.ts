@@ -11,7 +11,6 @@ import {
   agentOrganizationMemorySchema,
   agentProjectMemorySchema,
 } from '@/lib/projects/agent-memory'
-import { createOrgMemorySchema } from '@/lib/organizations/organization-wire'
 import { toMemoryWireItem, createMemorySchema } from '@/lib/projects/project-memory-wire'
 import { addProjectMemoryItem, createOrganizationMemoryItem } from '@/lib/projects/service'
 import { type MemoryScope, memoryNoteBodySchema } from './wire'
@@ -50,8 +49,8 @@ async function personal(session: AuthorizedSession, rest: Record<string, unknown
   const note: NewPersonalNote = agent
     ? await personalNoteOfAgent(rest, session.organizationId)
     : { ...parsed(createPersonalMemorySchema, rest), provenanceType: 'user' }
-  const { item, created } = await createPersonalMemoryItem(owner, note)
-  return { body: { item, created }, status: created ? 201 : 200 }
+  const written = await createPersonalMemoryItem(owner, note)
+  return { body: { ...written }, status: written.created ? 201 : 200 }
 }
 
 async function project(session: AuthorizedSession, projectId: string, rest: Record<string, unknown>, agent: boolean): Promise<WrittenNote> {
@@ -68,7 +67,7 @@ async function organization(session: AuthorizedSession, rest: Record<string, unk
     const { item, supersededId, created } = await addAgentOrganizationMemoryItem(session, parsed(agentOrganizationMemorySchema, rest))
     return { body: { item: toMemoryWireItem(item), supersededId, created }, status: 201 }
   }
-  const item = await createOrganizationMemoryItem(session, parsed(createOrgMemorySchema, rest))
+  const item = await createOrganizationMemoryItem(session, parsed(createMemorySchema, rest))
   return { body: { item: toMemoryWireItem(item) }, status: 201 }
 }
 

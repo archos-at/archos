@@ -51,7 +51,7 @@ import { listProjectFolderTree, projectHasCustomOrBinnedFolders } from '@/lib/au
 import { readConversationAudience } from '@/lib/conversations/restricted-use-repository'
 import { findConversationTenancy } from '@/lib/conversations/repository'
 import { findProjectCollectionName } from '@/lib/projects/repository'
-import { parseBodyContext, parseQueryContext } from '@/lib/proxy/collection-authz'
+import { parseQueryContext } from '@/lib/proxy/proxy-request'
 import { countGrantsForResource } from '@/lib/sharing/repository'
 import { buildCollectionScopeFromRequest } from './collection-scope-request'
 
@@ -207,12 +207,8 @@ describe('interactive chat scope (ADR-0087)', () => {
 })
 
 describe('every other scope carries no restricted collection, whoever asks (ADR-0087)', () => {
-  it('deep research: the submit body cannot ask for an interactive scope', async () => {
-    const context = parseBodyContext({
-      projectId: PROJECT_ID,
-      conversationId: CONVERSATION_ID,
-      interactiveChat: true,
-    })
+  it('a scope that names only the project and the conversation', async () => {
+    const context = { projectId: PROJECT_ID, conversationId: CONVERSATION_ID }
 
     for (const session of [director, orgAdmin]) {
       const { scope } = await buildCollectionScopeFromRequest(session, context)
@@ -221,7 +217,7 @@ describe('every other scope carries no restricted collection, whoever asks (ADR-
     }
   })
 
-  it('deep research status, stream and cancel, and the v1 proxy: query context', async () => {
+  it('the v1 proxy: the query cannot ask for an interactive scope', async () => {
     const context = parseQueryContext(
       new URLSearchParams({ projectId: PROJECT_ID, conversationId: CONVERSATION_ID, interactiveChat: 'true' })
     )

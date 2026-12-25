@@ -14,13 +14,12 @@
  *   bash scripts/rls-test-db.sh --only bff/base-knowledge/store/visibility.integration.spec.ts
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { publishedRequest } from '../platform/testing/lifecycle'
+import { readPack } from '../platform/testing/packs'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/knowledge/service', () => ({
@@ -37,9 +36,6 @@ const UNENTITLED = `org_vis_${RUN}_xz`
 const OFFICES = [AUSTRIAN, GERMAN, UNENTITLED]
 const AUTHOR = 'user_vis_author'
 const EXPERT = 'user_vis_expert'
-
-const pack = (name: string): { countryId: string; title: string; records: unknown[] } =>
-  JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8'))
 
 describe.skipIf(!url || !ownerUrl)('the office read predicate against the row policy', () => {
   let wire: typeof import('../platform/wire')
@@ -99,7 +95,7 @@ describe.skipIf(!url || !ownerUrl)('the office read predicate against the row po
     )
     if (held.length === 0) {
       for (const name of ['eu.json', 'at.json']) {
-        const { countryId, title, records } = pack(name)
+        const { countryId, title, records } = readPack(name)
         await published(countryId, `${title} ${RUN}`, records)
       }
     }

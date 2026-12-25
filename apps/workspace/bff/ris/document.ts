@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-url'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 
@@ -41,7 +42,7 @@ export async function fetchRisDocument(
   if (application) params.set('application', application)
   if (passage) params.set('passage', passage.slice(0, 2000))
 
-  const response = await fetch(`${base}/v1/ris/document?${params.toString()}`, {
+  const response = await agentHostFetch(`${base}/v1/ris/document?${params.toString()}`, {
     headers,
     cache: 'no-store',
     redirect: 'error',

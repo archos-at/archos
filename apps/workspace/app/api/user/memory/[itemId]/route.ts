@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { NotFoundError } from '@/lib/api/errors'
 import { editPersonalMemoryItem, removePersonalMemoryItem } from '@/lib/personal-memory/service'
@@ -20,7 +21,7 @@ export const PATCH = apiRoute<Params>(
     const item = await editPersonalMemoryItem(
       { organizationId: session.organizationId, userId: session.userId },
       noteId(params),
-      patch
+      patch.content !== undefined && !actingReaderIsAgent() ? { ...patch, provenanceType: 'user' } : patch
     )
     if (!item) throw new NotFoundError()
     return { item }

@@ -149,7 +149,7 @@ jobs:
             echo
             echo "${migrations:-None.}"
             echo
-            echo "The deploy builds the indexes in \`ONLINE_INDEXES\` online first (\`deploy/pulumi/src/app/online-indexes-job.ts\`); every other lock a migration takes is held until the whole batch commits (docs/deployment/kubernetes.md §3c)."
+            echo "Every lock a migration takes is held until the whole batch commits."
             echo
             echo "## Release notes it brings"
             echo

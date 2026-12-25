@@ -1,29 +1,15 @@
 import { render, screen, waitFor } from '@/test-utils'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
-import { vi, describe, test, expect, afterEach } from 'vitest'
+import { vi, describe, test, expect } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { CardSlot, CardSlotLiveProvider, forgetArrivals, resetArrivalsForTests } from './CardSlotArrival'
+import { CardSlot, CardSlotLiveProvider, forgetArrivals } from './CardSlotArrival'
 import { useDrawnReporter } from '@/features/a2ui/catalog'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { CARD_PREVIEW_FIXTURES } from '@/features/cards/preview-fixtures'
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('@/adapters/auth', () => ({
-  useAuth: () => ({
-    accessToken: null,
-  }),
-}))
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 
 const PROSE = 'Die Antwort.\n\n[[card:1]]\n\nDanach.'
 
@@ -63,7 +49,6 @@ describe('a placed card while the answer streams', () => {
 describe('CardSlot', () => {
   let key = 0
   const nextKey = () => `m1:${(key += 1)}`
-  afterEach(() => resetArrivalsForTests())
 
   const live = (node: ReactNode) => <CardSlotLiveProvider value>{node}</CardSlotLiveProvider>
   const placeholder = () => document.querySelector('[data-slot="card-placeholder"]')

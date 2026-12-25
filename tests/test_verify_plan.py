@@ -45,7 +45,7 @@ def test_every_task_it_names_exists(verify_plan) -> None:
 def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that_read_the_tree(
     verify_plan, filters
 ) -> None:
-    decided = verify_plan.plan(["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS)
+    decided = verify_plan.plan(["apps/workspace/ui/features/tasks/components/run-ledger.tsx"], filters, READERS)
     assert decided.tasks == ("lint:changed", "workspace:lint", "workspace:types", verify_plan.UI_CHANGED)
     assert decided.ui_specs == ("tests/english-names.spec.ts",)
     run = verify_plan.command("task", verify_plan.dataclasses.replace(decided, merge_base="abc123"))
@@ -54,9 +54,7 @@ def test_a_ui_change_runs_the_specs_bun_finds_from_the_merge_base_and_those_that
 
 def test_a_product_change_runs_only_the_harness_tests_that_read_what_changed(verify_plan, filters) -> None:
     tests = {"tests/test_repo_layout.py": "files = _run('git ls-files')", "tests/test_ci_workflows.py": "ci.yml"}
-    decided = verify_plan.plan(
-        ["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS, tests
-    )
+    decided = verify_plan.plan(["apps/workspace/ui/features/tasks/components/run-ledger.tsx"], filters, READERS, tests)
     assert decided.tasks[-1] == verify_plan.HARNESS_REACHED
     assert decided.harness_tests == ("tests/test_repo_layout.py",)
     assert verify_plan.command("task", decided)[-1] == "TESTS=tests/test_repo_layout.py"
@@ -88,7 +86,7 @@ def test_the_ui_task_reads_every_variable_the_plan_passes_it(verify_plan) -> Non
 
 
 def test_the_entrypoint_hands_the_ui_task_its_merge_base(verify_plan, monkeypatch, tmp_path) -> None:
-    _diff(verify_plan, monkeypatch, tmp_path, ["apps/workspace/ui/features/jobs/components/job-run-history.tsx"])
+    _diff(verify_plan, monkeypatch, tmp_path, ["apps/workspace/ui/features/tasks/components/run-ledger.tsx"])
     decided = verify_plan.decide(verify_plan.argparse.Namespace(all=False, base="origin/develop"), tmp_path)
     assert "BASE=base" in verify_plan.command("task", decided)
 
@@ -138,18 +136,18 @@ def test_a_script_runs_the_tests_that_reach_it(verify_plan, filters) -> None:
 
 
 def test_each_suite_runs_the_extra_test_files_under_its_own_roots(verify_plan) -> None:
-    extra = ("apps/agent-host/tests/test_a.py", "packages/ris-adapter/tests/test_b.py", "tests/test_c.py")
+    extra = ("apps/agent-host/tests/test_a.py", "packages/public-sources/tests/test_b.py", "tests/test_c.py")
     assert verify_plan.by_suite(extra) == {
         "core": ["tests/test_c.py"],
         "api": ["apps/agent-host/tests/test_a.py"],
-        "sources": ["packages/ris-adapter/tests/test_b.py"],
+        "sources": ["packages/public-sources/tests/test_b.py"],
     }
     decided = verify_plan.Plan(tasks=("be:verify:affected",), py_extra=extra)
     run = verify_plan.command("task", decided, testmon=Path("/clone/testmon/key"))
     assert run[-4:] == [
         "EXTRA_CORE=tests/test_c.py",
         "EXTRA_API=apps/agent-host/tests/test_a.py",
-        "EXTRA_SOURCES=packages/ris-adapter/tests/test_b.py",
+        "EXTRA_SOURCES=packages/public-sources/tests/test_b.py",
         "TESTMON_DIR=/clone/testmon/key",
     ]
 
@@ -290,10 +288,9 @@ def test_all_runs_what_be_test_and_the_harness_list_cover(verify_plan) -> None:
     assert "be:test:harness" not in verify_plan.full_plan("x").tasks
 
 
-def test_python_and_ui_runners_in_parallel_share_the_cores(verify_plan) -> None:
+def test_python_and_ui_runners_in_parallel_share_the_machine(verify_plan) -> None:
     both = ("be:verify:fast", "workspace:lint", verify_plan.UI_CHANGED)
-    assert verify_plan.worker_env(both, 4, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "2"
-    assert verify_plan.worker_env(both, 1, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "1"
+    assert verify_plan.worker_env(both, 6, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "6"
     assert "PYTEST_XDIST_AUTO_NUM_WORKERS" not in verify_plan.worker_env(("be:verify:fast",), 4, {})
     assert (
         verify_plan.worker_env(both, 4, {"PYTEST_XDIST_AUTO_NUM_WORKERS": "3"})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "3"
@@ -347,3 +344,18 @@ def test_the_hooks_the_backend_tier_covers_are_skipped_only_when_it_runs(verify_
     skipped = verify_plan.lint_env(("lint:changed", "be:verify:affected"), {"SKIP": "docs"})["SKIP"]
     assert skipped == "docs,ruff-check,ruff-format,english-names,tool-declarations"
     assert "SKIP" not in verify_plan.lint_env(("lint:changed", "be:test:harness"), {})
+
+
+def test_a_renamed_file_counts_where_it_was_and_where_it_went(verify_plan, tmp_path, monkeypatch):
+    def git(*args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"]
+        subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    (tmp_path / "old.ts").write_text("export const kept = 1\n")
+    git("add", "-A")
+    git("commit", "-qm", "first")
+    git("mv", "old.ts", "new.ts")
+    monkeypatch.setattr(verify_plan, "ROOT", tmp_path)
+
+    assert verify_plan.changed_paths("HEAD") == ["new.ts", "old.ts"]

@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { type FetchSourceOrigin, knowledgeRecords, knowledgeRevisions } from '@/lib/db/schema/knowledge-records'
 import { knowledgeChangeRequests } from '@/lib/db/schema/knowledge-platform'
 import { knowledgeSourceCredentials, knowledgeSourceMonitorStates, knowledgeSourceRevisions } from '@/lib/db/schema/knowledge-sources'
-import { revealSecret, storeSecret } from '@/lib/llm-credentials/secret-store'
+import { revealSecret, type SecretRowLike, storeSecret } from '@/lib/llm-credentials/secret-store'
 import type { PersonDecisionSource } from '@/lib/base-knowledge/wire/vocab'
 import type { Tx } from '../store/repository'
 
@@ -131,8 +131,10 @@ export async function revealedCredential(tx: Tx, recordId: string): Promise<stri
     .select()
     .from(knowledgeSourceCredentials)
     .where(and(eq(knowledgeSourceCredentials.recordId, recordId), isNull(knowledgeSourceCredentials.replacedAt)))
-  return row ? revealSecret({ ...row, organizationId: row.secretOwnerId }) : null
+  return row ? revealSecret(secretOf(row)) : null
 }
+
+const secretOf = (row: typeof knowledgeSourceCredentials.$inferSelect): SecretRowLike => ({ ...row, organizationId: row.secretOwnerId })
 
 export interface CredentialView {
   set: boolean
@@ -151,14 +153,11 @@ export async function credentialView(tx: Tx, recordId: string): Promise<Credenti
 export async function storeSourceCredential(
   tx: Tx,
   input: { recordId: string; organizationId: string; secret: string; setBy: string; decisionSource: PersonDecisionSource },
-): Promise<CredentialView> {
+): Promise<{ credential: CredentialView; replaced: SecretRowLike[] }> {
   const id = randomUUID()
   const stored = await storeSecret(input.organizationId, id, input.secret)
   const keyHint = `…${input.secret.slice(-4)}`
-  await tx
-    .update(knowledgeSourceCredentials)
-    .set({ replacedAt: new Date() })
-    .where(and(eq(knowledgeSourceCredentials.recordId, input.recordId), isNull(knowledgeSourceCredentials.replacedAt)))
+  const replaced = await tx.delete(knowledgeSourceCredentials).where(eq(knowledgeSourceCredentials.recordId, input.recordId)).returning()
   const [row] = await tx
     .insert(knowledgeSourceCredentials)
     .values({
@@ -173,7 +172,7 @@ export async function storeSourceCredential(
       decisionSource: input.decisionSource,
     })
     .returning({ setAt: knowledgeSourceCredentials.setAt })
-  return { set: true, hint: keyHint, setAt: (row?.setAt ?? new Date()).toISOString() }
+  return { credential: { set: true, hint: keyHint, setAt: (row?.setAt ?? new Date()).toISOString() }, replaced: replaced.map(secretOf) }
 }
 
 export type MonitorState = typeof knowledgeSourceMonitorStates.$inferSelect

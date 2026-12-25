@@ -2,10 +2,8 @@
 
 import { Fragment, type ComponentProps, type ReactNode } from 'react'
 import { Search } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { searchCopy } from '@/i18n/namespaces/search'
@@ -13,8 +11,8 @@ import type { FolderItem } from '../file-types'
 import type { SearchHits } from '../hooks/use-search-hits'
 import { CONTENT_MAX } from './file-browser-skeleton'
 import type { FileCardRenderer } from './file-browser-tile'
-import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
 import { FileListView } from './file-list-view'
+import { FoldersThenFiles } from './folders-then-files'
 
 interface NameSearchResultsProps {
   hits: SearchHits
@@ -72,39 +70,15 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, sugge
       </div>
     )
   }
-  const bothKinds = folders.length > 0 && files.length > 0
   return (
     <div className={`${CONTENT_MAX} p-4`}>
-      <RovingGrid>
-        {folders.length > 0 && (
-          <section aria-label={t('folders.heading')} data-testid="found-folders">
-            {bothKinds && (
-              <SectionLabel as="p" className="mb-1.5 px-0">
-                {t('folders.heading')}
-              </SectionLabel>
-            )}
-            <FileGrid className={FOLDER_GRID}>
-              {folders.map((folder) => (
-                <Fragment key={folder.id}>{folderTile(folder, false)}</Fragment>
-              ))}
-            </FileGrid>
-          </section>
-        )}
-        {files.length > 0 && (
-          <section aria-label={t('browser.recentlyUploaded')} className={cn(bothKinds && 'mt-8')}>
-            {bothKinds && (
-              <SectionLabel as="p" className="mb-1.5 px-0">
-                {t('browser.recentlyUploaded')}
-              </SectionLabel>
-            )}
-            <FileGrid>
-              {files.map((file) => (
-                <Fragment key={file.id}>{fileCard(file, { where: whereOf(file.folderId) })}</Fragment>
-              ))}
-            </FileGrid>
-          </section>
-        )}
-      </RovingGrid>
+      <FoldersThenFiles
+        folders={folders}
+        files={files}
+        folderTile={(folder) => folderTile(folder, false)}
+        fileCard={(file) => fileCard(file, { where: whereOf(file.folderId) })}
+        foldersTestId="found-folders"
+      />
       {footer}
     </div>
   )

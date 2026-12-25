@@ -16,7 +16,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -261,5 +260,40 @@ describe('DocumentRoleField upload', () => {
 
       expect(screen.getByTestId('document-role-drop')).toHaveTextContent('Wait until the current upload is finished.')
     })
+  })
+})
+
+describe('DocumentRoleField, several files into one role', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('stays busy until the last file is filed', async () => {
+    let uploads = 0
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url !== '/api/documents/upload') return new Response(JSON.stringify({ replaced: [] }), { status: 200 })
+      uploads += 1
+      if (uploads > 1) return new Promise<Response>(() => undefined)
+      return new Response(JSON.stringify({ documentId: 'doc-1' }), { status: 201 })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const { container } = render(<DocumentRoleField projectId="proj-1" role="existing_photos" />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, {
+      target: { files: [new File(['a'], 'a.pdf', { type: 'application/pdf' }), new File(['b'], 'b.pdf', { type: 'application/pdf' })] },
+    })
+
+    await waitFor(() => expect(uploads).toBe(2))
+    expect(screen.getByRole('button', { name: 'Upload file' })).toBeDisabled()
+  })
+
+  it('screens by the list of this project', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
+    const { container } = render(<DocumentRoleField projectId="proj-1" role="site_plan" />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['plan'], 'Lageplan.pdf', { type: 'application/pdf' })] } })
+    await waitFor(() => expect(loadUploadScreeningPolicy).toHaveBeenCalledWith('proj-1'))
   })
 })

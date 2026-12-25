@@ -49,6 +49,7 @@ import {
 import {
   operationPayloadSchema,
   PROPOSAL_LIST_SHELVES,
+  proposalCursorOf,
   type ApplyProposalBody,
   type ListedProposal,
   type ParsedProposalListQuery,
@@ -462,7 +463,7 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
   )
   return {
     proposals: listed.filter((entry): entry is ListedProposal => entry !== null),
-    nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
+    nextCursor: hasMore ? proposalCursorOf(page[page.length - 1]!) : null,
   }
 }
 

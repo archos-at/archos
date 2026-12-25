@@ -6,9 +6,9 @@ can be deleted. Operating the cluster itself is
 [`qdrant-runbook.md`](qdrant-runbook.md). The rename moved `FACT_KEYS`, the
 boost weights, the clause keys and the `read_passage` argument together.
 
-**Status: undrilled.** The script ran against an in-memory client in the
-test suite and was never pointed at a server. Take the snapshot, run the dry
-run, and read its counts before `--apply`.
+**The deploy runs it**: `apps/workspace/backfills/vector-store-payload-names`
+does the dry run, `--apply` and the check on every deploy, and the deploy
+fails while an old name is left. The procedure below is the same by hand.
 
 ## What changed
 

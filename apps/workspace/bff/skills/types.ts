@@ -13,16 +13,6 @@ export const MAX_SKILL_BODY_LENGTH = 32000
 
 export const METADATA_CARDS = 'cards'
 
-export const METADATA_HIDDEN = 'hidden'
-
-const HIDDEN_TRUE: ReadonlySet<string> = new Set(['true', '1', 'yes'])
-
-export function isHiddenSkill(metadata: Record<string, string>): boolean {
-  return HIDDEN_TRUE.has((readMetadata(metadata, METADATA_HIDDEN) ?? '').trim().toLowerCase())
-}
-
-export const METADATA_AUTO_INVOKE = 'auto-invoke'
-
 export function preferredCardsOf(metadata: Record<string, string>): string[] {
   return parsePreferredCardTypes(readMetadata(metadata, METADATA_CARDS))
 }
@@ -200,8 +190,6 @@ export const curatedSkillActivationSchema = z.object({
   enabled: z.boolean(),
 })
 
-export type CuratedSkillActivationInput = z.infer<typeof curatedSkillActivationSchema>
-
 export const platformSkillDeliverySchema = z
   .enum(PLATFORM_SKILL_DELIVERIES)
   .describe('`offer`: each office switches it on. `always`: every agent of every office has it; set only in the console.')
@@ -253,8 +241,6 @@ export const skillFileInputSchema = z
   })
   .refine((file) => (file.text === undefined) !== (file.base64 === undefined), 'Give a file either `text` or `base64`.')
 
-export type SkillFileInput = z.infer<typeof skillFileInputSchema>
-
 export const putPlatformSkillFilesSchema = z.object({
   revision: skillRevisionSchema,
   files: z
@@ -304,5 +290,3 @@ export const skillSearchQuerySchema = z.object({
     .describe(`Most hits (default 10, most ${SKILL_SEARCH_MAX}).`),
   projectId: skillReachQuerySchema.shape.projectId,
 })
-
-export type SkillSearchQuery = z.infer<typeof skillSearchQuerySchema>

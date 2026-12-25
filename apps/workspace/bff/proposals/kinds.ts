@@ -115,17 +115,7 @@ function requireProfileVocabulary(payload: ProjectProfilePayload): void {
 
 export function requireProposable(typed: KindPayload, scope: ProposalScope = 'project'): void {
   if (typed.kind === 'operation') requireProposableOperation(typed.payload)
-  if (scope === 'organization' && !ORGANIZATION_KINDS.has(typed.kind)) {
-    throw new UnprocessableError('This conversation is not in a project. This kind of proposal is made in one.', {
-      reason: 'proposal-needs-project',
-    })
-  }
   if (scope === 'office_shelf') requireOfficeShelfMove(typed)
-  if (typed.kind === 'office_shelf_norm' && scope !== 'project') {
-    throw new UnprocessableError('A norm is suggested for the office shelf from its project', {
-      reason: 'proposal-needs-project',
-    })
-  }
   if (typed.kind === 'file_operation') {
     requireItemFields(typed.payload)
     requireNewFolderTarget(typed.payload)

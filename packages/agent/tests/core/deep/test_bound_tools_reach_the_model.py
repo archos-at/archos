@@ -35,10 +35,14 @@ class _Request:
         return _Request(tools)
 
 
-def test_a_call_made_tool_free_on_purpose_stays_tool_free():
+async def test_a_call_made_tool_free_on_purpose_stays_tool_free():
     from agent.core.deep.middleware.guards import BoundToolsMiddleware
 
     seen: list[list] = []
-    BoundToolsMiddleware((execute, project_lookup)).wrap_model_call(_Request([]), lambda r: seen.append(r.tools))
+
+    async def answer(request: _Request) -> None:
+        seen.append(request.tools)
+
+    await BoundToolsMiddleware((execute, project_lookup)).awrap_model_call(_Request([]), answer)
 
     assert seen == [[]]

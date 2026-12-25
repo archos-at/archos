@@ -1,6 +1,7 @@
 import 'server-only'
 import { normalizeMessageId } from '@/lib/mail-thread/mail-threading'
-import { asciiLower, redactProjectAddresses } from './address'
+import { redactProjectAddresses } from './address'
+import { asciiLower, isOnMailDomain, mailDomainOf } from './mail-domain'
 import { originalMessage, type OriginalMessage } from './original-message'
 import { findAddressToken } from './receive-repository'
 import { recordOriginalFields, type OriginalFields } from './receive-original-repository'
@@ -30,7 +31,7 @@ export function originalFieldsOf(
   context: { receivedAt: Date; domain: string; redact: (text: string) => string },
 ): OriginalFields | null {
   const address = original.from?.address?.trim() ?? ''
-  const ours = address !== '' && isOnDomain(address, context.domain)
+  const ours = isOnMailDomain(mailDomainOf(asciiLower(address)), context.domain)
   const authorAddress = address !== '' && !ours && address.length <= 320 ? address : null
   const name = original.from?.name ? oneLine(context.redact(original.from.name)).slice(0, 300) : ''
   const authorName = name !== '' && !name.includes('@') ? name : null
@@ -46,13 +47,6 @@ export function originalFieldsOf(
     originalMessageId: messageId && messageId.length <= 998 ? messageId : null,
     originalSource: original.source,
   }
-}
-
-function isOnDomain(address: string, domain: string): boolean {
-  if (!domain) return false
-  const host = asciiLower(address.slice(address.lastIndexOf('@') + 1))
-  const ours = asciiLower(domain)
-  return host === ours || host.endsWith(`.${ours}`)
 }
 
 function oneLine(text: string): string {

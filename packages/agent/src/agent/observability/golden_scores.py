@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from .score_definition import ScoreDefinition
 
-GOLDEN_CASES_DATASET = "golden-cases"
-
 GOLDEN_SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
     ScoreDefinition(
         name="golden-case-passed",

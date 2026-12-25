@@ -1,8 +1,7 @@
 import { boolean, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import { DOWNLOAD_LOG_KINDS, DOWNLOAD_LOG_SCOPES, DOWNLOAD_LOG_STORED_SCOPES } from '@/lib/download-log/kinds'
+import { DOWNLOAD_LOG_KINDS, DOWNLOAD_LOG_STORED_SCOPES } from '@/lib/download-log/kinds'
 
-export { DOWNLOAD_LOG_KINDS, DOWNLOAD_LOG_SCOPES }
 export type { DownloadLogKind, DownloadLogScope } from '@/lib/download-log/kinds'
 
 const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '))
@@ -60,5 +59,4 @@ export const documentAccessLog = pgTable(
   })
 )
 
-export type DocumentAccessLogRow = typeof documentAccessLog.$inferSelect
 export type NewDocumentAccessLogRow = typeof documentAccessLog.$inferInsert

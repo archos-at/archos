@@ -11,7 +11,7 @@ import {
   type ConnectorSignInResponse,
   type ConnectorView,
 } from '@/lib/connectors/wire'
-import { ApiRequestError } from './api-error'
+import { ApiRequestError, refusalOf } from './api-error'
 
 const CONNECTORS_PATH = '/api/connectors'
 const connectorPath = (id: string): string => `${CONNECTORS_PATH}/${encodeURIComponent(id)}`
@@ -23,9 +23,7 @@ async function request(path: string, method: string, body?: unknown, signal?: Ab
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (response.ok) return response
-  const details = ((await response.json().catch(() => null)) as { details?: { reason?: unknown } } | null)?.details
-  const reason = typeof details?.reason === 'string' ? details.reason : null
-  throw new ApiRequestError(`Connector request failed: ${response.status}`, response.status, reason)
+  throw await refusalOf(response, 'Connector request failed')
 }
 
 const connectorOf = async (response: Response): Promise<ConnectorView> =>
@@ -33,6 +31,10 @@ const connectorOf = async (response: Response): Promise<ConnectorView> =>
 
 export async function listConnectors(): Promise<ConnectorList> {
   return connectorListSchema.parse(await (await request(CONNECTORS_PATH, 'GET')).json())
+}
+
+export async function readConnector(id: string): Promise<ConnectorView> {
+  return connectorOf(await request(connectorPath(id), 'GET'))
 }
 
 export async function searchDirectory({ query, offset }: ConnectorDirectoryQuery, signal?: AbortSignal): Promise<ConnectorDirectory> {
@@ -46,7 +48,12 @@ export async function addConnector(input: ConnectorAdd): Promise<ConnectorView> 
 }
 
 export async function removeConnector(id: string): Promise<void> {
-  await request(connectorPath(id), 'DELETE')
+  try {
+    await request(connectorPath(id), 'DELETE')
+  } catch (error) {
+    const alreadyGone = error instanceof ApiRequestError && error.status === 404
+    if (!alreadyGone) throw error
+  }
 }
 
 export async function signInToConnector(id: string, key?: string, signal?: AbortSignal): Promise<ConnectorSignInResponse> {

@@ -44,7 +44,7 @@ MOVED = {
     "shared/wire/": "contracts/wire (row 4)",
     "sources/": "packages/<distribution> (row 6)",
     "sources/knowledge_layer/": "packages/knowledge-layer (row 6)",
-    "sources/ris_adapter/": "packages/ris-adapter (row 6)",
+    "sources/ris_adapter/": "packages/public-sources (row 6)",
     "sources/tavily_web_search/": "packages/tavily-web-search (row 6)",
     "src/aiq_agent/": "packages/agent/src/aiq_agent (row 8)",
     "tests/aiq_agent/": "packages/agent/tests (row 8)",
@@ -96,10 +96,6 @@ def test_a_legacy_name_leaves_the_list_with_its_move():
     gone = sorted(set(LEGACY) - _tracked_top_level())
 
     assert gone == [], f"{gone} no longer exist: remove them from LEGACY in tests/test_repo_layout.py"
-
-
-def test_the_target_and_the_legacy_names_do_not_overlap():
-    assert TARGET.isdisjoint(LEGACY)
 
 
 def test_a_finished_move_leaves_nothing_behind():

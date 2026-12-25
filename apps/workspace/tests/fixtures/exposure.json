@@ -750,20 +750,6 @@
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
   },
-  "platform-norm-registry-update": {
-   "kind": "catalog",
-   "domain": "platform",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the norm registry takes no edits since ADR-0175 and answers 409: norms change through a change request (platform-knowledge-change-request-create)"
-   },
-   "reason": null
-  },
   "platform-norm-verify": {
    "kind": "catalog",
    "domain": "platform",
@@ -5514,34 +5500,6 @@
    "reason": null,
    "routes": [
     "task-run-cancel"
-   ]
-  },
-  "task-change#run-add-document": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-document-add"
-   ]
-  },
-  "task-change#run-write-now": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-write-now"
    ]
   },
   "task-change#run-review": {

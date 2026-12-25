@@ -1,34 +1,15 @@
 import argparse
 import json
 import os
+import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import get_args
-
-from pydantic import BaseModel
 
 OUT_PATH = Path(__file__).resolve().parents[2] / "apps" / "workspace" / "bff" / "agent-host-contract.generated.ts"
 
 DEPLOY_OVERRIDES = ("CHAT_TURN_DEADLINE_SECONDS",)
 
 TURN_RECORD = "`apps/agent-host/src/agent_host/turn_record.py`"
-
-
-def _forbids_extra(annotation: object) -> bool:
-    return (
-        isinstance(annotation, type)
-        and issubclass(annotation, BaseModel)
-        and annotation.model_config.get("extra") == "forbid"
-    )
-
-
-def _strict_records(model: type[BaseModel]) -> dict[str, list[str]]:
-    return {
-        name: list(member.model_fields)
-        for name, field in model.model_fields.items()
-        for member in (field.annotation, *get_args(field.annotation))
-        if _forbids_extra(member)
-    }
 
 
 def _request_contract() -> tuple[tuple[str, object, str], ...]:
@@ -88,13 +69,18 @@ def render(entries: tuple[tuple[str, object, str], ...]) -> str:
     return "\n\n".join(blocks) + "\n"
 
 
+def _start_again_without(overrides: set[str]) -> None:
+    kept = {name: value for name, value in os.environ.items() if name not in overrides}
+    os.execve(sys.executable, [sys.executable, __file__], kept)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=f"Regenerate {OUT_PATH.relative_to(OUT_PATH.parents[4])} from the agent host's Python sources."
     )
     parser.parse_args(argv)
-    for name in DEPLOY_OVERRIDES:
-        os.environ.pop(name, None)
+    if overrides := os.environ.keys() & set(DEPLOY_OVERRIDES):
+        _start_again_without(overrides)
     OUT_PATH.write_text(render(contract()), encoding="utf-8", newline="\n")
     print(f"Wrote the agent host contract to {OUT_PATH}")
 

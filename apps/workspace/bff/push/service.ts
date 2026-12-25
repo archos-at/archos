@@ -88,7 +88,8 @@ export async function updatePushPreferences(
   session: AuthorizedSession,
   patch: PushPreferencesPatch
 ): Promise<PushPreferences> {
-  const next = applyPushPreferencesPatch(await getPushPreferences(session), patch)
-  await mergeUserPreferences(session, { [PUSH_PREFERENCES_KEY]: next })
-  return next
+  const prefs = await mergeUserPreferences(session, (current) => ({
+    [PUSH_PREFERENCES_KEY]: applyPushPreferencesPatch(resolvePushPreferences(current[PUSH_PREFERENCES_KEY]), patch),
+  }))
+  return resolvePushPreferences(prefs[PUSH_PREFERENCES_KEY])
 }

@@ -202,7 +202,7 @@ def _opening_caveat(via: str, filled: float) -> str:
             " Für dieses Bauteil ist keine Öffnung mit Geometrie hinterlegt (IfcRelFillsElement → "
             "IfcRelVoidsElement fehlt oder trägt keinen Körper), deshalb wurde der BAUTEILKÖRPER gemessen. "
             "Dieser schließt Rahmen und Bekleidung ein, die beidseitig auf der Wand aufliegen: das Maß ist "
-            "damit eine OBERGRENZE und um einige Zentimeter zu groß (in dieser Datei 50–70 mm). Als "
+            "damit eine OBERGRENZE und meist um einige Zentimeter zu groß. Als "
             "Nachweis einer Mindestbreite ist es nicht verwendbar."
         )
     if filled < 0.98:

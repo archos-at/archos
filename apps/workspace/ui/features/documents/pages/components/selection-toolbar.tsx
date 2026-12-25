@@ -11,7 +11,7 @@ import { Toolbar, ToolbarButton, ToolbarPopover, ToolbarSeparator, ToolbarToggle
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
-import { useCoarsePointer } from '../../hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import type { PageView } from '@/lib/pages/page-wire'
 import type { Passage } from '@/lib/annotations/passage-wire'
 import { BlockSelection } from '../lib/block-selection'

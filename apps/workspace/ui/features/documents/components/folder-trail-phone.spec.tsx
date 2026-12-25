@@ -23,7 +23,7 @@ function renderAt(currentFolderId: string, onNavigate = vi.fn()) {
     <>
     <PhoneFloatingBar onChat={false} newChatHref="/app" back={null} />
     <ProjectSectionFrame projectId="p1" projectName="Holzbau Wien">
-      <FolderBreadcrumbRow folders={FOLDERS} currentFolderId={currentFolderId} onNavigate={onNavigate} rootToolsElsewhere />
+      <FolderBreadcrumbRow folders={FOLDERS} currentFolderId={currentFolderId} onNavigate={onNavigate} />
     </ProjectSectionFrame>
     </>
   )

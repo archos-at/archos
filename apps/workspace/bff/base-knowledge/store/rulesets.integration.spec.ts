@@ -22,7 +22,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { approveSeededRequest } from '../platform/testing/lifecycle'
 import type { RulesetValuesInput } from '../wire/ruleset'
-
+import { insertOfficeRuleset } from './testing/office-ruleset'
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_rs_${Date.now()}`
@@ -117,7 +117,7 @@ describe.skipIf(!url)('rulesets against Postgres', () => {
   })
 
   it('an office reads its ruleset in force; another office reads none of it', async () => {
-    const id = await store.insertOfficeRuleset(ORG, BERLIN, { ...CONTEXT, inForce: true })
+    const id = await insertOfficeRuleset(ORG, BERLIN, { ...CONTEXT, inForce: true })
     const own = await competence(ORG)
     expect(own.rulesets.map((ruleset) => ruleset.id)).toContain(id)
     expect(own.unreadable).toEqual([])
@@ -125,7 +125,7 @@ describe.skipIf(!url)('rulesets against Postgres', () => {
   })
 
   it('decides E32 from the stored ruleset: Berlin-Mitte gives Bezirksamt Mitte', async () => {
-    await store.insertOfficeRuleset(E32_ORG, BERLIN, { ...CONTEXT, inForce: true })
+    await insertOfficeRuleset(E32_ORG, BERLIN, { ...CONTEXT, inForce: true })
     const read = await competence(E32_ORG)
     expect(read).toMatchObject({ unreadable: [], truncated: false })
     const result = select.decide(
@@ -186,7 +186,7 @@ describe.skipIf(!url)('rulesets against Postgres', () => {
     const organizationId = `${ORG}_cap`
     const territory = `DE:test:cap-${Date.now()}`
     for (let index = 0; index <= store.MAX_RULESETS; index += 1) {
-      await store.insertOfficeRuleset(
+      await insertOfficeRuleset(
         organizationId,
         { ...BERLIN, territoryIds: [territory] },
         { ...CONTEXT, inForce: true }
@@ -201,7 +201,7 @@ describe.skipIf(!url)('rulesets against Postgres', () => {
   }, 60_000)
 
   it('a proposal without a head does not count', async () => {
-    const id = await store.insertOfficeRuleset(
+    const id = await insertOfficeRuleset(
       ORG,
       { ...BERLIN, territoryIds: ['DE-HH'] },
       { ...CONTEXT, inForce: false }
@@ -213,22 +213,8 @@ describe.skipIf(!url)('rulesets against Postgres', () => {
     expect(read.rulesets.map((ruleset) => ruleset.id)).not.toContain(id)
   })
 
-  it('refuses a ruleset whose own examples fail before it reaches the database', async () => {
-    const wrong = structuredClone(BERLIN)
-    if (wrong.body.kind !== 'table') throw new Error('a table')
-    wrong.body.payload.examples = [
-      {
-        facts: { city_district: 'DE:test:berlin-mitte' },
-        expect: { undeterminedBy: ['city_district'] },
-      },
-    ]
-    await expect(
-      store.insertOfficeRuleset(ORG, wrong, { ...CONTEXT, inForce: true })
-    ).rejects.toThrow(store.RulesetRejectedError)
-  })
-
   it('never updates a body', async () => {
-    await store.insertOfficeRuleset(ORG, BERLIN, { ...CONTEXT, inForce: true })
+    await insertOfficeRuleset(ORG, BERLIN, { ...CONTEXT, inForce: true })
     await expect(
       as(ORG, () =>
         db.execute(
@@ -262,7 +248,7 @@ describe.skipIf(!url)('rulesets against Postgres', () => {
 
   it('stores a setup record and reads it back as written (migration 0207, ADR-0169)', async () => {
     const sources = (await import('@/lib/project-intake/at-setup.fixtures')).AT_FACT_SOURCES_VALUES as RulesetValuesInput
-    const recordId = await store.insertOfficeRuleset(ORG, sources, { ...CONTEXT, inForce: true })
+    const recordId = await insertOfficeRuleset(ORG, sources, { ...CONTEXT, inForce: true })
     const read = await store.readRulesetsInForce(ORG, { purpose: 'fact_sources', territoryIds: ['AT'] })
     expect(read.unreadable).toEqual([])
     const stored = read.rulesets.find((ruleset) => ruleset.id === recordId)

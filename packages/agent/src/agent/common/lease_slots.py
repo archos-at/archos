@@ -1,17 +1,5 @@
 from __future__ import annotations
 
-import logging
-import random
-import threading
-import time
-import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
-
-from agent.common import cache
-
-logger = logging.getLogger(__name__)
-
 PRUNE_LUA = """
 local function prune(pool)
   redis.call('ZREMRANGEBYSCORE', pool, '-inf', now - lease)
@@ -40,57 +28,6 @@ return 1
 )
 
 RELEASE_LUA = "return redis.call('ZREM', KEYS[1], ARGV[1])"
-
-WAITING_PATIENCE_SECONDS = 10
-
-FAIR_ACQUIRE_LUA = (
-    """
-local key = KEYS[1]
-local waiting = KEYS[2]
-local now = tonumber(ARGV[1])
-local lease = tonumber(ARGV[2])
-local limit = tonumber(ARGV[3])
-local member = ARGV[4]
-local lane = ARGV[5]
-local patience = tonumber(ARGV[6])
-"""
-    + PRUNE_LUA
-    + """
-prune(key)
-redis.call('ZREMRANGEBYSCORE', waiting, '-inf', now - patience)
-local function lane_of(m)
-  local at = string.find(m, '|', 1, true)
-  if at then return string.sub(m, 1, at - 1) end
-  return m
-end
-local lanes, count, mine, others_waiting = {}, 0, 0, false
-local function see(l)
-  if not lanes[l] then lanes[l] = true; count = count + 1 end
-end
-see(lane)
-local holders = redis.call('ZRANGE', key, 0, -1)
-for _, m in ipairs(holders) do
-  local l = lane_of(m)
-  see(l)
-  if l == lane then mine = mine + 1 end
-end
-for _, m in ipairs(redis.call('ZRANGE', waiting, 0, -1)) do
-  local l = lane_of(m)
-  see(l)
-  if l ~= lane then others_waiting = true end
-end
-local share = math.ceil(limit / count)
-if #holders < limit and (mine < share or not others_waiting) then
-  redis.call('ZADD', key, now, member)
-  redis.call('EXPIRE', key, lease)
-  redis.call('ZREM', waiting, member)
-  return 1
-end
-redis.call('ZADD', waiting, now, member)
-redis.call('EXPIRE', waiting, math.ceil(patience) + 1)
-return 0
-"""
-)
 
 RENEW_LUA = """
 local key = KEYS[1]
@@ -199,56 +136,3 @@ for i = 1, #KEYS do
 end
 return removed
 """
-
-
-@contextmanager
-def hold(
-    key: str, limit: int, *, lease_seconds: float, max_wait_seconds: float, lane: str | None = None
-) -> Iterator[None]:
-    if limit <= 0:
-        yield
-        return
-    member = f"{lane.replace('|', '_')}|{uuid.uuid4().hex}" if lane else uuid.uuid4().hex
-    held = _wait_for_slot(key, limit, member, lease_seconds, max_wait_seconds, lane)
-    done = threading.Event()
-    if held:
-        threading.Thread(target=_renew_until, args=(done, key, member, lease_seconds), daemon=True).start()
-    try:
-        yield
-    finally:
-        done.set()
-        if held:
-            cache.eval_script(RELEASE_LUA, [key], [member])
-
-
-def _wait_for_slot(
-    key: str, limit: int, member: str, lease_seconds: float, max_wait_seconds: float, lane: str | None
-) -> bool:
-    started = time.monotonic()
-    next_warning = started + max_wait_seconds
-    delay = 0.05
-    while True:
-        if lane:
-            taken = cache.eval_script(
-                FAIR_ACQUIRE_LUA,
-                [key, f"{key}:waiting"],
-                [time.time(), lease_seconds, limit, member, member.split("|", 1)[0], WAITING_PATIENCE_SECONDS],
-            )
-        else:
-            taken = cache.eval_script(ACQUIRE_LUA, [key], [time.time(), lease_seconds, limit, member])
-        if taken is None:
-            return False
-        if int(taken) == 1:
-            return True
-        if time.monotonic() >= next_warning:
-            logger.warning("Still waiting for a slot in %s after %.0fs", key, time.monotonic() - started)
-            next_warning = time.monotonic() + max_wait_seconds
-        time.sleep(delay * (0.5 + random.random()))
-        delay = min(delay * 2, 2.0)
-
-
-def _renew_until(done: threading.Event, key: str, member: str, lease_seconds: float) -> None:
-    while not done.wait(lease_seconds / 3):
-        if cache.eval_script(RENEW_LUA, [key], [time.time(), lease_seconds, member]) == 0:
-            logger.warning("Slot in %s was reclaimed while its holder still ran", key)
-            return

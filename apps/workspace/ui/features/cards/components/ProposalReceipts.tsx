@@ -11,7 +11,7 @@ import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
 import { FactLine } from '@/components/ui/fact-line'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
 import { AlertTriangle } from 'lucide-react'
-import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
+import { invalidateProjectFacts } from '@/hooks/use-project-facts'
 import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
@@ -212,7 +212,8 @@ export function OperationReceipt({
   }
   const unread = rows.filter((row, index) => row.long && !read.has(rowKey(row, index))).length
   const group = useProposalGroup()
-  const readiness = proposal?.status !== 'proposed' ? 'decided' : unread === 0 ? 'ready' : 'waiting'
+  const appliable = proposal?.status === 'proposed' && proposal.canDecide
+  const readiness = !appliable ? 'closed' : unread === 0 ? 'ready' : 'waiting'
   useEffect(() => {
     group?.report(proposalId, readiness)
   }, [group, proposalId, readiness])

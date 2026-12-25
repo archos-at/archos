@@ -30,10 +30,3 @@ async def test_a_text_without_a_version_date_is_read_again_the_next_day(monkeypa
             await lookup.call(**_ARGS)
 
     assert portal.documents_requested == [xa.CODE_URL, xa.CODE_URL]
-
-
-@pytest.mark.parametrize("name", ["law_lookup", "ris_lookup", "ris_lookup_tool"])
-async def test_the_lookup_is_not_signed_by_the_duplicate_fetch_guard(name):
-    from agent.common.tool_calls import fetch_signature
-
-    assert fetch_signature({"name": name, "args": {"instrument": "Building Code"}}) is None

@@ -28,6 +28,7 @@ export const projects = {
       description: 'Neither a name, an address nor a client matches your search.',
       clear: 'Clear search',
     },
+    loadError: 'Your projects could not be loaded.',
     empty: {
       title: 'You are not in a project yet',
       description: 'Projects appear here as soon as a colleague adds you or you create one yourself.',
@@ -470,6 +471,7 @@ export const projects = {
       saveFailed: 'We could not save the project brief. Please try again.',
     },
     conflictReload: 'Refresh',
+    conflictMerged: 'This brief was changed in the meantime. The new answers are filled in; check them before saving.',
     draftSaved: 'Draft saved on this device',
     salvage: {
       partial:
@@ -479,11 +481,20 @@ export const projects = {
     moduleName: 'Module {module}',
     moduleNav: 'Modules',
     moduleNavAria: 'Wizard modules',
+    basisStep: {
+      importantTitle: 'Especially important for this project',
+      importantOne: 'This document follows from your answers.',
+      importantMany: 'These {count} documents follow from your answers.',
+      importantWithout: 'Without them, {productName} answers questions about them only with reservations.',
+      recommended: 'strongly recommended',
+      moreTitle: 'Further documents',
+      moreHint: 'Optional, and can be added at any time.',
+    },
     documentRole: {
+      loadFailed: 'The assignments could not be loaded.',
       takePhoto: 'Take photo',
       loading: 'Loading assignments …',
       boundAria: 'Assigned as {role}',
-      suggested: 'suggested',
       unbindAria: 'Stop keeping {name} as {role}',
       heldUntilSave: 'assigned when you save',
       discardAria: 'Do not keep {name} as {role}',
@@ -550,9 +561,6 @@ export const projects = {
       remove: 'remove',
       add: 'Add building',
     },
-    upload: {
-      hint: 'Store the document in the Files tab',
-    },
     derived: {
       badge: 'from the brief',
     },
@@ -602,12 +610,6 @@ export const projects = {
       judged: 'A language model helped decide who may read this note.',
       judgeFailed:
         'The language model that decides who may read this note gave no usable answer, so the note is restricted to every restricted folder of the chat.',
-    },
-    time: {
-      justNow: 'just now',
-      minutesAgo: '{count}m ago',
-      hoursAgo: '{count}h ago',
-      daysAgo: '{count}d ago',
     },
     errors: {
       requestFailed: 'Request failed ({status})',

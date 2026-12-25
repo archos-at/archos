@@ -1,7 +1,6 @@
 import type { Translator } from '@/i18n/translate'
 import {
   documentStatusFacts,
-  type DocumentReadFamily,
   type DocumentStatusVariant,
   type KnownDocumentStatus,
 } from './document-status'
@@ -15,17 +14,6 @@ export type SurfaceState =
   | 'stored'
   | 'cancelled'
   | 'unknown'
-
-export const SURFACE_STATES: readonly SurfaceState[] = [
-  'citable',
-  'uploading',
-  'reading',
-  'held',
-  'unreadable',
-  'stored',
-  'cancelled',
-  'unknown',
-]
 
 const STATE_BY_VARIANT: Record<DocumentStatusVariant, SurfaceState> = {
   success: 'citable',
@@ -74,31 +62,4 @@ export const SURFACE_STATE_LABEL_KEYS: Record<SurfaceState, string> = {
 
 export function surfaceStateLabel(state: SurfaceState, t: Translator): string {
   return t(SURFACE_STATE_LABEL_KEYS[state])
-}
-
-const FAMILY_BY_STATE: Record<SurfaceState, DocumentReadFamily> = {
-  citable: 'readable',
-  uploading: 'reading',
-  reading: 'reading',
-  held: 'held',
-  unreadable: 'failed',
-  stored: 'unindexed',
-  cancelled: 'unindexed',
-  unknown: 'reading',
-}
-
-export function readFamilyOfState(state: SurfaceState): DocumentReadFamily {
-  return FAMILY_BY_STATE[state]
-}
-
-const STATE_BY_FAMILY: Record<DocumentReadFamily, SurfaceState> = {
-  readable: 'citable',
-  reading: 'reading',
-  held: 'held',
-  failed: 'unreadable',
-  unindexed: 'stored',
-}
-
-export function stateOfReadFamily(family: DocumentReadFamily): SurfaceState {
-  return STATE_BY_FAMILY[family]
 }

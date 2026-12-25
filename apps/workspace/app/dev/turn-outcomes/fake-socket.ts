@@ -1,5 +1,5 @@
 import { replyTurnId } from '@/lib/turns/reply-turn'
-import { PROJECT_ID, storedRunMessage, type Scenario, type TimedBody } from './scenarios'
+import { PROJECT_ID, type Scenario, type TimedBody } from './scenarios'
 
 const OPEN = 1
 const CLOSED = 3
@@ -150,7 +150,7 @@ const json = (body: unknown, status = 200): Response =>
 const later = <T>(ms: number, value: () => T): Promise<T> =>
   new Promise((resolve) => window.setTimeout(() => resolve(value()), ms))
 
-export const stubApi = (scenario: Scenario): (() => void) => {
+export const stubApi = (): (() => void) => {
   const realFetch = window.fetch
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(
@@ -162,9 +162,7 @@ export const stubApi = (scenario: Scenario): (() => void) => {
     const method = (init?.method ?? 'GET').toUpperCase()
     const path = url.pathname
     if (method === 'GET' && /^\/api\/conversations\/[^/]+\/messages$/.test(path)) {
-      const page = (messages: unknown[]) => json({ messages, nextCursor: null })
-      if (scenario.runMessageAfterMs === undefined) return Promise.resolve(page([]))
-      return later(scenario.runMessageAfterMs, () => page([storedRunMessage(scenario.question, new Date())]))
+      return Promise.resolve(json({ messages: [], nextCursor: null }))
     }
     if (method === 'GET' && path === '/api/conversations') return Promise.resolve(json({ conversations: [], nextCursor: null }))
     if (path === `/api/projects/${PROJECT_ID}/folders`) {

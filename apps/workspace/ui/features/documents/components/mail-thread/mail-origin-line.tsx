@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { Mail, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import type { MailOriginView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { cn } from '@/lib/utils'
 import { documentFilesHref } from '../../lib/document-question'
@@ -45,7 +45,7 @@ export function MailOriginLine({ origins, onOpen, variant = 'timeline', classNam
   const [opening, setOpening] = useState(false)
   const origin = origins[0]
   if (!origin) return null
-  const date = formatCalendarDate(origin.receivedAt, locale)
+  const date = formatDate(origin.receivedAt, locale)
   const name = origin.fromName?.trim()
   const forwarder = origin.forwardedByName?.trim()
   const trust = origin.forwarded ? 'unverified' : filedSenderTrust(origin.senderTrust)

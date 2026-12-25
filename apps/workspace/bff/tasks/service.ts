@@ -8,7 +8,7 @@ import {
 } from '@/lib/documents/list-cursor'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { DayInZone } from '@/lib/day-bound'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
@@ -38,13 +38,11 @@ import { isActiveTaskRunStatus } from './task-vocabulary'
 import type { ReviewTaskInput } from './types'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
-export type { TaskOutcomeStatus as JobOutcomeStatus }
 
 export interface TaskOutcome {
   status: TaskOutcomeStatus
   error?: string | null
   report?: string | null
-  cards?: unknown[] | null
 }
 
 const OUTCOME_TO_STATUS: Record<TaskOutcomeStatus, TaskRunStatus> = {
@@ -103,9 +101,21 @@ async function afterClose(run: TaskRun, closed: TaskRun, outcome: TaskOutcome): 
   if (status !== 'succeeded' || !outcome.report || !FILES_ITS_RESULT[run.kind]) {
     return { run: closed, filed: null }
   }
+  if (closed.filingStatus === 'filed') return { run: closed, filed: await filedResultOf(closed) }
   const filing = await fileAsRequester(closed, outcome.report)
+  if (filing.status !== 'filed') {
+    const standing = await repository.findRunById(run.id)
+    if (standing?.filingStatus === 'filed') return { run: standing, filed: await filedResultOf(standing) }
+  }
   const withFiling = (await repository.updateRun(run.id, run.organizationId, filingPatch(filing))) ?? closed
   return { run: withFiling, filed: filing.filed }
+}
+
+async function filedResultOf(run: TaskRun): Promise<CompletedRun['filed']> {
+  const documentId = run.filedDocumentId
+  if (!documentId) return null
+  const document = await findDocumentInOrg(documentId, run.organizationId, internalRead('just-written'))
+  return { documentId, filename: document?.filename ?? `task-${run.id}` }
 }
 
 const FILES_ITS_RESULT: Record<TaskKind, boolean> = {
@@ -123,6 +133,8 @@ interface FilingResult {
   filed: { documentId: string; filename: string } | null
 }
 
+const isUnfiled = (run: TaskRun): boolean => run.filingStatus === 'refused' || run.filingStatus === 'failed'
+
 function filingPatch(filing: FilingResult) {
   return {
     filingStatus: filing.status,
@@ -134,16 +146,15 @@ function filingPatch(filing: FilingResult) {
 async function fileAsRequester(run: TaskRun, report: string): Promise<FilingResult> {
   if (!run.backendJobId) return { status: 'failed', detail: 'run has no backend job id', filed: null }
 
-  const session = await resolvePinnedRequesterSession({
-    userId: run.requesterUserId,
-    email: run.requesterEmail,
-    organizationId: run.organizationId,
-  })
-  if (!session) {
-    return { status: 'refused', detail: 'requester is no longer a member of the organization', filed: null }
-  }
-
   try {
+    const session = await resolvePinnedRequesterSessionStrict({
+      userId: run.requesterUserId,
+      email: run.requesterEmail,
+      organizationId: run.organizationId,
+    })
+    if (!session) {
+      return { status: 'refused', detail: 'requester is no longer a member of the organization', filed: null }
+    }
     const filed = await fileResultFor(run, session, report)
     return { status: 'filed', detail: null, filed }
   } catch (error) {
@@ -260,6 +271,7 @@ export async function recordRunOutcome(
         taskId: run.id,
         filedDocumentId: completed.filed?.documentId ?? null,
         filedFilename: completed.filed?.filename ?? null,
+        variant: isUnfiled(completed.run) ? 'not_filed' : null,
       },
     },
   ])

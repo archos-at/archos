@@ -1,7 +1,6 @@
 from agent.stages.delivery import StageFrameSink
 from agent.stages.delivery import get_stage_frame_sink
 from agent.stages.delivery import register_stage_frame_sink
-from agent.stages.registry import get_stage
 from agent.stages.registry import iter_stages
 from agent.stages.registry import register_stage
 from agent.stages.runner import schedule_post_answer_stages
@@ -34,7 +33,6 @@ __all__ = [
     "StageSpec",
     "StageStatus",
     "TurnFacts",
-    "get_stage",
     "get_stage_frame_sink",
     "iter_stages",
     "register_stage",

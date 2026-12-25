@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 
-import { Button, type ButtonProps } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -20,18 +20,12 @@ import { projectsCopy } from '@/i18n/namespaces/projects'
 
 interface CreateProjectDialogProps {
   defaultOpen?: boolean
-  label?: string
-  variant?: ButtonProps['variant']
-  size?: ButtonProps['size']
   addressClients?: CreateProjectFormProps['addressClients']
   initial?: CreateProjectFormProps['initial']
 }
 
 export function CreateProjectDialog({
   defaultOpen = false,
-  label,
-  variant = 'default',
-  size = 'default',
   addressClients,
   initial,
 }: CreateProjectDialogProps): JSX.Element {
@@ -52,9 +46,9 @@ export function CreateProjectDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant={variant} size={size}>
+        <Button>
           <Plus className="size-4" />
-          {label ?? t('dialog.newProject')}
+          {t('dialog.newProject')}
         </Button>
       </DialogTrigger>
       <DialogContent

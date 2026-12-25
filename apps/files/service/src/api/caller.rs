@@ -1,7 +1,6 @@
+use super::App;
 use super::refusal::Refusal;
-use super::{App, TOKEN};
 use crate::domain::Org;
-use crate::outside::provider::Secret;
 use axum::extract::{FromRequestParts, MatchedPath};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
@@ -10,11 +9,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::Deserialize;
 use std::sync::Arc;
-use tracing::{Span, info};
+use tracing::Span;
 use utoipa::Modify;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityRequirement, SecurityScheme};
 
-const ORGANISATION: &str = "x-organization-id";
 const AUDIENCE: &str = "files";
 const BEARER: &str = "Bearer ";
 const ED25519_PUBLIC_KEY_BYTES: usize = 32;
@@ -124,27 +122,9 @@ impl FromRequestParts<Arc<App>> for Caller {
     type Rejection = Refusal;
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Refusal> {
-        let header = |name: &str| parts.headers.get(name).and_then(|value| value.to_str().ok());
-        let (actor, org) = match header(AUTHORIZATION.as_str()).and_then(|value| value.strip_prefix(BEARER)) {
-            Some(token) => {
-                let claims = app.callers.keys.verified(token).ok_or(Refusal::NotAllowed)?;
-                (claims.actor, Org::parse(&claims.org)?)
-            }
-            None => {
-                let shown = header(TOKEN).ok_or(Refusal::NotAllowed)?;
-                let same = |token: &Secret| token.is(shown.as_bytes());
-                let actor = match (same(&app.callers.web), same(&app.callers.agent)) {
-                    (true, _) => Actor::Web,
-                    (false, true) => Actor::Agent,
-                    (false, false) => return Err(Refusal::NotAllowed),
-                };
-                info!(
-                    caller = actor.name(),
-                    "a caller proved itself the retiring way, by x-internal-token and x-organization-id, which ends after this release"
-                );
-                (actor, Org::parse(header(ORGANISATION).ok_or(Refusal::NoOrganisation)?)?)
-            }
-        };
+        let shown = parts.headers.get(AUTHORIZATION).and_then(|value| value.to_str().ok()?.strip_prefix(BEARER));
+        let Claims { org, actor } = shown.and_then(|token| app.caller_keys.verified(token)).ok_or(Refusal::NotAllowed)?;
+        let org = Org::parse(&org)?;
         let who = actor.who();
         let route = parts.extensions.get::<MatchedPath>().map(MatchedPath::as_str);
         if who == Who::Agent && !AGENT_MAY.iter().any(|&(method, path)| method == parts.method.as_str() && Some(path) == route) {

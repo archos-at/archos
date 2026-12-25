@@ -7,7 +7,6 @@ import pytest
 from agent_host.jobs.conversation_output import _TRANSPARENCY_METADATA_KEYS
 from agent_host.jobs.conversation_output import FAILURE_NOTICE
 from agent_host.jobs.conversation_output import _transparency_metadata
-from agent_host.jobs.conversation_output import report_message_id
 from agent_host.jobs.conversation_output import write_job_notice
 from agent_host.jobs.conversation_output import write_job_turn
 
@@ -186,26 +185,6 @@ class TestTransparencyReachesTheThread:
         assert metadata["research_truncated"] is True
         assert "internal_debug_state" not in metadata
 
-    @pytest.mark.asyncio
-    async def test_a_malformed_payload_costs_the_caveat_not_the_message(self) -> None:
-        with mock.patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=mock.AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context=USAGE,
-                prompt="q",
-                answer="a",
-                transparency=["research_truncated"],  # type: ignore[arg-type]
-            )
-
-        posts = _posts(post.await_args_list)
-        assert [p["role"] for p in posts] == ["user", "assistant"]
-        assert posts[1]["text"] == "a"
-        assert "research_truncated" not in posts[1]["metadata"]
-
 
 class TestTheRunWritesIntoItsOwnMessage:
     @pytest.mark.asyncio
@@ -249,15 +228,18 @@ class TestTheRunWritesIntoItsOwnMessage:
             )
         assert landed == "msg-run-1"
 
-        _no_run_message.return_value = None
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("stored", [True, False])
+    async def test_a_report_the_thread_did_not_take_has_no_message(self, stored) -> None:
         with mock.patch(
             "agent_host.jobs.conversation_output.post_internal_conversation_message",
             new_callable=mock.AsyncMock,
-        ):
-            fallback = await write_job_turn(
+            return_value=stored,
+        ) as post:
+            landed = await write_job_turn(
                 conversation_id="s_abc", job_id="job-1", usage_context=USAGE, prompt="q", answer="a"
             )
-        assert fallback == report_message_id("s_abc", "job-1")
+        assert landed == (_posts(post.await_args_list)[1]["message_id"] if stored else None)
         nothing = await write_job_turn(
             conversation_id=None, job_id="job-1", usage_context=USAGE, prompt="q", answer="a"
         )

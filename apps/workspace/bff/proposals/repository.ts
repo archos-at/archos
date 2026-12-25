@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { proposedChanges, type ProposedChangeRow, type ProposerKind } from '@/lib/db/schema/proposed-changes'
 import { withTenant } from '@/lib/db/tenant-context'
-import type { ProposalScope, ProposedChangeKind, ProposedChangeResult, ProposedChangeStatus } from './types'
+import { PROPOSAL_CURSOR, type ProposalScope, ProposedChangeKind, ProposedChangeResult, ProposedChangeStatus } from './types'
 
 export type { ProposedChangeRow }
 
@@ -233,6 +233,15 @@ const onShelves = (organizationId: string, shelves: readonly ProposalShelf[]) =>
 
 export const MAX_SHELF_PROPOSALS = 500
 
+const listedAt = sql`date_trunc('milliseconds', ${proposedChanges.createdAt})`
+
+function afterProposal(cursor: string) {
+  const [, at, id] = PROPOSAL_CURSOR.exec(cursor) ?? []
+  return at
+    ? sql`(${listedAt}, ${proposedChanges.id}) < (${at}::timestamptz, ${id}::uuid)`
+    : sql`(${listedAt}, ${proposedChanges.id}) < (select date_trunc('milliseconds', p.created_at), p.id from proposed_changes p where p.id = ${cursor}::uuid)`
+}
+
 export async function listShelfProposals(
   organizationId: string,
   shelves: readonly ProposalShelf[],
@@ -256,12 +265,10 @@ export async function listShelfProposals(
           inArray(proposedChanges.status, [...options.statuses]),
           options.kind ? eq(proposedChanges.kind, options.kind) : undefined,
           options.withoutConversation ? isNull(proposedChanges.originConversationId) : undefined,
-          options.after
-            ? sql`(${proposedChanges.createdAt}, ${proposedChanges.id}) < (select p.created_at, p.id from proposed_changes p where p.id = ${options.after}::uuid)`
-            : undefined
+          options.after ? afterProposal(options.after) : undefined
         )
       )
-      .orderBy(desc(proposedChanges.createdAt), desc(proposedChanges.id))
+      .orderBy(desc(listedAt), desc(proposedChanges.id))
       .limit(limit)
   )
 }

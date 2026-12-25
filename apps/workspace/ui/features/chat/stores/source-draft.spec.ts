@@ -5,13 +5,11 @@ vi.mock('@/features/documents/discard-session-resources', () => ({ discardSessio
 import { useLayoutStore } from '@/features/layout/store'
 import { useChatStore } from '../store'
 import type { Conversation } from '../types'
+import { sendMetadataOf } from '../lib/ask-context'
 
 const ALL = ['ris', 'web_search']
 const picked = (): string[] => useLayoutStore.getState().enabledDataSourceIds
-const pick = (ids: string[]): void => {
-  useLayoutStore.getState().setEnabledDataSources(ids)
-  useChatStore.getState().saveDataSourcesToConversation(ids)
-}
+const pick = (ids: string[]): void => useLayoutStore.getState().setEnabledDataSources(ids)
 
 const restricted: Conversation = {
   id: 's_restricted',
@@ -52,6 +50,26 @@ describe('the sources picked in a chat not sent yet are a draft', () => {
     expect(picked()).toEqual(['ris'])
 
     useChatStore.setState({ currentConversation: null })
+
+    expect(picked()).toEqual(ALL)
+  })
+})
+
+describe('a chat started before the source list has loaded', () => {
+  it('saves no selection, so it asks every source once the list is there', () => {
+    useLayoutStore.setState({ availableDataSources: null, enabledDataSourceIds: [] })
+
+    useChatStore.getState().addUserMessage('Wie hoch muss die Brüstung sein?')
+
+    expect(useChatStore.getState().currentConversation).not.toHaveProperty('enabledDataSourceIds')
+  })
+
+  it('and saved an empty one back then: it opens and asks in the background with every source', () => {
+    const early = { ...restricted, id: 's_early', enabledDataSourceIds: [] }
+    useChatStore.setState({ conversations: [early, restricted] })
+
+    expect(sendMetadataOf('s_early').dataSourcesOnWire).toEqual(ALL)
+    useChatStore.getState().selectConversation('s_early')
 
     expect(picked()).toEqual(ALL)
   })

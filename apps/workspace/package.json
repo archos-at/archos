@@ -20,9 +20,9 @@
     "phone-audit": "node scripts/phone-audit.mjs",
     "clip-check": "node scripts/clip-check.mjs",
     "shift-check": "node scripts/shift-check.mjs",
-    "lint:seams": "node scripts/depcruise.mjs app bff ui i18n shared types utils --ignore-known --output-type plugin:./scripts/module-seams-reporter.mjs",
+    "lint:seams": "node scripts/depcruise.mjs app bff ui i18n shared types --ignore-known --output-type plugin:./scripts/module-seams-reporter.mjs",
     "lint:click-labels:baseline": "node scripts/update-click-label-baseline.mjs",
-    "lint:seams:baseline": "node scripts/depcruise.mjs app bff ui i18n shared types utils --baseline && UPDATE_FEATURE_CYCLES=1 bun run lint:seams",
+    "lint:seams:baseline": "node scripts/depcruise.mjs app bff ui i18n shared types --baseline && UPDATE_FEATURE_CYCLES=1 bun run lint:seams",
     "type-check": "node scripts/check-install.mjs && next typegen && tsrs --noEmit --fast -p tsconfig.check.json",
     "db:migrate": "drizzle-kit migrate",
     "generate:cards": "node scripts/generate-card-schemas.mjs",
@@ -139,7 +139,7 @@
     "ioredis": "^6.2.0",
     "ipaddr.js": "2.5.0",
     "jose": "6.3.1",
-    "katex": "^0.16.47",
+    "katex": "^0.18.11",
     "lucide": "1.92.0",
     "lucide-react": "^1.92.0",
     "mailauth": "^8.2.1",
@@ -187,10 +187,10 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@babel/parser": "8.1.7",
+    "@babel/parser": "8.1.8",
     "@faker-js/faker": "^10.2.0",
     "@mswjs/data": "^0.16.2",
-    "@posthog/cli": "0.20.2",
+    "@posthog/cli": "0.20.3",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.15",
@@ -211,21 +211,22 @@
     "dockerfile-ast": "0.7.1",
     "fast-check": "4.11.0",
     "fontkit": "3.1.1",
-    "happy-dom": "~20.11.15",
+    "happy-dom": "~21.0.4",
     "json-logic-js": "2.0.5",
     "json-schema-to-zod": "^2.8.1",
     "msw": "^2.15.0",
     "oxlint": "1.98.0",
     "pdf-lib": "1.17.1",
-    "playwright-core": "^1.66.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
-    "tsrs": "7.1.0-rc.4",
+    "tsrs": "7.1.0-rc.5",
     "typescript-api": "npm:typescript@6.0.3",
     "xmllint-wasm": "5.3.0"
   },
   "overrides": {
     "esbuild": "^0.25.12",
+    "katex": "^0.18.11",
     "@langfuse/core": "5.11.1",
     "@langfuse/tracing": "5.11.1",
     "postcss": "^8.5.29",
@@ -242,6 +243,6 @@
     "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
     "@ifc-lite/renderer@9.0.0": "patches/@ifc-lite%2Frenderer@9.0.0.patch",
     "drizzle-orm@0.45.4": "patches/drizzle-orm@0.45.4.patch",
-    "happy-dom@20.11.15": "patches/happy-dom@20.11.15.patch"
+    "happy-dom@21.0.4": "patches/happy-dom@21.0.4.patch"
   }
 }

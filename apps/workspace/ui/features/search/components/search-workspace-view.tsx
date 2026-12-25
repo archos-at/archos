@@ -18,14 +18,16 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import type { SearchView } from '@/lib/search/saved-search-wire'
 import { SEARCH_KINDS, type DocumentHit, type SearchFacetDimension, type SearchHit, type SearchKind, type SearchResponse } from '@/lib/search/search-wire'
 import { clearFilters } from '../lib/active-filters'
 import type { SearchExportFormat } from '../lib/search-client'
 import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
+import { useFilterNames } from '../hooks/use-filter-names'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, withOlderRevisions, type SearchUrlState, type SearchView } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
@@ -180,10 +182,7 @@ export function SearchWorkspaceView({
     }
   }
 
-  const projectName = (id: string): string | null =>
-    response?.facets?.project?.find((facet) => facet.value === id)?.label ??
-    (sections.document?.hits as DocumentHit[] | undefined)?.find((hit) => hit.projectId === id)?.projectName ??
-    null
+  const names = useFilterNames(response, currentUserId)
 
   const onFacet = (dimension: SearchFacetDimension, value: string): void => onStateChange(toggleFacet(state, dimension, value))
   const visibleSections = (state.view === 'register' ? [sections.document] : Object.values(sections)).filter(
@@ -406,7 +405,7 @@ export function SearchWorkspaceView({
             type="single"
             segmented
             size="sm"
-            value={state.kinds?.length === 1 ? state.kinds[0] : ALL_KINDS}
+            value={severalKinds(state) ? '' : (state.kinds?.[0] ?? ALL_KINDS)}
             onValueChange={(value) => {
               if (value) onStateChange({ ...state, kinds: value === ALL_KINDS ? null : [value as SearchKind] })
             }}
@@ -440,7 +439,7 @@ export function SearchWorkspaceView({
         {statusLine}
         {status && anyHits && fieldFocused && activeKey === null ? <KeysHint>{` · ${t('keys')}`}</KeysHint> : null}
       </ResultsStatus>
-      <SearchActiveFilters state={state} onChange={onStateChange} projectName={projectName} />
+      <SearchActiveFilters state={state} onChange={onStateChange} names={names} />
       {setAsideNote.map((note) => (
         <SearchNote key={note} icon={FilterX} testId="search-note-set-aside">
           {note}

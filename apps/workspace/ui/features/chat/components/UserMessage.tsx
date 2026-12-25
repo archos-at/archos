@@ -1,9 +1,10 @@
 'use client'
 
-import { type FC, type ReactNode, useState } from 'react'
+import { type FC, type ReactNode } from 'react'
 import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { ReceiptGlyph } from '@/components/motion/swap'
+import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { formatTime } from '@/shared/utils/format-time'
 import { useLocale, useTranslations } from '@/i18n'
@@ -52,14 +53,13 @@ export const UserMessage: FC<UserMessageProps> = ({
   files,
 }) => {
   const t = useTranslations(chatCopy)
-  const [copied, setCopied] = useState(false)
+  const [copied, raiseCopied] = useTransientFlag()
   const { locale } = useLocale()
 
   const handleCopyMessage = async () => {
     try {
       await navigator.clipboard.writeText(content)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
+      raiseCopied()
     } catch {
       toast.error(t('copyMessage.failed'))
     }
@@ -92,29 +92,30 @@ export const UserMessage: FC<UserMessageProps> = ({
     </>
   )
 
+  const copyButton = (className: string): ReactNode => (
+    <button data-attr="chat-copy-message"
+      type="button"
+      onClick={() => void handleCopyMessage()}
+      aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
+      className={className}
+    >
+      <ReceiptGlyph done={copied} checkClassName="size-4">
+        <Copy className="size-4" aria-hidden="true" />
+      </ReceiptGlyph>
+    </button>
+  )
+
   if (!author) {
     return (
       <div className="flex w-full flex-col items-end">
-        {/* Bubble — width 400, asymmetric corners, hairline border, trace shadow */}
         {/* Three corners are the token radius; the 4px top-right is the
             bubble's tail-side notch — the one deliberate value, and what makes
             an input bubble identifiable at a glance. */}
         <div className="group relative w-[400px] max-w-full rounded-bubble rounded-tr-[4px] bg-card px-[14px] py-[11px] text-sm leading-[1.55] text-default shadow-xs pointer-coarse:pr-14">
-          {/* No visible "Eingabe" tab: the bubble's side and notch already say
-              it on screen (Notion #38, topic 9). A screen reader has neither,
-              so it still hears whose turn this is. */}
+          {/* Tells a screen reader whose turn this is. */}
           <span className="sr-only">{t('roles.input')}</span>
           {body}
-          <button data-attr="chat-copy-message"
-            type="button"
-            onClick={() => void handleCopyMessage()}
-            aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
-            className={COPY_BUTTON_CLASS}
-          >
-            <ReceiptGlyph done={copied} checkClassName="size-4">
-              <Copy className="size-4" aria-hidden="true" />
-            </ReceiptGlyph>
-          </button>
+          {copyButton(COPY_BUTTON_CLASS)}
         </div>
 
         {timestamp && (
@@ -160,16 +161,7 @@ export const UserMessage: FC<UserMessageProps> = ({
         )}
       >
         {body}
-        <button data-attr="chat-copy-message"
-          type="button"
-          onClick={() => void handleCopyMessage()}
-          aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
-          className={start ? cn(COPY_BUTTON_CLASS, 'right-auto left-2') : COPY_BUTTON_CLASS}
-        >
-          <ReceiptGlyph done={copied} checkClassName="size-4">
-            <Copy className="size-4" aria-hidden="true" />
-          </ReceiptGlyph>
-        </button>
+        {copyButton(start ? cn(COPY_BUTTON_CLASS, 'right-auto left-2') : COPY_BUTTON_CLASS)}
       </div>
 
       {/* The header carries the time; a grouped follow-up has no header, so it

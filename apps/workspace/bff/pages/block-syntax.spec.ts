@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import { describe, expect, it } from 'vitest'
-import { CALLOUT_TONES, MAX_COLUMNS, isRenderedFence } from '@/features/documents/pages/lib/page-elements'
+import { isRenderedFence } from '@/features/documents/pages/lib/page-elements'
+import { CALLOUT_TONES, MAX_COLUMNS } from '@/lib/text/page-directives'
 import { readPageSource } from '@/features/documents/pages/lib/page-source'
 import { citationsIn } from '@/lib/text/page-citations'
 import { PAGE_BLOCK_SYNTAX } from './block-syntax'

@@ -61,7 +61,7 @@ localStorage.setItem('intake-draft-v3-p1', JSON.stringify({ answers: REQUIRED, c
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <AuthKitProvider initialAuth={{ user: null }} onSessionExpired={false}>
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv({}) }}>
           <AppRouterContext.Provider value={router}>{location.hash === '#intake' ? <Intake /> : <Chat />}</AppRouterContext.Provider>

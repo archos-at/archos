@@ -1,10 +1,11 @@
 import 'server-only'
 import { ApiError, isAuthzRefusal } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { insertMessages } from '@/lib/conversations/repository'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
+import type { AgentWakeRow } from '@/lib/db/schema/document-annotations'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import type { JobAttempt, JobSliceResult, AgentWakePayload } from '@/lib/jobs-queue/types'
@@ -17,6 +18,7 @@ import { socketTurnHeaders } from '@/lib/turns/turn-headers.js'
 import { onWakeEnded } from './attention'
 import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
+import { enqueueStop } from './take-back'
 import { auditSuppressedWake, capReached, wakesEnabled } from './wake'
 import { auditWakeEnded, auditWakeStarted, type AuditedWake } from './wake-audit'
 import { wakeFocusOf } from './wake-focus'
@@ -177,6 +179,12 @@ async function writableDocument(session: AuthorizedSession, documentId: string):
   }
 }
 
+async function stopWhenTakenBack(organizationId: string, wake: AgentWakeRow): Promise<void> {
+  const now = await findWake(organizationId, wake.id)
+  if (now && now.status !== 'suppressed') return
+  await withTenant({ organizationId }, () => enqueueStop(getDb(), organizationId, wake))
+}
+
 export async function runAgentWake(
   organizationId: string,
   payload: AgentWakePayload,
@@ -203,7 +211,7 @@ export async function runAgentWake(
     return done
   }
 
-  const session = await resolvePinnedRequesterSession({
+  const session = await resolvePinnedRequesterSessionStrict({
     userId: payload.actor.userId,
     email: payload.actor.email,
     organizationId,
@@ -281,6 +289,8 @@ export async function runAgentWake(
       if (await settleWake(organizationId, payload.wakeId, { status: 'started' })) {
         void announceAgentWork(wake)
         auditWakeStarted(auditedWake(organizationId, payload, doc, mark), payload.waits)
+      } else {
+        await stopWhenTakenBack(organizationId, wake)
       }
       return done
     case 'busy':

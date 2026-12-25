@@ -1,7 +1,5 @@
 import { act, render, screen } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 import { useAnswerRevealStore } from '../stores/answer-reveal-store'
 import { AgentResponse } from './AgentResponse'
 
@@ -20,20 +18,10 @@ vi.mock('../hooks/use-paced-text', async (importOriginal) => {
   }
 })
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      projectId: null,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 vi.mock('./AnswerFeedback', () => ({
-  AnswerFeedback: () => null,
   AnswerFeedbackThumbs: () => null,
   AnswerFeedbackReasons: () => null,
 }))
@@ -57,25 +45,13 @@ vi.mock('motion/react', async (importOriginal) => {
   }
 })
 
-const pluginLists = new Set<unknown>()
 vi.mock('@/shared/components/MarkdownRenderer', () => ({
-  MarkdownRenderer: ({
-    content,
-    caret,
-    remarkPlugins,
-  }: {
-    content: string
-    caret?: React.ReactNode
-    remarkPlugins?: unknown
-  }) => {
-    pluginLists.add(remarkPlugins)
-    return (
-      <span data-testid="prose">
-        {content}
-        {caret}
-      </span>
-    )
-  },
+  MarkdownRenderer: ({ content, caret }: { content: string; caret?: React.ReactNode }) => (
+    <span data-testid="prose">
+      {content}
+      {caret}
+    </span>
+  ),
 }))
 
 const FRAME_MS = 16

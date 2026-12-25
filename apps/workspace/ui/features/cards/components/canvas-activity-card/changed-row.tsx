@@ -1,13 +1,10 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { Arrival } from '@/components/motion/height-arrival'
-import { Button } from '@/components/ui/button'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { useChatStore } from '@/features/chat/store'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { AnnotationRequestError, updateAnnotation } from '@/lib/annotations/client'
 import type { AgentChangeView } from '@/lib/changes/types'
 import { itemDecisionKey } from '../../card-decision'
 import type { LiveMarks } from '../../hooks/use-canvas-document'
@@ -19,9 +16,10 @@ import { changePhrase } from '../../lib/canvas-activity-phrases'
 import { standsAsChanged } from '../../lib/canvas-changes'
 import { stillAsLeft, undoRequest, type CanvasChangedItem, type MarkState } from '../../lib/canvas-activity'
 import { ClampedText } from '../ClampedText'
+import { updateMark } from './answer-mark'
 import { ForPerson, UndoneLabel } from './row-labels'
 import { ThreadGlance } from './thread-glance'
-import { UndoButton, UndoMessages } from './undo-controls'
+import { ShowButton, UndoButton, UndoMessages } from './undo-controls'
 
 export function ChangedRow({
   documentId,
@@ -75,19 +73,11 @@ export function ChangedRow({
     try {
       const now = (await live.refresh())?.(item.annotation_id)
       if (now === 'gone' || (now && !stillAsLeft(item, now))) return
-      const updated = await updateAnnotation(documentId, item.annotation_id, inverse)
-      live.adopt(updated)
-      setReplayed(true)
-    } catch (failure) {
-      if (failure instanceof AnnotationRequestError && failure.status === 409) {
-        await live.refresh()
-      } else if (failure instanceof AnnotationRequestError && failure.status === 404) {
-        live.forget(item.annotation_id)
-      } else if (failure instanceof AnnotationRequestError && failure.status === 403) {
-        setError(t('cards.canvasActivity.forbidden'))
-      } else {
-        setError(t('cards.canvasActivity.error'))
-      }
+      const outcome = await updateMark(documentId, item.annotation_id, inverse, live)
+      if (outcome === 'done') setReplayed(true)
+      else if (outcome === 'moved') await live.refresh()
+      else if (outcome === 'forbidden') setError(t('cards.canvasActivity.forbidden'))
+      else if (outcome === 'failed') setError(t('cards.canvasActivity.error'))
     } finally {
       setReplayBusy(false)
     }
@@ -117,14 +107,7 @@ export function ChangedRow({
         </p>
         <ClampedText className="card-body text-foreground">{`„${item.note}“`}</ClampedText>
         <ThreadGlance mark={current} />
-        <Arrival>
-          {error && (
-            <p className="card-caption text-destructive" role="alert">
-              {error}
-            </p>
-          )}
-        </Arrival>
-        <UndoMessages notice={serverUndo.notice} error={serverUndo.error} />
+        <UndoMessages notice={serverUndo.notice} error={error ?? serverUndo.error} />
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {mayUndo && (
             <UndoButton
@@ -134,15 +117,10 @@ export function ChangedRow({
             />
           )}
           {current !== 'gone' && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
+            <ShowButton
+              label={t('cards.canvasActivity.showMarkLabel', { number: item.number })}
               onClick={() => onShow(item.annotation_id)}
-              aria-label={t('cards.canvasActivity.showMarkLabel', { number: item.number })}
-            >
-              {t('cards.canvasActivity.show')}
-            </Button>
+            />
           )}
         </div>
       </div>

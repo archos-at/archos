@@ -44,7 +44,10 @@ export function usePlanMarks({
   addressedWithoutDocument: boolean
   measures: boolean
 }): PlanMarks {
-  const [focus, setFocus] = useState<PlanFocus | null>(null)
+  const [focused, setFocused] = useState<{ documentId: string; focus: PlanFocus } | null>(null)
+  if (focused && focused.documentId !== documentId) setFocused(null)
+  const focus = focused?.documentId === documentId ? focused.focus : null
+  const setFocus = useCallback((next: PlanFocus) => setFocused({ documentId, focus: next }), [documentId])
   const { annotations, load, select, selectedId, setDraft, setTool, tape, tool } = review
 
   const show = useCallback(
@@ -55,7 +58,7 @@ export function usePlanMarks({
         setFocus({ page: annotation.page, y: annotation.y + (annotation.h ?? 0) / 2, key: `${annotation.id}:${Date.now()}` })
       }
     },
-    [documentId, select, setDraft]
+    [documentId, select, setDraft, setFocus]
   )
   const bring = useCallback(
     (annotationId: string) => {
@@ -64,7 +67,7 @@ export function usePlanMarks({
     },
     [annotations, show]
   )
-  const look = useCallback((spot: Omit<PlanFocus, 'key'>, key: string) => setFocus({ ...spot, key: `${key}:${Date.now()}` }), [])
+  const look = useCallback((spot: Omit<PlanFocus, 'key'>, key: string) => setFocus({ ...spot, key: `${key}:${Date.now()}` }), [setFocus])
 
   const { setMode, canFinish, finish, points, undo } = tape
   const arm = useCallback(
@@ -121,7 +124,7 @@ export function usePlanMarks({
     if (link.spot) setFocus({ page: link.spot.page, x: link.spot.x, y: link.spot.y, key: `spot:${linkKey}` })
     if (link.tool === 'point' || link.tool === 'region') setTool(link.tool)
     else if (link.tool === 'measure' && measures) arm('measure')
-  }, [enabled, linkKey, link.annotationId, link.spot, link.tool, load, bring, setTool, arm, measures])
+  }, [enabled, linkKey, link.annotationId, link.spot, link.tool, load, bring, setFocus, setTool, arm, measures])
 
   const router = useRouter()
   const pathname = usePathname()

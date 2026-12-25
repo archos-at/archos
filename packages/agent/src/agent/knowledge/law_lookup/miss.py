@@ -65,6 +65,8 @@ def _searched(trace: LookupTrace) -> str:
 def _as_of_lines(trace: LookupTrace, law: LawSource) -> list[str]:
     if not trace.as_of:
         return []
+    if _undated_address(trace):
+        return [f"Asked for the version in force on {trace.as_of}. Today's text is not given in its place."]
     if trace.fetched:
         return [
             f"Asked for the version in force on {trace.as_of}: {len(trace.fetched)} {law.wording.source} version "
@@ -75,6 +77,10 @@ def _as_of_lines(trace: LookupTrace, law: LawSource) -> list[str]:
         f"was found ({trace.versions_dropped} hit(s) were versions of other days). Today's text is not given in "
         "its place; say the version of that day is not held."
     ]
+
+
+def _undated_address(trace: LookupTrace) -> bool:
+    return bool(trace.as_of) and any(each.origin == "address" and each.unavailable for each in trace.candidates)
 
 
 def _candidate_lines(trace: LookupTrace) -> list[str]:
@@ -107,6 +113,8 @@ def _headings_lines(trace: LookupTrace, law: LawSource) -> list[str]:
 
 def _retry_line(address: Address, trace: LookupTrace, law: LawSource, example: str) -> str:
     wording = law.wording
+    if _undated_address(trace):
+        return f"Retry once with the name of the law, its {law.section_sign} and as_of='{trace.as_of}'."
     if not address.territory and law.lookup.territory is not None:
         return f"Retry once with jurisdiction='{wording.example_territory}' or the project's site."
     if trace.headings:

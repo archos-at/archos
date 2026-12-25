@@ -7,7 +7,6 @@ export const whatsNew = {
   filterLabel: 'Show changes in',
   allAreas: 'All areas',
   weekOf: 'Week of {range}',
-  unreleased: 'Coming up',
   noteCount: '{count, plural, one {# change} other {# changes}}',
   fixesSummary: '{count, plural, one {# fix} other {# fixes}}',
   newer: 'Newest weeks',

@@ -1,11 +1,7 @@
 import { mergeOperations } from '../variants'
 import { connectorOperations } from './connectors'
 import { MERGED_ROUTES } from './merged-routes'
-import { routeNamed } from './route-named'
-
-const SETUP = MERGED_ROUTES['connector-setup-change']
-
-const route = <const N extends (typeof connectorOperations)[number]['name']>(name: N) => routeNamed(connectorOperations, name)
+import { routesNamed } from './route-named'
 
 export const connectorSetupChange = mergeOperations({
   name: 'connector-setup-change',
@@ -17,12 +13,7 @@ export const connectorSetupChange = mergeOperations({
     '`tool-setting` says whether the agent may use a tool and whether it asks first; `chat-switch` turns a connector on or ' +
     'off for one chat.',
   discriminator: 'act',
-  variants: {
-    add: route(SETUP.add),
-    'sign-in': route(SETUP['sign-in']),
-    'tool-setting': route(SETUP['tool-setting']),
-    'chat-switch': route(SETUP['chat-switch']),
-  },
+  variants: routesNamed(connectorOperations, MERGED_ROUTES['connector-setup-change']),
 })
 
 export const connectorMergedOperations = [connectorSetupChange] as const

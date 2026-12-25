@@ -32,14 +32,14 @@ function Header() {
           phone={phone}
           view={view}
           onViewChange={setView}
-          renderFilter={(compact) => (
+          renderFilter={(anchored) => (
             <FileFilterMenu
               canCollaborate
               filters={filters}
               onFiltersChange={setFilters}
               sort={sort}
               onSortChange={setSort}
-              compact={compact}
+              anchored={anchored}
             />
           )}
           search={{ value: query, onChange: setQuery, onSubmit: () => {}, onClear: () => setQuery('') }}
@@ -61,7 +61,7 @@ export default function FilesHeaderDevPage({
   const narrow = use(searchParams).variant === 'narrow'
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="bg-background min-h-dvh py-10">
         <div className={narrow ? 'mx-auto max-w-[900px]' : 'mx-auto max-w-[1400px]'}>
           <p className="text-muted-foreground mb-4 px-4 font-mono text-xs md:px-8">

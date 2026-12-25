@@ -360,24 +360,11 @@ class _Unscoped:
 
 UNSCOPED = _Unscoped()
 
-_unscoped_reads: contextvars.ContextVar[bool] = contextvars.ContextVar("_unscoped_reads", default=False)
-
-
-@contextlib.contextmanager
-def unscoped_corpus_reads() -> Iterator[None]:
-    token = _unscoped_reads.set(True)
-    try:
-        yield
-    finally:
-        _unscoped_reads.reset(token)
-
 
 def corpus_countries() -> frozenset[str] | _Unscoped:
     context = _turn_knowledge_context.get()
     if context is not None:
         return context.retrieval_countries
-    if _unscoped_reads.get():
-        return UNSCOPED
     from agent.knowledge.scoping import bound_scope_entries
 
     bound = bound_scope_entries()
@@ -444,10 +431,6 @@ def base_corpus_readable() -> bool | None:
 def law_tools_allowed(country: str) -> bool:
     context = turn_knowledge_context()
     return gate_policy(context.gate).reads_law and country.upper() in context.retrieval_countries
-
-
-def corpus_country_allowed(country: str) -> bool:
-    return country.upper() in turn_knowledge_context().retrieval_countries
 
 
 _GATE_NOTES: dict[str, str] = {

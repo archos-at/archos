@@ -19,7 +19,7 @@
  * `createSchema` unconditionally and its own header admitted that re-running
  * "simply adds an identical schema version" — harmless once by hand, but it now
  * runs from a Kubernetes Job on every deploy (`deploy/pulumi/src/app/
- * audit-schemas-job.ts`), which would mint a new version of all ~30 schemas
+ * workos-authz-jobs.ts`), which would mint a new version of all ~30 schemas
  * forever. So: read what the environment already has, and write only what is
  * missing or genuinely different.
  *

@@ -8,15 +8,16 @@ import {
   createResilientStorage,
   CHAT_MESSAGES_SHAPE,
   isAwaitingServerMessages,
-  readStoredChat,
   type PersistedChatState,
 } from './chat-storage'
+import { readStoredChat } from '@/test-utils/stored-chat'
 import { spyableStorage } from '@/test-utils/spyable-storage'
 
 vi.stubGlobal('localStorage', spyableStorage())
 
 const KEY = 'chat-store-spec'
 const NO_DRAFTS: Record<string, string> = {}
+const NO_MENTIONS: PersistedChatState['composerMentions'] = {}
 
 const text = (id: string, content: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
@@ -46,6 +47,7 @@ const value = (
     conversations,
     currentConversation: open,
     composerDrafts: drafts,
+    composerMentions: NO_MENTIONS,
     lastChatBySide: {},
   },
   version: 0,

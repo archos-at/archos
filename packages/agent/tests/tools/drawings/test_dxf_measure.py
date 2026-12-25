@@ -42,7 +42,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> StandIn:
 
     monkeypatch.setattr(source, "resolve_document", resolve)
     monkeypatch.setattr(source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     store.looked_up = looked_up  # type: ignore[attr-defined]
     yield store
     source.clear_cache()
@@ -144,6 +144,18 @@ async def test_parallel_calls_on_one_file_parse_it_once(store: StandIn, monkeypa
 DRAFT = "bbbbbbbb-0000-4000-8000-00000000000b"
 
 
+async def test_a_drawing_that_cannot_be_parsed_leaves_no_lock_behind(
+    store: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: Any) -> Any:
+        raise source.UnreadableDrawingError("not a drawing")
+
+    monkeypatch.setattr(source, "read_dxf", broken)
+
+    assert "could not be read as DXF" in await _run(operation="overview")
+    assert source._PARSING == {}
+
+
 async def test_a_resolved_document_is_located_by_its_id_beside_its_name(
     store: StandIn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -166,7 +178,7 @@ async def test_a_name_the_bff_finds_twice_is_a_question_not_the_newest_file(
     def ambiguous(path: str, **kwargs: Any) -> dict[str, Any]:
         raise bff_http.BffRefusedError("refused", status=409, body={"details": {"reason": "ambiguous_name"}})
 
-    monkeypatch.setattr(source.bff_http, "get_json", ambiguous)
+    monkeypatch.setattr(bff_http, "get_json", ambiguous)
 
     text = await _run(operation="overview")
 
@@ -178,7 +190,7 @@ async def test_the_drawing_is_read_from_the_file_service_as_the_turns_office(sto
 
     (asked,) = store.asked
     assert (asked.route, asked.path) == ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
-    assert asked.headers["x-organization-id"] == "org_stand_in"
+    assert asked.organization == "org_stand_in"
     assert store.off_contract == []
 
 

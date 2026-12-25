@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Iterator
 from itertools import accumulate
@@ -15,9 +14,6 @@ from agent.citations.markdown_code import inside
 from agent.citations.registry import SourceRegistry
 from agent.common.source_kinds import shelf_for_qualifier
 from agent.common.source_kinds import shelf_qualifier
-
-logger = logging.getLogger(__name__)
-
 
 _GERMAN_REFERENCE_HEADING_LABEL_PATTERN = r"(?:Quellen(?:verzeichnis|angaben)?|Literatur(?:verzeichnis)?|Referenzen)"
 

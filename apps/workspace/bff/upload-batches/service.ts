@@ -47,7 +47,9 @@ import {
 
 export { UPLOAD_BATCH_SCOPES } from '@/lib/db/schema/upload-batches'
 
+import { recordBatchActivity } from './activity'
 import { UPLOAD_BATCH_MAX_FILES } from './batch-wire'
+import { isUuid } from '@/lib/ids'
 
 export { UPLOAD_BATCH_MAX_FILES }
 
@@ -92,17 +94,16 @@ export async function acceptedUploadBatchId(
   rawId: unknown,
   shelf: { scope: UploadBatchScope; projectId: string | null }
 ): Promise<string | null> {
-  if (typeof rawId !== 'string' || !UUID_PATTERN.test(rawId)) return null
+  if (typeof rawId !== 'string' || !isUuid(rawId)) return null
   const batch = await findOwnUploadBatch(session, rawId).catch(() => null)
   if (!batch || batch.sealedAt || batch.scope !== shelf.scope) return null
   if (shelf.scope === 'project' && batch.projectId !== shelf.projectId) return null
+  await recordBatchActivity(batch)
   return batch.id
 }
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export function readUploadBatchId(value: FormDataEntryValue | null): string | null {
-  return typeof value === 'string' && UUID_PATTERN.test(value) ? value : null
+  return typeof value === 'string' && isUuid(value) ? value : null
 }
 
 export async function sealOwnUploadBatch(

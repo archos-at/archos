@@ -1,16 +1,24 @@
 import { AnnotationRequestError, updateAnnotation } from '@/lib/annotations/client'
+import type { UpdateAnnotationRequest } from '@/lib/annotations/types'
 import type { LiveMarks } from '../../hooks/use-canvas-document'
 
 export type AnswerOutcome = 'done' | 'moved' | 'gone' | 'forbidden' | 'failed'
 
-export async function answerMark(
+export const answerMark = (
   documentId: string,
   annotationId: string,
   status: 'open' | 'dismissed',
   live: LiveMarks
+): Promise<AnswerOutcome> => updateMark(documentId, annotationId, { status, expectedStatus: 'proposed' }, live)
+
+export async function updateMark(
+  documentId: string,
+  annotationId: string,
+  request: UpdateAnnotationRequest,
+  live: LiveMarks
 ): Promise<AnswerOutcome> {
   try {
-    live.adopt(await updateAnnotation(documentId, annotationId, { status, expectedStatus: 'proposed' }))
+    live.adopt(await updateAnnotation(documentId, annotationId, request))
     return 'done'
   } catch (failure) {
     if (!(failure instanceof AnnotationRequestError)) return 'failed'

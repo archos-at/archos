@@ -4,17 +4,15 @@ import { EditorState, Plugin, TextSelection, type Transaction } from '@tiptap/pm
 import type { Slice } from '@tiptap/pm/model'
 import type { EditorView } from '@tiptap/pm/view'
 import { isInTable } from '@tiptap/pm/tables'
+import { filesMeant } from '@/shared/utils/clipboard-files'
 import { COPIED_MARKDOWN } from '@/shared/utils/clipboard-rich'
 import { awaitedNameAt } from './awaited-file'
 import { copiedText } from './page-copy'
 import { pastedHtml, pastedText } from './page-paste'
 import { bringFiles, expectPictures, placeAtCaret, placeUnder } from './page-uploads'
 import { pasted } from './paste-place'
-import { holdsWords } from './pasted-pictures'
 
 const FROM_CODE_EDITOR = 'vscode-editor-data'
-
-const filesMeant = (data: DataTransfer | null): File[] => (data && data.files.length > 0 && !holdsWords(data.getData('text/html')) ? Array.from(data.files) : [])
 
 const paste = (view: EditorView, slice: Slice): void => view.dispatch(pasted(view.state, slice).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'))
 

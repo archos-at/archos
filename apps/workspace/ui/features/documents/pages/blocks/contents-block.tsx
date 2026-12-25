@@ -5,7 +5,7 @@ import { NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tipta
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { cn } from '@/lib/utils'
-import { toggleLevel } from '../lib/page-elements'
+import { toggleLevel } from '@/lib/text/page-directives'
 import { SELECTED_BLOCK } from './block-frame'
 import { scrollTravel } from '@/components/motion/reduced-motion'
 

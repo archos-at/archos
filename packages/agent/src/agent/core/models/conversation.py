@@ -33,9 +33,7 @@ class ConversationState(BaseModel):
     answer_excerpt: str | None = None
     beside_file_name: str | None = None
     beside_document_id: str | None = None
-    tasks_allowed: bool = True
     licensed_text_allowed: bool = False
-    confined: bool = False
     project_context: str | None = None
     project_memory: str | None = None
     office_memory: str | None = None
@@ -48,10 +46,7 @@ class ConversationState(BaseModel):
     context_unavailable: list[str] | None = None
     platform_lessons: str | None = None
     org_instructions: str | None = None
-    reference_projects: str | None = None
     workspace_block: str | None = None
-    run_id: str | None = None
-    run_message_id: str | None = None
     verified_sources: list[dict[str, Any]] | None = None
     read_sources: list[dict[str, Any]] | None = None
     retrieval_ledger: list[dict[str, Any]] | None = None
@@ -61,12 +56,8 @@ class ConversationState(BaseModel):
     reasoning_effort: str | None = None
     pending_interaction: dict[str, Any] | None = None
     routing_decision: RoutingDecision | None = None
-    escalation_reason: str | None = None
-    answer_confidence_reason: str | None = None
     citations_removed: dict[str, Any] | None = None
     answer_meta: dict[str, Any] | None = None
     research_truncated: bool | None = None
-    job_admission_rejected: bool | None = None
-    retry_after_seconds: int | None = None
     skills_activated: list[str] | None = None
     skills_hidden: list[str] | None = None

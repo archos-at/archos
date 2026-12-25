@@ -30,7 +30,6 @@ class ChildDocument:
 @dataclass(frozen=True)
 class ChildFolder:
     name: str
-    path: str
     abstract: str | None
     abstract_hash: str | None
     documents: tuple[str, ...]
@@ -115,13 +114,11 @@ def folder_inputs(
             below.setdefault(child, []).append(row.file_name)
     folders = []
     for name in sorted(below):
-        child_path = f"{prefix}{name}"
-        card = cards.get(child_path) or {}
+        card = cards.get(f"{prefix}{name}") or {}
         abstract = card.get("abstract") or None
         folders.append(
             ChildFolder(
                 name=name,
-                path=child_path,
                 abstract=abstract,
                 abstract_hash=card.get("abstract_hash") if abstract else None,
                 documents=() if abstract else tuple(sorted(below[name])[:MAX_CHILD_FOLDER_NAMES]),

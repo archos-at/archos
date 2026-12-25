@@ -38,6 +38,7 @@ export default async function AppShellLayout({
     <ShellNormDialog>
     <AppShellChrome
       projects={chrome.projects}
+      projectsFailed={chrome.projectsFailed}
       projectActivity={chrome.projectActivity}
       openSetups={chrome.openSetups}
       projectOverviewAfter={<RecentlyDeleted canManageCompliance={chrome.navFlags.canManageCompliance} />}
@@ -48,13 +49,11 @@ export default async function AppShellLayout({
       authRequired={chrome.authRequired}
       organizations={chrome.organizations}
       canManageOrganization={chrome.navFlags.canManageOrganization}
-      canViewOrganization={chrome.navFlags.canViewOrganization}
       canManagePlatform={chrome.navFlags.canManagePlatform}
       canAccessOfficeShelf={chrome.navFlags.canAccessOfficeShelf}
       canAccessOfficeStandards={chrome.navFlags.canAccessOfficeStandards}
       canAccessInbox={chrome.navFlags.canAccessInbox}
       showAutomation={chrome.showAutomation}
-      showModels={chrome.showModels}
       inboundMail={chrome.inboundMail}
       tours={chrome.tours}
       lastSide={lastSide}

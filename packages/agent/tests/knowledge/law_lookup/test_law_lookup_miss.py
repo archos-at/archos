@@ -21,6 +21,17 @@ async def test_nothing_matched_says_what_was_searched_and_a_concrete_retry():
     assert "Retry once" in output
 
 
+async def test_a_number_the_source_cannot_place_is_searched_as_a_title_and_reads_no_other_law():
+    portal = xa.Portal.with_codes()
+    other = xa.search_answer(xa.hit("XAN40000009", "Visa Agreement", whole_law=xa.CODE_URL))
+    portal.answer = lambda params: xa.search_answer() if params.get("title") else other
+    output = await _ask(portal, instrument="ZZZ40000001", provisions=["§ 63"], jurisdiction="Northmark")
+
+    assert portal.searches and all(params["title"] == "ZZZ40000001" for params in portal.searches)
+    assert portal.documents_requested == []
+    assert "Visa Agreement" not in output
+
+
 async def test_an_unresolved_province_is_the_first_thing_the_retry_asks_for():
     output = await _ask(instrument="Building Code", provisions=["§ 63"])
 

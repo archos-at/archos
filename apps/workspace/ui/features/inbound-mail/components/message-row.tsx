@@ -17,9 +17,10 @@ import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   appendNeedsAcknowledgement,
+  folderDestinations,
   messageSelectable,
   newThreadTarget,
-  targetForPath,
+  targetForFolderId,
   type DraftCopy,
   type FolderOption,
   type MessageDraft,
@@ -95,13 +96,7 @@ export function MessageRow({ projectId, view, draft, folders, copy, threadNameSt
   const target = draft.target
   const candidates = view.threadCandidates
   const chosen = target.kind === 'append' ? candidates.find((candidate) => candidate.threadId === target.threadId) : undefined
-  const destinations = useMemo(
-    () =>
-      folders
-        .filter((folder) => folder.writable)
-        .map((folder) => ({ folder: { id: folder.id, name: folder.name, parentId: folder.parentId }, label: folder.path.split('/').join(' / ') })),
-    [folders]
-  )
+  const destinations = useMemo(() => folderDestinations(folders), [folders])
 
   if (part && part.state !== 'waiting') {
     return (
@@ -245,8 +240,7 @@ export function MessageRow({ projectId, view, draft, folders, copy, threadNameSt
         onPick={(folderId) => {
           setPickerOpen(false)
           if (target.kind !== 'create') return
-          const folder = folderId ? folders.find((option) => option.id === folderId) : null
-          onChange({ target: { ...target, folder: folder ? targetForPath(folder.path, folders, folder.id) : targetForPath('', folders), folderSuggested: false } })
+          onChange({ target: { ...target, folder: targetForFolderId(folderId, folders), folderSuggested: false } })
         }}
       />
     </Item>

@@ -34,8 +34,9 @@ jobs:
         env:
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
           DIRECTORY: ${{ steps.meta.outputs.directory }}
+          DEPENDENCIES: ${{ steps.meta.outputs.dependency-names }}
         run: |
-          python3 ci/dependabot_merge.py "$UPDATE_TYPE" "$DIRECTORY" | tee -a "$GITHUB_OUTPUT"
+          python3 ci/dependabot_merge.py "$UPDATE_TYPE" "$DIRECTORY" "$DEPENDENCIES" | tee -a "$GITHUB_OUTPUT"
 
       - name: Turn on auto-merge
         if: steps.decide.outputs.merge == 'true'

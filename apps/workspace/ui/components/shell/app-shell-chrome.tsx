@@ -30,6 +30,7 @@ const NO_SETUPS: OpenSetups = {}
 
 export interface AppShellChromeProps {
   projects: OverviewProject[]
+  projectsFailed?: boolean
   projectActivity?: Record<string, string>
   openSetups?: OpenSetups
   /** What the project overview shows under its projects („Kürzlich gelöscht“). */
@@ -40,13 +41,11 @@ export interface AppShellChromeProps {
   authRequired: boolean
   organizations?: SwitchableOrganization[]
   canManageOrganization: boolean
-  canViewOrganization: boolean
   canManagePlatform: boolean
   canAccessOfficeShelf: boolean
   canAccessOfficeStandards?: boolean
   canAccessInbox: boolean
   showAutomation: boolean
-  showModels: boolean
   inboundMail?: boolean
   tours: TourEligibility
   lastSide?: RailSide
@@ -117,7 +116,6 @@ export function AppShellChrome({
         canAccessOfficeStandards={chrome.canAccessOfficeStandards}
         canAccessInbox={chrome.canAccessInbox}
         showAutomation={chrome.showAutomation}
-        showModels={chrome.showModels}
         inboundMailEnabled={chrome.inboundMail}
         phoneMenuMark={chrome.phoneMenuMark}
       />
@@ -127,6 +125,7 @@ export function AppShellChrome({
       <React.Suspense fallback={null}>
         <ProjectOverviewWindow
           projects={chrome.projects}
+          failed={chrome.projectsFailed}
           viewerActivity={chrome.projectActivity ?? EMPTY_ACTIVITY}
           officeCountry={chrome.officeCountry}
           after={chrome.projectOverviewAfter}

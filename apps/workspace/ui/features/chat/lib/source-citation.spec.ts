@@ -301,8 +301,10 @@ describe('renderCitations', () => {
     const failing = vi.fn().mockResolvedValue({ ok: false })
     vi.stubGlobal('fetch', failing)
 
-    const text = await renderCitations([oib], 'bibtex', NOW)
+    const told = vi.fn()
+    const text = await renderCitations([oib], 'bibtex', NOW, undefined, told)
 
+    expect(told).toHaveBeenCalledOnce()
     expect(failing).toHaveBeenCalledOnce()
     expect(text).toContain('OIB-Richtlinie 2 – Brandschutz')
     vi.unstubAllGlobals()

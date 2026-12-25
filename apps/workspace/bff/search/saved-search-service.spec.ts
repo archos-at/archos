@@ -125,6 +125,16 @@ describe('saved searches', () => {
     expect(view).toMatchObject({ name: 'Brandschutz', shared: true, ownedByMe: true, ownerName: null })
   })
 
+  it('stores how it was shown beside the question, and hands the question back without it', async () => {
+    const display = { view: 'register' as const, columns: ['title' as const, 'folder' as const] }
+    vi.mocked(countOwnedSavedSearches).mockResolvedValue(0)
+    vi.mocked(insertSavedSearch).mockImplementation(async (_owner, values) => row(values))
+    const view = await createSavedSearch(lena, { name: 'Schnitte', scope: {}, query: { text: 'Schnitt' }, display, shared: false })
+    expect(insertSavedSearch).toHaveBeenLastCalledWith(lena, { name: 'Schnitte', scope: {}, query: { text: 'Schnitt', display }, shared: false })
+    expect(view.query).toEqual({ text: 'Schnitt' })
+    expect(view.display).toEqual(display)
+  })
+
   it('keeps "me" as the owner’s id, so a colleague who runs it finds the same files', async () => {
     vi.mocked(countOwnedSavedSearches).mockResolvedValue(0)
     vi.mocked(insertSavedSearch).mockResolvedValue(row({ shared: true }))

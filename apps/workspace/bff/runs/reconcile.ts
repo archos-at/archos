@@ -102,7 +102,6 @@ function decideByProbe(
       status: outcome.status,
       error: outcome.error,
       report: outcome.report,
-      cards: outcome.cards,
     }
     return { kind: 'close', outcome: taskOutcome, message: outcome.message }
   }

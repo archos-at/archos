@@ -11,7 +11,7 @@ const HELD = 'data-[state=closed]:fill-mode-forwards'
 const OVERLAYS = {
   dialog: <Dialog open><DialogContent aria-describedby={undefined}><DialogTitle>Title</DialogTitle></DialogContent></Dialog>,
   sheet: <Sheet open><SheetContent aria-describedby={undefined}><SheetTitle>Title</SheetTitle></SheetContent></Sheet>,
-  drawer: <SidebarDrawerPanel side="left" drawer={{ open: true, onOpenChange: () => {}, label: 'Title', page: '/' }}>rail</SidebarDrawerPanel>,
+  drawer: <SidebarDrawerPanel drawer={{ open: true, onOpenChange: () => {}, label: 'Title', page: '/' }}>rail</SidebarDrawerPanel>,
   popover: <Popover open><PopoverTrigger /><PopoverContent role="dialog">body</PopoverContent></Popover>,
   menu: <DropdownMenu open><DropdownMenuTrigger /><DropdownMenuContent>body</DropdownMenuContent></DropdownMenu>,
 }

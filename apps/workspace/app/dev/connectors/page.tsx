@@ -10,7 +10,7 @@ import { ConnectorIcon } from '@/components/ui/connector-icon'
 import { PageHeader } from '@/components/ui/page-header'
 import { ConnectorsWindow, OfficeConnectors } from '@/features/connectors'
 import { CONNECTOR_FIXTURES, connectorListFixture, DIRECTORY_ENTRIES, directoryFixture } from '@/features/connectors/fixtures'
-import { MemberConnectorsCard } from '@/features/organization/components/member-connectors-card'
+import { OfficeSwitchCard } from '@/features/organization/components/office-switch-card'
 import { ORGANIZATION_SECTIONS, OrganizationNav } from '@/features/organization/components/organization-nav'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -191,7 +191,7 @@ function OfficePreview({ canEdit }: { canEdit: boolean }): JSX.Element {
             <CardDescription>{t('memberConnectors.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <MemberConnectorsCard canEdit={canEdit} initial />
+            <OfficeSwitchCard kind="memberConnectors" canEdit={canEdit} initial />
           </CardContent>
         </Card>
       </div>
@@ -217,7 +217,6 @@ function ConnectorsPreview(): JSX.Element {
           user={{ name: 'Anna Berger', email: 'a.berger@huber-architektur.at' }}
           organizationName="Huber Architektur ZT GmbH"
           authRequired={false}
-          canViewOrganization
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
@@ -241,7 +240,7 @@ function ConnectorsPreview(): JSX.Element {
 export default function ConnectorsDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense fallback={null}>
         <ConnectorsPreview />
       </Suspense>

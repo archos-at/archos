@@ -23,6 +23,12 @@ check = _load(REPO_ROOT / "ci" / "checks" / "check_data_flow_register.py")
 generate = _load(REPO_ROOT / "scripts" / "generate" / "subprocessor_pages.py")
 
 
+@pytest.fixture
+def tmp_path(tmp_path: Path) -> Path:
+    _git(tmp_path, "init", "-q")
+    return tmp_path
+
+
 @pytest.fixture(scope="module")
 def register():
     return check.load()
@@ -66,7 +72,7 @@ def test_latent_vendors_are_switchable_off_by_the_boot_check(register) -> None:
     latent = {row["id"]: row for row in register.rows if row["status"] == "latent"}
     assert {"serper", "jina", "wandb", "langsmith"} <= set(latent)
     for row in latent.values():
-        assert row.get("activation_env") or row.get("no_boot_check"), row["id"]
+        assert row.get("activation_env"), row["id"]
 
 
 def test_every_store_holding_tenant_text_says_how_deletion_reaches_it(register) -> None:
@@ -260,7 +266,6 @@ def committed(tmp_path: Path) -> Path:
     (code / "other.py").write_text("x = 1\n")
     (tmp_path / "apps" / "agent-host" / "tests").mkdir()
     (tmp_path / "apps" / "agent-host" / "tests" / "mentions.py").write_text('URL = "https://docs.vendor.io"\n')
-    _git(tmp_path, "init", "-q")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-q", "-m", "x")
     return tmp_path
@@ -319,3 +324,31 @@ def test_a_register_or_shared_input_takes_every_verdict_again(monkeypatch, path:
 
     assert check.main([path]) == 0
     assert judged == [None if whole else [path]]
+
+
+def test_a_host_in_the_file_service_is_a_flow_and_one_in_its_test_module_is_not(tmp_path: Path) -> None:
+    code = tmp_path / "apps" / "files" / "service" / "src"
+    code.mkdir(parents=True)
+    (code / "provider.rs").write_text(
+        'const URL: &str = "https://api.new-vendor.com";\n'
+        '#[cfg(test)]\nmod tests {\n    const OTHER: &str = "https://only-a-test.io";\n}\n'
+    )
+    (code / "against_stores.rs").write_text('const URL: &str = "https://only-a-suite.io";\n')
+
+    errors = check.flow_errors(check.Register(), tmp_path)
+
+    assert [error.split()[1] for error in errors if error.startswith("host ")] == ["api.new-vendor.com"]
+
+
+def test_every_packages_own_dependencies_are_read_from_its_manifest(tmp_path: Path) -> None:
+    for relative, text in (
+        ("apps/new-runner/package.json", '{"dependencies": {"new-sdk": "1"}}'),
+        ("packages/new/pyproject.toml", '[project]\ndependencies = ["new-client>=1"]\n'),
+        ("apps/engine/Cargo.toml", '[workspace.dependencies]\nnew-crate = "1"\nown = { path = "own" }\n'),
+        ("apps/engine/own/Cargo.toml", "[dependencies]\nnew-crate.workspace = true\n"),
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    assert sorted(check.scan_packages(tmp_path)) == ["js:new-sdk", "py:new-client", "rs:new-crate"]

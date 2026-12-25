@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { I18nProvider } from '@/i18n'
 import { LlmCredentialsCard } from './llm-credentials-card'
 import { buildSessionRecordingOptions } from '@/lib/analytics/posthog'
 import { REPLAY_BLOCK_CLASS } from '@/lib/analytics/posthog-config'
@@ -39,5 +40,25 @@ describe('LlmCredentialsCard BYOK key input', () => {
     const selector = buildSessionRecordingOptions(1).blockSelector ?? ''
     expect(selector.split(', ')).toContain('[data-ph-no-capture]')
     expect(input.matches('[data-ph-no-capture]')).toBe(true)
+  })
+
+  test('dates a revoked key in the language of the screen', async () => {
+    const createdAt = '2026-12-09T12:00:00.000Z'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          credentials: [{ id: 'cred-1', provider: 'openrouter', label: 'Büro', keyHint: '…abcd', status: 'revoked', createdAt }],
+          mode: 'byok',
+          secretBackend: 'local',
+        })
+      )
+    )
+    render(
+      <I18nProvider initialLocale="de">
+        <LlmCredentialsCard />
+      </I18nProvider>
+    )
+    expect(await screen.findByText(new RegExp(new Date(createdAt).toLocaleDateString('de')))).toBeInTheDocument()
   })
 })

@@ -41,7 +41,7 @@ export class TemporaryConversationError extends ApiError {
 
 export class ConversationConfinedError extends ApiError {
   constructor(
-    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'taskBasis' | 'personalShelf' | 'connector',
+    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'taskBasis' | 'personalShelf' | 'connector',
     message: string
   ) {
     super(403, 'CONVERSATION_CONFINED', message, { action })

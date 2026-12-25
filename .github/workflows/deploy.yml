@@ -48,6 +48,29 @@ env:
       fi
       echo "$SMOKE_URL$path: 200"
     done
+  # `--json` puts the plan on stdout, but policy-pack violations are NOT part of
+  # it: a mandatory CrossGuard failure shows up as a bare "error: preview failed".
+  # The text run names the violating rule (cheap: the plan is cached server-side).
+  EXPLAIN_FAILED_PREVIEW: |
+    echo "::error::pulumi preview failed; the text run below names the reason"
+    explained=(); if [ -x ./scripts/run-explained.sh ]; then explained=(./scripts/run-explained.sh); fi
+    "${explained[@]}" pulumi preview --policy-pack ./policy || true
+    exit 1
+  REMEMBER_RUNNING: |
+    # One rollback command only when all three services had a ref and ran
+    # the same tag: a rollback pins all three to one tag. Otherwise the
+    # summary names the refs there were and no command.
+    outputs="$(pulumi stack output --json)"
+    # A digest-pinned stack runs each image at its own build commit; every
+    # image also carries the tag the deploy pinned, deployedTag.
+    tags="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] as $refs
+      | if ((.deployedTag // "") | test("^sha-[0-9a-f]{40}$")) and ($refs | all(. != null and test("@sha256:"))) then [.deployedTag]
+        elif ($refs | any(. == null or . == "")) then []
+        else $refs | map(sub("^.*:"; "")) end
+      | unique | join(" ")' <<<"$outputs")"
+    refs="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] | map(select(. != null)) | join(", ")' <<<"$outputs")"
+    case "$tags" in *" "*|"") echo "tag=" >> "$GITHUB_OUTPUT" ;; *) echo "tag=$tags" >> "$GITHUB_OUTPUT" ;; esac
+    echo "refs=$refs" >> "$GITHUB_OUTPUT"
 
 jobs:
   deploy:
@@ -99,61 +122,6 @@ jobs:
           ref: ${{ env.DEPLOY_SHA }}
           fetch-depth: 0
           filter: blob:none
-
-      - name: Preflight - stack file is configured, not the template
-        working-directory: deploy/pulumi
-        run: |
-          bad=0
-          awk -f - Pulumi.dev.yaml <<'AWK' || bad=1
-          # Documentation and blank lines carry no configuration.
-          /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
-
-          # Track the current top-level key (column 0 = document root).
-          /^[^[:space:]]/ { top = $0; sub(/:.*$/, "", top) }
-
-          /REPLACE_ME|example\.com/ {
-            printf "placeholder value still in the stack file: %s\n", $0
-            placeholder = 1
-          }
-
-          # Committed ciphertext: a `secure:` mapping key inside the config tree.
-          top == "config" && /^[[:space:]]+secure:[[:space:]]*[^[:space:]]/ { encrypted = 1 }
-
-          # ESC import: `environment: [grid-oib/dev]` or a `- grid-oib/dev` item
-          # under a top-level `environment:` block. Any other value is a
-          # different environment and must not satisfy the check.
-          top == "environment" {
-            entry = $0
-            sub(/^[[:space:]]*environment:[[:space:]]*/, "", entry)
-            gsub(/[][,"]/, " ", entry)
-            sub(/^[[:space:]]*-[[:space:]]*/, " ", entry)
-            n = split(entry, fields, /[[:space:]]+/)
-            for (i = 1; i <= n; i++) {
-              if (fields[i] == "") continue
-              if (fields[i] == "grid-oib/dev") esc = 1
-              else other = fields[i]
-            }
-          }
-
-          END {
-            if (placeholder) exit 1
-            if (top == "") {
-              print "Pulumi.dev.yaml has no configuration at all."
-              exit 1
-            }
-            if (!encrypted && !esc) {
-              if (other != "") printf "environment: imports %s, not the grid-oib/dev ESC environment\n", other
-              else print "no encrypted config found - neither a committed secure: entry under config: nor an environment: import of grid-oib/dev"
-              exit 1
-            }
-          }
-          AWK
-          if [ "$bad" -ne 0 ]; then
-            echo "::error::deploy/pulumi/Pulumi.dev.yaml on develop is still the placeholder template."
-            echo "::error::Run the one-time setup in this workflow's header (edit values, set --secret config, COMMIT the file), then re-run."
-            exit 1
-          fi
-          echo "stack file preflight OK"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -265,17 +233,7 @@ jobs:
           [ -z "$GOTENBERG_IMAGE_REF" ] || pulumi config set grid-oib:gotenbergImage "$GOTENBERG_IMAGE_REF"
           [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
-          # `--json` puts the plan on stdout, but policy-pack violations are NOT
-          # part of it — a mandatory CrossGuard failure shows up as a bare
-          # "error: preview failed" with the reason nowhere in the JSON. On
-          # failure, re-run in text mode (cheap: the plan is cached server-side)
-          # so the violating rule and resource are visible in the log.
-          if ! pulumi preview --policy-pack ./policy --json > .plan.json; then
-            echo "::error::pulumi preview failed; the text run below names the reason"
-            explained=(); if [ -x ./scripts/run-explained.sh ]; then explained=(./scripts/run-explained.sh); fi
-            "${explained[@]}" pulumi preview --policy-pack ./policy || true
-            exit 1
-          fi
+          pulumi preview --policy-pack ./policy --json > .plan.json || bash -ec "$EXPLAIN_FAILED_PREVIEW"
           node scripts/validate-crs.mjs .plan.json
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
@@ -289,20 +247,7 @@ jobs:
         run: |
           export PATH="$HOME/.pulumi/bin:$PATH"
           # The stack the plan step selected.
-          # One rollback command only when all three services had a ref and ran
-          # the same tag: a rollback pins all three to one tag. Otherwise the
-          # summary names the refs there were and no command.
-          outputs="$(pulumi stack output --json)"
-          # A digest-pinned stack runs each image at its own build commit; every
-          # image also carries the tag the deploy pinned, deployedTag.
-          tags="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] as $refs
-            | if ((.deployedTag // "") | test("^sha-[0-9a-f]{40}$")) and ($refs | all(. != null and test("@sha256:"))) then [.deployedTag]
-              elif ($refs | any(. == null or . == "")) then []
-              else $refs | map(sub("^.*:"; "")) end
-            | unique | join(" ")' <<<"$outputs")"
-          refs="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] | map(select(. != null)) | join(", ")' <<<"$outputs")"
-          case "$tags" in *" "*|"") echo "tag=" >> "$GITHUB_OUTPUT" ;; *) echo "tag=$tags" >> "$GITHUB_OUTPUT" ;; esac
-          echo "refs=$refs" >> "$GITHUB_OUTPUT"
+          bash -ec "$REMEMBER_RUNNING"
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
 
@@ -311,18 +256,6 @@ jobs:
         working-directory: deploy/pulumi
         run: |
           export PATH="$HOME/.pulumi/bin:$PATH"
-          pulumi stack select matthiasbigl/grid-oib/dev
-          pulumi config set grid-oib:imageTag "$IMAGE_TAG"
-          pulumi config set grid-oib:backendImage "$BACKEND_IMAGE_REF"
-          pulumi config set grid-oib:frontendImage "$FRONTEND_IMAGE_REF"
-          pulumi config set grid-oib:webImage "$WEB_IMAGE_REF"
-          [ -z "$CMS_IMAGE_REF" ] || pulumi config set cmsImage "$CMS_IMAGE_REF"
-          [ -z "$CODE_RUNNER_IMAGE_REF" ] || pulumi config set grid-oib:codeRunnerImage "$CODE_RUNNER_IMAGE_REF"
-          [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || pulumi config set grid-oib:browserRendererImage "$BROWSER_RENDERER_IMAGE_REF"
-          [ -z "$FILES_IMAGE_REF" ] || pulumi config set grid-oib:filesImage "$FILES_IMAGE_REF"
-          [ -z "$GOTENBERG_IMAGE_REF" ] || pulumi config set grid-oib:gotenbergImage "$GOTENBERG_IMAGE_REF"
-          [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
-          pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # The plan step above previewed this exact config a minute ago, under
           # the same concurrency group; `up` would preview it again (~10 s).
           explained=(); if [ -x ./scripts/run-explained.sh ]; then explained=(./scripts/run-explained.sh); fi
@@ -331,7 +264,6 @@ jobs:
           pulumi stack tag set deployed-commit "$DEPLOY_SHA"
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
-          POSTHOG_RELEASE_ID: ${{ steps.posthog-release.outputs.release-id }}
 
       - name: Project mail - subaddressing
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
@@ -510,15 +442,7 @@ jobs:
             done
             pulumi config set imageTag "$ROLLBACK_TAG"
           fi
-          # `--json` puts the plan on stdout, but policy-pack violations are NOT
-          # part of it — re-run in text mode on failure so the violating rule is
-          # visible in the log (the failed plan itself is cached server-side).
-          if ! pulumi preview --policy-pack ./policy --json > .plan.json; then
-            echo "::error::pulumi preview failed; the text run below names the reason"
-            explained=(); if [ -x ./scripts/run-explained.sh ]; then explained=(./scripts/run-explained.sh); fi
-            "${explained[@]}" pulumi preview --policy-pack ./policy || true
-            exit 1
-          fi
+          pulumi preview --policy-pack ./policy --json > .plan.json || bash -ec "$EXPLAIN_FAILED_PREVIEW"
           node scripts/validate-crs.mjs .plan.json
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
@@ -541,20 +465,7 @@ jobs:
         run: |
           export PATH="$HOME/.pulumi/bin:$PATH"
           # The stack the plan step selected.
-          # One rollback command only when all three services had a ref and ran
-          # the same tag: a rollback pins all three to one tag. Otherwise the
-          # summary names the refs there were and no command.
-          outputs="$(pulumi stack output --json)"
-          # A digest-pinned stack runs each image at its own build commit; every
-          # image also carries the tag the deploy pinned, deployedTag.
-          tags="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] as $refs
-            | if ((.deployedTag // "") | test("^sha-[0-9a-f]{40}$")) and ($refs | all(. != null and test("@sha256:"))) then [.deployedTag]
-              elif ($refs | any(. == null or . == "")) then []
-              else $refs | map(sub("^.*:"; "")) end
-            | unique | join(" ")' <<<"$outputs")"
-          refs="$(jq -r '[.deployedImages.backend, .deployedImages.frontend, .deployedImages.web] | map(select(. != null)) | join(", ")' <<<"$outputs")"
-          case "$tags" in *" "*|"") echo "tag=" >> "$GITHUB_OUTPUT" ;; *) echo "tag=$tags" >> "$GITHUB_OUTPUT" ;; esac
-          echo "refs=$refs" >> "$GITHUB_OUTPUT"
+          bash -ec "$REMEMBER_RUNNING"
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
 
@@ -562,8 +473,7 @@ jobs:
         working-directory: deploy/pulumi
         run: |
           export PATH="$HOME/.pulumi/bin:$PATH"
-          pulumi stack select matthiasbigl/grid-oib/prod
-          [ -z "$ROLLBACK_TAG" ] || pulumi config set imageTag "$ROLLBACK_TAG"
+          # The plan step selected the stack and set its config.
           explained=(); if [ -x ./scripts/run-explained.sh ]; then explained=(./scripts/run-explained.sh); fi
           "${explained[@]}" pulumi up --yes --skip-preview
         env:

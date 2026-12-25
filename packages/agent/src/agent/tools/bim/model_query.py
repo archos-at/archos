@@ -25,6 +25,8 @@ BIM_MODEL_QUERY = "bim-model-query"
 
 BIM_MODEL_LIST = "bim-model-list"
 
+_LIST_PAGE = 200
+
 _COMPARING = frozenset({"compare", "compliance-diff"})
 
 _UNCORRECTABLE = frozenset({401, 403, 429})
@@ -48,19 +50,27 @@ def _refuse_unresolved(op: str, unresolved: dict[str, Any]) -> NoReturn:
 async def _project_models(op: str, project_id: str) -> list[dict[str, Any]]:
     from agent.tools.workspace.register import read_operation_result
 
-    try:
-        listed = await read_operation_result(*merged_call(BIM_MODEL_LIST, {"projectId": project_id}))
-    except WorkspaceError as exc:
-        logger.warning("bim_model_query could not list the models: %s", exc)
-        listed = None
-    if listed is None:
-        record_ifc_call(op, "service_unavailable")
-        _refuse(QUERY_UNAVAILABLE_TEXT)
-    if listed.is_error:
-        record_ifc_call(op, "rejected")
-        _refuse(listed.text)
-    models = (listed.structured or {}).get("models")
-    return [model for model in models if isinstance(model, dict)] if isinstance(models, list) else []
+    found: list[dict[str, Any]] = []
+    page: dict[str, Any] = {"projectId": project_id, "limit": _LIST_PAGE}
+    while True:
+        try:
+            listed = await read_operation_result(*merged_call(BIM_MODEL_LIST, page))
+        except WorkspaceError as exc:
+            logger.warning("bim_model_query could not list the models: %s", exc)
+            listed = None
+        if listed is None:
+            record_ifc_call(op, "service_unavailable")
+            _refuse(QUERY_UNAVAILABLE_TEXT)
+        if listed.is_error:
+            record_ifc_call(op, "rejected")
+            _refuse(listed.text)
+        answer = listed.structured or {}
+        models = answer.get("models")
+        found.extend(model for model in models or [] if isinstance(model, dict))
+        cursor = answer.get("nextCursor")
+        if not cursor:
+            return found
+        page = {**page, "cursor": cursor}
 
 
 def _base_model(op: str, models: list[dict[str, Any]], selected_id: str, body: dict[str, Any]) -> str | None:

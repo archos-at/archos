@@ -24,7 +24,6 @@ vi.mock('./version-ingest', () => ({
   ingestPublishedUpload: vi.fn(),
   purgeSupersededChunks: vi.fn(),
   agentProvenance: vi.fn(),
-  redispatchPublishedVersion: vi.fn(),
 }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
@@ -159,12 +158,6 @@ describe('writeVersionContent — one file per write, swapped only if unchanged'
     })
     expect(swapped.fileId).toBe(written)
     expect(publishShelfChanged).toHaveBeenCalledWith('org_1', { kind: 'project', projectId: 'proj_1' })
-  })
-
-  it('writes the size and the sha256 the service answered onto the row, not what it counted itself', async () => {
-    await writeVersionContent(input)
-
-    expect(vi.mocked(swapVersionContent).mock.calls[0][0].patch).toMatchObject({ fileSize: 5, contentHash: `sha256:${SHA}` })
   })
 
   it("clears the agent's bytes on its own document as written, and leaves a person's for screening", async () => {

@@ -2,8 +2,6 @@ export type EnvVar = { name: string; value?: string };
 export type Container = { env: EnvVar[] };
 export type PodTemplate = { spec: { containers: Container[] } };
 export type CronJobSpec = { jobTemplate: { spec: { template: PodTemplate } } };
-export type DeploymentSpec = { template: PodTemplate };
-export type ScaledObjectSpec = { triggers: Array<{ metadata: { query: string } }> };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
@@ -29,16 +27,3 @@ function narrow<T>(value: unknown, is: (value: unknown) => value is T, what: str
 
 export const cronJobSpec = (value: unknown): CronJobSpec =>
   narrow(value, (v): v is CronJobSpec => isPodTemplate(at(v, "jobTemplate", "spec", "template")), "CronJob spec");
-
-export const deploymentSpec = (value: unknown): DeploymentSpec =>
-  narrow(value, (v): v is DeploymentSpec => isPodTemplate(at(v, "template")), "Deployment spec");
-
-export const scaledObjectSpec = (value: unknown): ScaledObjectSpec =>
-  narrow(
-    value,
-    (v): v is ScaledObjectSpec => {
-      const triggers = at(v, "triggers");
-      return Array.isArray(triggers) && triggers.every((trigger) => typeof at(trigger, "metadata", "query") === "string");
-    },
-    "ScaledObject spec",
-  );

@@ -7,7 +7,6 @@ import { I18nProvider } from '@/i18n'
 import { UserMessage } from '@/features/chat/components/UserMessage'
 import { TaskCreatedCard } from '@/features/cards/components/TaskCreatedCard'
 import { RunBlock } from '@/features/runs/components/RunBlock'
-import { RunBlockLine } from '@/features/runs/components/RunBlockLine'
 import {
   RUN_CANCELLED,
   RUN_CREATED,
@@ -22,7 +21,6 @@ import { PRODUCT_NAME } from '@/lib/brand'
 
 const PROJECT = 'proj-stadthaus'
 const TITLE = 'Brandschutzkonzept — Fluchtwege Haus A'
-const HOURS_AGO = (h: number): string => new Date(Date.now() - h * 60 * 60 * 1000).toISOString()
 
 function Panel({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
@@ -47,7 +45,6 @@ function Transition() {
         title={TITLE}
         goal="Prüf die Fluchtwege in Haus A gegen OIB 2 und die Wiener Abweichungen"
         dueAt="2026-09-18T23:59:59.999Z"
-        conversationId="s_00000000_0000_4000_8000_0000000000a2"
       />
       <RunBlock ledger={RUN_CREATED} title={TITLE} projectId={PROJECT} />
     </div>
@@ -106,7 +103,7 @@ export default function RunBlockPreview(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div
         data-testid="run-block-preview"
         className="flex min-h-screen flex-col items-center gap-10 bg-background p-10"
@@ -132,43 +129,26 @@ export default function RunBlockPreview(): JSX.Element {
             </Panel>
 
             <Panel
-              title="Läuft — eine Unterlage wurde abgelehnt"
-              note="„Unterlage hinzufügen“ hat eine Unterlage aus einem eingeschränkten Ordner genannt. Der Auswahldialog ist schon zu; die Ablehnung steht deshalb unter der Statuszeile, im Wortlaut der API, bis zum nächsten Versuch. Ohne sie sähe die Unterlage aus, als käme sie in der nächsten Runde dran."
-            >
-              <RunBlock
-                ledger={RUN_RUNNING}
-                title={TITLE}
-                projectId={PROJECT}
-                onCancel={() => {}}
-                onAddDocument={() => {}}
-                addDocumentFailure="Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff, deshalb lässt sie sich einer Recherche nicht als Unterlage mitgeben: Unterlagen und Bericht einer Recherche sind für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind."
-              />
-            </Panel>
-
-            <Panel
               title="Wartet auf Sie"
-              note={PRODUCT_NAME + " hat eine Rückfrage. Der Block öffnet sich von selbst, die Zeile sagt, wo geantwortet wird, „Antworten“ ist die eine Aktion im Stand und „Abbrechen“ steht leise daneben. Die Uhr läuft weiter: gewartet wird auf die Person, nicht auf " + PRODUCT_NAME + "."}
+              note={PRODUCT_NAME + " hat eine Rückfrage. Der Block öffnet sich von selbst, die Zeile sagt, wo geantwortet wird, und „Abbrechen“ steht leise im Stand. Die Uhr läuft weiter: gewartet wird auf die Person, nicht auf " + PRODUCT_NAME + "."}
             >
               <RunBlock
                 ledger={RUN_WAITING}
                 title="Stellplatznachweis für die Einreichung"
                 projectId={PROJECT}
-                onAnswer={() => {}}
                 onCancel={() => {}}
               />
             </Panel>
 
             <Panel
-              title="Fertig, aufgeklappt — mit Datei und Freigabe"
-              note="Die Spur ist voll und grün, die Zeile sagt in vier Wörtern, wo der Bericht liegt. Darunter die Akte jeder Phase mit ihrer Dauer und, in den Worten der Prüferin, wer ihn angenommen hat. „Bericht öffnen“ ist die Aktion, weil schon beurteilt wurde."
+              title="Fertig — angenommen"
+              note="Die Spur ist voll und grün, die Zeile sagt in vier Wörtern, wo der Bericht liegt. Darunter, dass er angenommen wurde; aufgeklappt die Akte jeder Phase mit ihrer Dauer."
             >
               <RunBlock
                 ledger={RUN_DONE}
                 title={TITLE}
                 projectId={PROJECT}
-                defaultOpen
-                review={{ decision: 'accepted', by: 'Anna Berger' }}
-                reportHref="#bericht"
+                review={{ decision: 'accepted' }}
               />
             </Panel>
 
@@ -182,10 +162,8 @@ export default function RunBlockPreview(): JSX.Element {
                 projectId={PROJECT}
                 review={{
                   decision: 'rejected',
-                  by: 'Maria Huber',
                   reason: 'Die Fluchtweglänge im Atrium fehlt; OIB 2.3 gilt hier, nicht 2.',
                 }}
-                reportHref="#bericht"
               />
             </Panel>
 
@@ -193,7 +171,7 @@ export default function RunBlockPreview(): JSX.Element {
               title="Fehlgeschlagen"
               note="Der Grund steht in der Statuszeile selbst, rot gedämpft — ein Fehlschlag, den man erst aufklappen muss, wird nicht gelesen. Die Spur hält an: das nächste Segment ist gestrichelt statt gefüllt, in derselben Farbe. Was bis dahin fertig war, steht im Block, damit niemand die Recherche ein zweites Mal beauftragt."
             >
-              <RunBlock ledger={RUN_FAILED} title={TITLE} projectId={PROJECT} onRetry={() => {}} />
+              <RunBlock ledger={RUN_FAILED} title={TITLE} projectId={PROJECT} />
             </Panel>
 
             <Panel
@@ -215,8 +193,6 @@ export default function RunBlockPreview(): JSX.Element {
                 ledger={RUN_INTERRUPTED}
                 title={TITLE}
                 projectId={PROJECT}
-                defaultOpen
-                reviewHref="#pruefen"
               />
             </Panel>
 
@@ -225,38 +201,6 @@ export default function RunBlockPreview(): JSX.Element {
               note="Was die Person in den ersten Sekunden sieht: die eigene Nachricht, die Karte „Übernommen“, und direkt darunter den Block im Zustand „Wird gestartet“. Nichts öffnet sich woanders."
             >
               <Transition />
-            </Panel>
-
-            <Panel
-              title="Die Kurzform — Aufträge-Liste und Vorschauen"
-              note="Eine Zeile pro Lauf: dasselbe Zeichen, dasselbe Wort, dieselben Zahlen wie in der Kopfzeile des Blocks, dazu wie lange es her ist und der Weg in den Verlauf."
-            >
-              <div className="flex flex-col divide-y rounded-lg border bg-card px-4" data-testid="run-block-lines">
-                <RunBlockLine
-                  ledger={RUN_DONE}
-                  title={TITLE}
-                  href="/app/chat?session=s1&run=run-fertig#message-m1"
-                  at={HOURS_AGO(3)}
-                />
-                <RunBlockLine
-                  ledger={RUN_RUNNING}
-                  title="Aktenvermerk Stellplatzverpflichtung"
-                  href="/app/chat?session=s2&run=run-laeuft#message-m2"
-                  at={HOURS_AGO(0.03)}
-                />
-                <RunBlockLine
-                  ledger={RUN_WAITING}
-                  title="Einreichcheck vor Abgabe"
-                  href="/app/chat?session=s3&run=run-wartet#message-m3"
-                  at={HOURS_AGO(1)}
-                />
-                <RunBlockLine
-                  ledger={RUN_FAILED}
-                  title="Normprüfung Bestandsplan Bauteil B"
-                  href="/app/chat?session=s4&run=run-fehlgeschlagen#message-m4"
-                  at={HOURS_AGO(26)}
-                />
-              </div>
             </Panel>
           </>
         )}

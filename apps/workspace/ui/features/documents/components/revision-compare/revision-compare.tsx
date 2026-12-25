@@ -157,7 +157,15 @@ export function RevisionCompare({
   )
   const numbered = useMemo(() => numberRegions(shown), [shown])
   const groups = useMemo(
-    () => groupByPage(numbered, new Map([...answers].map(([answered, answer]) => [answered, answer.facts ? factsWords(t, answer.facts) : answer.summary]))),
+    () => {
+      const sentences = new Map<number, readonly string[]>()
+      const pageFacts = new Map<number, readonly string[]>()
+      for (const [answered, answer] of answers) {
+        if (answer.facts) pageFacts.set(answered, factsWords(t, answer.facts))
+        else sentences.set(answered, answer.summary)
+      }
+      return groupByPage(numbered, sentences, pageFacts)
+    },
     [numbered, answers, t],
   )
   const onPage = useMemo(() => regionsOnPage(numbered, current), [numbered, current])
@@ -175,7 +183,6 @@ export function RevisionCompare({
     () =>
       shownMark && shownMark.page === current
         ? {
-            number: shownMark.number,
             older: shownMark.place,
             newer: shownMark.placed,
             labels: {
@@ -202,7 +209,7 @@ export function RevisionCompare({
   const chrome = { gap: PANE_GAP, label: PANE_LABEL, padding: FRAME_PADDING }
   if (chosenMode === null && largestMode === null && !blocked) {
     const largest = largestView(area, stage, chrome, phone ? 'swipe' : 'overlay')
-    if (largest) setLargestMode(largest.mode)
+    if (largest) setLargestMode(largest)
   }
   const mode: CompareMode = chosenMode ?? largestMode ?? (phone ? 'swipe' : 'side')
   const modeSettled = chosenMode !== null || largestMode !== null || (area.width > 0 && area.height <= 0)

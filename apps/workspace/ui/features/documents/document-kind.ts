@@ -41,6 +41,8 @@ const SHEET_TYPES = [
 ]
 const TEXT_TYPES = ['text/markdown', 'text/x-markdown', 'text/plain']
 
+const SECTION_NAME = /(?<!ab|durch)schnitt|ansicht/
+
 const DRAWING_KINDS: ReadonlySet<DocumentKind> = new Set(['floorplan', 'section', 'siteplan'])
 
 export const isDrawingKind = (kind: DocumentKind): boolean => DRAWING_KINDS.has(kind)
@@ -81,7 +83,7 @@ export function inferDocumentKind(file: DocumentKindInput): DocumentKind {
 
   const name = lowerName
   if (/lageplan|bebauungsplan|fl(ä|ae)chenwidmung|site.?plan/.test(name)) return 'siteplan'
-  if (/schnitt|ansicht/.test(name)) return 'section'
+  if (SECTION_NAME.test(name)) return 'section'
   if (/grundriss|grundriß|floor.?plan|plan/.test(name)) return 'floorplan'
   if (/bescheid|genehmigung|permit/.test(name)) return 'notice'
   if (IMAGE_EXT.test(name) || /foto|photo/.test(name)) return 'photo'
@@ -91,7 +93,7 @@ export function inferDocumentKind(file: DocumentKindInput): DocumentKind {
 
 function scannedKindFromName(name: string): DocumentKind | null {
   if (/lageplan|bebauungsplan|fl(ä|ae)chenwidmung|site.?plan/.test(name)) return 'siteplan'
-  if (/(?<!ab|durch)schnitt|ansicht/.test(name)) return 'section'
+  if (SECTION_NAME.test(name)) return 'section'
   if (/grundriss|grundriß|floor.?plan/.test(name)) return 'floorplan'
   if (/bescheid/.test(name)) return 'notice'
   return null

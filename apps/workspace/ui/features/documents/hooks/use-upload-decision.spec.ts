@@ -176,6 +176,26 @@ describe('useUploadDecision — Fassungen across names', () => {
     )
   })
 
+  it('offers each of two files of one name the document it continues in its own folder', async () => {
+    const offers = vi.fn(async (names: readonly string[], landsIn: ReadonlyMap<string, string | null>) =>
+      names.filter((name) => name.startsWith('Grundriss')).map((name) => answer(name, [`b-${landsIn.get(name)}`])),
+    )
+    const { result } = renderHook(() => useUploadDecision())
+    const folders = [
+      { id: 'eg', parentId: null, name: 'EG', path: 'EG' },
+      { id: 'og', parentId: null, name: 'OG', path: 'OG' },
+    ]
+    const files = [pathed('EG/Grundriss_Index_C.pdf'), pathed('OG/Grundriss_Index_C.pdf'), pathed('OG/Schnitt_Index_C.pdf')]
+
+    await act(async () => {
+      await result.current.propose({ documents: [], folders, currentFolderId: null, files, revisionOffers: offers }, vi.fn())
+    })
+
+    await waitFor(() => expect(result.current.plan?.files.map((planned) => planned.revisionOf?.of.id)).toEqual(['b-eg', 'b-og', undefined]))
+    expect(result.current.plan?.files.map((planned) => planned.revisionOf?.chosen)).toEqual([true, true, undefined])
+    expect(offers.mock.calls.map(([names]) => names)).toEqual([['Grundriss_Index_C.pdf', 'Schnitt_Index_C.pdf'], ['Grundriss_Index_C.pdf']])
+  })
+
   it('makes no request at all for names without an index or a date', async () => {
     const offers = vi.fn(async () => [])
     const { result } = renderHook(() => useUploadDecision())

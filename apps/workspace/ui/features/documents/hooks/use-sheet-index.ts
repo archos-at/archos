@@ -5,15 +5,11 @@ import type { SheetListResponse } from '@/lib/sheets/sheet-wire'
 
 export const SHEET_INDEX_SHOWN = 200
 
-export function useSheetIndex(
-  projectId: string | undefined,
-  options: { refreshKey?: string; enabled?: boolean } = {}
-): SheetListResponse | null {
-  const { refreshKey, enabled = true } = options
+export function useSheetIndex(projectId: string | undefined, refreshKey: string): SheetListResponse | null {
   const [data, setData] = useState<SheetListResponse | null>(null)
 
   useEffect(() => {
-    if (!projectId || !enabled) return
+    if (!projectId) return
     const controller = new AbortController()
     fetch(`/api/projects/${encodeURIComponent(projectId)}/sheets?kind=drawing&limit=${SHEET_INDEX_SHOWN}`, {
       signal: controller.signal,
@@ -24,7 +20,7 @@ export function useSheetIndex(
         if (!controller.signal.aborted) setData(null)
       })
     return () => controller.abort()
-  }, [projectId, refreshKey, enabled])
+  }, [projectId, refreshKey])
 
   return data
 }

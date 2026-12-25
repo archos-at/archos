@@ -2,6 +2,7 @@ mod clause;
 mod header;
 mod leaf;
 mod marks;
+mod running;
 mod section;
 mod split;
 mod table;
@@ -18,7 +19,9 @@ use table::Stretch;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 10;
+pub const CUT_VERSION: u16 = 13;
+
+pub const HEADER_SINCE_CUT: u16 = 6;
 
 pub const MAX_PASSAGE_PAGES: u32 = 4;
 
@@ -283,8 +286,7 @@ impl Draft {
     }
 
     fn flowed(flow: Flow, place: Place) -> Self {
-        let whole = flow.whole();
-        Self { text: whole.text, place, starts: Vec::new(), tints: Some(whole.tints) }
+        Self { text: flow.text, place, starts: Vec::new(), tints: Some(flow.tints) }
     }
 
     fn page_at(&self, at: usize) -> Option<u32> {
@@ -372,7 +374,7 @@ fn structured(leaves: &[&Leaf<'_>], source: Source, file_name: &str) -> Cut {
         Source::Office => by_section().or_else(by_clause),
     };
     found.unwrap_or_else(|| {
-        let margins = clause::repeated_margins(leaves);
+        let margins = running::running_lines(leaves, clause::MARGINS);
         Cut { drafts: leaves.iter().filter_map(|leaf| whole_page(leaf, &margins)).collect(), stretches: Vec::new() }
     })
 }

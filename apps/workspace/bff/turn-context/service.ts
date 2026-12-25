@@ -1,6 +1,5 @@
 import 'server-only'
 import { drewOnOtherProjects } from '@/lib/conversations/cross-project-use'
-import { loadReferenceBrief } from '@/lib/cross-project/reference-brief'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
@@ -193,7 +192,7 @@ export async function loadTurnContext(
       knowledgeContextForTurn(organizationId, projectId ?? null, timed, conversationId ?? null, 'turn', today),
   )
 
-  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, referenceProjects, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
+  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
     projectId ? timed('profile', () => loadProjectPromptView(projectId, organizationId)) : Promise.resolve(null),
     timed('instructions', () => resolveOrgInstructions(organizationId)),
     timed('memory', () => buildMemoryDigests(projectId ?? undefined, organizationId, { query, timing: digestTiming })),
@@ -206,9 +205,6 @@ export async function loadTurnContext(
       ? timed('reviews', () => part('reviewDecisions', 'load review decisions', () => buildReviewDecisionsBlock(conversationId, organizationId)))
       : Promise.resolve(null),
     conversationId ? timed('cross-project', () => drewOnOtherProjects(conversationId, organizationId)) : Promise.resolve(false),
-    decided.closed
-      ? Promise.resolve(null)
-      : timed('references', () => advisory('load reference projects', () => loadReferenceBrief(organizationId, projectId ?? null))),
     timed('folders', () => part('folderDescriptions', 'load folder descriptions', () => buildFolderDescriptionBlocks(organizationId, projectId ?? null))),
     timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided, decision?.kind ?? null))),
     timed('base-knowledge', () => part('baseKnowledge', 'load the base knowledge', () => loadOfficeStandards(organizationId, projectId ?? null, knowledge, today))),
@@ -232,7 +228,6 @@ export async function loadTurnContext(
     personalMemory,
     temporary,
     drewOnOtherProjects: drewOnOthers,
-    referenceProjects,
     workspace,
     baseKnowledge: baseKnowledge?.block ?? null,
     baseKnowledgeLabels: (baseKnowledge?.labels ?? []).map((label) => ({ ...label })),

@@ -31,7 +31,7 @@ function Workspace({ mayWrite = true, ...props }: Partial<AnswerActionsProps> & 
   const { projectId = 'proj-1', content = 'Sie braucht 1,20 m.' } = props
   useOfferNewPageInProject(mayWrite ? newPage : null, projectId)
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AnswerActions content={content} body={content} documents={[]} conversationId="chat-1" messageId="answer-1" {...props} projectId={projectId} />
     </I18nProvider>
   )

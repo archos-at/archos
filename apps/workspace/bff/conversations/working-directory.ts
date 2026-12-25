@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 
@@ -14,7 +15,7 @@ export async function discardConversationDrafts(conversationId: string): Promise
     return false
   }
   try {
-    const response = await fetch(
+    const response = await agentHostFetch(
       `${getBackendUrl()}/v1/drafts/${encodeURIComponent(conversationId)}`,
       {
         method: 'DELETE',

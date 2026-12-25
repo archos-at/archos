@@ -3,8 +3,8 @@ import type { Schema } from '@tiptap/pm/model'
 import { Slice, type ResolvedPos } from '@tiptap/pm/model'
 import type { List } from 'mdast'
 import { parseDelimited } from '@/lib/text/delimited'
+import { TOGGLE_DIRECTIVE } from '@/lib/text/page-directives'
 import { SUMMARY_MARK, withDirectives } from '../../page-import/lib/nested-blocks'
-import { TOGGLE } from './page-elements'
 import { pageContent, readPageSource, type SourceBlock } from './page-source'
 import { parseMarkdown } from './page-syntax'
 import { withElementsOfPage, withoutFrames } from './pasted-elements'
@@ -13,7 +13,7 @@ import { sortedPictures, type PastedPictures } from './pasted-pictures'
 
 const HARD_BREAK = /(?: {2,}|\\)$/
 const HOLDERS = /<(?:aside|details)\b/i
-const SUMMARY_LINE = new RegExp(`^([ \\t]*:{3,}${TOGGLE})\\n[ \\t]*${SUMMARY_MARK} ?(.*)$`, 'gm')
+const SUMMARY_LINE = new RegExp(`^([ \\t]*:{3,}${TOGGLE_DIRECTIVE})\\n[ \\t]*${SUMMARY_MARK} ?(.*)$`, 'gm')
 
 const blocksOf = (markdown: string): JSONContent[] => pageContent(readPageSource(markdown)).content ?? []
 

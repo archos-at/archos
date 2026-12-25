@@ -74,7 +74,6 @@ export interface ActOptions {
 
 export interface UseDocumentLifecycleOptions {
   documentId: string
-  enabled?: boolean
   withReviewers?: boolean
   client?: DocumentLifecycleClient
   onChanged?: (summary: DocumentLifecycleSummary) => void
@@ -86,20 +85,20 @@ export interface DocumentLifecyclePosition {
   failed: boolean
   pending: DocumentLifecycleGesture | null
   reviewers: readonly ReviewerOption[]
-  act: (gesture: DocumentLifecycleGesture, options?: ActOptions) => Promise<void>
+  /** False when it did not go through, so what the person typed for it can be kept. */
+  act: (gesture: DocumentLifecycleGesture, options?: ActOptions) => Promise<boolean>
   restore: (versionId: string) => Promise<void>
 }
 
 export function useDocumentLifecycle({
   documentId,
-  enabled = true,
   withReviewers = false,
   client = documentLifecycleClient,
   onChanged,
 }: UseDocumentLifecycleOptions): DocumentLifecyclePosition {
   const t = useTranslations(filesCopy)
   const [listing, setListing] = useState<DocumentVersionListResponse | null>(null)
-  const [loading, setLoading] = useState(enabled)
+  const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [pending, setPending] = useState<DocumentLifecycleGesture | null>(null)
   const [reviewers, setReviewers] = useState<readonly ReviewerOption[]>([])
@@ -126,16 +125,12 @@ export function useDocumentLifecycle({
   useEffect(() => {
     setListing(null)
     setFailed(false)
-    if (!enabled) {
-      setLoading(false)
-      return
-    }
     void load()
-  }, [enabled, load])
+  }, [load])
 
   useEffect(() => {
     setReviewers([])
-    if (!enabled || !withReviewers) return
+    if (!withReviewers) return
     let live = true
     void fetch(`/api/documents/${encodeURIComponent(documentId)}/versions/reviewers`)
       .then((response) => (response.ok ? response.json() : { candidates: [] }))
@@ -146,7 +141,7 @@ export function useDocumentLifecycle({
     return () => {
       live = false
     }
-  }, [documentId, enabled, withReviewers])
+  }, [documentId, withReviewers])
 
   const announce = useCallback(
     (next: DocumentVersionListResponse) => {
@@ -162,16 +157,28 @@ export function useDocumentLifecycle({
     [documentId, onChanged],
   )
 
+  const showOutcome = useCallback(
+    async (expected: DocumentVersionListResponse | null) => {
+      const next = await client.listVersions(documentId).catch(() => null)
+      if (currentId.current !== documentId) return
+      if (next) setListing(next)
+      else toast.error(t('lifecycle.errors.loadFailed'))
+      const known = next ?? expected
+      if (known) announce(known)
+    },
+    [announce, client, documentId, t],
+  )
+
   const act = useCallback(
     async (gesture: DocumentLifecycleGesture, options: ActOptions = {}) => {
       const { comment, reviewerUserIds, orderMessage, dueAt, consent } = options
-      if (!listing) return
+      if (!listing) return false
       const version = newestVersion(listing.versions)
-      if (!version) return
+      if (!version) return false
       const previous = listing
       const { action, delegateRevision } = lifecycleRequestFor(gesture)
 
-      setListing(
+      const expected: DocumentVersionListResponse =
         action === 'archive'
           ? { ...listing, lifecycle: 'archived' }
           : {
@@ -179,8 +186,8 @@ export function useDocumentLifecycle({
               versions: listing.versions.map((row) =>
                 row.id === version.id ? { ...row, state: OPTIMISTIC_STATE[action] } : row,
               ),
-            },
-      )
+            }
+      setListing(expected)
       setPending(gesture)
 
       try {
@@ -199,10 +206,8 @@ export function useDocumentLifecycle({
           })
         }
         void openPageRefreshed(documentId)
-        const next = await client.listVersions(documentId)
-        if (currentId.current !== documentId) return
-        setListing(next)
-        announce(next)
+        await showOutcome(expected)
+        return true
       } catch (error) {
         if (currentId.current === documentId) setListing(previous)
         const reason = error instanceof DocumentLifecycleError ? refusalReason(error) : null
@@ -235,11 +240,12 @@ export function useDocumentLifecycle({
         } else {
           toast.error(t('lifecycle.errors.actionFailed'))
         }
+        return false
       } finally {
         setPending(null)
       }
     },
-    [announce, client, documentId, listing, load, t],
+    [client, documentId, listing, load, showOutcome, t],
   )
 
   const actRef = useRef(act)
@@ -251,10 +257,7 @@ export function useDocumentLifecycle({
         await typedTextSaved(documentId)
         await client.restore(documentId, versionId)
         void openPageRefreshed(documentId)
-        const next = await client.listVersions(documentId)
-        if (currentId.current !== documentId) return
-        setListing(next)
-        announce(next)
+        await showOutcome(null)
       } catch (error) {
         const open = error instanceof DocumentLifecycleError ? (error.details as { versionNumber?: unknown } | null) : null
         if (error instanceof DocumentLifecycleError && refusalReason(error) === 'open-draft' && typeof open?.versionNumber === 'number') {
@@ -266,7 +269,7 @@ export function useDocumentLifecycle({
         }
       }
     },
-    [announce, client, documentId, t],
+    [client, documentId, showOutcome, t],
   )
 
   return { listing, loading, failed, pending, reviewers, act, restore }

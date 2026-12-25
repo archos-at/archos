@@ -47,12 +47,12 @@ describe('a write on the person’s own shelf', () => {
     expect(admitPersonalShelfRead).toHaveBeenCalledTimes(1)
   })
 
-  it('records it for a change naming a document on the shelf', async () => {
-    vi.mocked(placesOf).mockResolvedValueOnce([
-      { conversationId: null, projectId: null, document: { folderId: null, passedScreening: true, personal: true } },
-    ] as never)
-    const targets = [{ type: 'document' as const, id: 'd-own' }]
-    await expect(admitOwnShelfWrite(party(), { path: '/api/documents/[id]' }, {}, targets)).resolves.toBe('user_me')
+  it.each(['document', 'folder'] as const)('records it for a change naming a %s on the shelf', async (type) => {
+    vi.mocked(placesOf).mockImplementationOnce(async (_org, _user, targets) =>
+      targets.map(() => ({ conversationId: null, projectId: null, personal: true })),
+    )
+    const targets = [{ type, id: 'own' }]
+    await expect(admitOwnShelfWrite(party(), { path: '/api/documents/move-runs' }, {}, targets)).resolves.toBe('user_me')
   })
 
   it('is refused where the turn may not use the shelf: a shared chat, no decision, or a project', async () => {

@@ -59,11 +59,6 @@ def _key(value: str | None) -> str:
     return unicodedata.normalize("NFC", value or "").strip().casefold()
 
 
-def _signed_or_none() -> SignedEnvelope | None:
-    header, signature = project_context.get_request_envelope_from_context()
-    return SignedEnvelope(header=header, signature=signature) if header and signature else None
-
-
 async def _is_base_corpus(name: str) -> bool:
     from knowledge_layer.view_image import _corpus_file
 
@@ -153,4 +148,4 @@ async def _resolved(document: str) -> Resolved | str:
         return await _open(named)
     if await _is_base_corpus(named):
         return Resolved(named)
-    return await _named(named, _signed_or_none())
+    return await _named(named, project_context.get_signed_envelope_from_context())

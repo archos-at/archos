@@ -1,6 +1,6 @@
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 
-/** What a mark carried to another document keeps of itself: what it says, where it is anchored and who set it. */
+/** What a mark carried to another document keeps of itself: what it says, where it is anchored, who set it and whether it is done. */
 export const keptByCarry = (source: DocumentAnnotationRow) => ({
   shape: source.shape,
   anchor: source.anchor,
@@ -8,6 +8,7 @@ export const keptByCarry = (source: DocumentAnnotationRow) => ({
   passagePrefix: source.passagePrefix,
   passageSuffix: source.passageSuffix,
   kind: source.kind,
+  title: source.title,
   body: source.body,
   basis: source.basis,
   finding: source.finding,
@@ -21,4 +22,9 @@ export const keptByCarry = (source: DocumentAnnotationRow) => ({
   sourceAuthor: source.sourceAuthor,
   sourceDate: source.sourceDate,
   sourceWords: source.sourceWords,
+  doneBy: source.doneBy,
+  doneAt: source.doneAt,
+  doneHow: source.doneHow,
+  doneIn: source.doneIn,
+  sentAt: source.sentAt,
 })

@@ -11,9 +11,8 @@ import { askAboutFile } from '../lib/ask-about-file'
 import type { FileShelf } from '../lib/file-shelf'
 import { projectEndpoints } from '../lib/file-shelf'
 import type { DocumentWireRow } from '../lib/file-item'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload, type StoredUpload } from '../hooks/use-document-upload'
 import type { FolderItem } from '../file-types'
-import type { StoredUpload } from '../hooks/use-office-shelf-documents'
 import { FileWorkspace } from './file-workspace'
 import { useMailImports } from '../hooks/use-mail-imports'
 import { MailImportDialogView, type HandedArchives } from './mail-import-dialog'
@@ -96,7 +95,6 @@ export function ProjectFileWorkspace({
     canManage: true,
     folderAccess: { projectId, canManage: canManageFolderAccess, initialRootAccess },
     bin: { href: binHrefOf(`/app/projects/${projectId}/files`) },
-    openPoints: { href: `/app/projects/${projectId}/files/open-points` },
     inboundMail,
     canCollaborate,
     currentUserId,
@@ -104,7 +102,7 @@ export function ProjectFileWorkspace({
     takeMailArchives: mailOffered ? takeMailArchives : undefined,
     openMailImport: mailOffered ? () => setMailOpen(true) : undefined,
     useUpload: ({ collectionName: collection, folderId, onComplete }) =>
-      useProjectDocuments({ projectId, collectionName: collection, folderId, onComplete, onStored: officeStandards ? onStored : undefined }),
+      useDocumentUpload({ projectId, collectionName: collection, folderId, onComplete, onStored: officeStandards ? onStored : undefined }),
     probeNames: (names) => probe.project(projectId, names),
     probeRevisions: (names, landsIn) => probe.projectRevisions(projectId, names, landsIn),
     handoverKey: projectId,

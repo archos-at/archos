@@ -161,6 +161,16 @@ def test_a_number_in_two_communities_asks_for_the_kg() -> None:
     assert "Boundary with 12 (KG 16117): 20.00 m." in east
 
 
+def test_a_distance_or_setback_to_a_number_in_two_communities_asks_for_the_kg() -> None:
+    site = _two_communities()
+
+    for answer in (
+        site_ops.distance(site, "12", "12 KG 16117"),
+        site_ops.buildable(site, "12 KG 16118", setbacks_by_neighbour={"12": 3.0}),
+    ):
+        assert "'12 KG 16117'" in answer.text() and "'12 KG 16118'" in answer.text()
+
+
 def test_a_parcel_drawn_in_two_parts_is_one_parcel() -> None:
     text = site_ops.parcel(_two_communities(), "20").text()
     assert "area 200.0 m²" in text
@@ -172,6 +182,15 @@ def _l_shaped() -> Site:
     dxf.insert("GN", "GN1", (5, 5), "7", "16117")
     dxf.insert("RL", "MBNR", (-60, -60), "7856F103", "1*34*12*345*1123", height=1.0, flags=1)
     return build_site(read_dxf(dxf.bytes()))
+
+
+@pytest.mark.parametrize("key", ["123/55", "Friedhofstraße", "123/4"])
+def test_a_setback_for_no_neighbour_is_refused_and_never_dropped(site: Site, key: str) -> None:
+    answer = site_ops.buildable(site, "123/4", setback_m=3, setbacks_by_neighbour={key: 10})
+
+    assert not answer.decidable
+    assert key in answer.text() and "123/5" in answer.text()
+    assert "Buildable area" not in answer.text()
 
 
 def test_a_setback_band_covers_the_re_entrant_corner() -> None:

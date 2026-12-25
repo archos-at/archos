@@ -68,6 +68,5 @@ export function holderLabel(holder: SkillHolder): string {
 }
 
 export function narrowestRow(rows: Skill[]): Skill | undefined {
-  const narrowestFirst = [...rows].sort((left, right) => SCOPE_RANK[right.scope] - SCOPE_RANK[left.scope])
-  return narrowestFirst.find((row) => row.enabled) ?? narrowestFirst[0]
+  return [...rows].sort((left, right) => SCOPE_RANK[right.scope] - SCOPE_RANK[left.scope]).find((row) => row.enabled)
 }

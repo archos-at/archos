@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useMemo, useState, useRef } from 'react'
+import { useState, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { AlertTriangle, MoreHorizontal, ShieldCheck, UserMinus, X } from 'lucide-react'
 
@@ -10,7 +10,6 @@ import { useSlideBelow } from '@/components/motion/slide-below'
 import { WhileOpen } from '@/components/ui/while-open'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -69,7 +68,6 @@ export interface ShareDialogProps {
   sharing: UseSharingResult
   resourceType?: ShareableResourceType
   currentUserId?: string | null
-  shareUrl?: string | null
 }
 
 export function ShareDialog({
@@ -79,7 +77,6 @@ export function ShareDialog({
   sharing,
   resourceType = 'conversation',
   currentUserId = null,
-  shareUrl,
 }: ShareDialogProps): JSX.Element | null {
   const t = useTranslations(collaborationCopy)
   const tCommon = useTranslations(commonCopy)
@@ -175,22 +172,10 @@ export function ShareDialog({
       </Button>
     ) : null
 
-  const derivedEntries = useMemo(
-    () =>
-      (state?.entries ?? []).filter(
-        (entry) => entry.reason === 'visibility-project' || entry.reason === 'visibility-organization',
-      ),
-    [state],
-  )
-
   if (!resourceId) return null
 
   const link =
-    shareUrl !== undefined
-      ? shareUrl
-      : open && typeof window !== 'undefined'
-        ? conversationLink(resourceType, resourceId, window.location)
-        : null
+    open && typeof window !== 'undefined' ? conversationLink(resourceType, resourceId, window.location) : null
 
   const handleVisibilityChange = (next: ResourceVisibility): void => {
     if (!state || next === state.visibility) return
@@ -221,27 +206,10 @@ export function ShareDialog({
         title: t('sharing.visibilityHeading'),
         description: t(`sharing.visibility.${pending.next}Hint`),
         confirmLabel: t(`sharing.visibility.${pending.next}`),
-        children: (
-          <>
-            {state && state.visibility !== 'private' && (
-              <p className="mt-1 text-sm text-foreground" data-testid="visibility-loss-note">
-                {t(`sharing.visibility.narrowLoss.${state.visibility}`)}
-              </p>
-            )}
-            {derivedEntries.length > 0 && (
-              <ul className="mt-1 space-y-1.5" data-testid="visibility-loss-list">
-                {derivedEntries.map((entry) => (
-                  <li key={entry.person.userId} className="flex items-center gap-2">
-                    <PersonAvatar person={entry.person} size="sm" />
-                    <span className="truncate text-sm text-foreground">{entry.person.name}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {t(`sharing.reasons.${entry.reason}`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+        children: state && state.visibility !== 'private' && (
+          <p className="mt-1 text-sm text-foreground" data-testid="visibility-loss-note">
+            {t(`sharing.visibility.narrowLoss.${state.visibility}`)}
+          </p>
         ),
         onConfirm: () => saveVisibility(pending.next),
       }
@@ -532,15 +500,7 @@ export function ShareDialog({
               }}
             >
               {confirm.children}
-              {/*
-                The refusal has to be stated INSIDE the confirm. Keeping the
-                confirmation open on a refusal is only an improvement if the reader
-                can see why: Radix `aria-hidden`s the outer dialog while a nested
-                one is open, and the overlay covers it — so the failure Alert in the
-                body above is neither visible nor announced, and the user is left
-                looking at an unchanged dialog with a live button they will simply
-                press again. That is worse than the false success it replaced.
-              */}
+              {/* Stated inside the confirm: Radix hides the outer dialog, and the alert in it, while this one is open. */}
               <Arrival>
                 {failure && (
                   <div role="alert" data-testid="confirm-failure" className="text-sm text-destructive">

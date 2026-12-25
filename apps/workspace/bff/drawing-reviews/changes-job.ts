@@ -12,7 +12,7 @@ import { carryOnArrival, type Arrival, type ComparedPage } from '@/lib/annotatio
 import { tellNewRevision } from '@/lib/documents/revision-told'
 import type { RevisionFound } from './changes-queue'
 import { isOpenItem } from '@/lib/annotations/types'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
@@ -223,6 +223,13 @@ const pairOf = (organizationId: string, { newer, older, newerVersion, olderVersi
   olderVersionId: olderVersion?.id ?? null,
 })
 
+const arrivalOf = ({ newer, older, newerVersion, olderVersion }: Revisions): Arrival => ({
+  newer,
+  older,
+  newerVersionId: newerVersion.id,
+  olderVersionId: olderVersion?.id ?? null,
+})
+
 const tellEnded = (session: AuthorizedSession, documentId: string, created: string[] = []): void =>
   announce(session, documentId, created, 'created', AGENT)
 
@@ -286,19 +293,19 @@ async function keepPage(
 
 /** Lay the new Fassung on the one it replaces, sheet pair by sheet pair, and keep every change once (ADR-0218). */
 export async function compareRevisions(organizationId: string, payload: RevisionChangesPayload): Promise<ChangesOutcome> {
-  const session = await resolvePinnedRequesterSession({ ...payload.actor, organizationId })
+  const session = await resolvePinnedRequesterSessionStrict({ ...payload.actor, organizationId })
   if (!session) return skipped('the person is no longer a member')
   const revisions = await revisionsOf(session, payload)
   if (typeof revisions === 'string') return skipped(revisions)
   const { newer, older, newerVersion, olderVersion } = revisions
   const pair = pairOf(organizationId, revisions)
+  const arrival = arrivalOf(revisions)
   if (!olderVersion) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('older_missing'))
-    await tellAfter(organizationId, payload, null)
+    await settle(session, payload, arrival, null, null)
     tellEnded(session, newer.id)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
-  const arrival: Arrival = { newer, older, newerVersionId: newerVersion.id, olderVersionId: olderVersion.id }
   if (!isPdf(newer, newerVersion) || !isPdf(older, olderVersion)) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('not_a_drawing'))
     await settle(session, payload, arrival, null, null)
@@ -347,11 +354,12 @@ export async function compareRevisions(organizationId: string, payload: Revision
 }
 
 async function keepGivenUp(organizationId: string, payload: RevisionChangesPayload): Promise<void> {
-  const session = await resolvePinnedRequesterSession({ ...payload.actor, organizationId })
+  const session = await resolvePinnedRequesterSessionStrict({ ...payload.actor, organizationId })
   const revisions = session && (await revisionsOf(session, payload))
   if (!session || !revisions || typeof revisions === 'string') return
   await keepInterrupted(pairOf(organizationId, revisions), revisions.number)
   tellEnded(session, revisions.newer.id)
+  await settle(session, payload, arrivalOf(revisions), null, null)
 }
 
 export async function runRevisionChanges(organizationId: string, payload: RevisionChangesPayload, attempt: JobAttempt): Promise<void> {

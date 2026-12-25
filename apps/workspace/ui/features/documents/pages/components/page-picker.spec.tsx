@@ -15,7 +15,7 @@ const field = () => screen.getByTestId('page-picker-search')
 function open(holding: string[] = []) {
   const onPick = vi.fn()
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <PagePicker label="Zu Seite hinzufügen" nearProjectId="proj-1" holding={new Set(holding)} onPick={onPick} />
     </I18nProvider>
   )
@@ -48,6 +48,13 @@ describe('picking a page', () => {
     server.use(handler)
     open()
     await waitFor(() => expect(rows()).toEqual(['📋ProtokollHaus am Hang', '🧱BauphysikHaus am Hang', 'OhneHaus am Hang']))
+  })
+
+  it('leaves out a Markdown file the server knows for no page', async () => {
+    const { handler } = searchRoute(({ scope }) => (scope === 'office' ? [pageHit(9, 'Bericht', { isPage: false }), pageHit(2, 'Bauphysik', { isPage: true })] : []))
+    server.use(handler)
+    open()
+    await waitFor(() => expect(rows()).toEqual(['BauphysikHaus am Hang']))
   })
 
   it('searches by title as one types, titles before pages that only mention the words', async () => {
@@ -117,7 +124,7 @@ describe('picking a page', () => {
     const { asked, handler } = searchRoute(() => [pageHit(2, 'Notizen', { shelf: 'personal', projectId: null, projectName: null }), pageHit(3, 'Diese', { shelf: 'personal', projectId: null, projectName: null })])
     server.use(handler)
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <PagePicker label="In eine Seite verschieben" shelf={{ scope: 'personal' }} except={new Set([pageId(3)])} onPick={vi.fn()} />
       </I18nProvider>
     )

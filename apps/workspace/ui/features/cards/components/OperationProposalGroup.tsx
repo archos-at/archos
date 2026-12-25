@@ -8,7 +8,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useProposalTransport } from '../hooks/proposal-transport'
 
-export type ProposalReadiness = 'ready' | 'waiting' | 'decided'
+export type ProposalReadiness = 'ready' | 'waiting' | 'closed'
 
 interface ProposalGroup {
   report: (proposalId: string, readiness: ProposalReadiness) => void

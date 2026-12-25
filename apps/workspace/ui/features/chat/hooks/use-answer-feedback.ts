@@ -29,7 +29,13 @@ function subscribeToVerdict(messageId: string, listener: VerdictListener): () =>
 }
 
 const newestPress = new Map<string, symbol>()
-const lastSent = new Map<string, Promise<void>>()
+/** What the last send of an answer's vote left the server holding. */
+interface Sent {
+  ok: boolean
+  held: AnswerFeedbackState | null
+}
+
+const lastSent = new Map<string, Promise<Sent>>()
 
 export const REASON_GRACE_MS = 20_000
 
@@ -140,7 +146,8 @@ function updateCache(conversationId: string | null | undefined, messageId: strin
 
 export interface UseAnswerFeedbackResult {
   state: AnswerFeedbackState | null
-  setFeedback: (next: AnswerFeedbackState | null) => void
+  /** Resolves to whether the server kept it. */
+  setFeedback: (next: AnswerFeedbackState | null) => Promise<boolean>
 }
 
 export function useAnswerFeedback(
@@ -172,12 +179,11 @@ export function useAnswerFeedback(
   useEffect(() => subscribeToVerdict(messageId, setState), [messageId])
 
   const setFeedback = useCallback(
-    (next: AnswerFeedbackState | null): void => {
-      const previous = state
+    (next: AnswerFeedbackState | null): Promise<boolean> => {
       const press = Symbol(messageId)
       newestPress.set(messageId, press)
       const isNewest = () => newestPress.get(messageId) === press
-      const send = async () => {
+      const send = async (previous: AnswerFeedbackState | null): Promise<Sent> => {
         try {
           const res = next
             ? await fetch('/api/feedback/answers', {
@@ -209,13 +215,17 @@ export function useAnswerFeedback(
           } else if (isNewest()) {
             setState(previous)
           }
+          return { ok: res.ok, held: res.ok ? next : previous }
         } catch {
           if (isNewest()) setState(previous)
+          return { ok: false, held: previous }
         }
       }
       setState(next)
       const before = lastSent.get(messageId)
-      lastSent.set(messageId, before ? before.then(send) : send())
+      const sent = before ? before.then(({ held }) => send(held)) : send(state)
+      lastSent.set(messageId, sent)
+      return sent.then(({ ok }) => ok)
     },
     [state, messageId, conversationId, projectId],
   )

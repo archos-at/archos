@@ -5,7 +5,7 @@ import { Fragment, type Node as PageNode } from '@tiptap/pm/model'
 import { turnIn } from './block-moves'
 import { putInPlaceOfItem } from './line-joins'
 import { blockOfLine, isLineOfItem } from './line-places'
-import type { TurnInto } from './turn-into'
+import { TURN_INTO, type TurnInto } from './turn-into'
 
 const EMPTY: JSONContent = { type: 'paragraph' }
 
@@ -30,20 +30,6 @@ export interface BlockHost {
   readonly pickFromList: (range: Range, as: InsertAs) => void
   readonly cite: (range: Range) => void
   readonly blocksFrom: (markdown: string) => JSONContent[]
-}
-
-const TURNS: Partial<Record<BlockId, TurnInto>> = {
-  paragraph: 'paragraph',
-  heading1: 'heading1',
-  heading2: 'heading2',
-  heading3: 'heading3',
-  bulletList: 'bulletList',
-  orderedList: 'orderedList',
-  taskList: 'taskList',
-  toggle: 'toggle',
-  quote: 'quote',
-  callout: 'callout',
-  code: 'code',
 }
 
 const cell = (type: 'tableHeader' | 'tableCell'): JSONContent => ({ type, content: [EMPTY] })
@@ -103,7 +89,7 @@ function turnLine(editor: Editor, range: Range, target: TurnInto): void {
 }
 
 export function runBlock(id: BlockId, editor: Editor, range: Range, host: BlockHost): void {
-  const turn = TURNS[id]
+  const turn = TURN_INTO.find((kind) => kind === id)
   if (turn) return turnLine(editor, range, turn)
   switch (id) {
     case 'divider':

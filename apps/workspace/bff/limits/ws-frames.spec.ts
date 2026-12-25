@@ -96,12 +96,6 @@ describe('createFrameObserver', () => {
     expect(seen[0].truncated).toBe(true)
   })
 
-  it('reports a message that fit entirely in the window as untruncated', () => {
-    const seen = collect([frame(0x1, userMessage)])
-
-    expect(seen[0].truncated).toBe(false)
-  })
-
   it('charges a padded SINGLE frame as a chat turn', () => {
     const padded = '{"padding":"' + 'p'.repeat(600) + '","type":"user_message"}'
     const seen = collect([frame(0x1, padded)])

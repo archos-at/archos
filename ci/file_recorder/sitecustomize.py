@@ -1,7 +1,16 @@
 import os
 import sys
 
-LOG = os.environ.get("RECORD_FILES")
+_log: int | None = None
+
+
+def record_in(path: str) -> None:
+    global _log
+    recording = _log is not None
+    _log = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    os.environ["RECORD_FILES"] = path
+    if not recording:
+        sys.addaudithook(_record)
 
 
 def _touched(event: str, args: tuple) -> tuple[str, object] | None:
@@ -12,14 +21,11 @@ def _touched(event: str, args: tuple) -> tuple[str, object] | None:
     return None
 
 
-def _record_in(log: int):
-    def record(event: str, args: tuple) -> None:
-        touched = _touched(event, args)
-        if touched is not None and isinstance(touched[1], (str, bytes, os.PathLike)):
-            os.write(log, f"{touched[0]} {os.path.abspath(os.fsdecode(touched[1]))}\n".encode())
-
-    return record
+def _record(event: str, args: tuple) -> None:
+    touched = _touched(event, args)
+    if touched is not None and isinstance(touched[1], (str, bytes, os.PathLike)):
+        os.write(_log, f"{touched[0]} {os.path.abspath(os.fsdecode(touched[1]))}\n".encode())
 
 
-if LOG:
-    sys.addaudithook(_record_in(os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)))
+if named := os.environ.get("RECORD_FILES"):
+    record_in(named)

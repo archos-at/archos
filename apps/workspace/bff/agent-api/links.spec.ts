@@ -66,9 +66,10 @@ describe('links on door answers', () => {
     expect(link('task-run-get', { runId: 'r1', taskId: 't1', conversationId: 's_1', status: 'running' }, input)).toMatchObject({
       url: `${ORIGIN}/app/projects/p1/chat?session=s_1&run=r1`,
     })
-    const runs = { runs: [{ id: 'r2', taskId: 't1', conversationId: null }], nextCursor: null }
+    const skipped = { conversationId: null }
+    const runs = { runs: [{ id: 'r2', taskId: 't1', ...skipped }, { id: 'r4', taskId: null, ...skipped }], nextCursor: null }
     expect(link('project-task-run-list', runs, { params: { id: 'p1' } })).toMatchObject({
-      runs: [{ url: `${ORIGIN}/app/projects/p1/automation?tab=tasks&task=t1` }],
+      runs: [{ url: `${ORIGIN}/app/projects/p1/automation?tab=tasks&schedule=t1&task=r2` }, { url: `${ORIGIN}/app/projects/p1/automation?tab=tasks&task=r4` }],
     })
     expect(link('task-run-start', { run: { id: 'r3', conversationId: 's_3' } }, { params: { id: 'p1', taskId: 't1' } })).toMatchObject({
       run: { url: `${ORIGIN}/app/projects/p1/chat?session=s_3&run=r3` },

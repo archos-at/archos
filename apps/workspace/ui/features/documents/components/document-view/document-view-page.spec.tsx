@@ -49,13 +49,13 @@ const page: PageView = {
 
 const onWords = (exact: string, overrides: Partial<AnnotationView> = {}) => mark({ documentId: ID, anchor: 'passage', passage: { exact, prefix: '', suffix: '' }, ...overrides })
 
-function serve({ marks = [], isPage = true }: { marks?: AnnotationView[]; isPage?: boolean } = {}) {
+function serve({ marks = [], isPage = true, over = {} }: { marks?: AnnotationView[]; isPage?: boolean; over?: Partial<PageView> } = {}) {
   const posted: { body: string; passage: { exact: string; prefix: string; suffix: string } }[] = []
   const asked: string[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
     asked.push(url)
-    if (url.endsWith('/page')) return isPage ? json({ page }) : json({ error: 'This document is not a page' }, 404)
+    if (url.endsWith('/page')) return isPage ? json({ page: { ...page, ...over } }) : json({ error: 'This document is not a page' }, 404)
     if (url.endsWith('/text')) return json({ text: HEIGHT })
     if (url.endsWith('/thread')) return json({ conversationId: 'conv-md' })
     if (url.endsWith('/annotations') && init?.method === 'POST') {
@@ -107,6 +107,18 @@ describe('a page in the document view', () => {
     open()
     expect(within(await body()).getByText(HEIGHT)).toBeInTheDocument()
     expect(asked.filter((url) => url.endsWith('/text'))).toEqual([])
+  })
+
+  it.each([
+    [undefined, 'Not available to you'],
+    [true, null],
+  ])('says a linked page is closed only where it holds every link (links cut: %s)', async (linksCut, said) => {
+    serve({ over: { markdown: '::page[Brandschutz]{href="/app/projects/proj-1/files?doc=00000000-0000-4000-8000-000000000011"}\n', linksCut } })
+    open()
+    const card = await screen.findByTestId('page-card')
+    expect(card).toHaveTextContent('Brandschutz')
+    if (said) expect(card).toHaveTextContent(said)
+    else expect(card).not.toHaveTextContent('Not available to you')
   })
 
   it('names the page it lies in before its own name, and leads there', async () => {

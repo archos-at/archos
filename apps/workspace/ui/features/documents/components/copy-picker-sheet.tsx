@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useMemo, useState, type JSX } from 'react'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -9,8 +9,9 @@ import { sameCopyTarget, type CopyTarget, type CopyTargetOption } from '@/lib/pr
 import { useCopyTargets, useShelfFolders } from '../hooks/use-copy-shelves'
 import { copyTargetKey, copyTargetOfOption, type CopyPlace } from '../lib/copy-shelf'
 import { sortedFolderDestinations, type FolderDestination } from '../lib/folder-path-label'
-import { FolderCreateContext, insideNewFolderForm } from './folder-picker-create'
+import { FolderCreateContext } from './folder-picker-create'
 import { FolderPickerList } from './folder-picker-sheet'
+import { PickerDialog } from './picker-dialog'
 
 export interface CopyHere {
   target: CopyTarget
@@ -46,25 +47,10 @@ function hereLabel(here: CopyTarget, t: ReturnType<typeof useTranslations>): str
 }
 
 export function CopyPickerSheet({ open, onOpenChange, title, description, onCloseAutoFocus, ...body }: CopyPickerSheetProps): JSX.Element {
-  const t = useTranslations(filesCopy)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="gap-3"
-        closeLabel={t('picker.close')}
-        onCloseAutoFocus={onCloseAutoFocus}
-        onEscapeKeyDown={(event) => {
-          if (insideNewFolderForm(event.target)) event.preventDefault()
-        }}
-        data-testid="folder-picker"
-      >
-        <DialogHeader>
-          <DialogTitle className="pr-10 text-base leading-snug">{title}</DialogTitle>
-          <DialogDescription className="sr-only">{description ?? t('picker.description')}</DialogDescription>
-        </DialogHeader>
-        {open && <CopyPickerBody {...body} />}
-      </DialogContent>
-    </Dialog>
+    <PickerDialog open={open} onOpenChange={onOpenChange} title={title} description={description} onCloseAutoFocus={onCloseAutoFocus}>
+      {open && <CopyPickerBody {...body} />}
+    </PickerDialog>
   )
 }
 
@@ -72,7 +58,7 @@ function CopyPickerBody({ destinations, pagesOnly, onPick }: Pick<CopyPickerShee
   const t = useTranslations(filesCopy)
   const here = useContext(CopyHereContext)
   const labelOf = useOptionLabel()
-  const { targets } = useCopyTargets(here !== null)
+  const { targets, failed, retry } = useCopyTargets(here !== null)
   const others = useMemo(
     () => (here && targets ? targets.filter((option) => !sameCopyTarget(copyTargetOfOption(option), here.target) && (pagesOnly || !takesPagesOnly(option))) : []),
     [here, targets, pagesOnly]
@@ -84,7 +70,14 @@ function CopyPickerBody({ destinations, pagesOnly, onPick }: Pick<CopyPickerShee
   const shelf = useShelfFolders(option ? copyTargetOfOption(option) : null)
   const shelfDestinations = useMemo(() => sortedFolderDestinations(shelf?.folders ?? []), [shelf?.folders])
 
-  const switcher = here && (others.length > 0 || targets === null) && (
+  const switcher = failed ? (
+    <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 px-2 text-sm" role="status">
+      <span>{t('copyRun.shelvesLoadError')}</span>
+      <Button variant="link" size="sm" onClick={retry} data-testid="copy-shelves-retry" data-attr="files-copy-shelves-retry">
+        {t('copyRun.shelvesRetry')}
+      </Button>
+    </div>
+  ) : here && (others.length > 0 || targets === null) && (
     <Select value={chosen} onValueChange={setPicked} disabled={targets === null}>
       <SelectTrigger aria-label={t('copyRun.shelfLabel')} data-testid="copy-shelf-switcher" data-attr="files-copy-shelf">
         <SelectValue placeholder={targets === null ? t('copyRun.shelvesLoading') : t('copyRun.shelfLabel')} />

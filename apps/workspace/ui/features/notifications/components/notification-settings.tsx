@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemList, ItemMedia, ItemTitle } from '@/components/ui/item'
+import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useLocale, useTranslations } from '@/i18n'
@@ -66,7 +67,7 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
           )}
         </Arrival>
 
-        {phase === 'ready' && (
+        {phase === 'ready' && push.deviceList !== 'failed' && (
           <Field orientation="horizontal">
             <div className="flex min-w-0 flex-col gap-1">
               <FieldLabel htmlFor="push-this-device">{t('device.label')}</FieldLabel>
@@ -75,7 +76,7 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
             <Switch
               id="push-this-device"
               checked={push.thisDeviceOn}
-              disabled={push.busy}
+              disabled={push.busy || push.deviceList === 'loading'}
               onCheckedChange={(next) => void (next ? push.enable() : push.disable())}
               aria-label={t('device.label')}
               data-attr="push-device-toggle"
@@ -95,7 +96,9 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
             <h3 id="push-devices-title" className="text-sm font-medium">
               {t('devices.title')}
             </h3>
-            {hasDevices ? (
+            {push.deviceList === 'failed' && <LoadError title={t('devices.loadFailed')} />}
+            {push.deviceList === 'loading' && <Skeleton className="h-12 w-full" />}
+            {push.deviceList === 'ready' && (hasDevices ? (
               <ItemList as="ul" className="bg-card">
                 <PresentRows>
                   {push.devices.map((device) => (
@@ -112,7 +115,7 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
               </ItemList>
             ) : (
               <p className="text-sm text-muted-foreground">{t('devices.empty')}</p>
-            )}
+            ))}
           </section>
         )}
 

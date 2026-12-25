@@ -6,7 +6,7 @@ import { BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, UID, volumeMoveJob } from "../co
 import { commonLabels } from "../platform/namespaces";
 import { onNodeGroup } from "../platform/scheduling";
 import { hardenedJobSecurityContext } from "../platform/security";
-import { quantityBytes } from "./pvc-grow";
+import { quantityBytes } from "../config/quantity";
 
 export const VOLUME_MOVE = {
   kubectlImage: "alpine/k8s:1.35.10",

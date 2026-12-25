@@ -50,6 +50,7 @@ export const INBOX_ITEM_TYPES = [
   'project.role_changed',
   'drawing_review.response_requested',
   'drawing_review.responded',
+  'drawing_review.minutes_sent',
   'document.review_decided',
   'document.mentioned',
 ] as const

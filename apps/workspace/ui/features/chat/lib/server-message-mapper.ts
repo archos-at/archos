@@ -16,7 +16,7 @@ import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { sanitizeQuestions, sanitizePromptOptions } from '@/lib/conversations/message-prompt'
 import { sanitizeRunLedger, sanitizeRunTitle } from '@/lib/runs/run-ledger'
 
-import type { ChatMessage, ErrorCardData, FileCardData, MessageType } from '../types'
+import type { ChatMessage, ErrorCardData, MessageType } from '../types'
 import { readStoredExcerpt } from './answer-excerpt'
 import { validateAnswerCards } from '@/shared/cards/schemas'
 import { sanitizeCardInteractions } from '@/features/cards/card-decision'
@@ -29,7 +29,6 @@ const MESSAGE_TYPES: ReadonlySet<string> = new Set([
   'status',
   'prompt',
   'agent_response',
-  'file',
   'error',
 ])
 
@@ -94,7 +93,6 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
     ...(citations ? { citations } : {}),
     ...(readSources ? { readSources } : {}),
     ...(metadata.errorData ? { errorData: metadata.errorData as ErrorCardData } : {}),
-    ...(metadata.fileData ? { fileData: metadata.fileData as FileCardData } : {}),
     ...(Array.isArray(metadata.cards) ? { cards: validateAnswerCards(metadata.cards) } : {}),
     ...(() => {
       const answerMeta = sanitizeAnswerMeta(metadata.answerMeta)
@@ -124,9 +122,6 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
       const interactions = sanitizeCardInteractions(metadata.cardInteractions)
       return interactions ? { cardInteractions: interactions } : {}
     })(),
-    ...(Array.isArray(metadata.enabledDataSources)
-      ? { enabledDataSources: metadata.enabledDataSources as string[] }
-      : {}),
     ...(Array.isArray(metadata.messageFiles)
       ? { messageFiles: metadata.messageFiles as Array<{ id: string; fileName: string }> }
       : {}),

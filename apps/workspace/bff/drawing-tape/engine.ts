@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import type { ZodType } from 'zod'
 import { kindOf } from '@/lib/conversation-context/types'
 import { ApiError, ForbiddenError, ServiceUnavailableError, UpstreamError, isAuthzRefusal } from '@/lib/api/errors'
@@ -41,7 +42,7 @@ export async function askTapeEngine<T>(
   const headers = await engineHeaders(session, document, base)
   let response: Response
   try {
-    response = await fetch(`${base}${path}`, {
+    response = await agentHostFetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({

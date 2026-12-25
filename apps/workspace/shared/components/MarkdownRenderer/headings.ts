@@ -1,3 +1,4 @@
+import { closesCodeFence, openingCodeFence, type CodeFence } from '@/lib/text/code-fence'
 import { withoutCitations } from '@/lib/text/page-citations'
 import { withPersonsNamed } from '@/lib/text/page-directives'
 import { headingAnchorId } from './utils'
@@ -13,7 +14,7 @@ export interface MarkdownHeading {
 
 const HEADING_RE = /^ {0,3}(#{1,4})(?:[ \t]+(.*))?$/
 
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/
+const FENCE_INDENT = { maxIndent: 3 }
 
 const CLOSING_SEQUENCE_RE = /(?:^|[ \t])#+[ \t]*$/
 
@@ -71,25 +72,17 @@ export const markdownHeadings = (markdown: string): MarkdownHeading[] => {
   const headings: MarkdownHeading[] = []
   const taken = new Set<string>()
   const counts = new Map<string, number>()
-  let fence: { char: string; length: number } | null = null
+  let fence: CodeFence | null = null
   let line = 0
 
   for (const raw of markdown.split('\n')) {
     line += 1
 
-    const fenceMatch = FENCE_RE.exec(raw)
-    if (fenceMatch) {
-      const marker = fenceMatch[1]
-      const char = marker[0]
-      if (!fence) {
-        fence = { char, length: marker.length }
-        continue
-      }
-      if (char === fence.char && marker.length >= fence.length && fenceMatch[2].trim() === '') {
-        fence = null
-      }
+    if (fence) {
+      if (closesCodeFence(raw, fence, FENCE_INDENT)) fence = null
       continue
     }
+    fence = openingCodeFence(raw, FENCE_INDENT)
     if (fence) continue
 
     const headingMatch = HEADING_RE.exec(raw)

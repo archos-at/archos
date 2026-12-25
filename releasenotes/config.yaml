@@ -31,8 +31,7 @@ sections:
   - [upgrade, Upgrade notes]
   - [other, Other]
   # Never published from here down, neither in the app nor on the website. The
-  # notes are product news for architects, not a bug register;
-  # `task release:preview` still lists these.
+  # notes are product news for architects, not a bug register.
   #
   # A vulnerability, a hardening, a dependency bumped for a CVE. A customer who
   # must know is told directly; a public line only advertises the hole.

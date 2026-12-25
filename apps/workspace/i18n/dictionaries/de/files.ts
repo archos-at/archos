@@ -147,6 +147,8 @@ export const files: typeof en.files = {
       'Für diesen Dateityp gibt es keine Inline-Vorschau. Laden Sie die Datei herunter, um das vollständige Dokument anzusehen.',
     textTruncated:
       'Es wird nur der Anfang dieser Datei angezeigt. Laden Sie die Datei herunter, um den vollständigen Inhalt zu lesen.',
+    rowsTruncated:
+      'Es werden nur die ersten {count} Zeilen dieser Tabelle angezeigt. Laden Sie die Datei herunter, um alle Zeilen zu sehen.',
     passageMissing: 'Textstelle nicht mehr gefunden:',
     citedMissing: 'Die zitierte Stelle steht nicht mehr in diesem Text.',
     status: 'Status',
@@ -159,7 +161,6 @@ export const files: typeof en.files = {
     linkCopyFailed: 'Der Link konnte nicht kopiert werden',
     originPathCopyFailed: 'Pfad konnte nicht kopiert werden',
     tags: 'Schlagwörter',
-    noTags: 'Keine Schlagwörter',
     tagsSaveError: 'Schlagwörter konnten nicht gespeichert werden. Bitte erneut versuchen.',
     addTagPlaceholder: 'Schlagwort hinzufügen',
     addTagLabel: 'Schlagwort hinzufügen',
@@ -555,6 +556,8 @@ export const files: typeof en.files = {
     moveRefusedReadOnly: 'Verschoben wurde nichts: Einen der beiden Ordner dürfen Sie nur lesen.',
     moveUndoMovedSince: 'Nicht zurückgeholt: Die Datei wurde inzwischen in einen anderen Ordner verschoben.',
     moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',
+    moveRefusedNameTaken: 'Verschoben wurde nichts: In „{folder}“ gibt es schon ein Dokument „{name}“.',
+    moveRefusedLegalHold: 'Verschoben wurde nichts: „{name}“ unterliegt einer rechtlichen Sperre und kann nicht zur Fassung eines anderen Dokuments werden.',
     nameTaken: 'In „{parent}“ gibt es schon einen Ordner „{name}“.',
     allFiles: 'Alle Dateien',
     backTo: 'Zurück zu {name}',
@@ -652,6 +655,7 @@ export const files: typeof en.files = {
     createAndMove: 'Anlegen und verschieben',
     keep: 'Belassen',
     moved: 'In „{folder}“ verschoben.',
+    movedPartly: '{moved} von {total} in „{folder}“ verschoben. Nicht verschoben: {names}.',
     kept: 'Bleibt, wo es ist.',
     failed: 'Konnte nicht verschoben werden.',
     error: 'Das hat nicht geklappt. Bitte erneut versuchen.',
@@ -671,11 +675,6 @@ export const files: typeof en.files = {
     purging: 'wird gerade endgültig gelöscht',
     failed: 'endgültige Löschung angehalten, ein Admin kümmert sich darum',
     restore: 'Wiederherstellen',
-    restoreBlocked: {
-      folder_read_only: 'Nicht wiederherstellbar: Sie dürfen diesen Ordner nur lesen.',
-      project_closed: 'Nicht wiederherstellbar: Das Projekt ist abgeschlossen.',
-      no_write: 'Nicht wiederherstellbar: Sie dürfen in diesem Projekt nicht ablegen.',
-    },
     restoreBlockedShort: {
       folder_read_only: 'nur lesbar',
       project_closed: 'Projekt abgeschlossen',
@@ -706,6 +705,15 @@ export const files: typeof en.files = {
       restoredToRoot: '„{name}“ ist wiederhergestellt, und zwar direkt in Meine Ablage: Sein übergeordneter Ordner ist gelöscht.',
       purgeDescription:
         'Der Ordner, seine Unterordner und {documents, plural, one {# Dokument} other {# Dokumente}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+    },
+    forDocument: {
+      restoreError: 'Das Dokument konnte nicht wiederhergestellt werden. Bitte versuchen Sie es erneut.',
+      purgeDescription: 'Das Dokument wird sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+      purgeWithSubpages:
+        'Die Seite und {count, plural, one {ihre Unterseite} other {ihre # Unterseiten}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+      purgeDerived: 'Was {productName} daraus abgeleitet hat, folgt der Einstellung Ihrer Organisation.',
+      held: 'Für dieses Dokument gilt eine Aufbewahrungspflicht. Es kann gerade nicht gelöscht werden.',
+      purgeError: 'Das Dokument konnte nicht endgültig gelöscht werden. Bitte versuchen Sie es erneut.',
     },
     selectEntry: '„{name}“ auswählen',
     selectAll: 'Alle auswählen',
@@ -775,7 +783,7 @@ export const files: typeof en.files = {
     mailArchiveNotHere:
       '{count, plural, one {„{names}“ ist ein Outlook-Archiv und kann} other {„{names}“ sind Outlook-Archive und können}} hier nicht hochgeladen werden. Speichern Sie die wichtigen Mails als PDF und laden Sie diese hoch.',
     dropUnreadable:
-      '{count, plural, one {Eine abgelegte Datei konnte nicht gelesen werden} other {# abgelegte Dateien konnten nicht gelesen werden}} und {count, plural, one {wurde} other {wurden}} nicht hochgeladen. Speichern Sie sie zuerst lokal (etwa aus Outlook oder einem Cloud-Ordner).',
+      '{count, plural, one {Eine abgelegte Datei oder ein abgelegter Ordner konnte nicht gelesen werden} other {# abgelegte Dateien oder Ordner konnten nicht gelesen werden}} und {count, plural, one {wurde} other {wurden}} nicht hochgeladen. Speichern Sie sie zuerst lokal (etwa aus Outlook oder einem Cloud-Ordner).',
     view: {
       label: 'Ansicht',
       cards: 'Kacheln',
@@ -907,6 +915,8 @@ export const files: typeof en.files = {
     officeShelf: 'Bürobibliothek',
     personalShelf: 'Meine Ablage',
     shelvesLoading: 'Ablagen werden geladen …',
+    shelvesLoadError: 'Die anderen Ablagen konnten nicht geladen werden.',
+    shelvesRetry: 'Erneut versuchen',
     foldersLoadError: 'Die Ordner dieser Ablage konnten nicht geladen werden.',
     copiedTo: '{count, plural, one {# Datei nach „{place}“ kopiert.} other {# Dateien nach „{place}“ kopiert.}}',
     copiedToMixed: '{count, plural, one {# Ordner oder Datei nach „{place}“ kopiert.} other {# Ordner und Dateien nach „{place}“ kopiert.}}',
@@ -1152,8 +1162,6 @@ export const files: typeof en.files = {
     movedAsRevision: '„{name}“ ist jetzt eine neue Fassung von „{existing}“',
   },
   inboundMail: {
-    open: 'E-Mail-Eingang',
-    waitingAria: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
     sendByMail: 'Per E-Mail senden …',
     sendByMailHint: 'E-Mails an die E-Mail-Adresse des Projekts weiterleiten',
     waitingLine: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
@@ -1272,7 +1280,6 @@ export const files: typeof en.files = {
     uploadFailed: 'Das Hochladen ist fehlgeschlagen.',
     uploadNetwork: 'Keine Verbindung beim Hochladen. Bitte erneut versuchen.',
     uploadStalled: 'Die Verbindung hat nichts mehr übertragen, das Hochladen wurde abgebrochen.',
-    uploadTimeout: 'Das Hochladen hat zu lange gedauert.',
     uploadTooLarge: '„{name}“ ist größer, als Ihr Büro hochladen darf.',
     uploadTooLargeLimit: '„{name}“ ist größer, als Ihr Büro hochladen darf: höchstens {limit} pro Datei.',
     uploadStorageFull: 'Der Speicher Ihres Büros ist voll. Es wurde nichts hochgeladen.',
@@ -1305,6 +1312,7 @@ export const files: typeof en.files = {
     nameTaken: 'Den Namen „{name}“ trägt schon ein anderes Dokument. Benennen Sie die Datei um und laden Sie sie erneut hoch.',
     nameConflict: 'In diesem Ordner heißt schon ein Dokument „{name}“. Benennen Sie die Datei um oder laden Sie sie in einen anderen Ordner.',
     uploadChangedMeanwhile: 'Während des Hochladens hat sich hier etwas geändert. Versuchen Sie es erneut.',
+    attachmentsNotLoaded: 'Die Anhänge dieses Chats konnten nicht geladen werden. Es wird erneut versucht.',
     cannotRetryServerFile:
       'Vom Server geladene Dateien können nicht erneut versucht werden. Bitte laden Sie die Datei erneut hoch.',
     imageVlmUnavailable:
@@ -1661,14 +1669,7 @@ export const files: typeof en.files = {
       openMarksLoading: 'Offene Anmerkungen werden noch gelesen …',
       openMarksUnavailable: 'Ob Anmerkungen offen sind, ließ sich gerade nicht lesen.',
     },
-    publishSection: {
-      heading: 'Veröffentlichung',
-      blurb: 'Veröffentlichen macht Fassung {number} zu der Fassung, aus der {productName} antwortet.',
-    },
     archiveSection: {
-      heading: 'Aus der Dateiliste nehmen',
-      blurb:
-        'Stilllegen nimmt die Datei aus der Dateiliste und aus der Wissensbasis. Gelöscht wird nichts.',
       confirmTitle: 'Diese Datei stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
       consequences: {
@@ -1681,8 +1682,6 @@ export const files: typeof en.files = {
       },
     },
     archivePage: {
-      heading: 'Aus der Dateiliste nehmen',
-      blurb: 'Stilllegen nimmt die Seite aus der Dateiliste und aus der Wissensbasis. Gelöscht wird nichts.',
       confirmTitle: 'Diese Seite stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
       consequences: {
@@ -1693,25 +1692,9 @@ export const files: typeof en.files = {
       },
     },
     meaning: {
-      draftLive: 'Entwurf einer neuen Fassung. {productName} antwortet weiter aus der veröffentlichten Fassung.',
-      draftAlone: 'Entwurf. {productName} antwortet erst daraus, wenn sie freigegeben ist.',
-      inReviewLive: 'Wartet auf Freigabe. {productName} antwortet aus der veröffentlichten Fassung.',
-      inReviewAlone: 'Wartet auf Freigabe. Bis dahin antwortet {productName} nicht daraus.',
-      changesRequestedLive:
-        'Änderungen angefordert. {productName} antwortet aus der veröffentlichten Fassung, bis die überarbeitete freigegeben ist.',
-      changesRequestedAlone:
-        'Änderungen angefordert. {productName} antwortet erst aus der überarbeiteten Fassung, wenn sie freigegeben ist.',
-      published: '{productName} antwortet aus dieser Fassung.',
-      rejectedLive: 'Abgelehnt. {productName} antwortet aus der veröffentlichten Fassung.',
-      rejectedAlone: 'Abgelehnt. {productName} antwortet nicht daraus.',
-      discardedLive: 'Verworfen. {productName} antwortet aus der veröffentlichten Fassung.',
-      discardedAlone: 'Verworfen. {productName} antwortet nicht daraus.',
       behind: 'Beruht auf Fassung {base}; Fassung {current} ist neuer.',
       behindUnknown: 'Fassung {current} wurde aktuell, nachdem dieser Entwurf begonnen wurde.',
-      superseded: 'Durch eine neuere Fassung ersetzt.',
       archived: 'Stillgelegt. Nicht mehr in der Dateiliste, {productName} zitiert sie nicht mehr.',
-      none: 'Noch keine Fassung.',
-      olderRevision: 'Ältere Fassung. {productName} antwortet aus der neueren.',
     },
     comment: {
       reasonLabel: 'Grund der Ablehnung',
@@ -1732,6 +1715,8 @@ export const files: typeof en.files = {
         removed: '{count, plural, one {# Zeile entfernt} other {# Zeilen entfernt}}',
         gap: '{count, plural, one {# Zeile unverändert} other {# Zeilen unverändert}}',
         identical: 'Die beiden Fassungen sind Zeile für Zeile identisch.',
+        identicalStarts: 'Die verglichenen Anfänge sind identisch.',
+        startsOnly: 'Von diesen langen Dateien wurde nur der Anfang verglichen. Die letzten Zeilen können deshalb als neu oder entfernt erscheinen.',
         truncated: 'Der Vergleich ist lang – gezeigt werden die ersten {count} Zeilen.',
         addedLine: 'hinzugefügt',
         removedLine: 'entfernt',
@@ -1778,19 +1763,8 @@ export const files: typeof en.files = {
     emptyDescription:
       'Ein anderer Filter zeigt Ihnen wieder alle Dateien dieses Ordners.',
     responsible: 'Zuständig',
-    discuss: 'Mit {productName} besprechen',
-    discussShort: 'Besprechen',
     askColleague: 'Kolleg:in fragen',
-    copyLink: 'Link kopieren',
-    linkCopied: 'Link kopiert',
-    alsoAssign: 'Auch zuweisen',
-    send: 'Senden',
     to: 'An',
-    message: 'Nachricht',
-    starterKeyPoints: 'Was sind die Kernaussagen?',
-    starterOib: 'Welche OIB-Stellen gelten hier?',
-    starterKeyPointsNamed: 'Was sind die Kernaussagen in „{name}“?',
-    starterOibNamed: 'Welche OIB-Stellen gelten für „{name}“?',
     about: 'Zu',
     askingAboutPage: 'Ganze Seite · Seite {page}',
     askingAboutFrame: 'Ausschnitt · Seite {page}',
@@ -1802,7 +1776,6 @@ export const files: typeof en.files = {
     thisFile: 'dieser Datei',
     showFile: 'Datei anzeigen',
     expandFile: 'Größer öffnen',
-    resizeFile: 'Dateiansicht verbreitern',
     subjectHint:
       '{productName} liest diese Unterlage zuerst. Andere Projektakten und die Bürobibliothek bleiben erreichbar.',
     subjectClear: 'Nicht mehr zu dieser Datei fragen',
@@ -1875,7 +1848,6 @@ export const files: typeof en.files = {
       moved: 'Jemand hat den Punkt gerade geändert. Hier steht jetzt der aktuelle Stand.',
       saveFailed: 'Die Änderung wurde nicht gespeichert.',
     },
-    open: 'Offene Punkte',
     title: 'Offene Punkte',
     filters: {
       label: 'Filter',
@@ -2089,7 +2061,6 @@ export const files: typeof en.files = {
       checkFixedDone: '{productName} hat in den Verläufen geantwortet',
       openConversation: 'Chat',
       declined: '{productName} hat das nicht übernommen. Den Grund lesen Sie oben.',
-      handedOff: '{productName} recherchiert das ausführlich. Das Ergebnis kommt im Chat.',
       stopped: 'Diese Antwort wurde angehalten.',
       empty: '{productName} hat am Dokument gearbeitet statt in Worten zu antworten.',
       degradedRegion: '{productName} konnte den markierten Ausschnitt nicht sehen und hat zum ganzen Dokument geantwortet.',
@@ -2474,6 +2445,7 @@ export const files: typeof en.files = {
       access: 'Gastzugang · {name}',
       accessWithLabel: 'Gastzugang · {name}, {label}',
       opening: 'Planlauf wird geöffnet…',
+      unreadTitle: 'Der Planlauf ließ sich gerade nicht öffnen',
       closedTitle: 'Dieser Link öffnet keinen Planlauf',
       closedBody: 'Vielleicht ist er abgelaufen oder wurde zurückgezogen. Bitten Sie, wer ihn Ihnen geschickt hat, um einen neuen.',
       fixedIn: 'Behoben in',
@@ -2503,6 +2475,8 @@ export const files: typeof en.files = {
       notOpened: 'noch nicht geöffnet',
       revoke: 'Link für {name} zurückziehen',
       revokeFailed: 'Der Link konnte nicht zurückgezogen werden. Bitte erneut versuchen.',
+      loadFailed: 'Die Gast-Links konnten nicht geladen werden.',
+      retry: 'Erneut versuchen',
     },
     foot: {
       startMeeting: 'Jour fixe starten',

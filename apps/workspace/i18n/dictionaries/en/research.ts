@@ -48,52 +48,6 @@ export const research = {
     changedOn: 'Changed {date}',
   },
 
-  dataSources: {
-    loading: 'Loading data sources',
-    loadingEllipsis: 'Loading data sources...',
-    unableToLoad: 'Unable to load data sources',
-    retryAria: 'Retry loading data sources',
-  },
-
-  sourceBasis: {
-    label: 'Data basis',
-    triggerAria: 'Data basis: {summary}. Opens the picker.',
-    description: 'Where {productName} may search. What it actually used is in the derivation.',
-    allSources: 'All sources',
-    internalOnly: 'Project knowledge only',
-    overflowAria: '{count, plural, one {# more source type} other {# more source types}}',
-    alwaysOn: 'Always included',
-    alwaysOnChip: 'Always on',
-    external: 'External sources',
-    signInRequired: 'Sign-in required',
-    signInReason: 'Sign in to use this source.',
-    lockedBusy: 'The data basis cannot be changed while research is running.',
-    noExternalWarning: '{productName} will then search only your project documents.',
-    presetsLabel: 'Presets',
-    emptyTitle: 'No external sources',
-    emptyBody:
-      'No external sources are enabled for this project right now. {productName} searches your project documents.',
-    toggleAria: 'Allow {name}',
-    strata: {
-      law: 'Building law',
-      office: 'Office library',
-      project: 'Project knowledge',
-      auto: 'Web',
-    },
-    presets: {
-      all: 'All sources',
-      law: 'Building law & guidelines',
-      project: 'Project documents',
-      office: 'Office library',
-    },
-    knowledge: {
-      projectName: 'Project knowledge',
-      projectDescription: 'Your project documents in this project.',
-      officeName: 'Office library',
-      officeDescription: 'Shared documents from your office.',
-    },
-  },
-
   deleteFeedback: {
     oneFailed: 'The chat was not deleted.',
     allFailed: 'The chats were not deleted.',
@@ -131,15 +85,6 @@ export const research = {
     },
   },
 
-
-
-
-
-  fileCard: {
-    lines: '{count, plural, one {# line} other {# lines}}',
-    content: 'Content',
-  },
-
   fileSourceCard: {
     statusUploading: 'Uploading...',
     statusIngesting: 'Reading',
@@ -147,11 +92,8 @@ export const research = {
     statusError: 'Error',
     statusHeld: 'Held back',
     statusStored: 'Filed',
-    statusDeleting: 'Deleting...',
     statusCanceled: 'Canceled',
     dismiss: 'Dismiss {title}',
-    expiryPending: 'Deletion Pending - Reupload',
-    expiresIn: 'Expires in {minutes} min',
     deleteDisabled: 'Delete {title} (disabled)',
     delete: 'Delete {title}',
     waitUpload: 'Wait for upload to complete',

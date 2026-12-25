@@ -5,6 +5,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common import decisions
+from agent.common.licensed_text import licensed_document_scope
+
+from .licensed_rerank import terms_of
+from .licensed_rerank import withheld
+
 logger = logging.getLogger(__name__)
 
 PASSAGE_CHARS = 600
@@ -53,15 +59,6 @@ _RELEVANT_TRUE = "The passage states what the question asks for, or the rule tha
 _RELEVANT_FALSE = "The passage is about something else, or only shares words with the question."
 
 
-def _client():
-    try:
-        from agent.common import decisions
-
-        return decisions
-    except ImportError:
-        return None
-
-
 def _passage_state(query: str, chunk: Any) -> dict[str, Any]:
     content = str(getattr(chunk, "content", "") or "")
     page = getattr(chunk, "page_number", None)
@@ -69,6 +66,21 @@ def _passage_state(query: str, chunk: Any) -> dict[str, Any]:
     if isinstance(page, int):
         passage["page"] = page
     return {"question": query, "passage": passage}
+
+
+async def _decided(
+    query: str, chunks: Sequence[Any], questions: dict[str, Any], *, slot: str, timeout: float
+) -> list[Any]:
+    readable = [index for index, chunk in enumerate(chunks) if not withheld(terms_of(chunk))]
+    licensed = (terms for index in readable if (terms := terms_of(chunks[index])) and terms.licensed)
+    with licensed_document_scope(next(licensed, None)):
+        made = await decisions.decide_many(
+            [_passage_state(query, chunks[index]) for index in readable], questions, slot=slot, timeout=timeout
+        )
+    decided: list[Any] = [None] * len(chunks)
+    for index, decision in zip(readable, made, strict=True):
+        decided[index] = decision
+    return decided
 
 
 @dataclass(frozen=True)
@@ -98,18 +110,15 @@ async def passage_verdicts(
     timeout: float = DEFAULT_TIMEOUT_S,
     injection: bool = True,
 ) -> PassageVerdicts | None:
-    client = _client()
-    if client is None or not query or not chunks:
+    if not query or not chunks:
         return None
     questions = {
-        "answers": client.noul(_ANSWERS, true=_ANSWERS_TRUE, false=_ANSWERS_FALSE),
-        "fits": client.noul(_FITS, true=_FITS_TRUE, false=_FITS_FALSE),
+        "answers": decisions.noul(_ANSWERS, true=_ANSWERS_TRUE, false=_ANSWERS_FALSE),
+        "fits": decisions.noul(_FITS, true=_FITS_TRUE, false=_FITS_FALSE),
     }
     if injection:
         questions["injection"] = INJECTION_QUESTION
-    decided = await client.decide_many(
-        [_passage_state(query, chunk) for chunk in chunks], questions, slot="passages", timeout=timeout
-    )
+    decided = await _decided(query, chunks, questions, slot="passages", timeout=timeout)
     if not any(d is not None for d in decided):
         return None
     verdicts = PassageVerdicts(
@@ -142,22 +151,17 @@ class JevReranker:
 
     def __init__(self, *, timeout_seconds: float = DEFAULT_TIMEOUT_S, model: str | None = None) -> None:
         self.timeout_seconds = timeout_seconds
-        client = _client()
-        self.model = model or (client.DEFAULT_MODEL if client else "typesafe/jev-1.13")
+        self.model = model or decisions.DEFAULT_MODEL
 
     @property
     def configured(self) -> bool:
-        client = _client()
-        return bool(client is not None and client.enabled())
+        return decisions.enabled()
 
     async def rerank(self, query: str, chunks: list[Any], top_n: int | None = None) -> list[Any] | None:
-        client = _client()
-        if client is None or not chunks:
+        if not chunks:
             return None
-        questions = {"relevant": client.noul(_RELEVANT, true=_RELEVANT_TRUE, false=_RELEVANT_FALSE)}
-        decided = await client.decide_many(
-            [_passage_state(query, chunk) for chunk in chunks], questions, slot="rerank", timeout=self.timeout_seconds
-        )
+        questions = {"relevant": decisions.noul(_RELEVANT, true=_RELEVANT_TRUE, false=_RELEVANT_FALSE)}
+        decided = await _decided(query, chunks, questions, slot="rerank", timeout=self.timeout_seconds)
         scores = [d.noul("relevant") if d else None for d in decided]
         if not any(s is not None for s in scores):
             return None

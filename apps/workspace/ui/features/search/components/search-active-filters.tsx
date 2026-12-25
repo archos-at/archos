@@ -8,18 +8,18 @@ import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { useSearchLabels } from '../hooks/use-search-labels'
-import { activeFilters, clearFilters } from '../lib/active-filters'
+import { activeFilters, clearFilters, type FilterNames } from '../lib/active-filters'
 import type { SearchUrlState } from '../lib/search-url'
 import { ActiveFilters, RemovableChip } from './search-atoms'
 
 export function SearchActiveFilters({
   state,
   onChange,
-  projectName,
+  names,
 }: {
   state: SearchUrlState
   onChange: (next: SearchUrlState) => void
-  projectName: (id: string) => string | null
+  names: FilterNames
 }): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
   const labels = useSearchLabels()
@@ -33,7 +33,7 @@ export function SearchActiveFilters({
         <ActiveFilters>
           <PresentChips>
             {filters.map((filter) => {
-              const label = labels.activeFilter(filter, projectName)
+              const label = labels.activeFilter(filter, names)
               return <RemovableChip key={filter.id} label={label} removeLabel={t('remove', { label })} onRemove={() => onChange(filter.next)} />
             })}
           </PresentChips>

@@ -7,7 +7,6 @@ vi.mock('@/lib/projects/repository', () => ({ findProjectProfile: vi.fn(async ()
 import { translatorFor } from '@/i18n/namespace'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import { buildAnswerDocument } from '@/lib/answer-export/answer-document'
-import { documentSections } from '@/lib/pdf/report-document'
 import { answerTextForAgent } from '@/lib/agent-asks/answer-text'
 import { answerEvidence } from '@/lib/agent-asks/answer-evidence'
 import { messagesForAgent } from '@/lib/conversations/messages-for-agent'
@@ -119,10 +118,6 @@ describe('every surface names a source from its verified metadata, never from it
           buildAnswerDocument({ answer: ANSWER, citations: CITATIONS, createdAt: ANSWERED_AT }, german, 'de')
         ),
     ],
-    [
-      'PDF export',
-      () => JSON.stringify(documentSections({ markdown: ANSWER, citations: CITATIONS, title: 'Antwort' }).sections),
-    ],
     ['plain copy', () => answerMarkdown(ANSWER, undefined, undefined, { documents: documents(), labels })],
     ['copy with sources', () => answerMarkdownWithSources(splitAnswerBody(ANSWER).body, documents(), labels)],
     ['answer text for agents', () => answerTextForAgent(ANSWER, { citations: CITATIONS, answeredAt: ANSWERED_AT })],
@@ -202,13 +197,6 @@ describe('an unnumbered sources section the model wrote, over metadata without [
       () =>
         JSON.stringify(
           buildAnswerDocument({ answer: UNNUMBERED_ANSWER, citations: UNNUMBERED_CITATIONS, createdAt: ANSWERED_AT }, german, 'de')
-        ),
-    ],
-    [
-      'PDF export',
-      () =>
-        JSON.stringify(
-          documentSections({ markdown: UNNUMBERED_ANSWER, citations: UNNUMBERED_CITATIONS, title: 'Antwort' }).sections
         ),
     ],
     ['plain copy', () => answerMarkdown(UNNUMBERED_ANSWER, undefined, undefined, { documents: unnumberedDocuments(), labels })],

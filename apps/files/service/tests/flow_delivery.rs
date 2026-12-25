@@ -5,8 +5,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use qdrant_client::Qdrant;
-use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder};
+use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder, SetPayloadPointsBuilder};
+use qdrant_client::{Payload, Qdrant};
 use reader::Raster;
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
@@ -29,7 +29,6 @@ use testing::{pdf, provider, trace_store};
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 const TOKEN: &str = "delivery-token";
-const WEB: &str = "delivery-web";
 const PLATFORM_KEY: &str = "delivery-platform-key";
 const OFFICE_KEY: &str = "sk-office-7f3a9c2e5b1d4e8a";
 const ORG: &str = "org_delivery";
@@ -336,8 +335,6 @@ impl World {
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
             ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
-            ("FILES_WEB_TOKEN", WEB.to_owned()),
-            ("FILES_AGENT_TOKEN", "delivery-agent".to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
             ("FILES_S3_ENDPOINT", endpoint),
             ("FILES_S3_BUCKET", bucket),
@@ -373,7 +370,7 @@ impl World {
     }
 
     fn ask_as(&self, org: &str, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", WEB).header("x-organization-id", org)
+        self.http.request(method, format!("{}{path}", self.base)).bearer_auth(testing::caller_token(org, "web"))
     }
 
     async fn upload(&self, org: &str, id: Uuid, media: &str, bytes: Vec<u8>) -> Fallible<()> {
@@ -694,6 +691,9 @@ async fn flow_delivery_a_base_corpus_read_and_its_cut_again_book_every_model_cal
     let read_calls = generations(&read);
     world.until("every model call of the base corpus read is booked to the platform", async || Ok(booked_to_the_platform() == read_calls)).await?;
 
+    let otherwise_cut = Payload::try_from(json!({ "text": "Derselbe Absatz, wie ihn ein älterer Schnitt ließ." }))?;
+    let of_document = Filter::must([Condition::matches("document_id", document.to_string())]);
+    qdrant.set_payload(SetPayloadPointsBuilder::new(Collection::Corpus.alias(), otherwise_cut).points_selector(of_document).wait(true)).await?;
     let cut: (Option<i32>,) = sqlx::query_as(SHOWN_CUT).bind(document).fetch_one(&world.database).await?;
     let older: (Option<i32>,) = sqlx::query_as(OLDER_CUT).bind(document).fetch_one(&world.database).await?;
     assert_ne!(older.0, cut.0, "the document is marked as cut by an older version");

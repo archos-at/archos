@@ -103,6 +103,20 @@ describe('FeedbackTriage', () => {
     })
   })
 
+  test('starts over with the other source when it changes between two pages, instead of listing reports twice', async () => {
+    client.list.mockResolvedValueOnce(list({ nextCursor: 'o:50' }))
+    client.list.mockResolvedValueOnce(
+      list({ source: 'local', reports: [report({ ticket: null }), report({ id: 'r2', ticket: null })], counts: null })
+    )
+    render(<FeedbackTriage canTriage client={client} />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+
+    await screen.findByTestId('feedback-local-source')
+    const rows = screen.getAllByTestId('feedback-report')
+    expect(rows.map((row) => row.dataset.reportId)).toEqual(['r1', 'r2'])
+  })
+
   test('offers the reply link only to a reporter who agreed to be contacted', async () => {
     client.list.mockResolvedValue(
       list({
@@ -383,6 +397,18 @@ describe('FeedbackTriage → taking a ticket from the Slack alert', () => {
     await waitFor(() => expect(claim).toHaveBeenCalledWith('t9'))
     expect(await screen.findByText('Claimed from Slack.')).toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledWith('Ticket #77 is now assigned to you in PostHog.')
+  })
+
+  test('takes the link out of the address, so a reload does not take the ticket again', async () => {
+    window.history.replaceState(null, '', '/app/platform/feedback?report=r9&claim=t9')
+    const claim = vi.fn<NonNullable<FeedbackTriageClient['claim']>>().mockResolvedValue(
+      report({ id: 'r9', message: 'Claimed from Slack.', ticket: ticket('open', 't9', 77) })
+    )
+    render(<FeedbackTriage canTriage claimTicketId="t9" client={{ ...client, claim }} />)
+
+    expect(await screen.findByText('Claimed from Slack.')).toBeInTheDocument()
+    await waitFor(() => expect(window.location.search).toBe('?report=r9'))
+    expect(claim).toHaveBeenCalledTimes(1)
   })
 
   test('takes nothing for a reader who may only look', async () => {

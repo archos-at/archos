@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { allowConnectorTool } from '@/adapters/api/connector-chat-client'
+import { changeToolSetting } from '@/adapters/api/connectors-client'
 import {
   connectorArguments,
   connectorCallOf,
@@ -56,7 +56,7 @@ export function useConnectorCall(
     if (!call || unread || always === 'working' || server.busy) return
     setAlways('working')
     try {
-      await allowConnectorTool(call.connectorId, call.tool)
+      await changeToolSetting(call.connectorId, { tools: [call.tool], setting: 'allow' })
     } catch {
       setAlways('not-saved')
       return

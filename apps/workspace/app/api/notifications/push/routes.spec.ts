@@ -32,8 +32,8 @@ const STORE = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/user-preferences/service', () => ({
   getUserPreferences: vi.fn(async () => STORE.prefs),
-  mergeUserPreferences: vi.fn(async (_session: unknown, patch: Record<string, unknown>) => {
-    STORE.prefs = { ...STORE.prefs, ...patch }
+  mergeUserPreferences: vi.fn(async (_session: unknown, patchFor: (current: Record<string, unknown>) => Record<string, unknown>) => {
+    STORE.prefs = { ...STORE.prefs, ...patchFor(STORE.prefs) }
     return STORE.prefs
   }),
 }))

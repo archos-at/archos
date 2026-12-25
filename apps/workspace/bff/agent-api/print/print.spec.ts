@@ -187,6 +187,65 @@ describe('the receipt of a role given', () => {
     const result = fromOperationResult(op, { status: 200, ok: true, body: { grants: [] } }, { params, body: { subjectUserId: 'user_1', role: 'collaborator' } })
     expect((result.content[0] as { text: string }).text).toContain('The old value is not known here')
   })
+
+  it('does not offer to remove a member whose role the call may only have changed', () => {
+    const op = findOperation('project-member-add')!
+    const result = fromOperationResult(op, { status: 200, ok: true, body: {} }, { params: { id: overviewBody.id }, body: { userId: 'user_1', roleSlug: 'project-editor' } })
+    const said = (result.content[0] as { text: string }).text
+    expect(said).toContain('The old value is not known here')
+    expect(said).not.toContain('member-remove')
+  })
+})
+
+describe('the receipt of a call that made something', () => {
+  const PROJECT = overviewBody.id
+  const OTHER = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+  const said = (name: string, input: OperationInput, body: unknown) => {
+    const result = fromOperationResult(findOperation(name)!, { status: 200, ok: true, body }, input)
+    return (result.content[0] as { text: string }).text
+  }
+
+  it('undoes a duplicated page by binning the copy, never the original', () => {
+    const text = said('wiki-duplicate', { params: { id: PROJECT } }, { page: { id: OTHER } })
+    expect(text).toContain(`"act":"bin","id":"${OTHER}"`)
+    expect(text).not.toContain(PROJECT)
+  })
+
+  it('follows and undoes a delegated task by the ids the route answers', () => {
+    const text = said('task-delegate', { params: { id: PROJECT }, body: { kind: 'research', goal: 'Stellplätze prüfen' } }, { taskId: OTHER, runId: OTHER, status: 'queued' })
+    expect(text).toContain('Follow it: call-operation')
+    expect(text).toContain('Undo: call-operation')
+    expect(text).not.toContain('cannot be undone')
+  })
+})
+
+describe('the receipt of something that was already there', () => {
+  const said = (name: string, params: Record<string, string>, body: unknown) => {
+    const result = fromOperationResult(findOperation(name)!, { status: 200, ok: true, body }, { params })
+    return (result.content[0] as { text: string }).text
+  }
+
+  it('offers to switch off a project address it made, never the one the project already had', () => {
+    const address = { state: 'active', address: 'project+haus.abcdefgh2345@example.org' }
+    const create = (created: boolean) => said('inbound-mail-address-create', { id: overviewBody.id }, { ...address, created })
+    expect(create(true)).toContain('address-delete')
+    expect(create(false)).toContain('Nothing new: it was already there.')
+    expect(create(false)).toContain(address.address)
+    expect(create(false)).not.toContain('address-delete')
+  })
+
+  it('says that the corrected note was removed when another already said the correction', () => {
+    const create = (more: object) => said('memory-note-create', {}, { item: { id: 'n-1', content: 'Prefers B' }, created: false, ...more })
+    expect(create({ supersededId: 'n-2' })).toContain('The note it corrects was removed.')
+    expect(create({})).not.toContain('removed')
+  })
+
+  it('offers to end a follow it started, never one it only renewed', () => {
+    const params = { id: overviewBody.id, threadId: '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' }
+    const follow = { id: 'f-1', userId: 'user_1', createdAt: '2026-11-01T08:00:00.000Z', expiresAt: '2026-12-01T08:00:00.000Z' }
+    expect(said('mail-thread-follow', params, { follow, renewed: false })).toContain('unfollow')
+    expect(said('mail-thread-follow', params, { follow, renewed: true })).not.toContain('unfollow')
+  })
 })
 
 describe('the classification print', () => {

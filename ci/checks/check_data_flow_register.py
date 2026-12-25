@@ -11,7 +11,6 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
@@ -19,6 +18,8 @@ from pathlib import Path
 from pathlib import PurePosixPath
 
 import yaml
+from declared_dependencies import SOURCE as DEPENDENCIES_SOURCE
+from declared_dependencies import scan_packages as scan_manifests
 from repo_files import named_files
 from repo_files import removed_lines
 from repo_files import repo_files
@@ -26,9 +27,8 @@ from repo_files import repo_files
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTER_DIR = REPO_ROOT / "configs" / "subprocessors"
 ENTRYPOINT = "apps/agent-host/entrypoint.py"
-SHARED = ("ci/checks/check_data_flow_register.py", "packages/brand/identity.json", ENTRYPOINT)
+SHARED = ("ci/checks/check_data_flow_register.py", DEPENDENCIES_SOURCE, "packages/brand/identity.json", ENTRYPOINT)
 
-KINDS = frozenset({"processor"})
 STATUSES = frozenset({"active", "conditional", "latent"})
 TRANSFERS = frozenset({"eea", "eu_storage_us_access", "third_country"})
 CONTRACTS = frozenset({"dpa", "terms", "none", "unknown"})
@@ -70,7 +70,6 @@ PURPOSES = frozenset(
 OPEN_DELETION = frozenset({"partial", "gap", "unknown"})
 REQUIRED = (
     "id",
-    "kind",
     "status",
     "order",
     "name",
@@ -125,28 +124,23 @@ ENV_ONLY_SOURCES = (
     "deploy/.env.example",
     "deploy/compose/docker-compose.yaml",
 )
-SUFFIXES = frozenset({".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".py", ".hog", ".yml", ".yaml", ".json"})
+SUFFIXES = frozenset(
+    {".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".py", ".rs", ".hog", ".yml", ".yaml", ".json"}
+)
 SKIPPED_PARTS = (
     ".spec.",
     ".test.",
-    "/tests/",
-    "/test/",
-    "/testing/",
     "/test-support/",
     "fixture",
     "/app/dev/",
-    "node_modules",
-    "__pycache__",
-    ".egg-info",
-    "/dist/",
-    "/.astro/",
-    "/.next/",
-    "/public/",
     "configs/subprocessors/",
     "/migrations/",
     "apps/website/src/content/",
     "/payload-types.ts",
+    "/tests.rs",
+    "/against_stores.rs",
 )
+RUST_TEST_MODULE = re.compile(r"^#\[cfg\(test\)\]\nmod \w+ \{.*", re.M | re.S)
 
 
 @dataclass
@@ -195,7 +189,6 @@ def row_errors(row: dict, repo_root: Path = REPO_ROOT) -> list[str]:
     if row["id"] + ".yaml" != row["_file"]:
         errors.append(f"{where}: `id` must be the file name without .yaml")
     checks = (
-        (row["kind"] in KINDS, f"`kind` {row['kind']!r} is not one of {sorted(KINDS)}"),
         (row["status"] in STATUSES, f"`status` {row['status']!r} is not one of {sorted(STATUSES)}"),
         (row["transfer"] in TRANSFERS, f"`transfer` {row['transfer']!r} is not one of {sorted(TRANSFERS)}"),
         (row["contract"] in CONTRACTS, f"`contract` {row['contract']!r} is not one of {sorted(CONTRACTS)}"),
@@ -231,8 +224,8 @@ def _status_errors(row: dict, where: str) -> list[str]:
             f"{where}: names nothing the scan can find ({', '.join(SIGNALS)}); add one, or `no_signal` with the reason"
         )
     if row["status"] == "latent":
-        if not row.get("activation_env") and not row.get("no_boot_check"):
-            errors.append(f"{where}: a latent row needs `activation_env` or `no_boot_check` with the reason")
+        if not row.get("activation_env"):
+            errors.append(f"{where}: a latent row needs `activation_env`")
     elif not all(_bilingual(row["copy"].get(name)) for name in LISTED_COPY_FIELDS):
         errors.append(f"{where}: a listed row needs de/en {LISTED_COPY_FIELDS} in `copy`")
     elif row["contract"] == "none" and row["transfer"] != "eea" and not _bilingual(row["copy"].get("transfer")):
@@ -307,37 +300,17 @@ PRUNED_DIRS = frozenset(
 )
 
 
-def _tracked(roots: tuple[str, ...], repo_root: Path) -> list[Path] | None:
-    if not (repo_root / ".git").exists():
-        return None
-    parts = [Path(name) for name in repo_files(repo_root, *roots)]
-    return [repo_root / p for p in parts if not PRUNED_DIRS.intersection(p.parts)]
-
-
 @functools.cache
-def _files_cached(roots: tuple[str, ...], repo_root: Path) -> tuple[Path, ...]:
-    tracked = _tracked(roots, repo_root)
-    if tracked is not None:
-        return tuple(p for p in tracked if p.suffix in SUFFIXES and not _skipped(p, repo_root))
-    found = []
-    for root in roots:
-        path = repo_root / root
-        if path.is_file():
-            found.append(path)
-            continue
-        for directory, subdirs, names in os.walk(path):
-            subdirs[:] = sorted(d for d in subdirs if d not in PRUNED_DIRS and not d.endswith(".egg-info"))
-            found += [Path(directory) / name for name in sorted(names)]
+def _files(roots: tuple[str, ...], repo_root: Path) -> tuple[Path, ...]:
+    listed = [Path(name) for name in repo_files(repo_root, *roots)]
+    found = [repo_root / p for p in listed if not PRUNED_DIRS.intersection(p.parts)]
     return tuple(p for p in found if p.suffix in SUFFIXES and not _skipped(p, repo_root))
-
-
-def _files(roots: tuple[str, ...], repo_root: Path) -> list[Path]:
-    return list(_files_cached(roots, repo_root))
 
 
 @functools.cache
 def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="ignore")
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    return RUST_TEST_MODULE.sub("", text) if path.suffix == ".rs" else text
 
 
 def _skipped(path: Path, repo_root: Path) -> bool:
@@ -361,7 +334,7 @@ def _env_sources(repo_root: Path) -> list[Path]:
 
 def scan_env(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in _files(RUNTIME_ROOTS, repo_root) + _env_sources(repo_root) if paths is None else paths:
+    for path in [*_files(RUNTIME_ROOTS, repo_root), *_env_sources(repo_root)] if paths is None else paths:
         text = _text(path)
         for pattern in ENV_PATTERNS:
             for name in pattern.findall(text):
@@ -425,32 +398,8 @@ def scan_destinations(repo_root: Path = REPO_ROOT) -> set[str]:
     return found
 
 
-PY_MANIFESTS = (
-    "pyproject.toml",
-    "apps/agent-host/pyproject.toml",
-    "packages/agent/pyproject.toml",
-    "packages/knowledge-layer/pyproject.toml",
-    "packages/ris-adapter/pyproject.toml",
-    "packages/tavily-web-search/pyproject.toml",
-    "packages/ifc-spatial-py/pyproject.toml",
-)
-JS_MANIFESTS = ("apps/workspace/package.json", "apps/cms/package.json", "apps/website/package.json")
-
-
 def scan_packages(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
-    found: dict[str, set[str]] = {}
-    for manifest in PY_MANIFESTS:
-        path = repo_root / manifest
-        if path.is_file():
-            for spec in tomllib.loads(path.read_text(encoding="utf-8")).get("project", {}).get("dependencies", []):
-                name = re.split(r"[<>=\[;~! ]", spec, maxsplit=1)[0].lower().replace("_", "-")
-                found.setdefault(f"py:{name}", set()).add(manifest)
-    for manifest in JS_MANIFESTS:
-        path = repo_root / manifest
-        if path.is_file():
-            for name in json.loads(path.read_text(encoding="utf-8")).get("dependencies", {}):
-                found.setdefault(f"js:{name}", set()).add(manifest)
-    return found
+    return scan_manifests(repo_root, PRUNED_DIRS)
 
 
 def registered_packages(register: Register) -> set[str]:
@@ -489,8 +438,6 @@ def latent_config_errors(register: Register, repo_root: Path = REPO_ROOT) -> lis
 
 
 def _containing(repo_root: Path, needles: set[str]) -> list[Path]:
-    if not (repo_root / ".git").exists():
-        return [*_files(RUNTIME_ROOTS, repo_root), *_env_sources(repo_root)]
     untracked = () if "GIT_INDEX_FILE" in os.environ else ("--untracked",)
     patterns = [arg for needle in sorted(needles) for arg in ("-e", needle)]
     found = subprocess.run(

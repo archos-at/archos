@@ -4,10 +4,6 @@
 import { describe, test, expect } from 'vitest'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import {
-  AGENT_AUTHORED_LANE,
-  MAIL_LANE,
-  MAIL_LANE_LABEL,
-  OFFICE_MAIL_LANE,
   CITATION_KEY_QUALIFIERS,
   SHELVES,
   accentForLane,
@@ -20,7 +16,6 @@ import {
   type Shelf,
   type SourceKind,
 } from './source-kinds'
-import { LEGACY_AGENT_AUTHORED_LANE, isAgentLane } from './legacy-lane-names'
 
 describe('asSourceKind', () => {
   test('accepts the four canonical kinds', () => {
@@ -40,7 +35,6 @@ describe('asSourceKind', () => {
 describe('the German spellings a stored lane still carries', () => {
   test('a lane reads as its English key, and still means the same kind and tag', () => {
     expect(modernizeLane('baurecht_oib_leitfaden')).toBe('building_law_oib_guide')
-    expect(modernizeLane('buero_piloti')).toBe(LEGACY_AGENT_AUTHORED_LANE)
     expect(modernizeLane('norm_extern')).toBe('external_standard')
     expect(kindForLane('baurecht_land')).toBe('building_law')
     expect(kindForLane('behoerde')).toBe('building_law')
@@ -77,40 +71,31 @@ describe('authorityTag', () => {
 })
 
 describe('the agent-authored lane', () => {
-  test('is a sub-label inside the office kind, never a kind of its own', () => {
-    expect(AGENT_AUTHORED_LANE).toBe('office_agent')
-    expect(kindForLane(AGENT_AUTHORED_LANE)).toBe('office')
-    expect(asSourceKind(AGENT_AUTHORED_LANE)).toBeUndefined()
-  })
+  const lanes = ['office_agent', modernizeLane('buero_piloti')]
 
-  test('its old key still reads as the same lane, kind and tag', () => {
-    expect(isAgentLane(AGENT_AUTHORED_LANE)).toBe(true)
-    expect(isAgentLane(LEGACY_AGENT_AUTHORED_LANE)).toBe(true)
-    expect(isAgentLane('office')).toBe(false)
-    expect(kindForLane(LEGACY_AGENT_AUTHORED_LANE)).toBe('office')
-    expect(asSourceKind(LEGACY_AGENT_AUTHORED_LANE)).toBeUndefined()
-    expect(authorityTag(LEGACY_AGENT_AUTHORED_LANE)).toBeNull()
+  test('is a sub-label inside the office kind, never a kind of its own, under its old key too', () => {
+    for (const lane of lanes) {
+      expect(kindForLane(lane)).toBe('office')
+      expect(asSourceKind(lane)).toBeUndefined()
+    }
   })
 
   test('carries no authority tag — it is not a rung of the legal ladder', () => {
-    expect(authorityTag(AGENT_AUTHORED_LANE)).toBeNull()
+    for (const lane of lanes) expect(authorityTag(lane)).toBeNull()
   })
 })
 
 describe('the mail lanes', () => {
   test("are sub-labels inside the shelf's kind, never a kind of their own", () => {
-    expect(MAIL_LANE).toBe('project_mail')
-    expect(OFFICE_MAIL_LANE).toBe('office_mail')
-    expect(kindForLane(MAIL_LANE)).toBe('project')
-    expect(kindForLane(OFFICE_MAIL_LANE)).toBe('office')
-    expect(asSourceKind(MAIL_LANE)).toBeUndefined()
-    expect(MAIL_LANE_LABEL).toBe('E-Mail')
+    expect(kindForLane('project_mail')).toBe('project')
+    expect(kindForLane('office_mail')).toBe('office')
+    expect(asSourceKind('project_mail')).toBeUndefined()
   })
 
   test('carry no authority tag, whoever sent the mail', () => {
-    expect(authorityTag(MAIL_LANE)).toBeNull()
-    expect(authorityTag(OFFICE_MAIL_LANE)).toBeNull()
-    expect(accentForLane(MAIL_LANE, 'project')).toBe('project')
+    expect(authorityTag('project_mail')).toBeNull()
+    expect(authorityTag('office_mail')).toBeNull()
+    expect(accentForLane('project_mail', 'project')).toBe('project')
   })
 })
 

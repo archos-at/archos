@@ -104,11 +104,8 @@ export async function fetchLevelPage(
   }
 }
 
-export async function fetchShelfSummary(
-  url: string,
-  { signal, fetcher = fetch }: { signal?: AbortSignal; fetcher?: Fetcher } = {},
-): Promise<ShelfSummary> {
-  const body = await getJson(url, signal, fetcher)
+export async function fetchShelfSummary(url: string, { signal }: { signal?: AbortSignal } = {}): Promise<ShelfSummary> {
+  const body = await getJson(url, signal, fetch)
   if (!isRecord(body) || !Array.isArray(body.folders) || !Array.isArray(body.failed)) throw new LevelFetchError(0)
   return {
     folders: body.folders as ShelfSummary['folders'],

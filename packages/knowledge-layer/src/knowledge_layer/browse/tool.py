@@ -30,167 +30,34 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import FunctionRef
 from nat.plugin_api import register_function
 
-from .compare import _PREVIOUS_WORDS  # noqa: F401
-from .compare import _change_line_between  # noqa: F401
-from .compare import _stored_chunks  # noqa: F401
-from .compare import compare_files  # noqa: F401
-from .compare import resolve_compare  # noqa: F401
-from .matches import MAX_DISTINCT_CHARS  # noqa: F401
-from .matches import MAX_DISTINCT_FILES  # noqa: F401
-from .matches import MAX_DISTINCT_MATCHES  # noqa: F401
-from .matches import MAX_DISTINCT_PAGES  # noqa: F401
-from .matches import MAX_MATCH_CHUNKS  # noqa: F401
-from .matches import MAX_MATCH_PASSAGES  # noqa: F401
-from .matches import MAX_TRACKED_STRINGS  # noqa: F401
-from .matches import FileMatches  # noqa: F401
-from .matches import _distinct_lines  # noqa: F401
-from .matches import _matched_strings  # noqa: F401
-from .matches import _occurrences  # noqa: F401
-from .matches import distinct_matches  # noqa: F401
-from .matches import group_matches  # noqa: F401
-from .matches import label_namesakes  # noqa: F401
-from .matches import pick_passages  # noqa: F401
-from .messages import MAX_CONTEXT_LINES  # noqa: F401
-from .messages import MAX_SNIPPET_LINES  # noqa: F401
-from .messages import _chunk_snippets  # noqa: F401
-from .messages import _context_lines  # noqa: F401
-from .messages import _context_ranges  # noqa: F401
-from .messages import _line_spans  # noqa: F401
-from .messages import match_snippets  # noqa: F401
-from .messages import match_table  # noqa: F401
-from .messages import no_match_message  # noqa: F401
-from .messages import search_failed_message  # noqa: F401
-from .patterns import _CAPPED_WITHOUT_OWN_MATCH  # noqa: F401
-from .patterns import _EQUIVALENT  # noqa: F401
-from .patterns import _INFLECTED_MIN_CHARS  # noqa: F401
-from .patterns import _INFLECTION_ENDINGS  # noqa: F401
-from .patterns import _NEEDS_A_ANCHOR  # noqa: F401
-from .patterns import _SEPARATOR  # noqa: F401
-from .patterns import _SEPARATOR_CHARS  # noqa: F401
-from .patterns import _STEM_MIN_CHARS  # noqa: F401
-from .patterns import _TOKEN  # noqa: F401
-from .patterns import _TOO_COSTLY  # noqa: F401
-from .patterns import _TOO_COSTLY_SCAN  # noqa: F401
-from .patterns import MAX_ALTERNATIVES  # noqa: F401
-from .patterns import MAX_PATTERN_CHARS  # noqa: F401
-from .patterns import MAX_USER_PATTERN_CHARS  # noqa: F401
-from .patterns import MIN_PHRASE_CHARS  # noqa: F401
-from .patterns import WHOLE_WORD_MAX_CHARS  # noqa: F401
-from .patterns import _phrase_pattern  # noqa: F401
-from .patterns import inflection_stem  # noqa: F401
-from .patterns import phrase_pattern  # noqa: F401
-from .patterns import split_alternatives  # noqa: F401
-from .patterns import stemmed_pattern  # noqa: F401
-from .patterns import user_pattern  # noqa: F401
-from .render import MAX_CHAIN_CHANGE_CHARS  # noqa: F401
-from .render import MAX_CHANGE_CHARS  # noqa: F401
-from .render import _change_bit  # noqa: F401
-from .render import _change_text  # noqa: F401
-from .render import _compared_with_own_upload  # noqa: F401
-from .render import _in_flight_line  # noqa: F401
-from .render import _row_line  # noqa: F401
-from .render import _scope_of  # noqa: F401
-from .render import render_listing  # noqa: F401
-from .revisions import _EXTENSION  # noqa: F401
-from .revisions import MAX_CHAIN_CANDIDATES  # noqa: F401
-from .revisions import MAX_CHAIN_LINES  # noqa: F401
-from .revisions import _by_title_block  # noqa: F401
-from .revisions import _chain_candidates  # noqa: F401
-from .revisions import _chain_line  # noqa: F401
-from .revisions import _chain_members  # noqa: F401
-from .revisions import _chain_order  # noqa: F401
-from .revisions import _name_order  # noqa: F401
+from .compare import compare_files
+from .compare import resolve_compare
+from .render import _scope_of
+from .render import render_listing
 from .revisions import _resolve_chain
-from .revisions import _series_ident  # noqa: F401
-from .revisions import _sheet_order  # noqa: F401
-from .revisions import _with_supersedes  # noqa: F401
-from .revisions import render_revisions  # noqa: F401
-from .rows import _SHELF_LABELS  # noqa: F401
-from .rows import DEFAULT_PAGE_SIZE  # noqa: F401
-from .rows import KNOWN_SHELVES  # noqa: F401
-from .rows import MAX_FOLDER_LINES  # noqa: F401
-from .rows import MAX_PAGE_SIZE  # noqa: F401
-from .rows import MAX_ROW_FACTS  # noqa: F401
-from .rows import MAX_ROW_REFERENCES  # noqa: F401
-from .rows import MAX_SUMMARY_CHARS  # noqa: F401
-from .rows import MAX_TOPIC_COUNTS  # noqa: F401
-from .rows import MAX_TYPE_COUNTS  # noqa: F401
-from .rows import USER_SHELVES  # noqa: F401
-from .rows import FileRow  # noqa: F401
-from .rows import Listing  # noqa: F401
-from .rows import _attr  # noqa: F401
+from .revisions import render_revisions
+from .rows import DEFAULT_PAGE_SIZE
+from .rows import MAX_PAGE_SIZE
+from .rows import USER_SHELVES
+from .rows import FileRow
+from .rows import Listing
 from .rows import _check_shelf
-from .rows import _folder_matches  # noqa: F401
-from .rows import _in_folder  # noqa: F401
-from .rows import _reading_fields  # noqa: F401
-from .rows import _RowKey  # noqa: F401
-from .rows import _state_label  # noqa: F401
-from .rows import _subfolders  # noqa: F401
-from .rows import _topic_profile  # noqa: F401
-from .rows import _type_profile  # noqa: F401
-from .rows import confirmed_revision_marks  # noqa: F401
-from .rows import file_row  # noqa: F401
-from .rows import file_rows  # noqa: F401
-from .rows import on_shelves  # noqa: F401
-from .rows import revision_marks  # noqa: F401
-from .rows import select_files  # noqa: F401
-from .rows import title_block_marks  # noqa: F401
-from .scope import _STEMMED_NOTE  # noqa: F401
-from .scope import _TOLERATED  # noqa: F401
-from .scope import _TOLERATED_REGEX  # noqa: F401
-from .scope import ShelfScope  # noqa: F401
-from .scope import _candidate_lines  # noqa: F401
-from .scope import _collection_names  # noqa: F401
-from .scope import _failed_note  # noqa: F401
-from .scope import _scope_statement  # noqa: F401
-from .scope import _shelf_lines  # noqa: F401
-from .scope import _wanted  # noqa: F401
-from .scope import shelf_scopes  # noqa: F401
-from .search import SEARCH_SHELVES  # noqa: F401
-from .search import _candidate_counts  # noqa: F401
-from .search import _collection_filter  # noqa: F401
-from .search import _has_literal_word  # noqa: F401
-from .search import entries_on_shelf  # noqa: F401
-from .text import _FOLD  # noqa: F401
+from .rows import on_shelves
+from .rows import select_files
 from .text import _coerce_int
-from .text import _pages_label  # noqa: F401
-from .text import _shorten  # noqa: F401
-from .text import _words  # noqa: F401
-from .text import fold  # noqa: F401
 from .tool_text import _LIST_FILES_DESCRIPTION
-from .tree import DEFAULT_TREE_DEPTH  # noqa: F401
-from .tree import MAX_CARD_FILES  # noqa: F401
-from .tree import MAX_CARD_SUBFOLDERS  # noqa: F401
-from .tree import MAX_CURRENT_LINES  # noqa: F401
-from .tree import MAX_REPLACED_NAMES  # noqa: F401
-from .tree import MAX_TREE_CARDS  # noqa: F401
-from .tree import MAX_TREE_DEPTH  # noqa: F401
-from .tree import TREE_PARAGRAPH  # noqa: F401
-from .tree import FolderCard  # noqa: F401
+from .tree import DEFAULT_TREE_DEPTH
+from .tree import MAX_TREE_DEPTH
 from .tree import ShelfCards
-from .tree import _card_ancestors  # noqa: F401
-from .tree import _card_lines  # noqa: F401
-from .tree import _card_order  # noqa: F401
-from .tree import _confirmed_head  # noqa: F401
-from .tree import _count  # noqa: F401
-from .tree import _current_lines  # noqa: F401
-from .tree import _folder_card  # noqa: F401
-from .tree import _revision_series  # noqa: F401
-from .tree import _Series  # noqa: F401
-from .tree import _series_label  # noqa: F401
-from .tree import abstract_lines  # noqa: F401
-from .tree import folder_cards  # noqa: F401
+from .tree import abstract_lines
+from .tree import folder_cards
 from .tree import render_shelf_trees
-from .tree import render_tree  # noqa: F401
 from .turn import PERSONAL_SHELF_CLOSED
-from .turn import TurnRows  # noqa: F401
-from .turn import _entry_shelf  # noqa: F401
-from .turn import _readable_rows  # noqa: F401
-from .turn import _scope_entries  # noqa: F401
-from .turn import _session_collection  # noqa: F401
+from .turn import TurnRows
+from .turn import _readable_rows
 from .turn import personal_shelf_rows
-from .turn import restrict_rows_to_turn  # noqa: F401
-from .turn import shelf_restricted_message  # noqa: F401
+from .turn import restrict_rows_to_turn
+from .turn import shelf_restricted_message
 from .turn import turn_shelves
 from .turn import unread_here
 from .versions import version_blocks
@@ -198,9 +65,6 @@ from .versions import version_blocks
 logger = logging.getLogger(__name__)
 
 ListShelf = Literal["project", "office_shelf", "session", "base", "personal"]
-
-
-_EQUIVALENT.update({"ae": _EQUIVALENT["ä"], "oe": _EQUIVALENT["ö"], "ue": _EQUIVALENT["ü"], "ss": _EQUIVALENT["ß"]})
 
 
 def shelf_and_folder(folder: str | None) -> tuple[str | None, str | None]:
@@ -446,7 +310,7 @@ async def _revisions_answer(
         )
         if pair is None:
             return refusal
-        return await compare_files(pair)
+        return await compare_files(pair, outcome)
     outcome.completed = True
     text = render_revisions(turn.rows, revisions_of or "", shelf=shelf, default_shelves=turn.own_shelves, folder=folder)
     members, refusal = _resolve_chain(

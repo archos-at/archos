@@ -8,6 +8,7 @@ import { previewDesignSystem } from '@/adapters/api/design-systems-client'
 import { BusyButton } from '@/components/ui/busy-button'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
+import { saveBlob } from '@/lib/browser-download'
 import type { DesignPreviewFormat } from '@/shared/design-systems/preview'
 
 const FORMATS: readonly (readonly [DesignPreviewFormat, typeof FileText])[] = [
@@ -16,15 +17,6 @@ const FORMATS: readonly (readonly [DesignPreviewFormat, typeof FileText])[] = [
   ['pptx', Presentation],
   ['xlsx', FileSpreadsheet],
 ]
-
-function download(file: Blob, name: string): void {
-  const url = URL.createObjectURL(file)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
 
 /** Real files in the saved look, each made and downloaded on its own press. */
 export function DesignSystemPreview({ id, dirty }: { id: string; dirty: boolean }): JSX.Element {
@@ -35,7 +27,7 @@ export function DesignSystemPreview({ id, dirty }: { id: string; dirty: boolean 
     setMaking(format)
     try {
       const sample = await previewDesignSystem(id, format)
-      download(sample.file, sample.name)
+      saveBlob(sample.file, sample.name)
     } catch (error) {
       const unavailable = error instanceof ApiRequestError && error.status === 503
       toast.error(t(unavailable ? 'preview.unavailable' : 'preview.failed'))

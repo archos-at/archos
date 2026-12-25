@@ -95,9 +95,6 @@ export const chat = {
     placeholderPersonal: 'Ask {productName} anything …',
     placeholderSubject: 'Ask a question …',
     placeholderResting: 'Ask a follow-up …',
-    sources: 'Data basis',
-    sourcesAria: 'Data basis — {enabled} of {total} sources enabled. Opens the data sources panel.',
-    sourcesActiveMobile: '{count, plural, one {# source} other {# sources}} active',
   },
   dictation: {
     start: 'Dictate',
@@ -240,7 +237,6 @@ export const chat = {
     pages: 'pp. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
-    more: '+{count} more',
     showAll: 'Show all {count} sources',
     sheetDescription: 'Every source this answer cites.',
     count: '{count, plural, one {# source} other {# sources}}',
@@ -253,6 +249,7 @@ export const chat = {
     copyCitationAria: 'Copy citation for {label}',
     copyFailed: 'The citation could not be copied.',
     citeAll: 'Cite',
+    copiedAsPlainList: 'The {format} export failed. A plain source list was copied instead.',
     citeAsLabel: 'Copy all sources as',
     formats: {
       quotes: { label: 'Quoted passages', hint: 'The cited sentences, as a list' },
@@ -416,11 +413,16 @@ export const chat = {
     replace: 'Replace draft',
     keep: 'Keep draft',
   },
+  draftKept: {
+    title: 'Your message box still holds a draft',
+    description: 'This was not inserted: "{text}"',
+  },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
     renameAria: 'Rename session — click to edit the title',
     renameTitled: 'Rename “{title}”',
     renameInputAria: 'Session title',
+    renameFailed: 'The new title was not saved.',
   },
   cards: {
     askAbout: {
@@ -1040,17 +1042,12 @@ export const chat = {
         someone: 'someone',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'high confidence',
-      confidenceMedium: 'medium confidence',
-      confidenceLow: 'low confidence',
-    },
     schematics: {
       daylight: {
         glassArea: 'Glazed area',
         window: 'Window',
         obstruction: '45° daylight angle — {label}',
-        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² (10 %).',
+        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² ({share} %).',
         obstructionPierces: 'The obstruction pierces the 45° daylight cone.',
       },
       egress: {
@@ -1127,9 +1124,6 @@ export const chat = {
     },
     plan: {
       points: 'Sections',
-      addPoint: 'Add a section',
-      addPlaceholder: 'Add another section …',
-      removePoint: 'Remove section: {point}',
       genre: 'Kind of report',
       genres: {
         inspection_report: 'Compliance review',
@@ -1144,29 +1138,13 @@ export const chat = {
         label: 'Documents',
         basis: 'Read in full:',
         excluded: 'Excluded:',
-        none: 'No documents named — the research reads what it finds.',
-        choose: 'Choose documents',
-        removeRead: 'No longer read in full: {name}',
-        removeExcluded: 'No longer excluded: {name}',
       },
-      frame: 'Sources',
-      frameNote: 'The sources selected in the composer. Change them there before approving.',
     },
     needsInput: '{productName} needs your input',
     receivedInput: '{productName} received your input',
     awaitingOther: '{productName} is waiting for {name}',
     awaitingSomeone: '{productName} is waiting for another participant',
-    approvePlan: 'Approve plan',
-    startResearch: 'Start research',
-    answerShallow: 'Answer briefly instead',
-    answerShallowAria: 'Answer the question briefly, without deep research',
-    cancelResearch: 'Cancel',
-    cancelResearchAria: 'Cancel the research',
-    selectOption: 'Select option: {option}',
     yourResponse: 'Your response:',
-    approvalInstructionThreeWay:
-      'Start the research, have your question answered briefly instead, or cancel.',
-    durationHint: 'Research takes a few minutes and costs more than a short answer.',
     planPreviewHeading: 'Research plan',
     planTitleLabel: 'Title:',
     planSectionsLabel: 'Sections:',
@@ -1424,9 +1402,7 @@ export const chat = {
         taskDelete: { doing: 'Deletes a task', done: 'Task deleted', name: 'Delete a task' },
         taskRun: { doing: 'Runs a task now', done: 'Task started', name: 'Run a task now' },
         taskRunCancel: { doing: 'Stops a run', done: 'Run stopped', name: 'Stop a run' },
-        taskRunAddDocument: { doing: 'Adds a document to a run', done: 'Document added to the run', name: 'Add a document to a run' },
         taskRunReview: { doing: 'Reviews a finished run', done: 'Run reviewed', name: 'Review a run' },
-        taskRunWriteNow: { doing: 'Asks the run for its report now', done: 'Report requested', name: 'Ask for the report now' },
         taskTemplatesRead: { doing: 'Reads the task templates', done: 'Task templates read', name: 'Read the task templates' },
         taskTemplateSave: { doing: 'Saves a task as a template', done: 'Template saved', name: 'Save a task as a template' },
         taskTemplateUpdate: { doing: 'Changes a task template', done: 'Template changed', name: 'Change a task template' },
@@ -2202,11 +2178,16 @@ export const chat = {
     showDetails: 'Show details',
     hideDetails: 'Hide details',
     retry: 'Try again',
-    reference: 'Support reference',
-    referenceCopyAria: 'Copy reference {id}',
-    referenceCopied: 'Reference copied',
   },
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Answer took too long',
+      message: 'The answer took too long and was stopped. Please ask again, perhaps more narrowly.',
+    },
+    providerBusy: {
+      title: 'AI provider at capacity',
+      message: 'The AI provider is at capacity for the moment, so there is no answer. Please ask again in a minute.',
+    },
     connectionLost: {
       title: 'Connection lost',
       message: 'Lost connection to the server. Please check your network.',
@@ -2269,9 +2250,7 @@ export const chat = {
     },
     researchQueueFull: {
       title: 'Research is busy',
-      full: 'The research queue is currently full.',
       message: 'The research queue is currently full. Please resend your request in a moment.',
-      retryHint: 'Please try again in about {seconds, plural, one {# second} other {# seconds}}.',
     },
   },
   budgetExhausted: {
@@ -2561,6 +2540,7 @@ export const chat = {
     expectedLabel: 'What should a good answer have contained?',
     expectedPlaceholder: 'e.g. parapet height 1.00 m per OIB-RL 4',
     commentSubmit: 'Send note',
+    noteNotSaved: 'Your note could not be saved. The text is still here, please send it again.',
   },
   retryThorough: {
     action: 'Answer again, more thoroughly',

@@ -11,8 +11,8 @@ import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { AutomationPanel } from '@/features/automation/components/automation-panel'
 import { RecommendedPanel } from '@/features/automation/components/recommended-panel'
+import { TasksPanel } from '@/features/tasks/components/tasks-panel'
 import { NO_TOURS } from '@/lib/onboarding/product-tour'
 import type { OverviewProject } from '@/lib/projects/overview-project'
 import { AUTOMATION_PROJECT_ID, installAutomationShim } from '../../_fixtures/automation'
@@ -82,7 +82,7 @@ function ProjectPage({ section, place }: { section: string; place: string | unde
       {section === 'automation' && place === 'recommended' ? (
         <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
       ) : section === 'automation' ? (
-        <AutomationPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+        <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
       ) : (
         <NotWired />
       )}
@@ -105,7 +105,7 @@ export default function WorkspacePreviewPage(): JSX.Element {
   const [, , scope, projectId, section, place] = pathname.split('/')
   const inProject = scope === 'projects' && projectId === AUTOMATION_PROJECT_ID
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <AppShellChrome
           projects={PROJECTS}
@@ -113,12 +113,10 @@ export default function WorkspacePreviewPage(): JSX.Element {
           organizationName="Architekturbüro Nord"
           authRequired={false}
           canManageOrganization={false}
-          canViewOrganization
           canManagePlatform={false}
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
-          showModels={false}
           tours={NO_TOURS}
           overlay={null}
         >

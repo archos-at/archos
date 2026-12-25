@@ -95,6 +95,19 @@ describe('a picture that is pasted', () => {
     expect([page.failed, waiting(page), blocks(page)]).toEqual([['a.png'], [], ['Oben']])
   })
 
+  it('is told when the page was left before it arrived, which keeps the tab open until then', async () => {
+    const asksBeforeClosing = (): boolean => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    const page = pastingPage('Oben')
+    page.paste({ files: [picture('a.png'), picture('b.png'), picture('c.png')] })
+    expect(asksBeforeClosing()).toBe(true)
+    closeEditedPages()
+    await page.uploads[0]?.arrive()
+    await page.uploads[1]?.fail()
+    expect([asksBeforeClosing(), page.leftBehind]).toEqual([true, []])
+    await page.uploads[2]?.arrive()
+    expect([asksBeforeClosing(), page.failed, page.leftBehind]).toEqual([false, ['b.png'], ['a.png', 'c.png']])
+  })
+
   it('is taken as the file where the clipboard holds one beside its address', () => {
     const page = pastingPage('Oben')
     page.paste({ html: '<meta charset="utf-8"><img src="https://news.example/a.jpg">', files: [picture('a.png')] })

@@ -22,7 +22,7 @@ const view = (decision: 'confirmed' | 'declined' | null): OfficeConventionsView 
 
 const renderCard = () =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <OfficeConventionsCard />
     </I18nProvider>
   )
@@ -52,7 +52,7 @@ describe('OfficeConventionsCard', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     render(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <OfficeConventionsCard initial={view(null)} />
       </I18nProvider>
     )

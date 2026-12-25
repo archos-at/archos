@@ -7,6 +7,7 @@ import { ANSWER_PROVENANCE_FIELDS } from '@/lib/conversations/message-provenance
 import { encodeCitations } from '../lib/citations'
 import { turnRowIndex } from '../lib/turn-row'
 import { isConfirmedOnServer, markConversationOnServer } from '../conversation-on-server'
+import { conversationById } from '../lib/conversation-records'
 import { addUnsaved, forgetUnsaved, type ChatWrite, type NewChat } from '../lib/unsaved-chats'
 import { pageOwner } from '@/shared/session/page-owner'
 import { recordCreateFailed, recordCreateStarted, recordCreatedTemporary } from '../lib/temporary-created'
@@ -49,12 +50,10 @@ const newChatOf = (conversation: Conversation): NewChat => ({
 })
 
 const conversationOf = (
-  { currentConversation, conversations }: Pick<ChatStore, 'currentConversation' | 'conversations'>,
+  state: Pick<ChatStore, 'currentConversation' | 'conversations'>,
   conversationId?: string
-): Conversation | null => {
-  if (conversationId === undefined || conversationId === currentConversation?.id) return currentConversation
-  return conversations.find((conversation) => conversation.id === conversationId) ?? null
-}
+): Conversation | null =>
+  conversationId === undefined ? state.currentConversation : (conversationById(state, conversationId) ?? null)
 
 export const forgetServerConversation = (conversationId: string): void => {
   ensuredServerConversations.delete(conversationId)
@@ -110,14 +109,12 @@ export const createConversationPersistenceSlice: StateCreator<
         messageType: message.messageType,
         metadata: {
           ...(message.errorData && { errorData: message.errorData }),
-          ...(message.fileData && { fileData: message.fileData }),
           ...(message.cards && { cards: message.cards }),
           ...(message.answerMeta && { answerMeta: message.answerMeta }),
           ...(message.stopped && {
             provenance: { stopped: true, ...(message.interrupted && { interrupted: true }) },
           }),
           ...(message.cardInteractions && { cardInteractions: message.cardInteractions }),
-          ...(message.enabledDataSources && { enabledDataSources: message.enabledDataSources }),
           ...(message.messageFiles && { messageFiles: message.messageFiles }),
           ...(message.answerExcerpt && { answerExcerpt: message.answerExcerpt }),
           ...(message.replacesMessageId && { replacesMessageId: message.replacesMessageId }),

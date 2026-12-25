@@ -149,7 +149,7 @@ export interface TopLevelFunction {
 interface ResolvedCall {
   target: string
   conditional: boolean
-  discarded: boolean
+  discarded: () => boolean
 }
 
 function topLevelFunctions(file: string): TopLevelFunction[] {
@@ -157,13 +157,18 @@ function topLevelFunctions(file: string): TopLevelFunction[] {
   return source ? functionsInSource(source) : []
 }
 
+const moduleFiles = new Map<string, string>()
 function moduleFile(fromRel: string, specifier: string): string | null {
   let base: string
   if (specifier.startsWith('@/')) base = specifier.slice(2)
   else if (specifier.startsWith('.')) base = join(fromRel, '..', specifier).replace(/\\/g, '/')
   else return null
+  const known = moduleFiles.get(base)
+  if (known !== undefined) return known
   const candidates = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]
-  return candidates.find((candidate) => /\.tsx?$/.test(candidate) && existsSync(srcPath(candidate))) ?? `${base}.ts`
+  const file = candidates.find((candidate) => /\.tsx?$/.test(candidate) && existsSync(srcPath(candidate))) ?? `${base}.ts`
+  moduleFiles.set(base, file)
+  return file
 }
 
 const parsedSources = new Map<string, ts.SourceFile | null>()
@@ -182,8 +187,12 @@ function isDefaultExport(statement: ts.Statement): boolean {
   return (ts.getCombinedModifierFlags(statement) & ts.ModifierFlags.Default) !== 0
 }
 
-function declaredNames(source: ts.SourceFile): Set<string> {
+const namesDeclared = new WeakMap<ts.SourceFile, ReadonlySet<string>>()
+function declaredNames(source: ts.SourceFile): ReadonlySet<string> {
+  const known = namesDeclared.get(source)
+  if (known) return known
   const names = new Set<string>()
+  namesDeclared.set(source, names)
   for (const statement of source.statements) {
     if (isDefaultExport(statement)) names.add('default')
     if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) names.add(statement.name.text)
@@ -499,7 +508,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         const target = resolve(node.expression, thisPrefix)
         const optional = ts.isCallExpression(node) && node.questionDotToken !== undefined
-        const discarded = ts.isCallExpression(node) && resultDiscarded(node, unit.node)
+        const discarded = () => ts.isCallExpression(node) && resultDiscarded(node, unit.node)
         if (target) ordered.push({ end: node.getEnd(), target, conditional: conditional || optional, discarded })
         if (target && FILE_SERVICE_READS.has(target)) fn.buildsObjectRead = true
       }
@@ -542,7 +551,7 @@ export function accessCheckedFirst(functions: readonly TopLevelFunction[]): Set<
   }
   const checked = new Set<string>()
   const asks = (call: ResolvedCall): boolean =>
-    !call.conditional && !call.discarded && (call.target === ACCESS_CHECK || checked.has(call.target))
+    !call.conditional && (call.target === ACCESS_CHECK || checked.has(call.target)) && !call.discarded()
   for (let grew = true; grew; ) {
     grew = false
     for (const fn of functions) {

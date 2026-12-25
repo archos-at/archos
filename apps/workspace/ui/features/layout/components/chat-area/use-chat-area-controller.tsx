@@ -21,7 +21,6 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { useShowReasoningSkills } from '@/lib/user-preferences/use-show-reasoning-skills'
 import {
   isDisplayableMessage,
   isTransientConnectionError,
@@ -81,7 +80,6 @@ export function useChatAreaController({
   const tChat = useTranslations(chatCopy)
   const { user } = useAuth()
   const currentUserId = user?.id ?? null
-  const { showReasoningSkills } = useShowReasoningSkills()
 
   const {
     shared,
@@ -172,6 +170,8 @@ export function useChatAreaController({
   )
 
   const messages = currentConversation?.messages
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
   const standingMessages = useMemo(() => withoutReplacedQuestions(messages ?? []), [messages])
   const displayableMessages = useMemo(
     () => standingMessages.filter(isDisplayableMessage),
@@ -349,16 +349,17 @@ export function useChatAreaController({
   const handleErrorRetry = useCallback(
     (messageId: string) => {
       instantExitIdsRef.current.add(messageId)
-      for (const message of messages ?? []) {
+      const shown = messagesRef.current ?? []
+      for (const message of shown) {
         if (message.failed) instantExitIdsRef.current.add(message.id)
       }
-      const question = messages?.findLast((message) => message.messageType === 'user')
+      const question = shown.findLast((message) => message.messageType === 'user')
       if (question) instantExitIdsRef.current.add(question.id)
       retryAtRef.current = performance.now()
       dismissErrorCard(messageId)
       retryLastUserMessage()
     },
-    [retryLastUserMessage, dismissErrorCard, messages]
+    [retryLastUserMessage, dismissErrorCard]
   )
 
   const showTypingPlaceholder = useMemo(() => {
@@ -386,7 +387,6 @@ export function useChatAreaController({
     t,
     tCollaboration,
     currentUserId,
-    showReasoningSkills,
     shared,
     myRole,
     accessLost,

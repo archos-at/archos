@@ -22,7 +22,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatCard } from '@/components/ui/stat-card'
 import { getKnowledgeBase } from '@/adapters/api/knowledge-client'
-import { DocumentStatusBadge, documentStatusVariant, fileTypeIcon } from '@/features/documents/components/document-status'
+import { DocumentStatusBadge, fileTypeIcon, isCitable } from '@/features/documents/components/document-status'
 import { useLocale, useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import type { KnowledgeBaseStatus, KnowledgeFile, KnowledgeFileState } from '@/lib/knowledge/service'
@@ -185,9 +185,7 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
     const corpusRequest = getKnowledgeBase()
     const documentsRequest = fetchListingPages<ProjectDocument>(
       `/api/documents?projectId=${encodeURIComponent(projectId)}`
-    )
-      .then(({ documents }) => documents)
-      .catch(() => [] as ProjectDocument[])
+    ).then(({ documents }) => documents)
 
     return Promise.all([corpusRequest, documentsRequest])
       .then(([corpus, docs]) => {
@@ -212,7 +210,7 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
         status.summary.removed +
         status.summary.inconsistent
     : 0
-  const readyProjectDocs = documents.filter((doc) => documentStatusVariant(doc.status) === 'success').length
+  const readyProjectDocs = documents.filter(isCitable).length
   const indexed = status ? status.summary.ingested + readyProjectDocs : 0
 
   return (

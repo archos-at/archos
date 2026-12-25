@@ -8,37 +8,33 @@ import { describe, expect, it } from 'vitest'
 import {
   decodeEnvelopeAddress,
   deliveryOutcome,
-  DROPPED_REASONS,
   ENVELOPE_FROM_HEADER,
   ENVELOPE_TO_HEADER,
-  INBOUND_MAIL_WEBHOOK_PATH,
-  INBOUND_SENDER_TRUSTS,
   MAX_RAW_MESSAGE_BYTES,
   NULL_SENDER,
-  NOT_STAGED_REASONS,
-  PART_RISK_FLAGS,
   REJECT_TEXT_TEMPLATE,
   REJECT_TEXT_WITHOUT_SITE,
   SITE_PLACEHOLDER,
-  SENDER_FLAGS,
-  SENDER_REASONS,
-  SIGNATURE_LIFETIME_SECONDS,
-  SIGNED_COMPONENTS,
   VERDICT_HEADER,
   VERDICT_REJECT,
   type DeliveryOutcome,
 } from './contract'
+import {
+  DROPPED_REASONS,
+  INBOUND_SENDER_TRUSTS,
+  NOT_STAGED_REASONS,
+  PART_RISK_FLAGS,
+  SENDER_FLAGS,
+  SENDER_REASONS,
+} from './inbound-mail-vocabulary'
 import { PUBLIC_SITE_ORIGIN_MAX_LENGTH } from '@/shared/public-site'
 
 interface VerdictContract {
-  path: string
   envelopeToHeader: string
   envelopeFromHeader: string
   verdictHeader: string
   verdictReject: string
   maxRawMessageBytes: number
-  signedComponents: string[]
-  signatureLifetimeSeconds: number
   rejectText: {
     template: string
     placeholder: string
@@ -64,26 +60,20 @@ function loadContract(): VerdictContract {
 describe('the verdict contract with the Email Worker (contracts/inbound-mail-contract.json)', () => {
   const contract = loadContract()
 
-  it('names the same path, headers, size bound, signed components and lifetime', () => {
+  it('names the same headers, size bound and refusal text', () => {
     expect({
-      path: INBOUND_MAIL_WEBHOOK_PATH,
       envelopeToHeader: ENVELOPE_TO_HEADER,
       envelopeFromHeader: ENVELOPE_FROM_HEADER,
       verdictHeader: VERDICT_HEADER,
       verdictReject: VERDICT_REJECT,
       maxRawMessageBytes: MAX_RAW_MESSAGE_BYTES,
-      signedComponents: [...SIGNED_COMPONENTS],
-      signatureLifetimeSeconds: SIGNATURE_LIFETIME_SECONDS,
       rejectText: [REJECT_TEXT_TEMPLATE, SITE_PLACEHOLDER, PUBLIC_SITE_ORIGIN_MAX_LENGTH, REJECT_TEXT_WITHOUT_SITE],
     }).toEqual({
-      path: contract.path,
       envelopeToHeader: contract.envelopeToHeader,
       envelopeFromHeader: contract.envelopeFromHeader,
       verdictHeader: contract.verdictHeader,
       verdictReject: contract.verdictReject,
       maxRawMessageBytes: contract.maxRawMessageBytes,
-      signedComponents: contract.signedComponents,
-      signatureLifetimeSeconds: contract.signatureLifetimeSeconds,
       rejectText: [
         contract.rejectText.template,
         contract.rejectText.placeholder,

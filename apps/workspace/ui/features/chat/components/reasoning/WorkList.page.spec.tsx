@@ -22,7 +22,7 @@ const step = (id: string, fields: Partial<StoredAction>, running = false): WorkR
 
 const show = (rows: WorkRow[]) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <RoundCalls round={{ round: 1, rows, more: [], strayLooks: [], running: false }} />
     </I18nProvider>
   )

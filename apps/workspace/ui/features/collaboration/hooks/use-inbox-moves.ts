@@ -32,7 +32,18 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
   const t = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const { archive, unarchive, unarchiveAll, archiveMany, snooze, unsnooze, refresh } = list
-  const putAway = useUndoableArchive(archive, { takeBack: unarchive })
+  const orSay = useCallback(
+    async (write: Promise<boolean>): Promise<boolean> => {
+      const written = await write
+      if (!written) toast.error(t('inbox.errors.actionFailed'))
+      return written
+    },
+    [t]
+  )
+  const putAway = useUndoableArchive(
+    useCallback((itemId: string) => orSay(archive(itemId)), [orSay, archive]),
+    { takeBack: useCallback((itemId: string) => orSay(unarchive(itemId)), [orSay, unarchive]) }
+  )
   const resolving = useRef(new Map<string, InboxItemView>())
   const [postponing, setPostponing] = useState<ReadonlySet<string>>(new Set())
 
@@ -46,14 +57,14 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
         (cause: unknown) => (status === 'resolved' && cause instanceof AnnotationRequestError && cause.status === 409 ? 'closed-already' : false)
       )
       if (written === 'closed-already') {
-        await archive(itemId)
+        await orSay(archive(itemId))
         return false
       }
       if (!written) toast.error(t('inbox.mark.failed'))
       refresh()
       return written
     },
-    [archive, markClient, refresh, t]
+    [archive, markClient, orSay, refresh, t]
   )
   const close = useUndoableArchive(
     useCallback((itemId: string) => setMark(itemId, 'resolved', 'open'), [setMark]),
@@ -79,33 +90,32 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
     (item: InboxItemView, until: Date): void => {
       const before = item.snoozedUntil ?? null
       setPostponing((current) => new Set(current).add(item.id))
-      void snooze(item.id, until.toISOString()).then((done) => {
+      void orSay(snooze(item.id, until.toISOString())).then((done) => {
         setPostponing((current) => new Set([...current].filter((id) => id !== item.id)))
-        if (!done) return void toast.error(t('inbox.errors.actionFailed'))
-        toast(t('inbox.moved.later', { when: formatReturn(until.toISOString(), locale) }), undoable(t('inbox.undo'), () => void (before ? snooze(item.id, before) : unsnooze(item.id))))
+        if (!done) return
+        toast(t('inbox.moved.later', { when: formatReturn(until.toISOString(), locale) }), undoable(t('inbox.undo'), () => void orSay(before ? snooze(item.id, before) : unsnooze(item.id))))
       })
     },
-    [snooze, unsnooze, locale, t]
+    [snooze, unsnooze, orSay, locale, t]
   )
 
   const bringBack = useCallback(
     (item: InboxItemView): void => {
-      void (item.archived ? unarchive(item.id) : unsnooze(item.id)).then((done) => {
-        if (!done) return void toast.error(t('inbox.errors.actionFailed'))
-        toast(t(item.actionable ? 'inbox.moved.backToDo' : 'inbox.moved.backToNews'))
+      void orSay(item.archived ? unarchive(item.id) : unsnooze(item.id)).then((done) => {
+        if (done) toast(t(item.actionable ? 'inbox.moved.backToDo' : 'inbox.moved.backToNews'))
       })
     },
-    [unarchive, unsnooze, t]
+    [unarchive, unsnooze, orSay, t]
   )
 
   const finishAll = useCallback(
     (items: readonly InboxItemView[], description?: string): void => {
       void archiveMany(items.map((item) => item.id)).then((archivedAt) => {
         if (!archivedAt) return void toast.error(t('inbox.errors.actionFailed'))
-        toast(t('inbox.moved.done'), { ...undoable(t('inbox.undo'), () => void unarchiveAll(archivedAt)), ...(description ? { description } : {}) })
+        toast(t('inbox.moved.done'), { ...undoable(t('inbox.undo'), () => void orSay(unarchiveAll(archivedAt))), ...(description ? { description } : {}) })
       })
     },
-    [archiveMany, unarchiveAll, t]
+    [archiveMany, unarchiveAll, orSay, t]
   )
 
   const leaving = useMemo(() => new Set([...putAway.pendingIds, ...close.pendingIds, ...postponing]), [putAway.pendingIds, close.pendingIds, postponing])

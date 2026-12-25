@@ -129,7 +129,7 @@ export function RevisionsFixture(): JSX.Element {
   const only = params?.get('section')
   const panes = PANES.filter((pane) => !only || pane.id === only)
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="mx-auto flex max-w-5xl flex-col gap-8 p-6">
         {!only && (
           <div>

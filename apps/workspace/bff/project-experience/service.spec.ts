@@ -300,19 +300,16 @@ describe('extractProjectExperience', () => {
           {
             kind: 'decision',
             content: 'Fluchttreppe außen in Stahl statt eines zweiten Stiegenhauses.',
-            outcome: 'accepted',
             evidence: [{ fileName: 'Bescheid.pdf', page: '3', quote: 'Außenstiege' }],
           },
           {
             kind: 'constraint',
             content: 'Brandsperre je Geschoß aus 1 mm Stahlblech.',
-            outcome: 'condition',
             evidence: [{ fileName: 'Bescheid.pdf', page: '', quote: 'Brandsperre' }],
           },
           {
             kind: 'decision',
             content: 'Ohne Beleg, daher nicht gespeichert.',
-            outcome: 'unknown',
             evidence: [],
           },
         ],
@@ -415,13 +412,11 @@ describe('extractProjectExperience', () => {
             {
               kind: 'decision',
               content: 'Honorar der Statikerin pauschal vereinbart.',
-              outcome: 'accepted',
               evidence: [{ ...restricted, quote: 'pauschal' }],
             },
             {
               kind: 'constraint',
               content: 'Brandsperre je Geschoß aus 1 mm Stahlblech.',
-              outcome: 'condition',
               evidence: [{ ...restricted, quote: 'Brandsperre' }, { fileName: 'Bescheid.pdf', page: '3', quote: 'Brandsperre' }],
             },
           ],

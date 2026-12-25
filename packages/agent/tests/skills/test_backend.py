@@ -28,7 +28,7 @@ RICH = Skill(
 
 class TestTheDocument:
     def test_our_parser_reads_back_what_we_serve(self) -> None:
-        parsed = parse_skill_md(skill_document(RICH), expected_dir_name="fire-safety", origin="org")
+        parsed = parse_skill_md(skill_document(RICH), origin="org")
         assert parsed.model_dump() == RICH.model_dump()
 
     def test_the_middleware_lists_what_the_skill_says(self) -> None:
@@ -278,6 +278,21 @@ class TestEverySkillIsAFolder:
         assert failed == {}
         assert sorted(folders["house-rules"]) == ["SKILL.md", "assets/logo.png", "scripts/area.js"]
         assert folders["house-rules"]["assets/logo.png"] == b"\x89PNG\x00\x01"
+
+    def test_grep_finds_wording_of_a_skill_that_was_not_read_yet(self, monkeypatch) -> None:
+        door = _Door(monkeypatch, _FILES)
+        runtime = SkillRuntime((_platform_skill().model_copy(update={"body": ""}),))
+        backend = runtime.mounted()
+        found = backend.grep("Siehe scripts/area.js", path="/skills/").matches or []
+        assert [m["path"] for m in found] == ["/skills/house-rules/SKILL.md"]
+        assert [call[1]["file"] for call in door.calls] == ["SKILL.md"]  # type: ignore[index]
+        assert runtime.activated == ()
+
+    def test_grep_says_which_skill_it_could_not_search(self, monkeypatch) -> None:
+        _Door(monkeypatch, _FILES, status=500)
+        skill = _platform_skill().model_copy(update={"body": ""})
+        result = SkillsBackend((skill,)).grep("Siehe")
+        assert "house-rules" in (result.error or "")
 
     @pytest.mark.parametrize(
         ("status", "says"),

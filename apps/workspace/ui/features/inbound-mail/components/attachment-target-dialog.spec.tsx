@@ -17,7 +17,7 @@ const DRAFT: AttachmentDraft = {
   revisionOf: null,
   releaseName: false,
   acknowledgeRisk: false,
-  suggested: { folder: false, name: false, documentType: false },
+  suggested: { folder: false, documentType: false },
 }
 
 function Harness({ onApply, onClosed }: { onApply: () => void; onClosed: () => void }) {

@@ -65,7 +65,6 @@ vi.mock('@/lib/authz/decide', async (importOriginal) => {
   const authorize: typeof original.authorize = async (session, permission, resource) => {
     if (!resource) return original.authorize(session, permission)
     if (resource.id === unseen) throw new NotFoundError()
-    return { allowed: true, rule: 'resource-role', permission, tier: 'project', resource }
   }
   return {
     ...original,

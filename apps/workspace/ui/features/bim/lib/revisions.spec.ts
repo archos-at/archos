@@ -58,7 +58,7 @@ function summary(overrides: {
 
 function model(
   filename: string,
-  updatedAt: string,
+  arrivedAt: string,
   modelSummary: BimModelSummary | null = summary({})
 ): BimModelHeaderView {
   return {
@@ -72,7 +72,7 @@ function model(
     elementCount: modelSummary?.totals.elements ?? 0,
     errorMessage: null,
     summary: modelSummary,
-    updatedAt,
+    arrivedAt,
   }
 }
 
@@ -126,7 +126,21 @@ describe('groupModelRevisions', () => {
     expect(series.revisions[1].index).toBe(2)
   })
 
-  it('puts the most recently touched series first', () => {
+  it('orders what came in together by its name, counting V10 after V9', () => {
+    const together = '2026-02-11T09:00:00.000Z'
+    const [series] = groupModelRevisions([
+      model('Haus-A_V10.ifc', together),
+      model('Haus-A_V9.ifc', together),
+      model('Haus-A_V1.ifc', together),
+    ])
+    expect(series.revisions.map((entry) => entry.model.filename)).toEqual([
+      'Haus-A_V1.ifc',
+      'Haus-A_V9.ifc',
+      'Haus-A_V10.ifc',
+    ])
+  })
+
+  it('puts the series whose latest revision came in last first', () => {
     expect(groupModelRevisions(MODELS).map((series) => series.key)).toEqual(['haus-a', 'halle-b'])
   })
 

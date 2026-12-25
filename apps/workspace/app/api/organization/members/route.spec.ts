@@ -41,4 +41,12 @@ describe('GET /api/organization/members', () => {
     expect((await GET(request())).status).toBe(403)
     expect(listOrganizationMembers).not.toHaveBeenCalled()
   })
+
+  it('names the members to a billing admin, who sets their limits', async () => {
+    session.role = 'org-billing-admin'
+    session.permissions = ['org:budgets:manage']
+    const res = await GET(request())
+    expect(res.status).toBe(200)
+    expect((await res.json()).members).toContainEqual({ id: 'user_abc', email: 'a@grid.com', name: 'Anna Architekt' })
+  })
 })

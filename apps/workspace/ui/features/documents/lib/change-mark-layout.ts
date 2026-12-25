@@ -103,7 +103,7 @@ const slotsBeside = (patch: PxBox, w: number): PxBox[] => {
   ]
 }
 
-function obstacleField(): {
+export function obstacleField(): {
   add: (obstacle: Obstacle) => Obstacle
   meets: (box: PxBox, owners: readonly string[], except?: Obstacle) => boolean
 } {

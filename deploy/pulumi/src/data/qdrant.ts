@@ -14,7 +14,6 @@ import {
 } from "../platform/rollout";
 import { installPdb, onNodeGroup } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
-import { qdrantAlertRules } from "./qdrant-alerts";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -24,7 +23,6 @@ export interface Qdrant {
   service: k8s.core.v1.Service;
   ready: pulumi.Resource[];
   snapshotCronJob: k8s.batch.v1.CronJob;
-  alertRules: k8s.core.v1.ConfigMap;
   url: pulumi.Output<string>;
   metricsTargets: pulumi.Output<string[]>;
 }
@@ -144,21 +142,11 @@ export function installQdrant(
     ...snapshotDeps,
   ]);
 
-  const alertRules = new k8s.core.v1.ConfigMap(
-    QDRANT.alertRules,
-    {
-      metadata: { name: QDRANT.alertRules, namespace, labels },
-      data: { "qdrant.rules.yaml": qdrantAlertRules(cfg) },
-    },
-    { provider },
-  );
-
   return {
     statefulSet,
     service,
     ready: [service, move],
     snapshotCronJob,
-    alertRules,
     url: pulumi.interpolate`http://${QDRANT.name}.${ns}.svc.cluster.local:${PORT.qdrantHttp}`,
     metricsTargets: ns.apply((n) => metricsTargets(n, cfg.qdrant.replicas)),
   };

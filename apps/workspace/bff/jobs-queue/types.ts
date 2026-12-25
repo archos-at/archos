@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BFF_JOB_PRIORITY, type BffJobPriority } from '@/lib/db/schema/bff-job-queue'
+import { MAIL_IMPORT_SKIP_REASONS } from '@/lib/db/schema/mail-imports'
 import { UPLOAD_BATCH_REVISION_NOTICES } from '@/lib/db/schema/upload-batches'
 import { filesPrioritySchema } from '@/lib/files-contract/zod.generated'
 import { requesterSchema } from './requester'
@@ -50,7 +51,7 @@ export function isBffJobKind(value: string): value is BffJobKind {
 export { BFF_JOB_PRIORITY }
 export type { BffJobPriority }
 
-export { requesterOf, requesterSchema, sessionOf, type JobRequester } from './requester'
+export { requesterOf, requesterSchema, type JobRequester } from './requester'
 
 const cursorSchema = z.object({ createdAt: z.string(), id: z.string() })
 
@@ -141,10 +142,35 @@ export const modelPicturePayloadSchema = z.object({
 })
 export type ModelPicturePayload = z.infer<typeof modelPicturePayloadSchema>
 
+const settledAttachmentSchema = z.discriminatedUnion('filed', [
+  z.object({
+    index: z.number().int().nonnegative(),
+    filed: z.literal(true),
+    filename: z.string(),
+    documentId: z.string(),
+    folderId: z.string(),
+  }),
+  z.object({
+    index: z.number().int().nonnegative(),
+    filed: z.literal(false),
+    reason: z.enum(MAIL_IMPORT_SKIP_REASONS),
+    nameStop: z.array(z.object({ term: z.string(), segment: z.string(), kind: z.enum(['file', 'folder']) })).optional(),
+  }),
+])
+export type SettledAttachment = z.infer<typeof settledAttachmentSchema>
+
+const mailInFlightSchema = z.object({
+  position: z.number().int().nonnegative(),
+  folderId: z.string(),
+  attachments: z.array(settledAttachmentSchema),
+})
+export type MailInFlight = z.infer<typeof mailInFlightSchema>
+
 export const mailImportPayloadSchema = z.object({
   importId: z.guid(),
   projectId: z.guid(),
   requester: requesterSchema,
+  inFlight: mailInFlightSchema.optional(),
 })
 export type MailImportPayload = z.infer<typeof mailImportPayloadSchema>
 
@@ -184,6 +210,8 @@ export const inboxPushPayloadSchema = z.object({
   itemId: z.guid(),
   recipientUserId: z.string().min(1),
   stamp: z.string().min(1),
+  pending: z.array(z.string()).optional(),
+  tries: z.number().int().nonnegative().optional(),
 })
 export const inboxReturnPayloadSchema = z.object({
   itemId: z.guid(),

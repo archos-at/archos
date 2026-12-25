@@ -1,0 +1,19 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    When your projects cannot be loaded, the project overview says so and offers to try again. Until now it said that
+    you are in no project yet.
+  - >
+    The preview of a CSV file says when it shows only the first 500 rows. A file that separates its columns with
+    semicolons and writes numbers with a decimal comma, such as 123,45, now keeps those numbers in one column.
+  - >
+    If you reword a note in your personal memory or in a project's memory, your wording stays. Until now ARCHOS could
+    replace it with its own the next time it came to the same subject.
+  - >
+    Changing two notification settings quickly, or in two windows, now keeps both. Until now one of the two could
+    jump back.
+  - >
+    A budget limit of more than 99,999,999 is refused with a message that names the highest amount. Until now saving
+    it failed with an error.

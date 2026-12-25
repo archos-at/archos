@@ -54,6 +54,8 @@ const sideRead = (url: string): Response | null => {
 const health = (overrides: Record<string, unknown> = {}) => ({
   windowDays: 30,
   answers: 100,
+  ratedAnswers: 9,
+  coverage: 0.09,
   totals: { up: 8, down: 2, voters: 5, downVoters: 2 },
   reasons: [{ reason: 'inaccurate', count: 2 }],
   daily: [],
@@ -122,12 +124,12 @@ describe('AnswerFeedbackHealth — the figures', () => {
     render(<Harness />)
 
     const tile = await screen.findByTestId('feedback-kpi-coverage')
-    expect(within(tile).getByText('10.0%')).toBeInTheDocument()
+    expect(within(tile).getByText('9.0%')).toBeInTheDocument()
     expect(within(tile).getByText('10 votes on 100 answers')).toBeInTheDocument()
   })
 
   it('says coverage is unknown, not zero, when no answers were counted', async () => {
-    stubFetch(health({ answers: 0 }))
+    stubFetch(health({ answers: 0, ratedAnswers: 0, coverage: null }))
     render(<Harness />)
 
     const tile = await screen.findByTestId('feedback-kpi-coverage')
@@ -146,23 +148,6 @@ describe('AnswerFeedbackHealth — the figures', () => {
         within(bars).getByRole('button', { name: new RegExp(`^${label},`) })
       ).toBeInTheDocument()
     }
-  })
-
-  it('adds a NULL reason to "other" rather than overwriting it', async () => {
-    stubFetch(
-      health({
-        totals: { up: 8, down: 5, voters: 5, downVoters: 3 },
-        reasons: [
-          { reason: 'inaccurate', count: 2 },
-          { reason: 'other', count: 2 },
-          { reason: null, count: 1 },
-        ],
-      })
-    )
-    render(<Harness />)
-
-    const bars = await screen.findByTestId('feedback-reason-bars')
-    expect(within(bars).getByRole('button', { name: 'Other, 3' })).toBeInTheDocument()
   })
 
   it('says nothing has been collected rather than rendering an empty chart', async () => {

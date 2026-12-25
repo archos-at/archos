@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Iterator
 from collections.abc import Sequence
@@ -25,9 +24,6 @@ from agent.citations.registry import SourceRegistry
 from agent.citations.report_layout import ORIGIN_TOKEN_RE
 from agent.citations.report_layout import normalize_citation_syntax
 from agent.citations.verification import resolve_source_line
-
-logger = logging.getLogger(__name__)
-
 
 QUOTE_MAX_WORDS = 40
 

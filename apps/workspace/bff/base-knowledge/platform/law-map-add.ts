@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { keyPart } from './document-add-wire'
+import { fingerprint, keyPart, nameKey } from './document-add-wire'
 import type { proposeRecordsBodySchema } from './wire'
 
 export interface AddActInput {
@@ -18,13 +18,7 @@ const keyOf = (recordId: string): string => recordId.replace(/^[a-z_]+:/, '')
 
 export function actKeyOf(input: AddActInput): string {
   if ('workKey' in input.act) return input.act.workKey
-  return `${keyPart(input.territoryId, 12)}-${keyPart(input.act.designation ?? input.act.title, 60)}`
-}
-
-function fingerprint(text: string): string {
-  let hash = 5381
-  for (const char of text) hash = ((hash * 33) ^ char.charCodeAt(0)) >>> 0
-  return hash.toString(16).padStart(8, '0')
+  return `${keyPart(input.territoryId, 12)}-${nameKey(input.act.designation ?? input.act.title)}`
 }
 
 export function relationKey(actKey: string, editionKey: string, validFrom: string): string {

@@ -22,7 +22,6 @@ const client = vi.hoisted(() => ({
   listMessages: vi.fn().mockResolvedValue([]),
   listReadableMessages: vi.fn().mockResolvedValue({ messages: [] }),
   createMessage: vi.fn().mockResolvedValue({}),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))

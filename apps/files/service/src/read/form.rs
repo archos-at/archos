@@ -24,7 +24,6 @@ const OFFICE_ROUTE: &str = "forms/libreoffice/convert";
 const SPLIT_ROUTE: &str = "forms/pdfengines/split";
 const BOOKMARKS_ROUTE: &str = "forms/pdfengines/bookmarks/write";
 const DRAWING_ROUTE: &str = "v1/renditions/dxf";
-const UNTYPED: [&str; 2] = ["", "application/octet-stream"];
 const OFFICE: [(&str, &str); 14] = [
     ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
     ("application/vnd.ms-word.document.macroenabled.12", "docm"),
@@ -55,9 +54,13 @@ pub(crate) enum Kind {
     Other,
 }
 
+pub(crate) fn plain_media(media: &str) -> String {
+    media.split(';').next().unwrap_or_default().trim().to_ascii_lowercase()
+}
+
 impl Kind {
     pub(crate) fn of(media: &str, name: Option<&str>) -> Self {
-        let media = media.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+        let media = plain_media(media);
         let extension = name.and_then(|name| name.trim().rsplit_once('.')).map(|(_, extension)| extension.to_ascii_lowercase());
         let extension = extension.as_deref();
         let office = OFFICE.iter().find(|(named, own)| **named == media || Some(*own) == extension).map(|(_, own)| *own);
@@ -163,11 +166,10 @@ impl Forms {
     }
 
     pub(crate) async fn kind(&self, db: &Db, original: Original<'_>) -> Result<Kind, FormError> {
-        let named = Kind::of(original.media, None);
-        if named != Kind::Other || !UNTYPED.contains(&original.media.trim()) {
-            return Ok(named);
+        match Kind::of(original.media, None) {
+            Kind::Other => Ok(Kind::of(original.media, db.name_of(original.id).await?.as_deref())),
+            typed => Ok(typed),
         }
-        Ok(Kind::of(original.media, db.name_of(original.id).await?.as_deref()))
     }
 
     pub(crate) async fn pdf(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<Held, FormError> {
@@ -351,6 +353,10 @@ mod tests {
         assert_eq!(Kind::of("image/jpeg", None), Kind::Picture);
         assert_eq!(Kind::of("application/octet-stream", Some("foto.jpeg")), Kind::Picture);
         assert_eq!(Kind::of("text/plain", Some("notes.txt")), Kind::Other);
+        for unsaid in ["", "application/zip", "application/x-zip-compressed", "application/force-download"] {
+            assert_eq!(Kind::of(unsaid, None), Kind::Other, "{unsaid} leaves it to the name");
+            assert_eq!(Kind::of(unsaid, Some("Bericht.docx")), Kind::Office("docx"), "{unsaid}");
+        }
     }
 
     #[test]

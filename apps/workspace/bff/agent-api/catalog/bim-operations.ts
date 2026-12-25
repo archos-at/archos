@@ -1,13 +1,7 @@
 import { mergeOperations } from '../variants'
 import { bimOperations } from './bim'
 import { MERGED_ROUTES } from './merged-routes'
-import { routeNamed } from './route-named'
-
-type BimRouteName = (typeof bimOperations)[number]['name']
-
-const route = <const N extends BimRouteName>(name: N) => routeNamed(bimOperations, name)
-
-const BIM_MODEL_GET = MERGED_ROUTES['bim-model-get']
+import { routesNamed } from './route-named'
 
 export const bimModelGet = mergeOperations({
   name: 'bim-model-get',
@@ -24,12 +18,7 @@ export const bimModelGet = mergeOperations({
   valueText: { shape: '`shape` is a model’s triangles part by part, for a program that draws the building.' },
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(BIM_MODEL_GET.list),
-    one: route(BIM_MODEL_GET.one),
-    source: route(BIM_MODEL_GET.source),
-    shape: route(BIM_MODEL_GET.shape),
-  },
+  variants: routesNamed(bimOperations, MERGED_ROUTES['bim-model-get']),
 })
 
 export const bimMergedOperations = [bimModelGet] as const

@@ -18,7 +18,7 @@ const PROJECTS = [
 
 const show = (collapsed = false) =>
   render(
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <TooltipProvider>
         <ProjectSwitcher projects={PROJECTS} activeProjectId="p-1" collapsed={collapsed} />
       </TooltipProvider>
@@ -137,7 +137,7 @@ const MANY = Array.from({ length: 9 }, (_, index) => ({ id: `m-${index}`, name: 
 describe('the project selector lists the projects last worked in', () => {
   const showMany = (activeProjectId: string) =>
     render(
-      <I18nProvider initialLocale="en" fixedLocale>
+      <I18nProvider initialLocale="en">
         <TooltipProvider>
           <ProjectSwitcher projects={MANY} activeProjectId={activeProjectId} />
         </TooltipProvider>
@@ -201,7 +201,7 @@ describe('the project selector lists the projects last worked in', () => {
   test('an office with no project to offer says nothing about a name nobody typed', async () => {
     const user = userEvent.setup()
     render(
-      <I18nProvider initialLocale="en" fixedLocale>
+      <I18nProvider initialLocale="en">
         <TooltipProvider>
           <ProjectSwitcher projects={[]} />
         </TooltipProvider>

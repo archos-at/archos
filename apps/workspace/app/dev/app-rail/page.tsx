@@ -91,13 +91,10 @@ export default function AppRailPreview(): JSX.Element {
           user={{ name: 'Anna Berger', email: 'anna.berger@example.at' }}
           organizationName="Musterarchitektur ZT GmbH"
           authRequired={false}
-          canViewOrganization={!viewer}
-          canManageOrganization={!viewer}
           canManagePlatform={!viewer}
           canAccessOfficeShelf={!viewer}
           canAccessOfficeStandards={!viewer}
           canAccessInbox
-          showModels
           showAutomation={!viewer}
         />
       </div>
@@ -115,7 +112,7 @@ export default function AppRailPreview(): JSX.Element {
           <span className="md:hidden"> · phone: the rail is the menu’s drawer</span>
         </p>
       </main>
-      <KeyboardShortcuts authRequired canViewOrganization />
+      <KeyboardShortcuts authRequired />
     </div>
     </DevRailChats>
   )

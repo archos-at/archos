@@ -406,7 +406,7 @@ function exportPlan(count = 40): { plan: FolderUploadPlan; files: File[] } {
   const files = Array.from({ length: count }, (_, index) =>
     pathed(`Export/${index % 2 === 0 ? 'Grundrisse' : 'Schnitte'}/Blatt_${String(index).padStart(2, '0')}_Index_C.pdf`),
   )
-  const offers = new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])]))
+  const offers = new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])]))
   const plan = buildFolderUploadPlan({ files, documents: [], folders: [], currentFolderId: null, revisionOffers: offers })
   return { plan, files }
 }
@@ -452,7 +452,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
   it('overrides one row, shows the master half-filled with its count, and moves the confirm label', async () => {
     const { files } = exportPlan(3)
     const onRevisionChange = vi.fn()
-    const offers = new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])]))
+    const offers = new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])]))
     const plan = buildFolderUploadPlan({
       files,
       documents: [],
@@ -481,7 +481,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [],
       folders: [],
       currentFolderId: null,
-      revisionOffers: new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])])),
+      revisionOffers: new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])])),
       revisionChoices: new Map(files.map((file) => [file, { chosen: false }])),
     })
     renderPlan(plan)
@@ -497,7 +497,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [doc('EG.pdf', { folderId: 'f-w' })],
       folders: W,
       currentFolderId: null,
-      revisionOffers: new Map([[series.name, offered(series.name, ['b'])]]),
+      revisionOffers: new Map([[series, offered(series.name, ['b'])]]),
     })
     renderPlan(plan)
 
@@ -515,7 +515,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [],
       folders: [],
       currentFolderId: null,
-      revisionOffers: new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])])),
+      revisionOffers: new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])])),
       revisionChoices: new Map([[files[1], { chosen: false }]]),
     })
     renderPlan(plan)
@@ -528,15 +528,16 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
   it('keeps the ones that need the reader apart, unticked, with a subject, and nothing preselected', () => {
     const several = pathed('Export/Schnitt_AA_Index_D.pdf')
     const older = pathed('Export/Schnitt_BB_Index_A.pdf')
+    const single = pathed('Export/Grundriss_Index_C.pdf')
     const plan = buildFolderUploadPlan({
-      files: [several, older, pathed('Export/Grundriss_Index_C.pdf')],
+      files: [several, older, single],
       documents: [],
       folders: [],
       currentFolderId: null,
       revisionOffers: new Map([
-        [several.name, offered(several.name, ['c', 'b'])],
-        [older.name, offered(older.name, ['c'], { newer: false, unambiguous: false })],
-        ['Grundriss_Index_C.pdf', offered('Grundriss_Index_C.pdf', ['g'])],
+        [several, offered(several.name, ['c', 'b'])],
+        [older, offered(older.name, ['c'], { newer: false, unambiguous: false })],
+        [single, offered(single.name, ['g'])],
       ]),
     })
     renderPlan(plan)
@@ -565,7 +566,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [],
       folders: [],
       currentFolderId: null,
-      revisionOffers: new Map([[minutes.name, offered(minutes.name, ['m'], { higherIndex: false, unambiguous: false })]]),
+      revisionOffers: new Map([[minutes, offered(minutes.name, ['m'], { higherIndex: false, unambiguous: false })]]),
     })
     renderPlan(plan)
 
@@ -582,7 +583,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [],
       folders: [],
       currentFolderId: null,
-      revisionOffers: new Map([[several.name, offered(several.name, ['c', 'b'])]]),
+      revisionOffers: new Map([[several, offered(several.name, ['c', 'b'])]]),
       revisionChoices: new Map([[several, { targetId: 'b', chosen: true }]]),
     })
     renderPlan(plan)
@@ -600,7 +601,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       folders: [{ id: 'f-export', parentId: null, name: 'Export', path: 'Export' }],
       currentFolderId: null,
       digests: new Map([[reexport, 'sha']]),
-      revisionOffers: new Map([[reexport.name, offered(reexport.name, ['b'])]]),
+      revisionOffers: new Map([[reexport, offered(reexport.name, ['b'])]]),
     })
     render(<FolderUploadDialog open onOpenChange={vi.fn()} plan={plan} currentFolderName={null} onConfirm={vi.fn()} />)
 
@@ -628,7 +629,7 @@ describe('FolderUploadDialog — one file that continues a document', () => {
           documents: [],
           folders: [],
           currentFolderId: null,
-          revisionOffers: new Map([[file.name, offer]]),
+          revisionOffers: new Map([[file, offer]]),
           revisionChoices: choices,
         }),
       [file, offer, choices],

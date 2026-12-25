@@ -160,7 +160,6 @@ export const collaboration = {
       viaVisibilityOrganization: 'Everyone in your organization can also read and contribute.',
       viaVisibilityPrivate: 'Only the people listed here.',
       namedHeading: 'Invited by name',
-      derivedMore: 'and {count} more',
     },
   },
 
@@ -264,6 +263,7 @@ export const collaboration = {
       label: 'Pass on',
       done: '{name} has it now.',
       nobody: 'Nobody else can answer here.',
+      failed: 'The people could not be loaded.',
     },
     shelf: {
       label: 'Put away',
@@ -310,12 +310,6 @@ export const collaboration = {
       previous: 'Previous',
       next: 'Next',
     },
-    verb: {
-      answer: 'Answer',
-      decide: 'Decide',
-      settle: 'Settle',
-      look: 'Look',
-    },
     entryMore: '+ {count} more',
     bell: {
       late: '{count} overdue',
@@ -348,12 +342,7 @@ export const collaboration = {
     filters: {
       ariaLabel: 'Filter inbox',
     },
-    archive: 'Archive',
     undo: 'Undo',
-    unarchive: 'Restore',
-    markRead: 'Mark as read',
-    markUnread: 'Mark as unread',
-    moreActions: 'More actions',
     loadMore: 'Load older items',
     loadingMore: 'Loading older items …',
     loadMoreFailed: 'Older items could not be loaded.',
@@ -417,7 +406,6 @@ export const collaboration = {
       done: 'done',
       later: 'later',
     },
-    openMarks: '{count, plural, one {# open annotation} other {# open annotations}}',
     queue: {
       waiting: 'To do',
       news: 'Updates',
@@ -441,24 +429,16 @@ export const collaboration = {
     },
     mark: {
       answerInReview: 'Answer in the document',
-      reply: 'Reply',
       replyTo: 'Reply to {name}',
       replyLabel: 'Your reply to annotation {related}',
-      replyLabelNoNumber: 'Your reply to the annotation',
       send: 'Send',
       cancel: 'Cancel',
       sent: 'Reply sent.',
       sentAgentNotAsked: 'Reply sent. {productName} reads it only once you ask it with @{productName} in the document.',
-      resolve: 'Resolve',
-      resolved: 'Marked as resolved.',
-      conflict: 'Someone changed the annotation first. Open it to see where it stands.',
       failed: 'That did not work. Nothing has changed.',
     },
-    resolved: 'Answered',
     inert: 'No longer available',
     bodyUnavailable: 'This is no longer available to you.',
-    compareRevisions: 'Compare revisions',
-    compareRevisionsLabel: 'Compare the new and the older revision of “{subject}”',
     empty: {
       waitingTitle: 'Nothing to do',
       waitingDescription: 'What someone needs you for is here: questions, tasks and approvals. It stays until it is settled.',
@@ -484,6 +464,10 @@ export const collaboration = {
         title: '{actor} reviewed {subject}',
         titleNoActor: '{subject} was reviewed',
         variants: RESPONSES,
+      },
+      drawingReviewMinutesSent: {
+        title: '{actor} sent you the minutes of {subject}',
+        titleNoActor: 'The minutes of {subject} are ready for you',
       },
       documentReviewDecided: {
         title: '{actor} decided on {subject}',
@@ -531,9 +515,11 @@ export const collaboration = {
       baseKnowledgeNewEdition: {
         title: '{subject} is no longer the binding edition',
         body: 'Edition {related} is binding. Affects: {excerpt}',
+        bodyNoExcerpt: 'Edition {related} is binding.',
         variants: {
           via: {
             body: 'Edition {related} is binding, under {via}. Affects: {excerpt}',
+            bodyNoExcerpt: 'Edition {related} is binding, under {via}.',
           },
         },
       },
@@ -618,6 +604,9 @@ export const collaboration = {
       taskRunCompleted: {
         title: '{productName} finished “{subject}”',
         body: 'Open it to see the result.',
+        variants: {
+          not_filed: { body: 'The result could not be filed as a document. Open the task’s thread to read it.' },
+        },
       },
       mailImportCompleted: {
         title: '“{subject}” has been imported',
@@ -1188,6 +1177,7 @@ export const collaboration = {
     spectatorApproval: '{productName} is waiting for permission to use “{call}”.',
     spectatorFailed: 'This turn ended with an error.',
     composerBusy: '{productName} is answering {name}’s question — you can send once it finishes.',
+    composerBusyUnnamed: '{productName} is answering another person’s question — you can send once it finishes.',
     accessLost:
       'This conversation is no longer available to you. What you see is a local copy and will not update.',
     viewerNotice: 'You can read along here. An owner can give you write access from the sharing dialog.',

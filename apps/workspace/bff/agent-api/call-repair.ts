@@ -3,7 +3,8 @@ import { type Flat, type Place, doorInputOf, flatFieldsGiven, placeOfRouted, sho
 import { flatFieldsOf } from './flat-input'
 import { nearChoice } from './input-coerce'
 import { type Fault, IF_MATCH_FIELD, faultsOf } from './input-faults'
-import { type Field, type Fields, isObject } from './input-fields'
+import { type Field, type Fields } from './input-fields'
+import { isRecord } from './json-record'
 import { type Repaired, repairOnce } from './input-repair'
 import { foldedName, nearName, wordsOf } from './near-name'
 import { type AgentOperation, type DoorOperation, type MergedOperation, OFFICE_SHELF, annotationsOf, isDestructiveVariant, isMerged } from './operation'
@@ -64,7 +65,7 @@ function everyField(given: Flat): Found[] {
   const top = Object.entries(given).map(([key, value]): Found => ({ key, value, rest: Object.fromEntries(Object.entries(given).filter(([name]) => name !== key)) }))
   const inner = SLOTS.flatMap((slot) => {
     const held = given[slot]
-    if (!isObject(held)) return []
+    if (!isRecord(held)) return []
     return Object.entries(held).map(([key, value]): Found => ({ key, value, rest: { ...given, [slot]: Object.fromEntries(Object.entries(held).filter(([name]) => name !== key)) } }))
   })
   return [...top, ...inner]

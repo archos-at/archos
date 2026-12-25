@@ -98,7 +98,9 @@ class TestMain:
         target = tmp_path / "chat_static.md"
         target.write_text("BUNDLED\n")
         monkeypatch.setattr(pull, "FALLBACK_FILE", target)
-        monkeypatch.setattr(pull, "build_client", lambda: FakeClient(raises=NotFoundError(body="nope")))
+        monkeypatch.setattr(
+            pull, "build_langfuse_client", lambda timeout: FakeClient(raises=NotFoundError(body="nope"))
+        )
 
         assert pull.main(["--label", "experiment-a"]) == 1
         assert target.read_text() == "BUNDLED\n"
@@ -109,7 +111,9 @@ class TestMain:
         target.write_text("OLD\n")
         monkeypatch.setattr(pull, "FALLBACK_FILE", target)
         monkeypatch.setattr(pull, "REPO_ROOT", tmp_path)
-        monkeypatch.setattr(pull, "build_client", lambda: FakeClient(answer=FakePrompt("NEW LIVE TEXT")))
+        monkeypatch.setattr(
+            pull, "build_langfuse_client", lambda timeout: FakeClient(answer=FakePrompt("NEW LIVE TEXT"))
+        )
 
         assert pull.main([]) == 0
         assert target.read_text() == "NEW LIVE TEXT\n"

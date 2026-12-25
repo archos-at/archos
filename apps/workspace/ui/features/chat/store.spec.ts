@@ -28,7 +28,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
@@ -167,38 +166,6 @@ describe('useChatStore', () => {
 
       expect(result).toHaveLength(1)
       expect(result[0].id).toBe('conv-1')
-    })
-  })
-
-  describe('createConversation', () => {
-    test('creates new conversation for current user', () => {
-      useChatStore.setState({ currentUserId: 'user-1' })
-
-      const conv = useChatStore.getState().createConversation()
-
-      expect(conv.userId).toBe('user-1')
-      expect(conv.title).toBe('')
-      expect(conv.messages).toEqual([])
-      expect(useChatStore.getState().currentConversation).toEqual(conv)
-      expect(useChatStore.getState().conversations).toContainEqual(conv)
-    })
-
-    test('enables all available data sources for new conversations by default', () => {
-      useChatStore.setState({ currentUserId: 'user-1' })
-
-      const conv = useChatStore.getState().createConversation()
-
-      expect(conv.enabledDataSourceIds).toEqual(['web_search', 'knowledge_base'])
-      expect(mockLayoutState.setEnabledDataSources).toHaveBeenCalledWith([
-        'web_search',
-        'knowledge_base',
-      ])
-    })
-
-    test('throws when no user is authenticated', () => {
-      expect(() => useChatStore.getState().createConversation()).toThrow(
-        'Cannot create conversation without authenticated user'
-      )
     })
   })
 

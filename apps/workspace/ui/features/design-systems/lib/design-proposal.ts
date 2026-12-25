@@ -1,6 +1,6 @@
 import type { ColorSlot, DesignJson, FaceSlot } from '@/adapters/api/design-systems-client'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { LANGUAGE_AXES, languageOf } from '@/shared/document-design/compiler/language.mjs'
+import { LANGUAGE_AXES, languageOf, withUsage } from '@/shared/document-design/compiler/language.mjs'
 import { COLOR_SLOTS, FACE_SLOTS } from '@/shared/document-design/compiler/slots.mjs'
 
 type DrawnWrite = 'create' | 'update'
@@ -102,6 +102,7 @@ export type DesignPart =
   | 'templates'
   | 'fontFiles'
   | 'licences'
+  | 'purposes'
   | 'details'
 
 export type DesignChange =
@@ -134,7 +135,7 @@ const sorted = (value: unknown): unknown =>
 
 const KNOWN_KEYS: ReadonlySet<string> = new Set(['name', 'color', 'type', 'page', 'slide', 'assets', 'templates', 'language'])
 
-const PARTS: Readonly<Record<DesignPart, (design: DesignJson) => unknown>> = {
+const PARTS: Readonly<Record<Exclude<DesignPart, 'purposes'>, (design: DesignJson) => unknown>> = {
   quietText: (design) => [...QUIET_TEXT].map((slot) => valueOf(design, slot)),
   tints: (design) =>
     COLOR_SLOTS.filter((slot) => !NAMED_COLORS.has(slot) && !QUIET_TEXT.has(slot)).map((slot) => valueOf(design, slot)),
@@ -154,6 +155,17 @@ const PARTS: Readonly<Record<DesignPart, (design: DesignJson) => unknown>> = {
 const differs = (before: unknown, after: unknown): boolean =>
   JSON.stringify(sorted(before)) !== JSON.stringify(sorted(after))
 
+const purposesOf = (design: DesignJson): unknown => [
+  COLOR_SLOTS.map((slot) => (design.color[slot] as ColorSlot | undefined)?.usage),
+  FACE_SLOTS.map((slot) => faceOf(design, slot).usage),
+]
+const seriesPurposesOf = (design: DesignJson): unknown =>
+  ((design.color.series ?? []) as ColorSlot[]).map((entry) => entry.usage)
+
+const movesPurposes = (before: DesignJson, after: DesignJson): boolean =>
+  differs(purposesOf(withUsage({ ...before, language: after.language })), purposesOf(withUsage(after))) ||
+  (!differs(seriesOf(before), seriesOf(after)) && differs(seriesPurposesOf(before), seriesPurposesOf(after)))
+
 /** Everything a draft changes, so nobody applies something they were not told of. */
 export function changesBetween(before: DesignJson, after: DesignJson): DesignChanges {
   const shown: DesignChange[] = COLOR_SLOTS.filter(
@@ -166,9 +178,10 @@ export function changesBetween(before: DesignJson, after: DesignJson): DesignCha
   const [spoken, spokenNext] = [languageOf(before), languageOf(after)]
   for (const axis of LANGUAGE_AXES) if (spoken[axis] !== spokenNext[axis] && (axis !== 'logo' || after.assets.logo)) shown.push({ kind: 'language', axis, after: spokenNext[axis] })
   const comesWithTypeface: ReadonlySet<DesignPart> = new Set(typeface === next ? [] : ['weights', 'fontFiles'])
-  const also = (Object.keys(PARTS) as DesignPart[]).filter(
+  const also: DesignPart[] = (Object.keys(PARTS) as (keyof typeof PARTS)[]).filter(
     (part) => !comesWithTypeface.has(part) && differs(PARTS[part](before), PARTS[part](after))
   )
+  if (movesPurposes(before, after)) also.push('purposes')
   return { shown, also }
 }
 

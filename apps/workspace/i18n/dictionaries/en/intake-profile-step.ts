@@ -1,17 +1,6 @@
 export const intakeProfileStep = {
   heading: 'Project profile',
-  confidence: {
-    confirmed: 'Confirmed',
-    ownAnswer: 'Your answer',
-    contested: '{count} different values found',
-    corroborated: 'Suggestion, {count} sources agree',
-    single: 'Suggestion from one source',
-    unsupported: 'Suggestion without a source',
-  },
   excerpt: {
-    show: 'Excerpt',
-    showAria: 'Show the excerpt of {name}, page {page}',
-    hideAria: 'Hide the excerpt of {name}, page {page}',
     figure: 'Excerpt of {name}, page {page}',
     loading: 'Loading the page …',
     wholePage: 'The passage cannot be marked on this page. You are seeing the whole page.',

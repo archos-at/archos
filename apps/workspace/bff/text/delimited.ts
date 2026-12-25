@@ -1,7 +1,7 @@
 const CANDIDATE_DELIMITERS = [',', ';', '\t', '|'] as const
 
 export function sniffDelimiter(sample: string): string {
-  const lines = sample.split('\n').slice(0, 20).filter((line) => line.trim() !== '')
+  const lines = sample.split('\n').slice(0, 20).filter((line) => line.trim() !== '').map(withDecimalPoints)
   if (lines.length === 0) return ','
 
   let best = ','
@@ -19,6 +19,11 @@ export function sniffDelimiter(sample: string): string {
     }
   }
   return best
+}
+
+function withDecimalPoints(line: string): string {
+  const separatedOtherwise = CANDIDATE_DELIMITERS.some((other) => other !== ',' && countOutsideQuotes(line, other) > 0)
+  return separatedOtherwise ? line.replace(/(\d),(?=\d)/g, '$1.') : line
 }
 
 function countOutsideQuotes(line: string, delimiter: string): number {
@@ -83,7 +88,7 @@ export function parseDelimited(
     } else if (char === '\n') {
       endRow()
       if (rows.length >= maxRows) {
-        truncated = true
+        truncated = text.slice(i + 1).trim() !== ''
         break
       }
     } else if (char !== '\r') {

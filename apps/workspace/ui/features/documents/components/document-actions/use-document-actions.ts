@@ -1,6 +1,7 @@
 'use client'
 
-import { shelfRefusalOf } from '../../lib/move-refusal'
+import { moveRefusalText, shelfRefusalOf } from '../../lib/move-refusal'
+import { documentPathIn, type PathFolder } from '../../lib/folder-path-label'
 import { undoToast } from '../../lib/last-undo'
 import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
@@ -8,7 +9,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
 import { downloadFetched } from '@/lib/browser-download'
 import { changeDocuments, notifyDocumentsChanged } from '@/lib/documents/document-changes'
@@ -49,7 +50,6 @@ export interface UseDocumentActionsOptions {
   onCancelled?: (documentId: string, status: string) => void
   onDeleted?: (documentId: string) => void
   onMoved?: (documentId: string, folderId: string | null) => void
-  folderPath?: (folderId: string | null | undefined, name: string) => string
 }
 
 export type RenameOutcome = 'renamed' | 'failed' | 'nameTaken'
@@ -71,7 +71,7 @@ export interface DocumentActions {
   reingest: () => Promise<string | null>
   cancel: () => Promise<boolean>
   isMoving: boolean
-  move: (folderId: string | null, folderName: string) => Promise<boolean>
+  move: (folderId: string | null, folderName: string, folders?: readonly PathFolder[]) => Promise<boolean>
 }
 
 async function isLegalHoldRefusal(res: Response): Promise<boolean> {
@@ -111,7 +111,6 @@ export function useDocumentActions({
   onReingested,
   onCancelled,
   onMoved,
-  folderPath,
 }: UseDocumentActionsOptions): DocumentActions {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const tFiles = useTranslations(filesCopy)
@@ -205,7 +204,7 @@ export function useDocumentActions({
         }
       }
       if (binned) {
-        const date = formatCalendarDate(binned.purgeAfter, locale)
+        const date = formatDate(binned.purgeAfter, locale)
         const said = binned.subpages > 0 ? tPages('own.binnedWithSubpages', { title: name, count: binned.subpages, date }) : tFiles('workspace.binFolderDone', { name, date })
         const [stayed] = binned.stayed
         toast.success(said, {
@@ -291,7 +290,7 @@ export function useDocumentActions({
   }, [document.id, name, onCancelled, t])
 
   const move = useCallback(
-    async (folderId: string | null, folderName: string): Promise<boolean> => {
+    async (folderId: string | null, folderName: string, folders: readonly PathFolder[] = []): Promise<boolean> => {
       setIsMoving(true)
       const send = (onConflict?: SentConflictChoice) =>
         changeDocuments(`/api/documents/${document.id}/folder`, {
@@ -304,7 +303,7 @@ export function useDocumentActions({
         const conflict = await nameConflictOfResponse(res)
         let movedAs = name
         if (conflict) {
-          const path = folderPath?.(document.folderId, name) ?? name
+          const path = documentPathIn(folders, document.folderId, name)
           const askAbout = async (asking: NameConflict) =>
             askConflicts
               ? (await askConflicts({ operation: 'move', folderName, rows: [moveConflictRow({ id: document.id, name, path }, asking)] }))?.get(
@@ -328,11 +327,10 @@ export function useDocumentActions({
           }
           movedAs = nameWithoutMarkdownEnding(conflict.suggestedName)
         }
-        if (res.status === 409) {
-          toast.error(tFiles('folders.access.ifcRefused'))
+        if (!res.ok) {
+          toast.error(moveRefusalText(await shelfRefusalOf(res), tFiles, { name, folder: folderName }) ?? moveFailed)
           return false
         }
-        if (!res.ok) throw new Error(`Move failed (${res.status})`)
         onMoved?.(document.id, folderId)
         const from = document.folderId ?? null
         const moveBack = async (): Promise<void> => {
@@ -364,7 +362,7 @@ export function useDocumentActions({
         setIsMoving(false)
       }
     },
-    [document.id, document.folderId, name, onMoved, onDeleted, askConflicts, folderPath, moveFailed, t, tFiles]
+    [document.id, document.folderId, name, onMoved, onDeleted, askConflicts, moveFailed, t, tFiles]
   )
 
   return {

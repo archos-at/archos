@@ -25,10 +25,7 @@ export async function moveEntry(session: AuthorizedSession, entryId: string, fol
 }
 
 export async function removeEntry(session: AuthorizedSession, entryId: string, request: Request): Promise<void> {
-  const removal = await removeBaseKnowledge(session, entryId, request)
-  if (removal.removed) return
-  const left = Object.entries(removal.stores).flatMap(([store, state]) => (state === 'removed' || state === 'none' ? [] : [store]))
-  throw new UnprocessableError(`Removed and no longer quoted, but ${left.join(', ')} could not be cleared right away.`)
+  await removeBaseKnowledge(session, entryId, request)
 }
 
 export async function bulkBaseKnowledge(

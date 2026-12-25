@@ -1,3 +1,4 @@
+import { scrapeAnnotations } from "./scrape";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import type { IHTTPRouteSpec } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1/HTTPRouteSpec";
@@ -24,7 +25,7 @@ import {
 } from "./mcp-gateway-config";
 import { cpuRequest } from "../config/cpu-requests";
 
-const RATE_PER_MINUTE = 300;
+const RATE_PER_MINUTE = 3000;
 const DRAIN_SECONDS = 5;
 
 const SESSION_KEY = "session-key"; // pragma: allowlist secret (Secret key name, not a credential)
@@ -207,9 +208,12 @@ export function installMcpGateway(
         template: {
           metadata: {
             labels,
-            annotations: secretChecksumAnnotations(
-              secretChecksum({ "config.yaml": configYaml, [SESSION_KEY]: cfg.mcpGateway.sessionKey }),
-            ),
+            annotations: {
+              ...secretChecksumAnnotations(
+                secretChecksum({ "config.yaml": configYaml, [SESSION_KEY]: cfg.mcpGateway.sessionKey }),
+              ),
+              ...scrapeAnnotations(MCP_GATEWAY_STATS_PORT),
+            },
           },
           spec: {
             enableServiceLinks: false,

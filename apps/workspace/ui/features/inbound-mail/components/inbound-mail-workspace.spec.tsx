@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { toast } from 'sonner'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import {
@@ -31,7 +32,7 @@ import {
 } from '@/app/dev/inbound-mail/fixtures'
 import { refreshInboundMailWaiting, resetInboundMailWaitingForTests } from '@/hooks/use-inbound-mail-waiting'
 import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
-import { SectionActionsInline } from '@/components/shell/project-section-frame'
+import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
 import { resetHeldFilingsForTests } from '../lib/use-held-filings'
 import { InboundMailWorkspace } from './inbound-mail-workspace'
@@ -84,6 +85,11 @@ beforeEach(() => {
 
 const EXPIRING = fixtureId('mail:outsider-expiring')
 
+async function toOverview(): Promise<void> {
+  const dialog = screen.getByTestId('filing-dialog')
+  for (let guard = 0; dialog.dataset.step !== 'overview' && guard < 5; guard += 1) await userEvent.click(within(dialog).getByTestId('filing-next'))
+}
+
 function renderOpen(variant: string, mailId: string, overrides: Partial<Parameters<typeof InboundMailWorkspace>[0]> = {}) {
   const fixture = DETAIL_BY_ID.get(mailId)
   return renderWorkspace(variant, { mailId, initialMail: fixture?.view ?? null, initialText: fixture?.text ?? null, ...overrides })
@@ -92,6 +98,16 @@ function renderOpen(variant: string, mailId: string, overrides: Partial<Paramete
 function listWithout(variant: string, ...gone: string[]) {
   const items = LIST_VARIANTS[variant].items.filter((item) => item.status === 'waiting' && !gone.includes(item.id))
   return listPage(items, null)
+}
+
+function pagedClient(items = LIST_VARIANTS.many.items.filter((item) => item.status === 'waiting')) {
+  const client = fixtureClient({ list: { items } })
+  const list = vi.spyOn(client, 'list').mockImplementation(async (_projectId, query = {}) => {
+    const from = Number(query.cursor ?? 0)
+    const to = from + (query.limit ?? 25)
+    return listPage(items.slice(from, to), to < items.length ? String(to) : null)
+  })
+  return { client, list, items }
 }
 
 describe('InboundMailWorkspace', () => {
@@ -350,6 +366,60 @@ describe('InboundMailWorkspace', () => {
     expect(await screen.findByText('Dismiss 2 mails?')).toBeInTheDocument()
   })
 
+  describe('dismissing more mails than one request takes', () => {
+    const many = LIST_VARIANTS['worst-case'].items.filter((item) => item.status === 'waiting').slice(0, 23)
+    const dismissAll = async (client: ReturnType<typeof fixtureClient>) => {
+      renderWorkspace('worst-case', { client, initialList: listPage(many, null), initialChecked: many.map((mail) => mail.id) })
+      await userEvent.click(screen.getByTestId('selection-dismiss'))
+      await userEvent.click(await screen.findByTestId('bulk-dismiss-confirm'))
+    }
+
+    it('sends them in parts the server accepts and says the whole number once', async () => {
+      const client = fixtureClient({ list: LIST_VARIANTS['worst-case'] })
+      const dismiss = vi.spyOn(client, 'dismiss')
+      await dismissAll(client)
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('23 mails dismissed'))
+      expect(dismiss.mock.calls.map(([, body]) => body.mailIds.length)).toEqual([20, 3])
+      expect(screen.queryByTestId('inbound-mail-selection-bar')).toBeNull()
+    })
+
+    it('keeps only the mails a failed part left ticked, and the question open for them', async () => {
+      const client = fixtureClient({ list: { ...LIST_VARIANTS['worst-case'], items: many, nextCursor: undefined } })
+      const send = client.dismiss
+      vi.spyOn(client, 'dismiss').mockImplementation((projectId, body) => (body.mailIds.length === 20 ? send(projectId, body) : Promise.reject(new Error('offline'))))
+      await dismissAll(client)
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That did not work. Try again.'))
+      expect(await screen.findByText('Dismiss 3 mails?')).toBeInTheDocument()
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a mail that cannot be read before „Alle … ablegen“', () => {
+    const askWith = async (error: Error) => {
+      const { client } = renderWorkspace('many')
+      const read = client.get
+      let first = true
+      vi.spyOn(client, 'get').mockImplementation((projectId, mailId) => {
+        if (!first) return read(projectId, mailId)
+        first = false
+        return Promise.reject(error)
+      })
+      await userEvent.click(screen.getByTestId('readiness-file-all'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(screen.queryByTestId('bulk-file-confirm')).toBeNull()
+    }
+
+    it('is a failed read while the server or the network fails, never „already handled“', async () => {
+      await askWith(new ApiRequestError('unavailable', 503))
+      expect(toast.error).toHaveBeenCalledWith('That did not work. Try again.')
+    })
+
+    it('is already handled once the server no longer has it', async () => {
+      await askWith(new ApiRequestError('Mail not found', 404))
+      expect(toast.error).toHaveBeenCalledWith('Some of the selected mail is already handled.')
+    })
+  })
+
   it('opens the next waiting mail after the open one is dismissed, and puts the focus on its row', async () => {
     const id = DETAIL_VARIANTS['member-verified'].view.id
     const { client } = renderOpen('many', id)
@@ -409,6 +479,87 @@ describe('InboundMailWorkspace', () => {
     renderWorkspace('many', { holdMs: 60_000 })
     expect(screen.queryByTestId(`inbound-mail-row-${id}`)).toBeNull()
     expect(file).not.toHaveBeenCalled()
+  })
+
+  it('lists a mail again whose filing the server accepted and could not carry out, on the page the person has gone on to', async () => {
+    const id = DETAIL_VARIANTS['member-verified'].view.id
+    const { client, unmount } = renderOpen('many', id, { holdMs: 1 })
+    const put = { back: (): void => undefined }
+    const accept = client.file
+    vi.spyOn(client, 'file').mockImplementation(async (projectId, body) => {
+      const answer = await accept(projectId, body)
+      const [accepted] = answer.mails
+      const listed = LIST_VARIANTS.many.items.filter((item) => item.status === 'waiting')
+      const now = (waitingParts: number) => listPage(listed.map((item) => (item.id === id ? { ...item, updatedAt: accepted.updatedAt, waitingParts } : item)), null)
+      vi.spyOn(client, 'list').mockResolvedValue(now(0))
+      const landing = new Promise<void>((resolve) => (put.back = resolve))
+      vi.spyOn(client, 'get').mockImplementation(async () => {
+        await landing
+        vi.spyOn(client, 'list').mockResolvedValue(now(1))
+        return { ...accepted, parts: accepted.parts.map((part) => ({ ...part, state: 'waiting' as const, lastFailure: 'quota' as const })) }
+      })
+      return answer
+    })
+    await userEvent.click(screen.getByTestId('decision-open'))
+    await userEvent.click(within(await screen.findByTestId('filing-dialog')).getByTestId('decision-file'))
+    unmount()
+    renderWorkspace('many', { client })
+    await waitFor(() => expect(toast.loading).toHaveBeenCalledWith('Being filed …', expect.anything()))
+    await act(async () => {})
+    expect(screen.queryByTestId(`inbound-mail-row-${id}`)).toBeNull()
+    await act(async () => put.back())
+    expect(await screen.findByTestId(`inbound-mail-row-${id}`)).toBeInTheDocument()
+  })
+
+  it('shows a mail restored under „Handled“ and filed from there as being filed, then as filed, with nothing left to press', async () => {
+    const id = DETAIL_VARIANTS.dismissed.view.id
+    renderOpen('dismissed', id)
+    await userEvent.click(await screen.findByTestId('detail-restore'))
+    await userEvent.click(await screen.findByTestId('decision-open'))
+    await toOverview()
+    await userEvent.click(within(screen.getByTestId('filing-dialog')).getByTestId('decision-file'))
+    expect(await screen.findByTestId('detail-filing')).toBeInTheDocument()
+    expect(screen.queryByTestId('decision-bar')).toBeNull()
+    await waitFor(() => expect(screen.queryByTestId('detail-filing')).toBeNull())
+    expect(screen.getByTestId('message-filed')).toBeInTheDocument()
+    expect(screen.queryByTestId('decision-bar')).toBeNull()
+  })
+
+  describe('a new thread whose name the office’s check stops', () => {
+    const fixture = DETAIL_VARIANTS['new-thread']
+    const stoppedBy = (partId: string) => new ApiRequestError('stopped', 409, 'name_stop', { reason: 'name_stop', partId, terms: ['Honorar'] })
+    const messageId = fixture.view.parts.find((part) => part.kind === 'message')!.id
+
+    const reopenFromToast = async (client: ReturnType<typeof fixtureClient>, unmount: () => void) => {
+      const refused = await waitFor(() => {
+        const call = vi.mocked(toast.error).mock.calls.find(([, options]) => (options as { action?: unknown } | undefined)?.action)
+        expect(call).toBeDefined()
+        return call![1] as { action: { label: string; onClick: () => void } }
+      })
+      expect(refused.action.label).toBe('View')
+      act(() => refused.action.onClick())
+      expect(nav.push).toHaveBeenLastCalledWith(expect.stringContaining(`/files/mail/${fixture.view.id}`))
+      unmount()
+      renderOpen('many', fixture.view.id, { client })
+      await userEvent.click(screen.getByTestId('decision-open'))
+      const dialog = await screen.findByTestId('filing-dialog')
+      expect(within(dialog).getByTestId('thread-name-stop')).toHaveTextContent('Name check: “Honorar”')
+      return dialog
+    }
+
+    it('offers the way back to the mail, which names the term and files once the name is released', async () => {
+      const { client, unmount } = renderOpen('many', fixture.view.id)
+      const file = vi.spyOn(client, 'file').mockRejectedValueOnce(stoppedBy(messageId))
+      await userEvent.click(screen.getByTestId('decision-open'))
+      await userEvent.click(within(await screen.findByTestId('filing-dialog')).getByTestId('decision-file'))
+      const dialog = await reopenFromToast(client, unmount)
+      await userEvent.click(within(dialog).getByTestId('thread-release-name'))
+      await toOverview()
+      await userEvent.click(within(dialog).getByTestId('decision-file'))
+      await waitFor(() => expect(file).toHaveBeenCalledTimes(2))
+      expect(file.mock.calls[1][1].mails[0].message?.thread).toMatchObject({ action: 'create', screeningRelease: 'name' })
+      await landingReported()
+    })
   })
 
   it('never dismisses the hidden open mail with ⌫ while picking with nothing ticked', async () => {
@@ -495,6 +646,62 @@ describe('InboundMailWorkspace', () => {
     clock.mockRestore()
   })
 
+  describe('more mails than the first page', () => {
+    const rows = () => screen.getAllByTestId('inbound-mail-row-link').length
+    const renderFirstPage = () => {
+      const first = LIST_VARIANTS['worst-case'].items
+      const items = [...first, ...LIST_VARIANTS.many.items.filter((item) => item.status === 'waiting' && !first.some((mail) => mail.id === item.id))]
+      const { client, list } = pagedClient(items)
+      renderWorkspace('worst-case', { client, initialList: listPage(items.slice(0, 25), '25'), initialChecked: [items[1].id, items.at(-1)!.id] })
+      return { client, list, items }
+    }
+
+    it('keeps them and the ticks on them when the list is read again', async () => {
+      const { client, items } = renderFirstPage()
+      expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveAccessibleName('1 selected')
+      await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+      await waitFor(() => expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveAccessibleName('2 selected'))
+      const loaded = rows()
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+      await act(async () => {
+        await refreshInboundMailWaiting(PROJECT_ID, client)
+      })
+      vi.mocked(client.list).mockClear()
+      items[0] = { ...items[0], updatedAt: new Date(Date.now()).toISOString() }
+      await act(async () => {
+        await refreshInboundMailWaiting(PROJECT_ID, client)
+      })
+      await waitFor(() => expect(vi.mocked(client.list).mock.calls.length).toBeGreaterThan(1))
+      await act(async () => {})
+      clock.mockRestore()
+      expect(rows()).toBe(loaded)
+      expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveAccessibleName('2 selected')
+    })
+
+    it('never lets an older answer bring back a mail decided meanwhile', async () => {
+      const { client, list, items } = renderFirstPage()
+      const decided = items[1].id
+      const served = list.getMockImplementation()!
+      let release = (): void => undefined
+      list.mockImplementationOnce(async (...query) => {
+        const page = await served(...query)
+        await new Promise<void>((resolve) => (release = resolve))
+        return page
+      })
+      vi.spyOn(client, 'dismiss').mockImplementation(async () => {
+        items.splice(1, 1)
+        return { mails: [] }
+      })
+      await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+      await userEvent.click(screen.getByTestId('selection-dismiss'))
+      await userEvent.click(await screen.findByTestId('bulk-dismiss-confirm'))
+      await waitFor(() => expect(screen.queryByTestId(`inbound-mail-row-${decided}`)).toBeNull())
+      await act(async () => release())
+      expect(screen.queryByTestId(`inbound-mail-row-${decided}`)).toBeNull()
+      expect(rows()).toBeGreaterThan(25)
+    })
+  })
+
   it('says after „Alle … ablegen“ how many mails went where, once they landed, with a way to look', async () => {
     renderWorkspace('many')
     await userEvent.click(screen.getByTestId('readiness-file-all'))
@@ -515,7 +722,7 @@ describe('InboundMailWorkspace', () => {
     const inRow = (overrides: Partial<Parameters<typeof InboundMailWorkspace>[0]> = {}) => {
       const fixture = LIST_VARIANTS.many
       return render(
-        <SectionActionsInline>
+        <ProjectSectionFrame projectId={PROJECT_ID} projectName={PROJECT_NAME} pathname={`/app/projects/${PROJECT_ID}/files/mail`}>
           <InboundMailWorkspace
             projectId={PROJECT_ID}
             projectName={PROJECT_NAME}
@@ -531,7 +738,7 @@ describe('InboundMailWorkspace', () => {
             now={FIXTURE_NOW}
             {...overrides}
           />
-        </SectionActionsInline>
+        </ProjectSectionFrame>
       )
     }
     const field = () => within(screen.getByTestId('inbound-mail-tools')).getByRole('textbox', { name: 'Filter mail by sender, subject or attachment' })
@@ -566,6 +773,17 @@ describe('InboundMailWorkspace', () => {
       await user.keyboard('{Escape}')
       expect(field()).toHaveValue('')
       expect(rows()).toHaveLength(all)
+    })
+
+    it('offers the mails not loaded yet where none of the loaded ones matches, and finds the match among them', async () => {
+      const user = userEvent.setup()
+      const { client, items } = pagedClient()
+      const position = items.findIndex((item) => item.id === PHOTO)
+      inRow({ client, initialList: listPage(items.slice(0, position), String(position)) })
+      await user.type(field(), 'foto_baustelle')
+      const none = screen.getByTestId('inbound-mail-no-match')
+      await user.click(within(none).getByRole('button', { name: 'Load more' }))
+      expect(await screen.findByTestId(`inbound-mail-row-${PHOTO}`)).toBeInTheDocument()
     })
   })
 })

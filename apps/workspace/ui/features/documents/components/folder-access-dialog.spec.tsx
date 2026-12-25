@@ -197,7 +197,9 @@ describe('folder tiles under read/write access', () => {
     itemCount: 2,
     onOpen: vi.fn(),
     onRenameFolder: vi.fn(async () => true),
-    onDeleteFolder: vi.fn(async () => true),
+    actions: null,
+    editing: false,
+    onEditingChange: vi.fn(),
   }
 
   it('draw a lock and say in the open button that the folder has its own list', () => {

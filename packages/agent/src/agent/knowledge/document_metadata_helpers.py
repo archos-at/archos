@@ -6,20 +6,15 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
 from typing import Any
 
 from agent.knowledge.document_classification import canonical_doc_class
-from agent.knowledge.page_count import page_number
-
-if TYPE_CHECKING:
-    pass
-
 from agent.knowledge.document_metadata_constants import _RETAINED_COLUMNS
 from agent.knowledge.document_metadata_constants import REFUSAL_REASON
 from agent.knowledge.document_metadata_constants import REOPENED_CONFIDENCE
 from agent.knowledge.document_metadata_constants import REOPENED_REASON
 from agent.knowledge.document_metadata_constants import TABLE_NAME
+from agent.knowledge.page_count import page_number
 
 
 class LinkOutcome(StrEnum):
@@ -126,10 +121,6 @@ def _match(filename: str, document_id: str | None) -> tuple[str, dict[str, Any]]
     return "document_id = :document_id", {"document_id": document_id}
 
 
-def _stamp(document_id: str | None) -> str:
-    return ", document_id = COALESCE(document_id, :document_id)" if document_id else ""
-
-
 def _batch_match(filenames: Iterable[str], document_ids: Iterable[str] | None) -> tuple[str, dict[str, Any]] | None:
     names = [name for name in dict.fromkeys(filenames) if name]
     ids = [value for value in dict.fromkeys(document_ids or ()) if value]
@@ -160,12 +151,6 @@ def _batch_keys(filename: str, document_id: str | None, names: set[str], ids: se
     return [filename] if filename in names else []
 
 
-def _exact_match(filename: str, document_id: str | None) -> tuple[str, dict[str, Any]]:
-    if document_id:
-        return "document_id = :document_id", {"document_id": document_id}
-    return "document_id IS NULL AND filename = :filename", {"filename": filename}
-
-
 def _set_columns(conn, collection: str, filename: str, *, document_id: str | None = None, **values: Any) -> None:
     from sqlalchemy import text
 
@@ -173,7 +158,7 @@ def _set_columns(conn, collection: str, filename: str, *, document_id: str | Non
     if unknown:
         raise ValueError(f"not a Fassung column: {sorted(unknown)}")
     assignments = ", ".join(f"{column} = :{column}" for column in values)
-    where, keyed = _exact_match(filename, document_id)
+    where, keyed = _match(filename, document_id)
     conn.execute(
         # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
         text(f"UPDATE {TABLE_NAME} SET {assignments} WHERE collection = :collection AND {where}"),
@@ -272,9 +257,6 @@ def _kept_reason(stored: dict[str, Any] | None, older: str, older_id: str | None
     if stored is None or not names_older(stored, older, older_id):
         return {}
     return {key: stored[key] for key in ("confidence", "reason", "basis")}
-
-
-# ``sqlalchemy.text()`` call below carries a ``# nosemgrep: …avoid-sqlalchemy-text``
 
 
 def _escape_like(value: str) -> str:
