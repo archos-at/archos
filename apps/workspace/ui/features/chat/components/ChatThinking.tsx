@@ -48,6 +48,7 @@ import { CitationScope } from './CitationScope'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
   JOIN,
+  SHORT_WARNING,
   type HeaderStatus,
   type ThinkingEnding,
   answerAsksBack,
@@ -255,6 +256,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     endedAs,
     asksBack: answerAsksBack(answerText, citedCount),
     worst,
+    nothingWorked: overview.nothingWorked,
   })
   const statusLabel: Record<HeaderStatus, string> = {
     live: answering ? t('thinking.working') : t('thinking.inProgress'),
@@ -284,6 +286,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const warning = pill && {
     ...pill,
     text: t(`thinking.derivationWarning.${pill.kind}`, { count: pill.count }),
+    short: t(SHORT_WARNING[pill.kind], { count: pill.count }),
   }
   const phaseWord = statusLabel[status]
   const endingWord = status === 'live' || status === 'done' || status === 'flagged' ? null : statusLabel[status]
@@ -424,10 +427,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   ) : (
                     <Circle aria-hidden strokeWidth={2.4} className="size-3" />
                   )}
-                  {/* A narrow panel keeps the summary whole and the pill to
-                      its shape and count; the trigger's `sr-only` name and
-                      the panel's „Offen“ carry the words. */}
-                  <span className="@sm:hidden">{warning.count}</span>
+                  <span className="@sm:hidden">{warning.short}</span>
                   <span className="hidden @sm:inline">{warning.text}</span>
                 </span>
               )}

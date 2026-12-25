@@ -26,6 +26,7 @@ export interface HeaderStatusInput {
   endedAs?: ThinkingEnding
   asksBack: boolean
   worst: WorstFinding | null
+  nothingWorked?: boolean
 }
 
 const ENDINGS: Record<ThinkingEnding, HeaderStatus> = {
@@ -40,7 +41,7 @@ export function headerStatus(input: HeaderStatusInput): HeaderStatus {
   if (input.isInterrupted) return input.isRecoveryPending ? 'recovering' : 'interrupted'
   if (input.isStopped) return 'stopped'
   if (input.endedAs) return ENDINGS[input.endedAs]
-  if (input.worst?.sinks) return 'flagged'
+  if (input.worst?.sinks || input.nothingWorked) return 'flagged'
   return input.asksBack ? 'askedBack' : 'done'
 }
 
@@ -62,6 +63,13 @@ export function worstFinding(check: ConfidenceCheck | undefined): WorstFinding |
 export interface HeaderWarning {
   kind: WorstFinding['problem'] | 'failed' | 'files' | 'open'
   count: number
+}
+
+export const SHORT_WARNING: Record<HeaderWarning['kind'], string> = {
+  failed: 'thinking.work.gistFailed',
+  open: 'thinking.work.gistMisses',
+  files: 'thinking.derivationWarning.files',
+  contradicted: 'thinking.derivationWarning.contradicted',
 }
 
 export function headerWarning(
