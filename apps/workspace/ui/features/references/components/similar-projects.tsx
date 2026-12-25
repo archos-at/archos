@@ -6,10 +6,11 @@ import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { RaisedCard, RaisedCardBody, RaisedCardFooter } from '@/components/ui/raised-card'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { referencesCopy } from '@/i18n/namespaces/references'
 import type { FingerprintKey } from '@/lib/cross-project/fingerprint'
+import { formatCalendarDay } from '@/lib/format'
 import type { ReferenceBasis, SimilarProject, SimilarProjectsPage } from '@/lib/references/types'
 import {
   ReferenceDecisionItem,
@@ -68,6 +69,7 @@ function ComparedBy({ projectId, basis }: { projectId: string; basis: ReferenceB
 
 function SimilarProjectCard({ projectId, project }: { projectId: string; project: SimilarProject }): JSX.Element {
   const t = useTranslations(referencesCopy)
+  const { locale } = useLocale()
   return (
     <RaisedCard interactive className="h-full">
       {/* The body takes the row's height: cards of one row differ a lot, and a short one would leave an empty tray. */}
@@ -84,11 +86,9 @@ function SimilarProjectCard({ projectId, project }: { projectId: string; project
               t('fields.notRecorded')
             )}
           </ReferenceRow>
-          <ReferenceRow label={t('fields.oibEdition')}>
-            {project.oibEdition ? (
-              <ReferenceFactText fact={project.oibEdition}>
-                {t('fields.oibEditionValue', { edition: project.oibEdition.value })}
-              </ReferenceFactText>
+          <ReferenceRow label={t('fields.filedOn')}>
+            {project.filedOn ? (
+              <ReferenceFactText fact={project.filedOn}>{formatCalendarDay(project.filedOn.value, locale)}</ReferenceFactText>
             ) : (
               t('fields.notRecorded')
             )}

@@ -911,7 +911,7 @@
                   "end"
                 ]
               },
-              "oibEdition": {
+              "filedOn": {
                 "anyOf": [
                   {
                     "type": "object",
@@ -931,7 +931,8 @@
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "The day the project was filed: the day its base knowledge reads the editions that applied (`project-base-get` with `asOf`)."
               },
               "current": {
                 "type": "boolean"
@@ -945,7 +946,7 @@
               "collection",
               "address",
               "period",
-              "oibEdition",
+              "filedOn",
               "current"
             ]
           }
@@ -1044,7 +1045,7 @@
                 "end"
               ]
             },
-            "oibEdition": {
+            "filedOn": {
               "anyOf": [
                 {
                   "type": "object",
@@ -1064,7 +1065,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "The day the project was filed: the day its base knowledge reads the editions that applied (`project-base-get` with `asOf`)."
             },
             "current": {
               "type": "boolean"
@@ -1078,7 +1080,7 @@
             "collection",
             "address",
             "period",
-            "oibEdition",
+            "filedOn",
             "current"
           ]
         },

@@ -303,9 +303,8 @@ export const bim = {
     key: {
       storeys_above_ground: 'Storeys above ground',
       storeys_below_ground: 'Storeys below ground',
-      escape_level: 'Escape level',
-      main_use: 'Main use',
-      unit_count: 'Units',
+      escape_level_m: 'Escape level',
+      uses: 'Uses',
     },
     confidence: {
       high: 'High confidence',

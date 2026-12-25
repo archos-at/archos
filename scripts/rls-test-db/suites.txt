@@ -75,6 +75,8 @@ run          bff/review-meetings/repository.integration.spec.ts
 run          bff/annotation-photos/repository.integration.spec.ts
 run          bff/guest-review/guest-api.integration.spec.ts
 run          bff/proposals/repository.integration.spec.ts
+run          bff/proposals/accepted-profile-fact.integration.spec.ts
+run          bff/proposals/agent-fact-names.integration.spec.ts
 run          bff/agent-api/operation-proposals.integration.spec.ts
 run          bff/agent-api/read-gate.integration.spec.ts
 run          bff/project-intake/repository.integration.spec.ts
