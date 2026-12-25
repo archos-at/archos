@@ -272,8 +272,6 @@ export function ModelAdvancedSheet({
             isLoading={compliance.isLoading || !ruleFacts.ready}
             error={compliance.error}
             truncated={compliance.data?.truncated ?? false}
-            projectId={projectId}
-            modelFilename={model.filename}
             missingFacts={ruleFacts.missing}
             askHref={profileQuestionHref}
             onConfirm={compliance.confirm}

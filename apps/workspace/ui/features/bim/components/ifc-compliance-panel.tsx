@@ -19,7 +19,6 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { rulesWithOpenWork } from '@/lib/bim/rules'
 import type { BimComplianceSummary, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 import type { BimRuleFactKey } from '../hooks/use-bim-model'
-import { verdictHref } from '../lib/verdict-model-link'
 import { Confirmation } from './ifc-compliance-confirmation'
 
 export interface IfcCompliancePanelProps {
@@ -29,10 +28,8 @@ export interface IfcCompliancePanelProps {
   isLoading: boolean
   error: string | null
   truncated?: boolean
-  projectId: string
-  modelFilename: string
   onRetry?: () => void
-  onShowElements?: (globalIds: string[], status: 'fail' | 'info') => void
+  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
   missingFacts: BimRuleFactKey[]
   factsFailed?: boolean
   confirmationsFailed: boolean
@@ -57,8 +54,6 @@ export function IfcCompliancePanel({
   truncated = false,
   onRetry,
   onShowElements,
-  projectId,
-  modelFilename,
   missingFacts,
   factsFailed = false,
   confirmationsFailed,
@@ -250,8 +245,6 @@ export function IfcCompliancePanel({
             <RuleRow
               key={rule.ruleId}
               rule={rule}
-              projectId={projectId}
-              modelFilename={modelFilename}
               onConfirm={confirmationsFailed ? undefined : onConfirm}
               onWithdraw={onWithdraw}
               onShowElements={onShowElements}
@@ -269,18 +262,14 @@ export function IfcCompliancePanel({
 
 function RuleRow({
   rule,
-  projectId,
-  modelFilename,
   onConfirm,
   onWithdraw,
   onShowElements,
 }: {
   rule: BimRuleResultWithConfirmation
-  projectId: string
-  modelFilename: string
   onConfirm?: (ruleId: string, note: string) => Promise<void>
   onWithdraw?: (ruleId: string) => Promise<void>
-  onShowElements?: (globalIds: string[], status: 'fail' | 'info') => void
+  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
 }): JSX.Element {
   const t = useTranslations(bimCopy)
   const checked = rule.passed + rule.failed + rule.undecidable
@@ -331,8 +320,6 @@ function RuleRow({
                 heading={t('compliance.failures')}
                 verdicts={rule.failures}
                 total={rule.failed}
-                projectId={projectId}
-                modelFilename={modelFilename}
                 status="fail"
                 tone="text-destructive"
                 onShowElements={onShowElements}
@@ -341,8 +328,6 @@ function RuleRow({
                 heading={t('compliance.unknowns')}
                 verdicts={rule.unknowns}
                 total={rule.undecidable}
-                projectId={projectId}
-                modelFilename={modelFilename}
                 status="info"
                 tone="text-warning"
                 onShowElements={onShowElements}
@@ -362,8 +347,6 @@ function VerdictList({
   heading,
   verdicts,
   total,
-  projectId,
-  modelFilename,
   status,
   tone,
   onShowElements,
@@ -371,30 +354,19 @@ function VerdictList({
   heading: string
   verdicts: BimRuleResultWithConfirmation['failures']
   total: number
-  projectId: string
-  modelFilename: string
   status: 'fail' | 'info'
   tone: string
-  onShowElements?: (globalIds: string[], status: 'fail' | 'info') => void
+  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
 }): JSX.Element | null {
   const t = useTranslations(bimCopy)
   if (verdicts.length === 0) return null
   const shown = verdicts.slice(0, VISIBLE_ROWS)
 
-  const show = (globalIds: string[], children: React.ReactNode, className: string) =>
-    onShowElements ? (
-      <button
-        type="button"
-        onClick={() => onShowElements(globalIds, status)}
-        className={className}
-      >
-        {children}
-      </button>
-    ) : (
-      <Link href={verdictHref(projectId, modelFilename, globalIds, status)} className={className}>
-        {children}
-      </Link>
-    )
+  const show = (globalIds: string[], children: React.ReactNode, className: string) => (
+    <button type="button" onClick={() => onShowElements(globalIds, status)} className={className}>
+      {children}
+    </button>
+  )
 
   return (
     <div className="mt-1 space-y-0.5">

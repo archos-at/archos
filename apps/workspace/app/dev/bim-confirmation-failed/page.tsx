@@ -79,8 +79,7 @@ function Driver(): JSX.Element {
         shoppingList={[]}
         isLoading={false}
         error={null}
-        projectId="p1"
-        modelFilename="wohnhaus-beispielgasse_V3.ifc"
+        onShowElements={() => undefined}
         confirmationsFailed={false}
         onRetryConfirmations={() => undefined}
         missingFacts={[]}
