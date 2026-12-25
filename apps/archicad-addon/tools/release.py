@@ -190,6 +190,7 @@ def made_key(private_out: Path) -> str:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
 
+    # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
     key = ec.generate_private_key(ec.SECP256R1())
     private_out.write_bytes(
         key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())

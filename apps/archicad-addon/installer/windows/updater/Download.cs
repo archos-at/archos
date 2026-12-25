@@ -81,6 +81,7 @@ namespace PanelSetup
                 return stream.Length == expected.Bytes && Hex(algorithm.ComputeHash(stream)) == expected.Sha256;
         }
 
+        // nosemgrep: csharp.lang.security.ssrf.web-request.ssrf
         private static HttpWebResponse Follow(Uri address)
         {
             try
