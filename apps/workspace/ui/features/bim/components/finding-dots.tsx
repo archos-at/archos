@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from '@/components/motion'
 import { PlaceMarker } from '@/components/place-marks'
 import { cn } from '@/lib/utils'
@@ -65,11 +66,15 @@ function Dot({ pin, number, words, quiet, chosen, open, press, point }: FindingD
       return
     }
     const wait = chosen && !prefersReducedMotion() ? ARRIVES_MS : 0
+    let turned = 0
     const timer = setTimeout(() => {
-      setOpens((held) => sideWithRoom(roomAround(spot.current), width.current, shown.current ? held : 'right'))
-      setArrived(true)
+      flushSync(() => setOpens((held) => sideWithRoom(roomAround(spot.current), width.current, shown.current ? held : 'right')))
+      turned = requestAnimationFrame(() => setArrived(true))
     }, wait)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      cancelAnimationFrame(turned)
+    }
   }, [open, chosen])
   return (
     <div ref={spot} data-pin-id={pin} className={cn('absolute top-0 left-0 size-0', open && 'z-10')} style={{ visibility: 'hidden' }}>
@@ -86,7 +91,7 @@ function Dot({ pin, number, words, quiet, chosen, open, press, point }: FindingD
         onFocus={() => point(true)}
         onBlur={() => point(false)}
       >
-        <PlaceMarker mark={number} label={words} quiet={quiet} open={open && arrived} opens={opens} onMeasure={measure} style={{ left: '50%', top: '50%' }} />
+        <PlaceMarker key={opens} mark={number} label={words} quiet={quiet} open={open && arrived} opens={opens} onMeasure={measure} style={{ left: '50%', top: '50%' }} />
       </button>
     </div>
   )

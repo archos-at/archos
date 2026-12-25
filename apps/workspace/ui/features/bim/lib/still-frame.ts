@@ -25,7 +25,7 @@ export function layStill(canvas: HTMLCanvasElement | null, dissolveMs: number): 
     if (leaving) return
     leaving = true
     clearTimeout(limit)
-    const fading = still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' })
+    const fading = still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'forwards' })
     fading.onfinish = fading.oncancel = () => still.remove()
   }
   const limit = setTimeout(() => dissolve(dissolveMs), HOLD_AT_MOST_MS)
