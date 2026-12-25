@@ -1,10 +1,10 @@
 import { BUILDING_ID_IN_KEY, buildingTag } from './intake-building-keys'
-import { flattenIntakeQuestions } from './intake-conditions'
+import { flattenIntakeQuestions, questionsOfStage } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { formatIntakeAnswer } from './intake-vocabulary'
+import { formatIntakeAnswer, questionForProfileKey } from './intake-vocabulary'
 import type { ProjectIntakeQuestion } from './intake-types'
 import { ProjectProfileSchema } from './types'
-import type { ProjectAssumption, ProjectFact, ProjectProfile } from './types'
+import type { ProjectFact, ProjectProfile } from './types'
 
 export interface BriefFact {
   key: string
@@ -20,15 +20,6 @@ export interface BriefFactGroup {
   facts: BriefFact[]
 }
 
-export interface BriefAssumption {
-  key: string
-  label: string
-  value: string
-  rawValue: ProjectAssumption['value']
-  reason: string
-  source: ProjectAssumption['source']
-}
-
 export interface BriefMissingFact {
   key: string
   label: string
@@ -39,9 +30,6 @@ export interface ProjectBriefView {
   focusAreas: string[]
   goalDetails: string | null
   missing: BriefMissingFact[]
-  assumptions: BriefAssumption[]
-  answeredCount: number
-  totalCount: number
 }
 
 const HIDDEN_FACT_KEYS = new Set(['project_name'])
@@ -62,7 +50,7 @@ function humanizeKey(key: string): string {
 function questionByFactKey(): Map<string, { question: ProjectIntakeQuestion; stageId: string }> {
   const map = new Map<string, { question: ProjectIntakeQuestion; stageId: string }>()
   for (const stage of projectIntakeDefinitionV1.stages) {
-    for (const question of stage.questions) {
+    for (const question of questionsOfStage(stage)) {
       const match = question.writesTo?.match(/^\/facts\/([^/]+)/)
       if (match) map.set(match[1], { question, stageId: stage.id })
     }
@@ -94,11 +82,14 @@ export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
     return ra === rb ? a.localeCompare(b) : ra - rb
   })
 
+  const uses = questionForProfileKey(projectIntakeDefinitionV1, 'uses')?.options ?? []
   const scopeSuffix = (key: string): string => {
     const m = key.match(BUILDING_ID_IN_KEY)
     if (!m) return ''
     const name = profile.facts[`building_name@${m[1]}`]?.value
-    return typeof name === 'string' && name ? ` · ${name}` : ` · ${buildingTag(m[1])}`
+    const use = key.split('@')[2]
+    const useSuffix = use ? ` · ${uses.find((option) => option.value === use)?.label ?? use}` : ''
+    return ` · ${typeof name === 'string' && name ? name : buildingTag(m[1])}${useSuffix}`
   }
 
   for (const key of orderedKeys) {
@@ -135,31 +126,11 @@ export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
     .filter((key) => !(key in profile.facts))
     .map((key) => ({ key, label: byKey.get(baseKeyOf(key))?.question.label ?? humanizeKey(key) }))
 
-  const assumptions: BriefAssumption[] = Object.entries(profile.assumptions).map(
-    ([key, assumption]) => {
-      const entry = byKey.get(baseKeyOf(key))
-      return {
-        key,
-        label: entry?.question.label ?? humanizeKey(key),
-        value: entry
-          ? formatIntakeAnswer(entry.question, assumption.value)
-          : formatBareValue(assumption.value),
-        rawValue: assumption.value,
-        reason: assumption.reason,
-        source: assumption.source,
-      }
-    }
-  )
-
-  const answeredCount = groups.reduce((n, group) => n + group.facts.length, 0) + other.facts.length
   return {
     groups: [...groups, other].filter((group) => group.facts.length > 0),
     focusAreas,
     goalDetails,
     missing,
-    assumptions,
-    answeredCount,
-    totalCount: answeredCount + missing.length,
   }
 }
 

@@ -1,12 +1,5 @@
 // Source of record: OIB-Richtlinien, Begriffsbestimmungen, Ausgabe Mai 2023.
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import type { DerivationRule } from './types'
-
-export interface DerivationDefinition {
-  rule: DerivationRule
-  citation: string
-  inputs: readonly string[]
-}
 
 export const BUILDING_CLASS_INPUTS = [
   'building_type',
@@ -20,12 +13,6 @@ export const BUILDING_CLASS_INPUTS = [
   'uses',
 ] as const
 export type BuildingClassInput = (typeof BUILDING_CLASS_INPUTS)[number]
-
-export const BUILDING_CLASS_DERIVATION: DerivationDefinition = {
-  rule: 'building_class',
-  citation: 'OIB-Richtlinien, Begriffsbestimmungen (Ausgabe Mai 2023), Gebäudeklassen',
-  inputs: BUILDING_CLASS_INPUTS,
-}
 
 export type BuildingClass = 1 | 2 | 3 | 4 | 5
 
@@ -94,10 +81,6 @@ const INPUT_DOMAINS: Record<BuildingClassInput, InputDomain> = {
   use_units: { read: readNumber, bands: [1, 2, 3] },
   units_over_400: { read: readBoolean, bands: [false, true] },
   uses: { read: readUseMix, bands: ['purely_residential', 'dwellings_and_parking', 'commercial'] },
-}
-
-export function readBuildingClassInput(input: BuildingClassInput, raw: ProjectPrimitiveValue | undefined): Band | undefined {
-  return INPUT_DOMAINS[input].read(raw)
 }
 
 interface Building {

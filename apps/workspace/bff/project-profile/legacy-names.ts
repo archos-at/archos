@@ -1,4 +1,5 @@
 import names from './legacy-names.json'
+import { decodePointerSegment, encodePointerSegment } from './json-pointer'
 
 export const LEGACY_PROFILE_KEYS: Readonly<Record<string, string>> = names.keys
 
@@ -115,19 +116,12 @@ export function normalizeLegacyProfile(raw: unknown): unknown {
   return next
 }
 
-function decodeSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
-}
-function encodeSegment(segment: string): string {
-  return segment.replaceAll('~', '~0').replaceAll('/', '~1')
-}
-
 export function normalizeProfilePatchPath(path: string): string {
   const parts = path.split('/')
   const section = parts[1]
   const keyed = section === 'facts' || section === 'assumptions' || section === 'goals'
   if (!keyed || parts.length < 3 || !parts[2] || parts[2] === '-') return path
-  parts[2] = encodeSegment(normalizeProfileKey(decodeSegment(parts[2])))
+  parts[2] = encodePointerSegment(normalizeProfileKey(decodePointerSegment(parts[2])))
   return parts.join('/')
 }
 
@@ -139,9 +133,9 @@ export function normalizeProfilePatchOperation<Op extends { path: string; value?
     value = normalizeProfileKey(value)
   } else if (parts[1] === 'facts' || parts[1] === 'assumptions' || parts[1] === 'goals') {
     if (parts.length === 3 && parts[2]) {
-      value = normalizeEntryOrValue(decodeSegment(parts[2]), value)
+      value = normalizeEntryOrValue(decodePointerSegment(parts[2]), value)
     } else if (parts.length >= 4 && parts[3] === 'value') {
-      value = normalizeProfileValue(decodeSegment(parts[2]), value)
+      value = normalizeProfileValue(decodePointerSegment(parts[2]), value)
     }
   }
   return path === operation.path && value === operation.value ? operation : { ...operation, path, value }

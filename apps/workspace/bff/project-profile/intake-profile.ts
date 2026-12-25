@@ -2,7 +2,8 @@ import { applyProjectProfilePatch, emptyProjectProfile } from './patch-engine'
 import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile, ProjectProfilePatchOperation } from './types'
 import { BUILDING_ID_IN_KEY, type BuildingInstance, answerKeyFor, buildingNumber, defaultBuildings, modeKeyFor } from './intake-building-keys'
 import { FEDERAL_STATE_TOKENS, type WriteTarget, buildingsFromAnswers, evaluateIntakeCondition, flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
-import { applyLegacyAnswerBridges } from './intake-legacy-answers'
+import { applyLegacyAnswerBridges, legacyFactsAnsweredAgain } from './intake-legacy-answers'
+import { encodePointerSegment } from './json-pointer'
 import type { IntakeAnswerMode, ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from './intake-types'
 
 export function resolveWriteTarget(writesTo: string | undefined): WriteTarget | null {
@@ -12,13 +13,6 @@ export function resolveWriteTarget(writesTo: string | undefined): WriteTarget | 
   const goalMatch = writesTo.match(/^\/goals\/([^/]+)/)
   if (goalMatch) return { scope: 'goals', key: goalMatch[1] }
   return null
-}
-
-function instanceStorageKey(baseKey: string, buildingId?: string, zoneKey?: string): string {
-  let key = baseKey
-  if (buildingId) key += `@${buildingId}`
-  if (zoneKey) key += `@${zoneKey}`
-  return key
 }
 
 const NOW_SOURCE = 'onboarding' as const
@@ -62,7 +56,7 @@ function emitAnswer(
     if (mode === 'estimated') {
       ctx.patch.push({
         op: 'add',
-        path: `/assumptions/${encodeKey(storageKey)}`,
+        path: `/assumptions/${encodePointerSegment(storageKey)}`,
         value: {
           value: numeric,
           status: 'unconfirmed',
@@ -92,18 +86,14 @@ function addFact(
   value: ProjectPrimitiveValue
 ): void {
   if (target.scope === 'goals') {
-    ctx.patch.push({ op: 'add', path: `/goals/${encodeKey(storageKey)}`, value })
+    ctx.patch.push({ op: 'add', path: `/goals/${encodePointerSegment(storageKey)}`, value })
   } else {
     ctx.patch.push({
       op: 'add',
-      path: `/facts/${encodeKey(storageKey)}`,
+      path: `/facts/${encodePointerSegment(storageKey)}`,
       value: { value, confidence: 'confirmed', source: NOW_SOURCE, updatedAt: ctx.now },
     })
   }
-}
-
-function encodeKey(key: string): string {
-  return key.replaceAll('~', '~0').replaceAll('/', '~1')
 }
 
 export function buildIntakeProfile(
@@ -135,7 +125,7 @@ export function buildIntakeProfile(
     for (const building of buildings) {
       ctx.patch.push({
         op: 'add',
-        path: `/facts/${encodeKey(`building_name@${building.id}`)}`,
+        path: `/facts/${encodePointerSegment(`building_name@${building.id}`)}`,
         value: { value: building.name, confidence: 'confirmed', source: NOW_SOURCE, updatedAt: ctx.now },
       })
     }
@@ -212,7 +202,7 @@ function emitStageForBuilding(
     if (!target) continue
     if (!evaluateIntakeCondition(question, answers, building.id)) continue
     const answerKey = answerKeyFor(question.id, building.id)
-    emitAnswer(ctx, question, answerKey, instanceStorageKey(target.key, building.id), target, answers)
+    emitAnswer(ctx, question, answerKey, answerKeyFor(target.key, building.id), target, answers)
   }
 
   if (!stage.zoneDefinitions && !stage.zoneCommon) return
@@ -232,7 +222,7 @@ function emitStageForBuilding(
         ctx,
         question,
         answerKey,
-        instanceStorageKey(target.key, building.id, use),
+        answerKeyFor(target.key, building.id, use),
         target,
         answers
       )
@@ -309,25 +299,36 @@ export function mergeIntakeProfile(
   const isIntakeFact = (key: string) => intakeFactBaseKeys.has(baseKeyOf(key))
   const isIntakeGoal = (key: string) => intakeGoalBaseKeys.has(baseKeyOf(key))
 
+  const answeredAgain = legacyFactsAnsweredAgain(previous, built)
   const facts = {
-    ...Object.fromEntries(Object.entries(previous.facts).filter(([key]) => !isIntakeFact(key))),
+    ...Object.fromEntries(Object.entries(previous.facts).filter(([key]) => !isIntakeFact(key) && !answeredAgain.has(key))),
     ...carryOverProvenance(built.facts, previous, { evidence: true }),
   }
   const goals = {
     ...Object.fromEntries(Object.entries(previous.goals).filter(([key]) => !isIntakeGoal(key))),
     ...built.goals,
   }
+  const estimatedAsBefore = (key: string): boolean => {
+    const before = previous.assumptions[key]
+    const now = built.assumptions[key]
+    return before !== undefined && now !== undefined && sameProfileValue(before.value, now.value)
+  }
   const assumptions = {
     ...Object.fromEntries(
       Object.entries(previous.assumptions).filter(
         ([key, assumption]) =>
           (!isIntakeFact(key) && !isIntakeGoal(key)) ||
+          estimatedAsBefore(key) ||
           (assumption.source === 'agent_suggested' &&
             !(key in built.facts) &&
             !(key in built.assumptions))
       )
     ),
-    ...carryOverProvenance(built.assumptions, previous, { evidence: false }),
+    ...carryOverProvenance(
+      Object.fromEntries(Object.entries(built.assumptions).filter(([key]) => !estimatedAsBefore(key))),
+      previous,
+      { evidence: false }
+    ),
   }
 
   const unknowns = [...built.unknowns]
@@ -416,7 +417,7 @@ export function answersFromProfile(
       for (const building of buildings) {
         for (const q of stage.questions) {
           const target = resolveWriteTarget(q.writesTo)
-          if (target) readInto(q, answerKeyFor(q.id, building.id), instanceStorageKey(target.key, building.id))
+          if (target) readInto(q, answerKeyFor(q.id, building.id), answerKeyFor(target.key, building.id))
         }
         const uses = answers[answerKeyFor('D0', building.id)]
         if (Array.isArray(uses)) {
@@ -431,7 +432,7 @@ export function answersFromProfile(
                 readInto(
                   q,
                   answerKeyFor(q.id, building.id, use),
-                  instanceStorageKey(target.key, building.id, use)
+                  answerKeyFor(target.key, building.id, use)
                 )
             }
           }
