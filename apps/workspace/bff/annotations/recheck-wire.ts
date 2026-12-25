@@ -3,7 +3,11 @@ import { ANNOTATION_KINDS } from './types'
 
 export const annotationRecheckBodySchema = z
   .object({
-    older: z.guid().describe('The document id of the older revision whose open marks are rechecked on this one.'),
+    older: z
+      .guid()
+      .describe(
+        'The document id of the older revision whose open marks are rechecked on this one; files-browse `how: "revisions"` lists a document’s revisions.',
+      ),
   })
   .strict()
 

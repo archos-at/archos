@@ -19548,7 +19548,7 @@
                   "older": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "The document id of the older revision whose open marks are rechecked on this one."
+                    "description": "The document id of the older revision whose open marks are rechecked on this one; files-browse `how: \"revisions\"` lists a document’s revisions."
                   }
                 },
                 "required": [
@@ -26174,9 +26174,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id, from a project document listing or workspace-search."
+              "description": "The site photo’s document id (not an issue’s), from document-list or workspace-search."
             },
-            "description": "The document id, from a project document listing or workspace-search."
+            "description": "The site photo’s document id (not an issue’s), from document-list or workspace-search."
           }
         ],
         "responses": {
@@ -26226,9 +26226,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id, from a project document listing or workspace-search."
+              "description": "The site photo’s document id (not an issue’s), from document-list or workspace-search."
             },
-            "description": "The document id, from a project document listing or workspace-search."
+            "description": "The site photo’s document id (not an issue’s), from document-list or workspace-search."
           }
         ],
         "responses": {
@@ -26280,9 +26280,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id, from a project document listing or workspace-search."
+              "description": "The site photo’s document id (not an issue’s), from document-list or workspace-search."
             },
-            "description": "The document id, from a project document listing or workspace-search."
+            "description": "The site photo’s document id (not an issue’s), from document-list or workspace-search."
           },
           {
             "name": "annotationId",

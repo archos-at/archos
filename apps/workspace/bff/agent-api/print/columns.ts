@@ -2,7 +2,7 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
-import { isEmpty, type Row } from './cell'
+import { isEmpty, quotedWord, type Row } from './cell'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { revisionCompare } from './revision-layouts'
@@ -377,6 +377,14 @@ const QUOTE_COLUMNS = [
   column('link', 'url'),
 ]
 
+const RECHECK_COLUMNS = ['annotationId', 'number', 'kind', 'verdict', 'reason', 'method', 'sure', 'changed', 'canCarry', 'page', 'place', 'placed', 'body'].map((key) => column(key))
+
+/** No row is not a verdict: say that there was nothing to look for. */
+function nothingRechecked(body: Row): string[] {
+  if (!Array.isArray(body.marks) || body.marks.length > 0 || body.withheld === true) return []
+  return [`Nothing of ${quotedWord(String(body.olderName))} was rechecked on this revision: it has no open mark, or none of its open marks got an answer.`]
+}
+
 const checkedQuotes: Chosen = (body) => {
   const rows = recordsIn(at(body.answer, 'sources'))
   return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
@@ -415,6 +423,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'base-knowledge-list': list('entries', 'base knowledge entries', BASE_KNOWLEDGE_COLUMNS),
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS, (body) => ({ facts: onlyFrom(body, 'runs started') })),
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
+  'annotation-recheck': list('marks', 'rechecked marks', RECHECK_COLUMNS, (body) => ({ facts: nothingRechecked(body) })),
   'project-annotation-list': projectIssues,
   'project-upload-list': uploads,
   'project-issue-get': projectIssue,

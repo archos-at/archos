@@ -3,6 +3,10 @@ import { sitePhotoDecisionRequestSchema } from '@/lib/annotations/site-photo-wir
 import type { AgentOperation } from '../operation'
 import { documentParams } from './document-params'
 
+const photoParams = documentParams.extend({
+  id: z.string().describe('The site photo’s document id (not an issue’s), from document-list or workspace-search.'),
+})
+
 export const sitePhotoOperations = [
   {
     name: 'site-photo-check',
@@ -14,7 +18,7 @@ export const sitePhotoOperations = [
       'Never resolves.',
     method: 'POST',
     path: '/api/documents/[id]/site-photo-check',
-    params: documentParams,
+    params: photoParams,
     idempotent: true,
     load: () => import('@/app/api/documents/[id]/site-photo-check/route'),
   },
@@ -25,7 +29,7 @@ export const sitePhotoOperations = [
     description: 'The marks the photo in `id` was found to show, with each verdict.',
     method: 'GET',
     path: '/api/documents/[id]/site-photo-check',
-    params: documentParams,
+    params: photoParams,
     load: () => import('@/app/api/documents/[id]/site-photo-check/route'),
   },
   {
@@ -37,7 +41,7 @@ export const sitePhotoOperations = [
       'drops the proposal for this photo. Only on the person’s word.',
     method: 'POST',
     path: '/api/documents/[id]/site-photo-check/[annotationId]',
-    params: documentParams.extend({ annotationId: z.string().describe('The mark’s id, from issue-get `view: site-photo-check`.') }),
+    params: photoParams.extend({ annotationId: z.string().describe('The mark’s id, from issue-get `view: site-photo-check`.') }),
     body: sitePhotoDecisionRequestSchema,
     load: () => import('@/app/api/documents/[id]/site-photo-check/[annotationId]/route'),
   },

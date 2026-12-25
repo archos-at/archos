@@ -516,6 +516,19 @@ describe('what a connected service answers', () => {
   })
 })
 
+it('a recheck with nothing open says so instead of answering no rows', () => {
+  const text = printed('annotation-recheck', { olderId: 'a', olderName: 'EG_B.pdf', newerId: 'b', marks: [], withheld: false })
+  expect(text).toContain('it has no open mark, or none of its open marks got an answer')
+})
+
+it('a recheck says where each mark stood and whether that place changed', () => {
+  const mark = { annotationId: 'm', number: 1, kind: 'comment', page: 1, place: { x: 0.25, y: 0.5, w: 0, h: 0 }, placed: null, changed: true, body: 'Tür' }
+  const text = printed('annotation-recheck', { olderId: 'a', olderName: 'EG_B.pdf', newerId: 'b', marks: [mark], withheld: false })
+  expect(text).toContain('place')
+  expect(text).toContain('0.25')
+  expect(text).toContain('changed')
+})
+
 it('a project’s parties print every address rule with its id and every role to pick, however many there are', () => {
   const addresses = Array.from({ length: 12 }, (_, at) => ({ id: `22acb9dd-aa27-418f-b0f6-0000000000${10 + at}`, kind: 'address', value: `person.${at}@ib-keller.example` }))
   const roles = [{ key: 'client' }, ...Array.from({ length: 500 }, (_, at) => ({ id: `role-${at}`, label: `Office role number ${at}` }))]
