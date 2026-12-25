@@ -9,6 +9,7 @@ from typing import Any
 
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.knowledge.base import BaseRetriever
+from agent.knowledge.base import RankedGroups
 from agent.knowledge.factory import register_retriever
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import RetrievalResult
@@ -331,7 +332,7 @@ class LlamaIndexRetriever(BaseRetriever):
         group_size: int,
         filters: dict[str, Any] | None = None,
         boost: dict[str, Any] | None = None,
-    ) -> list[tuple[str, list[Chunk]]]:
+    ) -> RankedGroups:
         return await asyncio.to_thread(
             self._search_grouped_sync, query, collection_names, groups, group_size, filters, boost
         )
@@ -344,7 +345,7 @@ class LlamaIndexRetriever(BaseRetriever):
         group_size: int,
         filters: dict[str, Any] | None,
         boost: dict[str, Any] | None,
-    ) -> list[tuple[str, list[Chunk]]]:
+    ) -> RankedGroups:
         from knowledge_layer.vector_store import search_grouped as qdrant_search_grouped
 
         self._ensure_initialized()
@@ -363,7 +364,10 @@ class LlamaIndexRetriever(BaseRetriever):
             boost=boost,
             exact_terms=terms,
         )
-        return [(scope, [self._grouped_chunk(hit) for hit in hits]) for scope, hits in grouped]
+        return RankedGroups(
+            [(scope, [self._grouped_chunk(hit) for hit in hits]) for scope, hits in grouped],
+            passage_limit_reached=grouped.passage_limit_reached,
+        )
 
     def _grouped_chunk(self, hit: Any) -> Chunk:
         from agent.knowledge.base import FUSED_SCORE_KEY

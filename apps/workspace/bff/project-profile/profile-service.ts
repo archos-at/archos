@@ -40,7 +40,6 @@ import { projectIntakeDefinitionV1 } from './intake-definition'
 import type { ProjectIntakeDefinition } from './intake-types'
 import { validateProfilePatchVocabulary } from './intake-vocabulary'
 import type { AiConsistencyFinding, ConsistencyCheckField } from './intake-consistency'
-import { normalizeLegacyProfile } from './legacy-names'
 import type { ProjectProfile, ProjectProfilePatchOperation } from './types'
 
 const CONSISTENCY_CHECK_TIMEOUT_MS = 10_000
@@ -75,10 +74,9 @@ export async function saveProjectProfile(
   const current = await findProjectProfileInOrg(projectId, session.organizationId)
   if (!current) throw new NotFoundError()
   requireVersion(current, expectedVersion)
-  const named = normalizeLegacyProfile(profile) as ProjectProfile
-  if (addsRegisterEvidence(normalizeLegacyProfile(current.profile) as ProjectProfile, named))
+  if (addsRegisterEvidence(current.profile as ProjectProfile, profile))
     throw new BadRequestError(REGISTER_EVIDENCE_REFUSAL)
-  return persistProfile(projectId, session.organizationId, named, current, {
+  return persistProfile(projectId, session.organizationId, profile, current, {
     resetSummary: true,
     inTransaction: (tx, saved) =>
       deleteBindingsOutsideBuildings(projectId, buildingIds(saved.profile), tx).then(() => undefined),
@@ -119,7 +117,7 @@ export async function patchProjectProfile(
   try {
     validateProfilePatchVocabulary(operations)
     normalized = normalizeProfilePatchOperations(operations)
-    const stored = normalizeLegacyProfile(current.profile) as ProjectProfile
+    const stored = current.profile as ProjectProfile
     profile = pruneResolvedUnknowns(applyProjectProfilePatch(stored, normalized))
     if (!options?.registerEvidence && addsRegisterEvidence(stored, profile)) throw new Error(REGISTER_EVIDENCE_REFUSAL)
   } catch (error) {

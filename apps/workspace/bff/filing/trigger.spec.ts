@@ -40,13 +40,7 @@ describe('queueFilingReview', () => {
       payload: {
         batchId: BATCH.id,
         basis: 'name',
-        requester: {
-          userId: 'uploader',
-          email: 'a@buero.at',
-          organizationMembershipId: 'om-1',
-          role: 'member',
-          permissions: ['project:documents:write'],
-        },
+        requester: { userId: 'uploader', email: 'a@buero.at' },
       },
       priority: 0,
     })

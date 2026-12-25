@@ -4,6 +4,7 @@ import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FRICTION_CATEGORIES } from './discovery-missing-report'
 import { routeNamesOfRow } from './catalog/merged-routes'
+import { CLASS_TOOLS, type ClassTool } from './operation-class'
 import { rowOfferedTo } from './exposure'
 import { EXPOSURE, type Exposure } from './exposure.config'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, MAX_SEARCH_QUERY_LENGTH } from './discovery-search'
@@ -17,7 +18,49 @@ export interface MetaTool {
   readonly readOnly: boolean
 }
 
-export type MetaToolName = 'search-operations' | 'describe-operation' | 'call-operation' | 'report-missing-operation'
+export type MetaToolName = 'search-operations' | 'describe-operation' | 'call-operation' | ClassTool | 'report-missing-operation'
+
+/** Our own agent asks through cards, not through a client's permission prompts, so it keeps the one tool. */
+export function takesOneCallTool(principal: Pick<AgentPrincipal, 'credential'>): boolean {
+  return principal.credential === 'turn'
+}
+
+const CALL_INPUT: JsonSchemaNode = {
+  type: 'object',
+  properties: {
+    name: { type: 'string', description: 'An operation name from search-operations.' },
+    input: { type: 'object', description: 'The operation\'s input, as search-operations or describe-operation shows it.' },
+  },
+  required: ['name'],
+  additionalProperties: false,
+}
+
+const CALL_FIELDS =
+  'All fields stand at the top of `input`, as search-operations shows them, beside the `act`, `view` or `kind` of an ' +
+  'operation with variants and the `shelf` where one is needed. Input that does not fit is not run: the refusal says why ' +
+  'and, where it can, prints the corrected call to send as it stands. The answer is text; a line starting with More: is the ' +
+  'call for the rest. Do not repeat a refused call unchanged.'
+
+const OTHER_CLASS = 'A call that belongs to another tool is not run, and the answer prints the call that runs it.'
+
+const CLASS_TEXT: Readonly<Record<ClassTool, { title: string; description: string }>> = {
+  'read-operation': {
+    title: 'Read with an operation',
+    description: `Run one operation that only reads, as the signed-in person, with that person's rights: list, look up, search, measure. Nothing changes. ${OTHER_CLASS} ${CALL_FIELDS}`,
+  },
+  'change-operation': {
+    title: 'Change with an operation',
+    description:
+      'Run one operation that adds or edits something, as the signed-in person, with that person\'s rights: create, edit, ' +
+      `move, comment, file. An edit replaces what stood there. ${OTHER_CLASS} ${CALL_FIELDS}`,
+  },
+  'delete-operation': {
+    title: 'Delete with an operation',
+    description:
+      'Run one operation that takes something away, replaces a whole content with no way back, or changes who may do ' +
+      `what, as the signed-in person, with that person's rights. Some of it cannot be undone, so confirm it with the person first. ${OTHER_CLASS} ${CALL_FIELDS}`,
+  },
+}
 
 const SEARCH_SCOPE: Readonly<Record<AgentDoor, { area: string; example: string; operation: string }>> = {
   office: {
@@ -42,18 +85,10 @@ const DIRECT_DOOR_WRITES = Object.entries(EXPOSURE as Readonly<Record<string, Ex
   .sort()
   .join(', ')
 
-export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'door'>): Record<MetaToolName, MetaTool> {
-  const inProduct = principal.credential === 'turn'
+export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'door'>): Partial<Record<MetaToolName, MetaTool>> {
+  const inProduct = takesOneCallTool(principal)
   const door = doorOfPrincipal(principal)
   const scope = SEARCH_SCOPE[door]
-  const writes = inProduct
-    ? 'Most writes answer "Waits for the person": nothing changed until the person accepts the card, so say in one sentence what is ' +
-      `proposed, not that it is done. These apply at once and say what changed: ${DIRECT_DOOR_WRITES}. ` +
-      'Two more operations run by name through call-operation: describe-operation with input { name, variant } explains a field you do not ' +
-      'understand, or the input of one variant where search lists only the choices; report-missing-operation with input { description, category } counts a gap after two ' +
-      'phrasings found nothing, or friction with an operation, without names or document contents.'
-    : 'Destructive operations are marked in search and describe results; confirm those with the person first. Where one names ' +
-      '`destructiveWhen`, only those values destroy something: run the others without asking.'
   const searchDescription = inProduct
     ? 'Finds workspace operations by plain words: projects and members, folders, document versions and review, the ' +
       'inbox and mail, tasks, conversations, skills, BIM checks and model lists, the office\'s base knowledge, the ' +
@@ -63,7 +98,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
       'tool\'s name.'
     : `Find what can be done in ${scope.area} by plain words, ranked over each operation's name, summary and description. Start here. Answers ` +
       'operation names with one line each, the input each takes and whether it reads, writes or destroys; when one clearly ' +
-      'matches, its description and input schema come with it as `match`. Then call-operation with the input shown.'
+      'matches, its description and input schema come with it as `match`. Then run it with the tool named under `call with`, with the input shown.'
   return {
     'search-operations': {
       title: 'Search operations',
@@ -117,25 +152,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
       },
       readOnly: true,
     },
-    'call-operation': {
-      title: 'Call an operation',
-      description:
-        'Run one operation as the signed-in person, with that person\'s rights. All fields stand at the top ' +
-        'of `input`, as search-operations shows them, beside the `act`, `view` or `kind` of an operation with variants and the ' +
-        '`shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the ' +
-        'corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. ' +
-        `Do not repeat a refused call unchanged. ${writes}`,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', description: 'An operation name from search-operations.' },
-          input: { type: 'object', description: 'The operation\'s input, as search-operations or describe-operation shows it.' },
-        },
-        required: ['name'],
-        additionalProperties: false,
-      },
-      readOnly: false,
-    },
+    ...(inProduct ? { 'call-operation': callOperationTool() } : classTools()),
     'report-missing-operation': {
       title: 'Report a missing operation',
       description:
@@ -155,5 +172,26 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
       },
       readOnly: false,
     },
+  }
+}
+
+function classTools(): Record<ClassTool, MetaTool> {
+  const tool = (name: ClassTool): MetaTool => ({ ...CLASS_TEXT[name], inputSchema: CALL_INPUT, readOnly: name === CLASS_TOOLS.read })
+  return { 'read-operation': tool('read-operation'), 'change-operation': tool('change-operation'), 'delete-operation': tool('delete-operation') }
+}
+
+/** Old name of the three tools: listed only for our own agent, else run when called. Drop after release 2027-W04. */
+export function callOperationTool(): MetaTool {
+  return {
+    title: 'Call an operation',
+    description:
+      'Run one operation as the signed-in person, with that person\'s rights. ' + CALL_FIELDS + ' ' +
+      'Most writes answer "Waits for the person": nothing changed until the person accepts the card, so say in one sentence what is ' +
+      `proposed, not that it is done. These apply at once and say what changed: ${DIRECT_DOOR_WRITES}. ` +
+      'Two more operations run by name through call-operation: describe-operation with input { name, variant } explains a field you do not ' +
+      'understand, or the input of one variant where search lists only the choices; report-missing-operation with input { description, category } counts a gap after two ' +
+      'phrasings found nothing, or friction with an operation, without names or document contents.',
+    inputSchema: CALL_INPUT,
+    readOnly: false,
   }
 }

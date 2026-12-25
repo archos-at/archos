@@ -282,6 +282,7 @@ export const collaborationOperations = [
     description:
       'Reverses one change ' + PRODUCT_NAME + ' applied (id from conversation-get `view: message-changes`); 409 `moved-on` if the object changed since, or `already-undone`. Runs with the person’s rights.',
     method: 'POST',
+    destructive: true,
     personDecides: true,
     path: '/api/piloti-changes/[id]/undo',
     params: z.object({ id: z.string().describe('The change id (a UUID), from conversation-get `view: message-changes`.') }),

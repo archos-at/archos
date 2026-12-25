@@ -25,7 +25,7 @@ function refusalOf(name: string, given: Record<string, unknown>): string {
   throw new Error(`${name} took the call`)
 }
 
-const sentBy = (text: string): unknown => JSON.parse(/^Send: call-operation (\{.*\})$/m.exec(text)?.[1] ?? 'null')
+const sentBy = (text: string): unknown => JSON.parse(/^Send: (?:read|change|delete)-operation (\{.*\})$/m.exec(text)?.[1] ?? 'null')
 
 const projectSearch = (nameContains: string) => ({ name: 'project-list', input: { nameContains } })
 const documentSearch = (query: string) => ({ name: 'workspace-search', input: { query } })

@@ -148,8 +148,8 @@ describe('script-run, code mode for an outside agent', () => {
     const replies = (result.structuredContent as { value: Array<{ ok: boolean; error: string }> }).value
 
     expect(callOperationTool).not.toHaveBeenCalled()
-    expect(replies[0]).toMatchObject({ ok: false, error: expect.stringContaining('call-operation') })
-    expect(replies[2]).toMatchObject({ ok: false, error: expect.stringContaining('call-operation') })
+    expect(replies[0]).toMatchObject({ ok: false, error: expect.stringContaining('delete-operation') })
+    expect(replies[2]).toMatchObject({ ok: false, error: expect.stringContaining('delete-operation') })
     expect(replies[1]).toMatchObject({ ok: false, error: 'project_list is called under a name built at run time: name it in operations.' })
   })
 

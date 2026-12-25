@@ -9,11 +9,8 @@ from typing import Any
 
 from qdrant_client import models
 
-from agent.profile_names import legacy_profile_token
-
 from .payload import project_payload
 from .schema import KNOWLEDGE_EDITION_FIELD
-from .schema import LEGACY_FIELDS
 from .schema import PROJECT_FACTS_FIELD
 from .schema import fact_field
 
@@ -68,15 +65,8 @@ def parse_boost(raw: Mapping[str, Any] | None) -> Boost | None:
     return Boost(facts=facts, weights=FactWeights.from_mapping(raw.get("weights") or {}))
 
 
-def _any(key: str, values: list[Any]) -> models.Filter:
-    field = fact_field(key)
-    legacy_values = [legacy_profile_token(key, value) if isinstance(value, str) else value for value in values]
-    return models.Filter(
-        should=[
-            models.FieldCondition(key=field, match=models.MatchAny(any=values)),
-            models.FieldCondition(key=LEGACY_FIELDS[field], match=models.MatchAny(any=legacy_values)),
-        ]
-    )
+def _any(key: str, values: list[Any]) -> models.FieldCondition:
+    return models.FieldCondition(key=fact_field(key), match=models.MatchAny(any=values))
 
 
 def _class_terms(classes: list[int], weights: FactWeights) -> list[tuple[float, Any]]:

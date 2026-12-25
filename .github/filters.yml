@@ -107,7 +107,7 @@ backend:
   - 'apps/workspace/app/api/internal/usage/route.ts'
   - 'apps/workspace/app/icon.svg'
   - 'apps/workspace/backfills/files-adopt-stored-objects/backfill.json'
-  - 'apps/workspace/backfills/vector-store-payload-names/backfill.json'
+  - 'apps/workspace/backfills/qdrant-removed-field-indexes/backfill.json'
   - 'apps/workspace/bff/agent-api/backend-operations.ts'
   - 'apps/workspace/bff/agent-api/catalog/merged-routes.ts'
   - 'apps/workspace/bff/agent-api/exposure.config.ts'

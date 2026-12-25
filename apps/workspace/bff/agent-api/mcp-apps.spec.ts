@@ -352,7 +352,7 @@ describe('the card’s buttons, app-only tools', () => {
     }
     const shown = modelTools(listed).map((tool) => tool.name)
     for (const tool of APP_TOOLS) expect(shown).not.toContain(tool.name)
-    expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', 'ask-person', ...APP_VIEWS.flatMap((view) => view.drawsResultOf)])
+    expect(shown).toEqual(['search-operations', 'describe-operation', 'read-operation', 'change-operation', 'delete-operation', 'report-missing-operation', 'ask-person', ...APP_VIEWS.flatMap((view) => view.drawsResultOf)])
   })
 
   it('are not names the model can find or run through the catalog', async () => {
@@ -523,7 +523,7 @@ describe('a large proposal', () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { proposal: large() } })
     const read = await callTool(outside, 'proposal-get', { params: { id: PROPOSAL_ID } })
     expect(read.content[0]?.text?.length).toBeLessThanOrEqual(20_000)
-    expect(read.content[0]?.text).toMatch(/^More: call-operation \{"name":"proposal-get"/m)
+    expect(read.content[0]?.text).toMatch(/^More: read-operation \{"name":"proposal-get"/m)
     expect(proposalResponseSchema.safeParse(read.structuredContent).success).toBe(true)
 
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { proposal: { ...large(), status: 'applied', canDecide: false } } })
@@ -535,7 +535,7 @@ describe('a large proposal', () => {
   it('is paged as any answer for a caller not offered the views, with no structured content', async () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { proposal: large() } })
     const read = await callTool(outside, 'call-operation', { name: 'proposal-get', input: { params: { id: PROPOSAL_ID } } }, {})
-    expect(read.content[0]?.text).toMatch(/^More: call-operation \{"name":"proposal-get"/m)
+    expect(read.content[0]?.text).toMatch(/^More: read-operation \{"name":"proposal-get"/m)
     expect(read.structuredContent).toBeUndefined()
   })
 })

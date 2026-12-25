@@ -52,7 +52,7 @@ export function useRailChats(): RailChats | null {
   return useContext(RailChatsContext)
 }
 
-const ROW = 'relative flex h-8 min-w-0 items-center gap-2 rounded-control px-3 text-[13px] transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:h-11'
+const ROW = 'relative flex h-8 min-w-0 items-center gap-2 rounded-control px-3 text-[13px] transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11'
 
 const QUIET = 'text-muted-foreground hover:text-foreground text-meta flex items-center gap-1 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
 
@@ -126,7 +126,7 @@ function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailCh
           type="button"
           aria-label={t('chatActions', { title: chat.title })}
           data-testid="rail-chat-menu"
-          className="text-muted-foreground hover:text-foreground hover:bg-hover absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-control opacity-0 transition-opacity duration-quick ease-out focus-visible:opacity-100 group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 data-[state=open]:opacity-100 motion-reduce:transition-none pointer-coarse:size-11 pointer-coarse:opacity-100"
+          className="text-muted-foreground hover:text-foreground hover:bg-hover absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-control opacity-0 transition-opacity duration-quick ease-out focus-visible:opacity-100 group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 data-[state=open]:opacity-100 motion-reduce:transition-none pointer-coarse:-right-0.5 pointer-coarse:size-11 pointer-coarse:opacity-100"
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </button>
@@ -227,7 +227,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   }
   if (chats.items.length === 0 && !chats.loading) return null
   return (
-    <section aria-label={t('recentChats')} className={cn('arrives mt-8 max-md:mt-4 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
+    <section aria-label={t('recentChats')} data-rail-wide="" className={cn('arrives mt-6 max-md:mt-4 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
       {/* The heading is the fold: the chevron points down while the list is open and right while it is folded. */}
       <h2 className="shrink-0">
         <button
@@ -251,7 +251,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
       </h2>
       {/* `p-px` (and `-mx-px`, so the rows keep their edge), because a scroll box clips on every side: with `py-px`
           alone the current row's 1px edge was cut at its left and right. The foot fades while more lies below. */}
-      <motion.ul ref={listRef} layoutScroll id={listId} aria-label={t('recentChats')} hidden={collapsed} aria-busy={chats.loading || undefined} className="scroll-fade-bottom -mx-px flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
+      <motion.ul ref={listRef} layoutScroll id={listId} aria-label={t('recentChats')} hidden={collapsed} aria-busy={chats.loading || undefined} className="scroll-fade-bottom -mx-px flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
         {chats.items.map((chat) => (
           <motion.li
             key={chat.id}
