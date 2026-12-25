@@ -5140,6 +5140,10 @@
     "de": "Dateilisten und Antworten zu den letzten Änderungen zeigen jetzt den Tag des Datei-Uploads. Bisher wurde bei erneutem Lesen durch ARCHOS der Tag dieses Lesens angezeigt."
   },
   {
+    "en": "File names in the list stand on one line with their type and description again, and the rows are lower, so more files fit on the screen.",
+    "de": "Dateinamen werden in der Liste wieder gemeinsam mit Typ und Beschreibung in einer Zeile angezeigt; die Zeilen sind niedriger, sodass mehr Dateien auf den Bildschirm passen."
+  },
+  {
     "en": "File names keep their ending on a phone, so revision letters and drawing numbers stay readable, and folders are listed as compact rows.",
     "de": "Dateinamen behalten auf dem Smartphone ihre Endung, sodass Revisionsbuchstaben und Plannummern lesbar bleiben; Ordner werden als kompakte Zeilen aufgelistet."
   },
