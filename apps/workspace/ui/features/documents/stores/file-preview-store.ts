@@ -177,7 +177,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       keepsSubject: false,
       viewerTarget: null,
       peekWidth: mode === 'peek' ? peekWidthFor(file, get().peekWidth) : get().peekWidth,
-      context: { ...get().context, ...context },
+      context: context ?? {},
     }),
 
   reveal: (file, context) => {
