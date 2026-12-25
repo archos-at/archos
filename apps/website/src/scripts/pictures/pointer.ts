@@ -2,7 +2,6 @@ import { cursorOf, over as inside, type Point } from './cursors'
 import type { Player } from './player'
 
 export interface Pointer {
-  /** Comes into the picture at one of its own points. */
   enter: (at: Point) => void
   /** Goes to a control and rests on it, a share of its width from its left edge. */
   over: (target: HTMLElement, across?: number) => Promise<void>
