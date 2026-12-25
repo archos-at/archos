@@ -1,5 +1,5 @@
 import { addCalendarDays, localCalendarDay, officeDay } from '@/lib/format'
-import type { DecisionHint, DecisionStanding, DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionStanding, DecisionView } from '@/lib/project-decisions/wire'
 import { isPast } from './log'
 
 export const FILTER_GROUPS = ['topic', 'standing', 'decider', 'part', 'when'] as const
@@ -46,11 +46,6 @@ const isWithin = (day: string, span: string, today: string): boolean => {
   return back === undefined ? day.startsWith(span) : day > addCalendarDays(today, -back)
 }
 
-const holdsFor = (decision: DecisionView, part: string): boolean => {
-  if (decision.appliesTo !== null) return decision.appliesTo === part
-  return !decision.replacedBy.some(({ confirmed, onlyFor }) => confirmed && onlyFor === part)
-}
-
 export function matchesFilters(decision: DecisionView, filters: DecisionFilters, today = localCalendarDay()): boolean {
   const any = (group: FilterGroup, fits: (value: string) => boolean): boolean => filters[group].length === 0 || filters[group].some(fits)
   return (
@@ -58,11 +53,7 @@ export function matchesFilters(decision: DecisionView, filters: DecisionFilters,
     any('topic', (topic) => decision.topic === topic) &&
     any('standing', (standing) => decision.standing === standing) &&
     any('decider', (name) => decision.decidedByName === name) &&
-    any('part', (part) => holdsFor(decision, part)) &&
+    any('part', (part) => decision.appliesTo === null || decision.appliesTo === part) &&
     any('when', (span) => isWithin(dayOf(decision), span, today))
   )
 }
-
-/** An internal decision tells others only its topic, so it stays in sight wherever it could belong. */
-export const mayFitFilters = ({ topic }: DecisionHint, filters: DecisionFilters): boolean =>
-  (filters.topic.length === 0 || (topic !== null && filters.topic.includes(topic))) && (filters.standing.length === 0 || filters.standing.includes('confirmed'))

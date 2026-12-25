@@ -9,13 +9,13 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { decideQuestion, recordDecision } from '@/lib/project-decisions/client'
-import { DECISION_REFUSAL, MAX_DECISION_REASON, MAX_DECISION_STATEMENT, type DecisionBasis, type DecisionView } from '@/lib/project-decisions/wire'
+import { DECISION_REFUSAL, MAX_DECISION_REASON, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { deciderFields, deciderMissing, UNSAID, type Decider } from '../lib/decider'
 import { inForce, namesOutside } from '../lib/log'
 import { AttachDialog, DocumentGlyph, type Attachable } from './attach-dialog'
 import { DecisionWindow } from './decision-window'
-import { BasisRow, ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, TopicRow } from './form-rows'
+import { ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, TopicRow } from './form-rows'
 
 /** Something new, the answer to an open question, or the sentence that takes an earlier one's place. */
 export type Recording = { kind: 'new'; topic: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
@@ -26,11 +26,9 @@ interface Draft {
   topic: string | null
   appliesTo: string | null
   changes: string | null
-  basis: DecisionBasis | null
   decidedOn: string | null
   reason: string
   internal: boolean
-  teamStatement: string
   attached: readonly Attachable[]
 }
 
@@ -42,11 +40,9 @@ const draftOf = (recording: Recording): Draft => {
     topic: recording.kind === 'new' ? recording.topic : (earlier?.topic ?? null),
     appliesTo: earlier?.appliesTo ?? null,
     changes: earlier?.id ?? null,
-    basis: null,
     decidedOn: null,
     reason: '',
     internal: earlier?.internal ?? false,
-    teamStatement: '',
     attached: [],
   }
 }
@@ -100,13 +96,12 @@ export function RecordDialog({
   const isQuestion = draft.decider.kind === 'open'
   const statement = draft.statement.trim()
   const reason = draft.reason.trim() ? { reason: draft.reason.trim() } : {}
-  const decided = { ...deciderFields(draft.decider, draft.basis), ...(draft.decidedOn && { decidedOn: draft.decidedOn }) }
+  const decided = { ...deciderFields(draft.decider), ...(draft.decidedOn && { decidedOn: draft.decidedOn }) }
 
   const write = (): Promise<DecisionView> => {
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = draft.appliesTo?.trim()
     const topic = draft.topic?.trim()
-    const teamStatement = draft.teamStatement.trim()
     return recordDecision(projectId, {
       newDecisionId,
       statement,
@@ -116,7 +111,6 @@ export function RecordDialog({
       ...reason,
       ...(!isQuestion && draft.changes && { replaces: [{ decisionId: draft.changes }] }),
       ...((draft.internal || readersAsked) && { internal: draft.internal }),
-      ...(draft.internal && teamStatement && { teamStatement }),
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),
     })
   }
@@ -154,12 +148,7 @@ export function RecordDialog({
       <SentenceField label={t(isQuestion ? 'record.placeholderOpen' : 'record.placeholder')} value={draft.statement} onChange={(next) => set({ statement: next })} onSubmit={() => void save()} />
       <div className="mt-8 flex flex-col">
         <DeciderRow people={people} names={namesOutside(decisions)} value={draft.decider} onChange={(decider) => set({ decider })} mayStayOpen={recording.kind === 'new'} />
-        {draft.decider.kind === 'outside' && (
-          <>
-            <BasisRow value={draft.basis} onChange={(basis) => set({ basis })} />
-            {decidedOnRow}
-          </>
-        )}
+        {draft.decider.kind === 'outside' && decidedOnRow}
         {!answers && <TopicRow names={topics} value={draft.topic} onChange={(topic) => set({ topic, ...(recording.kind === 'new' && { changes: null }) })} />}
         {!answers && !isQuestion && (
           <ChangesRow
@@ -177,9 +166,6 @@ export function RecordDialog({
               <FormRow label={t('fields.internal')} htmlFor="decision-internal">
                 <Checkbox id="decision-internal" checked={draft.internal} onCheckedChange={(checked) => set({ internal: checked === true })} data-testid="decision-internal" />
               </FormRow>
-            )}
-            {draft.internal && (
-              <TextRow label={t('fields.teamStatement')} value={draft.teamStatement} onChange={(next) => set({ teamStatement: next })} maxLength={MAX_DECISION_STATEMENT} testId="decision-team-statement" />
             )}
           </>
         ) : null}
@@ -205,7 +191,7 @@ export function RecordDialog({
           )}
         </div>
         <p className="text-muted-foreground pt-4 text-sm" data-testid="decision-will-hold">
-          {willHold()}
+          {t(draft.internal ? 'record.fewRead' : 'record.allRead')} {willHold()}
         </p>
       </div>
       <WhileOpen value={attaching || null}>

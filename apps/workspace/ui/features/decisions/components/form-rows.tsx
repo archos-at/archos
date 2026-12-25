@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { localCalendarDay } from '@/lib/format'
-import { MAX_DECIDER_NAME, MAX_DECISION_PART, MAX_DECISION_STATEMENT, MAX_DECISION_TOPIC, type DecisionBasis, type DecisionView } from '@/lib/project-decisions/wire'
+import { MAX_DECIDER_NAME, MAX_DECISION_PART, MAX_DECISION_STATEMENT, MAX_DECISION_TOPIC, type DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
 import { UNSAID, type Decider } from '../lib/decider'
 
@@ -206,25 +206,6 @@ export function ChangesRow({ candidates, value, onChange }: { candidates: readon
         {candidates.map((one) => (
           <SelectItem key={one.id} value={one.id}>
             {one.statement}
-          </SelectItem>
-        ))}
-      </RowSelect>
-    </FormRow>
-  )
-}
-
-const BASES: readonly DecisionBasis[] = ['in_writing', 'by_word']
-
-export function BasisRow({ value, onChange }: { value: DecisionBasis | null; onChange: (basis: DecisionBasis | null) => void }): JSX.Element {
-  const t = useTranslations(decisionsCopy)
-  const id = useId()
-  return (
-    <FormRow label={t('fields.basis')} htmlFor={id}>
-      <RowSelect id={id} value={value ?? NONE} onChange={(next) => onChange(BASES.find((basis) => basis === next) ?? null)} testId="decision-basis">
-        <SelectItem value={NONE}>{t('fields.unsaid')}</SelectItem>
-        {BASES.map((basis) => (
-          <SelectItem key={basis} value={basis}>
-            {t(`fields.${basis}`)}
           </SelectItem>
         ))}
       </RowSelect>

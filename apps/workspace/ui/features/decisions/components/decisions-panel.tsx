@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AlertTriangle, ChevronRight, Plus, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -12,11 +13,13 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { UploadFab, usePhoneLayout } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
+import { remindOfDecision } from '@/lib/project-decisions/client'
 import { DECISIONS_WAITING_PARAM, type DecisionList, type DecisionSourceView, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisions } from '../hooks/use-decisions'
 import { usePlace } from '../hooks/use-place'
-import { filterChoices, isFiltering, matchesFilters, mayFitFilters, NO_FILTERS } from '../lib/filters'
+import { filterChoices, isFiltering, matchesFilters, NO_FILTERS } from '../lib/filters'
 import { foldersOf, type DecisionFolder } from '../lib/folders'
+import { refusalOf } from '../lib/refusals'
 import { countRead, logTopics, namesOutside, waitingForReader } from '../lib/log'
 import { AnswerDialog } from './answer-dialog'
 import { AttachToDecision } from './attach-to-decision'
@@ -39,7 +42,7 @@ type Showing =
   | { window: 'take-off'; decision: DecisionView; source: DecisionSourceView }
   | { window: 'attach' | 'correct' | 'history' | 'withdraw'; decision: DecisionView }
 
-const windowOf = (action: DecisionAction, decision: DecisionView): Showing => {
+const windowOf = (action: Exclude<DecisionAction, 'remind'>, decision: DecisionView): Showing => {
   if (action === 'answer') return { window: 'answer', ids: [decision.id] }
   if (action === 'decide') return { window: 'record', recording: { kind: 'answer', question: decision } }
   if (action === 'change') return { window: 'record', recording: { kind: 'change', earlier: decision } }
@@ -59,12 +62,12 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
   const waiting = waitingForReader(log.decisions)
   useWaitingLink(log.rest === 'complete', () => waiting.length > 0 && setShowing({ window: 'answer', ids: waiting.map(({ id }) => id) }))
 
-  const topics = logTopics(log, { query, openedId: opened, fits: filtering ? { decision: (decision) => matchesFilters(decision, filters), hint: (hint) => mayFitFilters(hint, filters) } : null })
+  const topics = logTopics(log.decisions, { query, openedId: opened, fits: filtering ? (decision) => matchesFilters(decision, filters) : null })
   const found = countRead(topics)
   const choices = filterChoices(log.decisions)
   const searching = query.trim() !== ''
   const across = searching || filtering
-  const folders = foldersOf(log)
+  const folders = foldersOf(log.decisions)
   const linked = log.decisions.find(({ id }) => id === opened)
   const folder = across ? null : (folders.find(({ name }) => name === (linked ? linked.topic : named)) ?? null)
   const read = across ? topics : topics.filter(({ topic }) => topic === (folder?.name ?? null))
@@ -77,6 +80,15 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     setQuery('')
     setFilters(NO_FILTERS)
     show(decision.id, decision.topic)
+    void log.refresh()
+  }
+  const remind = async (decision: DecisionView): Promise<void> => {
+    try {
+      await remindOfDecision(decision.id)
+      toast.success(t('reminded', { name: decision.askedName ?? '' }))
+    } catch (error) {
+      toast.error(t(`refused.${refusalOf(error)}`))
+    }
     void log.refresh()
   }
   const record = (): void => setShowing({ window: 'record', recording: { kind: 'new', topic: folder?.name ?? null } })
@@ -101,7 +113,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
             {(searching || filtering) && log.load === 'ready' ? t('search.results', { count: found }) : ''}
           </p>
           {folder && <OpenFolder name={folder.name} count={counted(folder)} onLeave={leaveFolder} />}
-          <ActiveFilters filters={filters} found={found} all={countRead(logTopics(log, { query: '', openedId: null }))} onFilters={setFilters} />
+          <ActiveFilters filters={filters} found={found} all={countRead(logTopics(log.decisions, { query: '', openedId: null }))} onFilters={setFilters} />
           {log.load === 'loading' && (
             <div className="flex justify-center py-12" role="status" aria-label={t('loading')}>
               <Spinner size="sm" />
@@ -153,7 +165,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
                   mayRecord={log.mayRecord}
                   dated={filters.when.length + filters.decider.length > 0}
                   onOpen={open}
-                  onAction={(action, decision) => setShowing(windowOf(action, decision))}
+                  onAction={(action, decision) => (action === 'remind' ? void remind(decision) : setShowing(windowOf(action, decision)))}
                   onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })}
                 />
               ))}

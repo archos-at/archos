@@ -4,20 +4,20 @@ import { useState, type JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { correctDecision, setReplacedDecisions } from '@/lib/project-decisions/client'
-import { MAX_DECISION_REASON, MAX_DECISION_STATEMENT, type CorrectDecisionRequest, type DecisionView } from '@/lib/project-decisions/wire'
+import { MAX_DECISION_REASON, type CorrectDecisionRequest, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
 import { inForce } from '../lib/log'
 import { DecisionWindow } from './decision-window'
-import { BasisRow, ChangesRow, DecidedOnRow, PartRow, SentenceField, TextRow, TopicRow } from './form-rows'
+import { ChangesRow, DecidedOnRow, PartRow, SentenceField, TextRow, TopicRow } from './form-rows'
 
-const TEXTS = ['statement', 'topic', 'appliesTo', 'reason', 'decidedOn', 'basis', 'teamStatement'] as const
+const TEXTS = ['statement', 'topic', 'appliesTo', 'reason', 'decidedOn'] as const
 
 const textOrNothing = (text: string): string | null => text.trim() || null
 
 const changedBy = ({ replaces }: DecisionView): string | null => replaces.find(({ decisionId }) => decisionId !== null)?.decisionId ?? null
 
-const linksOf = ({ replaces }: DecisionView): string => JSON.stringify(replaces.map(({ decisionId, onlyFor }) => [decisionId, onlyFor]))
+const linksOf = ({ replaces }: DecisionView): string => JSON.stringify(replaces.map(({ decisionId }) => decisionId))
 
 /** A slip, the topic, or what it changes. Another decision is a new sentence. */
 export function CorrectDialog({
@@ -54,13 +54,13 @@ export function CorrectDialog({
   const corrections: Omit<CorrectDecisionRequest, 'revision'> = Object.fromEntries(
     TEXTS.flatMap((field) => {
       if (edits[field] === undefined) return []
-      const next = field === 'statement' ? statement.trim() : field === 'decidedOn' || field === 'basis' ? edits[field] : textOrNothing(edits[field] ?? '')
+      const next = field === 'statement' ? statement.trim() : field === 'decidedOn' ? edits[field] : textOrNothing(edits[field] ?? '')
       return next === seen[field] ? [] : [[field, next]]
     })
   )
   const corrected = Object.keys(corrections).length > 0
-  const links = changes !== before || (changes !== null && may.replace && corrections.appliesTo !== undefined)
-  const others = seen.replaces.flatMap(({ decisionId, onlyFor }) => (decisionId && decisionId !== before ? [{ decisionId, onlyFor }] : []))
+  const links = changes !== before
+  const others = seen.replaces.flatMap(({ decisionId }) => (decisionId && decisionId !== before ? [{ decisionId }] : []))
 
   const write = async (): Promise<DecisionView> => {
     const written = corrected ? await correctDecision(projectId, seen.id, { revision: seen.revision, ...corrections }) : seen
@@ -102,11 +102,7 @@ export function CorrectDialog({
         {may.replace && !question && <ChangesRow candidates={[...named, ...candidates]} value={changes} onChange={(to) => setRelinked({ to, from: linksOf(seen) })} />}
         {may.correct && <PartRow names={parts} value={value('appliesTo')} onChange={(appliesTo) => edit({ appliesTo })} />}
         {may.correct && !question && <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />}
-        {may.correct && !question && seen.decidedByUserId === null && <BasisRow value={value('basis')} onChange={(basis) => edit({ basis })} />}
         {may.correct && <TextRow label={t('fields.reason')} value={value('reason') ?? ''} onChange={(reason) => edit({ reason })} maxLength={MAX_DECISION_REASON} testId="decision-reason-edit" />}
-        {may.correct && seen.internal && (
-          <TextRow label={t('fields.teamStatement')} value={value('teamStatement') ?? ''} onChange={(teamStatement) => edit({ teamStatement })} maxLength={MAX_DECISION_STATEMENT} testId="decision-team-edit" />
-        )}
       </div>
     </DecisionWindow>
   )

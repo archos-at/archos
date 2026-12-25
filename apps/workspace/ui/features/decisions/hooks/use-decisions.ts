@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { readDecisions } from '@/lib/project-decisions/client'
-import type { DecisionHint, DecisionList, DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionList, DecisionView } from '@/lib/project-decisions/wire'
 
 const PAGE = 200
 
 export interface DecisionsState {
   decisions: DecisionView[]
-  hints: DecisionHint[]
   topics: string[]
   mayRecord: boolean
   leads: boolean
@@ -20,8 +19,8 @@ export interface DecisionsState {
   put: (decision: DecisionView) => void
 }
 
-type Log = Pick<DecisionList, 'decisions' | 'hints' | 'topics' | 'mayRecord' | 'leads'>
-const NOTHING: Log = { decisions: [], hints: [], topics: [], mayRecord: false, leads: false }
+type Log = Pick<DecisionList, 'decisions' | 'topics' | 'mayRecord' | 'leads'>
+const NOTHING: Log = { decisions: [], topics: [], mayRecord: false, leads: false }
 
 const once = (decisions: readonly DecisionView[]): DecisionView[] => [...new Map(decisions.map((decision) => [decision.id, decision])).values()]
 

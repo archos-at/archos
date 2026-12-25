@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import type { DecisionView } from '@/lib/project-decisions/wire'
 
-type Edits = Partial<Pick<DecisionView, 'statement' | 'topic' | 'appliesTo' | 'reason' | 'decidedOn' | 'basis' | 'teamStatement'>>
+type Edits = Partial<Pick<DecisionView, 'statement' | 'topic' | 'appliesTo' | 'reason' | 'decidedOn'>>
 
 const withoutNothing = (edits: Edits): Edits => Object.fromEntries(Object.entries(edits).filter(([, value]) => value !== undefined))
 

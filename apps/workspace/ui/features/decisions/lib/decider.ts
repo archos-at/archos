@@ -1,5 +1,4 @@
 import { ME } from '@/lib/auth/me'
-import type { DecisionBasis } from '@/lib/project-decisions/wire'
 
 export type Decider =
   | { kind: 'unsaid' }
@@ -13,15 +12,13 @@ export const UNSAID: Decider = { kind: 'unsaid' }
 interface DeciderFields {
   decidedByUserId?: string
   decidedByName?: string
-  basis?: DecisionBasis
 }
 
-/** Only somebody without an account needs a word on how the office knows. */
-export function deciderFields(decider: Decider, basis: DecisionBasis | null): DeciderFields {
+export function deciderFields(decider: Decider): DeciderFields {
   if (decider.kind === 'member') return { decidedByUserId: decider.you ? ME : decider.userId }
   if (decider.kind !== 'outside') return {}
   const name = decider.name.trim()
-  return { ...(name && { decidedByName: name }), ...(name && basis && { basis }) }
+  return name ? { decidedByName: name } : {}
 }
 
 export const deciderMissing = (decider: Decider): boolean => decider.kind === 'outside' && decider.name.trim() === ''

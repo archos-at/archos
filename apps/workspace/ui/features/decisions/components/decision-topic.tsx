@@ -6,7 +6,7 @@ import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
 import type { LogTopic } from '../lib/log'
-import { DecisionSentence, HintSentence, type DecisionAction } from './decision-sentence'
+import { DecisionSentence, type DecisionAction } from './decision-sentence'
 
 const HEADING = {
   beside: 'shrink-0 pb-0.5 text-[15px] leading-6 font-semibold break-words md:w-40 md:py-1.5 md:pr-4',
@@ -16,7 +16,7 @@ const HEADING = {
 
 export function DecisionTopic({
   projectId,
-  topic: { topic, entries, hints },
+  topic: { topic, entries },
   heading,
   opened,
   mayRecord,
@@ -58,11 +58,6 @@ export function DecisionTopic({
                 ))}
               </ul>
             )}
-          </li>
-        ))}
-        {hints.map((hint, index) => (
-          <li key={index}>
-            <HintSentence hint={hint} />
           </li>
         ))}
       </ul>

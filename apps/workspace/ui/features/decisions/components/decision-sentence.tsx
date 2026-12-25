@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import type { DecisionHint, DecisionSourceView, DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
 import { dayOf } from '../lib/filters'
 import { attachedTo } from '../lib/attached'
@@ -16,7 +16,7 @@ import { isContested, unsaidPart } from '../lib/log'
 import { useDecisionWords } from '../lib/use-decision-words'
 import { AttachedDocuments } from './attached-documents'
 
-export type DecisionAction = 'answer' | 'decide' | 'change' | 'correct' | 'withdraw' | 'history' | 'attach'
+export type DecisionAction = 'answer' | 'decide' | 'change' | 'correct' | 'withdraw' | 'history' | 'attach' | 'remind'
 
 const SENTENCE = 'text-[17px] leading-6 break-words'
 
@@ -82,6 +82,7 @@ export function DecisionSentence({
   const { may, standing } = decision
   const offered: Partial<Record<DecisionAction, boolean>> = {
     answer: may.answer,
+    remind: may.remind,
     decide: may.decide,
     change: mayRecord && standing === 'confirmed',
     correct: may.correct || may.sort || may.replace,
@@ -91,7 +92,7 @@ export function DecisionSentence({
   }
   const entry = (action: DecisionAction): ActionMenuEntry[] =>
     offered[action]
-      ? [{ type: 'item', id: action, label: t(`menu.${action}`), onSelect: () => onAction(action, decision), movesFocus: true, testId: `decision-menu-${action}`, attr: `decision-menu-${action}` }]
+      ? [{ type: 'item', id: action, label: t(`menu.${action}`), onSelect: () => onAction(action, decision), movesFocus: action !== 'remind', testId: `decision-menu-${action}`, attr: `decision-menu-${action}` }]
       : []
   const takeOff = attachedTo(decision.sources)
     .filter(({ mayTakeOff }) => mayTakeOff)
@@ -119,7 +120,7 @@ export function DecisionSentence({
           <ActionMenu
             mode="dropdown"
             subject={decision.statement}
-            entries={[...(['answer', 'decide', 'change', 'attach'] as const).flatMap(entry), ...takeOff, ...(['correct', 'withdraw', 'history'] as const).flatMap(entry)]}
+            entries={[...(['answer', 'remind', 'decide', 'change', 'attach'] as const).flatMap(entry), ...takeOff, ...(['correct', 'withdraw', 'history'] as const).flatMap(entry)]}
             trigger={
               <Button variant="ghost" size="icon" className="-my-2 shrink-0" aria-label={t('menu.label')} data-testid="decision-menu" data-attr="decision-menu">
                 <Ellipsis aria-hidden />
@@ -129,16 +130,5 @@ export function DecisionSentence({
         </div>
       </CollapsibleContent>
     </Collapsible>
-  )
-}
-
-/** All that somebody who may not read an internal decision is told of it. */
-export function HintSentence({ hint }: { hint: DecisionHint }): JSX.Element {
-  const t = useTranslations(decisionsCopy)
-  return (
-    <p className={cn(SENTENCE, 'py-1.5')} data-testid="decision-hint">
-      <span className="text-muted-foreground mr-1 font-medium">{t('mark.internal')}</span>{' '}
-      {hint.teamStatement ?? t('hint.exists')} {hint.askName && <span className="text-muted-foreground">{t('hint.ask', { name: hint.askName })}</span>}
-    </p>
   )
 }
