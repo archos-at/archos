@@ -54,6 +54,7 @@ export const runs = {
     receiptLabel: 'Documents named for this task',
     receipt: '{read} of {total} named documents read',
     unread: 'not read',
+    listFailed: 'The documents could not be loaded. Try again.',
     open: 'Open {name}',
     pickTitle: 'Choose documents',
     pickDescription:

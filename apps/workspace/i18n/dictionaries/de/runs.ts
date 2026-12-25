@@ -53,6 +53,7 @@ export const runs: typeof en.runs = {
     cancel: 'Abbrechen',
   },
   documents: {
+    listFailed: 'Die Dokumente konnten nicht geladen werden. Versuchen Sie es noch einmal.',
     receiptLabel: 'Für diesen Lauf benannte Unterlagen',
     receipt: '{read} von {total} benannten Unterlagen gelesen',
     unread: 'nicht gelesen',
