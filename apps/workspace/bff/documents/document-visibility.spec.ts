@@ -95,6 +95,8 @@ const AT_HOME_IN_A_PROJECT =
   "Issues of a project the service read first, or joined to it: an issue at home on a document has no project, so none of its rows is a document's fact."
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/project-decisions/sources-repository.ts#versionsOfStates|documentVersions':
+    'Which kept version holds the state a decision was attached to, for the documents `seenSources` just found open to this person. An id, no fact.',
   'lib/documents/repository/levels.ts#lastEditOfPageOrNewestVersion|documentVersions':
     'When the newest version of a listed row was made, to order the level by. A subquery on the row that `listingWhere` admits for this reader in the same statement.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
@@ -387,7 +389,7 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   },
   'lib/documents/repository/ingest-state.ts#listStuckExtractions': {
     makes: ['internal:ingest'],
-    why: 'Sweep: model extractions whose job was lost, held by definition while they run. Ids to a job, nothing to a person.',
+    why: 'Sweep: model extractions whose job was lost or never started, held by definition while they run. Ids to a job, nothing to a person.',
   },
   'lib/documents/repository/ingest-state.ts#listUnsettledDocuments': {
     makes: ['internal:ingest'],

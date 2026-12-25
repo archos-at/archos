@@ -33,6 +33,7 @@ class ContextBlocks:
     standing_memory: str | None = None
     office_memory: str | None = None
     recalled_memory: str | None = None
+    decision_log: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
     folder_descriptions: str | None = None
@@ -150,6 +151,7 @@ def _memory_parts(data: dict[str, object]) -> ContextParts:
     within = split_composite(_nullable_text(data, "projectMemory"))
     sent = ContextParts(
         notes=within.notes or within.profile,
+        decision_log=_optional_text(data, "decisionLog"),
         proposal_decisions=_optional_text(data, "proposalDecisions"),
         review_decisions=_optional_text(data, "reviewDecisions"),
         folder_descriptions=_optional_text(data, "folderDescriptions"),
@@ -182,6 +184,7 @@ def _parse_blocks(body: object) -> ContextBlocks:
         ),
         office_memory=normalize_project_context(_optional_text(data, "officeMemory"), max_chars=NOTES_MAX_CHARS),
         recalled_memory=_recalled(data, memory.notes),
+        decision_log=memory.decision_log,
         proposal_decisions=memory.proposal_decisions,
         review_decisions=memory.review_decisions,
         folder_descriptions=memory.folder_descriptions,

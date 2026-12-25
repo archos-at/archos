@@ -20,13 +20,8 @@ import type { GroundingDocument, GroundingGuideline, TaskGrounding } from '@/lib
 import type { TemplateGuidelineNeed } from '@/lib/task-templates/wire'
 import { FilterChip } from '@/components/ui/filter-chip'
 import { basisScope } from '../lib/basis-scope'
-import {
-  searchDocuments,
-  searchNorms,
-  type DocumentDetail,
-  type DocumentShelf,
-  type PickableDocument,
-} from '../lib/grounding-sources'
+import { searchDocuments, type PickableShelf, type PickableDocument } from '@/lib/documents/pick-client'
+import { searchNorms, type DocumentDetail } from '../lib/grounding-sources'
 
 export const EMPTY_GROUNDING: TaskGrounding = { documents: [], guidelines: [] }
 
@@ -223,7 +218,7 @@ interface DocumentPickerProps {
   onApply: (documents: GroundingDocument[], details: Record<string, DocumentDetail>) => void
   trigger: JSX.Element
   single?: boolean
-  initialShelf?: DocumentShelf
+  initialShelf?: PickableShelf
 }
 
 function DocumentPicker({
@@ -237,7 +232,7 @@ function DocumentPicker({
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const [open, setOpen] = useState(false)
-  const [shelf, setShelf] = useState<DocumentShelf>(initialShelf)
+  const [shelf, setShelf] = useState<PickableShelf>(initialShelf)
   const [q, setQ] = useState('')
   const query = useDebouncedValue(q, 200)
   const [rows, setRows] = useState<PickableDocument[] | null>(null)

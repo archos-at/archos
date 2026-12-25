@@ -7,7 +7,9 @@ import { CAD_CHANGE_APPLY, CAD_PUBLISH } from '@/shared/cards/model-change'
 import { CONNECTOR_CALL_OPERATION } from '@/shared/cards/connector-call'
 import { CadChangeReceipt, CadPublishReceipt } from './CadProposalReceipts'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
+import { DECISION_OPERATIONS } from '@/lib/project-decisions/operations'
 import { ConnectorCallReceipt } from './ConnectorCallReceipt'
+import { DecisionReceipt } from './DecisionReceipt'
 import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'
 import { OperationReceipt } from './ProposalReceipts'
 
@@ -24,6 +26,7 @@ const OWN_RECEIPTS: Readonly<Record<string, ComponentType<OperationReceiptProps>
   [CAD_PUBLISH]: CadPublishReceipt,
   [CALIBRATION_SET_OPERATION]: CalibrationReceipt,
   [CONNECTOR_CALL_OPERATION]: ConnectorCallReceipt,
+  ...Object.fromEntries(Object.values(DECISION_OPERATIONS).map((operation) => [operation, DecisionReceipt])),
 }
 
 const ownReceipt = (

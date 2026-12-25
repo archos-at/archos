@@ -23,6 +23,7 @@ import { FilePreviewBridge } from '@/features/documents/components/file-preview-
 import { ViewerActionHost } from '@/features/documents/components/viewer-action-host'
 import { FloatingThread } from '../../_fixtures/floating-thread'
 import { COMPARED_PLAN_CARD } from '../../_fixtures/compared-floor-plan'
+import { playSourcedTurn, sourcedTurn } from './play-turn'
 import { installSampleDocumentsFake } from '../../_fixtures/sample-documents-api'
 
 const MESSAGES: ChatMessage[] = [
@@ -72,6 +73,7 @@ const COMPARED: ChatMessage[] = [
 ]
 
 const CHATS = {
+  sources: { title: 'Termin Küchenplaner', messages: sourcedTurn() },
   compare: { title: 'Index C und D vergleichen', messages: COMPARED },
   rooms: { title: 'Raumlisten abgleichen', messages: MESSAGES },
 } as const
@@ -126,6 +128,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const turn = params?.get('turn') ?? null
   const named = params?.get('scene') ?? ''
   const chat = CHATS[isChat(named) ? named : 'rooms']
+  const plays = named === 'sources' && params?.get('play') === '1'
   const name = params?.get('cad') ?? null
   const scene = isSceneName(name) ? sceneNamed(name) : null
   const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
@@ -146,6 +149,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
     }
     useChatStore.setState({ projectId, conversations: fresh ? [conversation, EARLIER] : [conversation], serverSides: SIDES, currentUserId: NO_SIGN_IN_USER_ID, currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
     setReady(true)
+    if (plays) return playSourcedTurn()
     if (turn === 'question') return answersInPieces((messages, isStreaming) =>
       useChatStore.setState({ currentConversation: { ...conversation, messages }, isStreaming, currentUserMessageId: 'cad-q' })
     )
@@ -155,7 +159,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       SETTLES_AFTER_MS
     )
     return () => clearTimeout(timer)
-  }, [projectId, fresh, turn, live, chat])
+  }, [projectId, fresh, turn, live, chat, plays])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
 

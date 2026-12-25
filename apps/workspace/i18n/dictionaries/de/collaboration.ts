@@ -429,6 +429,8 @@ export const collaboration: typeof en.collaboration = {
       asks: '{productName} fragt Sie',
       input: '{actor} bittet um Ihre Einschätzung',
       inputNoActor: 'Um Ihre Einschätzung gebeten',
+      confirmation: '{actor} bittet um Ihre Bestätigung',
+      confirmationNoActor: 'Wartet auf Ihre Antwort',
       approval: '{actor} bittet um Ihre Freigabe',
       review: '{actor} bittet um Ihre Prüfung',
       reviewNoActor: 'Um Ihre Prüfung gebeten',
@@ -959,6 +961,47 @@ export const collaboration: typeof en.collaboration = {
         titleNoActor: 'Sie wurden auf der Seite „{subject}“ erwähnt',
         body: '{excerpt}',
         bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
+      },
+      decisionConfirmRequested: {
+        title: 'In „{subject}“ warten Entscheidungen auf Ihre Antwort',
+        titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Antwort',
+        titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Antwort',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Solange Sie nicht antworten, gelten sie nicht.',
+        variants: {
+          reminder: {
+            title: '{actor} erinnert Sie an eine Entscheidung in „{subject}“',
+            titleNoActor: 'Erinnerung: In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          returned: {
+            title: '{actor} weiß nichts von einer Entscheidung, die Sie in „{subject}“ festgehalten haben',
+            titleNoActor: 'Von einer Entscheidung, die Sie in „{subject}“ festgehalten haben, weiß die gefragte Person nichts',
+            bodyNoExcerpt: 'Solange niemand sie bestätigt, gilt sie nicht.',
+          },
+          one: {
+            title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          many: { title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Antwort' },
+        },
+      },
+      decisionAnswered: {
+        title: '{actor} hat auf Ihre Entscheidung geantwortet',
+        titleNoActor: 'Auf Ihre Entscheidung wurde geantwortet',
+        body: '{excerpt}',
+        variants: {
+          confirmed: { title: '{actor} hat bestätigt, was Sie festgehalten haben', titleNoActor: 'Bestätigt, was Sie festgehalten haben' },
+          passed_on: {
+            title: '{actor} sagt, jemand anderer hat das entschieden',
+            titleNoActor: 'Jemand anderer hat das entschieden',
+          },
+          denied: { title: '{actor} sagt, das wurde nicht entschieden', titleNoActor: 'Das wurde nicht entschieden' },
+          outdated: { title: '{actor} sagt, das gilt nicht mehr', titleNoActor: 'Das gilt nicht mehr' },
+          taken_back: { title: '{actor} hat die Bestätigung zurückgenommen', titleNoActor: 'Die Bestätigung wurde zurückgenommen' },
+          held_again: { title: '{actor} sagt, das gilt doch noch', titleNoActor: 'Das gilt doch noch' },
+          replaces_another: { title: '{actor} sagt, Ihre Entscheidung ersetzt eine frühere', titleNoActor: 'Ihre Entscheidung ersetzt eine frühere' },
+        },
       },
       rootSortReady: {
         titleOne: 'Die Sortierung von „{subject}“ ist bereit zur Durchsicht: 1 Datei',

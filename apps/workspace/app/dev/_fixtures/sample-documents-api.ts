@@ -1,5 +1,6 @@
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import type { SheetRevisionsResponse } from '@/lib/documents/sheet-revisions-wire'
+import { SAMPLE_SOURCES, sampleSources, sampleSourcePdf, type SampleSource } from './sourced-files'
 import { comparedPlanPdf, NEWER_PLAN, OLDER_PLAN, type PlanIssue } from './compared-floor-plan'
 
 const planFile = (issue: PlanIssue): FileItem => ({
@@ -46,6 +47,17 @@ const REVISIONS: SheetRevisionsResponse = {
   nextCursor: null,
 }
 
+const sourceFile = ({ id, fileName, pages }: SampleSource): FileItem => ({
+  ...planFile('D'),
+  id,
+  filename: fileName,
+  summary: null,
+  pageCount: pages,
+  contentTypes: ['text'],
+  tags: [],
+  revision: null,
+})
+
 interface SampleDocument {
   file: FileItem
   pdf: () => Uint8Array<ArrayBuffer>
@@ -54,6 +66,7 @@ interface SampleDocument {
 const DOCUMENTS: readonly SampleDocument[] = [
   { file: planFile('D'), pdf: () => comparedPlanPdf('D') },
   { file: planFile('C'), pdf: () => comparedPlanPdf('C') },
+  ...sampleSources.filter(({ id }) => id !== SAMPLE_SOURCES.hygiene.id).map((source) => ({ file: sourceFile(source), pdf: () => sampleSourcePdf(source) })),
 ]
 
 const namesIn = (init: RequestInit | undefined, field: 'ids' | 'names'): readonly string[] => {
@@ -72,6 +85,8 @@ function answer(url: string, projectId: string, init: RequestInit | undefined): 
     const names = namesIn(init, 'names')
     return Response.json({ documents: DOCUMENTS.filter(({ file }) => names.includes(file.filename)).map(({ file }) => wire(file)) })
   }
+  if (path === '/api/knowledge-base') return Response.json({ files: [{ fileName: SAMPLE_SOURCES.hygiene.fileName }] })
+  if (path.startsWith('/api/knowledge-base/documents/')) return new Response(sampleSourcePdf(SAMPLE_SOURCES.hygiene), { headers: { 'Content-Type': 'application/pdf' } })
   const found = DOCUMENTS.find(({ file }) => path.startsWith(`/api/documents/${file.id}`))
   if (!found) return null
   const { file, pdf } = found

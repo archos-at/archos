@@ -60,4 +60,11 @@ describe('OrganizationNav', () => {
 
     expect(screen.queryAllByRole('link', { current: 'page' })).toHaveLength(0)
   })
+
+  test('stays in view beside a long page: the nav sticks in its page-tall column, not the list that fills the nav', () => {
+    render(<OrganizationNav sections={ALL_SECTIONS} />)
+    const nav = screen.getByTestId('organization-nav')
+    expect(nav).toHaveClass('lg:sticky', 'lg:top-9')
+    for (const inside of nav.querySelectorAll('*')) expect(inside).not.toHaveClass('lg:sticky')
+  })
 })

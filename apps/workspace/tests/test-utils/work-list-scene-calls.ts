@@ -40,9 +40,9 @@ export const failedCallScene = (): TimedStep[] =>
 
 export const nothingWorkedScene = (): TimedStep[] =>
   [
-    retrievalOf(0, 1, 'Die Stützen im Erdgeschoss in Archicad lesen.'),
-    ...call('call:n1', 100, 600, { round: 1, verb: 'workspace', target: 'cad-read', operation: 'cad-read', status: 'error' }),
-    ...call('call:n2', 120, 600, { round: 1, verb: 'workspace', target: 'cad-read', operation: 'cad-read', status: 'error' }),
+    retrievalOf(0, 1, 'Die Stützen im Erdgeschoss im Modell abfragen.'),
+    ...call('call:n1', 100, 600, { round: 1, verb: 'workspace', target: 'bim-model-query', operation: 'bim-model-query', status: 'error' }),
+    ...call('call:n2', 120, 600, { round: 1, verb: 'workspace', target: 'bim-model-query', operation: 'bim-model-query', status: 'error' }),
   ].sort((a, b) => a.at - b.at)
 
 export const retriedCallScene = (): TimedStep[] =>

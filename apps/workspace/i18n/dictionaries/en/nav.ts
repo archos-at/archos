@@ -41,6 +41,7 @@ export const nav = {
   sections: {
     chat: 'Chat',
     files: 'Documents',
+    'open-points': 'Open points',
     knowledge: 'Knowledge',
     research: 'Research',
     model: 'Model',
@@ -81,8 +82,8 @@ export const nav = {
     'files/bin': {
       title: 'Bin',
     },
-    'files/open-points': {
-      title: 'Open points',
+    'files/decisions': {
+      title: 'Decisions',
     },
   },
   filesPlaces: 'Document places',

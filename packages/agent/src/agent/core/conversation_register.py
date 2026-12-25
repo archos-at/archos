@@ -176,6 +176,7 @@ def _turn_state(
         project_memory=context.project_memory,
         office_memory=context.office_memory,
         recalled_memory=context.recalled_memory,
+        decision_log=context.decision_log,
         proposal_decisions=context.proposal_decisions,
         review_decisions=context.review_decisions,
         folder_descriptions=context.folder_descriptions,

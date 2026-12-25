@@ -26,6 +26,7 @@ vi.mock('@/lib/files/client', () => ({ files: { forgetDocument: vi.fn(), forgetF
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn() }))
 vi.mock('./forget-repository', () => ({ listFileIdsOnlyOf: vi.fn() }))
 vi.mock('@/lib/files/kept-with-document', () => ({ blobsKeptWithDocument: vi.fn() }))
+vi.mock('@/lib/project-decisions/deleted-documents', () => ({ wasOpenToProject: vi.fn(async () => true), keepWordsForProject: vi.fn(async () => steps.push('words')) }))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('./repository/person-facts', () => ({ releaseSupersededBy: vi.fn() }))
 vi.mock('./declare-changed', () => ({ declareOrLeaveToReconcile: vi.fn() }))
@@ -72,7 +73,7 @@ describe('eraseDocument', () => {
   it('deletes the row and queues the forgetting of its files in one transaction, and forgets nothing while the row may still stay', async () => {
     await eraseDocument('doc-1', 'org-1', deleted(1))
 
-    expect(steps).toEqual(['begin', 'list', 'row in the transaction', 'queue forget_document', 'commit'])
+    expect(steps).toEqual(['begin', 'list', 'words', 'row in the transaction', 'queue forget_document', 'commit'])
     expect(listFileIdsOnlyOf).toHaveBeenCalledWith('doc-1', 'org-1', TX)
     expect(blobsKeptWithDocument).toHaveBeenCalledWith('org-1', 'doc-1', TX)
     expect(enqueueJob).toHaveBeenCalledWith(
@@ -101,7 +102,7 @@ describe('eraseDocument', () => {
 
     await expect(eraseDocument('doc-1', 'org-1', refused)).rejects.toThrow('legal hold')
 
-    expect(steps).toEqual(['begin', 'list', 'rollback'])
+    expect(steps).toEqual(['begin', 'list', 'words', 'rollback'])
     expect(enqueueJob).not.toHaveBeenCalled()
     expect(files.forgetDocument).not.toHaveBeenCalled()
     expect(files.forgetFile).not.toHaveBeenCalled()
@@ -110,7 +111,7 @@ describe('eraseDocument', () => {
   it('keeps every file when no row was deleted, as another delete or a move came first', async () => {
     await expect(eraseDocument('doc-1', 'org-1', deleted(0))).rejects.toBeInstanceOf(NotFoundError)
 
-    expect(steps).toEqual(['begin', 'list', 'row in the transaction', 'rollback'])
+    expect(steps).toEqual(['begin', 'list', 'words', 'row in the transaction', 'rollback'])
     expect(enqueueJob).not.toHaveBeenCalled()
   })
 
@@ -119,7 +120,7 @@ describe('eraseDocument', () => {
 
     await expect(eraseDocument('doc-1', 'org-1', deleted(1))).rejects.toThrow('connection lost')
 
-    expect(steps).toEqual(['begin', 'list', 'row in the transaction', 'rollback'])
+    expect(steps).toEqual(['begin', 'list', 'words', 'row in the transaction', 'rollback'])
     expect(files.forgetFile).not.toHaveBeenCalled()
   })
 })

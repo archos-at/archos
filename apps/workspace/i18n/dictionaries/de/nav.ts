@@ -43,6 +43,7 @@ export const nav: typeof en.nav = {
   sections: {
     chat: 'Chat',
     files: 'Ablage',
+    'open-points': 'Offene Punkte',
     knowledge: 'Wissen',
     research: 'Recherche',
     model: 'Modell',
@@ -83,8 +84,8 @@ export const nav: typeof en.nav = {
     'files/bin': {
       title: 'Papierkorb',
     },
-    'files/open-points': {
-      title: 'Offene Punkte',
+    'files/decisions': {
+      title: 'Entscheidungen',
     },
   },
   filesPlaces: 'Orte der Ablage',

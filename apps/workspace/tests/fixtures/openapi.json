@@ -1323,6 +1323,1260 @@
         }
       }
     },
+    "/api/projects/{id}/decisions/answers": {
+      "post": {
+        "operationId": "project-decision-answer",
+        "summary": "Confirm, pass on or deny decisions the person is asked about",
+        "description": "The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. Never answer for them: only what they said. A project lead may answer in the place of a colleague.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answers": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "decisionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "description": "The `revision` last read. Another one now is refused with 409 decision-moved-on."
+                        },
+                        "answer": {
+                          "type": "string",
+                          "enum": [
+                            "yes",
+                            "someone_else",
+                            "outdated",
+                            "unsure",
+                            "no",
+                            "take_back"
+                          ],
+                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision."
+                        },
+                        "statement": {
+                          "description": "With `yes` or `someone_else`: the wording as it was decided, where it differs.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        "replaces": {
+                          "description": "With `yes`, or a `someone_else` that confirms it at once, as a project lead naming a client does: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither. Given, even empty, what it names that holds no longer falls away; left out, such a one refuses the yes with 409 replaced-no-longer-holds.",
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "replacedBy": {
+                          "description": "With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. `nowHolds` of the ended one then names it. Only where a person said so, and only for somebody who may write in the project.",
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "decidedByUserId": {
+                          "description": "The colleague who decided: `me`, or a user id from people-list `of: issue-assignees`. That colleague is asked to confirm.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decidedByName": {
+                          "description": "Who decided when they have no account here, such as the client or the structural engineer. The project lead is asked to confirm.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "decidedOn": {
+                          "description": "The day it was decided. Leave it out when nobody said.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "decisionId",
+                        "revision",
+                        "answer"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "answers"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Confirm, pass on or deny decisions the person is asked about",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/decisions/{decisionId}/attachments": {
+      "post": {
+        "operationId": "project-decision-attachments-set",
+        "summary": "Attach files or pages to a decision, or take them off",
+        "description": "Lays documents of the project with a decision (`documentIds`), or takes some off (`takeOff`, ids of its `sources`). The sentence stands without them and nobody is asked to confirm again; the history says who attached what and when. A new file is uploaded first, a new page written first. Each keeps the state it was attached in, so a document that changed later says so.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "decisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The decision id, from project-get `view: decisions`."
+            },
+            "description": "The decision id, from project-get `view: decisions`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The `revision` last read. Another one now is refused with 409 decision-moved-on."
+                  },
+                  "documentIds": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Documents of this project that lie with the decision, files or pages. They say what it rests on or spell it out; the sentence stands without them."
+                  },
+                  "takeOff": {
+                    "description": "Ids of the decision’s `sources` that no longer lie with it. The history goes on naming them; the document itself stays where it is.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Attach files or pages to a decision, or take them off",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/decisions/{decisionId}": {
+      "patch": {
+        "operationId": "project-decision-correct",
+        "summary": "Correct a slip in a decision, or put it in another folder",
+        "description": "Fixes the wording, day, reason, part or `folder`; the old words stay in the history. A changed mind is not a correction: record a new decision that `replaces` this one.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "decisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The decision id, from project-get `view: decisions`."
+            },
+            "description": "The decision id, from project-get `view: decisions`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The `revision` last read. Another one now is refused with 409 decision-moved-on."
+                  },
+                  "statement": {
+                    "description": "A slip, not a change of mind: a changed decision is a new one that replaces this.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "folder": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The folder it lies in, by name, such as \"Fenster\": one the project already has where one fits, else a new name makes the folder. Null: in none."
+                  },
+                  "appliesTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The part of the project it is about, such as \"Haus B\" or \"Dach\", in the spelling the project uses. Null or left out: the whole project."
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedOn": {
+                    "description": "The day it was decided. Leave it out when nobody said.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Correct a slip in a decision, or put it in another folder",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "project-decision-get",
+        "summary": "Read one decision with its sources and history",
+        "description": "One decision, where it was said or written with the exact sentence, and everything done to it since with the wording from before.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "decisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The decision id, from project-get `view: decisions`."
+            },
+            "description": "The decision id, from project-get `view: decisions`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one decision with its sources and history",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/decisions/{decisionId}/decide": {
+      "post": {
+        "operationId": "project-decision-decide",
+        "summary": "Write down what was decided on an open question",
+        "description": "Turns an `open` question into a decision. The question stays on record beside it.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "decisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The decision id, from project-get `view: decisions`."
+            },
+            "description": "The decision id, from project-get `view: decisions`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The `revision` last read. Another one now is refused with 409 decision-moved-on."
+                  },
+                  "statement": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "What was decided. The question stays on record."
+                  },
+                  "decidedByUserId": {
+                    "description": "The colleague who decided: `me`, or a user id from people-list `of: issue-assignees`. That colleague is asked to confirm.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedByName": {
+                    "description": "Who decided when they have no account here, such as the client or the structural engineer. The project lead is asked to confirm.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedOn": {
+                    "description": "The day it was decided. Leave it out when nobody said.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "revision",
+                  "statement"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Write down what was decided on an open question",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/decisions/folders": {
+      "patch": {
+        "operationId": "project-decision-folder-rename",
+        "summary": "Rename a folder of the decision log, or put two together",
+        "description": "Moves every decision of the project from folder `from` to `to`; `to: null` takes them out of it. A name already taken needs `join: true`. What puts decisions together that lay apart (`join`, or `from` or `to` null) only the person decides. Each keeps the change in its history. Answers `{ moved }`. Only a project lead; one decision moves with `folder` of decision-correct.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The folder as it is called now. Null: everything that lies in none."
+                  },
+                  "to": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Its new name. Null: its decisions lie in no folder from then on."
+                  },
+                  "join": {
+                    "description": "True to put them into a folder that already has that name. Without it a taken name is refused with 409 folder-exists.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Rename a folder of the decision log, or put two together",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "project-decision-folders",
+        "summary": "List the folders and parts decisions are sorted by",
+        "description": "The folders of the project’s decision log with how many in each hold, wait and are open, the parts of the project its decisions apply to, and `officeFolders`: names the office already uses in the person’s other projects. Take one of these before you make up a new one.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the folders and parts decisions are sorted by",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/decisions": {
+      "get": {
+        "operationId": "project-decision-list",
+        "summary": "List what a project decided",
+        "description": "The decision log of a project: what holds (`confirmed`), what still waits for one person (`unconfirmed`), what is `open`, and what was `replaced`, each with who decided it, when, and what it replaces. An `unconfirmed` one never holds: say so, and name `askedName`. One with `appliesTo` goes before one for the whole project where both hold. `folders` counts what lies in each; `path` is the file to read under /decisions/.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "standing",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only these: `confirmed` holds now, `unconfirmed` waits for one person, `open` is undecided, `replaced`, `outdated` and `not_decided` are history.",
+              "type": "string",
+              "enum": [
+                "open",
+                "unconfirmed",
+                "confirmed",
+                "outdated",
+                "not_decided",
+                "replaced"
+              ]
+            },
+            "description": "Only these: `confirmed` holds now, `unconfirmed` waits for one person, `open` is undecided, `replaced`, `outdated` and `not_decided` are history."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only what lies in this folder, by the name `folders` of the answer gives it.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Only what lies in this folder, by the name `folders` of the answer gives it."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`."
+          },
+          {
+            "name": "forEverybody",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only what everybody in the project may read, whoever asks: no internal decision, and no document from a restricted folder. For an answer that others see too.",
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Only what everybody in the project may read, whoever asks: no internal decision, and no document from a restricted folder. For an answer that others see too."
+          },
+          {
+            "name": "waitingForMe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only what waits for the person: to confirm, or sent back to them.",
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Only what waits for the person: to confirm, or sent back to them."
+          },
+          {
+            "name": "nearTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "description": "At most three that hold already for the same matter as this sentence, nearest first. Ask before recording: two values for one thing would both hold. With `folder`, the one it would lie in; every other field is left out."
+          },
+          {
+            "name": "asFiles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere. `alongside` then stays empty: read one decision for what holds beside it.",
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "description": "Each one also as the Markdown it reads as, in `file`. Written for this answer and stored nowhere. `alongside` then stays empty: read one decision for what holds beside it."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List what a project decided",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "post": {
+        "operationId": "project-decision-record",
+        "summary": "Record a decision, or a question still to be decided",
+        "description": "Puts one sentence into the project’s decision log. It holds at once when the person decided it themselves; anybody else who decided is asked to confirm it first. Everyone in the project reads it unless `internal`. What you found in a document or a mail rather than were told goes in with `source.quote`. Look at project-get `view: decisions` first: the same decision is not recorded twice.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "newDecisionId": {
+                    "description": "A fresh UUID for the decision to be made, so that sending the same request twice records it once.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "statement": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "What was decided, or the question still open, in one sentence and in the person’s words. A leaning is an open question."
+                  },
+                  "open": {
+                    "description": "True for a question nobody has decided yet.",
+                    "type": "boolean"
+                  },
+                  "folder": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The folder it lies in, by name, such as \"Fenster\": one the project already has where one fits, else a new name makes the folder. Null: in none."
+                  },
+                  "appliesTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The part of the project it is about, such as \"Haus B\" or \"Dach\", in the spelling the project uses. Null or left out: the whole project."
+                  },
+                  "decidedByUserId": {
+                    "description": "The colleague who decided: `me`, or a user id from people-list `of: issue-assignees`. That colleague is asked to confirm.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedByName": {
+                    "description": "Who decided when they have no account here, such as the client or the structural engineer. The project lead is asked to confirm.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedOn": {
+                    "description": "The day it was decided. Leave it out when nobody said.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "description": "Why, only where somebody said it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "description": "Where it was said, such as \"Telefonat mit dem Bauherrn\".",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "quote": {
+                        "description": "The exact sentence it was found in. Send it for every decision you found yourself: it is then never confirmed on recording.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      "documentId": {
+                        "description": "The document it stands in.",
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "internal": {
+                    "description": "True: only the people it names read it: who wrote it down, who decided, who is asked and who confirmed. Must be said, true or false, when a document of it lies in a restricted folder.",
+                    "type": "boolean"
+                  },
+                  "replaces": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
+                  },
+                  "documentIds": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Documents of this project that lie with the decision, files or pages. They say what it rests on or spell it out; the sentence stands without them."
+                  }
+                },
+                "required": [
+                  "statement"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Record a decision, or a question still to be decided",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/decisions/{decisionId}/replaces": {
+      "put": {
+        "operationId": "project-decision-replaces-set",
+        "summary": "Say which earlier decisions a decision replaces",
+        "description": "Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. It takes effect once this decision is confirmed. One about a part replaces only one about the same part.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "decisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The decision id, from project-get `view: decisions`."
+            },
+            "description": "The decision id, from project-get `view: decisions`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The `revision` last read. Another one now is refused with 409 decision-moved-on."
+                  },
+                  "replaces": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
+                  }
+                },
+                "required": [
+                  "revision",
+                  "replaces"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Say which earlier decisions a decision replaces",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}": {
       "delete": {
         "operationId": "project-delete",
@@ -10666,19 +11920,20 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents. Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), `*` inside a word (wildcard on names, e.g. `EP-0*`), `\"exact phrase\"`, `-word` (leave out), `projekt:Name` (project), `von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.",
+                    "description": "Matches names, what documents are and say (with the page), decisions of a project, annotations, folders, projects, conversations. Write it in the language of the documents. Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), `*` inside a word (wildcard on names, e.g. `EP-0*`), `\"exact phrase\"`, `-word` (leave out), `projekt:Name` (project), `von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.",
                     "type": "string",
                     "maxLength": 500
                   },
                   "kinds": {
                     "description": "Default: every kind.",
                     "minItems": 1,
-                    "maxItems": 5,
+                    "maxItems": 6,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "document",
+                        "decision",
                         "annotation",
                         "folder",
                         "project",
@@ -30958,7 +32213,9 @@
                 "drawing_review.minutes_sent",
                 "document.review_decided",
                 "document.mentioned",
-                "cad.computer_outdated"
+                "cad.computer_outdated",
+                "decision.confirm_requested",
+                "decision.answered"
               ]
             },
             "description": "Only this item type."
@@ -31195,7 +32452,7 @@
       "post": {
         "operationId": "inbox-waiting-on-remind",
         "summary": "Remind others of what the person asked them",
-        "description": "Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. Once a day; a second time on the same day is refused.",
+        "description": "Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. A decision that waits for a colleague is reminded of by its own id, by whoever recorded it or leads the project (`may.remind`); a `note` goes along in the entry. Once a day; a second time on the same day is refused.",
         "tags": [
           "collaboration"
         ],
@@ -31206,11 +32463,30 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The id of the entry, from inbox-get `view: waiting-on`."
+              "description": "The id of the entry, from inbox-get `view: waiting-on`, or of a decision that waits."
             },
-            "description": "The id of the entry, from inbox-get `view: waiting-on`."
+            "description": "The id of the entry, from inbox-get `view: waiting-on`, or of a decision that waits."
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "description": "A few words of the person for whoever is asked, such as why it cannot wait. Only for a decision, and required for one that was sent back (`returnedAt`): it says where the decision comes from.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
@@ -31249,7 +32525,7 @@
       "post": {
         "operationId": "memory-note-create",
         "summary": "Remember a note in project, personal or organization memory",
-        "description": "Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
+        "description": "Writes one memory note; `scope` decides who reads it. Where `act: decision-record` is offered, what was decided on a project is no note: it goes in its decision log with that act. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
         "tags": [
           "collaboration"
         ],
@@ -31284,7 +32560,7 @@
                       "preference",
                       "profile"
                     ],
-                    "description": "A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, responsibilities, recurring topics); a project or organization note is any kind but `profile`."
+                    "description": "A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, responsibilities, recurring topics); a project or organization note is any kind but `profile`. Where `act: decision-record` is offered, record a decision made on a project with it instead."
                   },
                   "content": {
                     "type": "string",
@@ -47416,7 +48692,7 @@
       "get": {
         "operationId": "organization-storage-get",
         "summary": "Read storage usage and quota",
-        "description": "How much storage the organization uses against its quota. Any member may read; the quota itself is set by the platform operator and cannot be changed here. Read this when an upload is refused.",
+        "description": "How much storage the organization uses against its quota. Any member may read; the quota itself is set by the provider of the office’s workspace (kontakt@archos.tech) and cannot be changed here. Read this when an upload is refused.",
         "tags": [
           "organization"
         ],
@@ -53484,10 +54760,6 @@
                                                     "label"
                                                   ],
                                                   "additionalProperties": false
-                                                },
-                                                "assumedWhenUnstated": {
-                                                  "type": "string",
-                                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
                                                 }
                                               },
                                               "required": [

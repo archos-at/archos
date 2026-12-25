@@ -25,7 +25,7 @@ import { organizationCadReports } from './organization-cad-reports'
 import { organizationCadUpdates } from './organization-cad-updates'
 import { organizationComputers } from './organization-computers'
 import { organizationModelSharing } from './organization-model-sharing'
-import { PRODUCT_NAME } from '@/lib/brand'
+import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
 
 const memoryParams = z.object({
   itemId: z.string().describe('The organization memory item id, from memory-get `scope: organization`.'),
@@ -476,8 +476,8 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Read storage usage and quota',
     description:
-      'How much storage the organization uses against its quota. Any member may read; the quota itself is set by the ' +
-      'platform operator and cannot be changed here. Read this when an upload is refused.',
+      'How much storage the organization uses against its quota. Any member may read; the quota itself is set by ' +
+      `the provider of the office’s workspace (${CONTACT_EMAIL}) and cannot be changed here. Read this when an upload is refused.`,
     method: 'GET',
     path: '/api/organization/storage',
     load: () => import('@/app/api/organization/storage/route'),

@@ -65,6 +65,7 @@ export interface AgentOperation {
   readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>
   readonly keepsAnswerOnProposal?: true
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
+  readonly askedInWords?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true
   readonly examples?: readonly OperationExample[]

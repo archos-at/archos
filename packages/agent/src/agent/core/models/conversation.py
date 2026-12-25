@@ -40,6 +40,7 @@ class ConversationState(BaseModel):
     project_memory: str | None = None
     office_memory: str | None = None
     recalled_memory: str | None = None
+    decision_log: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
     folder_descriptions: str | None = None

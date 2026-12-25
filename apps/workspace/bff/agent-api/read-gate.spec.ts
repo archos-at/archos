@@ -118,7 +118,7 @@ describe('in a shared conversation', () => {
   })
 
   const reads = visibleRoutes(inProduct()).filter((op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run')
-  const unlisted = reads.filter((op) => !AUDIENCE_READS[op.name] && !op.selfJudged)
+  const unlisted = reads.filter((op) => (!AUDIENCE_READS[op.name] || AUDIENCE_READS[op.name].only) && !op.selfJudged)
 
   it('has reads to hold (the walk below is not vacuous)', () => {
     expect(unlisted.length).toBeGreaterThan(50)
@@ -140,7 +140,7 @@ describe('in a shared conversation', () => {
   })
 
   it('lists only reads of the catalog that name the one kind of place they carry, and no link', () => {
-    for (const [name, { carries }] of Object.entries(AUDIENCE_READS)) {
+    for (const [name, { carries, only }] of Object.entries(AUDIENCE_READS)) {
       const op = reads.find((candidate) => candidate.name === name)
       expect(op, `${name} is not a read the in-product agent runs`).toBeDefined()
       expect(LINK_BEARING_OPERATIONS.has(name), `${name} hands on a link`).toBe(false)
@@ -148,7 +148,7 @@ describe('in a shared conversation', () => {
       const segment = carries === 'document' ? '/api/documents/[id]' : '/api/projects/[id]'
       expect(op?.path.startsWith(segment), `${name} must name its ${carries} in its path`).toBe(true)
       expect(op?.path.match(/\[[^\]]+\]/g), `${name} must name nothing else`).toHaveLength(1)
-      expect(op?.query, name).toBeUndefined()
+      expect(Boolean(op?.query), `${name} says what it must be asked with`).toBe(only !== undefined)
       expect(op?.body, name).toBeUndefined()
     }
   })
@@ -166,6 +166,14 @@ describe('in a shared conversation', () => {
       vi.mocked(callOperation).mock.invocationCallOrder[0],
     )
     expect(ownRestrictingFolders).not.toHaveBeenCalled()
+  })
+
+  it('runs a read that answers for everybody only on request, once it is asked for that', async () => {
+    vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_closed', conversationId: null }])
+    vi.mocked(audienceReachAmong).mockResolvedValue(reachOf(['proj_closed'], false))
+    const list = (query: Record<string, unknown>) => runOperation(ctx(inProduct()), ...doorCall('project-decision-list', { params: { id: 'proj_closed' }, query }))
+    expect((await list({ forEverybody: 'true', asFiles: 'true' })).isError).toBeUndefined()
+    expect((await list({ asFiles: 'true' })).isError).toBe(true)
   })
 
   it('refuses a listed read of a project outside the reach, and records nothing', async () => {

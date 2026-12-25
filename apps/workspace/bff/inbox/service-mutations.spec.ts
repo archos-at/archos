@@ -13,6 +13,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
   }),
 }))
 
+vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('./inbox-return', () => ({ enqueueInboxReturn: vi.fn() }))
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
@@ -25,6 +26,7 @@ vi.mock('./repository', () => ({
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
+  findInboxItemForRecipient: vi.fn(async () => null),
   archiveAllInboxItems: vi.fn(),
   unarchiveInboxItemsArchivedAt: vi.fn(),
   snoozeInboxItem: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock('./repository', () => ({
 import { NotFoundError } from '@/lib/api/errors'
 import { publishToUser } from '@/lib/events/bus'
 import { getPlatformOrganizationId, hasPlatformPermission } from '@/lib/authz/platform'
+import { requireProjectAccess } from '@/lib/authz/projects'
 import { enqueueInboxReturn } from './inbox-return'
 import * as repository from './repository'
 import {
@@ -58,7 +61,7 @@ import {
   unsnoozeItem,
 } from './service'
 import { snoozeItem } from './inbox-snooze'
-import { ALL_TYPES, featureGrants, session } from './service.fixtures'
+import { ALL_TYPES, featureGrants, row, session } from './service.fixtures'
 
 beforeEach(() => {
   vi.stubEnv('REQUIRE_AUTH', 'true')
@@ -127,8 +130,23 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
       'user_1',
       'item_of_another_user',
       [...ALL_TYPES],
+      undefined,
     )
+    expect(repository.archiveInboxItem).toHaveBeenCalledTimes(1)
     expect(publishToUser).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['refuses to put away what only an answer settles', true],
+    ['lets go of it once the person left the project it is about', false],
+  ])('%s', async (_what, stillThere) => {
+    vi.mocked(repository.findInboxItemForRecipient).mockResolvedValue(row({ id: 'asked', type: 'decision.confirm_requested', resourceType: 'project', resourceId: 'p1' }))
+    vi.mocked(repository.archiveInboxItem).mockImplementation(async (_org, _user, _id, _types, options) => options?.outOfReach === true)
+    if (stillThere) vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-viewer' } as never)
+    else vi.mocked(requireProjectAccess).mockRejectedValue(new NotFoundError())
+    const put = archiveItem(session, 'asked')
+    if (stillThere) await expect(put).rejects.toBeInstanceOf(NotFoundError)
+    else expect((await put).affected).toBe(1)
   })
 
   it('narrows both mutations to the types the caller may see', async () => {

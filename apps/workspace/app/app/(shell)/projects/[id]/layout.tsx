@@ -15,7 +15,7 @@ import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import { ProjectStatusBanner } from '@/features/projects/components/project-status-banner'
 import { lifecycleViewOf } from '@/lib/projects/project-status'
 import { holdsManageEvenWhenClosed } from '@/lib/projects/settings-access'
-import { isInboundMailEnabled, isMailImportEnabled } from '@/lib/authz/feature-flags'
+import { isDecisionLogEnabled, isInboundMailEnabled, isMailImportEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
 import { findProjectIntake } from '@/lib/project-intake/repository'
 import { ProjectSetupSheet } from '@/features/project-intake/components/setup-sheet'
@@ -114,7 +114,7 @@ export default async function ProjectLayout({
                 rootAccess={rootAccess}
                 mailArchives={isMailImportEnabled(session)}
               >
-                <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail}>
+                <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail} decisions={isDecisionLogEnabled(session)}>
                   {children}
                 </ProjectSectionFrame>
                 {/* The setup, as a sheet over whichever project page is open (`?setup=<step>`, KAN-82). */}

@@ -1,0 +1,46 @@
+[
+  {
+    "stored": "Die Gän-\nge sind breit.",
+    "searched": "Die Gänge sind breit."
+  },
+  {
+    "stored": "Die Gän- \n  ge sind breit.",
+    "searched": "Die Gänge sind breit."
+  },
+  {
+    "stored": "Die Gän-\r\nge",
+    "searched": "Die Gänge"
+  },
+  {
+    "stored": "Die Gän\u00adge sind breit.",
+    "searched": "Die Gänge sind breit."
+  },
+  {
+    "stored": "Die Gän\u00ad\nge",
+    "searched": "Die Gänge"
+  },
+  {
+    "stored": "nach OIB-\nRichtlinie 2",
+    "searched": "nach OIB-\nRichtlinie 2"
+  },
+  {
+    "stored": "nach OIB-Richtlinie 2",
+    "searched": "nach OIB-Richtlinie 2"
+  },
+  {
+    "stored": "Brand-\nund Schallschutz",
+    "searched": "Brand-\nund Schallschutz"
+  },
+  {
+    "stored": "Ein-\noder Ausgang",
+    "searched": "Ein-\noder Ausgang"
+  },
+  {
+    "stored": "Stufe 1-\n2",
+    "searched": "Stufe 1-\n2"
+  },
+  {
+    "stored": "Absatz -\nneu",
+    "searched": "Absatz -\nneu"
+  }
+]

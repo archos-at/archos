@@ -38,7 +38,7 @@ export const organization = {
     models: {
       title: 'Artificial intelligence',
       subtitle:
-        'Which AI model does which work, and whose provider key pays for it.',
+        'Which AI model does which work, and whether it is paid through {productName} or through your office’s own account with the AI provider.',
     },
     connectors: {
       title: 'Connectors',
@@ -583,7 +583,7 @@ export const organization = {
     unitCredits: 'credits',
     unitTokens: 'tokens',
     ownKeyNote:
-      'Your organization runs on its own provider key. Usage is counted in tokens on your own bill, and {productName} charges no credits for it.',
+      'Your organization uses its own account with the AI provider. Usage is counted in tokens on your own bill, and {productName} charges no credits for it.',
     overLimit: 'Budget exhausted — new requests are blocked',
     workTitle: 'Day-to-day work',
     ingestTitle: 'Reading documents in',

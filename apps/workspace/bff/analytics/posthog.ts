@@ -17,7 +17,7 @@ import {
 } from './posthog-config'
 import { isControlFlowExceptionEvent, isFrameworkControlFlow } from './control-flow-error'
 import { isOpaqueScriptErrorEvent } from './opaque-script-error'
-import { SENSITIVE_QUERY_KEYS, scrubDeep } from './posthog-scrub'
+import { SENSITIVE_QUERY_KEYS, scrubDeep, scrubNamedPlace } from './posthog-scrub'
 import { cadProgramAround, keptInsideCadProgram, withoutPageTitle } from './cad-program'
 import { withoutModelNames } from './model-content-scrub'
 import { isUuid } from '@/lib/ids'
@@ -145,7 +145,7 @@ const mayKeepBodies = (request: CapturedNetworkRequest, path: string): boolean =
   !NO_BODY_PATH.test(path) && typeof request.status === 'number' && request.status >= 400
 
 export const maskReplayNetworkRequest = (request: CapturedNetworkRequest): CapturedNetworkRequest => {
-  const name = stripUrlQuery(request.name)
+  const name = scrubNamedPlace(stripUrlQuery(request.name))
   const keepBodies = mayKeepBodies(request, pathOf(name))
   return {
     ...request,
@@ -170,6 +170,7 @@ export const buildSessionRecordingOptions = (sampleRate: number): SessionRecordi
   recordHeaders: true,
   recordBody: true,
   maskCapturedNetworkRequestFn: maskReplayNetworkRequest,
+  maskAttributeFn: (_attribute, value) => scrubNamedPlace(value),
   sampleRate,
 })
 

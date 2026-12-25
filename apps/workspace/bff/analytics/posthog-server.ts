@@ -54,6 +54,8 @@ export type ServerEvent =
   | 'push_notification_sent'
   | 'annotation_due_reminders_sent'
   | 'annotation_created'
+  | 'project_decision_recorded'
+  | 'project_decision_answered'
   | 'project_issue_created'
   | 'project_issue_closed'
   | 'project_issue_replied'

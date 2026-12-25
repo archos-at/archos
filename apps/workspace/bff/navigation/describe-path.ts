@@ -20,6 +20,7 @@ const PROJECT_SECTION_SEGMENTS: readonly ProjectSectionKey[] = [
 
 const EXTRA_PROJECT_SEGMENTS: Record<string, PathLabel> = {
   research: { namespace: 'nav', key: 'sections.research' },
+  'open-points': { namespace: 'nav', key: 'sections.open-points' },
   setup: { namespace: 'nav', key: 'sections.setup' },
   members: { namespace: 'nav', key: 'projectTeam', back: 'returnTargets.members' },
   model: { namespace: 'nav', key: 'sections.model', back: 'returnTargets.model' },

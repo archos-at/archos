@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ProjectProfilePatchOperationSchema } from '@/lib/project-profile/types'
 import { PROJECT_MEMORY_CONFIDENCES, PROJECT_MEMORY_KINDS } from '@/lib/projects/memory-vocabulary'
 import { memoryTopicField } from '@/lib/memory-topics/wire'
+import { namedDecisionSchema } from '@/lib/project-decisions/view'
 import { AGENT_KINDS } from '@/lib/agent-kind'
 import { nameConflictSchema } from '@/lib/documents/name-conflict-wire'
 import { OFFICE_WORK_KINDS } from '@/lib/base-knowledge/wire/vocab'
@@ -197,6 +198,8 @@ export const proposedChangeViewSchema = z.discriminatedUnion('kind', [
     kind: z.literal('operation'),
     payload: operationPayloadSchema,
     targets: z.array(operationTargetViewSchema).optional(),
+    /** The stored decisions a change to the log speaks about, as this reader may read them. */
+    decisions: z.array(namedDecisionSchema).optional(),
   }),
   proposedChangeBaseSchema.extend({
     kind: z.literal('office_shelf_norm'),

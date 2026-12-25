@@ -33,8 +33,8 @@ export function requireOwnCard(what: string): void {
 export function callDecisionSource(): PersonDecisionSource | 'agent' {
   const acting = actingDecision()
   if (!acting) return 'app'
-  if (acting.proposalId) return 'app'
-  if (acting.decisionSource === 'elicitation' || acting.decisionSource === 'app') return acting.decisionSource
+  if (acting.decisionSource === 'elicitation') return 'elicitation'
+  if (acting.proposalId || acting.decisionSource === 'app') return 'app'
   return 'agent'
 }
 
