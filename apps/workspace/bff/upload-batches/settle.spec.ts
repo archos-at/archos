@@ -19,7 +19,13 @@ vi.mock('@/lib/authz/project-membership', () => ({ PERMISSION_CHECKS_AT_ONCE: 8,
 }))
 vi.mock('@/lib/authz/org-role-permissions', () => ({ rolesHoldPermission: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({ isFolderVisibleToMember: vi.fn().mockResolvedValue(true) }))
+vi.mock('@/lib/upload-screening/repository', () => ({
+  listUntoldQuarantineDecisions: vi.fn(),
+  markQuarantineReviewersTold: vi.fn(),
+}))
 vi.mock('@/lib/upload-screening/quarantine-audit', () => ({
+  QUARANTINE_AUDIT_GRACE_MS: 60_000,
+  QUARANTINE_AUDIT_WINDOW_MS: 7 * 24 * 60 * 60_000,
   auditOwedQuarantines: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/lib/db/tenant-context', () => ({
@@ -38,10 +44,11 @@ import { emitInboxItems } from '@/lib/inbox/service'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
 import { queueIntakeReadsAfterUpload } from '@/lib/project-intake/trigger'
+import type { DocumentQuarantineDecision } from '@/lib/db/schema/document-quarantine-decisions'
 import { makeDocument, makeProject } from '@/test-utils/db-fixtures'
 import { batchIdsOfDocuments, completeSettledBatches, latestBatchDocumentAt, reopenCompletedBatches } from './repository'
 import { onDocumentsSettled, sendOwedQuarantineNotices, settleUploadBatches } from './settle'
-import { listOwedQuarantineNotices } from './owed-quarantine-notices'
+import { listUntoldQuarantineDecisions, markQuarantineReviewersTold } from '@/lib/upload-screening/repository'
 import { InProcessStore, setCacheStore } from '@/lib/cache'
 import { uploadReportFor } from './upload-report-service'
 
@@ -370,12 +377,25 @@ describe('a held document whose reviewers cannot be looked up', () => {
     )
   })
 
+  const untold = new Set<string>()
+
+  beforeEach(() => {
+    untold.clear()
+    held.forEach((document) => untold.add(document.id))
+    vi.mocked(listUntoldQuarantineDecisions).mockImplementation(async () =>
+      [...untold].map((documentId) => ({ organizationId: 'org-1', documentId }) as DocumentQuarantineDecision)
+    )
+    vi.mocked(markQuarantineReviewersTold).mockImplementation(async (_organizationId, documentIds) => {
+      documentIds.forEach((documentId) => untold.delete(documentId))
+    })
+  })
+
   it('stays owed until the sweep can tell them, once', async () => {
     vi.mocked(loadOrganizationDirectoryStrict).mockRejectedValue(new Error('directory down'))
     await onDocumentsSettled('org-1', held)
     expect(await sendOwedQuarantineNotices()).toBe(0)
     expect(vi.mocked(emitInboxItems).mock.calls.flatMap(([emissions]) => emissions)).toEqual([])
-    expect(await listOwedQuarantineNotices()).toHaveLength(2)
+    expect([...untold]).toEqual(['doc-a', 'doc-b'])
 
     vi.mocked(loadOrganizationDirectoryStrict).mockResolvedValue(lead())
     expect(await sendOwedQuarantineNotices()).toBe(2)
@@ -394,17 +414,18 @@ describe('a held document whose reviewers cannot be looked up', () => {
     await onDocumentsSettled('org-1', held)
 
     expect(vi.mocked(emitInboxItems).mock.calls[0][0].map((emission) => emission.payload?.subject)).toEqual(['doc-b.pdf'])
-    expect(await listOwedQuarantineNotices()).toEqual([{ organizationId: 'org-1', documentId: 'doc-a' }])
+    expect([...untold]).toEqual(['doc-a'])
   })
 
   it('is forgotten when the document was decided in the meantime', async () => {
     vi.mocked(loadOrganizationDirectoryStrict).mockRejectedValueOnce(new Error('directory down')).mockResolvedValue(lead())
     await onDocumentsSettled('org-1', [held[0]])
+    untold.delete('doc-b')
     vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-a', status: 'completed', projectId: 'proj-1' }))
 
     expect(await sendOwedQuarantineNotices()).toBe(1)
 
     expect(vi.mocked(emitInboxItems).mock.calls.flatMap(([emissions]) => emissions)).toEqual([])
-    expect(await listOwedQuarantineNotices()).toEqual([])
+    expect([...untold]).toEqual([])
   })
 })

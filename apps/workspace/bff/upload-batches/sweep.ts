@@ -59,7 +59,7 @@ export async function sweepUploadBatches(now: Date = new Date()): Promise<Upload
     }
   }
   try {
-    result.reviewersTold = await sendOwedQuarantineNotices()
+    result.reviewersTold = await sendOwedQuarantineNotices(now)
   } catch (error) {
     console.warn('[upload-batches] sweep could not list the reviewers still to be told:', error)
   }

@@ -5504,6 +5504,10 @@
     "de": "Wenn die Verarbeitung einer neuen Fassung auf halbem Weg stoppt, findet die Suche nur die vorherige Fassung und keinen Teil der neuen. Laden zwei Personen gleichzeitig eine Datei unter demselben Namen hoch, ersetzt ein Upload den anderen, und der zuletzt gespeicherte bleibt erhalten."
   },
   {
+    "en": "If reviewers could not be told about a held file right away, ARCHOS now keeps trying for up to seven days, also after a restart.",
+    "de": "Konnten die Prüfenden nicht sofort über eine zurückgehaltene Datei informiert werden, versucht ARCHOS es nun bis zu sieben Tage lang weiter, auch nach einem Neustart."
+  },
+  {
     "en": "If somebody deletes a page you have open, you see it at once and can bring it back from there.",
     "de": "Wenn jemand eine Seite löscht, die Sie geöffnet haben, sehen Sie das sofort und können sie von dort aus wiederherstellen."
   },
