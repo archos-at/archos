@@ -1040,11 +1040,6 @@ export const chat = {
         someone: 'someone',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'high confidence',
-      confidenceMedium: 'medium confidence',
-      confidenceLow: 'low confidence',
-    },
     schematics: {
       daylight: {
         glassArea: 'Glazed area',

@@ -1048,11 +1048,6 @@ export const chat: typeof en.chat = {
         someone: 'jemand',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'hohe Sicherheit',
-      confidenceMedium: 'mittlere Sicherheit',
-      confidenceLow: 'geringe Sicherheit',
-    },
     schematics: {
       daylight: {
         glassArea: 'Lichteintrittsfläche',
