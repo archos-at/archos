@@ -33,6 +33,7 @@ run          bff/documents/shelf-folders.integration.spec.ts
 run          bff/documents/name-per-folder.integration.spec.ts
 run          bff/documents/agent-document-next-version.integration.spec.ts
 run          bff/documents/retry-policy.integration.spec.ts
+run          bff/documents/stuck-processing.integration.spec.ts
 run          bff/project-profile/profile-bindings.integration.spec.ts
 run          bff/compliance/legal-hold.integration.spec.ts
 run          bff/conversations/erasure-queue.integration.spec.ts

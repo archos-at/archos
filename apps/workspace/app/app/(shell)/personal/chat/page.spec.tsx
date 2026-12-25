@@ -11,6 +11,7 @@ vi.mock('@/lib/auth/session', () => ({
 vi.mock('@/lib/authz/feature-flags', () => ({ isCollaborationEnabled: () => true }))
 vi.mock('@/lib/conversations/chat-route', () => ({ chatRouteElsewhere: elsewhere }))
 vi.mock('@/lib/db/tenant-context', () => ({ runWithTenantSlot: (fn: () => unknown) => fn() }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Berlin' }))
 vi.mock('./personal-chat-client', () => ({ PersonalChatClient: () => null }))
 
 import { LookOfferOnArrival } from '@/features/chat/look-offers'
@@ -42,7 +43,7 @@ describe('the server tells the personal chat whether it resumes one, so its firs
   const arrivalOf = async (search: Record<string, string>) => {
     elsewhere.mockResolvedValue(null)
     const page = (await PersonalChatPage({ searchParams: Promise.resolve(search) })) as {
-      props: { arrival: { resumes: boolean; greetingName: string | null } }
+      props: { arrival: { resumes: boolean; greetingName: string | null; officeTimeZone?: string } }
     }
     return page.props.arrival
   }
@@ -51,7 +52,7 @@ describe('the server tells the personal chat whether it resumes one, so its firs
 
   test('no personal chat to resume: the greeting, with the name the server knows and the office’s look on offer once the first steps are done', async () => {
     cookieNames.add('chat_resume.p1')
-    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger', standing: <LookOfferOnArrival /> })
+    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger', officeTimeZone: 'Europe/Berlin', standing: <LookOfferOnArrival /> })
   })
 
   test('a personal chat to resume: the skeleton', async () => {

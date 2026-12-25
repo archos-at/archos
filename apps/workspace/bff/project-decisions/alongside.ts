@@ -106,7 +106,7 @@ function lexiconOf(holding: readonly Holding[], forParts: ReadonlySet<string>) {
 const isDisjoint = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size > 0 && b.size > 0 && ![...a].some((one) => b.has(one))
 const wholeText = ({ statement, appliesTo }: Pick<WaitingOne, 'statement' | 'appliesTo'>): string => `${statement} ${appliesTo ?? ''}`
 
-export function holdingAlongside(waiting: readonly WaitingOne[], holding: readonly Holding[]): Map<string, Holding[]> {
+export function holdingAlongside(waiting: readonly WaitingOne[], holding: readonly Holding[], { folderAlone = true }: { readonly folderAlone?: boolean } = {}): Map<string, Holding[]> {
   const forParts = wordsForParts([...waiting, ...holding].flatMap(({ statement, appliesTo }) => [statement, appliesTo ?? '']))
   const { known, likenessByPlace } = lexiconOf(holding, forParts)
   const inFolders = new Map<string | null, number[]>()
@@ -129,7 +129,7 @@ export function holdingAlongside(waiting: readonly WaitingOne[], holding: readon
       const folderKnows = others.some(({ inFolder, likeness }) => inFolder && likeness >= ALIKE_IN_ONE_FOLDER)
       const elsewhere = folderKnows ? ALIKE_THOUGH_THE_FOLDER_KNOWS : ALIKE_ANYWHERE
       const near = others.filter(({ inFolder, likeness }) => likeness >= (inFolder ? ALIKE_IN_ONE_FOLDER : elsewhere))
-      const rest = replaces.length === 0 && !folderKnows ? others.filter(({ inFolder }) => inFolder) : []
+      const rest = folderAlone && replaces.length === 0 && !folderKnows ? others.filter(({ inFolder }) => inFolder) : []
       return [id, [...rest.slice(0, near.length > 0 ? MOST_ALONGSIDE - 1 : MOST_ALONGSIDE), ...near].slice(0, MOST_ALONGSIDE).map(({ one }) => one)]
     })
   )
