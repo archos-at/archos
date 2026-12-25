@@ -645,12 +645,13 @@ it('tells whoever cannot end one who can, instead of leaving the choice out', as
 const over = (said: Partial<NonNullable<DecisionView['saidOver']>> = {}): DecisionView['saidOver'] => ({ byName: 'Lena', askedName: 'Julian Thaler', at: '2026-12-20T10:00:00.000Z', note: null, ...said })
 
 it('lets whoever cannot end one ask the person who can', async () => {
-  log = [decision(1, 'Besucher gehen hinten hinein.', { confirmedByName: 'Julian Thaler', may: { sort: true, sayOver: true } })]
+  log = [decision(1, 'Besucher gehen hinten hinein.', { confirmedByName: 'Vera Holm', asksIfOver: 'Julian Thaler', internal: true, readByNames: [], may: { sort: true, sayOver: true } })]
   write = () => answered({ ...log[0], saidOver: over({ byName: 'Mia' }) })
   const user = show(log[0])
   await press(user, 'change')
   expect(screen.getByTestId('decision-changing-say-over')).toHaveTextContent('It no longer holdsYou let Julian Thaler know. Until then it goes on holding.')
   await user.click(screen.getByTestId('decision-changing-say-over'))
+  expect(screen.getByTestId('decision-say-over')).toHaveTextContent('Julian Thaler is asked. Until then it goes on holding. It is internal. Julian Thaler then reads it until they have answered.')
   await user.type(screen.getByTestId('decision-say-over-note'), 'Seit dem Umbau vorne.')
   await user.click(screen.getByTestId('decision-say-over-save'))
   await waitFor(() => expect(sent[0]?.body.answers).toEqual([{ decisionId: log[0].id, revision: 1, answer: 'says_over', note: 'Seit dem Umbau vorne.' }]))

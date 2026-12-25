@@ -18,7 +18,7 @@ export function WhatChangedDialog({ open, decision, mayRecord, onDecidedAnew, on
   const choices = [
     { id: 'anew', title: t('changing.anew'), told: t('changing.anewTold'), choose: onDecidedAnew },
     ...(decision.may.outdate ? [{ id: 'over', title: t('changing.over'), told: t('changing.overTold'), choose: onOver }] : []),
-    ...(decision.may.sayOver ? [{ id: 'say-over', title: t('changing.over'), told: decision.confirmedByName ? t('changing.sayOverTold', { name: decision.confirmedByName }) : t('changing.sayOverToldLead'), choose: onSayOver }] : []),
+    ...(decision.may.sayOver ? [{ id: 'say-over', title: t('changing.over'), told: decision.asksIfOver ? t('changing.sayOverTold', { name: decision.asksIfOver }) : t('changing.sayOverToldLead'), choose: onSayOver }] : []),
     ...(mayPutRight(decision) ? [{ id: 'right', title: t(decision.may.correct ? 'changing.slip' : 'changing.misplaced'), told: t(decision.may.correct ? 'changing.slipTold' : 'changing.misplacedTold'), choose: onPutRight }] : []),
   ]
   return (

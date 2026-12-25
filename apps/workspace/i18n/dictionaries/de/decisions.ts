@@ -156,6 +156,7 @@ export const decisions: typeof en = {
     note: 'Woher wissen Sie das? (optional)',
     asks: '{name} wird gefragt. Bis dahin gilt es weiter.',
     asksLead: 'Die Projektleitung wird gefragt. Bis dahin gilt es weiter.',
+    readsWhileAsked: 'Sie ist intern. {name} liest sie dann, bis die Antwort da ist.',
     leadAsked: 'Die Projektleitung wurde gefragt.',
   },
   nowAsked: '{name} wurde gefragt.',

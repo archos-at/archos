@@ -154,6 +154,7 @@ export const decisions = {
     note: 'How do you know? (optional)',
     asks: '{name} is asked. Until then it goes on holding.',
     asksLead: 'The project lead is asked. Until then it goes on holding.',
+    readsWhileAsked: 'It is internal. {name} then reads it until they have answered.',
     leadAsked: 'The project lead was asked.',
   },
   nowAsked: '{name} was asked.',
