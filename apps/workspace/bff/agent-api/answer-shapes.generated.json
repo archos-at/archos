@@ -1042,8 +1042,8 @@
   ],
   "bim-model-query#BimElementVerdict": [
     "BimElementVerdict = {",
-    "  globalId: string; name: string | null; reading: string; status: \"fail\" | \"pass\" | \"undecidable\";",
-    "  storeyName: string | null;",
+    "  globalId: string; measured?: string; name: string | null; reading: string;",
+    "  status: \"fail\" | \"pass\" | \"undecidable\"; storeyName: string | null;",
     "}"
   ],
   "bim-model-query#BimFieldChange": [
