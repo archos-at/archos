@@ -2577,6 +2577,13 @@
       "when": 1797955200000,
       "tag": "0367_connector_directory_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1798041600000,
+      "tag": "0368_code_mode_names_the_call_tools",
+      "breakpoints": true
     }
   ]
 }
