@@ -108,7 +108,7 @@ export function useProjectIntakeStages({
       let answered = 0
       let total = 0
       const tally = (q: ProjectIntakeQuestion, key: string) => {
-        if (q.type === 'info_placeholder' || q.type === 'document_role' || q.type === 'upload')
+        if (q.type === 'info_placeholder' || q.type === 'document_role')
           return
         total += 1
         if (isIntakeAnswerProvided(answers[key]) || answers[modeKeyFor(key)] === 'open')
@@ -138,7 +138,7 @@ export function useProjectIntakeStages({
     setAnswers((prev) => {
       const next = { ...prev }
       const markOpen = (q: ProjectIntakeQuestion, key: string) => {
-        if (q.type === 'info_placeholder' || q.type === 'document_role' || q.type === 'upload')
+        if (q.type === 'info_placeholder' || q.type === 'document_role')
           return
         if (q.required) return
         if (isIntakeAnswerProvided(next[key])) return

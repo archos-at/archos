@@ -560,9 +560,6 @@ export const projects = {
       remove: 'remove',
       add: 'Add building',
     },
-    upload: {
-      hint: 'Store the document in the Files tab',
-    },
     derived: {
       badge: 'from the brief',
     },

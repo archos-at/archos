@@ -571,9 +571,6 @@ export const projects: typeof en.projects = {
       remove: 'entfernen',
       add: 'Bauwerk hinzufügen',
     },
-    upload: {
-      hint: 'Dokument im Dateien-Tab ablegen',
-    },
     derived: {
       badge: 'aus dem Profil',
     },
