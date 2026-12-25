@@ -74,7 +74,6 @@ export async function insertPolicySuperseding(values: {
           eq(budgetPolicies.scope, values.scope),
           subjectCondition,
           eq(budgetPolicies.status, 'active'),
-          eq(budgetPolicies.currency, values.unit),
         ),
       )
       .limit(1)

@@ -182,6 +182,27 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
     )
   })
 
+  it.each([
+    { scope: 'organization' as const, subjectId: null },
+    { scope: 'member' as const, subjectId: 'user_1' },
+    { scope: 'project' as const, subjectId: 'project_1' },
+  ])('takes a new $scope limit after the office changed its unit, and only that one holds', async ({ scope, subjectId }) => {
+    const { findActivePolicy, insertPolicySuperseding } = await import('./repository')
+    const org = `org_unit_${scope}_${Date.now()}`
+    const save = (unit: 'credit' | 'token', monthlyLimit: string) =>
+      insertPolicySuperseding({ organizationId: org, scope, subjectId, unit, dailyLimit: null, monthlyLimit, createdBy: 'admin_1', note: null })
+
+    await inTenant(org, async () => {
+      const credits = await save('credit', '500')
+      const tokens = await save('token', '100000')
+      expect(tokens.supersedesId).toBe(credits.id)
+      expect((await findActivePolicy(org, scope, subjectId, 'token'))?.id).toBe(tokens.id)
+      expect(await findActivePolicy(org, scope, subjectId, 'credit')).toBeNull()
+
+      expect((await save('credit', '700')).supersedesId).toBe(tokens.id)
+    })
+  })
+
   it('books voice dictation at its real cost, bills nobody and leaves every budget alone', async () => {
     const { getSpendSummary, getSpendTotals, recordUsageEvents } = await import('./service')
     const org = `org_dictation_${Date.now()}`
