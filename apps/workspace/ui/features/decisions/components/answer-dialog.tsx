@@ -160,7 +160,7 @@ function Question({
               {t('answer.later')}
             </Button>
           ) : (
-            <span />
+            <span className="phone:hidden" />
           )}
           <Button variant="ghost" disabled={busy} onClick={() => setWrong(true)} data-attr="decision-answer-wrong" data-testid="decision-answer-wrong">
             {t('answer.wrong')}
