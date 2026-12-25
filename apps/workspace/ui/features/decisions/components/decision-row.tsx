@@ -27,13 +27,14 @@ const opensHere = (event: MouseEvent): boolean => event.button === 0 && !event.m
 export function DecisionRow({ projectId, decision, onOpen }: { projectId: string; decision: DecisionView; onOpen: (decision: DecisionView) => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const words = useDecisionWords()
-  const { standing, waitsForMe } = decision
+  const { standing, waitsForMe, saidOver } = decision
   const waitsFor = decision.returnedAt ? decision.createdByName : decision.askedName
   const asksItsDecider = standing === 'unconfirmed' && waitsFor !== null && waitsFor === decision.decidedByName && decision.createdByName !== null
   const who = asksItsDecider ? t('mark.writtenBy', { name: decision.createdByName ?? '' }) : standing === 'open' ? decision.createdByName && t('mark.askedBy', { name: decision.createdByName }) : decision.decidedByName
   const when = words.calendarDay(dayOf(decision))
-  const waits = standing === 'unconfirmed' && !waitsForMe && waitsFor !== null && t('mark.waitsFor', { name: waitsFor })
-  const state = [decision.internal && t('mark.internal'), t(`mark.${standing}`), isContested(decision) && t('mark.contested'), waits].filter((word) => word !== false)
+  const asked = saidOver ? saidOver.askedName : standing === 'unconfirmed' ? waitsFor : null
+  const waits = !waitsForMe && asked !== null && t('mark.waitsFor', { name: asked })
+  const state = [decision.internal && t('mark.internal'), t(`mark.${standing}`), isContested(decision) && t('mark.contested'), saidOver && t('mark.saidOver', { name: saidOver.byName ?? t('told.someone') }), waits].filter(Boolean)
   return (
     <Link
       href={decisionHref(projectId, decision)}

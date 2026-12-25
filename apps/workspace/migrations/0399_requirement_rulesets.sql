@@ -1,4 +1,4 @@
--- 0398: a requirement a check measures is a record, not a number in code.
+-- 0399: a requirement a check measures is a record, not a number in code.
 --
 -- A ruleset of the new purpose `requirement` with the payload schema
 -- `requirement.v1` states, for one edition, the limits its text sets on one kind

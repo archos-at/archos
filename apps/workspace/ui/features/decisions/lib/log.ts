@@ -64,7 +64,7 @@ export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecisi
 export const stillReplacing = ({ replaces }: DecisionView): { replaces?: string[] } =>
   replaces.some(({ confirmed }) => !confirmed) ? { replaces: replaces.flatMap(({ decisionId, confirmed }) => (confirmed && decisionId !== null ? [decisionId] : [])) } : {}
 
-export type LinkRole = 'nowHolds' | 'replacedBy' | 'mayGiveWayTo' | 'waitsBeside' | 'replaced' | 'wouldReplace' | 'holdsUntilThen'
+export type LinkRole = 'nowHolds' | 'replacedBy' | 'mayGiveWayTo' | 'waitsBeside' | 'beside' | 'replaced' | 'wouldReplace' | 'holdsUntilThen'
 export interface DecisionLink {
   role: LinkRole
   link: LinkedDecision
@@ -85,6 +85,7 @@ export function linksAround(decision: DecisionView, log: readonly DecisionView[]
   const holds = decision.standing === 'confirmed'
   return [
     ...instead,
+    ...decision.beside.map((link) => ({ role: 'beside', link }) as const),
     ...(holds ? decision.replacedBy.filter(({ confirmed }) => !confirmed).map((link) => ({ role: 'mayGiveWayTo', link }) as const) : []),
     ...(holds ? waitingBeside(decision, log).map((link) => ({ role: 'waitsBeside', link }) as const) : []),
     ...decision.replaces.filter(({ confirmed }) => confirmed || decision.standing !== 'unconfirmed').map((link) => ({ role: roleOfEarlier(decision, link), link })),

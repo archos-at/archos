@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { projectDecisionReplacements, projectDecisions } from '@/lib/db/schema/project-decisions'
 import { withTenant } from '@/lib/db/tenant-context'
 import { arrayLiteral } from '@/lib/projects/memory-scope'
-import { ofStanding, readableBy, wasConfirmed, within, type DecisionReader, type DecisionScope } from './repository'
+import { ofStanding, readableBy, wasConfirmed, within, type DecisionReader, type DecisionScope } from './reach'
 import type { DecisionStatus } from './vocabulary'
 
 export interface ReplacementLink {

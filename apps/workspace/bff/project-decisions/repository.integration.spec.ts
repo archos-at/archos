@@ -7,7 +7,8 @@
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { DecisionReader, NewDecision } from './repository'
+import type { DecisionReader } from './reach'
+import type { NewDecision } from './repository'
 
 const embedder = vi.hoisted(() => ({ vectors: null as Record<string, number[]> | null, asked: [] as string[] }))
 vi.mock('@/lib/upload-screening/service', () => ({ maskChatText: vi.fn(async (_organizationId: string, text: string) => ({ text: text.replaceAll('Huber', '[Name]') })) }))
@@ -61,7 +62,7 @@ describe.skipIf(!url)('the decision log against live Postgres', () => {
         organizationId: ORG, projectId, statement, question: null, folder: null, appliesTo: null, decidedByUserId: null, decidedByName: null,
         decidedOn: null, reason: null, internal: false, createdBy: LEAD, byAgent: false, ...waiting, ...values,
       },
-      { sources: [], replaces, reader: by, actor: person(LEAD) }
+      { sources: [], replaces, beside: [], reader: by, actor: person(LEAD) }
     )
   const standingOf = async (id: string) => (await repo.findDecision(scope(), id, lead))?.standing
   const statementsFor = async (who: DecisionReader) => (await repo.listDecisionRows(scope(), who, {}, PAGE)).map((row) => row.statement)

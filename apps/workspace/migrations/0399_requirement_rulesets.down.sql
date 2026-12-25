@@ -1,4 +1,4 @@
--- Reverse 0398. ORDER: roll the frontend back first; the newer build reads and
+-- Reverse 0399. ORDER: roll the frontend back first; the newer build reads and
 -- writes `requirement` rulesets.
 --
 -- Lossy: every record that ever held a requirement goes, with its whole history.

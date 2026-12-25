@@ -1327,7 +1327,7 @@
       "post": {
         "operationId": "project-decision-answer",
         "summary": "Confirm, pass on or deny decisions the person is asked about",
-        "description": "The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. Never answer for them: only what they said. A project lead may answer in the place of a colleague.",
+        "description": "The person’s own answer to decisions waiting for them (project-get `view: decisions`, `waitingForMe: true`), many at once. Never answer for them: only what they said. Who cannot end one that holds says with `says_over` that it is over, and its confirmer is asked. A project lead may answer in the place of a colleague.",
         "tags": [
           "projects"
         ],
@@ -1375,9 +1375,11 @@
                             "outdated",
                             "unsure",
                             "no",
-                            "take_back"
+                            "take_back",
+                            "says_over",
+                            "still_holds"
                           ],
-                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision."
+                          "description": "`yes`: it was decided so. `someone_else`: another person decided, who is then asked. `no`: nobody decided that. An answer to an open question opens the question again, anything else leaves the log. `outdated`: it was decided so once and no longer holds. One that waits is then never confirmed and replaces nothing; one that holds (`may.outdate`) is ended, and what it had replaced stays replaced. Both stay as history. `unsure`: the person asked cannot say whether somebody else decided that (`may.unsure`); whoever wrote it down is asked where it comes from, and it goes on not holding. They may then say with `someone_else` who did decide it, or the same person in the right words (`may.putRight`). `take_back`: a `yes` of theirs was a mistake; it no longer holds and waits again, and what it replaced holds again. On one they ended: it holds again. Not for a changed mind: that is a new decision. `says_over`: they say that one which holds is over but cannot end it themselves (`may.sayOver`); whoever confirmed it is asked, and it goes on holding until then. `still_holds`: the answer to that, or whoever said it takes it back (`may.stillHolds`)."
                         },
                         "statement": {
                           "description": "With `yes` or `someone_else`: the wording as it was decided, where it differs.",
@@ -1393,6 +1395,21 @@
                             "type": "string",
                             "format": "uuid"
                           }
+                        },
+                        "beside": {
+                          "description": "With `yes`, or a `someone_else` that confirms it at once: what goes on holding beside it, such as the rule it is an exception to. Added to what it names already.",
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "note": {
+                          "description": "With `says_over`: why, in the person’s words.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
                         },
                         "replacedBy": {
                           "description": "With `outdated` on one that holds: the decision that took its place, if it is recorded and holds. `nowHolds` of the ended one then names it. Only where a person said so, and only for somebody who may write in the project.",
@@ -2183,13 +2200,13 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only what waits for the person: to confirm, or sent back to them.",
+              "description": "Only what waits for the person: to confirm, sent back to them, or said to be over.",
               "type": "string",
               "enum": [
                 "true"
               ]
             },
-            "description": "Only what waits for the person: to confirm, or sent back to them."
+            "description": "Only what waits for the person: to confirm, sent back to them, or said to be over."
           },
           {
             "name": "nearTo",
@@ -2427,6 +2444,15 @@
                     },
                     "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
                   },
+                  "beside": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Ids of decisions that hold and go on holding beside it, such as the rule this one is an exception to. Both then name each other. Only where a person said so."
+                  },
                   "documentIds": {
                     "minItems": 1,
                     "maxItems": 10,
@@ -2483,8 +2509,8 @@
     "/api/projects/{id}/decisions/{decisionId}/replaces": {
       "put": {
         "operationId": "project-decision-replaces-set",
-        "summary": "Say which earlier decisions a decision replaces",
-        "description": "Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. It takes effect once this decision is confirmed. One about a part replaces only one about the same part.",
+        "summary": "Say which earlier decisions a decision replaces, or which hold beside it",
+        "description": "Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. It takes effect once this decision is confirmed. One about a part replaces only one about the same part. `beside` is the whole list of those that hold beside it, such as the rule it is an exception to.",
         "tags": [
           "projects"
         ],
@@ -2532,11 +2558,19 @@
                       "format": "uuid"
                     },
                     "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
+                  },
+                  "beside": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Ids of decisions that hold and go on holding beside it, such as the rule this one is an exception to. Both then name each other. Only where a person said so."
                   }
                 },
                 "required": [
-                  "revision",
-                  "replaces"
+                  "revision"
                 ],
                 "additionalProperties": false
               }
@@ -2569,7 +2603,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Say which earlier decisions a decision replaces",
+          "title": "Say which earlier decisions a decision replaces, or which hold beside it",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,

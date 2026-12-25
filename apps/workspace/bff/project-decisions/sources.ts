@@ -9,7 +9,8 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentTitle } from '@/lib/documents/display-name'
 import { isPage } from '@/lib/pages/page-document'
 import { keepAsItReads } from '@/lib/pages/settle'
-import type { DecisionScope, NewDecisionSource } from './repository'
+import type { DecisionScope } from './reach'
+import type { NewDecisionSource } from './repository'
 import { documentsAttached, stateKey, versionsOfStates, type AttachedDocument } from './sources-repository'
 import type { DecisionDocumentState } from './vocabulary'
 import type { DecisionSourceView } from './wire'
@@ -102,7 +103,7 @@ export interface SourceReader {
   readonly leads: boolean
 }
 
-export const peopleNamed = (row: ProjectDecisionRow): (string | null)[] => [row.createdBy, row.writtenBy, row.askedUserId, row.decidedByUserId, row.confirmedBy]
+export const peopleNamed = (row: ProjectDecisionRow): (string | null)[] => [row.createdBy, row.writtenBy, row.askedUserId, row.decidedByUserId, row.confirmedBy, row.overAskedUserId]
 
 /** After a deletion the words stay for everybody only if everybody could open it to the end. */
 const readsWords = (source: ProjectDecisionSourceRow, { state }: Seen, row: ProjectDecisionRow, userId: string | null): boolean => {
