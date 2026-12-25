@@ -1,0 +1,200 @@
+import type { KnowledgeCopy, KnowledgeEntry } from '../../lib/knowledge';
+
+const de: KnowledgeCopy = {
+  title: 'Baurecht Kärnten: Bauordnung und OIB',
+  description: 'Kärntner Bauordnung 1996, Bauvorschriften und Bautechnikverordnung 2024 mit OIB 2023: was eine Bewilligung braucht und was nur mitgeteilt wird.',
+  name: 'Kärnten',
+  heading: 'Baurecht in Kärnten.',
+  answer: 'Das Bauen in Kärnten regeln vor allem die Kärntner Bauordnung 1996 für das Verfahren und die Kärntner Bauvorschriften für die Anforderungen an das Bauwerk. Die Kärntner Bautechnikverordnung 2024 macht seit 31. Dezember 2024 die OIB-Richtlinien 1 bis 6 in der Ausgabe Mai 2023 verbindlich.',
+  drawing: 'Karte von Österreich, Kärnten ist hervorgehoben.',
+  blocks: [
+    {
+      kind: 'rows',
+      title: 'Welche Gesetze dazugehören.',
+      rows: [
+        { key: 'Kärntner Bauordnung 1996 (K-BO 1996)', value: 'Bewilligung, Mitteilung, Verfahren, Parteien, Baubeginn und Fertigstellung (LGBl. Nr. 62/1996).' },
+        { key: 'Kärntner Bauvorschriften (K-BV)', value: 'Anforderungen an das Bauwerk, darunter die [Abstandsflächen](glossary/abstandsflaechen) (LGBl. Nr. 56/1985).' },
+        { key: 'Kärntner Bautechnikverordnung 2024 (K-BTV 2024)', value: 'Verweist auf die [OIB-Richtlinien](glossary/oib-richtlinien) von Mai 2023 und legt Ausnahmen davon fest.' },
+        { key: 'Kärntner Raumordnungsgesetz 2021 (K-ROG 2021)', value: 'Örtliche Raumordnung mit Flächenwidmungsplan und [Bebauungsplan](glossary/bebauungsplan).' },
+        { key: 'Kärntner Bauansuchenverordnung 2022 (K-BAV 2022)', value: 'Welche Unterlagen und Pläne ein Bauansuchen braucht.' },
+        { key: 'Kärntner Ortsbildpflegegesetz 1990', value: 'Pflege des erhaltenswerten Ortsbilds. Bei Bauten, die nach Architektur oder Größe stark von der örtlichen Bautradition abweichen, holt die Behörde ein Gutachten der Ortsbildpflegekommission ein (§ 13 Abs. 3 K-BO).' },
+      ],
+      cite: [0, 1, 2, 3, 4, 5],
+    },
+    {
+      kind: 'text',
+      title: 'Was sich zuletzt geändert hat.',
+      paragraphs: [
+        'Am 1. Jänner 2027 ändert sich die Bauordnung (LGBl. Nr. 96/2026, kundgemacht am 23. Dezember 2026). Als mitteilungspflichtig nennt § 7 Abs. 1 lit. a Z 20 dann nur noch Luftwärmepumpen, nicht mehr allgemein Anlagen für erneuerbare Energie und Stromspeicher. Ob und wie weit die Bauordnung für Energieanlagen gilt, bestimmt das Erneuerbaren-Ausbau-Beschleunigungsgesetz des Bundes (§ 2 Abs. 4 neu). Eine Übergangsbestimmung für anhängige Bauverfahren steht in der Novelle nicht. Ihre Änderungen am Raumordnungsgesetz folgen am 2. April 2027.',
+        'Die Bauvorschriften wurden zuletzt durch LGBl. Nr. 52/2025 geändert. Daraus läuft eine Frist: Nichtwohngebäude mit mehr als 20 Autostellplätzen müssen bis 1. Jänner 2027 je zehn Stellplätze einen Ladepunkt haben oder mindestens 50 % der Stellplätze mit Leerrohren ausgestattet haben (§ 50e Abs. 1 K-BV, Art. II LGBl. Nr. 52/2025). Ausgenommen sind Gebäude, die kleinen und mittleren Unternehmen samt Kleinstunternehmen gehören und von ihnen genutzt werden (§ 50e Abs. 3).',
+        'Die Bautechnikverordnung 2024 ist seit ihrer Kundmachung unverändert. Verfahren, die am 31. Dezember 2024 anhängig waren, sind nach den bisherigen Bestimmungen weiterzuführen (§ 8 Abs. 3 K-BTV 2024).',
+      ],
+      cite: [0, 1, 2, 6, 7],
+    },
+    {
+      kind: 'table',
+      title: 'Bewilligung oder Mitteilung.',
+      intro: 'Kärnten unterscheidet die Baubewilligung, für kleinere Wohnbauten mit einem vereinfachten Verfahren, und die Mitteilung an die Behörde. Manches fällt gar nicht unter die Bauordnung.',
+      head: ['Verfahren', 'Grundlage', 'Typische Fälle'],
+      rows: [
+        ['Baubewilligung', '§ 6', 'Neubauten, Änderungen und Abbruch von Gebäuden und baulichen Anlagen, soweit nicht nur mitteilungspflichtig; Nutzungsänderungen, wenn für die neue Nutzung andere öffentlich-rechtliche, etwa raumordnungsrechtliche Anforderungen gelten; Zentralheizungen über 50 kW, Etagenheizungen nur mit flüssigen oder gasförmigen Brennstoffen.'],
+        ['Baubewilligung, vereinfachtes Verfahren', '§ 24', 'Reine Wohngebäude mit höchstens zwei oberirdischen Vollgeschoßen plus Dachgeschoß und höchstens vier Wohnungen samt Nebenanlagen; Stützmauern bis 3,5 m.'],
+        ['Mitteilung', '§ 7', 'Gebäude bis 25 m² Grundfläche und 3,50 m Höhe; je Wohngebäude ein überdachter Stellplatz bis 40 m² und 3,50 m Höhe; Terrassen bis 40 m², Terrassendächer bis 40 m² und 3,50 m Höhe; Anlagen für erneuerbare Energie und Stromspeicher (ab 1. Jänner 2027 nur noch Luftwärmepumpen); Fenstertausch und Außendämmung bei fast gleicher Gestaltung; Abbruch von Gebäuden bis 1.000 m³, die nicht an Bauten auf Nachbargrundstücken angebaut sind.'],
+        ['Außerhalb der Bauordnung', '§ 2 Abs. 2', 'Ladestationen für Elektroautos; Dachflächenfenster ohne Eingriff in Tragendes; senkrechte Verglasungen von Balkon und Loggia; Markisen bis 40 m²; Heizgeräte mit Wärmepumpe bis 45 dB Schallleistungspegel im Freien.'],
+      ],
+      note: 'Die Mitteilung erfolgt schriftlich vor Beginn, mit Ort samt Katastralgemeinde und Grundstücksnummer, kurzer Beschreibung und, wo vorgeschrieben, Energieausweis (§ 7 Abs. 4). Auch mitgeteilte Vorhaben müssen Flächenwidmungs- und Bebauungsplan, die Sicherheit der Lage, Zufahrt, Wasser und Abwasser sowie die Bauvorschriften einhalten (§ 7 Abs. 3). Überschreitet eine Änderung die Grenzen der Mitteilung, braucht sie eine Bewilligung (§ 7 Abs. 2).',
+      cite: [0],
+    },
+    {
+      kind: 'steps',
+      title: 'So läuft das Bauverfahren.',
+      steps: [
+        { title: 'Ansuchen', text: 'Schriftlicher Antrag (§ 9 K-BO) mit Grundbuchsauszug, der höchstens drei Monate alt ist, den nötigen Zustimmungen, Lageplan 1:500, Bauplan 1:100 und Beschreibung mit [Gebäudeklasse](glossary/gebaeudeklasse) und [Fluchtniveau](glossary/fluchtniveau) (§§ 1 und 3 K-BAV). Die [Einreichpläne](glossary/einreichplan) kommen zweifach und von dazu Befugten (§ 10 Abs. 4 K-BO).' },
+        { title: 'Behörde', text: 'Im eigenen Wirkungsbereich der Gemeinde ist der Bürgermeister Behörde, sonst die Bezirksverwaltungsbehörde. Gegen Bescheide der Gemeindeorgane gibt es in Bausachen keine Berufung innerhalb der Gemeinde (LGBl. Nr. 72/2026). Name, Art und Ort des Vorhabens werden eine Woche an der Amtstafel kundgemacht (§ 9 Abs. 3).' },
+        { title: 'Verhandlung und Anrainer:innen', text: 'Für Neubauten und Änderungen folgt eine mündliche Verhandlung mit Augenschein, außer im vereinfachten Verfahren (§ 16). Anrainer:innen sind die Eigentümer:innen aller Grundstücke im Einflussbereich. Bei reinen Wohn-, Büro- und Ordinationsgebäuden können sie nur Bebauungsweise, Ausnutzbarkeit, Lage, Abstände, Höhe und Brandsicherheit einwenden (§ 23).' },
+        { title: 'Vereinfachtes Verfahren', text: 'Ohne Verhandlung. Anrainer:innen sind vor allem die Eigentümer:innen von Grundstücken höchstens 15 m vom Baugrundstück. Sie werden schriftlich aufgefordert und haben ab Zustellung zwei Wochen für Einwendungen, sonst verlieren sie die Parteistellung. Entschieden wird spätestens vier Monate nach vollständigem Antrag (§ 24).' },
+        { title: 'Gültigkeit und Baubeginn', text: 'Die Bewilligung erlischt, wenn nicht binnen zwei Jahren ab Rechtskraft begonnen wird. Sie lässt sich auf Antrag bis zu dreimal um zwei Jahre verlängern (§ 21). Für die Ausführung bewilligter Bauten ist eine Bauleitung zu bestellen (§ 30), der Beginn binnen einer Woche zu melden (§ 31).' },
+        { title: 'Fertigstellung', text: 'Die Vollendung ist binnen zwei Wochen schriftlich zu melden, mit den Bestätigungen aller ausführenden Unternehmen (§ 39). Benützt werden darf nach einer Woche, wenn die Bestätigungen öffentliche Urkunden sind, sonst nach vier Wochen (§ 40 Abs. 2). Im vereinfachten Verfahren entfällt diese Frist, die Bestätigungen sind drei Jahre aufzubewahren (§ 24 Abs. 10).' },
+      ],
+      cite: [0, 4, 11],
+    },
+    {
+      kind: 'rows',
+      title: 'Wo Kärnten von den OIB-Richtlinien abweicht.',
+      intro: 'Von den Anforderungen der Verordnung muss die Behörde auf Antrag abweichen lassen, wenn das gleiche Schutzniveau nachgewiesen ist (§ 52 K-BV). Die Verordnung selbst legt außerdem fest:',
+      rows: [
+        { key: 'Feuerwiderstand in Gebäudeklasse 5', value: 'Bei freistehenden Wohnbauten mit höchstens sechs [oberirdischen Geschoßen](glossary/oberirdisches-geschoss), die an mindestens drei Seiten von eigenem Grund oder von Verkehrsflächen aus für die Brandbekämpfung zugänglich sind, genügen für die Zeilen 1.2, 2.2 und 4.3 der Tabelle 1b 60 statt 90 Minuten (§ 5 Abs. 2 K-BTV).' },
+        { key: 'Lärm haustechnischer Anlagen', value: 'Für Wohnbauvorhaben in Dorf-, Wohn-, Kur- und Geschäftsgebiet gilt Kategorie 1 (§ 4): an der Grundgrenze und an Fenstern fremder Aufenthaltsräume 40 dB von 6 bis 19 Uhr, 35 dB bis 22 Uhr und 30 dB in der Nacht. Wird der Basispegel um höchstens 3 dB angehoben, darf darüber hinausgegangen werden. Die Verschärfung für ruhige Lagen (Punkt 5.2.4 der Richtlinie 5) gilt nicht (§ 5 Abs. 4).' },
+        { key: 'Holzdach in der freien Landschaft', value: 'Aus Gründen des Landschaftsbilds ist eine Dacheindeckung aus Holz zulässig, bei Feuerstätten mit Schutz gegen Funkenflug (§ 5 Abs. 1).' },
+        { key: 'Zelthallen als Lager', value: 'Bis 1.200 m² Bruttofläche und ohne Räume mit erhöhter Brandgefahr sind Abweichungen von einzelnen Anforderungen der Richtlinien 2 und 2.1 zulässig, wenn die Außenhülle nur aus Planen B-s2, d0 und das Tragwerk aus A2 besteht (§ 5 Abs. 3).' },
+      ],
+      cite: [1, 2, 8, 9],
+    },
+    {
+      kind: 'text',
+      title: 'Wo Sie den Flächenwidmungsplan finden.',
+      paragraphs: [
+        'Den Flächenwidmungsplan beschließt der Gemeinderat als Verordnung (§ 13 Abs. 1 K-ROG 2021). Online zeigt ihn das KAGIS, das Geoinformationssystem des Landes, in der Karte „Raumordnung“. Die Karte dient der Orientierung, für ein Projekt zählt die verordnete Fassung der Gemeinde.',
+      ],
+      cite: [3, 10],
+    },
+  ],
+  product: '{name} beantwortet Fragen zum Kärntner Baurecht und zu den OIB-Richtlinien mit Zitaten, die sich im Original öffnen. Bundesland, Gebäudeklasse und Nutzungen kommen aus Ihrem Projekt. Ob ein Vorhaben bewilligt wird, entscheidet die Behörde.',
+  faq: [
+    { q: 'Was ist die Kärntner Bauordnung?', a: 'Die Kärntner Bauordnung 1996 (K-BO 1996), LGBl. Nr. 62/1996, regelt, welche Vorhaben eine Bewilligung oder Mitteilung brauchen, wie das Verfahren läuft, wer Partei ist und wann benützt werden darf. Die technischen Anforderungen stehen in den Kärntner Bauvorschriften.' },
+    { q: 'Was regeln die Kärntner Bauvorschriften?', a: 'Die Anforderungen an das Bauwerk, darunter die Abstände. Die Abstandsfläche ist sechs Zehntel so tief wie der Abstand zwischen Außenwand und Schattenpunkten bei Lichteinfall unter 45 Grad, mindestens aber 3 m (§ 5 K-BV). Legt ein Bebauungsplan andere Abstände fest, gelten diese.' },
+    { q: 'Welche OIB-Richtlinien gelten in Kärnten?', a: 'Die Richtlinien 1 bis 6 in der Ausgabe Mai 2023, seit 31. Dezember 2024 über die Kärntner Bautechnikverordnung 2024, mit deren Ausnahmen in den §§ 4 und 5.' },
+    { q: 'Braucht ein Gartenhaus in Kärnten eine Baubewilligung?', a: 'Bis 25 m² Grundfläche und 3,50 m Höhe genügt die schriftliche Mitteilung vor Baubeginn (§ 7 Abs. 1 lit. a Z 1 und Abs. 4 K-BO). Flächenwidmungs- und Bebauungsplan und die Bauvorschriften gelten trotzdem.' },
+    { q: 'Wie lange gilt eine Baubewilligung in Kärnten?', a: 'Zwei Jahre ab Rechtskraft, wenn nicht begonnen wird. Auf schriftlichen Antrag ist sie höchstens dreimal um je zwei Jahre zu verlängern, wenn kein Versagungsgrund eingetreten ist (§ 21 K-BO).' },
+  ],
+};
+
+const en: KnowledgeCopy = {
+  title: 'Carinthian building law: the code and OIB',
+  description: 'The Carinthian Building Code 1996, the Building Regulations and the 2024 ordinance with OIB 2023: what needs a permit and what only a notification.',
+  name: 'Carinthia',
+  heading: 'Building law in Carinthia.',
+  answer: 'Building in Carinthia is governed mainly by the Carinthian Building Code 1996 (Kärntner Bauordnung) for procedure and the Carinthian Building Regulations (Kärntner Bauvorschriften) for what the structure has to meet. The Carinthian Building Technology Ordinance 2024 has made OIB Guidelines 1 to 6, May 2023 edition, binding since 31 December 2024.',
+  drawing: 'Map of Austria with Carinthia highlighted.',
+  blocks: [
+    {
+      kind: 'rows',
+      title: 'Which laws belong to it.',
+      rows: [
+        { key: 'Kärntner Bauordnung 1996 (K-BO 1996)', value: 'Permits, notifications, procedure, parties, start and completion of work (LGBl. No. 62/1996).' },
+        { key: 'Kärntner Bauvorschriften (K-BV)', value: 'What the building has to meet, including the [distance areas](glossary/abstandsflaechen) (LGBl. No. 56/1985).' },
+        { key: 'Building Technology Ordinance 2024 (K-BTV 2024)', value: 'Refers to the May 2023 [OIB Guidelines](glossary/oib-richtlinien) and sets exceptions to them.' },
+        { key: 'Spatial Planning Act 2021 (K-ROG 2021)', value: 'Local planning with the zoning plan (Flächenwidmungsplan) and the [development plan](glossary/bebauungsplan).' },
+        { key: 'Building Application Ordinance 2022 (K-BAV 2022)', value: 'Which documents and drawings an application needs.' },
+        { key: 'Townscape Care Act 1990', value: 'Care of the townscape worth keeping. Where a building departs strongly from local building tradition through its architecture or size, the authority obtains an opinion from the townscape commission (§ 13(3) K-BO).' },
+      ],
+      cite: [0, 1, 2, 3, 4, 5],
+    },
+    {
+      kind: 'text',
+      title: 'What changed last.',
+      paragraphs: [
+        'The Building Code changes on 1 January 2027 (LGBl. No. 96/2026, published on 23 December 2026). § 7(1)(a)(20) will then list only air source heat pumps as notifiable, no longer renewable energy installations and electricity storage in general. Whether and how far the Code applies to energy installations is set by the federal Renewable Expansion Acceleration Act (Erneuerbaren-Ausbau-Beschleunigungsgesetz, new § 2(4)). The amendment has no transitional rule for pending building procedures. Its changes to the Spatial Planning Act follow on 2 April 2027.',
+        'The Building Regulations were last amended by LGBl. No. 52/2025. A deadline runs from it: non-residential buildings with more than 20 car parking spaces must by 1 January 2027 have one charging point per ten spaces, or empty conduits for at least 50 % of the spaces (§ 50e(1) K-BV, Art. II LGBl. No. 52/2025). Buildings owned and used by micro, small and medium-sized enterprises are exempt (§ 50e(3)).',
+        'The 2024 ordinance has not been amended since it was published. Procedures pending on 31 December 2024 continue under the previous rules (§ 8(3) K-BTV 2024).',
+      ],
+      cite: [0, 1, 2, 6, 7],
+    },
+    {
+      kind: 'table',
+      title: 'Permit or notification.',
+      intro: 'Carinthia distinguishes the building permit, with a simplified procedure for smaller residential buildings, and the notification to the authority. Some things fall outside the Building Code altogether.',
+      head: ['Procedure', 'Basis', 'Typical cases'],
+      rows: [
+        ['Building permit', '§ 6', 'New buildings, alterations and demolition of buildings and structures, unless a notification is enough; changes of use where the new use faces other public-law requirements, for example from spatial planning; central heating over 50 kW, flat-by-flat heating only with liquid or gas fuels.'],
+        ['Building permit, simplified procedure', '§ 24', 'Purely residential buildings with at most two full storeys above ground plus an attic storey and at most four flats, with their ancillary structures; retaining walls up to 3.5 m.'],
+        ['Notification', '§ 7', 'Buildings up to 25 m² of floor area and 3.50 m high; one covered parking space per residential building up to 40 m² and 3.50 m high; terraces up to 40 m², terrace roofs up to 40 m² and 3.50 m high; renewable energy installations and electricity storage (from 1 January 2027 only air source heat pumps); window replacement and external insulation that barely change the appearance; demolition of buildings up to 1,000 m³ not attached to structures on neighbouring plots.'],
+        ['Outside the Building Code', '§ 2(2)', 'Charging points for electric vehicles; roof windows that do not touch load-bearing parts; vertical glazing of balconies and loggias; awnings up to 40 m²; heat pump heaters with an outdoor sound power level of up to 45 dB.'],
+      ],
+      note: 'The notification is made in writing before work starts, giving the location with cadastral municipality and plot number, a short description and, where required, the energy certificate (§ 7(4)). Notified works must still comply with the zoning and development plan, the safety of the location, road access, water and sewage, and the Building Regulations (§ 7(3)). An alteration that exceeds the notification limits needs a permit (§ 7(2)).',
+      cite: [0],
+    },
+    {
+      kind: 'steps',
+      title: 'How the procedure runs.',
+      steps: [
+        { title: 'Application', text: 'A written application (§ 9 K-BO) with a land register extract no older than three months, the consents needed, a site plan at 1:500, building drawings at 1:100 and a description giving the [building class](glossary/gebaeudeklasse) and [escape level](glossary/fluchtniveau) (§§ 1 and 3 K-BAV). The [submission drawings](glossary/einreichplan) are filed in duplicate and prepared by someone authorised to do so (§ 10(4) K-BO).' },
+        { title: 'Authority', text: 'The mayor for matters in the municipality’s own sphere, otherwise the district authority. In building matters there is no appeal within the municipality against decisions of its bodies (LGBl. No. 72/2026). The applicant, project and place are posted on the official notice board for one week (§ 9(3)).' },
+        { title: 'Hearing and neighbours', text: 'New buildings and alterations get an oral hearing with a site inspection, except in the simplified procedure (§ 16). Neighbours are the owners of all plots within the project’s area of influence. For purely residential, office and medical practice buildings they can only object on building layout, use of the plot, position, distances, height and fire safety (§ 23).' },
+        { title: 'Simplified procedure', text: 'No hearing. Neighbours are mainly the owners of plots at most 15 m from the building plot. They are invited in writing and have two weeks from service to object, otherwise they lose party status. The decision is due at latest four months after a complete application (§ 24).' },
+        { title: 'Validity and start', text: 'The permit lapses if work has not started within two years of it becoming final. On application it can be extended up to three times by two years (§ 21). Permitted works need an appointed site manager (§ 30), and the start is reported within one week (§ 31).' },
+        { title: 'Completion', text: 'Completion is reported in writing within two weeks, with confirmations from all contractors (§ 39). The building may be used after one week if the confirmations are public deeds, otherwise after four weeks (§ 40(2)). In the simplified procedure this waiting period does not apply, and the confirmations are kept for three years (§ 24(10)).' },
+      ],
+      cite: [0, 4, 11],
+    },
+    {
+      kind: 'rows',
+      title: 'Where Carinthia differs from the OIB Guidelines.',
+      intro: 'On application the authority must allow departures from the requirements of the ordinance if the same level of protection is proven (§ 52 K-BV). The ordinance itself also provides:',
+      rows: [
+        { key: 'Fire resistance in building class 5', value: 'For free-standing residential buildings with at most six [storeys above ground](glossary/oberirdisches-geschoss), accessible for firefighting from at least three sides from their own land or traffic areas, 60 minutes instead of 90 are enough for rows 1.2, 2.2 and 4.3 of Table 1b (§ 5(2) K-BTV).' },
+        { key: 'Noise from building services', value: 'For residential projects in village, residential, spa and business areas, category 1 applies (§ 4): at the boundary and at windows of habitable rooms of others, 40 dB from 6 to 19 h, 35 dB until 22 h and 30 dB at night. The limits may be exceeded if the background level rises by no more than 3 dB. The stricter rule for quiet locations (point 5.2.4 of Guideline 5) does not apply (§ 5(4)).' },
+        { key: 'Timber roofs in open country', value: 'A timber roof covering is allowed for landscape reasons, with spark protection where there are fireplaces (§ 5(1)).' },
+        { key: 'Tent halls used for storage', value: 'Up to 1,200 m² gross area and without rooms at increased fire risk, departures from certain requirements of Guidelines 2 and 2.1 are allowed if the envelope is only B-s2, d0 membrane and the structure A2 (§ 5(3)).' },
+      ],
+      cite: [1, 2, 8, 9],
+    },
+    {
+      kind: 'text',
+      title: 'Where to find the zoning plan.',
+      paragraphs: [
+        'The municipal council adopts the zoning plan as an ordinance (§ 13(1) K-ROG 2021). KAGIS, the state’s geographic information system, shows it online in the map “Raumordnung”. The map is for orientation; for a project the version the municipality enacted is what counts.',
+      ],
+      cite: [3, 10],
+    },
+  ],
+  product: '{name} answers questions on Carinthian building law and the OIB Guidelines with citations that open in the original. It takes the state, building class and uses from your project. Whether a project is approved is for the authority to decide.',
+  faq: [
+    { q: 'What is the Carinthian Building Code?', a: 'The Kärntner Bauordnung 1996 (K-BO 1996), LGBl. No. 62/1996, sets out which works need a permit or a notification, how the procedure runs, who is a party and when a building may be used. The technical requirements are in the Kärntner Bauvorschriften.' },
+    { q: 'What do the Carinthian Building Regulations cover?', a: 'What the building has to meet, including distances. The distance area is six tenths as deep as the distance between the external wall and the shadow points with light falling at 45 degrees, and at least 3 m (§ 5 K-BV). Where a development plan sets other distances, those apply.' },
+    { q: 'Which OIB Guidelines apply in Carinthia?', a: 'Guidelines 1 to 6 in the May 2023 edition, since 31 December 2024 through the Carinthian Building Technology Ordinance 2024, with its exceptions in §§ 4 and 5.' },
+    { q: 'Does a garden shed in Carinthia need a permit?', a: 'Up to 25 m² of floor area and 3.50 m high, a written notification before work starts is enough (§ 7(1)(a)(1) and (4) K-BO). The zoning and development plan and the Building Regulations still apply.' },
+    { q: 'How long is a Carinthian building permit valid?', a: 'Two years from becoming final if work has not started. On written application it is to be extended at most three times by two years each, unless a ground for refusal has arisen (§ 21 K-BO).' },
+  ],
+};
+
+export default {
+  checked: '2026-12-25',
+  related: ['state/steiermark', 'state/salzburg', 'state/tirol', 'glossary/oib-richtlinien', 'glossary/gebaeudeklasse', 'glossary/abstandsflaechen'],
+  sources: [
+    { title: 'Kärntner Bauordnung 1996 (K-BO 1996), LGBl. Nr. 62/1996, konsolidierte Fassung', url: 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrK&Gesetzesnummer=10000201' },
+    { title: 'Kärntner Bauvorschriften (K-BV), LGBl. Nr. 56/1985, konsolidierte Fassung', url: 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrK&Gesetzesnummer=10000103' },
+    { title: 'Kärntner Bautechnikverordnung 2024, LGBl. Nr. 105/2024', url: 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrK&Gesetzesnummer=20000961' },
+    { title: 'Kärntner Raumordnungsgesetz 2021, konsolidierte Fassung', url: 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrK&Gesetzesnummer=20000386' },
+    { title: 'Kärntner Bauansuchenverordnung 2022, LGBl. Nr. 65/2022', url: 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrK&Gesetzesnummer=20000448' },
+    { title: 'Kärntner Ortsbildpflegegesetz 1990, konsolidierte Fassung', url: 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrK&Gesetzesnummer=10000128' },
+    { title: 'Gesetz LGBl. Nr. 96/2026, Landesgesetzblatt für Kärnten vom 23. Dezember 2026', url: 'https://www.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_KA_20261223_96/LGBLA_KA_20261223_96.html' },
+    { title: 'Gesetz LGBl. Nr. 52/2025, Landesgesetzblatt für Kärnten vom 24. Juli 2025', url: 'https://www.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_KA_20250724_52/LGBLA_KA_20250724_52.html' },
+    { title: 'OIB-Richtlinie 2, Brandschutz, Tabelle 1b', edition: 'Ausgabe Mai 2023', url: 'https://www.oib.or.at/kernaufgaben/oib-richtlinien/' },
+    { title: 'OIB-Richtlinie 5, Schallschutz', passage: 'Punkt 5.2', edition: 'Ausgabe Mai 2023', url: 'https://www.oib.or.at/kernaufgaben/oib-richtlinien/' },
+    { title: 'KAGIS, Karte Raumordnung', url: 'https://gis.ktn.gv.at/webgisviewer/atlas-mobile/map/Raumordnung/Raumordnung' },
+    { title: 'Gesetz LGBl. Nr. 72/2026, Landesgesetzblatt für Kärnten vom 19. November 2026', url: 'https://www.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_KA_20261119_72/LGBLA_KA_20261119_72.html' },
+  ],
+  de,
+  en,
+} satisfies KnowledgeEntry;

@@ -15,7 +15,7 @@ When two sources disagree, the first matching rule decides. The owner may revise
 |---|---|---|---|
 | P1 | Visual values: colours, logo weight, nav weight, radii, spacing | Design system 3.0 | It is the later, binding hand-off („verbindliche Grundlage“) and the only source with exact values. |
 | P2 | Positioning, values, tone, claims | Markenbasis | It is the brand's own statement. Where its examples break its own language rules, the rules win: no „KI-Workspace“, no „nimmt alles ab“. The audience is written „Architektur- und Planungsbüros“. |
-| P3 | Third-party products | Neither may be shown | No third-party product imagery (the Moodboard's Harvey screenshot) and no competitor named on an ARCHOS surface. Harvey and Legora are a model for the business, never material. |
+| P3 | Third-party products | Neither may be shown | No third-party product imagery (the Moodboard's Harvey screenshot) and no competitor named on an ARCHOS surface, except in words on the website's comparison page (owner, 25 December 2026): every claim links the vendor's own page, a gap never reads as a failure. Harvey and Legora are a model for the business, never material. |
 | P4 | Gaps | Encoded here | Markenbasis rules the design system lacks (below) live in this package and, where a machine can hold them, in `ci/checks/check_brand_rules.mjs`. |
 | P5 | Austria | Facts stay, framing goes | „Hosting in Wien“ and the office address are facts. The brand itself is international: no Austria-centred marketing. |
 
