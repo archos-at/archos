@@ -33,7 +33,7 @@ export interface BackendChange {
 const SMALLEST_SHARE = 0.0005
 const MAX_ITEM_FIGURES = 3
 
-export function itemBoxOf(box: Box): Box {
+function itemBoxOf(box: Box): Box {
   return {
     x: box.x,
     y: box.y,

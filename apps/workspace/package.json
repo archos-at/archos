@@ -10,7 +10,6 @@
     "build:mcp-apps": "bun scripts/build-mcp-app-views.ts",
     "build:jobs": "bun scripts/build-jobs-bundle.ts",
     "rederive:building-classes": "node workers/rederive-building-classes.js",
-    "narrow:annotations": "node workers/narrow-annotations.js",
     "start": "NODE_ENV=production node server.js",
     "postinstall": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs",
     "lint": "node scripts/check-install.mjs && node scripts/check-static-utility-modifiers.mjs && node scripts/check-concentric-radius.mjs && TSRS_FAST=1 oxlint --type-aware .",

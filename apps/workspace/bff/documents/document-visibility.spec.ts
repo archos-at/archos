@@ -116,12 +116,6 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first. Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
     'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
-  'lib/annotations/narrowing-backfill.ts#writeFloors|documentAnnotations':
-    "Sweep: each document's highest Anmerkung number, kept as its floor before the narrowing removes any row, held documents too. Numbers to a table, nothing to a person.",
-  'lib/annotations/narrowing-backfill.ts#numberAsAnmerkung|documentAnnotations':
-    "Sweep: the highest Anmerkung number of the document whose discussed change row the narrowing keeps as an Anmerkung, held documents too, read to number that row. A number to the row, nothing to a person.",
-  'lib/annotations/narrowing-backfill.ts#candidatePage|documentAnnotations':
-    'Sweep: every change item and kept measurement the narrowing still moves, on held documents too, since each row moves where it already stands. Rows to a job, nothing to a person.',
   'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
     'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':

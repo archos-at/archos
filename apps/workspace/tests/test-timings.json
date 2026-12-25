@@ -381,8 +381,6 @@
   "bff/annotations/for-reader.spec.ts": 66,
   "bff/annotations/measure-shapes.spec.ts": 60,
   "bff/annotations/mentions.spec.ts": 60,
-  "bff/annotations/narrowing-backfill.integration.spec.ts": 14,
-  "bff/annotations/narrowing-rows.spec.ts": 49,
   "bff/annotations/passage-place.spec.ts": 59,
   "bff/annotations/peer-header.spec.ts": 30,
   "bff/annotations/project-export.spec.ts": 468,

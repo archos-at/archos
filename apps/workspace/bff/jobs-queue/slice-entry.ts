@@ -28,4 +28,3 @@ export async function startJobWorker(name: string) {
 }
 
 export { rederiveBuildingClasses } from '@/lib/project-intake/rederive'
-export { narrowAnnotations } from '@/lib/annotations/narrowing-backfill'
