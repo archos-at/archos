@@ -31,7 +31,6 @@ import { recordDocumentAccess } from '@/lib/download-log/service'
 import { copyNameOf } from '@/lib/projects/document-copy-runs/naming'
 import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { describeResource } from '@/lib/sharing/registry'
-import { mailThreadsOfDocuments } from '@/lib/mail-thread/document-threads'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { inPool } from '@/lib/utils/in-pool'
@@ -40,13 +39,14 @@ import { discardedDraft, rewrittenDraft, startedDraft } from './draft-version'
 import { iconOfFetched, takeOverChange, takeOverPage } from './fetched-page'
 import { fitForPageTitle } from './page-limits'
 import { changedBehindMask, changedText, changeRefused, type ChangedText } from './page-change'
-import { isPage, PAGE_CONTENT_TYPE, PAGE_EXTENSION } from './page-document'
+import { PAGE_CONTENT_TYPE, PAGE_EXTENSION } from './page-document'
 import { documentsLinkedIn, EMPTY_PAGE_TEXT, storedPageText, wholePageText } from './page-text'
 import { PAGE_CHANGED, type ArrangePageRequest, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type PageView, type ReadPage, type SavePageRequest } from './page-wire'
 import { arrangePageIn, insertPage, listChildPageIds, listLinkedDocumentIds, listPagesAmong, passScreening, recordPageEdit, replacePageLinks, type LastEdit } from './repository'
 import { holdsOn, maskedForAgent } from './screening'
 import { settleDraft, settlesAfter } from './settle'
 import { agentEditView, readWorkingCopy, storedText, workingCopyOf, writtenBy, type WorkingCopy } from './working-copy'
+import { wikiPagesAmong } from './wiki-pages'
 
 export const WRITE_ATTEMPTS = 4
 const LINKS_SHOWN = 100
@@ -55,7 +55,7 @@ const ACCESS_CHECKS_AT_ONCE = 8
 const refuses = (error: unknown): boolean => error instanceof NotFoundError || error instanceof ForbiddenError || error instanceof ConflictError
 
 export const isWikiPage = async (document: Document): Promise<boolean> =>
-  isPage(document) && !(await mailThreadsOfDocuments(document.organizationId, [document.id])).has(document.id)
+  (await wikiPagesAmong(document.organizationId, [document])).has(document.id)
 
 async function openPage(session: AuthorizedSession, documentId: string, access: 'read' | 'write'): Promise<Document> {
   const document = await getAccessibleDocument(session, documentId, access)

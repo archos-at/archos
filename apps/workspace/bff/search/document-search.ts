@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
+import { wikiPagesAmong } from '@/lib/pages/wiki-pages'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
 import {
   contentKey,
@@ -221,7 +222,7 @@ async function contentHits(
   }
 }
 
-function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undefined, uploader: string | null): DocumentHit {
+function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undefined, uploader: string | null, isPage: boolean): DocumentHit {
   return {
     kind: 'document',
     id: row.id,
@@ -256,6 +257,7 @@ function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undef
       ...(passage ? ([passage.lexical === false ? 'meaning' : 'content'] as const) : []),
     ],
     passage: passage ? { text: passage.snippet, page: passage.page_number ?? null } : null,
+    isPage,
     ...(row.pageIcon ? { pageIcon: row.pageIcon } : {}),
   }
 }
@@ -397,16 +399,18 @@ async function searchDocuments(
     withFacets ? documentFacetCounts(reach, query, Object.values(FACET_KEYS)) : Promise.resolve(null),
   ])
   const uploaders = (counts?.uploader ?? []).map((entry) => entry.value)
-  const [people, newest] = await Promise.all([
+  const [people, newest, pageIds] = await Promise.all([
     resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])]),
     newestRevisions(session, result.rows, () => reachReader(reach)),
+    wikiPagesAmong(reach.organizationId, result.rows),
   ])
   const listed = result.rows.map((row) => {
     const hit = toDocumentHit(
       row,
       passagesById.get(row.id) ??
         (row.matchedContentKey ? passagesByKey.get(contentKey(row.collectionName, row.filename)) : undefined),
-      people.get(row.createdBy)?.name ?? null
+      people.get(row.createdBy)?.name ?? null,
+      pageIds.has(row.id)
     )
     const newer = newest.get(row.id)
     return newer ? { ...hit, newest: newer } : hit

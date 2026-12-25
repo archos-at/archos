@@ -30,6 +30,8 @@ vi.mock('./reach', async (importOriginal) => ({
   reachFor: vi.fn(),
 }))
 vi.mock('./shelf-projection', () => ({ refreshStaleShelves: vi.fn().mockResolvedValue({ building: ['office_shelf'] }) }))
+const mails = vi.hoisted(() => ({ mailThreadsOfDocuments: vi.fn() }))
+vi.mock('@/lib/mail-thread/document-threads', () => mails)
 vi.mock('@/lib/sharing/directory', () => ({
   resolvePeople: vi.fn().mockResolvedValue(new Map([['user_1', { userId: 'user_1', name: 'Lena Huber' }]])),
   loadOrganizationDirectory: vi.fn().mockResolvedValue(
@@ -126,6 +128,7 @@ beforeEach(() => {
     cites: [{ value: 'norm:önorm b 1600', count: 1 }],
   })
   repository.countDocumentsWithoutDetails.mockResolvedValue(4)
+  mails.mailThreadsOfDocuments.mockResolvedValue(new Map())
   firstSteps.countDocumentsStillReading.mockResolvedValue(0)
   firstSteps.listDocumentNameWords.mockResolvedValue([])
   firstSteps.reachesPlanNumbers.mockResolvedValue(false)
@@ -215,6 +218,24 @@ describe('runSearch', () => {
     const [page, drawing] = answer.sections.document?.hits ?? []
     expect(page.pageIcon).toBe('📋')
     expect(drawing).not.toHaveProperty('pageIcon')
+  })
+
+  it('says which Markdown files are pages: not what the agent filed, and not a mail', async () => {
+    const markdown = { filename: 'Protokoll.md', contentType: 'text/markdown' }
+    repository.searchDocumentPage.mockResolvedValue({
+      rows: [row({ ...markdown, id: 'page' }), row({ ...markdown, id: 'report', authoredBy: 'agent' }), row({ ...markdown, id: 'mail' }), row({ id: 'plan' })],
+      total: 4,
+      similar: 0,
+    })
+    mails.mailThreadsOfDocuments.mockResolvedValue(new Map([['mail', { entryCount: 1, lastEntryAt: null }]]))
+    const answer = await runSearch(session, {}, { kinds: ['document'] })
+    expect(answer.sections.document?.hits.map(({ id, isPage }) => [id, isPage])).toEqual([
+      ['page', true],
+      ['report', false],
+      ['mail', false],
+      ['plan', false],
+    ])
+    expect(mails.mailThreadsOfDocuments).toHaveBeenCalledWith('org_1', ['page', 'mail'])
   })
 
   it('reads *.ifc as the file-type filter alone: no text, newest first, only documents, and says so', async () => {

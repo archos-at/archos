@@ -262,6 +262,18 @@ describe('a date after an at sign', () => {
   })
 })
 
+it.each([
+  [true, '::page['],
+  [false, '::file['],
+])('puts a Markdown file in as a page card only where the server knows it for a page (%s)', async (isPage, card) => {
+  postSearch.mockResolvedValue({ sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Bericht', filename: 'Bericht.md', title: null, projectName: 'Schule', isPage }] } } })
+  const { write, written } = open('', 'card')
+  await write('@Bericht')
+  const found = await screen.findByTestId(`page-menu-document-${DOC}`)
+  await act(async () => void fireEvent.click(found))
+  expect(written()).toContain(card)
+})
+
 it('keeps both ends of a long name, where the numbers stand that tell two apart', async () => {
   const minutes = (count: number) => ({ kind: 'document', id: `d${count}`, name: `Baustellenbesprechung ${count}.md`, filename: `Baustellenbesprechung ${count}.md`, title: null, projectName: 'Schule' })
   postSearch.mockResolvedValue({ sections: { document: { hits: [minutes(7), minutes(8)] } } })
