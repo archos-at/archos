@@ -182,8 +182,6 @@ def assembled_state(
     research = answer_research_state(values)
     lifted = {field: getattr(research, source) for source, field in ANSWER_LIFTS} if research is not None else {}
     kept = {name: values[name] for name in STATE_KEYS if values.get(name) is not None}
-    if skills is not None and research is not None and research.skills_applied:
-        skills.record_applied(research.skills_applied)
     update: dict[str, Any] = {
         "routing_decision": "shallow",
         **{field: value for field, value in lifted.items() if value is not None},

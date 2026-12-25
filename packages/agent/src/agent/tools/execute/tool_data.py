@@ -12,7 +12,6 @@ from typing import Any
 
 from agent import project_context
 from agent.common.tool_facts import noted_facts
-from agent.common.turn_status import current_step_scope
 
 from ..documents import draft_store
 from ..documents.scratch import LARGE_RESULTS_ROOT
@@ -95,7 +94,7 @@ async def keep_tool_data(data: ToolData) -> str:
         handed.append(data)
         return ""
     conversation_id = project_context.get_conversation_id_from_context()
-    if not conversation_id or current_step_scope() != "chat":
+    if not conversation_id:
         return ""
     try:
         return await _keep_in_scratch(conversation_id, data)

@@ -1,9 +1,10 @@
 import logging
-import os
 import threading
 import time
 from dataclasses import dataclass
 from dataclasses import field
+
+from agent.common import bff_http
 
 logger = logging.getLogger(__name__)
 
@@ -43,25 +44,12 @@ def reset_credential_cache() -> None:
         _cache.clear()
 
 
-def _internal_base_url() -> str:
-    return (os.environ.get("FRONTEND_INTERNAL_URL") or "http://frontend:3000").rstrip("/")
-
-
 def _fetch_credential(organization_id: str) -> OrgLLMCredential | None:
-    token = os.environ.get("INTERNAL_API_TOKEN")
-    if not token:
+    if not bff_http.internal_token():
         return None
-
-    import httpx
-
-    response = httpx.get(
-        f"{_internal_base_url()}/api/internal/llm-credential",
-        params={"organizationId": organization_id},
-        headers={"x-internal-token": token},
-        timeout=_REQUEST_TIMEOUT_SECONDS,
+    payload = bff_http.get_json(
+        "/api/internal/llm-credential", query={"organizationId": organization_id}, timeout=_REQUEST_TIMEOUT_SECONDS
     )
-    response.raise_for_status()
-    payload = response.json()
     data = payload.get("credential") if isinstance(payload, dict) else None
     if not isinstance(data, dict):
         return None

@@ -55,7 +55,6 @@ class ResearchAgentState(BaseModel):
     retrieval_ledger: list[dict[str, Any]] | None = None
     quote_stamps: list[dict[str, Any]] | None = None
     skills_activated: list[str] | None = None
-    skills_applied: list[str] | None = None
     skills_hidden: list[str] | None = None
     reasoning_effort: str | None = None
     research_truncated: bool | None = None

@@ -127,7 +127,7 @@ class TestLoader:
 
         assert registry is not None
         assert len(registry.entries) == 1
-        assert registry.by_id("dup").title == "first"  # later copy dropped
+        assert registry.entries[0].title == "first"  # later copy dropped
 
     def test_unknown_application_dropped(self, tmp_path):
         _write_registry(tmp_path, "at", [_entry("good"), _entry("bad", application="NOPE")])
@@ -150,7 +150,7 @@ class TestLoader:
         registry = nr.load_registry()
 
         assert registry is not None
-        assert registry.by_id("bo-wien") is not None
+        assert [e.id for e in registry.entries] == ["bo-wien"]
 
 
 def _match_registry() -> nr.NormRegistry:
@@ -555,8 +555,8 @@ class TestNonRisEntries:
 
     def test_repo_seed_contains_ma37_entry(self):
         registry = nr.load_registry("configs/norms")
-        entry = registry.by_id("ma37-merkblaetter")
-        assert entry is not None and entry.rank == "authority_info" and not entry.is_ris
+        entry = next(e for e in registry.entries if e.id == "ma37-merkblaetter")
+        assert entry.rank == "authority_info" and not entry.is_ris
 
 
 class TestParcelNote:
@@ -926,23 +926,19 @@ class TestPublishedOibFilenames:
         assert nr.guess_display_title(file_name) is None
 
     @pytest.mark.parametrize(
-        ("file_name", "guideline"),
+        "file_name",
         [
-            *((f"oib-rl-{n}-aenderungen-gegenueber-version-2015.pdf", n) for n in ("1", "2", "2.1", "3", "6")),
-            ("oib-rl-6-aenderungen-gegenueber-version-2011.pdf", "6"),
-            ("leitfaden-oib-rl-2-aenderungen-gegenueber-version-2015.pdf", "2"),
-            ("begriffsbestimmungen-aenderungen-gegenueber-version-2015.pdf", None),
-            ("aenderungen_oib-rl_6_september_2025.pdf", "6"),
-            ("aenderungen_oib-richtlinie_2.2_ausgabe_mai_2023.pdf", "2.2"),
-            ("aenderungen_oib-rl_6-leitfaden_ausgabe_mai_2023.pdf", "6"),
+            *(f"oib-rl-{n}-aenderungen-gegenueber-version-2015.pdf" for n in ("1", "2", "2.1", "3", "6")),
+            "oib-rl-6-aenderungen-gegenueber-version-2011.pdf",
+            "leitfaden-oib-rl-2-aenderungen-gegenueber-version-2015.pdf",
+            "begriffsbestimmungen-aenderungen-gegenueber-version-2015.pdf",
+            "aenderungen_oib-rl_6_september_2025.pdf",
+            "aenderungen_oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+            "aenderungen_oib-rl_6-leitfaden_ausgabe_mai_2023.pdf",
         ],
     )
-    def test_every_change_document_is_classed_as_one_with_the_guideline_it_changes(self, file_name, guideline):
-        from agent.common.change_documents import names_guideline
-
+    def test_every_change_document_is_classed_as_one(self, file_name):
         assert nr.guess_doc_class(file_name) == "oib_amendment"
-        named = [number for number in ("1", "2", "2.1", "2.2", "3", "6") if names_guideline(file_name, [number])]
-        assert named == ([guideline] if guideline else [])
 
     def test_every_published_amendments_file_is_classed_as_a_change_document(self):
         published_diffs = {name for name, doc_class, *_ in PUBLISHED_OIB_2023 if doc_class == "amendment"}

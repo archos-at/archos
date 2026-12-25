@@ -80,7 +80,6 @@ CappedReason = Literal[
     "open_point",
     "normative_claim_uncited",
     "measurement_only",
-    "citation_fallback",
 ]
 
 MEASUREMENT_CONFIDENCE_CEILING: ConfidenceLevel = "medium"

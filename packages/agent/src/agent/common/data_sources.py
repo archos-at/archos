@@ -11,6 +11,8 @@ from .door_operations import KNOWLEDGE_SOURCE
 from .door_operations import WORKSPACE_CALL
 from .door_operations import member_named
 from .door_operations import source_of_call
+from .tool_calls import FILESYSTEM_READ_TOOLS
+from .tool_calls import tool_basename
 
 DEFAULT_DATA_SOURCES: list[str] = ["web_search"]
 
@@ -18,25 +20,13 @@ DISABLED_SOURCES_HEADER = "x-disabled-sources"
 
 logger = logging.getLogger(__name__)
 
-FILESYSTEM_READ_TOOLS = frozenset({"ls", "glob", "grep", "read_file"})
-
 ESTATE_SOURCE = KNOWLEDGE_SOURCE
-
-_GROUP_SEPARATORS = ("__", ".")
-
-
-def _basename(tool_name: str) -> str:
-    base = tool_name or ""
-    for separator in _GROUP_SEPARATORS:
-        if separator in base:
-            base = base.rsplit(separator, 1)[-1]
-    return base
 
 
 def source_id_for_call(tool_name: str, args: Any = None) -> str | None:
     from agent.common.estate_paths import reaches_agent_files_only
 
-    base = _basename(tool_name)
+    base = tool_basename(tool_name)
     if base in FILESYSTEM_READ_TOOLS:
         if reaches_agent_files_only(base, args):
             return None

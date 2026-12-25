@@ -99,7 +99,6 @@
   "/dev/skills-panel",
   "/dev/storage-usage",
   "/dev/stream-socket",
-  "/dev/subagents",
   "/dev/task-created-card",
   "/dev/task-list",
   "/dev/turn-outcomes",

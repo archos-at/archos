@@ -12,10 +12,8 @@ from dataclasses import dataclass
 from dataclasses import replace
 from typing import Any
 
-try:
-    from redis import exceptions as _redis_exceptions
-except ImportError:  # pragma: no cover - redis is optional; no client either
-    _redis_exceptions = None  # type: ignore[assignment]
+import redis
+from redis import exceptions as redis_exceptions
 
 logger = logging.getLogger(__name__)
 
@@ -25,9 +23,6 @@ _MAX_LOCAL_ENTRIES = 2048
 
 _local_store: dict[str, tuple[float, str]] = {}
 _local_lock = threading.Lock()
-
-_TOMBSTONE_TTL_SECONDS = 30.0
-_local_tombstones: dict[str, float] = {}
 
 _client: Any | None = None
 _client_failed_at: float | None = None
@@ -52,15 +47,6 @@ class CacheCounters:
 
     def __bool__(self) -> bool:
         return any(vars(self).values())
-
-    def since(self, earlier: CacheCounters) -> CacheCounters:
-        return CacheCounters(
-            shared_hits=self.shared_hits - earlier.shared_hits,
-            shared_misses=self.shared_misses - earlier.shared_misses,
-            local_hits=self.local_hits - earlier.local_hits,
-            local_misses=self.local_misses - earlier.local_misses,
-            errors=self.errors - earlier.errors,
-        )
 
     def as_facts(self, prefix: str = "cache") -> dict[str, int]:
         return {f"{prefix}_{name}": value for name, value in vars(self).items()}
@@ -127,8 +113,6 @@ def _get_client() -> Any | None:
         if _client_failed_at is not None and time.monotonic() - _client_failed_at < _CLIENT_RETRY_SECONDS:
             return None
         try:
-            import redis
-
             _client = redis.Redis.from_url(
                 url,
                 decode_responses=True,
@@ -150,35 +134,22 @@ def _mark_client_failed() -> None:
         _client_failed_at = time.monotonic()
 
 
-def _exc_type(name: str) -> Any | None:
-    return getattr(_redis_exceptions, name, None) if _redis_exceptions is not None else None
-
-
-_STORE_DOWN_ERRORS: tuple[type, ...] = tuple(
-    t
-    for t in (
-        _exc_type("ConnectionError"),
-        _exc_type("TimeoutError"),
-        _exc_type("AuthenticationError"),  # subclass of ConnectionError; persistent misconfig
-        _exc_type("BusyLoadingError"),  # subclass of ConnectionError; server starting
-        _exc_type("NoPermissionError"),  # ACL rejection is per-deployment, not per-key
-        _exc_type("OutOfMemoryError"),  # store full: every write fails, not this key
-        _exc_type("ReadOnlyError"),  # replica/failover: every write fails
-        _exc_type("ClusterDownError"),
-        _exc_type("MasterDownError"),
-        _exc_type("InvalidResponse"),
-    )
-    if isinstance(t, type)
+_STORE_DOWN_ERRORS = (
+    redis_exceptions.ConnectionError,
+    redis_exceptions.TimeoutError,
+    redis_exceptions.AuthenticationError,  # subclass of ConnectionError; persistent misconfig
+    redis_exceptions.BusyLoadingError,  # subclass of ConnectionError; server starting
+    redis_exceptions.NoPermissionError,  # ACL rejection is per-deployment, not per-key
+    redis_exceptions.OutOfMemoryError,  # store full: every write fails, not this key
+    redis_exceptions.ReadOnlyError,  # replica/failover: every write fails
+    redis_exceptions.ClusterDownError,
+    redis_exceptions.MasterDownError,
+    redis_exceptions.InvalidResponse,
 )
-_MAX_CONNECTIONS_ERROR: Any | None = _exc_type("MaxConnectionsError")
 
 
 def _is_transport_error(exc: BaseException) -> bool:
-    if _redis_exceptions is None:
-        return False
-    if _MAX_CONNECTIONS_ERROR is not None and isinstance(exc, _MAX_CONNECTIONS_ERROR):
-        return False
-    return isinstance(exc, _STORE_DOWN_ERRORS) if _STORE_DOWN_ERRORS else False
+    return isinstance(exc, _STORE_DOWN_ERRORS) and not isinstance(exc, redis_exceptions.MaxConnectionsError)
 
 
 def _on_store_error(operation: str, key: str, exc: BaseException) -> None:
@@ -214,7 +185,6 @@ def reset_local_store() -> None:
     global _store_down_warned_at
     with _local_lock:
         _local_store.clear()
-        _local_tombstones.clear()
     with _warn_lock:
         _store_down_warned_at = None
     with _counters_lock:
@@ -223,21 +193,7 @@ def reset_local_store() -> None:
             turn.counters = CacheCounters()
 
 
-def _tombstone_active(key: str) -> bool:
-    with _local_lock:
-        expires_at = _local_tombstones.get(key)
-        if expires_at is None:
-            return False
-        if time.monotonic() >= expires_at:
-            _local_tombstones.pop(key, None)
-            return False
-        return True
-
-
 def get_json(key: str) -> Any | None:
-    if _tombstone_active(key):
-        _count(local_misses=1)
-        return None
     client = _get_client()
     if client is not None:
         try:
@@ -275,85 +231,12 @@ def set_json(key: str, value: Any, ttl_seconds: float) -> None:
     if client is not None:
         try:
             client.set(key, raw, px=int(ttl_seconds * 1000))
-            with _local_lock:
-                _local_tombstones.pop(key, None)
             return
         except Exception as exc:
             _on_store_error("write", key, exc)
             if not _is_transport_error(exc):
                 return
     _local_set(key, raw, ttl_seconds)
-    with _local_lock:
-        _local_tombstones.pop(key, None)
-
-
-def delete(key: str) -> bool:
-    client = _get_client()
-    if client is not None:
-        try:
-            client.delete(key)
-        except Exception as exc:
-            _on_store_error("delete", key, exc)
-            with _local_lock:
-                _local_store.pop(key, None)
-                _local_tombstones[key] = time.monotonic() + _TOMBSTONE_TTL_SECONDS
-            return False
-        with _local_lock:
-            _local_store.pop(key, None)
-            _local_tombstones.pop(key, None)
-        return True
-    with _local_lock:
-        _local_store.pop(key, None)
-    return True
-
-
-def _repair_window_ttl(client: Any, key: str, window_seconds: int, cause: BaseException) -> None:
-    ttl = client.ttl(key)
-    if isinstance(ttl, int) and ttl >= 0:
-        return
-    logger.warning(
-        "Shared cache dropped EXPIRE on %s (%s); repairing the window TTL",
-        key,
-        type(cause).__name__,
-    )
-    client.expire(key, window_seconds)
-
-
-def incr_fixed_window(key: str, window_seconds: int) -> int | None:
-    client = _get_client()
-    if client is not None:
-        try:
-            pipe = client.pipeline()
-            pipe.incr(key)
-            pipe.expire(key, window_seconds, nx=True)
-            try:
-                results = pipe.execute(raise_on_error=False)
-            except TypeError:
-                results = pipe.execute()
-            count = results[0] if isinstance(results, (list, tuple)) else results
-            if isinstance(count, BaseException):
-                raise count
-            expire = results[1] if isinstance(results, (list, tuple)) and len(results) > 1 else None
-            if isinstance(expire, BaseException):
-                _repair_window_ttl(client, key, window_seconds, expire)
-            return int(count)
-        except Exception as exc:
-            _on_store_error("incr", key, exc)
-            if not _is_transport_error(exc):
-                return None
-    with _local_lock:
-        entry = _local_store.get(key)
-        now = time.monotonic()
-        if entry is None or now >= entry[0]:
-            _local_store[key] = (now + window_seconds, "1")
-            return 1
-        try:
-            count = int(entry[1]) + 1
-        except TypeError, ValueError:
-            _local_store[key] = (now + window_seconds, "1")
-            return 1
-        _local_store[key] = (entry[0], str(count))
-        return count
 
 
 def eval_script(script: str, keys: list[str], args: list[Any]) -> Any | None:

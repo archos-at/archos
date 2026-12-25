@@ -259,7 +259,7 @@ class TestDeferredFlush:
                 return_value={"rollup": {}},
             ) as record,
         ):
-            await flush_after_answer(tracker)
+            await flush_after_answer(None, tracker)
 
         assert record.call_count == 1
         assert record.call_args.kwargs["tracker"] is tracker
@@ -279,7 +279,7 @@ class TestDeferredFlush:
                 side_effect=RuntimeError("trace store is gone"),
             ),
         ):
-            await flush_after_answer(tracker)
+            await flush_after_answer(None, tracker)
 
 
 class TestAnnotateCurrentSpan:

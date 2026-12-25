@@ -29,12 +29,12 @@ from agent.citations.session import record_turn_capture
 from agent.citations.session import set_session_registry
 from agent.common import content_to_text
 from agent.common import nested_calls
-from agent.common.data_sources import FILESYSTEM_READ_TOOLS
 from agent.common.data_sources import source_id_for_call
 from agent.common.door_operations import handle_of
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import record_grounding_block
 from agent.common.nested_calls import Grounded
+from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import collecting_facts
 from agent.common.tool_facts import facts_of

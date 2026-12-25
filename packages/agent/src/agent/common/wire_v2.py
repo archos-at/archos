@@ -149,52 +149,14 @@ class StateSnapshotBody(_Model):
     snapshot: AnswerSnapshot
 
 
-SubagentRunId = Annotated[str, Field(min_length=1, max_length=64)]
-
-
 class StepStartedBody(_Model):
     type: Literal["STEP_STARTED"] = "STEP_STARTED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
 
 
 class StepFinishedBody(_Model):
     type: Literal["STEP_FINISHED"] = "STEP_FINISHED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
-
-
-class SubagentStartedBody(_Model):
-    type: Literal["SUBAGENT_STARTED"] = "SUBAGENT_STARTED"
-    subagent_run_id: SubagentRunId
-    name: str = Field(min_length=1, max_length=64, description="Which subagent, e.g. 'planner-agent'; reusable.")
-    description: str | None = Field(
-        default=None, max_length=160, description="What this invocation is for, in the model's words, clipped."
-    )
-    parent_subagent_run_id: SubagentRunId | None = Field(
-        default=None, description="The subagent invocation that spawned this one; absent: the turn's own agent did."
-    )
-    parent_tool_call_id: str | None = Field(
-        default=None, max_length=128, description="The tool call that spawned it, when a subagent is a tool."
-    )
-
-
-class SubagentFinishedBody(_Model):
-    type: Literal["SUBAGENT_FINISHED"] = "SUBAGENT_FINISHED"
-    subagent_run_id: SubagentRunId
-
-
-class SubagentErrorBody(_Model):
-    type: Literal["SUBAGENT_ERROR"] = "SUBAGENT_ERROR"
-    subagent_run_id: SubagentRunId
-    message: str = Field(min_length=1, max_length=300, description="For a person to read; never the raw exception.")
-    code: str | None = Field(default=None, max_length=64, description="Machine-readable, e.g. the exception class.")
 
 
 class RunFinishedBody(_Model):
@@ -460,18 +422,6 @@ class StepFinished(Envelope, StepFinishedBody):
     pass
 
 
-class SubagentStarted(Envelope, SubagentStartedBody):
-    pass
-
-
-class SubagentFinished(Envelope, SubagentFinishedBody):
-    pass
-
-
-class SubagentError(Envelope, SubagentErrorBody):
-    pass
-
-
 class RunFinished(Envelope, RunFinishedBody):
     pass
 
@@ -552,9 +502,6 @@ WireEvent = Annotated[
     | StateSnapshot
     | StepStarted
     | StepFinished
-    | SubagentStarted
-    | SubagentFinished
-    | SubagentError
     | RunFinished
     | RunError
     | CustomEvent,
@@ -569,9 +516,6 @@ EventBody = (
     | StateSnapshotBody
     | StepStartedBody
     | StepFinishedBody
-    | SubagentStartedBody
-    | SubagentFinishedBody
-    | SubagentErrorBody
     | RunFinishedBody
     | RunErrorBody
     | MastheadBody
@@ -596,9 +540,6 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     StateSnapshotBody: StateSnapshot,
     StepStartedBody: StepStarted,
     StepFinishedBody: StepFinished,
-    SubagentStartedBody: SubagentStarted,
-    SubagentFinishedBody: SubagentFinished,
-    SubagentErrorBody: SubagentError,
     RunFinishedBody: RunFinished,
     RunErrorBody: RunError,
     MastheadBody: Masthead,

@@ -315,7 +315,7 @@ class TestSharedTier:
         monkeypatch.setattr(M, "_fetch_org_config", lambda org: next(answers))
         assert M._resolve_org_config("org_1").overrides == {"small": "old/model"}
 
-        cache.delete(shared_model_config_key("org_1"))
+        cache.reset_local_store()
         M.reset_overrides_cache()  # the in-process memo expiring
 
         assert M._resolve_org_config("org_1").overrides == {"small": "new/model"}

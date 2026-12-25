@@ -83,40 +83,6 @@ def drop_ungrounded_trailer_values(
         ):
             pruned.pop("verdict", None)
 
-    takeaways = pruned.get("takeaways")
-    if isinstance(takeaways, list):
-        kept: list[dict[str, Any]] = []
-        for item in takeaways:
-            if not isinstance(item, dict):
-                continue
-            text = str(item.get("text") or "")
-            detail = item.get("detail")
-            if _copyable_value_present(text) and not (isinstance(detail, str) and _names_turn_source(detail, names)):
-                continue
-            if (
-                isinstance(detail, str)
-                and detail.strip()
-                and _copyable_value_present(detail)
-                and not _names_turn_source(detail, names)
-            ):
-                item = {key: value for key, value in item.items() if key != "detail"}
-            kept.append(item)
-        if kept:
-            pruned["takeaways"] = kept
-        else:
-            pruned.pop("takeaways", None)
-
-    callout = pruned.get("callout")
-    if isinstance(callout, dict):
-        detail = callout.get("detail")
-        if (
-            isinstance(detail, str)
-            and detail.strip()
-            and _copyable_value_present(detail)
-            and not _names_turn_source(detail, names)
-        ):
-            pruned["callout"] = {key: value for key, value in callout.items() if key != "detail"}
-
     if not any(key != "v" for key in pruned):
         return None
     return pruned

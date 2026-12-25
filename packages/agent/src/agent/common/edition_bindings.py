@@ -59,9 +59,6 @@ class EditionBindings:
     def binding_in(self) -> tuple[str, ...]:
         return tuple(dict.fromkeys(binding.territory for binding in self.bindings))
 
-    def laws_in(self, territory: str) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(binding.law for binding in self.bindings if binding.territory == territory))
-
     @property
     def name(self) -> str:
         return ", ".join(part for part in (self.designation or self.title, self.label) if part)

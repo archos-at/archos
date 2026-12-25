@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import functools
-import html
-import logging
 import re
 from collections.abc import Generator
 from collections.abc import Sequence
@@ -17,17 +15,13 @@ from langchain.agents.middleware.types import ModelRequest
 from .backend import RUN_SKILLS_ROOT
 from .backend import SKILLS_ROOT
 from .backend import SkillsBackend
-from .backend import mounted_path
 from .files import SkillFilesUnavailable
 from .files import SkillFolders
 from .files import platform_authored
-from .legacy_names import canonical_skill_name
 from .legacy_names import find_skill
 from .models import Skill
 from .models import preferred_cards
 from .models import skill_hidden
-
-logger = logging.getLogger(__name__)
 
 SKILLS_PROMPT = (
     "## Skills\n"
@@ -38,13 +32,6 @@ SKILLS_PROMPT = (
     "then follow it. A skill that says to load another is asking you to read that one too."
 )
 
-_PINNED_HEADING = "### Given in full for this question"
-_PINNED_DOCTRINE = (
-    "This method is probably what the question is about, so it is here already: do not read it again. "
-    "If your answer follows it, name it in the `skills_applied` field of your answer envelope; "
-    "that is how the reader learns which method shaped the answer."
-)
-_CARDS_LINE = "Preferred cards: {types} — the author's preference, not a requirement."
 _CARDS_HEADING = "## Preferred cards"
 _CARDS_DOCTRINE = (
     "Where the content supports it, present the result as one of these cards: {types}. "
@@ -100,7 +87,6 @@ class SkillRuntime:
     def __init__(self, skills: Sequence[Skill] = (), *, project_id: str | None = None) -> None:
         self._by_name: dict[str, Skill] = {skill.name: skill for skill in skills}
         self._activated: list[str] = []
-        self._pinned: list[str] = []
         self._folders = SkillFolders(project_id)
         self.backend = SkillsBackend(
             tuple(self._by_name.values()),
@@ -130,35 +116,6 @@ class SkillRuntime:
         message = middleware.modify_request(request).system_message
         return message.text if message is not None else None
 
-    def pin(self, name: str) -> bool:
-        skill = find_skill(self._by_name, name)
-        if skill is None or skill.name in self._pinned:
-            return False
-        self._pinned.append(skill.name)
-        return True
-
-    @property
-    def pinned(self) -> tuple[str, ...]:
-        return tuple(self._pinned)
-
-    def pinned_block(self) -> str | None:
-        if not self._pinned:
-            return None
-        parts = [f"{_PINNED_HEADING}\n{_PINNED_DOCTRINE}"]
-        for name in self._pinned:
-            skill = self._by_name[name]
-            body = skill.body.strip()
-            cards = preferred_cards(skill.metadata)
-            if cards:
-                body = f"{body}\n\n{_CARDS_LINE.format(types=', '.join(f'`{c}`' for c in cards))}"
-            attrs = f'name="{html.escape(name, quote=True)}" path="{html.escape(mounted_path(name), quote=True)}"'
-            parts.append(f"<skill {attrs}>\n{body}\n</skill>")
-        return "\n\n".join(parts)
-
-    def prompt_block(self) -> str | None:
-        blocks = [block for block in (self.catalog_block(), self.pinned_block()) if block]
-        return "\n\n".join(blocks) or None
-
     @property
     def activated(self) -> tuple[str, ...]:
         return tuple(self._activated)
@@ -177,24 +134,10 @@ class SkillRuntime:
         emit_skill_activated(skill)
         report_skill_activated(skill)
 
-    def record_applied(self, names: Sequence[str]) -> tuple[str, ...]:
-        accepted: list[str] = []
-        for raw in names:
-            asked = canonical_skill_name(str(raw).strip().strip("`"))
-            name = next((pinned for pinned in self._pinned if canonical_skill_name(pinned) == asked), None)
-            if name is None:
-                logger.debug("skills_applied names %r, which was not pinned this run; ignored", asked)
-                continue
-            if name in self._activated:
-                continue
-            self._record_activation(self._by_name[name])
-            accepted.append(name)
-        return tuple(accepted)
-
     def run_folders(self, code: str = "") -> tuple[dict[str, dict[str, bytes]], dict[str, str]]:
         folders: dict[str, dict[str, bytes]] = {}
         failed: dict[str, str] = {}
-        wanted = [*self._activated, *self._pinned, *named_skills(code)]
+        wanted = [*self._activated, *named_skills(code)]
         while wanted:
             skill = find_skill(self._by_name, wanted.pop(0))
             if skill is None or skill.name in folders or skill.name in failed or not platform_authored(skill):
