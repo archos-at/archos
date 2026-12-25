@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersions, type DocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
@@ -19,8 +19,7 @@ export async function listDocumentVersions(
   documentId: string,
   organizationId: string,
 ): Promise<DocumentVersion[]> {
-  const db = getDb()
-  return db
+  const newestFirst = await getDb()
     .select()
     .from(documentVersions)
     .where(
@@ -29,8 +28,9 @@ export async function listDocumentVersions(
         eq(documentVersions.organizationId, organizationId),
       ),
     )
-    .orderBy(asc(documentVersions.versionNumber))
+    .orderBy(desc(documentVersions.versionNumber))
     .limit(DOCUMENT_VERSION_LIST_LIMIT)
+  return newestFirst.reverse()
 }
 
 export type VersionPick = { readonly id: string } | { readonly number: number }
@@ -42,12 +42,7 @@ export async function listVersionsToServe(
 ): Promise<DocumentVersion[]> {
   const db = getDb()
   const ofDocument = and(eq(documentVersions.documentId, documentId), eq(documentVersions.organizationId, organizationId))
-  const newest = await db
-    .select()
-    .from(documentVersions)
-    .where(ofDocument)
-    .orderBy(desc(documentVersions.versionNumber))
-    .limit(DOCUMENT_VERSION_LIST_LIMIT)
+  const newest = await listDocumentVersions(documentId, organizationId)
   const missing = picks.filter((pick) =>
     !newest.some((row) => ('id' in pick ? row.id === pick.id : row.versionNumber === pick.number)),
   )
