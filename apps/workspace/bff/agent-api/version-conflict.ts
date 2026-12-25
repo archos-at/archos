@@ -90,10 +90,6 @@ function currentRoom(body: Held, input: OperationInput): Current | null {
   return { version: room.revision, changed: `the outline${who}${at(correction.at)}` }
 }
 
-function currentRegistry(body: Held): Current | null {
-  return typeof body.version === 'number' || typeof body.version === 'string' ? { version: body.version, changed: 'the registry' } : null
-}
-
 function currentSkill(body: Held): Current | null {
   const skill = isRecord(body.skill) ? body.skill : body
   return typeof skill.revision === 'string' ? { version: skill.revision, changed: `the skill${at(skill.updatedAt)}` } : null
@@ -117,7 +113,6 @@ export const VERSION_GUARDS: Readonly<Record<string, VersionGuard>> = {
   'document-room-correction-revert': ROOM,
   'platform-skill-update': SKILL,
   'platform-skill-files-put': SKILL,
-  'platform-norm-registry-update': { field: 'version', noun: 'the registry', read: 'platform-norm-registry-get', current: currentRegistry },
 }
 
 export type ReadBody = (ctx: McpCallContext, name: string, given: OperationInput & Held) => Promise<{ body: unknown } | { refusal: string }>

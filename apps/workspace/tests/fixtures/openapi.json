@@ -32216,7 +32216,7 @@
       "post": {
         "operationId": "task-delegate",
         "summary": "Hand a piece of work to a task",
-        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft). A draft a reviewer sends back is revised by a task of its own, which starts by itself. Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
         "tags": [
           "tasks"
         ],
@@ -32245,8 +32245,7 @@
                     "enum": [
                       "compliance_check",
                       "submission_check",
-                      "document",
-                      "revision"
+                      "document"
                     ]
                   },
                   "goal": {
@@ -52862,7 +52861,7 @@
       "get": {
         "operationId": "platform-norm-registry-get",
         "summary": "Read the norm registry",
-        "description": "The registry of building-law norms the agent cites, with its version number. Read it before platform-norm-registry-update, which writes the whole registry back at the next version.",
+        "description": "The registry of building-law norms the agent cites, with its version number. It takes no edits: norms change through a change request (platform-knowledge-change-request-create).",
         "tags": [
           "platform"
         ],
@@ -52895,210 +52894,6 @@
           "title": "Read the norm registry",
           "readOnlyHint": true,
           "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      "put": {
-        "operationId": "platform-norm-registry-update",
-        "summary": "Replace the norm registry",
-        "description": "Writes the complete norm registry (`{ version, registry }`) as read from platform-norm-registry-get; a stale version, or any write once platform knowledge is on (use platform-knowledge-change-request-create), is refused (409). Audited.",
-        "tags": [
-          "platform"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "number"
-                  },
-                  "registry": {
-                    "type": "object",
-                    "properties": {
-                      "version": {
-                        "const": 1
-                      },
-                      "states": {
-                        "default": {},
-                        "type": "object",
-                        "additionalProperties": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "entries": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "title": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "short": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "rank": {
-                              "type": "string",
-                              "enum": [
-                                "federal_law",
-                                "state_law",
-                                "ordinance",
-                                "authority_info",
-                                "external_standard"
-                              ]
-                            },
-                            "federal_state": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "topics": {
-                              "default": [],
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "relevance": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "application": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "document_number": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "source_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "citation_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "full_law_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "aliases": {
-                              "default": [],
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "binding_note": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "review_note": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "verify": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "title_query": {
-                                      "default": "",
-                                      "type": "string"
-                                    },
-                                    "expect": {
-                                      "type": "string"
-                                    },
-                                    "exclude": {
-                                      "default": [],
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    },
-                                    "statute_number": {
-                                      "type": "string"
-                                    }
-                                  }
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "verified_at": {
-                              "default": "",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "title",
-                            "short",
-                            "rank"
-                          ]
-                        }
-                      }
-                    },
-                    "required": [
-                      "version",
-                      "entries"
-                    ]
-                  }
-                },
-                "required": [
-                  "version",
-                  "registry"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Replace the norm registry",
-          "readOnlyHint": false,
-          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }
