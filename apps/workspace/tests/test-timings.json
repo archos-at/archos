@@ -2117,7 +2117,6 @@
   "ui/features/collaboration/components/InboxBadge.spec.tsx": 108,
   "ui/features/collaboration/components/InboxBell.spec.tsx": 405,
   "ui/features/collaboration/components/InboxEntry.spec.tsx": 167,
-  "ui/features/collaboration/components/InboxItemRow.spec.tsx": 2844,
   "ui/features/collaboration/components/InboxNormNotice.spec.tsx": 448,
   "ui/features/collaboration/components/InboxNormSuggestionDecision.spec.tsx": 971,
   "ui/features/collaboration/components/InboxOpened.spec.tsx": 973,

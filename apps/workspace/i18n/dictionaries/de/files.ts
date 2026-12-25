@@ -1769,8 +1769,6 @@ export const files: typeof en.files = {
     emptyDescription:
       'Ein anderer Filter zeigt Ihnen wieder alle Dateien dieses Ordners.',
     responsible: 'Zuständig',
-    discuss: 'Mit {productName} besprechen',
-    discussShort: 'Besprechen',
     askColleague: 'Kolleg:in fragen',
     copyLink: 'Link kopieren',
     linkCopied: 'Link kopiert',

@@ -226,10 +226,10 @@ export function InboundMailStartHint({ address, onDismiss }: { address: string; 
   )
 }
 
-export function AddressNotPostfach({ className }: { className?: string }): JSX.Element {
+export function AddressNotPostfach(): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   return (
-    <p className={cn('text-muted-foreground text-xs', className)} data-testid="address-not-postfach">
+    <p className="text-muted-foreground text-xs" data-testid="address-not-postfach">
       {t('address.notPostfach')}
     </p>
   )

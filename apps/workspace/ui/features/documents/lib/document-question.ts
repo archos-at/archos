@@ -58,12 +58,6 @@ export function documentFilesHref(projectId: string, documentId: string): string
   return `/app/projects/${encodeURIComponent(projectId)}/files?doc=${encodeURIComponent(documentId)}`
 }
 
-export function projectIdFromDocumentHref(href: string | null | undefined): string | null {
-  if (!href) return null
-  const match = /^\/app\/projects\/([^/?#]+)\/files(?:[/?#]|$)/.exec(href)
-  return match ? decodeURIComponent(match[1]) : null
-}
-
 type DocumentStatusBody = Pick<DocumentWireRow, 'id' | 'filename'> &
   Partial<Omit<DocumentWireRow, 'authoredBy'>> & { authoredBy?: DocumentWireRow['authoredBy'] | null }
 

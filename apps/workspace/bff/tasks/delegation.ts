@@ -325,6 +325,6 @@ function tooLongToRevise(length: number, budget: number): string {
   return [
     `Das Dokument ist mit ${formatCount(length, 'de-AT')} Zeichen zu lang für einen Überarbeitungsauftrag`,
     `(höchstens ${formatCount(budget, 'de-AT')} Zeichen). Die zurückgegebene Fassung bleibt unverändert;`,
-    'über „Mit ' + PRODUCT_NAME + ' besprechen“ am Dokument lässt sie sich abschnittsweise überarbeiten.',
+    'über „' + PRODUCT_NAME + ' fragen“ am Dokument lässt sie sich abschnittsweise überarbeiten.',
   ].join(' ')
 }

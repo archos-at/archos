@@ -4,7 +4,6 @@ import type { JSX, KeyboardEvent, RefObject } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, FileText, Folder, FolderPlus, Info, Lock, Mail, Mails, ShieldAlert, ShieldQuestion } from 'lucide-react'
 import { useHeightGlide } from '@/components/motion/height-glide'
-import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ItemList } from '@/components/ui/item'
@@ -70,7 +69,6 @@ export interface FilingDialogProps {
   impersonation: boolean
   contentUrlOf: (partId: string) => string | null
   onPreview: (partId: string, trigger: HTMLElement) => void
-  filing: boolean
   onFile: () => void
   onDismiss: () => void
   returnFocusRef?: RefObject<HTMLElement | null>
@@ -100,7 +98,6 @@ export function FilingDialog({
   impersonation,
   contentUrlOf,
   onPreview,
-  filing,
   onFile,
   onDismiss,
   returnFocusRef,
@@ -178,7 +175,6 @@ export function FilingDialog({
   }
 
   const file = (): void => {
-    if (filing) return
     if (nothing) return onDismiss()
     if (blocked) return say(blockers[0] ?? '')
     onFile()
@@ -322,10 +318,10 @@ export function FilingDialog({
                 <SenderTrustLine sender={view.sender} impersonation={view.impersonation} claim={claim} />
               </div>
               <SenderFlagLines sender={view.sender} />
-              <CheckLine checked={draft.acknowledgeSender} onCheckedChange={(value) => onDraft((current) => ({ ...current, acknowledgeSender: value }))} disabled={filing} testId="acknowledge-sender" className="text-sm">
+              <CheckLine checked={draft.acknowledgeSender} onCheckedChange={(value) => onDraft((current) => ({ ...current, acknowledgeSender: value }))} testId="acknowledge-sender" className="text-sm">
                 <span className="text-foreground inline-flex items-start gap-1.5 font-medium">
                   <ShieldAlert className="text-warning mt-0.5 size-4 shrink-0" aria-hidden />
-                  {/* What the person affirms, never „… Ablegen“: a box ending in the verb read as if ticking filed. */}
+                  {/* What the person affirms, never „… Ablegen“: a box ending in the verb reads as if ticking it files the mail. */}
                   {summary.claimedWriter
                     ? t('bar.acknowledgeClaimedMail', { name: summary.claimedWriter })
                     : t(summary.ownClaimedMail ? 'bar.acknowledgeOwnMail' : impersonation ? 'bar.acknowledgeImpersonation' : 'bar.acknowledgeSender')}
@@ -354,7 +350,6 @@ export function FilingDialog({
             <section ref={attachmentsRef} className="flex flex-col gap-2" data-testid="filing-step-attachments">
               {restOpen && selectableIds.length >= 2 && (
                 <AttachmentsHeading
-                  bulk
                   selectable={selectableIds.length}
                   checked={checkedIds.length}
                   folders={folders}
@@ -420,7 +415,6 @@ export function FilingDialog({
                       changeLabel={t('filing.overview.change')}
                       changeName={t('filing.overview.changeOf', { name: words.subject(line) })}
                       onChange={() => (line.kind === 'text_append' || line.kind === 'text_create' ? onAddStep('text') : changeAttachment(line.partId))}
-                      disabled={filing}
                     />
                   ))}
                 </ul>
@@ -444,7 +438,6 @@ export function FilingDialog({
                               onInclude(line.partId)
                               say(t('filing.overview.included', { name: words.subject(line) }))
                             }}
-                            disabled={filing}
                             data-testid="filing-include"
                           >
                             {t('filing.overview.include')}
@@ -501,7 +494,7 @@ export function FilingDialog({
               {t('filing.cancel')}
             </Button>
           ) : (
-            <Button type="button" variant="secondary" onClick={() => onStep(steps[index - 1])} disabled={filing} data-testid="filing-back">
+            <Button type="button" variant="secondary" onClick={() => onStep(steps[index - 1])} data-testid="filing-back">
               {t('filing.back')}
             </Button>
           )}
@@ -512,19 +505,17 @@ export function FilingDialog({
             </p>
           )}
           {last ? (
-            <BusyButton
+            <Button
               ref={primaryRef}
               type="button"
-              busy={filing}
-              busyLabel={t('bar.busy')}
               onClick={file}
               disabled={blocked}
               aria-describedby={blocked ? blockersId : undefined}
               data-testid="decision-file"
             >
-              {/* The forged mail's yes has its own verb: „Ablegen“ read as every other filing. */}
+              {/* The forged mail's yes has its own verb, apart from every other filing. */}
               {nothing ? t('bar.dismiss') : impersonation && !summary.ownClaimedMail ? t('bar.fileGenuine') : t('bar.file')}
-            </BusyButton>
+            </Button>
           ) : (
             <Button
               type="button"
@@ -546,7 +537,7 @@ type KeptLine = Exclude<PlanLine, { kind: 'left' | 'text_left' }>
 type LeftLine = Extract<PlanLine, { kind: 'left' | 'text_left' }>
 
 /** One filed part: what it is, then where it goes, and the press back to the step that decides it. */
-function OverviewRow({ line, part, to, note, changeLabel, changeName, onChange, disabled }: {
+function OverviewRow({ line, part, to, note, changeLabel, changeName, onChange }: {
   line: KeptLine
   part: string
   to: string
@@ -554,7 +545,6 @@ function OverviewRow({ line, part, to, note, changeLabel, changeName, onChange, 
   changeLabel: string
   changeName: string
   onChange: () => void
-  disabled: boolean
 }): JSX.Element {
   const text = line.kind === 'text_append' || line.kind === 'text_create'
   const PartIcon = text ? Mail : FileText
@@ -576,7 +566,6 @@ function OverviewRow({ line, part, to, note, changeLabel, changeName, onChange, 
           className="text-muted-foreground hover:text-foreground touch-target h-auto shrink-0 p-0 text-xs"
           aria-label={changeName}
           onClick={onChange}
-          disabled={disabled}
           data-testid="filing-overview-change"
         >
           {changeLabel}
