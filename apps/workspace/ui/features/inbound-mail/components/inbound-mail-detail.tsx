@@ -111,13 +111,6 @@ export function InboundMailDetail({
   const [pickIds, setPickIds] = useState<string[]>([])
   const [reviewed, setReviewed] = useState(false)
   const openButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    setFilingOpen(false)
-    setMoreOpen(false)
-    setClaimConfirmOpen(false)
-    setDialogOpen(false)
-    setReviewed(false)
-  }, [mailId])
   const [preview, setPreview] = useState<string | null>(null)
   const previewTrigger = useRef<HTMLElement | null>(null)
   const alive = useRef(true)
@@ -125,8 +118,6 @@ export function InboundMailDetail({
     alive.current = true
     return () => void (alive.current = false)
   }, [])
-  const openMail = useRef(mailId)
-  openMail.current = mailId
   const article = useRef<HTMLElement>(null)
 
   const words = usePlanWords()
@@ -137,7 +128,7 @@ export function InboundMailDetail({
   const load = useCallback(async () => {
     try {
       const next = await client.get(projectId, mailId)
-      if (alive.current && openMail.current === mailId) setState({ kind: 'ready', view: next })
+      if (alive.current) setState({ kind: 'ready', view: next })
       return next
     } catch {
       if (alive.current) setState((current) => (current.kind === 'ready' ? current : { kind: 'error' }))
@@ -157,25 +148,17 @@ export function InboundMailDetail({
   }, [client, projectId, mailId, load])
 
   useEffect(() => {
-    setDecidedByOther(decidedByOtherInitially)
-    setThreadNameStop(null)
-    if (!initial || initial.id !== mailId) {
-      setState({ kind: 'loading' })
-      void load()
-    } else {
-      setState({ kind: 'ready', view: initial })
-    }
-    setText(initialText ? { kind: 'ready', text: initialText } : { kind: 'loading' })
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on the mail, see above
-  }, [mailId, load])
+    if (!initial) void load()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once: the mount is keyed on the mail
+  }, [])
 
   // Only a waiting mail has its text here: a handled one's lies in its Verlauf, and the route refuses it.
-  const viewStatus = view?.id === mailId ? view.status : null
+  const viewStatus = view?.status ?? null
   useEffect(() => {
     if (initialText || viewStatus !== 'waiting') return
     void loadText()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per mail and status, see above
-  }, [mailId, viewStatus, loadText])
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per status, see above
+  }, [viewStatus, loadText])
 
   const draftBase = useRef<MailDraft | null>(null)
   useEffect(() => {
@@ -193,7 +176,6 @@ export function InboundMailDetail({
   const anyFilingNow = !!view?.parts.some((part) => part.state === 'filing')
   const settling = !!view && !anyFilingNow && !filing && mailStillSettling(view, now)
   useSettlingReads({
-    mailId,
     settling,
     view,
     pollMs,

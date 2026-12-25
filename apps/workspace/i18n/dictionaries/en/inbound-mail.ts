@@ -346,7 +346,6 @@ export const inboundMail = {
       macro: 'Contains macros. Open it only if you trust the sender.',
       type_mismatch: 'The file name and its content do not match.',
       acknowledgeRisk: 'I trust the sender of this file',
-      acknowledgeRevision: 'I am sure it is the next revision',
       encrypted: 'Encrypted – {productName} cannot read its content',
       forwarded_inner: 'From a forwarded mail',
       lastFailure: 'Could not be filed: {reason}',

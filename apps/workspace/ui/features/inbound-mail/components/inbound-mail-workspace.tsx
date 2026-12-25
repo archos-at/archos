@@ -80,7 +80,6 @@ export interface InboundMailWorkspaceProps {
   paths?: InboundMailPaths
   initialListFailed?: boolean
   now?: number
-  decidedByOther?: boolean
   listLoading?: boolean
   initialChecked?: readonly string[]
   pollMs?: number
@@ -90,6 +89,17 @@ export interface InboundMailWorkspaceProps {
 const NEAR_THE_PRESS = { position: 'bottom-left' as const }
 
 type AsSuggestedSurface = 'ready_section' | 'selection'
+
+function blockFor(ids: readonly string[], reasonOf: (id: string) => IncompleteReason | null): BulkBlock {
+  if (ids.length > INBOUND_MAIL_DECISION_MAX_MAILS) return { reason: 'too_many', count: ids.length }
+  const reasons = new Map<IncompleteReason, number>()
+  for (const id of ids) {
+    const reason = reasonOf(id)
+    if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
+  }
+  const first = [...reasons.entries()][0]
+  return first ? { reason: first[0], count: first[1] } : null
+}
 
 export function InboundMailWorkspace({
   projectId,
@@ -109,7 +119,6 @@ export function InboundMailWorkspace({
   paths: pathsProp,
   initialListFailed = false,
   now,
-  decidedByOther,
   listLoading = false,
   initialChecked,
   pollMs,
@@ -203,43 +212,25 @@ export function InboundMailWorkspace({
 
   const selectedIds = useMemo(() => items.filter((mail) => checked.has(mail.id)).map((mail) => mail.id), [items, checked])
   const [views, setViews] = useState<Map<string, InboundMailView>>(new Map())
-  const [bulkFiling, setBulkFiling] = useState<string | null>(null)
   const [bulkDismissing, setBulkDismissing] = useState(false)
   const [confirmFile, setConfirmFile] = useState<{ decisions: InboundMailDecision[]; plan: BulkPlan; surface: AsSuggestedSurface } | null>(null)
   const [confirmDismiss, setConfirmDismiss] = useState(false)
 
-  const readViews = useCallback(
-    async (ids: string[]): Promise<Map<string, InboundMailView>> => {
-      const updatedAt = new Map(items.map((mail) => [mail.id, mail.updatedAt]))
-      const stale = ids.filter((id) => views.get(id)?.updatedAt !== updatedAt.get(id))
-      if (stale.length === 0) return views
-      const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(() => null)))
-      const next = new Map(views)
-      for (const view of read) if (view) next.set(view.id, view)
-      if (mounted.current) setViews(next)
-      return next
-    },
-    [items, views, client, projectId, mounted]
-  )
+  const readViews = async (ids: string[]): Promise<Map<string, InboundMailView>> => {
+    const updatedAt = new Map(items.map((mail) => [mail.id, mail.updatedAt]))
+    const stale = ids.filter((id) => views.get(id)?.updatedAt !== updatedAt.get(id))
+    if (stale.length === 0) return views
+    const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(() => null)))
+    const next = new Map(views)
+    for (const view of read) if (view) next.set(view.id, view)
+    if (mounted.current) setViews(next)
+    return next
+  }
 
-  const blockFor = useCallback((ids: string[], reasonOf: (id: string) => IncompleteReason | null): BulkBlock => {
-    if (ids.length > INBOUND_MAIL_DECISION_MAX_MAILS) return { reason: 'too_many', count: ids.length }
-    const reasons = new Map<IncompleteReason, number>()
-    for (const id of ids) {
-      const reason = reasonOf(id)
-      if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
-    }
-    const first = [...reasons.entries()][0]
-    return first ? { reason: first[0], count: first[1] } : null
-  }, [])
-
-  const summaryReason = useCallback(
-    (id: string): IncompleteReason | null => {
-      const mail = items.find((candidate) => candidate.id === id)
-      return mail ? fileableReason(mail) : 'not_waiting'
-    },
-    [items]
-  )
+  const summaryReason = (id: string): IncompleteReason | null => {
+    const mail = items.find((candidate) => candidate.id === id)
+    return mail ? fileableReason(mail) : 'not_waiting'
+  }
   const readyIds = selectedIds.filter((id) => summaryReason(id) === null)
   const selectionBlock = readyIds.length > 0 ? null : blockFor(selectedIds, summaryReason)
 
@@ -248,11 +239,10 @@ export function InboundMailWorkspace({
       ? t('bulk.destination.root', { count: destination.count })
       : t(`bulk.destination.${destination.kind}`, { label: destination.label, count: destination.count })
 
-  const prepare = async (ids: string[], groupId: string | null): Promise<Extract<ReturnType<typeof asSuggested>, { ok: true }> | null> => {
+  const prepare = async (ids: string[]): Promise<Extract<ReturnType<typeof asSuggested>, { ok: true }> | null> => {
     const refuse = (block: BulkBlock): boolean => {
       if (!block) return false
-      if (groupId) router.push(paths.mail(ids[0], filter))
-      else toast.error(t(`bulk.blocked.${block.reason}`, { count: block.count, max: INBOUND_MAIL_DECISION_MAX_MAILS }))
+      toast.error(t(`bulk.blocked.${block.reason}`, { count: block.count, max: INBOUND_MAIL_DECISION_MAX_MAILS }))
       return true
     }
     if (refuse(blockFor(ids, summaryReason))) return null
@@ -272,13 +262,12 @@ export function InboundMailWorkspace({
     return built
   }
 
-  const askFile = async (ids: string[], groupId: string | null, surface: AsSuggestedSurface): Promise<void> => {
-    if (groupId) setBulkFiling(groupId)
-    const built = await prepare(ids, groupId).finally(() => groupId && setBulkFiling(null))
+  const askFile = async (ids: string[], surface: AsSuggestedSurface): Promise<void> => {
+    const built = await prepare(ids)
     if (built) setConfirmFile({ decisions: built.decisions, plan: built.plan, surface })
   }
 
-  const send = async (decisions: InboundMailDecision[], plan: BulkPlan, surface: AsSuggestedSurface): Promise<void> => {
+  const send = (decisions: InboundMailDecision[], plan: BulkPlan, surface: AsSuggestedSurface): void => {
     const ids = decisions.map((decision) => decision.mailId)
     const description = plan.destinations.map(destinationLine).join(CLAUSE_JOIN)
     hold({ ids, label: t('toast.held', { count: ids.length }), undoLabel: t('toast.undo'), toastOptions: mailToast({ ...NEAR_THE_PRESS, description }), onUndo: () => undefined, run: async (held, { keepalive }) => {
@@ -299,19 +288,10 @@ export function InboundMailWorkspace({
     } })
   }
 
-  const fileConfirmed = async (): Promise<void> => {
+  const fileConfirmed = (): void => {
     if (!confirmFile) return
-    setBulkFiling('selection')
-    try {
-      await send(confirmFile.decisions, confirmFile.plan, confirmFile.surface)
-      endSelection()
-    } catch (error) {
-      toast.error(t(`refusals.${refusalOf(error)}`))
-      void changed()
-      throw error
-    } finally {
-      setBulkFiling(null)
-    }
+    send(confirmFile.decisions, confirmFile.plan, confirmFile.surface)
+    endSelection()
   }
 
   const dismissConfirmed = async (): Promise<void> => {
@@ -445,9 +425,8 @@ export function InboundMailWorkspace({
         fileCount={readyIds.length}
         block={readyIds.length > INBOUND_MAIL_DECISION_MAX_MAILS ? { reason: 'too_many', count: readyIds.length } : selectionBlock}
         max={INBOUND_MAIL_DECISION_MAX_MAILS}
-        filing={bulkFiling === 'selection'}
         dismissing={bulkDismissing}
-        onFile={() => void askFile(readyIds, null, 'selection')}
+        onFile={() => void askFile(readyIds, 'selection')}
         onDismiss={() => setConfirmDismiss(true)}
         onClear={endSelection}
       />
@@ -511,11 +490,8 @@ export function InboundMailWorkspace({
         )}
       </ProjectSectionActions>
       {/* Nothing to pick, nothing to show beside it: an empty list takes the whole width, without the „Wählen Sie …“ pane. */}
-      {/* At the split the list stands on the page itself and the reader is the one sheet, 16px apart and 24px off the
-          foot; a grey panel behind the list made two boxes compete with the mail (owner review, 2026-11-25). The list's
-          text stands on the title's edge, its row fills bleeding out to the left. */}
-      {/* 24px under the header's rule (16px on a phone): the list and the open mail started on the rule and
-          read as hung from it (review of 2026-11-11). */}
+      {/* At the split the list stands on the page itself and the reader is the one sheet. The list's text stands on the
+          title's edge, its row fills bleeding out to the left. */}
       <div className={cn('flex min-h-0 flex-1 flex-col pt-4 @3xl:pt-6', !(empty && !mailId) && '@3xl:grid @3xl:grid-cols-[26rem_minmax(0,1fr)] @3xl:gap-4 @3xl:px-8 @3xl:pb-6')}>
         <div className={cn('min-h-0 flex-1 flex-col md:px-4', !(empty && !mailId) && '@3xl:-ml-4 @3xl:flex @3xl:px-0', mailId ? 'hidden' : 'flex')}>
           <InboundMailList
@@ -546,7 +522,7 @@ export function InboundMailWorkspace({
             hrefFor={(id) => paths.mail(id, filter)}
             quietOpen={quietOpen}
             onQuietOpenChange={setQuietToggled}
-            onFileReady={(ids) => void askFile(ids, null, 'ready_section')}
+            onFileReady={(ids) => void askFile(ids, 'ready_section')}
             onRetry={() => void reload()}
             onLoadMore={() => void loadMore()}
             loadingMore={loadingMore}
@@ -598,7 +574,6 @@ export function InboundMailWorkspace({
               back={back}
               actionsRef={detailActions}
               now={now}
-              decidedByOther={decidedByOther}
               yieldPrimary={selectedIds.length > 0}
             />
             </div>

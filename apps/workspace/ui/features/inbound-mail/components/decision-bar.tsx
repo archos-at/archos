@@ -24,7 +24,6 @@ export interface DecisionBarProps {
   dismissing: boolean
   yieldPrimary?: boolean
   openRef?: Ref<HTMLButtonElement>
-  className?: string
 }
 
 export function blockerText(blocker: DraftBlocker, t: Translate, summary?: Pick<DraftSummary, 'ownClaimedMail'>, impersonation = false): string | null {
@@ -54,7 +53,6 @@ export function DecisionBar({
   dismissing,
   yieldPrimary = false,
   openRef,
-  className,
 }: DecisionBarProps): JSX.Element {
   const hintId = useId()
   const dismissId = useId()
@@ -66,7 +64,7 @@ export function DecisionBar({
   const hint = direct ? t('filing.directHint') : questions > 0 ? t('filing.openHintQuestions', { count: questions }) : t('filing.openHint')
 
   return (
-    <PinnedBar data-testid="decision-bar" className={className}>
+    <PinnedBar data-testid="decision-bar">
       {/* On a desk what the presses do stands on the left, the presses on the right; on a phone the one note stands above them.
           DOM order is the reading order: „Verwerfen“, then the primary nearest the thumb. For an impersonation
           „Verwerfen“ IS the primary: it moves last, and „Einordnen …“ (once opened) is the quiet one. */}
@@ -82,7 +80,7 @@ export function DecisionBar({
           </p>
         </div>
         <div className="flex shrink-0 gap-2 sm:gap-3">
-          {/* While a batch bar is up its „Verwerfen“ is the one on screen: two raised „Verwerfen“ for two scopes was round 3. */}
+          {/* While a batch bar is up, its „Verwerfen“ is the only one on screen. */}
           {showsDismiss && (
             <BusyButton
               type="button"

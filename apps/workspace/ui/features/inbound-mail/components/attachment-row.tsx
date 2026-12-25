@@ -55,14 +55,13 @@ export interface AttachmentRowProps {
   folders: readonly FolderOption[]
   contentUrl: string | null
   missingSuggestion: 'pending' | 'skipped' | 'none'
-  focused?: boolean
   /** The step asks the folder below the rows: for this file alone ('only'), or for it and others ('shared', each row still offering its own). */
   folderBelow?: false | 'only' | 'shared'
   folderPicks?: readonly QuickPick[]
   /** Says where a pre-filled folder came from when it is not the agent's suggestion. */
   suggestionLabel?: string
   onChange: (change: Partial<Omit<AttachmentDraft, 'partId' | 'suggested'>>) => void
-  onRevisionChoice?: (choice: RevisionChoice) => void
+  onRevisionChoice: (choice: RevisionChoice) => void
   /** Opens the larger viewer; the press that opened it takes the focus back when it closes. */
   onPreview?: (trigger: HTMLElement) => void
 }
@@ -77,7 +76,6 @@ export function AttachmentRow({
   folders,
   contentUrl,
   missingSuggestion,
-  focused = false,
   folderBelow = false,
   folderPicks = [],
   suggestionLabel,
@@ -96,7 +94,7 @@ export function AttachmentRow({
   const suggestion = useMemo(() => readSuggestion(part.suggestion), [part.suggestion])
   const anySuggested = draft.suggested.folder || draft.suggested.documentType || draft.suggested.name
   const revision = part.revisionCandidate
-  const threeWay = entry.unsureRevision && revision !== null && !!onRevisionChoice
+  const threeWay = entry.unsureRevision && revision !== null
   const index = revision ? indexChange(part.filename, revision.name) : null
 
   const folderTarget = draft.folder
@@ -113,7 +111,6 @@ export function AttachmentRow({
     <Item
       as="li"
       className={cn('items-start px-4 [--row-end:16px] [--row-text:96px]', ROW_HAIRLINE)}
-      data-cursor={focused || undefined}
       data-testid={`attachment-${part.id}`}
       data-status={status}
       data-checked={draft.checked || undefined}
@@ -140,10 +137,10 @@ export function AttachmentRow({
         <AttachmentStatusLine projectId={projectId} entry={entry} />
         {status === 'waiting' && entry.notes.map((note) => <AttachmentNoteLine key={note.kind} projectId={projectId} note={note} />)}
 
-        {threeWay && revision && (
+        {threeWay && (
           <fieldset className="mt-1 flex min-w-0 flex-col gap-2">
             <legend className="sr-only">{t('attachments.revisionChoice.label', { name })}</legend>
-            <RadioGroup value={revisionChoiceOf(draft)} onValueChange={(value) => onRevisionChoice?.(value as RevisionChoice)} className="gap-2" data-testid="revision-choice">
+            <RadioGroup value={revisionChoiceOf(draft)} onValueChange={(value) => onRevisionChoice(value as RevisionChoice)} className="gap-2" data-testid="revision-choice">
               {REVISION_CHOICES.map((choice) => (
                 <div key={choice} className="flex items-start gap-2 pointer-coarse:min-h-11">
                   <RadioGroupItem
@@ -230,11 +227,6 @@ export function AttachmentRow({
             {entry.risk && (
               <CheckLine checked={draft.acknowledgeRisk} onCheckedChange={(acknowledgeRisk) => onChange({ acknowledgeRisk })} testId="attachment-ack-risk">
                 {t('attachments.notes.acknowledgeRisk')}
-              </CheckLine>
-            )}
-            {!entry.risk && !threeWay && draft.revisionOf !== null && entry.unsureRevision && (
-              <CheckLine checked={draft.acknowledgeRisk} onCheckedChange={(acknowledgeRisk) => onChange({ acknowledgeRisk })} testId="attachment-ack-revision">
-                {t('attachments.notes.acknowledgeRevision')}
               </CheckLine>
             )}
           </div>

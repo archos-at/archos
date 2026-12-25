@@ -594,7 +594,6 @@ describe('„Einordnen“', () => {
       'Do not fileThe file is dismissed with the mail.',
     ])
     expect(within(dialog()).getByTestId('revision-choice-revision')).toBeChecked()
-    expect(within(dialog()).queryByTestId('attachment-ack-revision')).toBeNull()
     await next()
     expect(overviewLines()).toContain('TG-L01_C.pdf → Pläne\u00A0· revision C replaces revision B (B is kept)')
     await userEvent.click(within(dialog()).getByTestId('filing-back'))

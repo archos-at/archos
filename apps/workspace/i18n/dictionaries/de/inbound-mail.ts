@@ -350,7 +350,6 @@ export const inboundMail: typeof en.inboundMail = {
       macro: 'Enthält Makros. Öffnen Sie die Datei nur, wenn Sie dem Absender vertrauen.',
       type_mismatch: 'Dateiname und Inhalt passen nicht zusammen.',
       acknowledgeRisk: 'Ich vertraue dem Absender dieser Datei',
-      acknowledgeRevision: 'Ich bin sicher, dass es die nächste Fassung ist',
       encrypted: 'Verschlüsselt – {productName} kann den Inhalt nicht lesen',
       forwarded_inner: 'Aus einer weitergeleiteten E-Mail',
       lastFailure: 'Konnte nicht abgelegt werden: {reason}',

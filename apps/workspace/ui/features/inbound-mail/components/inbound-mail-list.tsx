@@ -68,7 +68,7 @@ export interface InboundMailListProps {
   now?: number
 }
 
-// A thread's press is the quiet text of the dialog's „Ändern“: under the section's button it read as a second, competing one.
+// A thread's press stays quiet text, so it never competes with the section's button above it.
 const GROUP_LINK = 'text-muted-foreground hover:text-foreground touch-target h-auto shrink-0 p-0 text-xs'
 
 const ENTRIES = 'flex flex-col [&>*:last-child_li:last-child]:after:hidden'
@@ -238,7 +238,7 @@ function ListBody({
       return (
         <div className="box-content flex max-w-lg flex-col gap-6 px-4 pb-4 pt-2 sm:pb-6" data-testid="inbound-mail-never" /* one 512px width for its words and its panel */>
           {/* One column, one edge: the glyph, the words and the sheet stand on the column's left edge, where the title
-              and the tabs stand. Centred in the pane at 464px it was an edge of its own (round 3). */}
+              and the tabs stand. */}
           {/* One sentence says what to do, and the address with „Kopieren“ comes right after it: a first visit ends with
               the address in the clipboard. The redirect for an existing project address is the IT's, folded under it. */}
           <EmptyState
@@ -345,8 +345,7 @@ function ListBody({
   )
 
   return (
-    /* One rhythm: 32px between sections, 12px between a heading, a thread and a run of rows inside one. The gaps were
-       each block's own padding (36px over a heading, 24px after a thread, 4px after a run) and summed unevenly. */
+    /* One rhythm: the gaps between sections, headings, threads and runs of rows are set here, never as a block's own padding. */
     <div className="flex flex-col gap-8 pt-1 pb-3" data-testid="inbound-mail-sections">
       {blocksOf(sections).map((block) => {
         const head = block.head
