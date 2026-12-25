@@ -1,4 +1,4 @@
--- 0375: two sentences of the skills were untrue for an agent at the MCP door.
+-- 0377: two sentences of the skills were untrue for an agent at the MCP door.
 -- `code-mode` sent it to print an answer to learn its fields, which
 -- `describe-operation` states; `making-files` promised that a skill read this
 -- turn is in the run, where only one the source names is.
