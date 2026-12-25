@@ -307,11 +307,13 @@ def on_a_small_agent(gen, tmp_path, monkeypatch):
     return run
 
 
-@pytest.mark.parametrize("load", ["__import__('agent_stub')", "sys.exit('the agent does not load')"])
+@pytest.mark.parametrize("load", ["__import__('agent_stub')", "sys.exit('no such plugin')"])
 def test_steps_on_one_agent_keep_their_own_files_and_outcome(on_a_small_agent, tmp_path, capsys, load) -> None:
     breaks, writes = on_a_small_agent(load)
     assert (breaks.passed, writes.passed) == (False, True)
-    assert "it broke\n\n✗ breaks.py failed (exit 1)" in capsys.readouterr().err
+    said = capsys.readouterr()
+    assert "it broke\n\n✗ breaks.py failed (exit 1)" in said.err
+    assert ("runs alone: no such plugin" in said.out) == ("no such plugin" in load)
     assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "loadedwrites"
     assert "out.txt" in writes.written
     assert not breaks.written & {"out.txt"}

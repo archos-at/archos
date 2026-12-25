@@ -163,6 +163,8 @@ def run_on_one_agent(sharing: list[Step]) -> list[Ran]:
             check=False,
         )
         if done.returncode != 0:
+            error = done.stderr.strip().splitlines()[-1:]
+            print(f"The agent does not load, so each step that imports it runs alone: {''.join(error)}")
             return [run(step) for step in sharing]
         print("\n".join(f"→ {step.label}" for step in sharing), flush=True)
         loading = (logs / "loading.files").read_text(encoding="utf-8")
