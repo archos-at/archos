@@ -13,7 +13,6 @@ const render = (ui: ReactElement) =>
   )
 
 const verdictCard: AnatomyVerdict = {
-  type: 'verdict_header',
   verdict: 'REI 60',
   subject: 'Feuerwiderstand tragender Bauteile',
   reference: {

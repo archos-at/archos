@@ -2177,9 +2177,6 @@ export const chat = {
     showDetails: 'Show details',
     hideDetails: 'Hide details',
     retry: 'Try again',
-    reference: 'Support reference',
-    referenceCopyAria: 'Copy reference {id}',
-    referenceCopied: 'Reference copied',
   },
   errorRegistry: {
     connectionLost: {
