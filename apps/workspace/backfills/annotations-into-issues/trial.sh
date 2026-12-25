@@ -40,19 +40,24 @@ source_says "
    WHERE r.rolname !~ '^pg_' AND r.rolname <> 'postgres' AND m.rolname <> 'postgres'
    ORDER BY 1;" | trial -f -
 
-# Chats, passages and the like stay out: only the rows that annotations, issues and what hangs on them refer to, and those
-# the policy of documents reads.
+# Messages, passages and the like stay out: only the rows that annotations, issues and what hangs on them refer to, and
+# those the policy of documents reads. The keys to the message an answer stood in go, so that messages can stay out.
 not_needed=$(source_says "
   WITH RECURSIVE needed (id) AS (
     SELECT conrelid FROM pg_constraint WHERE contype = 'f' AND confrelid = 'document_annotations'::regclass
     UNION SELECT unnest(ARRAY['document_annotations', 'project_issues', 'project_issue_replies', 'conversations', 'resource_shares']::regclass[])::oid
-    UNION SELECT c.confrelid FROM pg_constraint c JOIN needed n ON n.id = c.conrelid WHERE c.contype = 'f')
+    UNION SELECT c.confrelid FROM pg_constraint c JOIN needed n ON n.id = c.conrelid WHERE c.contype = 'f' AND c.confrelid <> 'messages'::regclass)
   SELECT format('--exclude-table-data=%I.%I', s.nspname, t.relname)
     FROM pg_class t JOIN pg_namespace s ON s.oid = t.relnamespace
    WHERE t.relkind IN ('r', 'p') AND s.nspname NOT IN ('pg_catalog', 'information_schema') AND t.oid NOT IN (SELECT id FROM needed);")
 mapfile -t left_out <<<"$not_needed"
-pg_dump --no-publications --no-subscriptions "${left_out[@]}" "$TRIAL_SOURCE_URL" | trial -f - >/dev/null
-echo "copied, ${#left_out[@]} tables without their rows"
+keys_to_messages=$(source_says "SELECT conname FROM pg_constraint WHERE contype = 'f' AND confrelid = 'messages'::regclass;")
+pg_dump -Fc --no-publications --no-subscriptions "${left_out[@]}" -f "$own/dump" "$TRIAL_SOURCE_URL"
+pg_restore -l "$own/dump" | grep -vwF "$keys_to_messages" >"$own/wanted"
+pg_restore -L "$own/wanted" -f - "$own/dump" | trial -f - >/dev/null
+rm "$own/dump"
+[ "$(trial -f - <<<"SELECT count(*) FROM messages;")" = 0 ] || { echo "FAIL: messages came along"; exit 1; }
+echo "copied, ${#left_out[@]} tables without their rows, messages among them"
 
 trial -f - <<'SQL'
 CREATE SCHEMA trial;
