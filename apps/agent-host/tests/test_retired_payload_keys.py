@@ -51,7 +51,7 @@ def _run(payload: dict) -> research_workflow.ResearchRunInput:
         job_id=payload["job_id"],
         organization_id="org-a",
         priority="interactive",
-        payload=payload_crypto.serialize_encrypted(payload),
+        payload=payload_crypto.serialize(payload),
     )
 
 

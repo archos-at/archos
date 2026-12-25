@@ -145,10 +145,7 @@ def _get_parent_trace_context() -> tuple[
     str | None,  # parent_conversation_id
     dict[str, str],  # request_trace_tags
 ]:
-    try:
-        from nat.plugin_api import ContextState
-    except ImportError:
-        return (None, None, None, None, None, None, {})
+    from nat.plugin_api import ContextState
 
     context_state = ContextState.get()
 

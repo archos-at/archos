@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+from langgraph.errors import GraphRecursionError
+
 logger = logging.getLogger(__name__)
 
 _LLM_PROVIDER_ERROR_MODULES = frozenset(
@@ -18,11 +20,6 @@ _LLM_PROVIDER_ERROR_MODULES = frozenset(
 )
 
 _NETWORK_ERROR_MODULES = frozenset({"httpx", "httpcore", "aiohttp", "requests", "urllib3"})
-
-try:
-    from langgraph.errors import GraphRecursionError as _GraphRecursionError
-except ImportError:
-    _GraphRecursionError = None
 
 _WALL_CLOCK_TIMEOUT_MSG = "Die Recherche hat ihr Zeitlimit erreicht und wurde ohne vollständiges Ergebnis abgebrochen."
 _GENERIC_TIMEOUT_MSG = "The job timed out while waiting on an external service."
@@ -49,7 +46,7 @@ def sanitize_job_error(exc: BaseException) -> str:
 
     if is_data_policy_refusal(exc):
         return ZDR_MODEL_REFUSED_MESSAGE
-    if _GraphRecursionError is not None and isinstance(exc, _GraphRecursionError):
+    if isinstance(exc, GraphRecursionError):
         return _GRAPH_RECURSION_ERROR_MSG
     if root_module in _LLM_PROVIDER_ERROR_MODULES:
         return _LLM_PROVIDER_ERROR_MSG

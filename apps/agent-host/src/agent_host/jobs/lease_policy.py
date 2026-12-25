@@ -5,13 +5,6 @@ import os
 
 logger = logging.getLogger(__name__)
 
-SECONDS_PER_DAY = 86_400
-
-MAX_ATTEMPTS = 3
-HEARTBEAT_SECONDS = 30
-DRAIN_SECONDS = 600
-DEAD_RETENTION_DAYS = 14
-
 
 def int_env(name: str, default: int, *, floor: int | None = None) -> int:
     try:
