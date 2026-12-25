@@ -47,7 +47,6 @@ export type SessionsSlice = {
   _lockConversation: (conversationId: string) => void
   setCurrentUser: (userId: string | null) => void
   getUserConversations: () => Conversation[]
-  createConversation: () => Conversation
   startNewSessionDraft: () => void
   ensureSession: () => string | undefined
   selectConversation: (conversationId: string) => void

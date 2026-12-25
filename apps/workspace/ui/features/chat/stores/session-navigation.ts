@@ -85,7 +85,6 @@ export const createSessionNavigationSlice: StateCreator<
     | 'setPendingMessagesFor'
     | 'setCurrentUser'
     | 'getUserConversations'
-    | 'createConversation'
     | 'startNewSessionDraft'
     | 'ensureSession'
     | 'selectConversation'
@@ -143,31 +142,6 @@ export const createSessionNavigationSlice: StateCreator<
   getUserConversations: () => {
     const { conversations, currentUserId, projectId } = get()
     return conversationsOnSide(conversations, currentUserId, projectId)
-  },
-
-  createConversation: () => {
-    const { currentUserId, projectId } = get()
-    if (!currentUserId) {
-      throw new Error('Cannot create conversation without authenticated user')
-    }
-    const layoutState = useLayoutStore.getState()
-    const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
-    layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
-    const newConversation: Conversation = {
-      ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
-      enabledDataSourceIds: defaultEnabledDataSourceIds,
-    }
-    set(
-      (state) => ({
-        conversations: [newConversation, ...state.conversations],
-        currentConversation: newConversation,
-        composerTemporary: false,
-        pendingInteraction: null,
-      }),
-      false,
-      'createConversation'
-    )
-    return newConversation
   },
 
   startNewSessionDraft: () => {
