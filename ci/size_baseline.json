@@ -53,7 +53,7 @@
     "packages/ifc-spatial-py/src/ifc_spatial/daylight.py::room_depth": 76,
     "packages/ifc-spatial-py/src/ifc_spatial/fire_compartments.py::_compartment_caveat": 62,
     "packages/ifc-spatial-py/src/ifc_spatial/fire_compartments.py::compartment_area": 135,
-    "packages/ifc-spatial-py/src/ifc_spatial/fire_distance.py::distance_to_site_boundary": 132,
+    "packages/ifc-spatial-py/src/ifc_spatial/fire_distance.py::distance_to_site_boundary": 129,
     "packages/ifc-spatial-py/src/ifc_spatial/fire_escape.py::escape_level": 109,
     "packages/ifc-spatial-py/src/ifc_spatial/fire_separation.py::_separating_caveat": 88,
     "packages/ifc-spatial-py/src/ifc_spatial/fire_separation.py::separating_elements": 97,

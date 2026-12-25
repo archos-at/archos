@@ -746,6 +746,94 @@ def test_an_annotation_is_the_second_route_to_a_boundary(tmp_path: Path) -> None
     assert answer.value["outside"] is None
 
 
+def _wall_beside(path: Path, boundary: Any) -> Any:
+    w = _Writer("Wand an der Grenze")
+    site = w.file.create_entity(
+        "IfcSite",
+        GlobalId=BAUPLATZ,
+        Name="Bauplatz",
+        ObjectPlacement=w.placement,
+        Representation=w.curves(boundary(w), "FootPrint"),
+        CompositionType="ELEMENT",
+    )
+    wall = w.product("IfcWall", "Wall01", "Aussenwand", (0.0, 10.0, 0.0, 0.3, 0.0, 3.0))
+    w.rel("IfcRelAggregates", "Aggr1", RelatingObject=w.project, RelatedObjects=[site])
+    w.rel("IfcRelContainedInSpatialStructure", "Cont1", RelatingStructure=site, RelatedElements=[wall])
+    answer = fire.distance_to_site_boundary(w.write(path / "wand.ifc"))
+    assert answer.decidable
+    return answer
+
+
+def _indexed(w: _Writer, corners: list[tuple[float, float]], segments: list[tuple[str, tuple[int, ...]]]) -> Any:
+    return w.file.create_entity(
+        "IfcIndexedPolyCurve",
+        Points=w.file.create_entity("IfcCartesianPointList2D", CoordList=corners),
+        Segments=[w.file.create_entity(kind, indices) for kind, indices in segments],
+    )
+
+
+def test_a_plot_corner_that_points_at_the_middle_of_a_wall_is_the_nearest_point(tmp_path: Path) -> None:
+    corners = [(5.0, -1.0), (30.0, -20.0), (30.0, 30.0), (-20.0, 30.0), (-20.0, -20.0), (5.0, -1.0)]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(corners)])
+    assert answer.value["distance"] == pytest.approx(1.0, abs=1e-6)
+    assert answer.value["nearest"]["pointOnElement"] == pytest.approx([5.0, 0.0], abs=1e-6)
+    assert answer.value["nearest"]["pointOnBoundary"] == pytest.approx([5.0, -1.0], abs=1e-6)
+    assert answer.value["outside"] is False
+
+
+def test_a_boundary_that_crosses_a_wall_is_at_no_distance_and_part_of_the_wall_is_outside(tmp_path: Path) -> None:
+    corners = [(5.0, -20.0), (30.0, -20.0), (30.0, 30.0), (5.0, 30.0), (5.0, -20.0)]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(corners)])
+    assert answer.value["distance"] == 0.0
+    assert answer.value["outside"] is True
+    assert "schneidet" in answer.caveat
+
+
+def test_a_wall_that_stands_on_the_boundary_is_not_outside(tmp_path: Path) -> None:
+    corners = [(-5.0, 0.0), (15.0, 0.0), (15.0, 30.0), (-5.0, 30.0), (-5.0, 0.0)]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(corners)])
+    assert (answer.value["distance"], answer.value["outside"]) == (0.0, False)
+
+
+def test_the_segment_that_closes_an_indexed_curve_is_part_of_the_boundary(tmp_path: Path) -> None:
+    corners = [(-20.0, -1.0), (-20.0, 30.0), (40.0, 30.0), (40.0, -1.0)]
+    answer = _wall_beside(tmp_path, lambda w: [_indexed(w, corners, [("IfcLineIndex", (1, 2, 3, 4, 1))])])
+    assert answer.value["distance"] == pytest.approx(1.0, abs=1e-6)
+    assert answer.value["boundary"]["closed"] is True
+
+
+def test_an_arc_in_a_boundary_is_measured_where_it_bulges(tmp_path: Path) -> None:
+    corners = [(-5.0, -10.0), (5.0, -1.0), (15.0, -10.0), (15.0, 30.0), (-5.0, 30.0)]
+    segments = [("IfcArcIndex", (1, 2, 3)), ("IfcLineIndex", (3, 4, 5, 1))]
+    answer = _wall_beside(tmp_path, lambda w: [_indexed(w, corners, segments)])
+    assert answer.value["distance"] == pytest.approx(1.0, abs=0.01)
+    assert answer.value["boundary"]["closed"] is True
+
+
+def test_two_lines_that_do_not_meet_are_not_joined_by_a_line_nobody_drew(tmp_path: Path) -> None:
+    west = [(-20.0, -20.0), (-20.0, 20.0)]
+    east = [(30.0, -20.0), (30.0, 20.0)]
+    answer = _wall_beside(
+        tmp_path,
+        lambda w: [w.file.create_entity("IfcGeometricCurveSet", Elements=[w.polyline(west), w.polyline(east)])],
+    )
+    assert answer.value["distance"] == pytest.approx(20.0, abs=1e-6)
+    assert answer.value["boundary"]["closed"] is False
+
+
+def test_sides_drawn_one_by_one_close_the_boundary_whatever_way_they_run(tmp_path: Path) -> None:
+    sides = [
+        [(-2.0, -2.0), (12.0, -2.0)],
+        [(12.0, 8.0), (12.0, -2.0)],
+        [(12.0, 8.0), (-2.0, 8.0)],
+        [(-2.0, -2.0), (-2.0, 8.0)],
+    ]
+    answer = _wall_beside(tmp_path, lambda w: [w.polyline(side) for side in sides])
+    assert answer.value["distance"] == pytest.approx(2.0, abs=1e-6)
+    assert answer.value["boundary"]["closed"] is True
+    assert answer.value["outside"] is False
+
+
 def test_a_truncated_element_list_is_never_called_complete(tmp_path: Path) -> None:
     w = _Writer("Zwoelf Bauteile")
     site = w.file.create_entity(
