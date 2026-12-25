@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from types import SimpleNamespace
 
-from knowledge_layer.search import trace_lanes_for_chunks as _trace_lanes_for_chunks
+from knowledge_layer.search import trace_lanes_for_chunks
 from knowledge_layer.search import trace_lanes_for_hits
 
 from agent.common.door_calls import LAW_LOOKUP
@@ -262,7 +262,7 @@ def _trace_lanes(passages: list[Passage]) -> tuple[TraceLane, ...]:
         )
         for passage in passages
     ]
-    return _trace_lanes_for_chunks(chunks, {}, {})
+    return trace_lanes_for_chunks(chunks)
 
 
 def lanes_for_hits(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
@@ -281,4 +281,4 @@ def citation_lanes(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
         )
         for hit in hits
     ]
-    return _trace_lanes_for_chunks(chunks, {}, {})
+    return trace_lanes_for_chunks(chunks)

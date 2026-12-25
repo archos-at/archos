@@ -250,8 +250,8 @@ def loop_harness(monkeypatch):
         monkeypatch.setattr(
             results_module,
             "format_results",
-            lambda merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), **_: (
-                notice + preamble_note + ("|".join(c.chunk_id for c in merged.chunks) or "no results") + trailer
+            lambda merged, query, notice="", trailer="", **_: (
+                notice + ("|".join(c.chunk_id for c in merged.chunks) or "no results") + trailer
             ),
         )
         monkeypatch.setattr("agent.knowledge.factory.configure_summary_db", lambda url: None)

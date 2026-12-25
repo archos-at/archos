@@ -156,13 +156,9 @@ class _FakeRetriever:
         return _FakeResult(list(self.answers.get(query, [])))
 
 
-def _grounding(
-    merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), coverage_gap=None, searched=()
-):
+def _grounding(merged, query, notice="", trailer="", coverage_gap=None, searched=()):
     gap = f"GAP[{coverage_gap}]" if coverage_gap else ""
-    return (
-        notice + gap + preamble_note + ("|".join(chunk.chunk_id for chunk in merged.chunks) or "no results") + trailer
-    )
+    return notice + gap + ("|".join(chunk.chunk_id for chunk in merged.chunks) or "no results") + trailer
 
 
 _NOTICE_MARK = "Note: the search was widened by"
@@ -322,13 +318,11 @@ class TestLaneToolScope:
             query,
             notice="",
             trailer="",
-            preamble_note="",
-            opened_files=frozenset(),
             coverage_gap=None,
             searched=(),
         ):
             seen.append(current_lane_tool())
-            return _grounding(merged, query, notice, trailer, preamble_note, opened_files, coverage_gap, searched)
+            return _grounding(merged, query, notice, trailer, coverage_gap, searched)
 
         retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
         loop_harness(retriever, None)

@@ -438,7 +438,7 @@ class RankedSearch:
 
         notice = self._notice(merged)
         found = await self.folder_task if self.folder_task is not None else []
-        folders_trailer = await asyncio.to_thread(folder_lines, found, self.query, merged.chunks)
+        folders_trailer = await asyncio.to_thread(folder_lines, found, self.query)
         self.outcome.record_chunks(merged.chunks)
         degraded = not merged.success or bool(getattr(merged, "error_message", None))
         self.outcome.failed = not merged.chunks and degraded
@@ -466,8 +466,6 @@ class RankedSearch:
                 self.query,
                 notice,
                 trailer,
-                "",
-                frozenset(),
                 coverage_gap=coverage.reason() if coverage is not None else None,
                 searched=search_results.searched_places(entry.shelf for entry in self.unread.without(self.targets)),
             )
