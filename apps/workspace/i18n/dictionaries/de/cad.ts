@@ -590,6 +590,7 @@ export const cad: typeof en.cad = {
       andMore: '{people} und {count, plural, one {# weitere Person} other {# weitere}}',
       unnamed: 'Unbekannte Person',
       mine: 'Ihr Rechner',
+      triesFirst: 'Bekommt neue Versionen zuerst',
       neverSeen: 'Noch nie gesehen',
       projects: 'Zuletzt offen: {projects}',
       program: 'Archicad {versions}',

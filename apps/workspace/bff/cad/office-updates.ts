@@ -32,7 +32,14 @@ export async function officeUpdatesStanding(organizationId: string): Promise<Cad
   }
 }
 
-export async function saveOfficeUpdates(session: AuthorizedSession, choice: CadOfficeUpdates, request: Request, now = new Date()): Promise<void> {
+const withoutEmptyFirst = (choice: CadOfficeUpdates): CadOfficeUpdates => {
+  if (choice.mode === 'automatic' || (choice.first?.length ?? 0) > 0) return choice
+  const { first: _none, ...rest } = choice
+  return rest
+}
+
+export async function saveOfficeUpdates(session: AuthorizedSession, asked: CadOfficeUpdates, request: Request, now = new Date()): Promise<void> {
+  const choice = withoutEmptyFirst(asked)
   const previous = await officeUpdates(session.organizationId)
   await writeDedicatedOrgSettings(session.organizationId, {
     [OFFICE_UPDATES_SETTING]: storedSchema.parse({ choice, at: now.toISOString(), by: session.userId }),
@@ -48,6 +55,7 @@ export async function saveOfficeUpdates(session: AuthorizedSession, choice: CadO
       previous: previous.mode,
       delayDays: choice.mode === 'delayed' ? choice.delayDays : 0,
       approvedVersion: (choice.mode === 'manual' && choice.approvedVersion) || '',
+      firstComputers: choice.mode === 'automatic' ? 0 : (choice.first?.length ?? 0),
     },
     request,
   })

@@ -47,6 +47,13 @@ export interface CadUpdateAnswer {
 export const CAD_OFFICE_UPDATE_MODES = ['automatic', 'delayed', 'manual'] as const
 export type CadOfficeUpdateMode = (typeof CAD_OFFICE_UPDATE_MODES)[number]
 export const CAD_UPDATE_DELAY_DAYS = { min: 1, max: 90 } as const
+export const CAD_FIRST_COMPUTERS_MAX = 10
+
+const firstSchema = z
+  .array(z.uuid())
+  .max(CAD_FIRST_COMPUTERS_MAX)
+  .optional()
+  .describe('Computers that take each new version as soon as it is out, to try it before the others: their `id` from the office computers list.')
 
 export const cadOfficeUpdatesSchema = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('automatic') }),
@@ -58,6 +65,7 @@ export const cadOfficeUpdatesSchema = z.discriminatedUnion('mode', [
       .min(CAD_UPDATE_DELAY_DAYS.min)
       .max(CAD_UPDATE_DELAY_DAYS.max)
       .describe(`Days a version must have been out, ${CAD_UPDATE_DELAY_DAYS.min} to ${CAD_UPDATE_DELAY_DAYS.max}.`),
+    first: firstSchema,
   }),
   z.strictObject({
     mode: z.literal('manual'),
@@ -67,6 +75,7 @@ export const cadOfficeUpdatesSchema = z.discriminatedUnion('mode', [
       .nullable()
       .default(null)
       .describe('The newest version the office said yes to, from `newest.version`; computers take it and none later. None: no version yet.'),
+    first: firstSchema,
   }),
 ])
 export type CadOfficeUpdates = z.infer<typeof cadOfficeUpdatesSchema>
@@ -83,6 +92,10 @@ export function isLaterVersion(version: string, than: string): boolean {
   }
   return false
 }
+
+export const triesFirst = (choice: CadOfficeUpdates, computerId: string): boolean => choice.mode !== 'automatic' && (choice.first?.includes(computerId) ?? false)
+
+export const choiceFor = (choice: CadOfficeUpdates, computerId: string): CadOfficeUpdates => (triesFirst(choice, computerId) ? { mode: 'automatic' } : choice)
 
 export const officeSaidYesTo = (choice: CadOfficeUpdates, version: string): boolean =>
   choice.mode !== 'manual' || (choice.approvedVersion !== null && !isLaterVersion(version, choice.approvedVersion))

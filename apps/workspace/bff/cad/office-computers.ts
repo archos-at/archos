@@ -13,7 +13,7 @@ import { liveSince } from './device-repository'
 import { officeUpdates } from './office-updates'
 import type { OfficeComputers, OfficeComputerUpdate } from './office-wire'
 import { currentOffer, newerArrival, versionStanding } from './release-offer'
-import { versionRun, type CadMachineUpdates } from './update-wire'
+import { choiceFor, triesFirst, versionRun, type CadMachineUpdates } from './update-wire'
 
 interface OfficeDevice extends Record<string, unknown> {
   id: string
@@ -101,7 +101,8 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       version: runs,
       cadVersions: device.cad_versions,
       ...standing,
-      newerArrives: newerArrival(offer.release, choice, standing.newerVersion, updatesBy, now),
+      newerArrives: newerArrival(offer.release, choiceFor(choice, device.id), standing.newerVersion, updatesBy, now),
+      triesFirst: triesFirst(choice, device.id),
       updatesBy,
       updatesItself: updatesBy === 'automatic' && offer.release !== null,
       update: updateOf(updates.get(device.id)),

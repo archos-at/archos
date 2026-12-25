@@ -28,7 +28,7 @@ export default async function OrganizationCadPage(): Promise<JSX.Element> {
           <OfficeCopyingProvider initial={await modelSharingStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}>
             <OfficeComputersCard seesAll={canManageMembers(session)} />
             {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session, locale)} />}
-            <OfficeUpdatesCard initial={await officeUpdatesStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} />
+            <OfficeUpdatesCard initial={await officeUpdatesStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} seesComputers={canManageMembers(session)} />
             <OfficeReportsCard initial={await officeReportsStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} />
             <OfficeCopiesCard storedIn={hostedIn(locale)} />
           </OfficeCopyingProvider>

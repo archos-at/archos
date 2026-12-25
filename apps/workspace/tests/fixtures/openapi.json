@@ -43091,6 +43091,15 @@
                         "minimum": 1,
                         "maximum": 90,
                         "description": "Days a version must have been out, 1 to 90."
+                      },
+                      "first": {
+                        "description": "Computers that take each new version as soon as it is out, to try it before the others: their `id` from the office computers list.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
                       }
                     },
                     "required": [
@@ -43117,6 +43126,15 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "first": {
+                        "description": "Computers that take each new version as soon as it is out, to try it before the others: their `id` from the office computers list.",
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
                       }
                     },
                     "required": [

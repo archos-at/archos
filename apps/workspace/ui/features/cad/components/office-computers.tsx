@@ -139,6 +139,7 @@ function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd:
         <p className="text-name flex flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">
           {computer.person.name ?? t('office.computers.unnamed')}
           {computer.mine && <Badge variant="secondary">{t('office.computers.mine')}</Badge>}
+          {computer.triesFirst && <Badge variant="secondary">{t('office.computers.triesFirst')}</Badge>}
         </p>
         <p className="text-sm [overflow-wrap:anywhere]">
           {title}

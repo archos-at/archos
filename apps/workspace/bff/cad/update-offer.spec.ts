@@ -8,7 +8,18 @@ import type { CadRelease } from './release'
 import { newerArrival } from './release-offer'
 import { NO_RULES, type CadReleaseRules } from './release-rules'
 import { inRollout, nextVersionFor, officeLets, updateAnswer, updatePath } from './update-offer'
-import { CAD_MACHINE_UPDATES, CAD_OUTCOMES_A_SYNC, CAD_UPDATE_OUTCOMES, CAD_UPDATE_PARTS, CAD_UPDATE_REASON, versionRun, type CadOfficeUpdates } from './update-wire'
+import {
+  CAD_MACHINE_UPDATES,
+  CAD_OUTCOMES_A_SYNC,
+  CAD_UPDATE_OUTCOMES,
+  CAD_UPDATE_PARTS,
+  CAD_UPDATE_REASON,
+  cadOfficeUpdatesSchema,
+  choiceFor,
+  triesFirst,
+  versionRun,
+  type CadOfficeUpdates,
+} from './update-wire'
 
 const { manifest, envelope } = contract.example
 const RELEASE: CadRelease = {
@@ -164,5 +175,33 @@ describe('what the office’s list says of a newer version', () => {
 
   it('promises no installation where the IT switched updates off', () => {
     for (const release of [RELEASE, null]) expect(said(AT_ONCE, { release, updatesBy: 'off' })).toEqual({ by: 'off' })
+  })
+})
+
+describe('a computer the office tries new versions on first', () => {
+  const TRIED = '6f1c1e9e-4b8f-4b39-9a39-0d1f6f0f2a11'
+  const OTHER = '0b7f8d0e-7a0c-4a51-8f3e-3c2b4c6d9e22'
+
+  it('takes a version as soon as it is out, while the others wait for the days or the yes', () => {
+    const choices: CadOfficeUpdates[] = [{ mode: 'delayed', delayDays: 7, first: [TRIED] }, { mode: 'manual', approvedVersion: null, first: [TRIED] }]
+    for (const choice of choices) {
+      const at = (id: string) => newerArrival(RELEASE, choiceFor(choice, id), '0.1.0.148', 'automatic', days(0))
+      expect(at(TRIED)).toEqual({ by: 'itself' })
+      expect(at(OTHER)).not.toEqual({ by: 'itself' })
+      expect(updateAnswer({ release: RELEASE, rules: NO_RULES, choice: choiceFor(choice, TRIED), computer: { id: TRIED, platform: 'windows', version: '0.1.0.147' }, accepts: ['update'], now: days(0) })?.release).toEqual(envelope)
+      expect(triesFirst(choice, TRIED)).toBe(true)
+      expect(triesFirst(choice, OTHER)).toBe(false)
+    }
+  })
+
+  it('is none while every computer takes a version at once', () => {
+    expect(triesFirst(AT_ONCE, TRIED)).toBe(false)
+    expect(choiceFor(AT_ONCE, TRIED)).toBe(AT_ONCE)
+  })
+
+  it('is named by the id the office computers list gives, at most ten of them', () => {
+    expect(cadOfficeUpdatesSchema.safeParse({ mode: 'delayed', delayDays: 7, first: ['Bert'] }).success).toBe(false)
+    expect(cadOfficeUpdatesSchema.safeParse({ mode: 'delayed', delayDays: 7, first: Array.from({ length: 11 }, () => TRIED) }).success).toBe(false)
+    expect(cadOfficeUpdatesSchema.parse({ mode: 'manual', approvedVersion: null })).toEqual({ mode: 'manual', approvedVersion: null })
   })
 })

@@ -6,7 +6,7 @@ import { currentRelease, fileOf, type CadRelease } from './release'
 import { NO_RULES, releaseRules, type CadReleaseRules } from './release-rules'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
 import { inRollout, officeLets, releasedVersionFor, updateAnswer, updatePath, type CadUpdatePath } from './update-offer'
-import { isLaterVersion, officeSaidYesTo, versionRun, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
+import { choiceFor, isLaterVersion, officeSaidYesTo, versionRun, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -106,7 +106,7 @@ export async function updateStanding(device: Pick<CadDevice, 'id' | 'organizatio
   const offer = await currentOffer()
   const runs = versionRun(report.connectorVersion, report.addonVersion)
   const { newerVersion } = versionStanding(offer, device, runs)
-  const choice = offer.release && newerVersion ? await officeUpdates(device.organizationId) : AT_ONCE
+  const choice = offer.release && newerVersion ? choiceFor(await officeUpdates(device.organizationId), device.id) : AT_ONCE
   const computer = { id: device.id, platform: device.platform, version: runs }
   const answer = updateAnswer({ release: offer.release, rules: offer.rules, choice, computer, accepts: report.accepts, now })
   if (report.machineUpdates === 'off') return { offer, answer, path: 'silent', runs }

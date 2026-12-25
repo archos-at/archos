@@ -4,6 +4,7 @@ const OFFICE_UPDATE_COLUMNS = [
   within('computers take a new version', 'choice', 'mode'),
   within('days after it came out', 'choice', 'delayDays'),
   within('version the office approved', 'choice', 'approvedVersion'),
+  within('computers that try it first', 'choice', 'first'),
   within('newest version', 'newest', 'version'),
   within('came out', 'newest', 'publishedAt'),
   within('taken back', 'newest', 'withdrawn'),

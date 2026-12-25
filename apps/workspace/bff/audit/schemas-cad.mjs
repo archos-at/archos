@@ -16,7 +16,7 @@ export const CAD_AUDIT_SCHEMAS = /** @type {const} */ ({
   },
   'org.cad_updates.updated': {
     targets: [{ type: 'organization' }],
-    metadata: { mode: 'string', previous: 'string', delayDays: 'number', approvedVersion: 'string' },
+    metadata: { mode: 'string', previous: 'string', delayDays: 'number', approvedVersion: 'string', firstComputers: 'number' },
   },
   'platform.cad_release.rollout_set': {
     targets: [{ type: 'cad_release_version' }],

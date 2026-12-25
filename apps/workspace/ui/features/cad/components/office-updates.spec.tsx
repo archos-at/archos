@@ -111,7 +111,7 @@ describe('what a computer of the office says of its updates', () => {
 describe('when the computers of the office take a new version', () => {
   it('saves a wait of some days, as many as were typed', async () => {
     const save = saving()
-    draw(<OfficeUpdatesCard initial={standing({ mode: 'automatic' })} canEdit save={save} />)
+    draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'automatic' })} canEdit save={save} />)
     expect(screen.getByTestId('office-updates-newest')).toHaveTextContent(/Zuletzt erschienen: 0\.1\.0\.148, /)
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
     fireEvent.click(screen.getByRole('radio', { name: '7 Tage nach dem Erscheinen' }))
@@ -122,7 +122,7 @@ describe('when the computers of the office take a new version', () => {
 
   it('lets the newest version through once the office waits for its yes, and then says it did', async () => {
     const save = saving()
-    draw(<OfficeUpdatesCard initial={standing({ mode: 'manual', approvedVersion: '0.1.0.120' })} canEdit save={save} />)
+    draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'manual', approvedVersion: '0.1.0.120' })} canEdit save={save} />)
     expect(screen.getByText(/^Freigeben darf, wer die Einstellungen des Büros verwaltet/)).toHaveTextContent('unter „Postfach“ eine Nachricht')
     expect(screen.getByRole('link', { name: 'Postfach' })).toHaveAttribute('href', '/app/inbox')
     fireEvent.click(screen.getByRole('button', { name: '0.1.0.148 freigeben' }))
@@ -131,27 +131,52 @@ describe('when the computers of the office take a new version', () => {
     expect(screen.queryByRole('button', { name: '0.1.0.148 freigeben' })).toBeNull()
   })
 
-  it('says, one press away, that what IT sets comes first, and how to try a version on one computer before the rest', () => {
-    draw(<OfficeUpdatesCard initial={standing({ mode: 'automatic' })} canEdit save={saving()} />)
+  it('says, one press away, that what IT sets comes first', () => {
+    draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'automatic' })} canEdit save={saving()} />)
     expect(screen.queryByText(/UpdateDelayDays/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Was dabei geschieht' }))
     expect(screen.getByText(/Ein Rechner nimmt eine neue Version erst, wenn die Wahl hier und Ihre IT es beide zulassen; es gilt, was länger wartet\.$/)).toBeInTheDocument()
     expect(screen.getByText(/keine E-Mail, einmal je Rechner und Version/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: collaborationCopy.messages.de.inbox.navLabel })).toHaveAttribute('href', '/app/inbox')
-    expect(screen.getByText(/^Eine neue Version erst an einem Rechner ausprobieren/)).toHaveTextContent(
-      'Wählen Sie „Sobald sie erscheint“, und lassen Sie Ihre IT an allen anderen Rechnern eine Woche Verzögerung einstellen, wie es im Text für die IT steht. Dann bekommt der eine Rechner sie sofort, die übrigen eine Woche später.'
-    )
     expect(screen.queryByText(/UpdateDelayDays/)).toBeNull()
   })
 
+  it('tries a new version on the computers ticked first, while the others wait as chosen', async () => {
+    const save = saving()
+    draw(<OfficeUpdatesCard seesComputers computers={client()} initial={standing({ mode: 'delayed', delayDays: 7 })} canEdit save={save} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Erst an einem Rechner ausprobieren' }))
+    expect(screen.getByText(/^Angehakte Rechner bekommen jede neue Version, sobald sie erscheint, die übrigen wie oben gewählt\./)).toBeInTheDocument()
+    const [first] = officeComputers
+    fireEvent.click(await screen.findByRole('checkbox', { name: new RegExp(`^${first.person.name}`) }))
+    expect(screen.getByRole('button', { name: 'Zuerst an 1 Rechner' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ mode: 'delayed', delayDays: 7, first: [first.id] }))
+  })
+
+  it('keeps the computers that try first when the office says yes to a version', async () => {
+    const save = saving()
+    const [first] = officeComputers
+    draw(<OfficeUpdatesCard seesComputers computers={client()} initial={standing({ mode: 'manual', approvedVersion: null, first: [first.id] })} canEdit save={save} />)
+    fireEvent.click(screen.getByRole('button', { name: '0.1.0.148 freigeben' }))
+    await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ mode: 'manual', approvedVersion: '0.1.0.148', first: [first.id] }))
+  })
+
+  it('asks for no computer to try first while every computer takes a version at once, or for whoever does not see the computers', () => {
+    draw(<OfficeUpdatesCard seesComputers computers={client()} initial={standing({ mode: 'automatic' })} canEdit save={saving()} />)
+    expect(screen.queryByRole('button', { name: 'Erst an einem Rechner ausprobieren' })).toBeNull()
+    cleanup()
+    draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'delayed', delayDays: 7 })} canEdit save={saving()} />)
+    expect(screen.queryByRole('button', { name: 'Erst an einem Rechner ausprobieren' })).toBeNull()
+  })
+
   it('offers no yes to a version that was taken back', () => {
-    draw(<OfficeUpdatesCard initial={standing({ mode: 'manual', approvedVersion: null }, { version: '0.1.0.148', publishedAt: '2026-12-20T10:00:00Z', withdrawn: true })} canEdit save={saving()} />)
+    draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'manual', approvedVersion: null }, { version: '0.1.0.148', publishedAt: '2026-12-20T10:00:00Z', withdrawn: true })} canEdit save={saving()} />)
     expect(screen.getByTestId('office-updates-newest')).toHaveTextContent('Zuletzt erschienen: 0.1.0.148, zurückgezogen, daher nimmt sie kein Rechner')
     expect(screen.queryByRole('button', { name: /freigeben/ })).toBeNull()
   })
 
   it('shows the choice but offers no press to whoever may not manage the settings', () => {
-    draw(<OfficeUpdatesCard initial={standing({ mode: 'delayed', delayDays: 3 })} canEdit={false} save={saving()} />)
+    draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'delayed', delayDays: 3 })} canEdit={false} save={saving()} />)
     expect(screen.getByRole('radio', { name: '3 Tage nach dem Erscheinen' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Sobald sie erscheint' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
@@ -161,7 +186,7 @@ describe('when the computers of the office take a new version', () => {
 
   it('keeps the choice it had when saving fails', async () => {
     const save = vi.fn(() => Promise.reject(new Error('down')))
-    draw(<OfficeUpdatesCard initial={standing({ mode: 'automatic' })} canEdit save={save} />)
+    draw(<OfficeUpdatesCard seesComputers={false} initial={standing({ mode: 'automatic' })} canEdit save={save} />)
     fireEvent.click(screen.getByRole('radio', { name: 'Erst wenn das Büro zustimmt' }))
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(save).toHaveBeenCalledOnce())

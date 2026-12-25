@@ -573,6 +573,7 @@ export const cad = {
       andMore: '{people} and {count, plural, one {# more person} other {# more}}',
       unnamed: 'Unknown person',
       mine: 'Your computer',
+      triesFirst: 'Gets new versions first',
       neverSeen: 'Never seen yet',
       projects: 'Last open: {projects}',
       program: 'Archicad {versions}',

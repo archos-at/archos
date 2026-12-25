@@ -21,6 +21,7 @@ import {
 import { formatMomentNamingToday } from '@/lib/format'
 import { OFFICE_UPDATES_ANCHOR } from '../lib/office'
 import { InboxSentence, ItTextSentence } from './link-in-sentence'
+import { FirstComputers, type FirstComputersClient } from './office-first-computers'
 import { MoreInPlace } from './more-in-place'
 
 const FIRST_DELAY_DAYS = 7
@@ -29,27 +30,36 @@ export interface OfficeUpdatesCardProps {
   initial: CadOfficeUpdatesStanding
   canEdit: boolean
   save?: (choice: CadOfficeUpdates) => Promise<CadOfficeUpdatesStanding>
+  /** Whether the reader may list the office's computers, to pick those that try a new version first. */
+  seesComputers: boolean
+  computers?: FirstComputersClient
 }
 
-function choiceOf(mode: CadOfficeUpdateMode, delayDays: number, standing: CadOfficeUpdatesStanding): CadOfficeUpdates {
+const triedOn = (first: readonly string[]): { first?: string[] } => (first.length > 0 ? { first: [...first] } : {})
+
+function choiceOf(mode: CadOfficeUpdateMode, delayDays: number, first: readonly string[], standing: CadOfficeUpdatesStanding): CadOfficeUpdates {
   if (mode === 'automatic') return { mode }
-  if (mode === 'delayed') return { mode, delayDays }
-  return { mode, approvedVersion: standing.choice.mode === 'manual' ? standing.choice.approvedVersion : null }
+  const tried = triedOn(first)
+  if (mode === 'delayed') return { mode, delayDays, ...tried }
+  return { mode, approvedVersion: standing.choice.mode === 'manual' ? standing.choice.approvedVersion : null, ...tried }
 }
+
+const firstOf = (choice: CadOfficeUpdates): string[] => (choice.mode === 'automatic' ? [] : (choice.first ?? []))
 
 const sameChoice = (one: CadOfficeUpdates, other: CadOfficeUpdates): boolean => JSON.stringify(one) === JSON.stringify(other)
 
 const boundedDays = (typed: string): number =>
   Math.min(CAD_UPDATE_DELAY_DAYS.max, Math.max(CAD_UPDATE_DELAY_DAYS.min, Math.round(Number(typed)) || CAD_UPDATE_DELAY_DAYS.min))
 
-export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }: OfficeUpdatesCardProps): JSX.Element {
+export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates, seesComputers, computers }: OfficeUpdatesCardProps): JSX.Element {
   const t = useTranslations(cadUpdatesCopy)
   const { locale } = useLocale()
   const [standing, setStanding] = useState(initial)
   const [mode, setMode] = useState<CadOfficeUpdateMode>(initial.choice.mode)
   const [delayDays, setDelayDays] = useState(initial.choice.mode === 'delayed' ? initial.choice.delayDays : FIRST_DELAY_DAYS)
+  const [first, setFirst] = useState(firstOf(initial.choice))
   const [saving, setSaving] = useState(false)
-  const chosen = choiceOf(mode, delayDays, standing)
+  const chosen = choiceOf(mode, delayDays, first, standing)
   const { newest, set } = standing
 
   const store = async (choice: CadOfficeUpdates): Promise<void> => {
@@ -99,6 +109,12 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
           ))}
         </RadioGroup>
         {mode === 'manual' && <p className="text-muted-foreground text-sm text-pretty"><InboxSentence say={(inbox) => t('card.manualHint', { inbox })} /></p>}
+        {mode !== 'automatic' && seesComputers && (
+          <MoreInPlace label={first.length > 0 ? t('card.firstCount', { count: first.length }) : t('card.first')} data-attr="office-updates-first">
+            <p className="text-muted-foreground text-sm text-pretty">{t('card.firstText')}</p>
+            <FirstComputers chosen={first} onChange={setFirst} disabled={!canEdit || saving} client={computers} />
+          </MoreInPlace>
+        )}
         <MoreInPlace label={t('card.how')} data-attr="office-updates-how">
           <p className="text-muted-foreground text-sm text-pretty">{t('card.howText')}</p>
           <p className="text-muted-foreground text-sm text-pretty">
@@ -107,9 +123,6 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
           <p className="text-muted-foreground text-sm text-pretty">{t('card.toDo')}</p>
           <p className="text-muted-foreground text-sm text-pretty">
             <ItTextSentence say={(itText) => t('card.off', { manual: t('card.manual'), itText })} data-attr="office-updates-it-text" />
-          </p>
-          <p className="text-muted-foreground text-sm text-pretty">
-            <ItTextSentence say={(itText) => t('card.tryFirst', { automatic: t('card.automatic'), itText })} data-attr="office-updates-try-it-text" />
           </p>
         </MoreInPlace>
         <p className="text-sm" data-testid="office-updates-newest">
@@ -132,7 +145,7 @@ export function OfficeUpdatesCard({ initial, canEdit, save = saveOfficeUpdates }
                 variant="secondary"
                 busy={saving}
                 busyLabel={t('card.saving')}
-                onClick={() => void store({ mode: 'manual', approvedVersion: newest.version })}
+                onClick={() => void store({ mode: 'manual', approvedVersion: newest.version, ...triedOn(firstOf(standing.choice)) })}
                 data-attr="office-updates-approve"
               >
                 {t('card.approve', { version: newest.version })}
