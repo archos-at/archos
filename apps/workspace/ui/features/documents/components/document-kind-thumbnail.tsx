@@ -340,6 +340,35 @@ export function DocumentKindThumbnail({
     const said = failed && failedLabel ? <span className="sr-only">{failedLabel}</span> : null
     if (kind === 'photo') {
       return (
+        <>
+          <div
+            aria-hidden
+            data-kind={kind}
+            data-testid="document-kind-thumbnail"
+            data-state={state}
+            title={failed ? failedLabel : undefined}
+            className={cn(
+              'absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sheet text-muted-foreground',
+              className
+            )}
+          >
+            <ImageIcon className="size-[26px] opacity-45" aria-hidden />
+            {formatLabel && (
+              <span
+                className="text-[11px] font-medium uppercase leading-4 tracking-wider"
+              >
+                {formatLabel}
+              </span>
+            )}
+          </div>
+          {said}
+        </>
+      )
+    }
+
+    const Fill = FILLS[kind] ?? DocumentFill
+    return (
+      <>
         <div
           aria-hidden
           data-kind={kind}
@@ -347,40 +376,15 @@ export function DocumentKindThumbnail({
           data-state={state}
           title={failed ? failedLabel : undefined}
           className={cn(
-            'absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sheet text-muted-foreground',
+            'absolute inset-0 text-muted-foreground',
+            FILL_PADDED[kind] && 'px-[18px] py-[14px]',
             className
           )}
         >
-          <ImageIcon className="size-[26px] opacity-45" aria-hidden />
-          {formatLabel && (
-            <span
-              className="text-[11px] font-medium uppercase leading-4 tracking-wider"
-            >
-              {formatLabel}
-            </span>
-          )}
-          {said}
+          <Fill />
         </div>
-      )
-    }
-
-    const Fill = FILLS[kind] ?? DocumentFill
-    return (
-      <div
-        aria-hidden
-        data-kind={kind}
-        data-testid="document-kind-thumbnail"
-        data-state={state}
-          title={failed ? failedLabel : undefined}
-        className={cn(
-          'absolute inset-0 text-muted-foreground',
-          FILL_PADDED[kind] && 'px-[18px] py-[14px]',
-          className
-        )}
-      >
-        <Fill />
         {said}
-      </div>
+      </>
     )
   }
 
