@@ -10,7 +10,7 @@ vars:
     tests/test_check_brand_prose.py tests/test_migration_contract.py tests/test_dependabot_merge.py
     tests/test_verify_plan.py tests/test_test_servers_stop_fast.py tests/test_check_country_in_code.py
     tests/test_expand_switch.py tests/test_ci_depth.py tests/test_ci_toolchain_pins.py tests/test_testmon_trace.py tests/test_python_selection.py
-    tests/test_generate_selection.py tests/test_tsrs_pin.py
+    tests/test_generate_selection.py
   # A file's tests share one worker, so what they set up together is set up once.
   BY_FILE: --dist loadfile --no-loadscope-reorder
   PY_PACKAGES: packages/knowledge-layer packages/public-sources packages/tavily-web-search
