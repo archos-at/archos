@@ -11,6 +11,7 @@ import type { ViewerBridge, ViewerPin } from '../lib/viewpoint-bridge'
 import type { ModelMarks } from './use-model-marks'
 
 export interface ModelCheckOptions {
+  documentId: string | null
   open: boolean
   view: BimModelView
   viewRef: RefObject<BimModelView>
@@ -61,14 +62,23 @@ function besideChosen(findings: readonly CheckFinding[], chosen: CheckFinding | 
 }
 
 /** The requirement check's own stage: it takes the view over while it is open and hands it back as it was. */
-export function useModelCheck({ open, view, viewRef, showView, floorOf, fit, marks }: ModelCheckOptions) {
+export function useModelCheck({ documentId, open, view, viewRef, showView, floorOf, fit, marks }: ModelCheckOptions) {
   const [findings, setFindings] = useState(NONE)
   const [pointed, setPointed] = useState<string | null>(null)
   const [handing, setHanding] = useState(false)
   const before = useRef<BimModelView | null>(null)
 
   const wasOpen = useRef(false)
+  const checked = useRef(documentId)
   useLayoutEffect(() => {
+    if (checked.current !== documentId) {
+      checked.current = documentId
+      wasOpen.current = false
+      before.current = null
+      setFindings(NONE)
+      setPointed(null)
+      setHanding(false)
+    }
     if (open === wasOpen.current) return
     wasOpen.current = open
     if (open) {
@@ -83,7 +93,7 @@ export function useModelCheck({ open, view, viewRef, showView, floorOf, fit, mar
       fit()
     }
     before.current = null
-  }, [open, viewRef, showView, fit])
+  }, [documentId, open, viewRef, showView, fit])
 
   const show = useCallback(
     (next: readonly CheckFinding[], chosen: string | null) => {

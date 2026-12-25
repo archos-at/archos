@@ -84,6 +84,8 @@ export function useModelMarks(stage: ModelMarksStage) {
   const restoreNonce = useRef(0)
   const pending = useRef<ViewpointInput | null>(null)
   const awaitedMark = useRef<string | null>(null)
+  /** The capture somebody still waits for, with the words that belong to it. */
+  const wantedCapture = useRef<{ words?: string } | null>(null)
 
   const dropDraft = useCallback(() => {
     setDraftState((current) => {
@@ -232,6 +234,7 @@ export function useModelMarks(stage: ModelMarksStage) {
 
   const openMark = useCallback(
     (annotationId: string | null) => {
+      wantedCapture.current = null
       review.select(annotationId)
       awaitedMark.current = annotationId
       if (!annotationId) return
@@ -242,9 +245,8 @@ export function useModelMarks(stage: ModelMarksStage) {
     [review, dropDraft, jump]
   )
 
-  const wordsRef = useRef<string | undefined>(undefined)
   const startMark = useCallback((words?: string) => {
-    wordsRef.current = words
+    wantedCapture.current = { words }
     awaitedMark.current = null
     setOpen(true)
     setNotice(null)
@@ -256,7 +258,10 @@ export function useModelMarks(stage: ModelMarksStage) {
 
   const onViewpoint = useCallback(
     (capture: ViewpointCapture | null) => {
+      const wanted = wantedCapture.current
+      wantedCapture.current = null
       setCapturing(false)
+      if (!wanted) return
       if (!capture) {
         setNotice({ kind: 'captureFailed' })
         return
@@ -269,7 +274,7 @@ export function useModelMarks(stage: ModelMarksStage) {
         w: null,
         h: null,
         viewpoint: capture.viewpoint,
-        ...(wordsRef.current ? { body: wordsRef.current } : {}),
+        ...(wanted.words ? { body: wanted.words } : {}),
       }
       setDraftState({
         place,
@@ -307,6 +312,7 @@ export function useModelMarks(stage: ModelMarksStage) {
   }, [markInLink, documentId, canJump])
 
   const close = useCallback(() => {
+    wantedCapture.current = null
     awaitedMark.current = null
     setOpen(false)
     setCapturing(false)

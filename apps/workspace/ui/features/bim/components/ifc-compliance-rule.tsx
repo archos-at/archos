@@ -152,10 +152,12 @@ export function SubjectRow({
   onWithdraw?: (ruleId: string) => Promise<void>
 }): JSX.Element {
   const t = useTranslations(bimCopy)
-  const [all, setAll] = useState(false)
+  const [opened, setAll] = useState(false)
   const { subject: about, read } = topicName(subject.titleDe)
   const lines = readingLines(subject)
   const { low, between, high } = listedLines(lines)
+  const isActiveFolded = check.active?.topic === subject.ruleId && ![...low, ...high].some(({ number }) => number === check.active?.number)
+  const all = opened || isActiveFolded
   const isConfirmed = subject.confirmation !== null && !subject.confirmationStale
   const [first, last] = [subject.readings[0]?.value, subject.readings.at(-1)?.value]
   const [from, to] = first && last ? valueRange(first, last) : []

@@ -168,19 +168,17 @@ export function useStageGlide(viewer: IfcViewerState) {
   }, [travelling, xrayKeepIds])
 
   const waiting = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const afterLead = useCallback((move: () => void, leastMs = 0) => {
+  const forgetWaiting = useCallback(() => {
     if (waiting.current !== null) clearTimeout(waiting.current)
-    const left = Math.max(leastMs, leadUntilRef.current - performance.now())
     waiting.current = null
+  }, [])
+  const afterLead = useCallback((move: () => void, leastMs = 0) => {
+    forgetWaiting()
+    const left = Math.max(leastMs, leadUntilRef.current - performance.now())
     if (left > 0) waiting.current = setTimeout(move, left)
     else move()
-  }, [])
-  useEffect(
-    () => () => {
-      if (waiting.current !== null) clearTimeout(waiting.current)
-    },
-    [],
-  )
+  }, [forgetWaiting])
+  useEffect(() => forgetWaiting, [forgetWaiting])
 
   const glidesRef = useRef(glides)
   glidesRef.current = glides
@@ -201,25 +199,32 @@ export function useStageGlide(viewer: IfcViewerState) {
     [lens],
   )
 
-  const land = useCallback((): void => {
+  const endFlight = useCallback((): void => {
     flight.stop()
     flyingRef.current = false
-    drawRef.current()
   }, [flight])
+  useLayoutEffect(() => {
+    if (!glides) endFlight()
+  }, [glides, endFlight])
+  const land = useCallback((): void => {
+    endFlight()
+    drawRef.current()
+  }, [endFlight])
+  const letThePersonTakeOver = useCallback((): void => {
+    forgetWaiting()
+    if (!flyingRef.current) return
+    lens.stop()
+    land()
+  }, [forgetWaiting, land, lens])
   useEffect(() => {
     const canvas = canvasRef.current
-    const letThePersonTakeOver = (): void => {
-      if (!flyingRef.current) return
-      lens.stop()
-      land()
-    }
     canvas?.addEventListener('pointerdown', letThePersonTakeOver)
     canvas?.addEventListener('wheel', letThePersonTakeOver, { passive: true })
     return () => {
       canvas?.removeEventListener('pointerdown', letThePersonTakeOver)
       canvas?.removeEventListener('wheel', letThePersonTakeOver)
     }
-  }, [canvasRef, land, lens])
+  }, [canvasRef, letThePersonTakeOver])
 
   const flyTo = useCallback(
     (renderer: RendererLike, to: FlightPose) => {
@@ -243,7 +248,7 @@ export function useStageGlide(viewer: IfcViewerState) {
     [flight, land],
   )
 
-  return { flyTo, flyingRef, drawRef, paintRef, shownSectionRef, glassRef, glassy: travelling || glass, travelling, shiftLens, afterLead, dissolveStill }
+  return { flyTo, endFlight, letThePersonTakeOver, flyingRef, drawRef, paintRef, shownSectionRef, glassRef, glassy: travelling || glass, travelling, shiftLens, afterLead, dissolveStill }
 }
 
 export type StageGlide = ReturnType<typeof useStageGlide>

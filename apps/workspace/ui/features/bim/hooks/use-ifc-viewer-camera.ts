@@ -58,6 +58,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
     canvasRef,
     captureNonce,
     drawnVersion,
+    endFlight,
     fitNonce,
     flyTo,
     glides,
@@ -85,6 +86,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
   const fitModel = useCallback(() => {
     const renderer = rendererRef.current
     if (!renderer) return
+    endFlight()
     const scene = renderer.getScene()
     const whole = keptBySection(
       framedBounds(renderer.getModelBounds(), framedRef.current ?? buildingOnStage(renderer), (id) => scene.getEntityBoundingBox(id)),
@@ -118,7 +120,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
       renderer.fitToView()
     }
     runCameraLoop()
-  }, [runCameraLoop, view, canvasRef, shiftLens, flyTo])
+  }, [runCameraLoop, view, canvasRef, shiftLens, flyTo, endFlight])
 
   const fittedRef = useRef(fitNonce)
   useEffect(() => {
@@ -159,6 +161,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
       if (!renderer) return
       const box = renderer.getScene().getEntityBoundingBox(expressId)
       if (!box) return
+      endFlight()
       const camera = renderer.getCamera()
       const span = freeSpanAround(canvasRef.current)
       const from = { position: camera.getPosition(), target: camera.getTarget() }
@@ -187,7 +190,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & StageGlide & IfcView
           capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' })
         )
     },
-    [requestFrame, runCameraLoop, canvasRef, shiftLens, flyTo]
+    [requestFrame, runCameraLoop, canvasRef, shiftLens, flyTo, endFlight]
   )
 
   useEffect(() => {

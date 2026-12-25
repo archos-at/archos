@@ -41,6 +41,12 @@ export function sideWithRoom(room: Record<Side, number>, width: number, held: Si
   return room.right >= room.left || room.right >= width + EDGE_GAP_PX ? 'right' : 'left'
 }
 
+export function placeWithRoom(room: Record<Side, number>, width: number, held: Side): { opens: Side; room?: number } {
+  const opens = sideWithRoom(room, width, held)
+  const most = room[opens] - EDGE_GAP_PX
+  return most < width ? { opens, room: most } : { opens }
+}
+
 function roomAround(spot: HTMLElement | null): Record<Side, number> {
   const stage = spot?.closest('[data-testid="model-view"]')
   if (!spot || !stage) return { left: 0, right: Infinity }
@@ -52,10 +58,10 @@ function roomAround(spot: HTMLElement | null): Record<Side, number> {
 
 function Dot({ pin, number, words, quiet, chosen, open, press, point }: FindingDot): JSX.Element {
   const spot = useRef<HTMLDivElement>(null)
-  const [opens, setOpens] = useState<Side>('right')
+  const [{ opens, room }, setPlace] = useState<{ opens: Side; room?: number }>({ opens: 'right' })
   const width = useRef(0)
   const measure = useCallback((_: string, px: number) => {
-    width.current = px
+    width.current = Math.max(width.current, px)
   }, [])
   const [arrived, setArrived] = useState(false)
   const shown = useRef(false)
@@ -68,7 +74,7 @@ function Dot({ pin, number, words, quiet, chosen, open, press, point }: FindingD
     const wait = chosen && !prefersReducedMotion() ? ARRIVES_MS : 0
     let turned = 0
     const timer = setTimeout(() => {
-      flushSync(() => setOpens((held) => sideWithRoom(roomAround(spot.current), width.current, shown.current ? held : 'right')))
+      flushSync(() => setPlace((held) => placeWithRoom(roomAround(spot.current), width.current, shown.current ? held.opens : 'right')))
       turned = requestAnimationFrame(() => setArrived(true))
     }, wait)
     return () => {
@@ -91,7 +97,7 @@ function Dot({ pin, number, words, quiet, chosen, open, press, point }: FindingD
         onFocus={() => point(true)}
         onBlur={() => point(false)}
       >
-        <PlaceMarker key={opens} mark={number} label={words} quiet={quiet} open={open && arrived} opens={opens} onMeasure={measure} style={{ left: '50%', top: '50%' }} />
+        <PlaceMarker key={opens} mark={number} label={words} quiet={quiet} open={open && arrived} opens={opens} room={room} onMeasure={measure} style={{ left: '50%', top: '50%' }} />
       </button>
     </div>
   )

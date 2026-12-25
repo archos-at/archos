@@ -144,7 +144,7 @@ export function useViewpointBridge(
       } catch {
         capture = null
       }
-      if (!mountedRef.current) return
+      if (!mountedRef.current || capturedRef.current !== captureNonce) return
       bridgeRef.current?.onViewpoint(capture)
       requestFrame()
     })()

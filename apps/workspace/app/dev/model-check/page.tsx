@@ -147,7 +147,7 @@ function handJudgement(): boolean {
         { status: 'warning', ruleId: 'oib2-fire-resistance-load-bearing', label: 'Feuerwiderstand nicht angegeben', globalIds: named('AW 30 Süd Obergeschoß', 'AW 30 Nord Obergeschoß', 'AW 30 West Obergeschoß', 'AW 30 Ost Obergeschoß', 'STB-Stütze Erdgeschoß') },
         { status: 'pass', ruleId: 'oib6-u-value-window', label: 'U-Werte der Fenster', globalIds: BUILDING_ELEMENTS.filter(({ ifcType }) => ifcType === 'IfcWindow').map(({ globalId }) => globalId) },
       ],
-    })
+    }, 'answer')
   }
   return true
 }

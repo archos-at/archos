@@ -72,20 +72,21 @@ export function useIfcViewerFrame(viewer: IfcViewerState & StageGlide) {
     themeRef,
     xrayRef,
   } = viewer
-  const drawnPastRef = useRef<{ elements: unknown; hidden: unknown; isolated: unknown; selected: number | null; picked: unknown; coloured: unknown; passed: unknown; volumes: ReadonlySet<number>; ids: Set<number> } | null>(null)
+  const drawnPastRef = useRef<{ elements: unknown; hidden: unknown; isolated: unknown; selected: number | null; picked: unknown; coloured: unknown; passed: unknown; isCut: boolean; volumes: ReadonlySet<number>; ids: Set<number> } | null>(null)
   const drawHiddenOption = useCallback((): { hiddenIds?: Set<number> } => {
     const elements = elementsRef.current
     const hidden = hiddenRef.current
     const isolated = isolatedRef.current
     const selected = selectedRef.current
     const picked = pickedRef.current
+    const isCut = shownSectionRef.current !== null
     const coloured = glassRef.current.alpha < 1 && glassRef.current.keep ? colouredRef.current : undefined
     const { flatsTheCutPasses: passed } = glassRef.current
     const cached = drawnPastRef.current
-    if (cached?.elements !== elements || cached.hidden !== hidden || cached.isolated !== isolated || cached.selected !== selected || cached.picked !== picked || cached.coloured !== coloured || cached.passed !== passed) {
+    if (cached?.elements !== elements || cached.hidden !== hidden || cached.isolated !== isolated || cached.selected !== selected || cached.picked !== picked || cached.coloured !== coloured || cached.passed !== passed || cached.isCut !== isCut) {
       const volumes = cached?.elements === elements ? cached.volumes : volumeIds(elements)
-      const shown = [...(picked ?? []), ...(coloured?.keys() ?? []), ...(selected === null || colouredRef.current?.has(selected) ? [] : [selected])]
-      drawnPastRef.current = { elements, hidden, isolated, selected, picked, coloured, passed, volumes, ids: new Set([...drawHiddenIds(hidden, volumes, isolated, shown), ...(passed ?? [])]) }
+      const shown = [...(picked ?? []), ...(coloured?.keys() ?? []), ...(selected === null || (isCut && colouredRef.current?.has(selected)) ? [] : [selected])]
+      drawnPastRef.current = { elements, hidden, isolated, selected, picked, coloured, passed, isCut, volumes, ids: new Set([...drawHiddenIds(hidden, volumes, isolated, shown), ...(passed ?? [])]) }
     }
     const ids = drawnPastRef.current?.ids
     return ids && ids.size > 0 ? { hiddenIds: ids } : {}

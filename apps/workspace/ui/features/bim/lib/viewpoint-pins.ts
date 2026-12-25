@@ -27,7 +27,7 @@ export function pinPoints(
     const boxes = pin.globalIds.map(boxOf).filter((box): box is WorldBox => box !== null)
     const box = unionBox(boxes)
     const centre = unionCentre(boxes)
-    if (!box || !centre) continue
+    if (!box || !centre || (pin.stands === 'top' && cutAt < box.min.y)) continue
     const y = pin.stands === undefined ? centre.y : pin.stands === 'foot' ? box.min.y : Math.min(box.max.y, cutAt)
     out.set(pin.id, { ...centre, y })
   }

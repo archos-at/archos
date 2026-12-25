@@ -20,3 +20,5 @@ export function judgementIn({ highlights = [] }: BimModelView): JudgedGroup[] {
     .flatMap(({ label, status, globalIds, total, ruleId }, index) => (label ? [{ id: `judged-${index}`, label, status, globalIds, total: total ?? globalIds.length, ruleId: ruleId ?? null }] : []))
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status))
 }
+
+export const isSameJudgement = (one: readonly JudgedGroup[], other: readonly JudgedGroup[]): boolean => JSON.stringify(one) === JSON.stringify(other)
