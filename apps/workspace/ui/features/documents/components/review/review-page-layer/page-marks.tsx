@@ -153,9 +153,10 @@ export const PageMarks = memo(function PageMarks({
             )}
             {!stacked.has(annotation.id) && (
             <span
-              className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT, hush && 'opacity-40')}
+              className={cn('pointer-events-auto absolute z-10 origin-bottom-left', COMMENT_PIN_ON_POINT, hush && 'opacity-40')}
               style={led ? ledAt(annotation.x, annotation.y, led) : at(annotation.x, annotation.y)}
               data-annotation-id={annotation.id}
+              data-keeps-its-size=""
               data-quiet={hush || undefined}
             >
               <CommentPin
@@ -224,8 +225,9 @@ function PinStack({
     <Popover>
       {led && <TagLeader x={lead.x} y={lead.y} end={led.end} ink={ink} className={cn('z-10', quiet && 'opacity-40')} />}
       <span
-        className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT, quiet && 'opacity-40')}
+        className={cn('pointer-events-auto absolute z-10 origin-bottom-left', COMMENT_PIN_ON_POINT, quiet && 'opacity-40')}
         style={led ? ledAt(lead.x, lead.y, led) : at(lead.x, lead.y)}
+        data-keeps-its-size=""
         data-quiet={quiet || undefined}
       >
         <PopoverTrigger asChild>

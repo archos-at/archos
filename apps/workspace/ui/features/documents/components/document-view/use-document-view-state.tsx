@@ -309,7 +309,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const reportPage = (page: number) => setReported((held) => (held?.file === file.id && held.page === page ? held : { file: file.id, page }))
   const sentTo = shownPage === 'turning' ? null : (shownPage ?? plan.linkedLocus.page ?? shownFinding?.page ?? null)
   const viewPage = reported?.page ?? sentTo ?? 1
-  const fileView = useFileView({ review, calibration, frame, rooms, arm: plan.arm, page: viewPage })
+  const fileView = useFileView({ review, calibration, frame, rooms, arm: plan.arm, page: viewPage, answer })
   const modelProjectId = scope === 'officeShelf' ? null : (projectId ?? null)
   const modelLinkRoute = useMemo<ModelLinkRoute>(
     () => (scope === 'officeShelf' ? 'officeShelf' : scope === 'files' && projectId ? { projectId } : null),

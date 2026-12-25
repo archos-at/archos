@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type JSX } from 'react'
-import { hoverAnswerPlace, leaveAnswerPlace, letGoOfAnswerPlace, pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
+import { hoverAnswerPlace, leaveAnswerPlace, letGoOfAnswerPlace, pointAnswerPlace, returnFromAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
-import { BARE_SHEET, PlaceMarks, type PlaceMark, type SheetInk, type SheetSize } from '@/components/place-marks'
+import { BARE_SHEET, PlaceMarks, type PlaceMark, type SheetInk, type SheetSize, type SheetView } from '@/components/place-marks'
+import { typing } from '@/components/ui/typing-target'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -17,6 +18,38 @@ import type { PlanFocus, PlanMarks } from './use-plan-marks'
 
 const RING_PAD = 0.35
 const RING_MIN = 0.012
+
+const PRESSES_ITSELF = 'button, a, input, textarea, [role="button"], [role="dialog"]'
+const DRAGGED_PX = 4
+
+/** A click on the drawing itself, not on a mark, a control or the end of a drag. */
+function onBareSheet(run: () => void): () => void {
+  let down: { x: number; y: number } | null = null
+  const press = (event: PointerEvent): void => {
+    down = { x: event.clientX, y: event.clientY }
+  }
+  const click = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element) || !event.target.closest('[data-page]') || event.target.closest(PRESSES_ITSELF)) return
+    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) <= DRAGGED_PX) run()
+  }
+  document.addEventListener('pointerdown', press, true)
+  document.addEventListener('click', click)
+  return () => {
+    document.removeEventListener('pointerdown', press, true)
+    document.removeEventListener('click', click)
+  }
+}
+
+/** Escape wherever the reader clicked last, unless something nearer took it or they are writing. */
+function onEscape(run: () => void): () => void {
+  const key = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
+    event.preventDefault()
+    run()
+  }
+  document.addEventListener('keydown', key)
+  return () => document.removeEventListener('keydown', key)
+}
 
 const jumped = new Set<string>()
 
@@ -120,9 +153,22 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     if (pointed.documentId !== null && pointed.documentId !== documentId) return
     const place = current.places.find((entry) => entry.letter === pointed.letter)
     if (!place) return
-    const focus = fitOn(place.page, [place.box], `letter:${pointed.key}`)
+    const focus = { ...fitOn(place.page, [place.box], `letter:${pointed.key}`), alone: true }
     look(focus, focus.key)
   }, [pointed, shownId, documentId, look])
+  const left = useAnswerOnPlan((state) => state.left)
+  useEffect(() => {
+    const { answer: current } = latest.current
+    if (!left || left.from !== 'text' || current?.messageId !== left.messageId) return
+    const place = current.places.find((entry) => entry.letter === left.letter)
+    if (place) look({ page: place.page, y: place.box[1], back: true }, `back:${left.key}`)
+  }, [left, look])
+  const held = pointed !== null && pointed.messageId === shownId
+  useEffect(() => {
+    if (!held) return
+    const stops = [onBareSheet(letGoOfAnswerPlace), onEscape(returnFromAnswerPlace)]
+    return () => stops.forEach((stop) => stop())
+  }, [held])
   return answer
 }
 
@@ -146,12 +192,14 @@ export function AnswerPlacesLayer({
   size,
   ink = BARE_SHEET,
   ready = true,
+  view = null,
 }: {
   page: number
   answer: AnswerOnPlan | null
   size: SheetSize
   ink?: SheetInk
   ready?: boolean
+  view?: SheetView | null
 }): JSX.Element | null {
   const t = useTranslations(commonCopy)
   const pointed = useAnswerOnPlan((state) => state.pointed)
@@ -201,7 +249,7 @@ export function AnswerPlacesLayer({
           {places.map(({ letter, box: [x, y, w, h] }) => (
             <span key={letter} aria-hidden data-testid="plan-answer-region" className="border-paper-ink rounded-control absolute border opacity-40" style={box(x, y, w, h)} />
           ))}
-          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} />
+          <PlaceMarks marks={marks} size={size} ink={ink} ready={ready} view={view} />
         </div>
       )}
     </div>

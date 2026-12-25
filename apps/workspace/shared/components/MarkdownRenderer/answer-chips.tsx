@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, type FC, type ReactNode } from 'react'
-import { ListPlus } from 'lucide-react'
+import { ChevronRight, ListPlus } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PlaceDot } from '@/components/ui/place-dot'
@@ -62,7 +62,12 @@ export const PlaceLetterMark: FC<{ letter: string; className?: string }> = ({ le
   )
 }
 
-export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
+const PLACE_CAPSULE =
+  '-my-1 inline-flex min-h-6 pointer-coarse:min-h-7 pointer-coarse:leading-[1.625rem] max-w-full cursor-pointer items-baseline border pl-[3px] text-left align-baseline leading-[1.375rem] font-medium ' +
+  'transition-colors duration-snap ease-out motion-reduce:transition-none'
+
+/** A lettered place in the sentence: the words that name it and its dot, pressed as one. While its place is held on the plan it is dark, as the pill there is. */
+export const PlaceLetterChip: FC<{ letter: string; name?: string }> = ({ letter, name }) => {
   const t = useTranslations(commonCopy)
   const { places } = useAnswerData()
   const lit = places?.lit?.letter === letter ? places.lit : null
@@ -71,19 +76,24 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
     if (!lit) return
     chip.current?.scrollIntoView({ block: 'nearest', behavior: scrollTravel() })
   }, [lit])
-  if (places && !places.has(letter)) return <>{letter}</>
+  const words = name ? `${name} ` : null
+  if (places && !places.has(letter)) return <>{words}{letter}</>
   const open = places?.open
-  if (!open) return <PlaceLetterMark letter={letter} />
-  const { hover, shown } = places
+  if (!open) return <>{words}<PlaceLetterMark letter={letter} /></>
+  const { close, held, hover, shown } = places
+  const onPlan = held === letter
+  const lookedAt = shown === letter && !onPlan
+  const opens = t('markdown.placeLetterOpen', { letter })
   return (
     <button
       ref={chip}
       type="button"
-      title={t('markdown.placeLetterOpen', { letter })}
-      aria-label={t('markdown.placeLetterOpen', { letter })}
-      aria-pressed={Boolean(lit)}
+      title={opens}
+      aria-label={name ? `${name}: ${opens}` : opens}
+      aria-pressed={held === letter || Boolean(lit)}
       data-testid="answer-place"
       data-letter={letter}
+      data-shown={shown === letter || undefined}
       data-attr="answer-place-letter"
       onPointerEnter={(event) => event.pointerType === 'mouse' && hover?.(letter, true)}
       onPointerLeave={() => hover?.(letter, false)}
@@ -91,18 +101,37 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
       onBlur={() => hover?.(letter, false)}
       onClick={(event) => {
         event.stopPropagation()
-        open(letter, event.currentTarget)
+        if (close && held === letter) close()
+        else open(letter, event.currentTarget)
       }}
-      className={cn(LETTER_CHIP, 'cursor-pointer', PRESSABLE_SMALL, FOCUS_RING)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !close || !held) return
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+      }}
+      className={cn(
+        PLACE_CAPSULE,
+        name ? 'gap-[5px] pr-2' : 'gap-0 pr-0.5 pointer-coarse:pr-2',
+        onPlan
+          ? 'border-foreground bg-foreground text-background'
+          : lookedAt
+            ? 'border-foreground/60 bg-foreground/12 text-foreground active:bg-foreground/20'
+            : 'border-foreground/25 bg-foreground/6 text-foreground active:bg-foreground/15',
+        PRESSABLE_SMALL,
+        FOCUS_RING,
+        'rounded-full focus-visible:ring-offset-1'
+      )}
     >
       <PlaceDot
         mark={letter}
-        active={shown === letter}
         className={cn(
-          'pointer-coarse:size-[1.625rem] transition-colors duration-snap ease-out motion-reduce:transition-none',
-          shown === letter && 'bg-background text-foreground ring-foreground outline-transparent ring-[1.5px] ring-inset'
+          'size-[18px] text-[10.5px] transition-colors duration-snap ease-out motion-reduce:transition-none',
+          name ? 'mt-0.5 self-start pointer-coarse:mt-1' : 'self-center',
+          onPlan && 'bg-background text-foreground'
         )}
       />
+      {name ? <span>{name}</span> : <ChevronRight aria-hidden className="size-3.5 self-center opacity-60" strokeWidth={2.5} />}
     </button>
   )
 }

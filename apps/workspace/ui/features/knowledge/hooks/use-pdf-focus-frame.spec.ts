@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PdfDocumentViewProps } from '../components/pdf-document-view-props'
+import type { Glide } from './use-pdf-glide'
 import { usePdfFocusFrame } from './use-pdf-focus-frame'
 
 const frames = new Map<number, FrameRequestCallback>()
@@ -31,7 +32,7 @@ function viewer() {
     pageRefs: { current: new Map([[1, page as unknown as HTMLDivElement]]) },
     zoomRef: { current: 1 },
     maxZoomRef: { current: 20 },
-    setZoom: vi.fn(),
+    glide: { start: ({ land }: Glide) => land() },
   }
   return { scrollTo, refs }
 }
@@ -46,6 +47,7 @@ const flush = () => {
 describe('framing a focus with a box', () => {
   it('lets a later plain focus win over the box still settling', () => {
     const { scrollTo, refs } = viewer()
+    refs.glide.start = () => {}
     const view = renderHook((focus: Focus) => usePdfFocusFrame({ focus, ready: true, ...refs }), { initialProps: onAnswer })
     view.rerender({ page: 1, y: 0.8, key: 'annotation' })
     flush()
@@ -84,5 +86,40 @@ describe('framing a focus under a sheet', () => {
     view.rerender(0)
     flush()
     expect(scrollTo.mock.calls).toHaveLength(calls)
+  })
+})
+
+describe('going back from a box', () => {
+  const travelling = () => {
+    const { refs } = viewer()
+    const started: Glide[] = []
+    refs.scrollRef.current.scrollTop = 40
+    refs.glide.start = (glide) => {
+      started.push(glide)
+      refs.zoomRef.current = glide.zoom
+      glide.land()
+    }
+    refs.scrollRef.current.scrollTo = ((to: ScrollToOptions) => {
+      refs.scrollRef.current.scrollTop = to.top ?? 0
+      refs.scrollRef.current.scrollLeft = to.left ?? 0
+    }) as HTMLDivElement['scrollTo']
+    const view = renderHook((focus: Focus) => usePdfFocusFrame({ focus, ready: true, ...refs }), { initialProps: onAnswer })
+    return { refs, started, view }
+  }
+  const back: Focus = { page: 1, y: 0.5, key: 'back', back: true }
+
+  it('returns to the view the box was reached from, across boxes in between', () => {
+    const { refs, view } = travelling()
+    view.rerender({ ...onAnswer, key: 'other', box: [0.6, 0.6, 0.7, 0.7] })
+    view.rerender(back)
+    expect(refs.zoomRef.current).toBe(1)
+    expect(refs.scrollRef.current.scrollTop).toBe(40)
+  })
+
+  it('leaves the view alone once the reader has moved it', () => {
+    const { refs, started, view } = travelling()
+    refs.scrollRef.current.scrollTop += 200
+    view.rerender(back)
+    expect(started).toHaveLength(1)
   })
 })

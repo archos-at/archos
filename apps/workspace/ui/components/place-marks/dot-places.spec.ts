@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOT_HALF, placeDots, type InkUnder } from './dot-places'
+import { DOT_HALF, edgeOf, placeDots, roomFor, type InkUnder } from './dot-places'
 
 const SHEET = { width: 400, height: 300 }
 const BOX = { left: 150, top: 100, width: 100, height: 80 }
@@ -51,5 +51,32 @@ describe('placeDots', () => {
     const [before] = placeDots([BOX], SHEET, ({ x, y }) => (x > 215 && y < BOX.top ? 0.4 : 0), [150])
     const [after] = placeDots([BOX], SHEET, bare, [150], [before])
     expect(after).toEqual(before)
+  })
+
+  it('opens its words inside the part of the sheet on screen', () => {
+    const view = { left: 0, top: 0, width: 260, height: 300 }
+    const [dot] = placeDots([BOX], SHEET, bare, [150], [], view)
+    expect(dot.opens).toBe('left')
+    expect(roomFor(dot, 'left', view)).toBeGreaterThanOrEqual(150)
+  })
+})
+
+describe('beside the tools', () => {
+  it('opens its words away from the tools at their height, and freely above them', () => {
+    const view = { left: 0, top: 0, width: 400, height: 300, tools: { left: 330, top: 60, width: 60, height: 60 } }
+    const [beside] = placeDots([BOX], SHEET, bare, [150], [], view)
+    const [below] = placeDots([{ ...BOX, top: 200 }], SHEET, bare, [150], [], view)
+    expect(beside.opens).toBe('left')
+    expect(below.opens).toBe('right')
+  })
+})
+
+describe('edgeOf', () => {
+  it('stands at the nearest edge of the view and points at the place', () => {
+    const view = { left: 100, top: 100, width: 200, height: 100 }
+    const right = edgeOf(view, { x: 390, y: 150 })
+    expect(right).toMatchObject({ y: 150, towards: 0, opens: 'left' })
+    expect(right.x).toBeLessThan(300)
+    expect(edgeOf(view, { x: 150, y: 290 })).toMatchObject({ x: 150, towards: 90, opens: 'right' })
   })
 })

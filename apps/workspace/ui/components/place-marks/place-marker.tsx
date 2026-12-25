@@ -4,6 +4,8 @@ import type { CSSProperties, JSX } from 'react'
 import { useLayoutEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
+const WORDS_MAX = 384
+
 /** A dot on the drawing that opens to its words, out of the dot itself: the number never leaves its spot. Placed by its centre. */
 export function PlaceMarker({
   mark,
@@ -11,7 +13,10 @@ export function PlaceMarker({
   open,
   opens,
   quiet = false,
+  light = false,
   glides = false,
+  room,
+  towards,
   onMeasure,
   style,
 }: {
@@ -21,7 +26,13 @@ export function PlaceMarker({
   open: boolean
   opens: 'left' | 'right'
   quiet?: boolean
+  /** Only looked at while another place is held: its words open light, the held one's stay dark. */
+  light?: boolean
   glides?: boolean
+  /** How wide the words may be, in pixels; past it they take a second line. */
+  room?: number
+  /** Where a place out of view lies from here, in degrees from the right, clockwise. */
+  towards?: number
   onMeasure?: (label: string, width: number) => void
   style?: CSSProperties
 }): JSX.Element {
@@ -31,25 +42,32 @@ export function PlaceMarker({
   }, [label, onMeasure])
   const toRight = opens === 'right'
   return (
-    <span aria-hidden data-slot="place-marker" data-open={open || undefined} className={cn('absolute size-0 drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
+    <span aria-hidden data-slot="place-marker" data-keeps-its-size="" data-open={open || undefined} className={cn('absolute size-0 drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
+      {towards !== undefined && (
+        <span className="absolute" style={{ rotate: `${towards}deg` }}>
+          <span className="border-l-paper-ink absolute top-[-6px] left-[14px] border-y-[6px] border-l-[7px] border-y-transparent" />
+        </span>
+      )}
       {label && (
         <span
           ref={words}
           className={cn(
-            'bg-paper-ink text-paper-ink-foreground absolute -top-[13px] flex h-[26px] w-max max-w-[min(24rem,70vw)] items-center text-xs font-medium',
+            light ? 'bg-paper-ink-foreground text-paper-ink border-paper-ink rounded-[13px] border' : 'bg-paper-ink text-paper-ink-foreground',
+            'absolute -top-[13px] flex min-h-[26px] w-max items-center py-[4.5px] text-xs text-left leading-[17px] font-medium',
             'transition-[clip-path] ease-entrance motion-reduce:transition-none',
             toRight ? '-left-[13px] pr-3 pl-[31px]' : '-right-[13px] pr-[31px] pl-3',
             open ? 'duration-base' : 'duration-snap pointer-events-none',
           )}
-          style={{ clipPath: open ? 'inset(0 round 13px)' : `inset(4px ${toRight ? 'calc(100% - 22px) 4px 4px' : '4px 4px calc(100% - 22px)'} round 9px)` }}
+          style={{ clipPath: open ? 'inset(0 round 13px)' : `inset(4px ${toRight ? 'calc(100% - 22px)' : '4px'} calc(100% - 22px) ${toRight ? '4px' : 'calc(100% - 22px)'} round 9px)`, maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
         >
-          <span className="truncate">{label}</span>
+          <span className="line-clamp-3">{label}</span>
         </span>
       )}
       <span
+        data-slot="place-marker-dot"
         className={cn(
           'duration-snap absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full text-[11px] leading-none font-semibold tabular-nums transition-colors ease-out motion-reduce:transition-none',
-          quiet || open ? 'bg-paper-ink-foreground text-paper-ink ring-paper-ink' : 'bg-paper-ink text-paper-ink-foreground ring-paper-ink-foreground',
+          quiet || (open && !light) ? 'bg-paper-ink-foreground text-paper-ink ring-paper-ink' : 'bg-paper-ink text-paper-ink-foreground ring-paper-ink-foreground',
           quiet ? 'ring-1' : 'ring-[1.5px]',
         )}
       >
