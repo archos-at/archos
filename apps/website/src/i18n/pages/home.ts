@@ -20,7 +20,7 @@ const de = {
       {
         title: 'Eine Frage. Das ganze Projekt als Kontext.',
         text: 'Belegt aus Fachwissen, Projekt und Büro.',
-        alt: '{name}-Herleitung: eine Frage zum Termin mit dem Küchenplaner, darunter vier zitierte Quellen aus Fachwissen, Projektwissen und Bürobibliothek und die Antwort',
+        alt: '{name}-Herleitung: eine Frage zum Termin mit dem Küchenplaner, darunter die Antwort in drei Punkten und die vier Quellen aus Fachwissen, Projektwissen und Bürobibliothek, die sie belegen',
       },
       {
         title: 'Planstand und Anforderungen. Direkt abgeglichen.',
@@ -163,7 +163,7 @@ const en: typeof de = {
       {
         title: 'One question. The whole project as context.',
         text: 'Backed by specialist knowledge, project and office.',
-        alt: '{name} shows how it reached the answer: a question about tomorrow’s meeting with the kitchen planner, below it four cited sources from building law, project knowledge and the office library, and the answer',
+        alt: '{name} shows how it reached the answer: a question about tomorrow’s meeting with the kitchen planner, below it the answer in three points and the four sources from building law, project knowledge and the office library behind it',
       },
       {
         title: 'Plan revision and requirements. Checked against each other.',

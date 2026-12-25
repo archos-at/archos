@@ -2,14 +2,13 @@
 import '../../styles/pictures/sources.css';
 import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
-import { withName } from '../../lib/identity';
-import { sourceIcon } from '../../lib/pictures';
 import Answer from './Answer.astro';
 import Cursor from './Cursor.astro';
 import Icon from './Icon.astro';
 import MovingPicture from './MovingPicture.astro';
 import PhoneSources from './PhoneSources.astro';
 import Peek from './Peek.astro';
+import Source from './Source.astro';
 
 interface Props {
   locale: Locale;
@@ -18,37 +17,28 @@ interface Props {
 }
 
 const { locale, alt, class: className } = Astro.props;
-const { derivation: c, shelves } = withName(copy[locale]);
+const { derivation: c } = copy[locale];
 ---
 
 <MovingPicture name="sources" locale={locale} alt={alt} class={className}>
   <div class="app-window">
     <p class="app-bubble app-pops" data-question>{c.question}</p>
-    <div class="sources-panel fades" data-panel>
-      <div class="takes-turns sources-head">
-        <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.reading}</span></p>
-        <p class="app-status fades" data-done><Icon name="circle-check" /><strong>{c.name} · {c.cited}</strong><Icon name="chevron-down" /></p>
-      </div>
-      <div class="sources-cards">
-        <i class="sources-line" data-line aria-hidden="true"></i>
-        {c.sources.map((source, i) => (
-          <button type="button" class="sources-card app-pops" data-source={i} data-shelf={source.shelf} aria-expanded="false">
-            <span class="sources-kind"><Icon name={sourceIcon(source)} />{shelves[source.shelf]}</span>
-            <strong>{source.title}</strong>
-            <span class="sources-page">{source.page}<b class="app-number">{i + 1}</b></span>
-          </button>
+    <div class="takes-turns sources-head">
+      <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.searching}</span><small>{c.steps}</small><Icon name="chevron-right" /></p>
+      <p class="app-status fades" data-done><Icon name="circle-check" />{c.steps} · {c.cited}<Icon name="chevron-right" /></p>
+    </div>
+    <div class="app-answer sources-answer fades" data-answer>
+      <p>{c.lead}</p>
+      <ul>
+        {c.points.map(({ title, parts }) => (
+          <li class="fades" data-point><strong>{title}</strong>{' '}<Answer parts={parts} sources={c.sources} /></li>
         ))}
-        <div class="takes-turns">
-          <span class="sources-card is-passing app-pops" data-passing data-shelf={c.passing.shelf} aria-hidden="true">
-            <span class="sources-kind"><Icon name="file-text" />{shelves.project}</span>
-            <strong>{c.passing.name}</strong>
-            <span class="sources-page">{c.passing.page}</span>
-          </span>
-          <p class="sources-unused fades" data-unused><span>{c.unused.label}</span><strong>{c.unused.count}</strong><span>{c.unused.names}</span></p>
-        </div>
+      </ul>
+      <div class="sources-foot fades" data-foot>
+        <p class="app-evidence">{c.evidence}{c.sources.map((source, i) => <Source index={i} source={source} number={i + 1} />)}<button type="button" class="sources-more fades" data-more>+2</button></p>
+        <p class="sources-actions fades" data-actions aria-hidden="true"><Icon name="copy" /><Icon name="notebook-text" /><Icon name="info" /><i></i><Icon name="thumbs-up" /><Icon name="thumbs-down" /></p>
       </div>
     </div>
-    <p class="app-answer sources-answer fades" data-answer><Answer parts={c.answer} sources={c.sources} /></p>
     {c.sources.map((source, i) => <Peek index={i} source={source} locale={locale} />)}
     <Cursor />
   </div>

@@ -2,85 +2,96 @@ import { cursorOf, over } from './cursors'
 import { peeksOf } from './peeks'
 import { toggle, type Player, type Scene } from './player'
 
-const CARDS_MS = 260
-const EDGE = 8
+const GAP = 8
+const EDGE = 12
+const BLEED = 14
+const PAUSE = 48
+const LOOKED_UP = 2
 
 export function directSources(player: Player, takePart: () => void): Scene {
-  const { one, all, wait, tween, crop } = player
+  const { one, all, wait } = player
   const hand = cursorOf(player, 'visitor')
   const { peek, isOpen } = peeksOf(player)
   const question = one('[data-question]')
-  const line = one('[data-line]')
   const frame = one('.app-window')
-  const panel = one('[data-panel]')
   const answer = one('[data-answer]')
-  const passing = one('[data-passing]')
-  const unused = one('[data-unused]')
-  const cards = all('.sources-card[data-source]')
+  const foot = one('[data-foot]')
+  const more = one('[data-more]')
+  const actions = one('[data-actions]')
+  const points = all('[data-point]')
+  const chips = all('.app-source')
+  const numbers = all('[data-cites]')
   const parts = all('[data-part]')
 
-  const draw = (share: number): void => line.style.setProperty('--drawn', String(share))
   const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
   const done = (on: boolean): void => toggle(one('[data-done]'), on)
-  const cites = (indexes: readonly number[]): void => cards.forEach((card, index) => card.classList.toggle('is-cited', indexes.includes(index)))
-  const citedIn = (part: HTMLElement): number[] => [...part.querySelectorAll<HTMLElement>('[data-cites]')].map((number) => Number(number.dataset.cites))
-  const opens = (index: number): void => {
-    const was = isOpen(index)
-    takePart()
-    if (!was) opensPassage(index)
+  const lights = (index: number | null): void => {
+    for (const mark of [...chips, ...numbers]) mark.classList.toggle('is-lit', (mark.dataset.source ?? mark.dataset.cites) === String(index))
+    more.classList.toggle('is-lit', index !== null && chips[index].offsetWidth === 0)
   }
-  const opensPassage = (index: number): void => {
-    const [card, passage] = [cards[index], one(`[data-peek="${index}"]`)]
-    const [left] = over(card, frame, [0.5, 0.5])
-    const [top, bottom] = [0, 1].map((share) => over(card, frame, [0.5, share])[1])
-    passage.style.minHeight = `${bottom - top + 2 * EDGE}px`
-    const lowest = answer.offsetTop - passage.offsetHeight - EDGE
-    const right = frame.offsetWidth - passage.offsetWidth - (crop === 'wide' ? 24 : EDGE)
-    passage.style.setProperty('--peek-left', `${Math.max(panel.offsetLeft, Math.min(left - passage.offsetWidth / 2, right))}px`)
-    const coversHeading = Math.min(top - EDGE, lowest) < over(cards[0], frame, [0, 0])[1] - EDGE
-    if (coversHeading) passage.style.minHeight = `${bottom + EDGE - panel.offsetTop}px`
-    passage.style.setProperty('--peek-top', `${coversHeading ? panel.offsetTop : Math.min(top - EDGE, lowest)}px`)
-    cites([index])
+  const passage = (index: number, from: HTMLElement): void => {
+    const card = one(`[data-peek="${index}"]`)
+    const isChip = from.classList.contains('app-source')
+    const [left, top] = over(from, frame, [0, 0])
+    const [, bottom] = over(from, frame, [0, 1])
+    const lowest = frame.offsetHeight - BLEED - card.offsetHeight - GAP / 2
+    card.style.setProperty('--peek-left', `${Math.max(EDGE, Math.min(left, frame.offsetWidth - BLEED - card.offsetWidth - PAUSE))}px`)
+    card.style.setProperty('--peek-top', `${isChip ? top - card.offsetHeight - GAP : Math.min(bottom + GAP, lowest)}px`)
+    lights(index)
     peek(index)
   }
+  const arrives = (index: number): void => {
+    toggle(foot, true)
+    toggle(chips[index], true)
+    if (index === chips.length - 1) toggle(more, true)
+  }
   const looksUp = async (index: number): Promise<void> => {
-    hand.place(over(answer, frame, [0.9, 1.25]))
+    const number = numbers[index]
+    hand.place(over(answer, frame, [0.86, 0.3]))
     hand.away(false)
-    await hand.go(over(one(`[data-cites="${index}"]`), frame, [0.5, 0.6]))
-    cites([index])
-    await wait(400)
+    await hand.go(over(number, frame, [0.5, 0.6]))
+    lights(index)
+    await wait(120)
     await hand.press()
-    opensPassage(index)
-    await hand.go(over(answer, frame, [0.7, 1.15]))
-    await wait(2600)
+    passage(index, number)
+    await wait(3200)
     peek(null)
-    cites([])
+    lights(null)
+    await hand.go(over(answer, frame, [0.86, 0.3]))
     hand.away(true)
   }
-  for (const card of cards) card.addEventListener('click', () => opens(Number(card.dataset.source)))
-  for (const number of all('[data-cites]')) {
-    const index = Number(number.dataset.cites)
-    number.addEventListener('click', () => opens(index))
-    number.addEventListener('pointerenter', () => cards[index].classList.add('is-cited'))
-    number.addEventListener('pointerleave', () => cards[index].classList.toggle('is-cited', isOpen(index)))
+
+  for (const mark of [...chips, ...numbers]) {
+    const index = Number(mark.dataset.source ?? mark.dataset.cites)
+    mark.addEventListener('click', () => {
+      const was = isOpen(index)
+      takePart()
+      if (!was) passage(index, mark)
+    })
+    mark.addEventListener('pointerenter', () => lights(index))
+    mark.addEventListener('pointerleave', () => lights(chips.findIndex((_, at) => isOpen(at))))
   }
-  for (const passage of all('[data-peek]')) passage.addEventListener('click', () => opens(Number(passage.dataset.peek)))
+  more.addEventListener('click', () => {
+    takePart()
+    foot.dataset.all = ''
+  })
+  for (const card of all('[data-peek]')) card.addEventListener('click', takePart)
 
   const calm = (): void => {
     hand.away(true)
     works(false)
-    cites([])
     peek(null)
-    toggle(passing, false)
+    lights(null)
+    delete foot.dataset.all
   }
   const shows = (on: boolean): void => {
-    for (const shown of [question, panel, unused, answer, ...cards, ...parts]) toggle(shown, on)
+    toggle(question, true)
+    for (const shown of [answer, foot, more, actions, ...points, ...parts, ...chips]) toggle(shown, on)
     done(on)
-    draw(on ? 1 : 0)
   }
 
   return {
-    lookMs: 2800,
+    lookMs: 3200,
     finish: () => {
       calm()
       shows(true)
@@ -92,39 +103,27 @@ export function directSources(player: Player, takePart: () => void): Scene {
     leave: async () => {
       calm()
       shows(false)
-      await wait(400)
+      await wait(250)
     },
     story: async () => {
-      toggle(question, true)
-      await wait(600)
-      toggle(panel, true)
       works(true)
-      await wait(500)
-      await Promise.all([
-        tween(cards.length * CARDS_MS + 500, (share) => draw(1 - (1 - share) ** 2)),
-        (async () => {
-          for (const card of [...cards, passing]) {
-            await wait(CARDS_MS)
-            toggle(card, true)
-          }
-        })(),
-      ])
-      await wait(700)
+      await wait(1700)
+      toggle(answer, true)
+      await wait(350)
+      for (const point of points) {
+        toggle(point, true)
+        for (const part of point.querySelectorAll<HTMLElement>('[data-part]')) {
+          toggle(part, true)
+          for (const number of part.querySelectorAll<HTMLElement>('[data-cites]')) arrives(Number(number.dataset.cites))
+          await wait(380)
+        }
+        await wait(260)
+      }
       works(false)
       done(true)
-      toggle(passing, false)
-      await wait(180)
-      toggle(unused, true)
-      toggle(answer, true)
-      for (const part of parts) {
-        toggle(part, true)
-        if (citedIn(part).length === 0) continue
-        cites(citedIn(part))
-        await wait(1200)
-      }
-      cites([])
-      await wait(900)
-      await looksUp(3)
+      toggle(actions, true)
+      await wait(1300)
+      await looksUp(LOOKED_UP)
       await wait(3000)
     },
   }
