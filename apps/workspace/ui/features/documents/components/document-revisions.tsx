@@ -567,10 +567,9 @@ export function DocumentRevisions({
                 lifecycle={lifecycle}
                 viewer={viewer}
                 pending={pending}
-                onAct={(gesture, options) => void act(gesture, options)}
+                onAct={act}
                 reviewers={reviewers}
                 revisionNumber={standing.number ?? undefined}
-                publishBare
                 openMarks={openMarks}
                 actingName={viewer.userId ? (assigneeNames.get(viewer.userId) ?? listedNames.get(viewer.userId) ?? null) : null}
               />

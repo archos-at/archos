@@ -1674,10 +1674,6 @@ export const files: typeof en.files = {
       openMarksLoading: 'Offene Anmerkungen werden noch gelesen …',
       openMarksUnavailable: 'Ob Anmerkungen offen sind, ließ sich gerade nicht lesen.',
     },
-    publishSection: {
-      heading: 'Veröffentlichung',
-      blurb: 'Veröffentlichen macht Fassung {number} zu der Fassung, aus der {productName} antwortet.',
-    },
     archiveSection: {
       confirmTitle: 'Diese Datei stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',

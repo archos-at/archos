@@ -1656,10 +1656,6 @@ export const files = {
       openMarksLoading: 'Still reading the open annotations …',
       openMarksUnavailable: 'Could not read whether any annotations are open.',
     },
-    publishSection: {
-      heading: 'Publication',
-      blurb: 'Publishing makes revision {number} the one {productName} answers from.',
-    },
     archiveSection: {
       confirmTitle: 'Retire this file?',
       confirmTitleNamed: 'Retire “{filename}”?',
