@@ -3,12 +3,12 @@
 import type { JSX } from 'react'
 import { useId, useState } from 'react'
 import { FieldShell, useFieldContext } from '@/components/form'
+import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useTranslations } from '@/i18n'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { cn } from '@/lib/utils'
-import { MemberAvatar } from './member-avatar'
 import type { Member, ProjectRole } from './member-types'
 
 const MAX_SUGGESTIONS = 6
@@ -143,7 +143,7 @@ export function MemberSuggestField({
                     index === active && 'bg-accent'
                   )}
                 >
-                  <MemberAvatar member={member} className="size-7" />
+                  <PersonAvatar person={member} tone="neutral" className="size-7" />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{member.name}</span>
                     <span className="text-muted-foreground truncate text-xs">{member.email}</span>
