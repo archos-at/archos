@@ -24,13 +24,15 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       savePlatformRetrievalSettings,
     } = await import('./service')
 
+    const { RETRIEVAL_SETTING_KEYS, retrievalSettingDefaults } = await import('./catalog')
+    const defaults = retrievalSettingDefaults()
     const actor = { actorUserId: 'user_test', actorEmail: 'owner@example.test' }
 
     await savePlatformRetrievalSettings({ settings: {}, note: null, ...actor })
     expect(await getPlatformRetrievalSettings()).toEqual({})
 
     let view = await listPlatformRetrievalSettings()
-    expect(view).toHaveLength(10)
+    expect(view.map((row) => row.key)).toEqual([...RETRIEVAL_SETTING_KEYS])
     expect(view.every((row) => !row.overridden && row.value === row.defaultValue)).toBe(true)
 
     await savePlatformRetrievalSettings({
@@ -45,8 +47,16 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
 
     view = await listPlatformRetrievalSettings()
     const topK = view.find((row) => row.key === 'knowledge.top_k')
-    expect(topK).toMatchObject({ value: 10, defaultValue: 8, overridden: true, note: 'bump' })
-    expect(view.find((row) => row.key === 'web.max_results')).toMatchObject({ value: 5, overridden: false })
+    expect(topK).toMatchObject({
+      value: 10,
+      defaultValue: defaults['knowledge.top_k'],
+      overridden: true,
+      note: 'bump',
+    })
+    expect(view.find((row) => row.key === 'web.max_results')).toMatchObject({
+      value: defaults['web.max_results'],
+      overridden: false,
+    })
 
     await savePlatformRetrievalSettings({ settings: {}, note: null, ...actor })
     expect(await getPlatformRetrievalSettings()).toEqual({})
