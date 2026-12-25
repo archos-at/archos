@@ -80,6 +80,17 @@ def verify_fingerprint(
     organization_id: str | None = None,
     fact_labels: Mapping[str, str] | None = None,
 ) -> list[FingerprintValue]:
+    verified = verify_each(values, vocabulary, organization_id=organization_id, fact_labels=fact_labels)
+    return [value for value in verified if value is not None]
+
+
+def verify_each(
+    values: Sequence[FingerprintValue],
+    vocabulary: Mapping[str, VocabularyEntry],
+    *,
+    organization_id: str | None = None,
+    fact_labels: Mapping[str, str] | None = None,
+) -> list[FingerprintValue | None]:
     asked: list[tuple[int, str]] = []
     states: list[dict[str, Any]] = []
     for index, value in enumerate(values):
@@ -105,7 +116,7 @@ def verify_fingerprint(
         p = decision.noul("stated") if decision is not None else None
         if p is not None and p < STATED_THRESHOLD:
             rejected.setdefault(index, set()).add(token)
-    kept = []
+    kept: list[FingerprintValue | None] = []
     for index, value in enumerate(values):
         dropped = rejected.get(index, set())
         if not dropped:
@@ -114,6 +125,7 @@ def verify_fingerprint(
         tokens = [token for token in _tokens(value) if token not in dropped]
         logger.info("Fingerprint %s: the quotes do not state %s", value.key, sorted(dropped))
         if not tokens:
+            kept.append(None)
             continue
         kept.append(value.model_copy(update={"value": tokens if isinstance(value.value, list) else tokens[0]}))
     return kept

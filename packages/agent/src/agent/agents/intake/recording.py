@@ -186,7 +186,7 @@ def _not_read_text(log: Any, file_name: str, quote: str, page: int | None) -> st
 
 
 def verify_selects(candidates: list[Candidate], session: IntakeSession) -> dict[int, str]:
-    from agent.knowledge.fingerprint_verify import verify_fingerprint
+    from agent.knowledge.fingerprint_verify import verify_each
     from agent.knowledge.project_experience import Evidence
     from agent.knowledge.project_experience import FingerprintValue
     from agent.knowledge.project_experience import VocabularyEntry
@@ -210,27 +210,17 @@ def verify_selects(candidates: list[Candidate], session: IntakeSession) -> dict[
         page = str(candidate.page) if candidate.page else None
         evidence = Evidence(fileName=candidate.file_name, page=page, quote=candidate.quote)
         values.append(FingerprintValue(key=base, value=candidate.value, evidence=[evidence]))
-    kept = verify_fingerprint(values, vocabulary, organization_id=session.organization_id, fact_labels=labels)
+    verified = verify_each(values, vocabulary, organization_id=session.organization_id, fact_labels=labels)
     refused: dict[int, str] = {}
-    position = 0
-    for candidate, value in zip(selects, values, strict=True):
-        match = kept[position] if position < len(kept) else None
-        if _kept_as(candidate, value, match):
-            position += 1
+    for candidate, kept in zip(selects, verified, strict=True):
+        if kept is not None:
+            candidate.value = kept.value
             continue
         refused[candidate.index] = (
             "not sent: read as not stating this value (the quote does not say it for this project); "
             "find a passage that states it, or leave the need open"
         )
     return refused
-
-
-def _kept_as(candidate: Candidate, value: Any, match: Any) -> bool:
-    if not (match is not None and match.key == value.key and match.evidence == value.evidence):
-        return False
-    if match.value != value.value:
-        candidate.value = match.value
-    return True
 
 
 def _outcome_line(key: str, result: dict[str, Any], session: IntakeSession) -> tuple[str, str]:

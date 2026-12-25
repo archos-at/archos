@@ -174,6 +174,27 @@ class TestTheQuoteMustStateTheValue:
         (sent,) = fake.bodies("record")[0]["values"]
         assert sent["value"] == ["timber"]
 
+    async def test_two_buildings_in_one_quote_each_keep_their_own_answer(
+        self, signed_run, route, session, read_log, decider
+    ):
+        quote = "Haus 1 massiv, Haus 2 Holz"
+        read_log.log("Baubeschreibung.pdf", 2, quote)
+        method = session.needs["construction_method"]
+        session.needs |= {f"construction_method@bldg{n}": {**method, "buildingId": f"bldg{n}"} for n in (1, 2)}
+        decider({"Massivbau": 0.04, "Holzbau": 0.92})
+        fake = route(record=recorded_all())
+        text = await record_values(
+            session,
+            [
+                _value("construction_method@bldg1", ["massivbau"], quote, page=2),
+                _value("construction_method@bldg2", ["timber"], quote, page=2),
+            ],
+        )
+
+        (sent,) = fake.bodies("record")[0]["values"]
+        assert (sent["key"], sent["value"]) == ("construction_method@bldg2", ["timber"])
+        assert "construction_method@bldg1: not sent: read as not stating this value" in text
+
     async def test_a_decision_model_that_is_down_leaves_the_value_as_it_was(
         self, signed_run, route, session, pages_read, monkeypatch
     ):
