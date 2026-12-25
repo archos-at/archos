@@ -131,7 +131,7 @@ describe('the review in the url', () => {
 })
 
 describe('back to the page the link came from', () => {
-  const OPEN_POINTS = '/app/projects/p1/files/open-points?assignee=me&due=overdue'
+  const OPEN_POINTS = '/app/projects/p1/open-points?assignee=me&due=overdue'
 
   it('carries the page it came from, with its filters, on the Dateien link', () => {
     const href = reviewFilesHref('p1', { documentId: DOC, annotationId: 'ann-7' }, { back: OPEN_POINTS })
