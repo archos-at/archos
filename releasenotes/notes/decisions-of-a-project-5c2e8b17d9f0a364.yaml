@@ -10,3 +10,6 @@ features:
   - >
     You can ask ARCHOS what was decided in a project, or have it write down a
     decision, which it never confirms for you.
+  - >
+    Whoever learns that a decision no longer holds can tell the person who
+    confirmed it. It goes on holding until that person agrees.

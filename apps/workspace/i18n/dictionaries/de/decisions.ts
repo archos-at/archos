@@ -206,7 +206,7 @@ export const decisions: typeof en = {
   },
   told: {
     lead: 'die Projektleitung',
-    saidOver: '{name} sagt seit {date}, dass das nicht mehr gilt.',
+    saidOver: '{name} hat am {date} gesagt, dass das nicht mehr gilt.',
     note: '„{note}“',
     waitsForLead: 'Wartet auf die Projektleitung.',
     returned: '{name} weiß davon nichts. Wartet auf {writer}.',

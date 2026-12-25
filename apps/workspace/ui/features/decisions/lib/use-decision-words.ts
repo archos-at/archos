@@ -82,7 +82,7 @@ export function useDecisionWords(): DecisionWords {
       if (claims(decision)) return [claimed(decision), ...unproven(decision), ...reason, ...from, ...answers, waits(decision)]
       const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason, ...from, ...answers]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
-      return [...lines, ...over(decision)]
+      return lines
     }
     const asked = (decision: DecisionView): string[] => {
       const rest = [...unproven(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found)]

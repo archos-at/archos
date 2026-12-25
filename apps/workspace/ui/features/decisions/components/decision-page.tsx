@@ -21,7 +21,7 @@ import { Statement } from './statement'
 
 const TO_WINDOW: ReadonlySet<DecisionAction> = new Set(['answer', 'answerAfterAll', 'change', 'withdraw'])
 
-const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['change', 'remind', 'holdsAgain', 'stillHolds'])
+const NEVER_FIRST: ReadonlySet<DecisionAction> = new Set(['end', 'change', 'remind', 'holdsAgain', 'stillHolds'])
 
 /** One decision by itself, like an opened file: what it says, whether it holds, and what one can do with it. */
 export function DecisionPage({
@@ -81,11 +81,16 @@ export function DecisionPage({
       <p className="text-muted-foreground mt-3 text-[15px] leading-6 break-words" data-testid="decision-told">
         {[...words.told(decision), ...words.readBy(decision)].join(' ')}
       </p>
+      {decision.saidOver && (
+        <p className="mt-3 text-[15px] leading-6 break-words" data-testid="decision-said-over">
+          {words.over(decision).join(' ')}
+        </p>
+      )}
       {next.length + entries.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="decision-actions">
           {next.map((action, at) => (
             <BusyButton key={action} busy={sending === action} blocked={sending !== null} busyLabel={t('saving')} variant={at === 0 && !NEVER_FIRST.has(action) ? 'default' : 'secondary'} className={cn('phone:h-12 phone:flex-1 phone:px-2 phone:text-base', at === 0 && next.length > 2 && 'phone:basis-full')} onClick={() => onAction(action, decision)} data-attr={`decision-page-${action}`} data-testid={`decision-page-${action}`}>
-              {t(`page.do.${action}`, named)}
+              {t(`page.do.${action === 'stillHolds' && !decision.may.outdate ? 'holdsAgain' : action}`, named)}
             </BusyButton>
           ))}
           {entries.length > 0 && (

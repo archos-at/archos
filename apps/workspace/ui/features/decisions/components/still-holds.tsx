@@ -28,7 +28,7 @@ export function StillHolds({ decision, place, sentence, busy, refused, onAnswer,
       </div>
       <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
-        <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => onAnswer('outdated')} className="phone:h-12 phone:text-base" data-attr="decision-answer-over" data-testid="decision-answer-over">
+        <BusyButton variant="secondary" busy={busy} busyLabel={t('saving')} onClick={() => onAnswer('outdated')} className="phone:h-12 phone:text-base" data-attr="decision-answer-over" data-testid="decision-answer-over">
           {t('page.do.end')}
         </BusyButton>
         <Button variant="secondary" className="phone:h-12 phone:text-base" disabled={busy} onClick={() => onAnswer('still_holds')} data-attr="decision-answer-still-holds" data-testid="decision-answer-still-holds">

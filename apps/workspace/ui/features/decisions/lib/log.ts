@@ -85,10 +85,10 @@ export function linksAround(decision: DecisionView, log: readonly DecisionView[]
   const holds = decision.standing === 'confirmed'
   return [
     ...instead,
+    ...decision.beside.map((link) => ({ role: 'beside', link }) as const),
     ...(holds ? decision.replacedBy.filter(({ confirmed }) => !confirmed).map((link) => ({ role: 'mayGiveWayTo', link }) as const) : []),
     ...(holds ? waitingBeside(decision, log).map((link) => ({ role: 'waitsBeside', link }) as const) : []),
     ...decision.replaces.filter(({ confirmed }) => confirmed || decision.standing !== 'unconfirmed').map((link) => ({ role: roleOfEarlier(decision, link), link })),
-    ...decision.beside.map((link) => ({ role: 'beside', link }) as const),
   ]
 }
 

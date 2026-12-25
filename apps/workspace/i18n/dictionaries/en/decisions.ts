@@ -204,7 +204,7 @@ export const decisions = {
   },
   told: {
     lead: 'the project lead',
-    saidOver: '{name} says since {date} that this no longer holds.',
+    saidOver: '{name} said on {date} that this no longer holds.',
     note: '“{note}”',
     waitsForLead: 'Waits for the project lead.',
     returned: '{name} knows nothing of it. Waits for {writer}.',
