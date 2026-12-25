@@ -13,3 +13,10 @@ for name in $(node -e '
   run_backfill_twice bf_registry "$name" any
 done
 echo "==> every registered SQL backfill verified"
+echo "==> running every registered count of the app database on bf_registry"
+for query in backfills/*/count.sql; do
+  name="$(basename "$(dirname "$query")")"
+  [ "$(node -p "require('./backfills/$name/backfill.json').database")" = app ] || continue
+  counted="$(PATH="$PGBIN:$PATH" APP_MIGRATION_DATABASE_URL="postgresql://$OWNER@127.0.0.1:$PORT/bf_registry" sh backfills/run-count.sh "$name" test "$query")"
+  echo "$counted" | grep '"event":"backfill.count"' || { echo "$counted" >&2; echo "FAIL: count $name did not run" >&2; exit 1; }
+done

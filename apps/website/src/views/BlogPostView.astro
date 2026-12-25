@@ -13,7 +13,9 @@ import type { Draft, DraftPart, Post } from '../lib/post-model';
 import { formatDate, postPath } from '../lib/posts';
 import identity from '../lib/identity';
 import { coverImagePath } from '../lib/covers';
-import { blogPosting } from '../lib/structured-data';
+import { blogPosting, dataset } from '../lib/structured-data';
+import { pageOfPost } from '../lib/page-posts';
+import { datasetOfPost } from '../lib/post-datasets';
 import { headingIds } from '../lib/rich-text';
 
 // Markup only. The body is the CMS's rich text (RichText) or, without a CMS, the fixture's MDX;
@@ -53,6 +55,11 @@ const posting = blogPosting(site, {
   image: shareImage ?? '/media/share-card.png',
   author: post.author,
 });
+const page = pageOfPost(post);
+const data = datasetOfPost(post);
+const graph = data
+  ? [posting, dataset(site, { ...data.copy[locale], path: postPath(locale, post), file: data.publicPath, language: data.textLanguage, published: pubDate })]
+  : [posting];
 const crumbs = [
   { name: c.title, path: blogPath(locale) },
   ...(cat ? [{ name: cat.label, path: blogPath(locale, category) }] : []),
@@ -67,7 +74,7 @@ const feed = locale === 'en' ? '/en/rss.xml' : '/rss.xml';
   noindex={post.noindex || preview !== undefined}
   alternatePath={alternatePath}
   crumbs={crumbs}
-  graph={[posting]}
+  graph={graph}
   feed={feed}
   image={shareImage ? { path: shareImage, alt: cover?.kind === 'image' ? cover.alt : title } : undefined}
 >
@@ -88,7 +95,8 @@ const feed = locale === 'en' ? '/en/rss.xml' : '/rss.xml';
       {Content ? <Content /> : richText && <RichText locale={locale} nodes={richText.children ?? []} ids={headingIds(richText)} />}
     </div>
 
-    <p class="post-back">
+    <p class="post-back ui-row">
+      {page && <TextLink href={page.path} arrow cta="post_end" ctaLabel={page.key}>{c.pageLinks[page.key]}</TextLink>}
       <TextLink href={blogPath(locale)}>{c.backToBlog}</TextLink>
     </p>
   </article>

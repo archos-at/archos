@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, forProject } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
@@ -159,6 +161,29 @@ describe("the backfill Jobs around the rollout", () => {
         else expect(e, e.name).toEqual(apiEnv.get(e.name));
       }
       expect(apiEnv.get("FILES_TOKEN")?.valueFrom?.secretKeyRef?.key).toBe("FILES_AGENT_TOKEN");
+    }
+  });
+
+  it("runs a workspace backfill in the web image with the settings of the jobs pool", () => {
+    const pool = podOf(workloads().find((r) => r.type === DEPLOYMENT && r.name === "bff-jobs")!).containers[0];
+    for (const b of loadBackfills().filter((x) => x.kind === "workspace")) {
+      const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
+      expect(container.image).toBe(pool.image);
+      expect(container.env).toEqual(pool.env);
+      expect(container.command).toEqual(b.command);
+      expect(existsSync(resolve(__dirname, "../../apps/workspace", b.command[1])), b.command[1]).toBe(true);
+    }
+  });
+
+  it("counts through a read of its own database that cannot hold up the deploy", () => {
+    const key = { app: undefined, jobs: "LISTEN_DB_URL", checkpoints: "CHECKPOINT_DB", files: "FILES_MIGRATION_DATABASE_URL" } as const;
+    for (const b of loadBackfills()) {
+      if (b.kind !== "count") continue;
+      const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
+      expect(container.command).toEqual(["sh", "/backfills/run-count.sh", b.name, b.phase, `/backfills/${b.name}.count.sql`]);
+      const [url] = (container.env ?? []).filter((e) => e.name === "APP_MIGRATION_DATABASE_URL");
+      expect(url.valueFrom).toMatchObject({ secretKeyRef: { key: key[b.database] ?? "APP_MIGRATION_DATABASE_URL" } });
+      expect(container.env?.some((e) => e.name === "PGOPTIONS"), "PgBouncer refuses startup options").toBe(b.database !== "checkpoints");
     }
   });
 
