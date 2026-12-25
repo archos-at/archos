@@ -1082,7 +1082,6 @@
   "ui/adapters/api/conversations-client.ts": 530,
   "ui/adapters/api/data-sources-client.ts": 526,
   "ui/adapters/api/diagrams-client.ts": 339,
-  "ui/adapters/api/index.ts": 524,
   "ui/adapters/api/knowledge-client.ts": 253,
   "ui/adapters/api/page-lifecycle.ts": 696,
   "ui/adapters/api/session-documents-client.ts": 520,
