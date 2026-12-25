@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { toast } from 'sonner'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import {
@@ -92,6 +93,17 @@ function renderOpen(variant: string, mailId: string, overrides: Partial<Paramete
 function listWithout(variant: string, ...gone: string[]) {
   const items = LIST_VARIANTS[variant].items.filter((item) => item.status === 'waiting' && !gone.includes(item.id))
   return listPage(items, null)
+}
+
+function pagedClient(variant: string) {
+  const items = LIST_VARIANTS[variant].items.filter((item) => item.status === 'waiting')
+  const client = fixtureClient({ list: LIST_VARIANTS[variant] })
+  const list = vi.spyOn(client, 'list').mockImplementation(async (_projectId, query = {}) => {
+    const from = Number(query.cursor ?? 0)
+    const to = from + (query.limit ?? 25)
+    return listPage(items.slice(from, to), to < items.length ? String(to) : null)
+  })
+  return { client, list, items }
 }
 
 describe('InboundMailWorkspace', () => {
@@ -350,6 +362,60 @@ describe('InboundMailWorkspace', () => {
     expect(await screen.findByText('Dismiss 2 mails?')).toBeInTheDocument()
   })
 
+  describe('dismissing more mails than one request takes', () => {
+    const many = LIST_VARIANTS['worst-case'].items.filter((item) => item.status === 'waiting').slice(0, 23)
+    const dismissAll = async (client: ReturnType<typeof fixtureClient>) => {
+      renderWorkspace('worst-case', { client, initialList: listPage(many, null), initialChecked: many.map((mail) => mail.id) })
+      await userEvent.click(screen.getByTestId('selection-dismiss'))
+      await userEvent.click(await screen.findByTestId('bulk-dismiss-confirm'))
+    }
+
+    it('sends them in parts the server accepts and says the whole number once', async () => {
+      const client = fixtureClient({ list: LIST_VARIANTS['worst-case'] })
+      const dismiss = vi.spyOn(client, 'dismiss')
+      await dismissAll(client)
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('23 mails dismissed'))
+      expect(dismiss.mock.calls.map(([, body]) => body.mailIds.length)).toEqual([20, 3])
+      expect(screen.queryByTestId('inbound-mail-selection-bar')).toBeNull()
+    })
+
+    it('keeps only the mails a failed part left ticked, and the question open for them', async () => {
+      const client = fixtureClient({ list: { ...LIST_VARIANTS['worst-case'], items: many, nextCursor: undefined } })
+      const send = client.dismiss
+      vi.spyOn(client, 'dismiss').mockImplementation((projectId, body) => (body.mailIds.length === 20 ? send(projectId, body) : Promise.reject(new Error('offline'))))
+      await dismissAll(client)
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That did not work. Try again.'))
+      expect(await screen.findByText('Dismiss 3 mails?')).toBeInTheDocument()
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a mail that cannot be read before „Alle … ablegen“', () => {
+    const askWith = async (error: Error) => {
+      const { client } = renderWorkspace('many')
+      const read = client.get
+      let first = true
+      vi.spyOn(client, 'get').mockImplementation((projectId, mailId) => {
+        if (!first) return read(projectId, mailId)
+        first = false
+        return Promise.reject(error)
+      })
+      await userEvent.click(screen.getByTestId('readiness-file-all'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(screen.queryByTestId('bulk-file-confirm')).toBeNull()
+    }
+
+    it('is a failed read while the server or the network fails, never „already handled“', async () => {
+      await askWith(new ApiRequestError('unavailable', 503))
+      expect(toast.error).toHaveBeenCalledWith('That did not work. Try again.')
+    })
+
+    it('is already handled once the server no longer has it', async () => {
+      await askWith(new ApiRequestError('Mail not found', 404))
+      expect(toast.error).toHaveBeenCalledWith('Some of the selected mail is already handled.')
+    })
+  })
+
   it('opens the next waiting mail after the open one is dismissed, and puts the focus on its row', async () => {
     const id = DETAIL_VARIANTS['member-verified'].view.id
     const { client } = renderOpen('many', id)
@@ -566,6 +632,17 @@ describe('InboundMailWorkspace', () => {
       await user.keyboard('{Escape}')
       expect(field()).toHaveValue('')
       expect(rows()).toHaveLength(all)
+    })
+
+    it('offers the mails not loaded yet where none of the loaded ones matches, and finds the match among them', async () => {
+      const user = userEvent.setup()
+      const { client, items } = pagedClient('many')
+      const position = items.findIndex((item) => item.id === PHOTO)
+      inRow({ client, initialList: listPage(items.slice(0, position), String(position)) })
+      await user.type(field(), 'foto_baustelle')
+      const none = screen.getByTestId('inbound-mail-no-match')
+      await user.click(within(none).getByRole('button', { name: 'Load more' }))
+      expect(await screen.findByTestId(`inbound-mail-row-${PHOTO}`)).toBeInTheDocument()
     })
   })
 })

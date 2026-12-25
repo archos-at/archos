@@ -369,6 +369,7 @@ export const inboundMail: typeof en.inboundMail = {
   preview: {
     close: 'Vorschau schließen',
     description: 'Vorschau vor der Ablage. Nichts in der Datei wird ausgeführt.',
+    loadError: 'Das Bild konnte nicht geladen werden.',
     position: 'Anhang {position} von {count}',
     previous: 'Voriger',
     next: 'Nächster',

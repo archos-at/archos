@@ -271,6 +271,11 @@ function ListBody({
       </div>
     )
   }
+  const loadMore = state.nextCursor && (
+    <BusyButton type="button" variant="secondary" size="sm" busy={loadingMore} busyLabel={t('loadMore')} onClick={onLoadMore}>
+      {t('loadMore')}
+    </BusyButton>
+  )
   if (sections.length === 0 && query !== '') {
     return (
       <div className="p-4">
@@ -281,11 +286,14 @@ function ListBody({
           description={t('search.noneHint')}
           data-testid="inbound-mail-no-match"
           action={
-            onQueryChange && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => onQueryChange('')}>
-                {t('search.clear')}
-              </Button>
-            )
+            <div className="flex flex-wrap justify-center gap-2">
+              {onQueryChange && (
+                <Button type="button" variant="secondary" size="sm" onClick={() => onQueryChange('')}>
+                  {t('search.clear')}
+                </Button>
+              )}
+              {loadMore}
+            </div>
           }
         />
       </div>
@@ -395,13 +403,7 @@ function ListBody({
           </div>
         )
       })}
-      {state.nextCursor && (
-        <div className="flex justify-center px-3">
-          <BusyButton type="button" variant="secondary" size="sm" busy={loadingMore} busyLabel={t('loadMore')} onClick={onLoadMore}>
-            {t('loadMore')}
-          </BusyButton>
-        </div>
-      )}
+      {loadMore && <div className="flex justify-center px-3">{loadMore}</div>}
     </div>
   )
 }

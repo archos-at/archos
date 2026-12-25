@@ -29,6 +29,7 @@ import {
   type IncompleteReason,
 } from '@/lib/inbound-mail/inbound-mail-wire'
 import { INBOUND_MAIL_RESTORE_DAYS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
@@ -99,6 +100,11 @@ function blockFor(ids: readonly string[], reasonOf: (id: string) => IncompleteRe
   }
   const first = [...reasons.entries()][0]
   return first ? { reason: first[0], count: first[1] } : null
+}
+
+function goneOrThrow(error: unknown): null {
+  if (error instanceof ApiRequestError && error.status === 404) return null
+  throw error
 }
 
 export function InboundMailWorkspace({
@@ -220,7 +226,7 @@ export function InboundMailWorkspace({
     const updatedAt = new Map(items.map((mail) => [mail.id, mail.updatedAt]))
     const stale = ids.filter((id) => views.get(id)?.updatedAt !== updatedAt.get(id))
     if (stale.length === 0) return views
-    const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(() => null)))
+    const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(goneOrThrow)))
     const next = new Map(views)
     for (const view of read) if (view) next.set(view.id, view)
     if (mounted.current) setViews(next)
@@ -246,7 +252,8 @@ export function InboundMailWorkspace({
       return true
     }
     if (refuse(blockFor(ids, summaryReason))) return null
-    const read = await readViews(ids)
+    const read = await readViews(ids).catch((error: unknown) => void toast.error(t(`refusals.${refusalOf(error)}`)))
+    if (!read) return null
     const current = ids.map((id) => read.get(id)).filter((view): view is InboundMailView => !!view)
     if (current.length < ids.length) {
       refuse({ reason: 'not_waiting', count: ids.length - current.length })
@@ -297,14 +304,16 @@ export function InboundMailWorkspace({
   const dismissConfirmed = async (): Promise<void> => {
     setBulkDismissing(true)
     try {
-      await client.dismiss(projectId, { mailIds: selectedIds })
+      for (let from = 0; from < selectedIds.length; from += INBOUND_MAIL_DECISION_MAX_MAILS) {
+        await client.dismiss(projectId, { mailIds: selectedIds.slice(from, from + INBOUND_MAIL_DECISION_MAX_MAILS) })
+      }
       toast.success(t('toast.dismissedMany', { count: selectedIds.length }))
       endSelection()
-      void changed()
     } catch (error) {
       toast.error(t(`refusals.${refusalOf(error)}`))
       throw error
     } finally {
+      void changed()
       setBulkDismissing(false)
     }
   }

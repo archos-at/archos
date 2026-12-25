@@ -68,4 +68,19 @@ describe('the attachment preview', () => {
     await waitFor(() => expect(screen.queryByTestId('attachment-preview')).toBeNull())
     expect(open).toHaveFocus()
   })
+
+  it('says that a picture could not be loaded, and loads it again on „Try again“', async () => {
+    const reachable = { now: false }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('bytes', { status: reachable.now ? 200 : 500 }))))
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:picture')
+    const fixture = renderWithBytes('mixed-attachments')
+    const photo = fixture.view.parts.find((part) => part.filename === 'Foto_Baustelle.jpg')
+    await userEvent.click(within(screen.getByTestId(`attachment-${photo?.id}`)).getByTestId('attachment-preview-open'))
+    const dialog = await screen.findByTestId('attachment-preview')
+    expect(await within(dialog).findByText('The picture could not be loaded.')).toBeInTheDocument()
+    reachable.now = true
+    await userEvent.click(within(dialog).getByTestId('load-error-retry'))
+    await waitFor(() => expect(dialog.querySelector('img')).toHaveAttribute('src', 'blob:picture'))
+    vi.unstubAllGlobals()
+  })
 })

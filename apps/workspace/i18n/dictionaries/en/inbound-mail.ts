@@ -365,6 +365,7 @@ export const inboundMail = {
   preview: {
     close: 'Close preview',
     description: 'A preview before filing. Nothing in the file runs.',
+    loadError: 'The picture could not be loaded.',
     position: 'Attachment {position} of {count}',
     previous: 'Previous',
     next: 'Next',

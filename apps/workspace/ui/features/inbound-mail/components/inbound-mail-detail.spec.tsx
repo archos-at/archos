@@ -1064,6 +1064,19 @@ describe('the mail’s text and its follow', () => {
     await waitFor(() => expect(unfollow).toHaveBeenCalled())
     await waitFor(() => expect(control).not.toBeChecked())
   })
+
+  it('says that undoing a follow failed, and leaves the switch on', async () => {
+    const client = fixtureClient({ detail: DETAIL_VARIANTS['follow-offer'] })
+    vi.spyOn(client, 'unfollow').mockRejectedValue(new Error('offline'))
+    renderDetail('follow-offer', client)
+    const control = await screen.findByRole('switch', { name: 'File replies in this mail thread without a click' })
+    await userEvent.click(control)
+    await waitFor(() => expect(control).toBeChecked())
+    const [, options] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [string, { action: { onClick: () => void } }]
+    act(() => options.action.onClick())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That did not work. Try again.', expect.anything()))
+    expect(control).toBeChecked()
+  })
 })
 
 const TEXT_LOADING = 'Loading the text …'

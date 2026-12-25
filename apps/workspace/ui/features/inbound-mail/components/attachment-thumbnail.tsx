@@ -7,10 +7,6 @@ import { FileExtChip } from '@/features/documents'
 
 const EDGE = 48
 
-export function useAttachmentThumbnail(url: string | null, contentType: string, edge: number = EDGE): string | null {
-  return useFileThumbnail(url, contentType, edge)
-}
-
 export function AttachmentThumbnail({
   filename,
   contentType,
@@ -20,7 +16,7 @@ export function AttachmentThumbnail({
   contentType: string
   url: string | null
 }): JSX.Element {
-  const source = useAttachmentThumbnail(url, contentType)
+  const source = useFileThumbnail(url, contentType, EDGE)
   return (
     <span
       data-testid="attachment-thumbnail"
