@@ -87,6 +87,7 @@ describe('PlanCompareView', () => {
     expect(screen.getByAltText('Older version: B.pdf')).toBeInTheDocument()
     expect(screen.getByTestId('plan-stage-divider')).toHaveAttribute('aria-label', 'Divider between the older and the newer version')
     expect(screen.getByTestId('plan-compare-legend')).toHaveTextContent('BeforeAfter')
+    expect(screen.getByTestId('plan-stage')).not.toContainElement(screen.getByTestId('plan-stage-divider'))
   })
 
   it('closes a note with Escape first, and lets go of the change with the next', async () => {
