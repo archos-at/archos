@@ -5,6 +5,8 @@ const LONGEST_FRAME_MS = 64
 const IDLE_MS = 12_000
 const WORD_MS = 55
 const FIRST_LOOK_MS = 1400
+const PLAYS_FROM_SHARE = 0.5
+const OPENS_FINISHED_FROM_SHARE = 0.35
 
 class Interrupted extends Error {}
 
@@ -191,14 +193,14 @@ function play(
   delete scene.dataset.instant
   resized.observe(root)
   const inView = new IntersectionObserver(([entry]) => {
-    seen = Boolean(entry?.isIntersecting)
-  }, { threshold: 0.35 })
+    seen = (entry?.intersectionRatio ?? 0) >= PLAYS_FROM_SHARE
+  }, { threshold: PLAYS_FROM_SHARE })
   inView.observe(root)
   let begun = false
   const passing = new IntersectionObserver(([entry]) => {
     if (held || visited || (begun && entry?.isIntersecting)) return
     begun = true
-    void tell(!entry?.isIntersecting)
+    void tell((entry?.intersectionRatio ?? 0) < OPENS_FINISHED_FROM_SHARE)
   })
 
   void Promise.all(player.all<HTMLImageElement>('img').map((image) => image.decode().catch(() => undefined))).then(() => {
