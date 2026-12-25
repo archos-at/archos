@@ -308,8 +308,8 @@ const PageField: FC<{ current: number; count: number; onPage: (page: number) => 
   }
   const commit = (): void => {
     const next = Number.parseInt(draft, 10)
+    setDraft(String(current))
     if (Number.isFinite(next) && next !== current) onPage(next)
-    else setDraft(String(current))
   }
   return (
     <label className="flex items-center gap-1 pl-1">

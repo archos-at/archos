@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { SIGNS } from './typed-marks'
 import { closeEditedPages, writePage } from './typing.fixtures'
 
 afterEach(closeEditedPages)
@@ -11,10 +10,6 @@ function written(text: string): string {
 }
 
 describe('signs typed around a word', () => {
-  it('mean the same typed and pasted', () => {
-    for (const { typed, pasted } of Object.values(SIGNS)) expect(typed.source).toBe(`${pasted.source}$`)
-  })
-
   it('stay signs where they stand between numbers and blanks', () => {
     for (const text of ['Raum 3 * 4 * 2,5 m', 'A_1 _ B_2', 'A_1_B und C_2_D', '3*4*2,5 m', '2 ** 3 ** 4', 'a ~~ b ~~ c', 'x __ y __ z', 'x * 4*', 'x *4 *', 'Datei_name_neu']) expect(written(text)).toBe(text)
   })

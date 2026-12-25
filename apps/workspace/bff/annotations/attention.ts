@@ -20,6 +20,7 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import { describeResource } from '@/lib/sharing/registry'
 import { isAgentKind } from '@/lib/agent-kind'
+import { raiserOf } from '@/lib/drawing-reviews/holder'
 
 export interface MarkRef {
   organizationId: string
@@ -99,16 +100,13 @@ export type MarkPeople = Pick<AnnotationRecord, 'authorKind' | 'createdBy' | 'ac
     >
   }
 
-export const markAuthor = (mark: Pick<MarkPeople, 'authorKind' | 'createdBy' | 'acceptedBy'>): string | null =>
-  mark.authorKind === 'person' ? mark.createdBy : mark.acceptedBy
-
 export function markParticipants(mark: MarkPeople): string[] {
   const mentioned = [mark.mentions ?? [], ...mark.replies.map((reply) => reply.mentions ?? [])]
     .flat()
     .map((mention) => mention.targetId)
     .filter((targetId) => !isAgentMentionId(targetId))
   const people = [
-    markAuthor(mark),
+    raiserOf(mark),
     mark.assigneeUserId,
     mark.delegatedBy,
     ...mark.replies.filter((reply) => reply.authorKind === 'person').map((reply) => reply.createdBy),
@@ -356,7 +354,7 @@ export async function onMarkReplied(
       mentions: input.replyMentions,
       variant: 'reply',
       actorUserId: input.byAgent ? null : input.actorUserId,
-      author: markAuthor(input.mark),
+      author: raiserOf(input.mark),
       facts: { replyId: input.replyId ?? null },
     })
   })
@@ -424,7 +422,7 @@ export async function onMarkMoved(
     mayOpen: MayOpen
   }
 ): Promise<void> {
-  const author = markAuthor(input.mark)
+  const author = raiserOf(input.mark)
   if (!author || author === input.actorUserId) return
   await bestEffortInbox(`annotation.activity for mark ${input.annotationId}`, input.organizationId, async () =>
     emitAboutMark('annotation.activity', input, await whoMayOpen(input.mayOpen, [author]), {

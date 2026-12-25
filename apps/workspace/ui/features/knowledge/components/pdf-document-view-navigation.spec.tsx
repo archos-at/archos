@@ -52,6 +52,17 @@ describe('PdfDocumentView', () => {
         expect(document.querySelectorAll('[data-page][data-page-width-pt]')).toHaveLength(state.pages.length)
       })
 
+    it('does not keep a page number past the end in the field on the last page', async () => {
+      threePages()
+      render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
+      await laidOut()
+      for (let visit = 0; visit < 2; visit += 1) {
+        fireEvent.change(pageField(), { target: { value: '99' } })
+        fireEvent.keyDown(pageField(), { key: 'Enter' })
+        await waitFor(() => expect(pageField().value).toBe('3'))
+      }
+    })
+
     it('goes to a page typed into the page field', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)

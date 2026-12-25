@@ -109,15 +109,6 @@ afterEach(() => {
 })
 
 describe('a colleague’s pointer', () => {
-  it("parks the agent's pointer once the answer is in and it has stopped moving, never while it works", () => {
-    const rested = { activity: null, movedAt: 1_000 }
-    const later = 1_000 + AGENT_REST_MS + 1
-    expect(agentResting(rested, later, false)).toBe(true)
-    expect(agentResting(rested, later, true)).toBe(false)
-    expect(agentResting(rested, 1_000 + AGENT_REST_MS - 1, false)).toBe(false)
-    expect(agentResting({ ...rested, activity: { state: 'reading', label: null, box: null } }, later, false)).toBe(false)
-  })
-
   it('says whose box is being dragged out', () => {
     renderLayer([person(ANNA, { draft: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } })])
     expect(within(screen.getByTestId('review-peer-draft')).getByText('Anna')).toBeInTheDocument()

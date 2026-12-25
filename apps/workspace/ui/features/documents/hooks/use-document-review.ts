@@ -25,7 +25,8 @@ import { CONFLICTS_SAID_IN_PLACE } from '@/lib/annotations/answer-annotation-wir
 import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
-import { inboxClient, type InboxClient } from '@/lib/inbox/client'
+import { inboxClient } from '@/lib/inbox/client'
+import type { ReviewInbox } from '../lib/mark-news'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
 import { askFrameOn, regionOf } from '@/features/chat/ask-frame'
 import { reviewCounts } from '../lib/review-counts'
@@ -50,11 +51,7 @@ import { useRevisionChanges } from './use-revision-changes'
 import { isGuestId } from '@/lib/drawing-reviews/wire'
 
 export type { BallKey, CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool }
-export { CARRY_GROUPS_MAX } from './use-carried-annotations'
-export { HINT_READ_ONE_BY_ONE } from './use-annotation-list'
 export { MARK_NEWS_SETTLE_MS, UNREAD_READ_DELAY_MS } from './use-unread-review-marks'
-export { readMarkNews } from '../lib/mark-news'
-
 
 export const CARRY_AT_ONCE = 4
 const NO_MARKS: readonly AnnotationView[] = []
@@ -76,7 +73,7 @@ export function useDocumentReview(
     /** False where the change list and its marks show what a Fassung changed, so its items of kind change leave the pins, the list and the counts. */
     changeItems?: boolean
     transport?: RoomTransport
-    inbox?: InboxClient
+    inbox?: ReviewInbox
     piloti?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
     viewerUserId?: string | null
     revision?: ReviewRevision | null

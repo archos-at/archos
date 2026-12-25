@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import { ChevronDown, Eye, Lock } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { buttonVariants } from '@/components/ui/button'
@@ -55,8 +55,12 @@ export function VisibilityPicker({
   onChange: (sharedWith: string[]) => void | Promise<void>
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
+  const [asked, setAsked] = useState<readonly string[] | null>(null)
+  const sending = useRef<Promise<void>>(Promise.resolve())
+  const latest = useRef<readonly string[] | null>(null)
+  const shown = asked ?? sharedWith
   const guests = people.filter((person) => person.external)
-  const names = visibleTo(sharedWith, people)
+  const names = visibleTo(shown, people)
   const officeOnly = names.length === 0
   if (guests.length === 0 || (officeOnly && !editable)) return null
   const Icon = officeOnly ? Lock : Eye
@@ -69,8 +73,15 @@ export function VisibilityPicker({
   )
   if (!editable) return <span className="text-muted-foreground flex min-w-0 px-1.5">{chip}</span>
   const toggle = (personId: string, on: boolean) => {
-    const current = sharedWith.includes(SHARED_WITH_ALL) ? guests.map((guest) => guest.personId) : [...sharedWith]
-    void onChange(on ? [...new Set([...current, personId])] : current.filter((id) => id !== personId))
+    const current = shown.includes(SHARED_WITH_ALL) ? guests.map((guest) => guest.personId) : [...shown]
+    const next = on ? [...new Set([...current, personId])] : current.filter((id) => id !== personId)
+    latest.current = next
+    setAsked(next)
+    sending.current = sending.current
+      .then(() => onChange(next))
+      .finally(() => {
+        if (latest.current === next) setAsked(null)
+      })
   }
   return (
     <Popover>
@@ -88,7 +99,7 @@ export function VisibilityPicker({
             <li key={guest.personId}>
               <label className="hover:bg-hover flex min-h-9 items-center gap-2.5 rounded-sm px-2 text-sm pointer-coarse:min-h-11">
                 <Checkbox
-                  checked={sharedWith.includes(SHARED_WITH_ALL) || sharedWith.includes(guest.personId)}
+                  checked={shown.includes(SHARED_WITH_ALL) || shown.includes(guest.personId)}
                   onCheckedChange={(checked) => toggle(guest.personId, checked === true)}
                   data-attr="thread-visibility-guest"
                 />

@@ -5,6 +5,7 @@ import { calibrationView, recordingClient, SHEET_DOCUMENT, SHEET_SIZE } from '@/
 import { RequestError } from '@/lib/api/json-client'
 import type { CalibrationClient } from '@/lib/drawing-calibrations/client'
 import { useReviewCalibration, type CalibrationHost } from './use-review-calibration'
+import { IDLE_TAPE } from './use-sheet-tape'
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
@@ -20,7 +21,7 @@ function mount(client: CalibrationClient, options: { load?: CalibrationHost['loa
   const { load = 'ready', tool = 'measure' } = options
   return renderHook(
     ({ tool: held }: { tool: CalibrationHost['tool'] }) =>
-      useReviewCalibration({ documentId: SHEET_DOCUMENT, load, tool: held, me: 'user_me', annotations: [] }, { client }),
+      useReviewCalibration({ documentId: SHEET_DOCUMENT, load, tool: held, me: 'user_me', annotations: [], tape: IDLE_TAPE }, { client }),
     { initialProps: { tool } }
   )
 }
