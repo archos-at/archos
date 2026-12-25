@@ -128,12 +128,12 @@ describe('createPersonalMemoryItem', () => {
     const correction = { kind: 'preference' as const, content: 'Answers in one paragraph.', provenanceType: 'agent' as const, supersedesContent: 'Answers in short paragraphs.' }
 
     it.each([
-      ['replaced', true],
-      ['merged', false],
-    ] as const)('hands the whole correction to one transaction; %s', async (outcome, created) => {
+      [{ outcome: 'replaced' }, { created: true }],
+      [{ outcome: 'merged', removedId: 'note-quoted' }, { created: false, supersededId: 'note-quoted' }],
+    ] as const)('hands the whole correction to one transaction; %o', async (corrected, answered) => {
       const item = note({ content: correction.content })
-      vi.mocked(correctPersonalMemory).mockResolvedValue({ outcome, item })
-      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item, created })
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ ...corrected, item })
+      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item, ...answered })
       const [, quoted, patch] = vi.mocked(correctPersonalMemory).mock.calls[0]!
       expect([quoted, patch.contentKey]).toEqual(['answers in short paragraphs', 'answers in one paragraph'])
       expect(patch).not.toHaveProperty('supersedesContent')

@@ -84,17 +84,26 @@ function nextCall(table: typeof UNDO, { op, input, body, mayCall }: Receipt): { 
   return { route: next.route, call: given && callable({ route: next.route, input: given }, mayCall) }
 }
 
-function oldValues(op: AgentOperation, input: OperationInput, before: Row, changed: readonly Change[]): Row {
-  const taken = op.method === 'PUT' && op.body && 'shape' in op.body && isRecord(op.body.shape) ? Object.keys(op.body.shape).filter((key) => key in before) : []
-  const keys = taken.length > 0 ? taken : changed.map(({ key }) => key)
-  return Object.fromEntries(keys.filter((key) => key in before && before[key] !== undefined).map((key) => [key, before[key]]))
+function oldValues(op: AgentOperation, before: Row, changed: readonly Change[]): Row[] {
+  const fields = op.body && 'shape' in op.body && isRecord(op.body.shape) ? Object.keys(op.body.shape).filter((key) => key in before) : []
+  const changes = changed.map(({ key }) => key)
+  const tried = op.method === 'PUT' && fields.length > 0 ? [fields] : [changes, fields]
+  return tried.map((keys) => Object.fromEntries(keys.filter((key) => key in before && before[key] !== undefined).map((key) => [key, before[key]])))
+}
+
+function sameCallBack({ op, input, mayCall }: Receipt, bodies: readonly Row[]): DoorCall | null {
+  for (const body of bodies) {
+    const call = callable({ route: op.name as OperationName, input: { ...(input.params ? { params: input.params } : {}), body } }, mayCall)
+    if (call) return call
+  }
+  return null
 }
 
 function undoLine(receipt: Receipt, changed: readonly Change[]): string {
-  const { op, input, before, mayCall } = receipt
+  const { op, before, mayCall } = receipt
   if (before && changed.length > 0) {
-    const call = callable({ route: op.name as OperationName, input: { ...(input.params ? { params: input.params } : {}), body: oldValues(op, input, before, changed) } }, mayCall)
-    if (call) return fitsOnALine(call) ? `Undo: ${callText(call)}` : 'Undo: the same call with the old values shown here.'
+    const call = sameCallBack(receipt, oldValues(op, before, changed))
+    return call && fitsOnALine(call) ? `Undo: ${callText(call)}` : 'Undo: the same call with the old values shown here.'
   }
   const next = nextCall(UNDO, receipt)
   if (next?.call) return `Undo: ${callText(next.call)}`
@@ -143,7 +152,10 @@ export function receiptAnswer(receipt: Receipt): Answer {
   if (isRecord(receipt.input.body) && receipt.input.body.dryRun === true) {
     return { head: [`Dry run, nothing was written: ${summary}`], sections: isEmpty(body) ? [] : [...shapeOf(body, nounOfRoute(op.name)).sections] }
   }
-  if (isRecord(body) && body.created === false) return { head: ['Nothing new: it was already there.'], sections: [...shapeOf(body, nounOfRoute(op.name)).sections] }
+  if (isRecord(body) && body.created === false) {
+    const already = body.supersededId ? 'Nothing new to add: it was already there. The note it corrects was removed.' : 'Nothing new: it was already there.'
+    return { head: [already], sections: [...shapeOf(body, nounOfRoute(op.name)).sections] }
+  }
   const follow = nextCall(FOLLOW, receipt)?.call
   const { sections, links } = known.length > 0 ? { sections: updateSections(changed, known.filter((change) => !changed.includes(change)), body), links: [] } : isEmpty(body) ? { sections: [], links: [] } : shapeOf(body, nounOfRoute(op.name))
   return {
