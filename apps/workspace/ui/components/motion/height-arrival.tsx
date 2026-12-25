@@ -1,7 +1,7 @@
 'use client'
 
 import { Children, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion, type Transition } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { cn } from '@/lib/utils'
 import { motionDeliberateEntrance, motionInstant, motionQuickExit, useMotionToken } from './index'
 import { usePresenceAnimation, type PresenceFrames } from './presence-animation'
@@ -47,17 +47,14 @@ export const HeightArrival = ({
   className,
   testId,
   as: Frame = 'div',
-  departure = motionQuickExit,
 }: {
   children: ReactNode
   className?: string
   testId?: string
   as?: 'div' | 'li'
-  /** How it leaves; by default at once, since nothing waits for it. */
-  departure?: Transition
 }) => {
   const frame = useRef<HTMLDivElement & HTMLLIElement>(null)
-  const present = usePresenceAnimation(frame, ROOM, motionDeliberateEntrance, departure)
+  const present = usePresenceAnimation(frame, ROOM, motionDeliberateEntrance, motionQuickExit)
   return (
     <Frame ref={frame} data-testid={testId} inert={!present} className={cn('flex flex-col', className)}>
       {children}

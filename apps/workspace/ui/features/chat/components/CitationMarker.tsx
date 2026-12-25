@@ -18,7 +18,6 @@ import { useAnswerLive } from './CardSlotArrival'
 import { CitedMarker, OUT_OF_TEXT, PENDING_LOOK } from './cited-marker'
 import type { PeekPresentation } from './citation-card'
 import { MARKER_PILL } from './marker-pill'
-import { lightSources, useIsSourceLit } from '../source-light'
 
 export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: boolean }> = ({
   href,
@@ -26,6 +25,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
   inText = true,
 }) => {
   const scope = useCitationScope()
+  const [openDocument, setOpenDocument] = useState<CitationRef | null>(null)
   const live = useAnswerLive()
 
   const pending = numberFromHref(href, PENDING_CITATION_ANCHOR_PREFIX)
@@ -34,13 +34,6 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
   const ref = number != null ? scope?.referenceFor(number) : undefined
   if (!scope || number == null || !ref) return <>{fallback}</>
 
-  return <ResolvedMarker number={number} citation={ref} inText={inText} />
-}
-
-const ResolvedMarker: FC<{ number: number; citation: CitationRef; inText: boolean }> = ({ number, citation: ref, inText }) => {
-  const scope = useCitationScope()
-  const [openDocument, setOpenDocument] = useState<CitationRef | null>(null)
-  const lit = useIsSourceLit(scope?.anchorPrefix, [number])
   const snippet = ref.locus?.snippet ?? citationSnippet({ content: ref.document.snippet ?? '' })
 
   return (
@@ -51,9 +44,7 @@ const ResolvedMarker: FC<{ number: number; citation: CitationRef; inText: boolea
         tint={ref.document.tint}
         sheetTitle={<CitationTitle pressedNumber={number} document={ref.document} />}
         inText={inText}
-        lit={lit}
-        onLight={(on) => scope && lightSources(scope.anchorPrefix, [number], on)}
-        onPress={() => scope?.focus(number)}
+        onPress={() => scope.focus(number)}
       >
         {({ presentation, dismiss, openFromMarker }) => (
           <ResolvedCitationPeek

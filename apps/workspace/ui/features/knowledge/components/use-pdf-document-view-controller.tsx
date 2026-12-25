@@ -14,8 +14,6 @@ import { usePdfDocumentLoad } from '../hooks/use-pdf-document-load'
 import { usePdfPagePaints } from '../hooks/use-pdf-page-paints'
 import { usePdfPageNavigation } from '../hooks/use-pdf-page-navigation'
 import { usePdfPassageScroll } from '../hooks/use-pdf-passage-scroll'
-import { useArrivesAtPassage } from '../hooks/use-arrives-at-passage'
-import { useLingeringPage } from '../hooks/use-lingering-page'
 import { usePassageLandingReport } from '../hooks/use-passage-landing-report'
 import { usePassageAcrossDocument } from '../hooks/use-passage-across-document'
 import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
@@ -200,7 +198,6 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     pageRefs,
     pageWidths,
     foundRef,
-    fitWidth: baseWidth,
   })
 
   usePdfRegionFrame({
@@ -321,12 +318,10 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   }, [doc, picture])
 
   const passageMissing = !hit && across.exhausted
-  const isInPlace = useArrivesAtPassage(doc, { seeksPassage: Boolean(page && highlight), isFound: hit !== null || passageMissing })
-  const before = useLingeringPage(scrollRef, { takesOver: Boolean(page && highlight) })
   usePassageLandingReport({ page, highlight, hit, passageMissing })
 
   const revealCited =
-    (hit || regionsOnPage) && currentPage !== passagePage
+    hit || regionsOnPage
       ? () => {
           if (hit) return revealPassage(hit)
           setPing((previous) => previous + 1)
@@ -335,8 +330,6 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
       : undefined
 
   return {
-    isInPlace,
-    before,
     activeHit,
     announced,
     bleed,

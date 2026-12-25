@@ -133,7 +133,6 @@ export const CitationDocumentDialog: FC<{
 
   return (
     <PdfViewerDialog
-      besideChat
       open={open}
       onOpenChange={closeDialog}
       fileName={
@@ -145,7 +144,7 @@ export const CitationDocumentDialog: FC<{
       isImage={isImageTarget(target)}
       highlight={passage}
       regions={openedView ? undefined : regions}
-      highlightColor={!openedView && regions?.length ? EVIDENCE_INK : undefined}
+      highlightColor={!openedView && regions?.length ? EVIDENCE_INK : `var(--source-${headerSignal})`}
       quoteFormat={
         citation && !openedView
           ? ({ text, page: quotedPage }) =>

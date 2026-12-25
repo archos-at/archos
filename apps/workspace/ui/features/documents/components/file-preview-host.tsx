@@ -39,10 +39,8 @@ import {
   FILE_PEEK_CHAT_MIN,
   FILE_PEEK_WIDTH_MAX,
   FILE_PEEK_WIDTH_MIN,
-  peekWidthFor,
   useFilePreviewStore,
 } from '../stores/file-preview-store'
-import { holdSeatNode, offerSeat, useSeatBesideChat } from '../stores/seat-beside-chat'
 import { followPages, forgetTrail } from '../stores/page-trail'
 import { followOpenChat } from '../stores/viewer-follows-chat'
 
@@ -125,12 +123,12 @@ export function FilePreviewHost({
     if (handoff && onChat) endHandoff()
   }, [handoff, onChat, endHandoff])
 
-  const isSeatLent = useSeatBesideChat((state) => state.fileName !== null)
-  const stoodBeside = useRef(false)
+  const lastArrival = useRef<string | null>(null)
   useEffect(() => {
-    if (peeking && !stoodBeside.current) setArriving(true)
-    stoodBeside.current = peeking || isSeatLent
-  }, [peeking, isSeatLent])
+    const arrival = peeking && fileId ? fileId : null
+    if (arrival && arrival !== lastArrival.current) setArriving(true)
+    lastArrival.current = arrival
+  }, [peeking, fileId])
 
   useEffect(() => {
     if (!chromeVisible || !overlay) return
@@ -425,14 +423,13 @@ function FilePreviewSplit({
   const restorePeekWidth = useFilePreviewStore((state) => state.restorePeekWidth)
   const hide = useFilePreviewStore((state) => state.hide)
   const peek = useFilePreviewStore((state) => state.peek)
-  const lent = useSeatBesideChat((state) => state.fileName)
-  const dismissed = useFilePeekPlacement() === 'dismissed' && lent === null
+  const dismissed = useFilePeekPlacement() === 'dismissed'
 
   return (
     <DockedSplit
       id="file-ask"
-      open={split || lent !== null}
-      width={lent === null ? peekWidth : peekWidthFor({ filename: lent, contentType: null, tags: null }, peekWidth)}
+      open={split}
+      width={peekWidth}
       minWidth={FILE_PEEK_WIDTH_MIN}
       maxWidth={FILE_PEEK_WIDTH_MAX}
       pageFloor={FILE_PEEK_CHAT_MIN}
@@ -443,12 +440,7 @@ function FilePreviewSplit({
       restoreWidth={restorePeekWidth}
       resizeLabel={t('preview.resizePeek')}
       restore={dismissed ? { label: t('assignment.showFile'), onRestore: peek, testId: 'file-peek-restore' } : null}
-      panel={
-        <>
-          <FilePreviewHost presentation={split ? 'split' : undefined} />
-          {lent !== null && <div ref={holdSeatNode} className="bg-card relative h-full min-h-0" data-testid="seat-beside-chat" />}
-        </>
-      }
+      panel={<FilePreviewHost presentation={split ? 'split' : undefined} />}
     >
       {children}
     </DockedSplit>
@@ -459,7 +451,6 @@ export function FilePreviewBridge({ side, children }: { side: string | null | un
   useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
   const split = useFilePeekBesideChat()
   useEffect(() => closePageLeftBehind, [])
-  useEffect(offerSeat, [])
   useEffect(followOpenChat, [])
   useEffect(followPages, [])
   return (

@@ -116,7 +116,6 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   const detailHostRef = useRef<HTMLDivElement | null>(null)
   const textLayerRef = useRef<HTMLDivElement | null>(null)
   const [near, setNear] = useState(false)
-  const [isPainted, setIsPainted] = useState(false)
   const openedPage = useRef<PDFPageProxy | null>(null)
   const painted = useRef<PaintedRaster | null>(null)
   const [sizeRead, setBase] = useState<PageSize | null>(null)
@@ -218,7 +217,6 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         showOnly(host, canvas)
       }
       painted.current = { doc, pageNumber, width: canvas.width, height: canvas.height }
-      setIsPainted(true)
       viewSignal.emit()
       if (tally) {
         const pixels = canvas.width * canvas.height
@@ -442,11 +440,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         className="pdf-text-layer"
         style={{ ['--total-scale-factor' as string]: scale * userUnit } as CSSProperties}
       />
-      {regions && (
-        <div className={cn('duration-base absolute inset-0 transition-opacity ease-out pointer-events-none motion-reduce:transition-none', !isPainted && 'opacity-0')}>
-          <RegionMarks regions={regions} color={highlightColor} ping={ping} />
-        </div>
-      )}
+      {regions && <RegionMarks regions={regions} color={highlightColor} ping={ping} />}
       {overlay && <div className="pointer-events-none absolute inset-0 z-20">{overlay}</div>}
       {searchMarks?.flatMap((entry, entryIndex) =>
         entry.rects.map((rect, index) => (

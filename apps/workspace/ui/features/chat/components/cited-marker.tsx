@@ -45,12 +45,9 @@ export const CitedMarker: FC<{
   className?: string
   attr?: string
   onPress?: () => void
-  /** Someone points at what this marker cites, here or on its card. */
-  lit?: boolean
-  onLight?: (on: boolean) => void
   onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>, peek: HoverPopover) => void
   children: (shown: ShownPeek) => ReactNode
-}> = ({ number, name, description, tint, sheetTitle, inText = true, className, attr, onPress, lit = false, onLight, onKeyDown, children }) => {
+}> = ({ number, name, description, tint, sheetTitle, inText = true, className, attr, onPress, onKeyDown, children }) => {
   const t = useTranslations(chatCopy)
   const peek = useHoverPopover()
   const touch = useCoarsePointer()
@@ -63,16 +60,7 @@ export const CitedMarker: FC<{
         type="button"
         data-attr={attr}
         data-citation-marker={number}
-        data-lit={lit || undefined}
         {...peek.triggerProps}
-        onPointerEnter={(event) => {
-          onLight?.(true)
-          peek.triggerProps.onPointerEnter(event)
-        }}
-        onPointerLeave={(event) => {
-          onLight?.(false)
-          peek.triggerProps.onPointerLeave(event)
-        }}
         onFocus={(event) => {
           if (comingBack.delete(event.currentTarget) || touch) peek.triggerProps.onPointerDown()
           else peek.triggerProps.onFocus()
@@ -91,7 +79,6 @@ export const CitedMarker: FC<{
           !inText && OUT_OF_TEXT,
           PRESSABLE,
           'focus-visible:ring-2 focus-visible:ring-ring/50',
-          'data-lit:shadow-[0_0_0_1px_color-mix(in_oklch,var(--foreground)_60%,transparent)]',
           'hover:brightness-95 dark:hover:brightness-125',
           !tint && PENDING_LOOK,
           className

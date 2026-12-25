@@ -8,7 +8,7 @@ import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
-import { PageAhead, PdfDocumentView } from '@/features/knowledge'
+import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
 import { PageDocument, type PageDiscussion } from '../../pages'
 import { EVIDENCE_INK } from '@/shared/cards/look'
@@ -46,7 +46,6 @@ import { holds, looking } from '../../lib/file-view-machine'
 import type { ViewMeeting } from './view-round'
 
 const CITED_PLACE_TINT = EVIDENCE_INK
-const seeksPassage = ({ viewerTarget }: DocumentViewState): boolean => Boolean(viewerTarget?.page && viewerTarget.passage)
 const NO_ROOMS: readonly RoomView[] = []
 
 export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewState; meeting: ViewMeeting; fileMenu: readonly ActionMenuEntry[] }): JSX.Element {
@@ -71,7 +70,7 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
       tabIndex={0}
       className={cn(
         hasLifted && '[&_[data-page-keys]]:opacity-0',
-        (awaitsSheet || hasLifted) && '[&_[data-page-ahead]]:invisible',
+        (awaitsSheet || hasLifted) && '[&_[data-testid=pdf-page-placeholder]]:invisible',
         hasLifted && !awaitsSheet && '[&_[data-page-keys]]:duration-quick [&_[data-page-keys]]:transition-opacity [&_[data-page-keys]]:ease-out',
         'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:ring-inset',
         fillsWell
@@ -139,8 +138,8 @@ function PlanContent({
   }
   if (state.opensAsPage) return <PlanPage state={state} well={well} />
   if (loading) {
-    if (surface.kind === 'pages' && !surface.converted) return <PageAhead takesOver={seeksPassage(state)} />
-    return <PageMock skeleton caption={surface.kind === 'pages' ? t('preview.renditionPending') : undefined} />
+    const converting = surface.kind === 'pages' && surface.converted
+    return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
   }
   if (previewText) return <PlanText state={state} fileMenu={fileMenu} />
   if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} fileMenu={fileMenu} /> : <PlanPicture state={state} />
@@ -245,7 +244,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     look: plan.look,
   })
   const awaitsSheet = useIsSheetOnItsWay(file.id)
-  if (!state.wellSeen) return awaitsSheet ? <></> : <PageAhead takesOver={seeksPassage(state)} />
+  if (!state.wellSeen) return awaitsSheet ? <></> : <PageMock skeleton />
   return (
     <ReviewStageContext.Provider value={stage}>
       <PdfDocumentView

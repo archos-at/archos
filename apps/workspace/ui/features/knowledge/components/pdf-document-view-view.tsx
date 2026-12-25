@@ -14,10 +14,11 @@ import { SIMILAR_PASSAGE_TEXT_MIN } from '@/lib/similar-passages/types'
 import { MIN_SEARCH_QUERY, normalizePassage } from '../lib/passage-highlight'
 import { stepZoom } from '../lib/pdf-zoom'
 
-import { PageStand } from './page-ahead'
+import { PageSheet } from './pdf-viewer-atoms'
 import { PdfThumbnailRail } from './pdf-thumbnail-rail'
 import { PdfControls, PdfSearchBar } from './pdf-viewer-toolbar'
 
+import { PLACEHOLDER_PAGE_ASPECT } from './pdf-document-view-helpers'
 import { PdfFailure, PdfPasswordPrompt, QuoteBar } from './pdf-document-view-chrome'
 import { PdfPageCanvas } from './pdf-page-canvas'
 
@@ -26,7 +27,7 @@ import type { PdfDocumentViewController } from './use-pdf-document-view-controll
 const FOOT_CLEAR_PX = 16
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { isInPlace, before, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -51,8 +52,6 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
     )
   }
 
-  const isHere = Boolean(doc) && isInPlace
-
   return (
     <div
       className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}
@@ -72,14 +71,6 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
           />
         )}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <PageStand before={before} isHere={isHere} bleed={bleed}>
-            {!doc && (
-              <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-muted-foreground delay-700 motion-reduce:animate-none">
-                <Spinner size="sm" />
-                {t('viewer.loading')}
-              </span>
-            )}
-          </PageStand>
           {/* Focusable on purpose. A bare scrollable div is not reachable by
               keyboard in most engines, so without a tabindex a keyboard-only
               reader could tab to the zoom buttons and still have no way to move
@@ -110,12 +101,32 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                 : undefined
             }
           >
+            {/* PAGE-SHAPED while it loads: the same sheet a page is drawn on,
+                at the width the first page will take and the ISO 216 proportion
+                most documents here have, so the document arrives INTO it. */}
+            {!doc && (
+              <div className="my-auto flex flex-col items-center">
+                <PageSheet
+                  data-testid="pdf-page-placeholder"
+                  className="flex w-full justify-center pt-16"
+                  style={{
+                    width: targetWidth || undefined,
+                    aspectRatio: `1 / ${PLACEHOLDER_PAGE_ASPECT}`,
+                  }}
+                >
+                  <span className="inline-flex items-center gap-2 self-start text-sm text-muted-foreground">
+                    <Spinner size="sm" />
+                    {t('viewer.loading')}
+                  </span>
+                </PageSheet>
+              </div>
+            )}
             {/* `relative`: the quote bar is positioned against this stack, so it
                 travels with the words it is offering to quote. `w-fit min-w-full`:
                 zoomed past the frame, the stack is as wide as its widest page and
                 scrolls sideways from its left edge instead of being clipped on
                 both. */}
-            <div ref={setContentNode} className={cn('relative mx-auto my-auto flex w-fit min-w-full shrink-0 flex-col items-center gap-3', isInPlace ? 'duration-base transition-opacity ease-out motion-reduce:transition-none' : 'opacity-0')}>
+            <div ref={setContentNode} className="relative mx-auto my-auto flex w-fit min-w-full shrink-0 flex-col items-center gap-3">
               {quote && (quoteFormat || onFindSimilar) && (
                 <QuoteBar
                   selection={quote}
@@ -194,7 +205,6 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
 
           <div
             data-testid="pdf-controls-dock"
-            data-controls-dock=""
             className={cn(
               'pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3',
               coveredFootPx > 0 && 'invisible',

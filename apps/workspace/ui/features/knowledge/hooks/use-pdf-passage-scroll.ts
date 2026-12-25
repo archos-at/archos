@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 import { scrollTravel } from '@/components/motion'
@@ -26,8 +26,6 @@ export interface PdfPassageScrollArgs {
   pageRefs: RefObject<Map<number, HTMLDivElement>>
   pageWidths: RefObject<Map<number, number>>
   foundRef: RefObject<boolean>
-  /** The width a page has at 100 %: it changes while the view around it still opens. */
-  fitWidth: number
 }
 
 export function usePdfPassageScroll({
@@ -45,7 +43,6 @@ export function usePdfPassageScroll({
   pageRefs,
   pageWidths,
   foundRef,
-  fitWidth,
 }: PdfPassageScrollArgs) {
   const registerPage = useCallback((number: number, node: HTMLDivElement | null) => {
     if (node) pageRefs.current.set(number, node)
@@ -129,28 +126,6 @@ export function usePdfPassageScroll({
     if (regionsOnPage && passagePage === page) scrollToRegion(false)
     else pageRefs.current.get(passagePage)?.scrollIntoView({ block: 'start' })
   }, [doc, page, passagePage, hit, defaultAspect, regionsOnPage, scrollToRegion])
-
-  const isRead = useRef(false)
-  useEffect(() => {
-    const frameNode = scrollRef.current
-    if (!frameNode) return
-    const read = (): void => {
-      isRead.current = true
-    }
-    const signs = ['wheel', 'pointerdown', 'keydown'] as const
-    for (const sign of signs) frameNode.addEventListener(sign, read, { passive: true })
-    return () => {
-      for (const sign of signs) frameNode.removeEventListener(sign, read)
-    }
-  }, [doc, scrollRef])
-  useEffect(() => {
-    isRead.current = false
-  }, [passagePage, regionsOnPage])
-  useEffect(() => {
-    if (!doc || fitWidth <= 0 || !regionsOnPage || passagePage !== page || isRead.current) return
-    const raf = requestAnimationFrame(() => scrollToRegion(false))
-    return () => cancelAnimationFrame(raf)
-  }, [fitWidth]) // eslint-disable-line react-hooks/exhaustive-deps -- only a page that changed its width under an unread passage goes back to it
 
   return { registerPage, registerWidth, regionsOnPage, scrollToRegion, scrollToRects, revealPassage, handlePassage, handleMiss, radius }
 }

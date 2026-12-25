@@ -1,7 +1,7 @@
 import { setup, type SnapshotFrom } from 'xstate'
 
 /** What the footer's one drawer can hold. One at a time: opening another swaps it. */
-export const FOOTER_PANELS = ['details', 'reasons'] as const
+export const FOOTER_PANELS = ['sources', 'details', 'reasons'] as const
 export type FooterPanel = (typeof FOOTER_PANELS)[number]
 
 export type AnswerFooterEvent =
@@ -35,6 +35,7 @@ export const answerFooterMachine = setup({
   initial: 'closed',
   states: {
     closed: { on: { toggle: openOn(null), open: openOn(null) } },
+    sources: panelState('sources'),
     details: panelState('details'),
     reasons: panelState('reasons'),
   },

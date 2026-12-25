@@ -25,7 +25,7 @@ const chipButtonClasses = cn(
 
 export type CitationVariant = 'chip' | 'card'
 
-export type CitationDetail = 'full' | 'name-only' | 'title'
+export type CitationDetail = 'full' | 'name-only'
 
 const cardButtonClasses = cn(
   'flex w-full cursor-pointer gap-3 rounded-surface border bg-card p-3 text-left hover:bg-sheet-hover',
@@ -106,7 +106,7 @@ export const CitationFace: FC<CitationFaceProps> = ({
   const restates = (candidate: string, of: string | undefined): boolean =>
     !!candidate && norm(of).includes(norm(candidate))
   const full = detail === 'full'
-  const showExcerpt = detail !== 'title' && !!excerpt && !restates(excerpt, headline) && !restates(excerpt, locator)
+  const showExcerpt = !!excerpt && !restates(excerpt, headline) && !restates(excerpt, locator)
   const showLocator = full && !!locator && !restates(locator, headline)
 
   return (
@@ -164,15 +164,14 @@ type ChipFaceButtonProps = Omit<CitationFaceProps, 'variant'> & {
 export const ChipFaceButton: FC<ChipFaceButtonProps> = ({ className, peek, onOpen, resolving, ...face }) => {
   const t = useTranslations(chatCopy)
   const name = t('sourcePreview.chipAria', { label: face.label })
-  const { ref, onClick: pin } = peek.triggerProps
-  const opens = face.detail === 'title' ? { ref, onClick: onOpen ?? pin } : { ...peek.triggerProps, onClick: onOpen }
   return (
     <button
       data-attr={onOpen ? 'chat-open' : undefined}
       type="button"
       className={cn(faceClasses(face.variant), className)}
       style={faceStyle(face.variant, face.signal)}
-      {...opens}
+      {...peek.triggerProps}
+      onClick={onOpen}
       aria-busy={resolving || undefined}
       aria-label={name}
       title={onOpen && !face.citation ? name : undefined}
