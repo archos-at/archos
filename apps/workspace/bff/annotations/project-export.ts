@@ -1,6 +1,5 @@
 import 'server-only'
 import { UnprocessableError } from '@/lib/api/errors'
-import type { DocBlock } from '@/lib/answer-export/blocks'
 import { paragraph } from '@/lib/answer-export/blocks'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { ME } from '@/lib/auth/me'
@@ -11,6 +10,7 @@ import type { Translator } from '@/i18n/translate'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatCalendarDay } from '@/lib/format'
 import type { ProjectIssueView } from '@/lib/project-issues/wire'
+import type { PdfBlock } from '@/lib/pdf/blocks-to-pdf'
 import type { CoverFact } from '@/lib/pdf/branding'
 import { protocolFileNameOf } from './export-request'
 import {
@@ -65,19 +65,19 @@ export function buildProjectProtocol(
   issues: readonly ProjectIssueView[]
 ): Protocol {
   const f = formatters(locale, header.exportedAt)
-  const issueBlocks: DocBlock[] =
+  const issueBlocks: PdfBlock[] =
     issues.length === 0
       ? []
       : [
           { kind: 'heading', level: 2, text: t('openPoints.fromChats') },
-          ...issues.flatMap((issue): DocBlock[] => [
+          ...issues.flatMap((issue): PdfBlock[] => [
             { kind: 'heading', level: 3, text: t('openPoints.export.issue', { number: issue.number }) },
             ...(issue.assigneeName ? [paragraph(t('openPoints.export.assignee', { name: issue.assigneeName }), 'meta')] : []),
             ...(issue.dueOn ? [paragraph(t('openPoints.export.dueOn', { date: formatCalendarDay(issue.dueOn, locale) }), 'meta')] : []),
             paragraph(issue.body),
           ]),
         ]
-  const documentBlocks = (group: ProjectProtocolGroup): DocBlock[] => [
+  const documentBlocks = (group: ProjectProtocolGroup): PdfBlock[] => [
     { kind: 'heading', level: 2, text: group.documentName },
     ...group.selection.marks.flatMap((annotation) => entryBlocks(annotation, t, f)),
     ...(group.selection.proposals.length > 0
