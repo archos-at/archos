@@ -228,13 +228,6 @@ class UploadOrchestratorImpl {
     toast.info(getStoreTranslator(filesCopy)('uploads.stillReading'), { id: STILL_READING_TOAST_ID })
   }
 
-  async refreshFilesForSession(sessionId: string): Promise<void> {
-    if (sessionId === this.currentSessionId) {
-      this.lastLoadedSessionId = null
-      await this.loadFilesForSession(sessionId)
-    }
-  }
-
   cleanup(): void {
     this.stopSessionPolling()
     this.documentWatch.stop()

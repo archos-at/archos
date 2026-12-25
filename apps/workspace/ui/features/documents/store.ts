@@ -121,10 +121,6 @@ export const useDocumentsStore = create<DocumentsStore>()(
         )
       },
 
-      clearTrackedFiles: () => {
-        set({ trackedFiles: [] }, false, 'clearTrackedFiles')
-      },
-
       clearFilesForCollection: (collectionName) => {
         set(
           (state) => ({
@@ -235,12 +231,3 @@ export const useDocumentsStore = create<DocumentsStore>()(
     { name: 'DocumentsStore' }
   )
 )
-
-export const selectFilesInProgress = (state: DocumentsState): TrackedFile[] =>
-  state.trackedFiles.filter((f) => f.status === 'uploading' || f.status === 'ingesting')
-
-export const selectCompletedFiles = (state: DocumentsState): TrackedFile[] =>
-  state.trackedFiles.filter((f) => f.status === 'success')
-
-export const selectFailedFiles = (state: DocumentsState): TrackedFile[] =>
-  state.trackedFiles.filter((f) => f.status === 'failed')

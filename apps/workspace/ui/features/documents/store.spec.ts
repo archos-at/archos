@@ -2,12 +2,8 @@
  * @vitest-environment node
  */
 import { describe, test, expect, beforeEach } from 'vitest'
-import {
-  useDocumentsStore,
-  selectFilesInProgress,
-} from './store'
-import { asStoreState, type DeepPartial } from '@/test-utils/store-fixtures'
-import type { DocumentsState, TrackedFile, FileInfo } from './types'
+import { useDocumentsStore } from './store'
+import type { TrackedFile, FileInfo } from './types'
 
 describe('useDocumentsStore', () => {
   beforeEach(() => {
@@ -303,24 +299,6 @@ describe('useDocumentsStore', () => {
       useDocumentsStore.getState().setFilesFromServer('session-1', serverFiles)
 
       expect(useDocumentsStore.getState().trackedFiles).toHaveLength(0)
-    })
-  })
-
-  describe('selectors', () => {
-    test('selectFilesInProgress returns uploading and ingesting files', () => {
-      const state: DeepPartial<DocumentsState> = {
-        trackedFiles: [
-          { id: '1', fileName: 'a.pdf', fileSize: 100, status: 'uploading' as const, progress: 50 },
-          { id: '2', fileName: 'b.pdf', fileSize: 100, status: 'ingesting' as const, progress: 75 },
-          { id: '3', fileName: 'c.pdf', fileSize: 100, status: 'success' as const, progress: 100 },
-          { id: '4', fileName: 'd.pdf', fileSize: 100, status: 'failed' as const, progress: 0 },
-        ],
-      }
-
-      const inProgress = selectFilesInProgress(asStoreState<DocumentsState>(state))
-
-      expect(inProgress).toHaveLength(2)
-      expect(inProgress.map((f) => f.id)).toEqual(['1', '2'])
     })
   })
 })

@@ -97,7 +97,6 @@ export interface DocumentsActions {
   dismissTrackedFiles: (ids: string[]) => void
   unmarkRecentlyDeleted: (file: TrackedFile) => void
   removeRecentlyDeletedIds: (ids: string[]) => void
-  clearTrackedFiles: () => void
   clearFilesForCollection: (collectionName: string) => void
 
   setUploading: (loading: boolean) => void
