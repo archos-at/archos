@@ -29,10 +29,16 @@ class UpdateOutbox:
             return self._read()[0][:MOST_OUTCOMES_A_SYNC]
 
     def add(
-        self, version: str, part: UpdatePart, outcome: UpdateOutcomeKind, reason: str | None = None, once: bool = True
+        self,
+        version: str,
+        part: UpdatePart,
+        outcome: UpdateOutcomeKind,
+        reason: str | None = None,
+        once: bool = True,
+        at: str | None = None,
     ) -> bool:
         """Once: the same outcome of the same version and reason is told only the first time, also across restarts."""
-        told = UpdateOutcome(version=version, part=part, outcome=outcome, reason=reason, at=moment())
+        told = UpdateOutcome(version=version, part=part, outcome=outcome, reason=reason, at=at or moment())
         key = f"{version}/{part}/{outcome}/{reason or ''}"
         with self.lock:
             pending, remembered = self._read()

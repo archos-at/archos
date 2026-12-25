@@ -315,7 +315,9 @@ def test_a_withdrawn_or_bad_version_is_never_taken(tmp_path, key):
     assert updating.outbox.pending() == []
 
 
-def test_the_computer_s_updater_is_handed_the_installer_and_what_it_installed_is_told_as_ours(tmp_path, key):
+def test_the_computer_s_updater_is_handed_the_installer_and_what_it_installed_is_told_as_ours_when_it_happened(
+    tmp_path, key
+):
     handed = []
     installed = InstallerOutcome(version="0.1.0.148", outcome="installed", reason=None, at="2026-12-24T22:00:00Z")
     updating = updater(
@@ -337,8 +339,8 @@ def test_the_computer_s_updater_is_handed_the_installer_and_what_it_installed_is
     )
     assert given.release == offered.release.model_dump(by_alias=True)
     assert taken_back is None
-    assert [(one.version, one.part, one.outcome) for one in updating.outbox.pending()] == [
-        ("0.1.0.148", "installer", "installed")
+    assert [(one.version, one.part, one.outcome, one.at) for one in updating.outbox.pending()] == [
+        ("0.1.0.148", "installer", "installed", "2026-12-24T22:00:00Z")
     ]
 
 

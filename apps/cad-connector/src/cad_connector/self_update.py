@@ -134,7 +134,7 @@ class SelfUpdate:
             offer = offer_from(release, update.installer, update.withdrawn)
         self.hand_to_computer(offer, self.policy())
         for one in self.computer_outcomes():
-            self.outbox.add(one.version, "installer", one.outcome, one.reason)
+            self.outbox.add(one.version, "installer", one.outcome, one.reason, at=one.at)
 
     def _look_back(self, running: Path | None) -> None:
         if running is not None:
