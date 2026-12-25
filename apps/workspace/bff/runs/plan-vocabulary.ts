@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+
 export const LEGACY_PLAN_GENRE: Readonly<Record<string, string>> = {
   pruefbericht: 'inspection_report',
   aktenvermerk: 'file_note',
@@ -16,9 +18,6 @@ export const LEGACY_PLAN_KEYS: Readonly<Record<string, string>> = {
   ausgeschlossen: 'excluded',
   unterlagen: 'documents',
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export function modernizePlan<T>(raw: T): T | Record<string, unknown> {
   if (!isRecord(raw)) return raw

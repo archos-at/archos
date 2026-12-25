@@ -1,4 +1,5 @@
 import 'server-only'
+import { isAuthzRefusal } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireResourceAccess } from '@/lib/sharing/access'
 
@@ -18,7 +19,9 @@ export async function stillMayWatchConversation(
   try {
     await requireConversationSpectator(session, conversationId)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isAuthzRefusal(error)) return false
+    console.warn(`[live] re-check of ${conversationId} failed, keeping the stream until the next one:`, error)
+    return true
   }
 }

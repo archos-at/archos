@@ -137,30 +137,27 @@ const useDataSourceSessionRestore = (): void => {
 
 const useThemePreferenceSync = (): void => {
   const setTheme = useLayoutStore((state) => state.setTheme)
-  const hydratedRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
-    void fetchUserPreferences()
-      .then((prefs) => {
-        if (!cancelled && isThemeMode(prefs.theme)) {
-          setTheme(prefs.theme)
-        }
-      })
-      .finally(() => {
-        hydratedRef.current = true
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [setTheme])
-
-  useEffect(() => {
-    return useLayoutStore.subscribe((state, prev) => {
-      if (!hydratedRef.current || state.theme === prev.theme) return
+    let chosenHere = false
+    let applyingSaved = false
+    const stopSaving = useLayoutStore.subscribe((state, prev) => {
+      if (applyingSaved || state.theme === prev.theme) return
+      chosenHere = true
       void patchUserPreferences({ theme: state.theme })
     })
-  }, [])
+    void fetchUserPreferences().then((prefs) => {
+      if (cancelled || chosenHere || !isThemeMode(prefs.theme)) return
+      applyingSaved = true
+      setTheme(prefs.theme)
+      applyingSaved = false
+    })
+    return () => {
+      cancelled = true
+      stopSaving()
+    }
+  }, [setTheme])
 }
 
 const ThemeWrapper = ({ children }: { children: ReactNode }): ReactNode => {

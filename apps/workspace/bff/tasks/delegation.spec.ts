@@ -45,7 +45,6 @@ import * as repository from './repository'
 import { recordSubmission } from './run-moves'
 import {
   delegateTask,
-  TASK_GOAL_MAX_CHARS,
 } from './delegation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -281,12 +280,38 @@ describe('delegateTask', () => {
     ).rejects.toBeInstanceOf(UnprocessableError)
   })
 
-  it('refuses an empty or over-long goal before anything is written', async () => {
+  it('takes a reviewer’s whole comment as the goal, longer than what the delegate route takes', async () => {
+    const comment = 'Die Fluchtweglänge stimmt nicht. '.repeat(120).trim()
+
+    const { run } = await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: comment,
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment },
+      sourceText: '# Befund',
+    })
+
+    expect(run?.status).toBe('running')
+    expect(insertedDefinition.plan.prompt).toContain(comment)
+  })
+
+  it('fails a revision whose earlier text could not be read, on the run in words, and submits nothing', async () => {
+    const { run } = await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: 'Abschnitt 3 präzisieren',
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment: 'Abschnitt 3 präzisieren' },
+      sourceText: null,
+    })
+
+    expect(submitAgentRun).not.toHaveBeenCalled()
+    expect(run?.status).toBe('failed')
+    expect(run?.error).toContain('ließ sich nicht lesen')
+  })
+
+  it('refuses an empty goal before anything is written', async () => {
     await expect(
       delegateTask(session, { projectId: PROJECT, kind: 'document', goal: '   ' }),
-    ).rejects.toBeInstanceOf(UnprocessableError)
-    await expect(
-      delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'x'.repeat(TASK_GOAL_MAX_CHARS + 1) }),
     ).rejects.toBeInstanceOf(UnprocessableError)
     expect(repository.insertDefinition).not.toHaveBeenCalled()
   })

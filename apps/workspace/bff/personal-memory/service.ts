@@ -129,6 +129,19 @@ async function correctPersonalMemoryItem(
   return { item, created: outcome === 'replaced' }
 }
 
+async function restatePersonalMemoryItem(
+  owner: PersonalMemoryOwner,
+  existing: PersonalMemoryItem,
+  note: NewPersonalNote
+): Promise<{ item: PersonalMemoryItem; created: false }> {
+  const topic = note.topic ? resolveTopic(note.topic, await ownerTopicNames(owner)) : null
+  const item = await touchPersonalMemory(owner, existing.id, topic, {
+    ...(note.provenanceType === 'user' ? { provenanceType: note.provenanceType } : {}),
+    ...(note.pinned ? { pinned: true } : {}),
+  })
+  return { item: item ?? existing, created: false }
+}
+
 export async function createPersonalMemoryItem(
   owner: PersonalMemoryOwner,
   note: NewPersonalNote
@@ -136,11 +149,7 @@ export async function createPersonalMemoryItem(
   if (note.supersedesContent) return correctPersonalMemoryItem(owner, note.supersedesContent, note)
   const { content, contentKey } = await storable(owner.organizationId, note.content)
   const existing = await findPersonalMemoryByContentKey(owner, contentKey)
-  if (existing) {
-    const topic = note.topic ? resolveTopic(note.topic, await ownerTopicNames(owner)) : null
-    const item = await touchPersonalMemory(owner, existing.id, topic)
-    return { item: item ?? existing, created: false }
-  }
+  if (existing) return restatePersonalMemoryItem(owner, existing, note)
   const topic =
     note.topic === undefined ? null : resolveTopic(note.topic, await ownerTopicNames(owner))
   try {
@@ -162,14 +171,20 @@ export async function createPersonalMemoryItem(
     if (!isUniqueViolation(error)) throw error
     const winner = await findPersonalMemoryByContentKey(owner, contentKey)
     if (!winner) throw error
-    return { item: winner, created: false }
+    return restatePersonalMemoryItem(owner, winner, note)
   }
 }
 
 export async function editPersonalMemoryItem(
   owner: PersonalMemoryOwner,
   id: string,
-  patch: { kind?: PersonalMemoryKind; content?: string; pinned?: boolean; topic?: string | null }
+  patch: {
+    kind?: PersonalMemoryKind
+    content?: string
+    provenanceType?: 'user'
+    pinned?: boolean
+    topic?: string | null
+  }
 ): Promise<PersonalMemoryItem | null> {
   const { topic: rawTopic, ...rest } = patch
   const topic =

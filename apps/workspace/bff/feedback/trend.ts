@@ -11,11 +11,6 @@ export interface FeedbackTrendDay {
   rate: number | null
 }
 
-export function feedbackWindowStart(windowDays: number, now: Date = new Date()): Date {
-  const days = Math.max(1, Math.floor(windowDays))
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1)))
-}
-
 export const MIN_TREND_VOTES = 5
 
 export function fillTrendWindow(

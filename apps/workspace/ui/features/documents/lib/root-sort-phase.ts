@@ -1,4 +1,4 @@
-import { RootSortRequestError } from '@/lib/filing/root-sort-client'
+import { RequestError } from '@/lib/api/json-client'
 import {
   ROOT_SORT_WORKING_STATUSES,
   type RootSortRunStatus,
@@ -46,5 +46,5 @@ export function phaseOf(
 }
 
 export function isSortConflict(error: unknown): boolean {
-  return error instanceof RootSortRequestError && error.status === 409
+  return error instanceof RequestError && error.status === 409
 }

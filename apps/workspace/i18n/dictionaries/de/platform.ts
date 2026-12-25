@@ -975,6 +975,7 @@ export const platform: typeof en.platform = {
       alwaysConfirm: 'Immer ausliefern',
       categoryLabel: 'Kategorie',
       noCategory: 'Keine Kategorie',
+      categoriesError: 'Die Kategorien konnten nicht geladen werden.',
       metaError: 'Die Einstellung konnte nicht gespeichert werden.',
       staleTitle: 'Jemand anderes hat diesen Skill gespeichert',
       staleDescription:

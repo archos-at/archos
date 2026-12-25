@@ -3,9 +3,7 @@
 import { type FC, useCallback, useEffect, useState } from 'react'
 import { ChartNoAxesColumn } from 'lucide-react'
 
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
+import { PreferenceSwitchCard } from '@/components/settings/preference-switch-card'
 import { useTranslations } from '@/i18n'
 import { profileCopy } from '@/i18n/namespaces/profile'
 import { isPosthogOptedOut, optInPosthog, optOutPosthog } from '@/lib/analytics/posthog'
@@ -31,28 +29,15 @@ export const UsageAnalyticsSettings: FC<UsageAnalyticsSettingsProps> = ({ availa
   if (!available) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ChartNoAxesColumn className="size-4 text-muted-foreground" aria-hidden />
-          {t('title')}
-        </CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Field orientation="horizontal">
-          <div className="flex min-w-0 flex-col gap-1">
-            <FieldLabel htmlFor="usage-analytics-toggle">{t('label')}</FieldLabel>
-            <FieldDescription>{t('hint')}</FieldDescription>
-          </div>
-          <Switch
-            id="usage-analytics-toggle"
-            checked={enabled}
-            onCheckedChange={handleChange}
-            aria-label={t('label')}
-          />
-        </Field>
-      </CardContent>
-    </Card>
+    <PreferenceSwitchCard
+      icon={ChartNoAxesColumn}
+      id="usage-analytics-toggle"
+      title={t('title')}
+      description={t('description')}
+      label={t('label')}
+      hint={t('hint')}
+      checked={enabled}
+      onChange={handleChange}
+    />
   )
 }

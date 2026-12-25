@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
-import { ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
 import type { ProposalResponse } from '@/lib/proposals/types'
 import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
@@ -116,7 +116,7 @@ describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
   })
 
   test('says so when someone decided first', async () => {
-    german(client({ apply: vi.fn(async () => Promise.reject(new ProposalRequestError(409, 'CONFLICT', 'decided'))) }))
+    german(client({ apply: vi.fn(async () => Promise.reject(new RequestError(409, 'CONFLICT', 'decided'))) }))
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
     await confirm(await screen.findByTestId('norm-dialog'))
     expect(await screen.findByRole('status')).toHaveTextContent('Jemand hat schon entschieden.')

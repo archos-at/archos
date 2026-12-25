@@ -208,7 +208,7 @@ export const minutesContentSchema = z.object({
 })
 export type MinutesContent = z.infer<typeof minutesContentSchema>
 
-export const minutesDraftResponseSchema = z.object({
+const minutesDraftResponseSchema = z.object({
   content: minutesContentSchema,
   candidates: z.array(minutesPersonSchema.extend({ ticked: z.boolean() })),
 })

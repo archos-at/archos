@@ -77,6 +77,21 @@ describe.skipIf(!url)('inbox paging against Postgres', () => {
     }
   })
 
+  it('finds who still holds an open notice among the people asked for, whoever else was told before them', async () => {
+    const groupKey = `base_knowledge.new_edition:organization:${ORG}:b1600`
+    const told = ['user_anna', ...Array.from({ length: 50 }, (_, index) => `user_former_${index}`), 'user_ben']
+    await asMe(async () => {
+      for (const [index, recipient] of told.entries()) {
+        await db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable, created_at)
+          values (${ORG}, ${recipient}, 'base_knowledge.new_edition', 'organization', ${ORG}, ${groupKey}, true,
+                  timestamptz '2026-10-01 10:00:00+00' + ${index}::bigint * interval '1 second')`)
+      }
+    })
+    expect(await asMe(() => repo.openRecipientsOfGroup(ORG, groupKey, ['user_ben', 'user_new']))).toEqual(['user_ben'])
+    expect(await asMe(() => repo.openRecipientsOfGroup(ORG, groupKey))).toEqual(told)
+  })
+
   it('orders by the stored microsecond, then by id', async () => {
     const all = await asMe(() => repo.listInboxItems(ORG, ME, { limit: 100, types: repo.EVERY_INBOX_TYPE }))
     const keys = all.map((row) => [BigInt(row.listedAtMicros ?? '0'), row.id] as const)

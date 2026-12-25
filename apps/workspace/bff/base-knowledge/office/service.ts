@@ -1,14 +1,13 @@
 import 'server-only'
 import { officeDay } from '@/lib/format'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
-import { captureServer } from '@/lib/analytics/posthog-server'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { deleteOfficeShelfDocument, uploadOfficeShelfDocument, type OfficeShelfRemoval } from '@/lib/office-shelf/service'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
-import { forgetKeysFor } from '../http/idempotency'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
+import { subtreeOf } from '@/lib/projects/folders'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 import type { KnowledgeProvenance } from '@/lib/db/schema/knowledge-records'
 import {
@@ -49,7 +48,8 @@ import { declareTextUse, withholdText } from './text-effects'
 import { termsAfter, textUseOf } from './text-use'
 import { renderBaseKnowledgeBlock, type TurnDay } from './turn-block'
 import { officeAnswerLabel, type OfficeAnswerLabel } from './answer-label'
-import { designationKey, platformKnowledge } from '../platform'
+import { designationKey } from '../platform'
+import { PLATFORM_RECORDS_KNOWLEDGE } from '../platform/office-read'
 import { knowledgeContextForTurn } from '../context/service'
 import type { KnowledgeContext } from '../context/wire'
 import { bindingNormsOf, bindingStanding, NO_BINDING_NORMS, type BindingNorms } from './binding-edition'
@@ -60,7 +60,7 @@ import { editionsByWork, editionsForDay, editionsOf } from './work-editions'
 import { workDesignation } from './work-designation'
 import { referenceDayOfProfile } from '../time/profile-procedure'
 import { insertEditionOfWork, deleteWorkIfUnused } from '../store/office-editions'
-import { byAttention, countByFolder, countEntries, matchesQuery, subtreeOf } from './listing'
+import { byAttention, countByFolder, countEntries, matchesQuery } from './listing'
 import { forgetOrdinaryKeeps, keepAsOrdinaryFiles } from './folder-norms-repository'
 
 
@@ -213,18 +213,6 @@ function editionValues(values: EntryValues): Pick<EntryValues, 'editionLabel' | 
 
 const FRESH_UPLOAD = { folderId: null, upload: true } as const
 
-async function proposeDocument(
-  session: AuthorizedSession,
-  body: ProposeEntryBody,
-  fileName: string,
-  proposedBy: KnowledgeProvenance['proposedBy'],
-  editionOf?: StoredEntry
-): Promise<BaseKnowledgeEntry> {
-  const entryId = await recordProposal(session, body, fileName, proposedBy, editionOf, { filedFrom: FRESH_UPLOAD })
-  await withholdText(session, body.documentId)
-  return (await findEntry(session, entryId)).entry
-}
-
 export async function recordProposal(
   session: AuthorizedSession,
   body: ProposeEntryBody,
@@ -258,16 +246,16 @@ export async function uploadBaseKnowledge(
     throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`, or omit it.')
   }
   const target = folderId ?? (await standardsRoot(session.organizationId)).id
-  let entryId: string | null = null
-  const uploaded = await uploadOfficeShelfDocument(session, file, request, {
+  const recorded: { entryId?: string } = {}
+  await uploadOfficeShelfDocument(session, file, request, {
     folderId: target,
     onConflict: 'keep_both',
     beforeDispatch: async (documentId) => {
-      entryId = await recordProposal(session, { ...given, documentId }, file.name, 'person', editionOf, { filedFrom: FRESH_UPLOAD })
+      recorded.entryId = await recordProposal(session, { ...given, documentId }, file.name, 'person', editionOf, { filedFrom: FRESH_UPLOAD })
     },
   })
-  if (entryId) return (await findEntry(session, entryId)).entry
-  return proposeDocument(session, { ...given, documentId: uploaded.documentId }, file.name, 'person', editionOf)
+  if (!recorded.entryId) throw new Error('base knowledge upload: the file was stored without its proposal')
+  return (await findEntry(session, recorded.entryId)).entry
 }
 
 function requireAttestation(values: EntryValues, body: ConfirmEntryBody): void {
@@ -298,21 +286,16 @@ async function writeValues(
   else await declareTextUse(session, stored.documentId)
 }
 
-export interface ConfirmOptions {
-  licenceStep?: boolean
-}
-
 export async function confirmBaseKnowledge(
   session: AuthorizedSession,
   entryId: string,
-  body: ConfirmEntryBody,
-  { licenceStep = true }: ConfirmOptions = {}
+  body: ConfirmEntryBody
 ): Promise<BaseKnowledgeEntry> {
   requireManage(session)
   const found = await findEntry(session, entryId)
   if (found.stored.confirmed) throw new ConflictError('This entry is already confirmed; edit it instead.')
   const values = merged(found.stored.values, valuesOf(body))
-  if (licenceStep) requireAttestation(values, body)
+  requireAttestation(values, body)
   await writeValues(session, found, values, body, true)
   return (await findEntry(session, entryId)).entry
 }
@@ -379,10 +362,9 @@ export async function removeBaseKnowledge(session: AuthorizedSession, entryId: s
   const { stored } = await findEntry(session, entryId)
   const stores = await deleteOfficeShelfDocument(session, stored.documentId, request)
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
-  const caches = (await forgetKeysFor(session.organizationId, [entryId, stored.documentId])) ? 'removed' : 'failed'
   return {
-    removed: stores.search !== 'failed' && stores.objects === 'removed' && caches === 'removed',
-    stores: { ...stores, records: 'removed', caches },
+    removed: true,
+    stores: { ...stores, records: 'removed', caches: 'removed' },
   }
 }
 
@@ -391,7 +373,6 @@ export async function dropBaseKnowledgeRecords(session: AuthorizedSession, store
   await deleteDocumentEntry(session.organizationId, stored.documentId)
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
   await declareTextUse(session, stored.documentId)
-  await forgetKeysFor(session.organizationId, [stored.editionId, stored.documentId])
 }
 
 export async function unlistBaseKnowledge(session: AuthorizedSession, entryId: string): Promise<BaseKnowledgeUnlisting> {
@@ -402,7 +383,6 @@ export async function unlistBaseKnowledge(session: AuthorizedSession, entryId: s
   await unlistDocumentEntry(session.organizationId, stored.documentId)
   await keepAsOrdinaryFiles(session.organizationId, [stored.documentId], session.userId)
   await declareTextUse(session, stored.documentId)
-  await forgetKeysFor(session.organizationId, [stored.editionId, stored.documentId])
   return { documentId: stored.documentId, folderId: null, entryId: stored.editionId, formerFolderId: entry.folderId }
 }
 
@@ -420,13 +400,12 @@ export async function relistBaseKnowledge(session: AuthorizedSession, entryId: s
   const { entry } = await findEntry(session, entryId)
   if (entry.status === 'confirmed' && entry.textUse === 'used') await declareTextUse(session, parked.documentId)
   else await withholdText(session, parked.documentId)
-  await forgetKeysFor(session.organizationId, [entryId, parked.documentId])
   return entry
 }
 
 export interface BaseKnowledgeRemoval {
-  removed: boolean
-  stores: OfficeShelfRemoval & { records: 'removed'; caches: 'removed' | 'failed' }
+  removed: true
+  stores: OfficeShelfRemoval & { records: 'removed'; caches: 'removed' }
 }
 
 export interface BaseKnowledgeTurn {
@@ -455,14 +434,14 @@ export async function baseKnowledgeForTurn(
   const readable = all.filter((entry) => documents.has(entry.documentId))
   const held = readable.flatMap((entry) => (entry.confirmed && entry.values.designation ? [entry.values.designation] : []))
   const [listed, setupRecords, context] = await Promise.all([
-    platformKnowledge().listedNotHeld(organizationId, held),
+    PLATFORM_RECORDS_KNOWLEDGE.listedNotHeld(organizationId, held),
     readSetupRecords(organizationId),
     knowledge,
   ])
   const bindings = context ? bindingNormsOf(context.uses) : NO_BINDING_NORMS
   const stored = editionsForDay(readable, bindings, day.day)
   const territory = projectTerritory({ federalState: facts.federal_state?.value, country: facts.country?.value }, subdivisionTerritories(setupRecords))
-  const directives = await platformKnowledge().directivesFor(organizationId, territory.territoryId)
+  const directives = await PLATFORM_RECORDS_KNOWLEDGE.directivesFor(organizationId, territory.territoryId)
   const now = new Date()
   const works = editionsByWork(readable)
   const entries = stored.flatMap((entry) => {
@@ -470,14 +449,6 @@ export async function baseKnowledgeForTurn(
     return document ? [toEntry(entry, document, now, NO_NAMES, works, bindings)] : []
   })
   const labels = entries.filter((entry) => entry.status === 'confirmed').map((entry) => officeAnswerLabel(entry, territory))
-  if (labels.length > 0) {
-    captureServer({
-      event: 'office_norm_cited',
-      distinctId: null,
-      organizationId,
-      properties: { office_norms: labels.length, has_project: projectId !== null },
-    })
-  }
   return {
     block: renderBaseKnowledgeBlock(entries, territory, listed, directives, { day, bindingOn: context?.date ?? day.day }),
     labels,

@@ -39,7 +39,7 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
     onSubmit: async ({ value, formApi }) => {
       setError(null)
       try {
-        const { email } = await sendInvitation({ email: value.email.trim(), roleSlug: value.roleSlug, locale })
+        const { email } = await sendInvitation({ email: value.email.trim(), roleSlug: value.roleSlug })
         toast.success(t('invite.sent', { email }))
         formApi.reset({ email: '', roleSlug: DEFAULT_INVITATION_ROLE })
         await load()

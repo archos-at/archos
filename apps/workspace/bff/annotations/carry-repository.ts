@@ -82,7 +82,7 @@ export async function undoAcross(carried: Carried, sourceId: string, closedBy: s
     getDb().transaction(async (tx) => {
       const dismissed = await tx
         .update(documentAnnotations)
-        .set({ status: 'dismissed', closedBy, closedAt: now, carryPlace: null, carryUndone: true, ...NOT_DONE, updatedAt: now })
+        .set({ status: 'dismissed', closedBy, closedAt: now, carryPlace: null, carryUndone: true, ...NOT_DONE, delegatedBy: null, delegatedAt: null, updatedAt: now })
         .where(
           and(
             eq(documentAnnotations.organizationId, organizationId),

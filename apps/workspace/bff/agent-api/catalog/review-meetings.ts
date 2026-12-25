@@ -97,7 +97,7 @@ export const reviewMeetingOperations = [
     name: 'review-minutes-save',
     domain: 'review',
     summary: 'Keep the minutes of the ended meeting',
-    description: 'Keeps the minutes with the chosen `contents`; with `send`, each person in `distribution` gets them.',
+    description: 'Keeps the minutes with the chosen `contents`; with `send`, each colleague in `distribution` finds them in the inbox; guests get nothing.',
     method: 'POST',
     path: '/api/documents/[id]/review/minutes',
     params: documentParams,

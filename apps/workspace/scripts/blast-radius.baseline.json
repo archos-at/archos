@@ -90,6 +90,7 @@
   "bff/auth/pinned-session.ts": 562,
   "bff/auth/require-auth.ts": 606,
   "bff/auth/session.ts": 607,
+  "bff/authz/any-project-permission.ts": 552,
   "bff/authz/catalog.ts": 908,
   "bff/authz/chat.ts": 434,
   "bff/authz/decide.ts": 428,

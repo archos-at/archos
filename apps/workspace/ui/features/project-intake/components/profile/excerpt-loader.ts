@@ -1,7 +1,8 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { isCoarsePointer } from '@/components/ui/overlay-focus'
-import { documentNameLookupKey, resolveDocumentsByName } from '@/features/documents/lib/documents-by-name'
+import { resolveDocumentsByName } from '@/features/documents/lib/documents-by-name'
 import { resolveDocumentsById } from '@/features/documents/documents-by-id'
+import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { isUuidString } from '@/lib/ids'
 import { maxCanvasPixels, rasterFor } from '@/features/knowledge/lib/pdf-raster'
 import { pageTextChunks } from '@/features/knowledge/lib/pdf-text-chunks'
@@ -49,7 +50,7 @@ async function documentIdOf(projectId: string | null, evidence: DocumentEvidence
   if (isUuidString(evidence.documentId)) {
     return (await resolveDocumentsById(projectId, [evidence.documentId])).get(evidence.documentId)?.project?.id ?? null
   }
-  const named = (await resolveDocumentsByName(projectId, [evidence.fileName])).get(documentNameLookupKey(evidence.fileName))
+  const named = (await resolveDocumentsByName(projectId, [evidence.fileName])).get(documentNameMatchKey(evidence.fileName))
   const pdfs = named?.project.filter((candidate) => !candidate.contentType || candidate.contentType === 'application/pdf') ?? []
   return pdfs.length === 1 ? pdfs[0].id : null
 }

@@ -307,19 +307,8 @@ export interface ProposalRecordResult {
   recordId: string
   status: 'valid' | 'invalid' | 'written' | 'unchanged'
   revisionId: string | null
-  problems: KitProblemView[]
+  problems: import('./validate').Problem[]
   awaiting?: string[]
-}
-
-export interface KitProblemView {
-  type: string
-  code: string
-  key: string
-  recordId: string
-  pointer: string
-  detail: string
-  hint: string
-  index?: number
 }
 
 export interface ProposalView {
@@ -333,7 +322,7 @@ export interface ValidationView {
   valid: boolean
   records: number
   checks: readonly string[]
-  problems: KitProblemView[]
+  problems: import('./validate').Problem[]
 }
 
 export const MAX_CAPTURE_TEXT_CHARS = 2_000_000

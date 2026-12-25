@@ -130,11 +130,15 @@ async def list_documents(
     try:
         summaries = await get_available_documents_async(collection_name)
         await asyncio.to_thread(_merge_summaries, files, summaries)
-        await asyncio.to_thread(_attach_derived_suggestions, files, summaries)
     except Exception as e:
         logger.warning(f"Failed to merge summaries for {collection_name}: {e}")
         response.headers[READING_UNAVAILABLE_HEADER] = "1"
+        return files
 
+    try:
+        await asyncio.to_thread(_attach_derived_suggestions, files, summaries)
+    except Exception as e:
+        logger.warning("Failed to derive revision suggestions for %s: %s", collection_name, e)
     return files
 
 

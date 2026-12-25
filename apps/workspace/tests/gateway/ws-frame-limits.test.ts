@@ -202,6 +202,20 @@ describe('gateway WS frame limiting', () => {
     expect(await closedWithin(socket, 5000)).toBe(true)
   })
 
+  it('counts a person across sockets, whatever cookie each one sends', async () => {
+    const port = await startGateway()
+    const first = await openSocket(port, 'session=one')
+    const second = await openSocket(port, 'session=one; other=2')
+
+    const burst = CHAT_TURN_LIMIT.burst?.limit ?? CHAT_TURN_LIMIT.limit
+    for (let i = 0; i < burst; i++) first.write(chatTurn(i))
+    expect(await closedWithin(first, 500)).toBe(false)
+    second.write(chatTurn(burst))
+
+    expect(await closedWithin(second, 5000)).toBe(true)
+    first.destroy()
+  })
+
   it('leaves an ordinary conversational pace alone', async () => {
     const port = await startGateway()
     const socket = await openSocket(port, 'session=polite')

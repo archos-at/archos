@@ -2,14 +2,12 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { CROSS_PROJECT_MAX_PERMIT_REQUIREMENTS, CROSS_PROJECT_MAX_PERMITS } from '@/lib/cross-project/types'
 import { getDb } from '@/lib/db'
-import { documentVisibleTo, internalRead, SCREENED_ONLY, underLiveNameIndex } from '@/lib/documents/visibility'
+import { documentVisibleTo, internalRead, SCREENED_ONLY } from '@/lib/documents/visibility'
 import { documents } from '@/lib/db/schema/documents'
 import { permitRecords, permitRequirements, type PermitRecordKind, type PermitRequirementKind } from '@/lib/db/schema/permit-records'
-import { projects } from '@/lib/db/schema/projects'
 import { contentTokens, jaccardSimilarity, normalizeContentGerman } from '@/lib/knowledge/consolidation'
 import { cosineSimilaritySql, embedNote, type EmbeddedNote } from '@/lib/knowledge/embeddings'
 import { fuseHybridRelevance } from '@/lib/knowledge/recall-scoring'
-import { AmbiguousDocumentNameError } from '../documents/ambiguous-name'
 import type { LiveFolderAccess } from './live-access'
 
 export const PERMIT_MAX_RECORDS = CROSS_PROJECT_MAX_PERMITS
@@ -34,7 +32,6 @@ export interface PermitRecordInput {
   documentId: string
   collectionName: string
   fileName: string
-  restrictedFolderIds: string[] | null
   model: string
   kind: PermitRecordKind
   authority: string | null
@@ -81,44 +78,31 @@ export interface FoundPermitRecord {
 export interface PermitDocument {
   documentId: string
   projectId: string
-  projectCollection: string
   fileName: string
 }
 
-export interface PermitDocumentRef {
-  collectionName: string
-  documentId?: string
-  fileName: string
-}
-
-export async function findPermitDocument(organizationId: string, ref: PermitDocumentRef): Promise<PermitDocument | null> {
-  const rows = await getDb()
+export async function findPermitDocument(
+  organizationId: string,
+  collectionName: string,
+  documentId: string
+): Promise<PermitDocument | null> {
+  const [row] = await getDb()
     .select({
       documentId: documents.id,
       projectId: documents.projectId,
-      projectCollection: projects.collectionName,
       fileName: documents.filename,
     })
     .from(documents)
-    .innerJoin(projects, and(eq(projects.id, documents.projectId), eq(projects.organizationId, documents.organizationId)))
     .where(
       and(
         eq(documents.organizationId, organizationId),
-        eq(documents.collectionName, ref.collectionName),
-        ref.documentId
-          ? eq(documents.id, ref.documentId)
-          : and(
-              eq(documents.filename, ref.fileName),
-              eq(documents.lifecycle, 'active'),
-              underLiveNameIndex()
-            ),
+        eq(documents.collectionName, collectionName),
+        eq(documents.id, documentId),
         sql`NOT EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`,
         documentVisibleTo(internalRead('ingest'))
       )
     )
-    .limit(ref.documentId ? 1 : 2)
-  if (rows.length > 1) throw new AmbiguousDocumentNameError()
-  const [row] = rows
+    .limit(1)
   if (!row?.projectId) return null
   return { ...row, projectId: row.projectId }
 }
@@ -136,7 +120,6 @@ export async function replacePermitRecord(input: PermitRecordInput): Promise<voi
         documentId: input.documentId,
         collectionName: input.collectionName,
         fileName: input.fileName,
-        restrictedFolderIds: input.restrictedFolderIds,
         kind: input.kind,
         authority: input.authority,
         municipality: input.municipality,
@@ -152,7 +135,6 @@ export async function replacePermitRecord(input: PermitRecordInput): Promise<voi
         organizationId: input.organizationId,
         recordId: record.id,
         projectId: input.projectId,
-        restrictedFolderIds: input.restrictedFolderIds,
         position,
         kind: requirement.kind,
         content: requirement.content,
@@ -200,7 +182,6 @@ export async function searchPermitRequirements(
     .select({
       recordId: permitRequirements.recordId,
       projectId: permitRequirements.projectId,
-      position: permitRequirements.position,
       kind: permitRequirements.kind,
       content: permitRequirements.content,
       evidence: permitRequirements.evidence,

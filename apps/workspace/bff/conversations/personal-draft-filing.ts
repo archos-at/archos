@@ -1,6 +1,7 @@
 import 'server-only'
 import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { checkAgentFile } from '@/lib/documents/agent-file-check'
 import { stampAgentFile } from '@/lib/documents/agent-file-marking'
 import { renderAgentDocumentMarkdown } from '@/lib/documents/agent-document-markdown'
@@ -69,18 +70,22 @@ async function freeName(session: AuthorizedSession, filename: string, folderId: 
   return free
 }
 
-async function filedAnswer(
-  context: PersonalFilingContext,
-  documentId: string,
-  folderId: string | null,
-  outcome: FiledConversationDraft['outcome'],
-): Promise<FiledConversationDraft> {
-  const { session } = context
+async function currentVersion(session: AuthorizedSession, documentId: string): Promise<DocumentVersion> {
   const version =
     (await findOpenVersion(documentId, session.organizationId)) ??
     (await findPublishedVersion(documentId, session.organizationId))
   if (!version) throw new NotFoundError('The filed document has no version')
-  if (outcome !== 'unchanged') await recordFiling(context, documentId, version)
+  return version
+}
+
+async function filedAnswer(
+  context: PersonalFilingContext,
+  documentId: string,
+  version: DocumentVersion,
+  folderId: string | null,
+  outcome: FiledConversationDraft['outcome'],
+): Promise<FiledConversationDraft> {
+  const { session } = context
   return {
     documentId,
     versionId: version.id,
@@ -127,7 +132,7 @@ export async function fileDraftToPersonalShelf(
   )
 
   if (previous && facts.filing && facts.filing.filedAtVersion > 0 && facts.filing.filedAtVersion >= facts.version) {
-    return filedAnswer(context, previous.id, previous.folderId ?? null, 'unchanged')
+    return filedAnswer(context, previous.id, await currentVersion(session, previous.id), folderId, 'unchanged')
   }
 
   const extension = filedExtension(context.type)
@@ -152,5 +157,7 @@ export async function fileDraftToPersonalShelf(
     originConversationId: conversationId,
   })
   const outcome = previous ? (uploaded.unchanged ? 'unchanged' : 'updated') : 'filed'
-  return filedAnswer(context, uploaded.documentId, folderId, outcome)
+  const version = await currentVersion(session, uploaded.documentId)
+  await recordFiling(context, uploaded.documentId, version)
+  return filedAnswer(context, uploaded.documentId, version, folderId, outcome)
 }

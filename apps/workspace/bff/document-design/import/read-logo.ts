@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { partNamed, xmlElements, type OoxmlEntries } from '@/lib/documents/ooxml-check'
+import { jpegSize, pngSize } from '@/lib/files/picture-size'
 import { attribute, decoder, elements, first, numberOf, relationships, text } from './office-xml'
 import { say, type FoundFile, type Reading } from './reading'
 
@@ -17,27 +18,10 @@ const RASTERS: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', j
 const EMU_PER_TWIP = 635
 const LOGO_PATH = 'assets/logo.svg'
 
-function pngSize(data: DataView): [number, number] | null {
-  return data.byteLength > 24 && data.getUint32(0) === 0x89504e47 ? [data.getUint32(16), data.getUint32(20)] : null
-}
-
-/** A JPEG states its size in its start-of-frame segment. */
-function jpegSize(data: DataView): [number, number] | null {
-  if (data.byteLength < 4 || data.getUint16(0) !== 0xffd8) return null
-  for (let at = 2; at + 9 < data.byteLength; at += 2 + data.getUint16(at + 2)) {
-    const marker = data.getUint16(at)
-    if (marker >= 0xffc0 && marker <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(marker)) return [data.getUint16(at + 7), data.getUint16(at + 5)]
-    if (marker < 0xff01) return null
-  }
-  return null
-}
-
 /** The slot takes an SVG, so a picture is wrapped into one, unchanged. */
 function wrapped(bytes: Uint8Array, mediaType: string): Uint8Array | null {
-  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const size = pngSize(data) ?? jpegSize(data)
-  if (!size || size.some((side) => side === 0)) return null
-  const [width, height] = size
+  const { width, height } = pngSize(bytes) ?? jpegSize(bytes) ?? { width: 0, height: 0 }
+  if (width === 0 || height === 0) return null
   return new TextEncoder().encode(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><image width="${width}" height="${height}" href="data:${mediaType};base64,${Buffer.from(bytes).toString('base64')}"/></svg>`,
   )

@@ -34,7 +34,7 @@ import {
   defaultIngestAllowance,
   ingestAllowancePutSchema,
 } from '@/lib/budgets/ingest-allowance-contract'
-import { platformOrgBudgetPutSchema, type PlatformOrgBudget } from '@/lib/budgets/platform-contract'
+import { budgetLimitSchema, platformOrgBudgetPutSchema, type PlatformOrgBudget } from '@/lib/budgets/platform-contract'
 import { formatDecimalInput, parseDecimalInput } from '@/lib/text/parse-decimal'
 
 type LimitDraft =
@@ -45,7 +45,7 @@ const readLimit = (raw: string, locale: string): LimitDraft => {
   if (parsed.status === 'blank') return { ok: true, value: null }
   if (parsed.status === 'invalid')
     return { ok: false, message: parsed.reason === 'ambiguous' ? 'ambiguous' : 'invalid' }
-  const inRange = platformOrgBudgetPutSchema.shape.dailyLimit.safeParse(parsed.value).success
+  const inRange = budgetLimitSchema.safeParse(parsed.value).success
   return inRange ? { ok: true, value: parsed.value } : { ok: false, message: 'invalid' }
 }
 

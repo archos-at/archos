@@ -1,6 +1,5 @@
-import { ByIdResolveError } from '@/lib/documents/by-id-client'
-import { ByNameResolveError, type ByNameFetch, type ResolvedDocumentRow } from '@/lib/documents/by-name-client'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
+import { DocumentLookupError, type DocumentLookupClient, type DocumentLookupFetch, type ResolvedDocumentRow } from './document-lookup-client'
 
 export interface LookedUp<Found> {
   project: Found
@@ -8,15 +7,10 @@ export interface LookedUp<Found> {
   error: boolean
 }
 
-interface LookupClient {
-  project: (projectId: string, asked: readonly string[]) => Promise<ResolvedDocumentRow[]>
-  officeShelf: (asked: readonly string[]) => Promise<ResolvedDocumentRow[]>
-}
-
 export interface DocumentLookup<Found> {
   resolve: (projectId: string | null, asked: readonly string[]) => Promise<Map<string, LookedUp<Found>>>
   reset: () => void
-  setFetch: (run?: ByNameFetch) => void
+  setFetch: (run?: DocumentLookupFetch) => void
 }
 
 interface Batch<Found> {
@@ -35,7 +29,7 @@ async function settled(
   try {
     return { rows: await request, failed: false }
   } catch (error) {
-    const status = error instanceof ByIdResolveError || error instanceof ByNameResolveError ? error.status : 0
+    const status = error instanceof DocumentLookupError ? error.status : 0
     return { rows: [], failed: !soft.has(status) }
   }
 }
@@ -59,7 +53,7 @@ export function createDocumentLookup<Found>({
   isAskable = () => true,
   pick,
 }: {
-  createClient: (run?: ByNameFetch) => LookupClient
+  createClient: (run?: DocumentLookupFetch) => DocumentLookupClient
   keyOf: (asked: string) => string
   keyOfRow: (row: ResolvedDocumentRow) => string
   isAskable?: (asked: string) => boolean

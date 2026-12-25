@@ -586,7 +586,7 @@ export const organization: typeof en.organization = {
     dailyLimit: 'Tageslimit ({unit})',
     monthlyLimit: 'Monatslimit ({unit})',
     noLimitPlaceholder: 'Kein Limit',
-    limitInvalid: 'Eine Zahl ab 0 eingeben oder leer lassen für kein Limit.',
+    limitInvalid: 'Eine Zahl von 0 bis 99.999.999 eingeben oder leer lassen für kein Limit.',
     saveLimits: 'Limits speichern',
     limitsSaved: 'Budgetlimits gespeichert',
     limitsRejected: 'Die Limits wurden nicht gespeichert: Ein Betrag liegt außerhalb dessen, was erlaubt ist.',

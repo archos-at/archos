@@ -197,8 +197,8 @@ export async function uploadOfficeShelfDocument(
 
 export interface OfficeShelfRemoval {
   database: 'removed'
-  search: 'removed' | 'failed' | 'none'
-  objects: 'removed' | 'partial'
+  search: 'queued'
+  objects: 'queued'
 }
 
 export async function deleteOfficeShelfDocument(
@@ -224,5 +224,5 @@ export async function deleteOfficeShelfDocument(
     metadata: { filename: doc.filename.slice(0, 200), collectionName: doc.collectionName },
     request,
   })
-  return { database: 'removed', search: 'removed', objects: 'removed' }
+  return { database: 'removed', search: 'queued', objects: 'queued' }
 }

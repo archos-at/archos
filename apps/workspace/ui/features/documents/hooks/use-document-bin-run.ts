@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { fetchDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
 import { isBinRunWorking, type DocumentBinRunView } from '@/lib/projects/document-bin-runs/types'
@@ -90,7 +90,7 @@ export function useDocumentBinRun(
       const count = binnedCount(run)
       if (count === 0) toast.dismiss(toastId)
       else {
-        const date = run.restorableUntil ? formatCalendarDate(run.restorableUntil, locale) : '—'
+        const date = run.restorableUntil ? formatDate(run.restorableUntil, locale) : '—'
         toast.success(t(`${copy}.binned`, { count, date }), {
           id: toastId,
           ...(run.subpages > 0 ? { description: t('bulkDelete.subpagesAlong', { count: run.subpages }) } : {}),

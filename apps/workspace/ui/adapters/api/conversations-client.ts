@@ -204,7 +204,7 @@ export const conversationsClient = {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(message),
+        body: JSON.stringify({ ...message, sentAt: new Date().toISOString() }),
       },
     )
     await throwIfRightsLost(res)

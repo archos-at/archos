@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { startBrowserDownload } from '@/lib/browser-download'
 import { screenshotFilename } from '../lib/viewer-performance'
 
 export function useStageCapture(modelFilename: string | null) {
@@ -14,10 +15,7 @@ export function useStageCapture(modelFilename: string | null) {
         return
       }
       setCaptureFailed(false)
-      const link = document.createElement('a')
-      link.href = dataUrl
-      link.download = screenshotFilename(modelFilenameRef.current, new Date())
-      link.click()
+      startBrowserDownload(dataUrl, screenshotFilename(modelFilenameRef.current, new Date()))
     },
     []
   )

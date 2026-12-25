@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isProjectClosedBody } from '@/lib/projects/project-status'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import type { FolderItem } from '../file-types'
 import type { FolderAccessLevel } from '../lib/file-shelf'
 import { refusalOf, shelfRefusalOf, throwUnlessOk } from '../lib/move-refusal'
@@ -282,7 +282,7 @@ export function useFolderTree({
         toast.success(
           t('workspace.binFolderDone', {
             name: folder.name,
-            date: answer.purgeAfter ? formatCalendarDate(answer.purgeAfter, locale) : '—',
+            date: answer.purgeAfter ? formatDate(answer.purgeAfter, locale) : '—',
           }),
           {
             ...undoToast(t('folders.moveUndo'), () => restoreBinned(folder)),

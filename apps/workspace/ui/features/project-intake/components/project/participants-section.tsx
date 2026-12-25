@@ -14,9 +14,9 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { intakeProjectStepCopy } from '@/i18n/namespaces/intake-project-step'
 import { membersCopy } from '@/i18n/namespaces/members'
+import { RequestError } from '@/lib/api/json-client'
 import {
   PROJECT_MEMBER_ROLES,
-  ParticipantsRequestError,
   type ParticipantsClient,
   type ProjectMemberRoleSlug,
   type ProjectRoster,
@@ -69,7 +69,7 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
       ok = true
       toast.success(done)
     } catch (error) {
-      toast.error(error instanceof ParticipantsRequestError && error.reason === 'last-admin' ? t('people.lastAdmin') : t('people.error'))
+      toast.error(error instanceof RequestError && error.reason === 'last-admin' ? t('people.lastAdmin') : t('people.error'))
     }
     await reload()
     setPending(null)

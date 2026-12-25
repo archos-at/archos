@@ -10,13 +10,12 @@ import {
   modelSearchQuerySchema,
   orgInstructionsSchema,
   orgSettingsPutSchema,
-  patchOrgMemorySchema,
   usageNoticeQuerySchema,
   usageQuerySchema,
   webSearchPutSchema,
   zdrPutSchema,
 } from '@/lib/organizations/organization-wire'
-import { listOrganizationMemoryQuerySchema } from '@/lib/projects/project-memory-wire'
+import { listOrganizationMemoryQuerySchema, patchMemorySchema } from '@/lib/projects/project-memory-wire'
 import { decideConventionBodySchema } from '@/lib/office-conventions/office-conventions-wire'
 import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'
@@ -52,7 +51,7 @@ export const organizationOperations = [
     summary: 'List the organization’s members',
     description:
       'Every active member of the organization with user id, email and display name, read from the identity provider. ' +
-      'Organization admins only. Use the user ids for the userId filter of organization-get `view: download-log`.',
+      'Organization and budget admins only. Use the user ids for the userId filter of organization-get `view: download-log`.',
     method: 'GET',
     path: '/api/organization/members',
     load: () => import('@/app/api/organization/members/route'),
@@ -231,7 +230,7 @@ export const organizationOperations = [
     method: 'PATCH',
     path: '/api/organization/memory/[itemId]',
     params: memoryParams,
-    body: patchOrgMemorySchema,
+    body: patchMemorySchema,
     idempotent: true,
     load: () => import('@/app/api/organization/memory/[itemId]/route'),
   },
@@ -408,7 +407,7 @@ export const organizationOperations = [
     summary: 'Read the LLM budgets',
     description:
       'Daily and monthly limits (credits, or tokens for an organization on its own key) for the organization and the ' +
-      'caller; budget admins also get every member and project limit. Change with organization-change `act: budget-set`, remove a ' +
+      'caller; budget admins also get every member and project limit, and the id and name of each project a limit can be set for. Change with organization-change `act: budget-set`, remove a ' +
       'member or project limit with organization-change `act: budget-remove`.',
     method: 'GET',
     path: '/api/organization/budgets',

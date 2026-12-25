@@ -39,37 +39,10 @@ import { SpendTrendChart } from '@/components/charts/spend-trend-chart'
 import { PlatformPricingCard } from './platform-pricing-card'
 import { PlatformOrgBudgetDialog } from './platform-org-budget-dialog'
 import { SortableHead, type SortDirection } from '@/components/ui/sortable-head'
+import type { SpendWindow } from '@/lib/budgets/service'
+import type { PlatformOrganization, PlatformOverview as Overview } from '@/lib/platform/service'
 
-interface SpendWindowDto {
-  costUsd: number
-  ownKeyCostUsd: number
-  priceUsd: number
-  credits: number
-  tokens: number
-  events: number
-  ingestCostUsd?: number
-  dictationCostUsd?: number
-}
-
-const platformCost = (spend: SpendWindowDto): number => spend.costUsd - spend.ownKeyCostUsd
-
-interface PlatformOrganizationDto {
-  id: string
-  name: string
-  createdAt: string
-  isPlatformOrg: boolean
-  projectCount: number
-  day: SpendWindowDto
-  month: SpendWindowDto
-}
-
-interface OverviewDto {
-  organizations: PlatformOrganizationDto[]
-  organizationsCapped: boolean
-  dailyTrend: Array<{ day: string } & SpendWindowDto>
-  totals: { organizations: number; projects: number; day: SpendWindowDto; month: SpendWindowDto }
-  pricing: { marginMultiplier: number; usdPerCredit: number; explicit: boolean }
-}
+const platformCost = (spend: SpendWindow): number => spend.costUsd - spend.ownKeyCostUsd
 
 const PAGE_SIZE = 10
 
@@ -85,8 +58,8 @@ const INITIAL_DIRECTION: Record<SortKey, SortDirection> = {
 }
 
 const compareBy = (
-  a: PlatformOrganizationDto,
-  b: PlatformOrganizationDto,
+  a: PlatformOrganization,
+  b: PlatformOrganization,
   key: SortKey,
   locale: string
 ): number => {
@@ -121,7 +94,7 @@ export const PlatformOverview: FC = () => {
   const t = useTranslations(platformCopy)
   const { locale } = useLocale()
   const appearance = useResolvedAppearance()
-  const [overview, setOverview] = useState<OverviewDto | null>(null)
+  const [overview, setOverview] = useState<Overview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const request = useRef(0)
@@ -132,7 +105,7 @@ export const PlatformOverview: FC = () => {
     try {
       const res = await fetch('/api/platform/overview')
       if (!res.ok) throw new Error(String(res.status))
-      const body = (await res.json()) as OverviewDto
+      const body = (await res.json()) as Overview
       if (id !== request.current) return
       setOverview(body)
       setError(false)
@@ -151,9 +124,9 @@ export const PlatformOverview: FC = () => {
 
   if (!overview && error) {
     return (
-      <LoadErrorAlert
+      <LoadError
         title={t('loadError')}
-        hint={t('loadErrorHint')}
+        description={t('loadErrorHint')}
         onRetry={retry}
         retrying={loading}
       />
@@ -174,11 +147,11 @@ export const PlatformOverview: FC = () => {
         aria-busy={refreshing || undefined}
       >
         {error ? (
-          <LoadErrorAlert
+          <LoadError
             title={t('overview.refreshError')}
             onRetry={retry}
             retrying={loading}
-            testId="platform-overview-stale"
+            data-testid="platform-overview-stale"
           />
         ) : null}
 
@@ -232,24 +205,6 @@ export const PlatformOverview: FC = () => {
   )
 }
 
-const LoadErrorAlert: FC<{
-  title: string
-  hint?: string
-  onRetry: () => void
-  retrying: boolean
-  testId?: string
-}> = ({ title, hint, onRetry, retrying, testId }) => {
-  return (
-    <LoadError
-      title={title}
-      description={hint}
-      onRetry={onRetry}
-      retrying={retrying}
-      data-testid={testId}
-    />
-  )
-}
-
 const KPI_GRID = 'grid grid-cols-2 gap-3 @lg:grid-cols-6 @4xl:grid-cols-5'
 const KPI_COUNT = '@lg:col-span-3 @4xl:col-span-1'
 const KPI_AMOUNT = '@lg:col-span-2 @4xl:col-span-1'
@@ -274,7 +229,7 @@ const Figure: FC<{ children: ReactNode }> = ({ children }) => (
   <span className="block truncate whitespace-nowrap">{children}</span>
 )
 
-const HeadlineFigures: FC<{ overview: OverviewDto; refreshing: boolean }> = ({
+const HeadlineFigures: FC<{ overview: Overview; refreshing: boolean }> = ({
   overview,
   refreshing,
 }) => {
@@ -283,7 +238,7 @@ const HeadlineFigures: FC<{ overview: OverviewDto; refreshing: boolean }> = ({
   const { totals } = overview
   const monthMargin = totals.month.priceUsd - platformCost(totals.month)
 
-  const shareHint = (spend: SpendWindowDto): string | undefined =>
+  const shareHint = (spend: SpendWindow): string | undefined =>
     joinHint([
       (spend.ingestCostUsd ?? 0) > 0
         ? t('stats.ingestShare', { amount: usd(spend.ingestCostUsd ?? 0, locale) })
@@ -346,13 +301,13 @@ const HeadlineFigures: FC<{ overview: OverviewDto; refreshing: boolean }> = ({
   )
 }
 
-const OrganizationDirectory: FC<{ overview: OverviewDto }> = ({ overview }) => {
+const OrganizationDirectory: FC<{ overview: Overview }> = ({ overview }) => {
   const t = useTranslations(platformCopy)
   const { locale } = useLocale()
   const canManageOrganizations = usePlatformCan(PLATFORM_PERMISSIONS.organizationsManage)
   const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
-  const [budgetOrganization, setBudgetOrganization] = useState<PlatformOrganizationDto | null>(null)
+  const [budgetOrganization, setBudgetOrganization] = useState<PlatformOrganization | null>(null)
   const [sortKey, setSortKey] = useState<SortKey>('revenue')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
@@ -488,7 +443,7 @@ const OrganizationDirectory: FC<{ overview: OverviewDto }> = ({ overview }) => {
 }
 
 const OrganizationRow: FC<{
-  org: PlatformOrganizationDto
+  org: PlatformOrganization
   canManage: boolean
   onOpenBudget: () => void
 }> = ({ org, canManage, onOpenBudget }) => {
@@ -519,8 +474,6 @@ const OrganizationRow: FC<{
               {t('orgs.platformBadge')}
             </Badge>
           ) : null}
-          {/* Usage on the organization's own key this month: its cost column
-              is what it paid its provider, and it is billed nothing here. */}
           {org.month.ownKeyCostUsd > 0 ? (
             <Tooltip>
               <TooltipTrigger asChild>

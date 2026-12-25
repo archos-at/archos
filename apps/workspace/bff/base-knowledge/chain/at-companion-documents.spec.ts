@@ -14,6 +14,7 @@ import { MAX_CONTEXT_USES } from '../context/wire'
 import { parseManifest } from '../platform/carry-manifest'
 import { recordIdOf } from '../platform/records'
 import { bundleOf } from '../platform/release-transfer'
+import { packRecords, readPack } from '../platform/testing/packs'
 import { validateProposal, type KnownRecord } from '../platform/validate'
 import { proposeRecordsBodySchema, proposedRecordSchema } from '../platform/wire'
 import { graphFromProposals } from './from-proposals'
@@ -25,10 +26,8 @@ const manifest = parseManifest(JSON.parse(readFileSync(join(RELEASES, 'manifest.
 const before = manifest.bundles.flatMap((carried) =>
   proposedRecordSchema.array().parse(bundleOf(readFileSync(join(RELEASES, carried.file))).records),
 )
-const pack = JSON.parse(
-  readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', 'at-companion-documents.json'), 'utf8'),
-) as { countryId: string; records: unknown[] }
-const records = proposedRecordSchema.array().parse(pack.records)
+const pack = readPack('at-companion-documents.json')
+const records = packRecords('at-companion-documents.json')
 
 const proposedIds = new Set(records.map(recordIdOf))
 const graph = graphFromProposals([...before.filter((record) => !proposedIds.has(recordIdOf(record))), ...records])

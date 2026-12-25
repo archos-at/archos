@@ -24,32 +24,15 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { REPLAY_BLOCK_CLASS } from '@/lib/analytics/posthog-config'
-
-interface CredentialView {
-  id: string
-  provider: string
-  label: string
-  baseUrl: string | null
-  secretBackend: string
-  keyHint: string
-  keyFingerprint: string
-  status: string
-  createdAt: string
-  lastVerifiedAt: string | null
-  lastUsedAt: string | null
-}
+import { LLM_CREDENTIAL_PROVIDERS, type LlmCredentialProvider } from '@/lib/llm-credentials/providers'
+import type { LlmCredentialView } from '@/lib/llm-credentials/service'
 
 interface ListResponse {
-  credentials: CredentialView[]
+  credentials: LlmCredentialView[]
   mode: 'byok' | 'platform'
   secretBackend: string
 }
 
-export const PROVIDERS = ['openrouter', 'openai', 'azure-openai', 'custom'] as const
-
-export function isKnownProvider(id: string | null): id is (typeof PROVIDERS)[number] {
-  return id !== null && (PROVIDERS as readonly string[]).includes(id)
-}
 const NEEDS_BASE_URL = new Set(['azure-openai', 'custom'])
 
 export const LlmCredentialsCard: FC = () => {
@@ -60,11 +43,11 @@ export const LlmCredentialsCard: FC = () => {
   const [revokeOpen, setRevokeOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
-  const [credentials, setCredentials] = useState<CredentialView[]>([])
+  const [credentials, setCredentials] = useState<LlmCredentialView[]>([])
   const [mode, setMode] = useState<'byok' | 'platform'>('byok')
   const [secretBackend, setSecretBackend] = useState<string>('')
 
-  const [provider, setProvider] = useState<(typeof PROVIDERS)[number]>('openrouter')
+  const [provider, setProvider] = useState<LlmCredentialProvider>('openrouter')
   const [label, setLabel] = useState('')
   const [baseUrl, setBaseUrl] = useState('')
   const [apiKey, setApiKey] = useState('')
@@ -226,7 +209,6 @@ export const LlmCredentialsCard: FC = () => {
         </Field>
       )}
 
-      {/* Active credential */}
       {active ? (
         <div className="rounded-lg border p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -305,18 +287,17 @@ export const LlmCredentialsCard: FC = () => {
         />
       )}
 
-      {/* Connect / rotate form */}
       <div className="flex flex-col gap-4">
         <p className="text-sm font-medium">{active ? t('byok.rotateTitle') : t('byok.connectTitle')}</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field>
             <FieldLabel>{t('byok.provider')}</FieldLabel>
-            <Select value={provider} onValueChange={(v) => setProvider(v as (typeof PROVIDERS)[number])}>
+            <Select value={provider} onValueChange={(v) => setProvider(v as LlmCredentialProvider)}>
               <SelectTrigger aria-label={t('byok.provider')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PROVIDERS.map((id) => (
+                {LLM_CREDENTIAL_PROVIDERS.map((id) => (
                   <SelectItem key={id} value={id}>
                     {t(`byok.providers.${id}`)}
                   </SelectItem>
@@ -380,7 +361,6 @@ export const LlmCredentialsCard: FC = () => {
         </div>
       </div>
 
-      {/* History */}
       {history.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">{t('byok.history')}</p>
@@ -393,7 +373,7 @@ export const LlmCredentialsCard: FC = () => {
                 <span>·</span>
                 <span>
                   {t('byok.revokedOn', {
-                    date: new Date(credential.createdAt).toLocaleDateString(),
+                    date: new Date(credential.createdAt).toLocaleDateString(locale),
                   })}
                 </span>
               </li>

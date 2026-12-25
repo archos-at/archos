@@ -1,5 +1,4 @@
-import { createDocumentByIdClient } from '@/lib/documents/by-id-client'
-import type { ResolvedDocumentRow } from '@/lib/documents/by-name-client'
+import { createDocumentByIdClient, type ResolvedDocumentRow } from './lib/document-lookup-client'
 import { isUuidString } from '@/lib/ids'
 import { createDocumentLookup, type LookedUp } from './lib/document-lookup'
 

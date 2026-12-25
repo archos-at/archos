@@ -54,6 +54,3 @@ export const deletionQueue = pgTable(
     ),
   })
 )
-
-export type DeletionQueueEntry = typeof deletionQueue.$inferSelect
-export type NewDeletionQueueEntry = typeof deletionQueue.$inferInsert

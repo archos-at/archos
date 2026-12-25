@@ -15,6 +15,7 @@ import {
   THRESHOLD,
   baselineOf,
   ceilingOf,
+  importGraph,
   leavesOf,
   specFiles,
   specReach,
@@ -38,6 +39,20 @@ describe('specFiles', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+})
+
+describe('importGraph', () => {
+  it('holds every entry point with what it imports, and nothing of its own', async () => {
+    const entries = ['scripts/blast-radius.spec.mjs', 'scripts/spec-workers.spec.mjs']
+    const inputs = await importGraph(entries)
+    expect(Object.keys(inputs).sort()).toEqual([
+      'scripts/blast-radius.mjs',
+      'scripts/blast-radius.spec.mjs',
+      'scripts/spec-workers.mjs',
+      'scripts/spec-workers.spec.mjs',
+    ])
+    expect(inputs[entries[1]].imports.filter((edge) => !edge.external).map((edge) => edge.path)).toEqual(['scripts/spec-workers.mjs'])
   })
 })
 

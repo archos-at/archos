@@ -185,22 +185,11 @@ export const GOLDEN_MEASURES = ['rounds', 'inputTokens', 'secondsToFirstWord'] a
 
 export type GoldenUnmeasured = Partial<Record<(typeof GOLDEN_MEASURES)[number], string>>
 
-export interface GoldenTurnResult {
+export interface GoldenTurnResult extends Omit<GoldenCaseResult, 'turns'> {
   turn: number
   askId: string
   passed: boolean
-  checks: GoldenCheck[]
-  scores: GoldenScores
-  unconfirmed: number
   unverified: boolean
-  confidence: AnswerConfidenceLevel | null
-  seconds: number | null
-  costUsd: number | null
-  traceId: string | null
-  rounds?: number | null
-  inputTokens?: number | null
-  secondsToFirstWord?: number | null
-  unmeasured?: GoldenUnmeasured
 }
 
 export interface GoldenCaseResult {

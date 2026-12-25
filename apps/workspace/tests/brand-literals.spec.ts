@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import postcss, { type Root, type Rule } from 'postcss'
 import { describe, expect, it } from 'vitest'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
-import { exportedNames, nodesOf, parseSource, productionSources, ts, walk, sourcesNaming } from '@/test-utils/source-ast'
+import { declaredExports, fileNames, nodesOf, parseSource, parseSourceOnce, productionSources, sourcesDeclaring, ts, walk } from '@/test-utils/source-ast'
 import { srcEntries, srcPath } from '@/test-utils/source-tree'
 
 const ROOT = process.cwd()
@@ -21,6 +21,8 @@ const inTree = (path: string): boolean =>
   !path.split('/').includes('dev')
 
 const tsFiles = (): string[] => productionSources().filter(inTree)
+
+const tsFilesNaming = (...words: string[]): string[] => tsFiles().filter((path) => fileNames(join(ROOT, path), words))
 
 const cssFiles = (): string[] =>
   srcEntries()
@@ -46,15 +48,6 @@ const unvaried = (token: string): boolean => !token.includes(':')
 const hasRun = (tokens: readonly string[], run: readonly string[]): boolean =>
   tokens.some((_, at) => run.every((name, offset) => tokens[at + offset] === name))
 
-function declaredExports(file: ts.SourceFile): string[] {
-  const values = file.statements.flatMap((statement) => {
-    if (ts.isVariableStatement(statement)) return statement.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []))
-    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) return [statement.name.text]
-    return []
-  })
-  return exportedNames(file).filter((name) => values.includes(name))
-}
-
 const tryParse = (path: string): ts.SourceFile | undefined => {
   try {
     return parseSource(path)
@@ -66,10 +59,7 @@ const tryParse = (path: string): ts.SourceFile | undefined => {
 const declarers = new Map<string, string[]>()
 
 function moduleOf(name: string, within = ''): string {
-  const declaring = declarers.get(name) ?? sourcesNaming([name]).filter((path) => {
-    const file = tryParse(path)
-    return file !== undefined && declaredExports(file).includes(name)
-  })
+  const declaring = declarers.get(name) ?? sourcesDeclaring(name)
   declarers.set(name, declaring)
   const paths = declaring.filter((path) => path.startsWith(within))
   expect(paths, `one module declares ${name}`).toHaveLength(1)
@@ -224,14 +214,16 @@ const LEGAL_DIRECTORY = 'app/legal/[slug]/'
 
 describe('weight', () => {
   it('weights are 440, 500 and 600: nothing is bold or extrabold but the wordmark', () => {
-    const offenders = tsFiles()
+    const bold = ['font-bold', 'font-extrabold', 'font-black']
+    const offenders = tsFilesNaming(...bold)
       .filter((path) => !BOLD_ALLOWED.has(path))
-      .filter((path) => classesOf(path).some((token) => ['font-bold', 'font-extrabold', 'font-black'].includes(utilityOf(token))))
+      .filter((path) => classesOf(path).some((token) => bold.includes(utilityOf(token))))
     expect(offenders).toEqual([])
   })
 
   it('nothing is set lighter than the normal weight (Notion #38)', () => {
-    const classes = tsFiles().filter((path) => classesOf(path).some((token) => ['font-thin', 'font-extralight', 'font-light'].includes(utilityOf(token))))
+    const thin = ['font-thin', 'font-extralight', 'font-light']
+    const classes = tsFilesNaming(...thin).filter((path) => classesOf(path).some((token) => thin.includes(utilityOf(token))))
     expect(classes).toEqual([])
     const weights = cssFiles().filter((path) => {
       const values: string[] = []
@@ -259,11 +251,11 @@ describe('page titles', () => {
     const classes = classesOfAttributes(element)
     return classes.some((token) => token.includes('text-page-title') || token.includes('sr-only')) || nodesOf(element.attributes, ts.isIdentifier).some((id) => id.text === 'PAGE_TITLE_CLASS')
   }
-  const h1sOffending = (path: string): boolean => elementsNamed(parseSource(path), ['h1']).some((element) => !isPageTitle(element))
+  const h1sOffending = (path: string): boolean => elementsNamed(parseSourceOnce(path), ['h1']).some((element) => !isPageTitle(element))
 
   it('every h1 is set as a page title: one size and one weight across the app', () => {
     const legal = (path: string): boolean => path.startsWith(LEGAL_DIRECTORY)
-    const offenders = tsFiles().filter((path) => !H1_ALLOWED.has(path) && !legal(path)).filter(h1sOffending)
+    const offenders = tsFilesNaming('h1').filter((path) => !H1_ALLOWED.has(path) && !legal(path)).filter(h1sOffending)
     expect(offenders).toEqual([])
   })
 
@@ -277,7 +269,7 @@ describe('page titles', () => {
 
 describe('white', () => {
   it('text-white and bg-white stay in the allowlist', () => {
-    const offenders = tsFiles()
+    const offenders = tsFilesNaming('-white')
       .filter((path) => !WHITE_ALLOWED.has(path))
       .filter((path) => classesOf(path).some((token) => ['text', 'bg', 'border'].some((prefix) => utilityOf(token) === `${prefix}-white`)))
     expect(offenders).toEqual([])
@@ -305,7 +297,7 @@ describe('data palette', () => {
     const series: string[] = []
     sheet(PALETTE).walkDecls(/^--data-series-[1-8]$/, (declaration) => { series.push(declaration.value) })
     expect(series).toHaveLength(16)
-    const offenders = [...tsFiles().filter((path) => summaryOf(path).literals.some((text) => series.some((hex) => text.includes(hex)))), ...cssFiles()
+    const offenders = [...tsFilesNaming(...series).filter((path) => summaryOf(path).literals.some((text) => series.some((hex) => text.includes(hex)))), ...cssFiles()
       .filter((path) => path !== PALETTE)
       .filter((path) => {
         const values: string[] = []
@@ -327,7 +319,7 @@ describe('capitals', () => {
   }
 
   it('only the wordmark and codes are set in capitals', () => {
-    const offenders = [...tsFiles().filter((path) => setsCapitals(path) && !CAPITALS_ALLOWED.has(path)), ...cssFiles().filter(setsCapitalsInStyle)]
+    const offenders = [...tsFilesNaming('uppercase').filter((path) => setsCapitals(path) && !CAPITALS_ALLOWED.has(path)), ...cssFiles().filter(setsCapitalsInStyle)]
     expect(offenders).toEqual([])
   })
 
@@ -356,7 +348,7 @@ describe('answer text size', () => {
 describe('tracking', () => {
   it('nothing but the wordmark sets a negative letter-spacing', () => {
     const offenders = [
-      ...tsFiles()
+      ...tsFilesNaming('tracking-')
         .filter((path) => path !== moduleOf('Logo'))
         .filter((path) => classesOf(path).some((token) => ['tracking-tight', 'tracking-tighter'].includes(utilityOf(token)) || utilityOf(token).startsWith('tracking-[-'))),
       ...cssFiles().filter((path) => {
@@ -438,7 +430,7 @@ describe('the secondary press', () => {
     const offenders = tsFiles()
       .filter(inDocumentsOrMail)
       .filter((path) =>
-        elementsNamed(parseSource(path), ['Button', 'BusyButton']).some((element) => {
+        elementsNamed(parseSourceOnce(path), ['Button', 'BusyButton']).some((element) => {
           const variant = attributeOf(element, 'variant')?.initializer
           if (variant && ts.isStringLiteral(variant)) return variant.text === 'outline'
           return variant !== undefined && nodesOf(variant, ts.isStringLiteralLike).some((literal) => literal.text === 'outline')
@@ -460,7 +452,7 @@ describe('press, thumb and sheet', () => {
     const looks = surface.filter((path) => classesOf(path).some((token) => unvaried(token) && ['shadow-xs', 'shadow-press'].includes(token)))
     expect(looks).toEqual([])
     const filled = surface.filter((path) =>
-      elementsNamed(parseSource(path), ['Button', 'BusyButton']).some(
+      elementsNamed(parseSourceOnce(path), ['Button', 'BusyButton']).some(
         (element) =>
           stringAttribute(element, 'variant') === 'secondary' &&
           (stringAttribute(element, 'className') ?? '')
@@ -475,7 +467,7 @@ describe('press, thumb and sheet', () => {
 describe('lines for lists, space for sections', () => {
   const classesWithoutHeader = (path: string): string[] => {
     const tokens: string[] = []
-    walk(parseSource(path), (node) => {
+    walk(parseSourceOnce(path), (node) => {
       if (!(ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))) return
       const declaration = node.parent && ts.isVariableDeclaration(node.parent) ? node.parent : undefined
       if (declaration && ts.isIdentifier(declaration.name) && declaration.name.text === 'SECTION_HEADER_CLASS') return
@@ -524,7 +516,7 @@ describe('a press looks pressable', () => {
     tsFiles()
       .filter(inAffordance)
       .flatMap((path) => {
-        const file = parseSource(path)
+        const file = parseSourceOnce(path)
         const names = declaredExports(file)
         return elementsNamed(file, ['Button', 'BusyButton', 'SuggestionButton'])
           .filter((element) => {
@@ -554,7 +546,7 @@ describe('a choice sits on its track', () => {
     const offenders = tsFiles()
       .filter(inAffordance)
       .filter((path) =>
-        elementsNamed(parseSource(path), ['ToggleGroup']).some(
+        elementsNamed(parseSourceOnce(path), ['ToggleGroup']).some(
           (element) => stringAttribute(element, 'type') === 'single' && attributeOf(element, 'segmented') === undefined && !classesOfAttributes(element).includes('segmented'),
         ),
       )
@@ -585,7 +577,7 @@ describe('one ramp, one scale', () => {
   })
 
   it('an empty state is bare, never the kit’s dashed grey panel', () => {
-    const offenders = surface().filter((path) => elementsNamed(parseSource(path), ['EmptyState']).some((element) => stringAttribute(element, 'variant') !== 'bare'))
+    const offenders = surface().filter((path) => elementsNamed(parseSourceOnce(path), ['EmptyState']).some((element) => stringAttribute(element, 'variant') !== 'bare'))
     expect(offenders).toEqual([])
   })
 
@@ -608,7 +600,7 @@ describe('one separator', () => {
   const UNBOUND = ' · '
   const unboundSeparator = (path: string): boolean => {
     let found = false
-    walk(parseSource(path), (node) => {
+    walk(parseSourceOnce(path), (node) => {
       if (ts.isStringLiteral(node) && node.text === UNBOUND) found = true
       if ((ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node)) && node.text.startsWith(UNBOUND)) found = true
       if (ts.isJsxText(node) && node.text.startsWith(UNBOUND)) found = true
@@ -639,7 +631,7 @@ describe('one size for a segmented control', () => {
     const offenders = tsFiles()
       .filter(inDateien)
       .filter((path) =>
-        elementsNamed(parseSource(path), ['ToggleGroup']).some((element) => {
+        elementsNamed(parseSourceOnce(path), ['ToggleGroup']).some((element) => {
           const segmented = attributeOf(element, 'segmented') !== undefined || classesOfAttributes(element).includes('segmented')
           const icon = (stringAttribute(element, 'size') ?? '').startsWith('icon')
           return segmented && !icon && !classesOfAttributes(element).includes('[&>button]:text-sm')

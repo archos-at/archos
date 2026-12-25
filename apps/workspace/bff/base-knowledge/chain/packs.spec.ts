@@ -12,37 +12,21 @@
  * RL 6 2025, Salzburg's RL 6 März 2015, and the Salzburg and Niederösterreich days).
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   MAX_PROPOSED_RECORDS,
   proposeRecordsBodySchema,
-  proposedRecordSchema,
-  type ProposedRecord,
 } from '../platform/wire'
 import { recordIdOf } from '../platform/records'
+import { packRecords, readPack } from '../platform/testing/packs'
 import { validateProposal, type KnownRecord } from '../platform/validate'
 import { graphFromProposals } from './from-proposals'
 import { resolveChain } from './resolve'
 
-interface PackFile {
-  countryId: string
-  title: string
-  records: unknown[]
-}
-
-const read = (name: string): PackFile =>
-  JSON.parse(
-    readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8')
-  )
-const recordsOf = (pack: PackFile): ProposedRecord[] =>
-  proposedRecordSchema.array().parse(pack.records)
-
-const at = read('at.json')
-const eu = read('eu.json')
-const atRecords = recordsOf(at)
-const euRecords = recordsOf(eu)
+const at = readPack('at.json')
+const eu = readPack('eu.json')
+const atRecords = packRecords('at.json')
+const euRecords = packRecords('eu.json')
 const graph = graphFromProposals([...euRecords, ...atRecords])
 
 const BINDING_ON_2026_11_10: Record<string, { rl1to5: string | null; rl6: string | null }> = {

@@ -14,6 +14,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.f
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: 'author' } }) }))
 
 const ID = '0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e'
+const ALL_CONFIRMED = /^Everything in this request is confirmed\./
 const BASE = `/api/platform/knowledge/change-requests/${ID}`
 
 const revision = (type: string, recordId: string, body: Record<string, unknown>, captureId?: string) => ({
@@ -114,7 +115,7 @@ describe('the owner’s path through the law map', () => {
     )
 
     for (let round = 0; round < 10; round += 1) {
-      const next = await screen.findByTestId('next-to-confirm').catch(() => null)
+      const next = await waitFor(() => (screen.queryByText(ALL_CONFIRMED) ? null : screen.getByTestId('next-to-confirm')))
       if (!next) break
       await user.click(next)
       const yes = (await screen.findAllByTestId(/^confirm-/))[0]!

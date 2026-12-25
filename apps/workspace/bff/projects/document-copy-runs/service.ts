@@ -12,6 +12,7 @@ import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentCopyRunPayload } from '@/lib/jobs-queue/types'
+import type { RunPatch } from '@/lib/projects/run-store'
 import { planFolderCopies, readableFolders, subtreeOf } from './folders'
 import { copyNameOf } from './naming'
 import { copyTargetOf, shelfOfTarget, targetShelfOf } from './shelves'
@@ -24,7 +25,6 @@ import {
   insertDocumentCopyRun,
   updateDocumentCopyRun,
   type CopyCandidate,
-  type DocumentCopyRunPatch,
 } from './repository'
 import {
   DOCUMENT_COPY_RUN_LIFECYCLE,
@@ -46,7 +46,13 @@ export function documentCopyRunView(run: DocumentCopyRun): DocumentCopyRunView {
     target: copyTargetOf(targetShelfOf(run)),
     folderId: run.targetFolderId,
     total: named.size,
-    copied: run.copied.map(({ id, copyId, filename, replaced }) => ({ id, copyId, filename, ...(replaced ? { replaced } : {}) })),
+    copied: run.copied.map(({ kind, id, copyId, filename, replaced }) => ({
+      ...(kind ? { kind } : {}),
+      id,
+      copyId,
+      filename,
+      ...(replaced ? { replaced } : {}),
+    })),
     refused: run.refusals,
     conflicts: run.conflicts,
     skipped: run.skippedIds,
@@ -228,12 +234,12 @@ export async function resolveDocumentCopyRun(
   for (const { documentId, conflict } of answered) {
     const choice = answers.get(documentId)
     const item = itemOf.get(documentId)
-    const name = item?.name ?? conflict.name
+    const file = { id: documentId, name: item?.name ?? conflict.name, ...(item?.into ? { into: item.into } : {}) }
     if (item?.kind === 'folder' && choice !== 'skip') {
       if (choice === 'replace') throw new BadRequestError('A folder is never replaced: keep both or skip it.')
       resent.push({ ...item, choice: 'keep_both' }, ...subtreeOf(run.items, documentId))
-    } else if (choice === 'replace') resent.push({ id: documentId, name, choice, replaces: conflict.existingDocumentId })
-    else if (choice === 'keep_both') resent.push({ id: documentId, name, choice })
+    } else if (choice === 'replace') resent.push({ ...file, choice, replaces: conflict.existingDocumentId })
+    else if (choice === 'keep_both') resent.push({ ...file, choice })
     else skipped.push(documentId)
   }
   const conflicts = run.conflicts.filter((entry) => !answers.has(entry.documentId))
@@ -243,7 +249,7 @@ export async function resolveDocumentCopyRun(
     if (!saved) throw new ConflictError('This copy changed while it was answered.')
     return documentCopyRunView(saved)
   }
-  const patch: DocumentCopyRunPatch = {
+  const patch: RunPatch<DocumentCopyRun> = {
     status: 'copying',
     items: [...run.items, ...resent],
     conflicts,

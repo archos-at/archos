@@ -471,6 +471,26 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     expect(orphan).toMatchObject({ carriedFromId: null, carriedFrom: null, status: 'open' })
   })
 
+  it('carries a mark with its title and whether it is done, as a carry in place keeps them', async () => {
+    const replacing = await document(ids.project, `Index_D_erledigt_${STAMP}.pdf`)
+    const [set] = await insert(ids.document, [mark({ body: 'Attika zu niedrig', title: 'Attika' })])
+    const done = { doneBy: USER, doneAt: new Date('2026-10-20T08:00:00Z'), doneHow: 'changed' as const, doneIn: 'Blatt 3', sentAt: null }
+    const source = await inOrg(ORG, () => repo.updateDocumentAnnotation(ORG, ids.document, set.id, 'open', { done }))
+    if (!source) throw new Error('the mark was not marked done')
+
+    const copy = await inOrg(ORG, () =>
+      repo.carryAnnotationToDocument({
+        organizationId: ORG,
+        source,
+        target: { documentId: replacing, versionId: null },
+        values: { mentions: [], assigneeUserId: null },
+        closedBy: USER,
+      })
+    )
+
+    expect(copy).toMatchObject({ title: 'Attika', status: 'open', ...done })
+  })
+
   it('keeps each carried number but one the replacing document gave before the link, which takes the next above both', async () => {
     const replaced = await document(ids.project, `Index_B_Nummern_${STAMP}.pdf`)
     const replacing = await document(ids.project, `Index_C_Nummern_${STAMP}.pdf`)
@@ -513,7 +533,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const copy = (await carry())!
     expect(copy.number).toBe(source.number)
     await inOrg(ORG, () =>
-      db.execute(sql`update document_annotations set carry_place = 'placed', done_by = ${USER}, done_at = now(), done_how = 'changed' where id = ${copy.id}::uuid`)
+      db.execute(sql`update document_annotations set carry_place = 'placed', done_by = ${USER}, done_at = now(), done_how = 'changed', delegated_by = ${USER}, delegated_at = now() where id = ${copy.id}::uuid`)
     )
     await inOrg(ORG, () => repo.insertAnnotationReply({ organizationId: ORG, annotationId: copy.id, authorKind: 'person', body: 'Passt so.', createdBy: USER }))
 

@@ -156,6 +156,10 @@ describe('room names are matched by word, not by substring', () => {
       'Büro Keller', // Keller is also a common Austrian surname
       'Store (Verkauf)', // a Verkaufsraum IS an Aufenthaltsraum
       'Gangküche',
+      'Küche mit Abstellraum',
+      'Stiege 2 Wohnküche',
+      'Kellerbüro',
+      'Kinderzimmer Wohnung 3',
     ]
     for (const name of dropped) {
       expect(ruleOf(runBimRules([space(name)]), 'oib3-room-height').failed, name).toBe(1)
@@ -181,6 +185,16 @@ describe('room names are matched by word, not by substring', () => {
       'Storage 03',
       'Stair Core',
       'Hallway',
+      'WC Wohnung 3',
+      '01.04 WC Büro',
+      'Bad Wohnung 1',
+      'Abstellraum Wohnung 2',
+      'Abstellraum Küche',
+      'Kinderwagenabstellraum',
+      'Kinderwagenraum',
+      'Wohnungsflur',
+      'Büroabstellräume',
+      'Praxislager',
     ]
     for (const name of excluded) {
       const rule = ruleOf(runBimRules([space(name)]), 'oib3-room-height')

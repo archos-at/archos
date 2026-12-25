@@ -16,7 +16,6 @@ import {
   setBaseKnowledgeLicence,
   settleNorms,
   updateBaseKnowledge,
-  type BaseKnowledgeRemovalReceipt,
   type BaseKnowledgeEntry,
   type BaseKnowledgeFolder,
 } from '@/adapters/api/base-knowledge-client'
@@ -54,15 +53,6 @@ interface EntryPageProps {
 }
 
 type Run = (action: () => Promise<BaseKnowledgeEntry | null>, done?: string | null) => Promise<void>
-
-function leftBehind(receipt: BaseKnowledgeRemovalReceipt): ('search' | 'objects' | 'caches')[] {
-  const { search, objects, caches } = receipt.stores
-  return [
-    ...(search === 'failed' ? (['search'] as const) : []),
-    ...(objects !== 'removed' ? (['objects'] as const) : []),
-    ...(caches !== 'removed' ? (['caches'] as const) : []),
-  ]
-}
 
 function useRun(onChanged: EntryPageProps['onChanged']): { busy: boolean; run: Run } {
   const t = useTranslations(baseKnowledgeCopy)
@@ -491,12 +481,9 @@ function SheetBody({
             cancelLabel={t('detail.cancel')}
             onConfirm={() =>
               run(async () => {
-                const receipt = await removeBaseKnowledge(entry.id)
-                const left = leftBehind(receipt)
-                if (left.length === 0) toast.success(t('detail.removed'))
-                else toast.warning(t('detail.removeIncomplete', { stores: left.map((store) => t(`detail.store.${store}`)).join(', ') }))
+                await removeBaseKnowledge(entry.id)
                 return null
-              }, null)
+              }, t('detail.removed'))
             }
           />
         </div>

@@ -980,6 +980,10 @@
     "de": "Ein Filter neben „Alle · Meine · Unvergeben“ zeigt nur, was Piloti verfasst hat, sodass die generierten Berichte eines Projekts unabhängig davon, wie sie abgelegt wurden, mit einem Klick erreichbar sind."
   },
   {
+    "en": "A finding that somebody has already marked as done can now be set aside, and a finding carried over to a new version can be taken back. Until now both failed with an error.",
+    "de": "Ein bereits als erledigt markierter Befund kann jetzt zurückgestellt und ein in eine neue Version übernommener Befund zurückgenommen werden. Bisher führten beide Aktionen zu einem Fehler."
+  },
+  {
     "en": "A finished Herleitung opens at once, without animation, and anyone who has chosen reduced motion in their system settings sees none at all.",
     "de": "Eine fertige Herleitung öffnet sich sofort, ohne Animation, und wer in den Systemeinstellungen reduzierte Bewegung gewählt hat, sieht gar keine."
   },
@@ -1166,6 +1170,10 @@
   {
     "en": "A licensed standard your office holds but has not cleared for AI processing is now named in answers as held and not read, so the answer says why it cannot quote it instead of leaving it out.",
     "de": "Eine lizenzierte Norm, über die Ihr Büro verfügt, die aber nicht für die KI-Verarbeitung freigegeben ist, wird in Antworten jetzt als vorhanden, aber nicht gelesen genannt. So erklärt die Antwort, warum sie daraus nicht zitieren kann, statt die Norm auszulassen."
+  },
+  {
+    "en": "A line such as „Wohnung Top 3“ at the head of a page is no longer dropped from what the search reads, when the pages of a document differ there only in the number.",
+    "de": "Eine Zeile wie „Wohnung Top 3“ am Seitenanfang wird bei der Suche nicht mehr ignoriert, wenn sich die Seiten eines Dokuments an dieser Stelle nur durch die Nummer unterscheiden."
   },
   {
     "en": "A link in a mail shows the site it leads to and can be copied, and following a mail thread says what it now means, with the way to stop.",
@@ -2134,6 +2142,10 @@
   {
     "en": "A source from another project is now labelled as a precedent, with the project's status and Bundesland, and an answer that uses one keeps apart what applies, how the office usually does it, and where it was done before, saying when the rules or the Land differ.",
     "de": "Eine Quelle aus einem anderen Projekt ist jetzt als Präzedenzfall gekennzeichnet und enthält den Projektstatus sowie das Bundesland. Verwendet eine Antwort einen solchen Präzedenzfall, unterscheidet sie zwischen den geltenden Vorgaben, der üblichen Vorgehensweise des Büros und dem Projekt, in dem etwas bereits umgesetzt wurde, und weist darauf hin, wenn sich Vorschriften oder Bundesland unterscheiden."
+  },
+  {
+    "en": "A source from another project now opens from its number in the answer. Until now the answer said that no file was available for it.",
+    "de": "Eine Quelle aus einem anderen Projekt lässt sich jetzt über ihre Nummer in der Antwort öffnen. Bisher wurde in der Antwort angezeigt, dass dafür keine Datei verfügbar ist."
   },
   {
     "en": "A source in an answer now reads „Quelle 1“ instead of a bare digit, and a place the answer names is the same circled letter in the text and on its card.",
@@ -5064,6 +5076,10 @@
     "de": "Schreiben Sie in einer Unterhaltung, bevor ihr Verlauf da ist, erscheinen die früheren Nachrichten trotzdem."
   },
   {
+    "en": "If your note on an answer cannot be saved, you are told so and the text stays in the field. Until now it was gone.",
+    "de": "Wenn Ihre Notiz zu einer Antwort nicht gespeichert werden kann, erfahren Sie das und der Text bleibt im Feld. Bisher ging er verloren."
+  },
+  {
     "en": "Images inside PDFs are now read as thoroughly as whole drawing pages, so each scanned drawing embedded in a PDF is captured on its own, with its own scale.",
     "de": "Bilder in PDFs werden jetzt so gründlich gelesen wie ganze Zeichnungsseiten, sodass jede eingebettete gescannte Zeichnung für sich erfasst wird, mit ihrem eigenen Maßstab."
   },
@@ -5226,6 +5242,10 @@
   {
     "en": "In a shared conversation, a colleague's message no longer disturbs an answer in progress or the buttons of an open question.",
     "de": "In einer geteilten Unterhaltung stört die Nachricht eines Kollegen nicht mehr eine laufende Antwort oder die Schaltflächen einer offenen Frage."
+  },
+  {
+    "en": "In a table of a PDF, right-aligned and centred numbers now stay on the row they belong to.",
+    "de": "In PDF-Tabellen bleiben rechtsbündige und zentrierte Zahlen jetzt in der Zeile, zu der sie gehören."
   },
   {
     "en": "In a table on a page you drag a column to its width and add rows and columns with the \"+\" at its edges. The width stays when you open the page again.",
@@ -7138,6 +7158,10 @@
   {
     "en": "Searching a project's documents or the Archiv now also finds a document by its name and by what it is, not only by what it says. Each result shows the matching passage and its page in ranked order, without a relevance percentage.",
     "de": "Bei der Suche in den Dokumenten eines Projekts oder im Archiv werden Dokumente jetzt nicht nur anhand ihres Inhalts, sondern auch anhand ihres Namens und Dokumenttyps gefunden. Die Ergebnisse zeigen den passenden Textabschnitt und die Seitenzahl und sind nach Relevanz sortiert – ohne Prozentangabe zur Relevanz."
+  },
+  {
+    "en": "Searching for a company, a place, a drawing number or a storey that contains a capital Ä, Ö or Ü now finds it. Until now such a name was left out, however you typed it.",
+    "de": "Die Suche nach einem Unternehmen, einem Ort, einer Plannummer oder einem Geschoss, dessen Name ein großes Ä, Ö oder Ü enthält, liefert jetzt Treffer. Bisher blieb ein solcher Name unberücksichtigt, egal wie Sie ihn eingegeben haben."
   },
   {
     "en": "Searching for an exact word in one file or folder of Meine Ablage now finds it, instead of answering that no such file exists.",

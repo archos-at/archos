@@ -10,8 +10,6 @@ import { knowledgeRecords } from '@/lib/db/schema/knowledge-records'
 export interface EntryDocument {
   id: string
   fileName: string
-  collectionName: string
-  storedName: string
   folderId: string | null
   textWithheld?: boolean
 }
@@ -28,7 +26,6 @@ export async function visibleOfficeDocuments(
         id: documents.id,
         filename: documents.filename,
         displayName: documents.displayName,
-        collectionName: documents.collectionName,
         folderId: documents.folderId,
         status: documents.status,
       })
@@ -48,42 +45,11 @@ export async function visibleOfficeDocuments(
       {
         id: row.id,
         fileName: row.displayName ?? row.filename,
-        collectionName: row.collectionName,
-        storedName: row.filename,
         folderId: row.folderId,
         textWithheld: row.status === 'stored',
       },
     ])
   )
-}
-
-export async function readShelfDocument(
-  organizationId: string,
-  documentId: string,
-  reader: DocumentReader
-): Promise<EntryDocument | null> {
-  const [row] = await withTenant({ organizationId }, () =>
-    getDb()
-      .select({
-        id: documents.id,
-        filename: documents.filename,
-        displayName: documents.displayName,
-        collectionName: documents.collectionName,
-        folderId: documents.folderId,
-      })
-      .from(documents)
-      .where(
-        and(
-          eq(documents.id, documentId),
-          eq(documents.organizationId, organizationId),
-          eq(documents.scope, 'office_shelf'),
-          documentVisibleTo(reader)
-        )
-      )
-      .limit(1)
-  )
-  if (!row) return null
-  return { id: row.id, fileName: row.displayName ?? row.filename, collectionName: row.collectionName, storedName: row.filename, folderId: row.folderId }
 }
 
 export async function listOrganizationsWithOfficeEditions(limit: number): Promise<string[]> {

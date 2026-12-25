@@ -245,7 +245,6 @@ describe('FileSourcesTab', () => {
   })
 
   test('shows why a held file is held, never its stored message', () => {
-    const legacy = 'quarantined:{"reasons":[{"kind":"term","term":"Altbegriff","count":1,"pages":[9]}],"checked":"full"}'
     vi.mocked(useFileUpload).mockReturnValue({
       uploadFiles: mockUploadFiles,
       deleteFile: mockDeleteFile,
@@ -255,7 +254,7 @@ describe('FileSourcesTab', () => {
           fileName: 'Lohn.pdf',
           status: 'held',
           collectionName: 'session-1',
-          errorMessage: legacy,
+          errorMessage: 'held by the content check',
           quarantine: { reasons: [{ kind: 'term', term: 'Lohnzettel', count: 1, pages: [2] }], checked: 'full' },
         },
       ],
@@ -268,8 +267,7 @@ describe('FileSourcesTab', () => {
 
     const card = screen.getByTestId('file-card-file-h')
     expect(card).toHaveTextContent('Lohnzettel')
-    expect(card).not.toHaveTextContent('Altbegriff')
-    expect(card).not.toHaveTextContent('quarantined:')
+    expect(card).not.toHaveTextContent('held by the content check')
   })
 
   test('shows processing spinner when uploading but sessionFiles is empty', () => {

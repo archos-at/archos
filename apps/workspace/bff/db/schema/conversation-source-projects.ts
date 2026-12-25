@@ -18,5 +18,3 @@ export const conversationSourceProjects = pgTable(
     order: check('conversation_source_projects_order', sql`${table.lastAt} >= ${table.firstAt}`),
   })
 )
-
-export type ConversationSourceProject = typeof conversationSourceProjects.$inferSelect

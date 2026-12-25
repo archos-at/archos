@@ -1,3 +1,4 @@
+import { ConflictError } from '@/lib/api/errors'
 import { isUniqueViolation } from '@/lib/db/errors'
 import { and, eq, isNull, like, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
@@ -417,6 +418,42 @@ export async function updateShelfFolder(
   return { ok: true, folder: toFolderRow(updated) }
 }
 
+async function moveContentsUpAndDelete(
+  tx: Tx,
+  shelf: DocumentShelf,
+  organizationId: string,
+  folder: FolderRecord,
+  parentPath: string,
+): Promise<{ documents: string[]; childPaths: string[] }> {
+  const moved = await tx
+    .update(documents)
+    .set({ folderId: folder.parentId, updatedAt: new Date() })
+    .where(and(eq(documents.folderId, folder.id), shelfDocumentWhere(shelf, organizationId)))
+    .returning({ id: documents.id })
+
+  const children = await tx
+    .select()
+    .from(projectFolders)
+    .where(and(eq(projectFolders.parentId, folder.id), shelfFolderWhere(shelf, organizationId)))
+  const namesake = children.find((child) => child.name === folder.name)
+  if (namesake) await tx.update(projectFolders).set({ name: folder.id }).where(folderOnShelf(shelf, organizationId, folder.id))
+
+  const childPaths: string[] = []
+  for (const child of [...children.filter((each) => each !== namesake), ...(namesake ? [namesake] : [])]) {
+    const childPath = buildFolderPath(parentPath, child.name)
+    childPaths.push(childPath)
+    await tx
+      .update(projectFolders)
+      .set({ parentId: folder.parentId, path: childPath, updatedAt: new Date() })
+      .where(eq(projectFolders.id, child.id))
+    await rewriteDescendantPaths(tx, shelf, organizationId, child.path, childPath)
+  }
+
+  await tx.delete(projectFolders).where(folderOnShelf(shelf, organizationId, folder.id))
+
+  return { documents: moved.map((row) => row.id), childPaths }
+}
+
 export async function deleteShelfFolder(
   session: AuthorizedSession,
   shelf: OfficeShelf | PersonalShelf,
@@ -429,35 +466,19 @@ export async function deleteShelfFolder(
   if (!folder) return { ok: false, error: 'Folder not found.' }
 
   const parent = folder.parentId ? await findShelfFolder(shelf, organizationId, folder.parentId, db) : undefined
-  const parentPath = parent?.path ?? ''
 
-  const result = await db.transaction(async (tx) => {
-    const moved = await tx
-      .update(documents)
-      .set({ folderId: folder.parentId, updatedAt: new Date() })
-      .where(and(eq(documents.folderId, folder.id), shelfDocumentWhere(shelf, organizationId)))
-      .returning({ id: documents.id })
-
-    const children = await tx
-      .select()
-      .from(projectFolders)
-      .where(and(eq(projectFolders.parentId, folder.id), shelfFolderWhere(shelf, organizationId)))
-
-    const childPaths: string[] = []
-    for (const child of children) {
-      const childPath = buildFolderPath(parentPath, child.name)
-      childPaths.push(childPath)
-      await tx
-        .update(projectFolders)
-        .set({ parentId: folder.parentId, path: childPath, updatedAt: new Date() })
-        .where(eq(projectFolders.id, child.id))
-      await rewriteDescendantPaths(tx, shelf, organizationId, child.path, childPath)
+  let result: { documents: string[]; childPaths: string[] }
+  try {
+    result = await db.transaction((tx) => moveContentsUpAndDelete(tx, shelf, organizationId, folder, parent?.path ?? ''))
+  } catch (error) {
+    if (isUniqueViolation(error, 'uniq_documents_live_name_per_collection')) {
+      throw new ConflictError('One of its files has the name of a file one level up. Rename one of the two, then delete the folder.')
     }
-
-    await tx.delete(projectFolders).where(folderOnShelf(shelf, organizationId, folder.id))
-
-    return { documents: moved.map((row) => row.id), childPaths }
-  })
+    if (isUniqueViolation(error, 'uniq_project_folders_parent_name')) {
+      throw new ConflictError('One of its subfolders has the name of a folder one level up. Rename one of the two, then delete the folder.')
+    }
+    throw error
+  }
   publishShelfChanged(organizationId, shelf, { folders: true })
 
   await declareOrLeaveToReconcile(organizationId, result.documents, 'folder removal')

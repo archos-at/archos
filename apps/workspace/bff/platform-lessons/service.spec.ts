@@ -24,7 +24,6 @@ vi.mock('./repository', () => ({
   listLessonsMissingEmbedding: vi.fn(async () => []),
   setLessonEmbedding: vi.fn(async () => undefined),
   listSemanticLessonCandidates: vi.fn(async () => []),
-  recomputeLessonVoteCounters: vi.fn(async () => undefined),
   reopenSkippedReport: vi.fn(async () => false),
   createLessonFromReport: vi.fn(),
   expireStaleCandidates: vi.fn(async () => []),
@@ -63,6 +62,7 @@ import {
   listUnprocessedDownvotes,
   recordSkippedReport,
   retireQuietAddressedLessons,
+  updateLessonWithEvent,
 } from './repository'
 import { activateLessonWithCapacity, evictActiveOverCapacity } from './capacity-repository'
 import { distillReport } from './distill-client'
@@ -354,30 +354,45 @@ describe('buildPlatformLessonsInjection', () => {
   })
 })
 
-describe('operator activation at capacity', () => {
-  const at = new Date('2026-01-01T00:00:00Z')
-  const lessonRow = (status: string) =>
-    ({
-      id: 'lesson-old',
-      content: 'Inhalt.',
-      category: 'general',
-      status,
-      heldReason: null,
-      reportCount: 1,
-      orgCount: 1,
-      firstReportedAt: at,
-      lastReportedAt: at,
-      activatedAt: null,
-      activatedBy: null,
-      retiredAt: null,
-      retiredReason: null,
-      rootCauseStatus: 'unknown',
-      rootCauseNote: null,
-      createdAt: at,
-      updatedAt: at,
-    }) as unknown as NonNullable<Awaited<ReturnType<typeof getLesson>>>
-  const session = { userId: 'op-1', email: 'op@example.test' } as Parameters<typeof updateLesson>[0]
+const at = new Date('2026-01-01T00:00:00Z')
+const lessonRow = (status: string) =>
+  ({
+    id: 'lesson-old',
+    content: 'Inhalt.',
+    category: 'general',
+    status,
+    heldReason: null,
+    reportCount: 1,
+    orgCount: 1,
+    firstReportedAt: at,
+    lastReportedAt: at,
+    activatedAt: null,
+    activatedBy: null,
+    retiredAt: null,
+    retiredReason: null,
+    rootCauseStatus: 'unknown',
+    rootCauseNote: null,
+    createdAt: at,
+    updatedAt: at,
+  }) as unknown as NonNullable<Awaited<ReturnType<typeof getLesson>>>
+const session = { userId: 'op-1', email: 'op@example.test' } as Parameters<typeof updateLesson>[0]
 
+describe('an operator’s edit', () => {
+  it('drops the vector of the old wording, so the next sweep embeds the new one', async () => {
+    vi.mocked(getLesson).mockResolvedValue(lessonRow('active'))
+    vi.mocked(updateLessonWithEvent).mockResolvedValue({ ...lessonRow('active'), content: 'Neuer Inhalt.' })
+
+    await updateLesson(session, 'lesson-old', { content: 'Neuer Inhalt.' })
+
+    expect(updateLessonWithEvent).toHaveBeenCalledWith(
+      'lesson-old',
+      { content: 'Neuer Inhalt.', embedding: null, embeddingModel: null, embeddedAt: null },
+      expect.objectContaining({ action: 'edited' })
+    )
+  })
+})
+
+describe('operator activation at capacity', () => {
   it('activates and evicts in one repository call, never through a separate eviction', async () => {
     vi.mocked(getLesson).mockResolvedValue(lessonRow('candidate'))
     vi.mocked(activateLessonWithCapacity).mockResolvedValue({

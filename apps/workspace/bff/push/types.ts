@@ -32,10 +32,8 @@ export const pushConfigResponseSchema = z.object({
 export type PushConfigResponse = z.infer<typeof pushConfigResponseSchema>
 
 export const pushDevicesResponseSchema = z.object({ devices: z.array(pushDeviceViewSchema) })
-export type PushDevicesResponse = z.infer<typeof pushDevicesResponseSchema>
 
 export const registerDeviceResponseSchema = z.object({ device: pushDeviceViewSchema })
-export type RegisterDeviceResponse = z.infer<typeof registerDeviceResponseSchema>
 
 export const pushPreferencesResponseSchema = z.object({
   preferences: z.object({

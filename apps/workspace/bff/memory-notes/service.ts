@@ -11,7 +11,6 @@ import {
   agentOrganizationMemorySchema,
   agentProjectMemorySchema,
 } from '@/lib/projects/agent-memory'
-import { createOrgMemorySchema } from '@/lib/organizations/organization-wire'
 import { toMemoryWireItem, createMemorySchema } from '@/lib/projects/project-memory-wire'
 import { addProjectMemoryItem, createOrganizationMemoryItem } from '@/lib/projects/service'
 import { type MemoryScope, memoryNoteBodySchema } from './wire'
@@ -68,7 +67,7 @@ async function organization(session: AuthorizedSession, rest: Record<string, unk
     const { item, supersededId, created } = await addAgentOrganizationMemoryItem(session, parsed(agentOrganizationMemorySchema, rest))
     return { body: { item: toMemoryWireItem(item), supersededId, created }, status: 201 }
   }
-  const item = await createOrganizationMemoryItem(session, parsed(createOrgMemorySchema, rest))
+  const item = await createOrganizationMemoryItem(session, parsed(createMemorySchema, rest))
   return { body: { item: toMemoryWireItem(item) }, status: 201 }
 }
 

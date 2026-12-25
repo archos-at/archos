@@ -29,7 +29,6 @@ vi.mock('@/lib/retrieval-scope/collection-scope', async (importOriginal) => {
       if (ctx.conversationId) scope.push(actual.sessionCollectionName(ctx.conversationId))
       return scope
     }),
-    buildCollectionScopeHeader: vi.fn(actual.buildCollectionScopeHeader),
   }
 })
 

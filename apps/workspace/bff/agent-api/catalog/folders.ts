@@ -396,7 +396,8 @@ export const foldersOperations = [
     summary: 'Place a legal hold',
     description:
       'Preserves an entity (`entityType` project, document, conversation, organization, user or folder, ' +
-      'and its `entityId`) and blocks its purge, with a `reason`. Needs the compliance permission. ' +
+      'and its `entityId`) and blocks its purge, with a `reason`. An id the organization does not have is refused ' +
+      '(400), as it would hold nothing. Needs the compliance permission. ' +
       'Returns the hold. Lifting it is a separate, sensitive decision.',
     method: 'POST',
     path: '/api/holds',

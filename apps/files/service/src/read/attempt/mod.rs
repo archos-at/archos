@@ -15,7 +15,7 @@ use crate::outside::guard::spend;
 use crate::outside::index::{Collection, Index};
 use crate::outside::office_key::OfficeKeys;
 use crate::read::form::Forms;
-use crate::read::understanding::{Understander, calls};
+use crate::read::understanding::{Learned, Understander, calls};
 use crate::storage::db::Db;
 use crate::storage::store::Store;
 use indexing::{cut, entry, indexed};
@@ -172,15 +172,16 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         return Some(Outcome::Later(waiting));
     }
     let relabel = async {
-        let Opened { pages: read, count, .. } = opened(document, hands, None).await?;
+        let Opened { pages: read, count, capture, .. } = opened(document, hands, None).await?;
         let kept = hands.db.pages_read(document.file).await.map_err(|error| database_trouble(document, &error))?;
         let Some(seen) = read.iter().map(|page| kept.iter().find(|known| known.page == page.number).cloned()).collect::<Option<Vec<_>>>() else {
             return Ok(None);
         };
         let passages = cut(document, Arc::new(read), &seen).await?;
-        indexed(document, hands, &passages, None, Some(&learned.0)).await?;
+        let learned = Learned { capture, ..learned.0.clone() }.naming(&passages);
+        indexed(document, hands, &passages, None, Some(&learned)).await?;
         info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again from its kept page reads");
-        Ok(Some(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned.0.clone()) }))
+        Ok(Some(Outcome::Searchable { pages: counted(count), passages: counted(passages.len()), screened, learned: Box::new(learned) }))
     };
     let trace = traced_read(document, hands);
     let outcome = match observe::traced(trace.clone(), relabel).await {

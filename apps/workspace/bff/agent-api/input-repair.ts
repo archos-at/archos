@@ -1,6 +1,7 @@
 import { coerced, parsedJson } from './input-coerce'
 import type { Fault, Path } from './input-faults'
-import { type Field, type Fields, type Schema, accepts, elementOf, fieldsOf, isObject, schemasAt } from './input-fields'
+import { type Field, type Fields, type Schema, accepts, elementOf, fieldsOf, schemasAt } from './input-fields'
+import { isRecord } from './json-record'
 import { foldedName, nearName, wordsOf } from './near-name'
 import { describedWords, pathWords } from './input-words'
 
@@ -139,12 +140,12 @@ function containerOf(key: string, fields: Fields, holder: Flat): Path | undefine
     const held = holder[name]
     return field.schemas.flatMap((schema): Path[] => {
       const element = elementOf(schema)
-      const listed = Array.isArray(held) && held.length === 1 && isObject(held[0]) ? held[0] : undefined
+      const listed = Array.isArray(held) && held.length === 1 && isRecord(held[0]) ? held[0] : undefined
       if (element) {
         const inner = held === undefined || listed ? nearName(key, [...(fieldsOf(element)?.known.keys() ?? [])]) : undefined
         return inner !== undefined && listed?.[inner] === undefined ? [[name, 0, inner]] : []
       }
-      const inner = held === undefined || isObject(held) ? nearName(key, [...(fieldsOf(schema, held)?.known.keys() ?? [])]) : undefined
+      const inner = held === undefined || isRecord(held) ? nearName(key, [...(fieldsOf(schema, held)?.known.keys() ?? [])]) : undefined
       return inner !== undefined && (held as Flat | undefined)?.[inner] === undefined ? [[name, inner]] : []
     })
   })
@@ -159,7 +160,7 @@ function withValueAt(held: unknown, [step, ...rest]: Path, value: unknown): unkn
     list[index] = withValueAt(list[index], rest, value)
     return list
   }
-  const fields = isObject(held) ? held : {}
+  const fields = isRecord(held) ? held : {}
   return { ...fields, [step]: withValueAt(Object.hasOwn(fields, step) ? fields[step] : undefined, rest, value) }
 }
 
@@ -169,7 +170,7 @@ function setAt(flat: Flat, [name, ...rest]: Path, value: unknown): void {
 
 function dropAt(flat: Flat, path: Path): void {
   const holder = holderAt(flat, path.slice(0, -1))
-  if (isObject(holder)) delete holder[String(path.at(-1))]
+  if (isRecord(holder)) delete holder[String(path.at(-1))]
 }
 
 function saysNothingNew(key: string, value: unknown, scene: RepairScene, flat: Flat): boolean {
@@ -193,10 +194,10 @@ function repairUnknown(scene: RepairScene, flat: Flat, fault: Fault, unknowns: n
   const parent = fault.path.slice(0, -1)
   const holder = holderAt(flat, parent)
   const fields = fieldsAt(scene, flat, parent)
-  if (!fields || !isObject(holder)) return null
+  if (!fields || !isRecord(holder)) return null
   const value = holder[key]
   const written = parent.length === 0 && SLOT_NAMES.has(key) && typeof value === 'string' ? parsedJson(value) : undefined
-  if (isObject(written)) {
+  if (isRecord(written)) {
     dropAt(flat, fault.path)
     Object.assign(flat, { ...written, ...flat })
     return 'its fields go at the top of input, not as text'

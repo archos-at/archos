@@ -31,7 +31,7 @@ export async function addDocument(countryId: string, document: DocumentToAdd, t:
   const response = await fetch(`/api/platform/knowledge/countries/${countryId}/${path}`, init).catch(() => null)
   const body: unknown = await response?.json().catch(() => null)
   if (response?.ok && body) return { added: body as AddDocumentResult }
-  const problem = (body ?? {}) as { code?: string; detail?: string }
+  const problem = (body ?? {}) as { code?: string; detail?: string; error?: string }
   const code = KNOWN_CODES.find((one) => one === problem.code)
-  return { refused: code ? t(`countryPages.addDocument.errors.${code}`) : (problem.detail ?? t('countryPages.addDocument.errors.failed')) }
+  return { refused: code ? t(`countryPages.addDocument.errors.${code}`) : (problem.detail ?? problem.error ?? t('countryPages.addDocument.errors.failed')) }
 }

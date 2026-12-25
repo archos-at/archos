@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/client'
 import { PROPOSAL_CARD_TOOLS_BY_ROLE } from './tool-names'
 import { refusalOf, type ToolCaller } from '../host/call-tool'
-import { ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
 import { proposalListResponseSchema, proposalResponseSchema, type ApplyProposalRequest, type ProposalResponse } from '@/lib/proposals/types'
 import type { ProposalTransport } from '@/features/cards/hooks/proposal-transport'
 
@@ -23,10 +23,10 @@ async function call(app: ToolCaller, name: string, args: Record<string, unknown>
   const result = await app.callServerTool({ name, arguments: args })
   if (result.isError) {
     const { status, code, message } = refusalOf(result)
-    throw new ProposalRequestError(status, code, message)
+    throw new RequestError(status, code, message)
   }
   const proposal = proposalOfResult(result)
-  if (!proposal) throw new ProposalRequestError(502, 'UNREADABLE', `${name} answered without a proposal.`)
+  if (!proposal) throw new RequestError(502, 'UNREADABLE', `${name} answered without a proposal.`)
   return proposal
 }
 

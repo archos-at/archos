@@ -14,11 +14,6 @@ export async function resolveOptionalSession(): Promise<UserSession | null> {
   return requireAuthorizedSession()
 }
 
-export function resolveBearerAuthHeader(req: Request, session: UserSession | null): string | null {
-  const headerToken = req.headers.get('Authorization')
-  return headerToken || (session?.accessToken ? `Bearer ${session.accessToken}` : null)
-}
-
 export function buildAuthHeaders(authHeader: string | null): Record<string, string> {
   return authHeader ? { Authorization: authHeader } : {}
 }

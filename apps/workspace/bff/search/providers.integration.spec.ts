@@ -404,6 +404,22 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
         total: 0,
       })
     })
+
+    it('says the count stopped at the cap, and pages on to the last folder', async () => {
+      await inOrg(() =>
+        db.execute(sql`
+          insert into project_folders (organization_id, project_id, name, path)
+          select ${ORG}, ${ids.project}::uuid, 'Serie ' || n, 'Serie ' || n from generate_series(1, 1030) as n`)
+      )
+      const at = async (offset: number) => {
+        const { hits, ...counted } = await providers.searchFolders(reach, 'Serie', { limit: 100, offset })
+        return { shown: hits.length, ...counted }
+      }
+
+      expect(await at(0)).toEqual({ shown: 100, total: 1000, totalIsLowerBound: true })
+      expect(await at(900)).toEqual({ shown: 100, total: 1001, totalIsLowerBound: true })
+      expect(await at(1000)).toEqual({ shown: 30, total: 1030 })
+    })
   })
 
   describe('conversations', () => {

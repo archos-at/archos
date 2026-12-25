@@ -4916,24 +4916,6 @@
   },
   {
     "type": "dependency",
-    "from": "bff/documents/by-name-client.ts",
-    "to": "ui/features/documents/lib/file-item.ts",
-    "unresolvedTo": "@/features/documents/lib/file-item",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "lib-imports-ui"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "bff/documents/level-client.ts",
     "to": "ui/features/documents/lib/file-item.ts",
     "unresolvedTo": "@/features/documents/lib/file-item",

@@ -8,7 +8,7 @@ import { MAX_POLLS, POLL_INTERVAL_MS } from '@/features/platform/components/know
 import type { KnowledgeBaseStatus } from '@/lib/knowledge/service'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { platform as dePlatform } from '@/i18n/dictionaries/de/platform'
-import { DOC_CLASS_LABELS } from '@/lib/knowledge/doc-class'
+import { DOCUMENT_CLASS_LABELS } from '@/shared/vocabularies.generated'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 
 vi.mock('sonner', () => ({
@@ -421,7 +421,7 @@ describe('BaseKnowledge', () => {
   })
 
   test('the German document-type labels equal the backend vocabulary', () => {
-    expect(dePlatform.knowledge.docClasses).toEqual(DOC_CLASS_LABELS)
+    expect(dePlatform.knowledge.docClasses).toEqual(DOCUMENT_CLASS_LABELS)
   })
 
   test('a failed refresh keeps the loaded table and says so in a toast', async () => {

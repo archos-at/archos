@@ -70,8 +70,6 @@ export const getFolderCardsResponseSchema = z.object({
 })
 export type GetFolderCardsResponse = z.infer<typeof getFolderCardsResponseSchema>
 
-export const deleteFolderCardResponseSchema = z.object({ deleted: z.boolean() })
-
 export const FOLDER_CARD_WIRE_SCHEMAS = {
   PutFolderCardRequest: putFolderCardRequestSchema,
   PutFolderCardResponse: putFolderCardResponseSchema,

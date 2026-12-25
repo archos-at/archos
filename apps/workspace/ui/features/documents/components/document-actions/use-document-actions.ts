@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
 import { downloadFetched } from '@/lib/browser-download'
 import { changeDocuments, notifyDocumentsChanged } from '@/lib/documents/document-changes'
@@ -204,7 +204,7 @@ export function useDocumentActions({
         }
       }
       if (binned) {
-        const date = formatCalendarDate(binned.purgeAfter, locale)
+        const date = formatDate(binned.purgeAfter, locale)
         const said = binned.subpages > 0 ? tPages('own.binnedWithSubpages', { title: name, count: binned.subpages, date }) : tFiles('workspace.binFolderDone', { name, date })
         const [stayed] = binned.stayed
         toast.success(said, {

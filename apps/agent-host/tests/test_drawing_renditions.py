@@ -9,6 +9,7 @@ import pytest
 from agent_testing.cadastre import PARCELS
 from agent_testing.cadastre import R12Writer
 from agent_testing.cadastre import bev_partial_dxf
+from agent_testing.measured_child import run_python
 from fastapi import APIRouter
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -223,6 +224,17 @@ def test_the_route_answers_a_pdf_titled_after_the_original(client: TestClient):
 def test_the_route_refuses_bytes_that_are_no_drawing(client: TestClient):
     response = client.post(DXF_RENDITION_PATH, content=b"not a dxf at all", headers={"x-internal-token": TOKEN})
     assert response.status_code == 422
+
+
+def test_the_route_says_that_an_empty_drawing_has_nothing_to_draw(client: TestClient):
+    empty = _dxf_bytes(ezdxf.new("R2010"))
+    response = client.post(DXF_RENDITION_PATH, content=empty, headers={"x-internal-token": TOKEN})
+    assert (response.status_code, response.json()) == (422, {"detail": "The drawing has nothing to draw"})
+
+
+def test_the_plotter_is_loaded_with_the_first_drawing_and_not_with_the_route():
+    loaded = "import sys, agent_host.routes.drawing_renditions\nprint('matplotlib' in sys.modules)"
+    assert run_python(["-c", loaded], capture_output=True, text=True, check=True).stdout.split() == ["False"]
 
 
 def test_a_declared_oversize_body_is_refused_before_it_is_read(client: TestClient, monkeypatch: pytest.MonkeyPatch):

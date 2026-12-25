@@ -32,7 +32,7 @@ function member(overrides: Partial<OrganizationMemberWithRole> = {}): Organizati
     id: 'user_owner',
     email: 'owner@platform.test',
     name: 'Olga Owner',
-    roleSlug: 'org-platform-owner',
+    roles: ['org-platform-owner'],
     status: 'active',
     ...overrides,
   }
@@ -69,13 +69,13 @@ beforeEach(() => {
 })
 
 describe('findFeedbackRecipients — derived from the triage permission', () => {
-  it('addresses active members whose role may triage, and nobody else', async () => {
+  it('addresses active members one of whose roles may triage, and nobody else', async () => {
     vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([
-      member({ id: 'user_owner' }),
-      member({ id: 'user_support', roleSlug: 'org-platform-support' }),
+      member({ id: 'user_owner', roles: ['member', 'org-platform-owner'] }),
+      member({ id: 'user_support', roles: ['org-platform-support'] }),
       member({ id: 'user_invited', status: 'pending' }),
-      member({ id: 'user_custom', roleSlug: 'custom-role-nobody-knows' }),
-      member({ id: 'user_none', roleSlug: null }),
+      member({ id: 'user_custom', roles: ['custom-role-nobody-knows'] }),
+      member({ id: 'user_none', roles: [] }),
     ])
 
     expect(await findFeedbackRecipients('org_platform')).toEqual(['user_owner'])

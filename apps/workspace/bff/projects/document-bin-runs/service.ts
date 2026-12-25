@@ -8,6 +8,7 @@ import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/she
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentBinRunPayload } from '@/lib/jobs-queue/types'
 import { binPolicyOf } from '@/lib/projects/bin-shelf'
+import type { RunPatch } from '@/lib/projects/run-store'
 import {
   countPagesBinnedAlong,
   failStalledDocumentBinRun,
@@ -17,7 +18,6 @@ import {
   insertDocumentBinRun,
   updateDocumentBinRun,
   type BinCandidate,
-  type DocumentBinRunPatch,
   type FolderCandidate,
 } from './repository'
 import {
@@ -75,7 +75,7 @@ async function enqueueRun(
   session: AuthorizedSession,
   run: DocumentBinRun,
   kind: 'bin_documents' | 'restore_binned_documents',
-  revert: { from: DocumentBinRunStatus; patch: DocumentBinRunPatch }
+  revert: { from: DocumentBinRunStatus; patch: RunPatch<DocumentBinRun> }
 ): Promise<void> {
   const payload: DocumentBinRunPayload = { runId: run.id, requester: requesterOf(session) }
   try {

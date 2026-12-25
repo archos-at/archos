@@ -59,7 +59,6 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       failed: t('errors.uploadFailed'),
       network: t('errors.uploadNetwork'),
       stalled: t('errors.uploadStalled'),
-      timeout: t('errors.uploadTimeout'),
       folderReadOnly: t('folders.access.readOnlyRefused'),
       changedMeanwhile: t('errors.uploadChangedMeanwhile'),
       screeningUnavailable: t('errors.screeningPolicyUnavailable'),

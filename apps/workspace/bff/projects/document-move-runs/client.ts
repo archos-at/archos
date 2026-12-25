@@ -1,28 +1,9 @@
-import type { ZodType } from 'zod'
+import { postJson, requestAs } from '@/lib/projects/run-client'
 import { documentMoveRunSchema, type DocumentMoveRunView, type MoveChoice, type MoveItemKind } from './types'
 
 export const DOCUMENT_MOVE_RUNS_PATH = '/api/documents/move-runs'
 
 const runPath = (runId: string) => `${DOCUMENT_MOVE_RUNS_PATH}/${encodeURIComponent(runId)}`
-
-export class DocumentMoveRunRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`Request failed with ${status}`)
-    this.name = 'DocumentMoveRunRequestError'
-  }
-}
-
-async function requestAs<T>(schema: ZodType<T, unknown>, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
-  if (!response.ok) throw new DocumentMoveRunRequestError(response.status)
-  return schema.parse(await response.json())
-}
-
-const postJson = (body: unknown): RequestInit => ({
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
-})
 
 export function startDocumentMoveRun(
   items: readonly { kind: MoveItemKind; id: string }[],

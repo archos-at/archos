@@ -337,6 +337,7 @@ async function prepareUpload(
     folderPath,
     projectId: shelf.kind === 'project' ? shelf.projectId : null,
     screeningRelease: input.screeningRelease === true,
+    keepsStoredName: typeof input.onConflict === 'object',
   })
   const uploadBatchId = await acceptedUploadBatchId(session, input.uploadBatchId, shelfOwner(shelf, session.organizationId))
   const filename = documentNameKey(file.name)

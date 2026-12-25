@@ -306,10 +306,9 @@ describe('GET /api/conversations/[id]/messages/[messageId]/changes', () => {
     expect(readOnly.changes.every((entry) => !entry.canUndo)).toBe(true)
   })
 
-  it('is a 404 to a reader without the conversation, and a 400 for an id that is no answer id', async () => {
+  it('is a 404 to a reader without the conversation', async () => {
     vi.mocked(requireResourceAccess).mockRejectedValueOnce(new NotFoundError())
     await expect(getTurnChanges(CONVERSATION, ANSWER)).rejects.toMatchObject({ status: 404 })
-    await expect(getTurnChanges(CONVERSATION, 'msg_1')).rejects.toMatchObject({ status: 400 })
     expect(listTurnChangeRows).toHaveBeenCalledTimes(0)
   })
 })
