@@ -11,6 +11,7 @@ from langchain_core.messages import HumanMessage
 from agent.common.brand import PRODUCT_NAME
 from agent.common.cost_tracking import BudgetExceededError
 from agent.common.message_utils import content_to_text
+from agent.common.model_retry import model_retry
 from agent.common.prompt_utils import load_prompt
 from agent.common.prompt_utils import render_prompt_template
 
@@ -159,7 +160,7 @@ class ProjectIntakeAgent:
             model=model,
             tools=[*own, *shared],
             system_prompt=system_prompt(self.max_tool_steps, self.max_run_seconds),
-            middleware=[middleware],
+            middleware=[model_retry(), middleware],
             name="project_intake",
         )
 

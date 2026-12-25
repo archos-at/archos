@@ -163,7 +163,6 @@ async def settle_answer(
     turn = with_full_results(this_turn(messages))
     read = await read_settled_input(content_to_text(messages[index].content), turn)
     sources = registry.all_sources()
-    found_nothing = _lookup_found_nothing(sources, turn, tools)
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
     dialect = _held_to_dialect(grounding.content, read.meta)
     sanitized = sanitize_report(dialect.text, registry.handed_links)
@@ -178,7 +177,9 @@ async def settle_answer(
         looks, sum(1 for e in looks if e["item"]["origin"] == "look"), content, cited, readings, grounding
     )
     measured = [measurement.value_text for measurement in get_measurement_captures()]
-    seen = [*get_turn_captures(), *sources]
+    captures = get_turn_captures()
+    found_nothing = _lookup_found_nothing([*captures, *(source.entry for source in cited)], turn, tools)
+    seen = [*captures, *sources]
     answered = Answered(messages, content, cited, seen, stamps, grounding.unverified_quotes, turn, measured, readings)
     final = FinalAnswer(
         messages=[*messages[:index], messages[index].model_copy(update={"content": content}), *messages[index + 1 :]],

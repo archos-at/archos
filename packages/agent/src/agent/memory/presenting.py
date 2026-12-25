@@ -15,6 +15,7 @@ from agent.knowledge import scoping
 from agent.knowledge.restricted_collections import restricted_collections_in
 from agent.knowledge.restricted_use import drew_on_other_projects
 from agent.memory.notes import CROSS_PROJECT_MEMORY
+from agent.memory.notes import MAX_CONTENT_CHARS
 from agent.memory.notes import MEMORY_NOTE
 from agent.memory.notes import ORG_MEMORY_DISABLED
 from agent.memory.notes import TEMPORARY_CONVERSATION
@@ -33,7 +34,6 @@ from agent.tools.workspace.client import ToolResult
 
 logger = logging.getLogger(__name__)
 
-MAX_CONTENT_CHARS = 500
 MAX_SUPERSEDES_CHARS = 500
 
 CARD_SHOWN_RESULT = (
@@ -73,6 +73,10 @@ PERSONAL_DATA_RESULT = (
     "about the person asking, record it with scope personal, which only they read; a secret is never recorded."
 )
 EMPTY_RESULT = "Error: nothing was saved; the content must not be empty."
+TOO_LONG_RESULT = (
+    f"Error: nothing was changed; the content is longer than {MAX_CONTENT_CHARS} characters. "
+    "Say it shorter and call again."
+)
 UNKNOWN_PROJECT_RESULT = "Error: unknown project — nothing recorded."
 FORBIDDEN_RESULT = (
     "Not saved: the person you act for may not write this memory, and you write it only as them. "
@@ -80,7 +84,7 @@ FORBIDDEN_RESULT = (
 )
 PERSONAL_REMOVED_RESULT = "Removed the earlier personal note. Tell the person it is gone."
 PERSONAL_NOT_FOUND_RESULT = (
-    "Error: nothing was changed. No personal note says what 'content' quotes. Quote the note "
+    "Error: nothing was changed. No personal note says what '{field}' quotes. Quote the note "
     "VERBATIM from PERSONAL_MEMORY, without its [kind] tag and quotes, and call again. Do not record "
     "a contradicting note instead."
 )
@@ -144,9 +148,11 @@ def _body(arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 def _content(body: dict[str, Any]) -> str:
-    content = str(body.get("content") or "").strip()[:MAX_CONTENT_CHARS]
+    content = str(body.get("content") or "").strip()
     if not content:
         _refuse(EMPTY_RESULT)
+    if len(content) > MAX_CONTENT_CHARS:
+        _refuse(TOO_LONG_RESULT)
     return content
 
 
@@ -349,6 +355,8 @@ async def prepare_personal_note(arguments: dict[str, Any]) -> dict[str, Any]:
     if memory_log.looks_like_secret(content):
         _refuse(SECRET_RESULT)
     kept = {"kind": body.get("kind"), "content": content}
+    if quoted := body.get("supersedesContent"):
+        kept["supersedesContent"] = quoted
     if topic := memory_log.memory_topic(body.get("topic")):
         kept["topic"] = topic
     return _note(arguments, "personal", kept)
@@ -360,6 +368,10 @@ async def present_personal_note(result: ToolResult, arguments: dict[str, Any], o
         outcome.update({"refused": refused.code or refused.status})
         if refused.code == TEMPORARY_CONVERSATION:
             return TEMPORARY_RESULT
+        if refused.status == 404:
+            return PERSONAL_NOT_FOUND_RESULT.format(field="supersedesContent")
+        if refused.status == 409:
+            return PERSONAL_CURATED_RESULT
         logger.error("Failed to record a personal note (status=%s, code=%s)", refused.status, refused.code)
         return UNAVAILABLE_RESULT
     body = _body(arguments)
@@ -368,9 +380,12 @@ async def present_personal_note(result: ToolResult, arguments: dict[str, Any], o
         return UNAVAILABLE_RESULT
     memory_log.record_turn_memory_write(str(body.get("content") or ""))
     kind = str(body.get("kind"))
+    corrects = bool(body.get("supersedesContent"))
     if not written.created:
-        return f"Personal memory already held this {kind}; it was refreshed. {READERS['personal'].capitalize()}."
-    return f"Recorded {kind} in personal memory; {READERS['personal']}."
+        became = "the note it corrects was removed" if corrects else "it was refreshed"
+        return f"Personal memory already held this {kind}; {became}. {READERS['personal'].capitalize()}."
+    replacing = ", replacing the earlier note" if corrects else ""
+    return f"Recorded {kind} in personal memory{replacing}; {READERS['personal']}."
 
 
 async def prepare_forget(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -387,6 +402,6 @@ async def present_forget(result: ToolResult, _arguments: dict[str, Any], outcome
     if forgot.refused == "curated":
         return PERSONAL_CURATED_RESULT
     if forgot.refused == "not_found":
-        return PERSONAL_NOT_FOUND_RESULT
+        return PERSONAL_NOT_FOUND_RESULT.format(field="content")
     logger.info("Removed personal memory item %s on the agent's correction", forgot.removed_id)
     return PERSONAL_REMOVED_RESULT

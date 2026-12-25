@@ -4,12 +4,15 @@ import asyncio
 import logging
 from typing import Any
 
+import httpx
+import openai
 import pytest
 from agent_testing.intake import JOB
 from agent_testing.intake import NEEDS
 from agent_testing.intake import NEEDS_BODY
 from agent_testing.intake import recorded_all
 from agent_testing.intake import wire_errors
+from langchain.agents.middleware import model_retry as langchain_retry
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
@@ -128,6 +131,26 @@ class TestTheLoop:
         (finish,) = fake.bodies("finish")
         assert finish["summary"] == "Ich habe drei Geschoße gefunden."
         assert result.outcome["ended"] == "model_without_finish" and result.outcome["finished"]
+
+    async def test_a_model_call_the_provider_refuses_is_asked_again(self, signed_run, route, project, monkeypatch):
+        async def at_once(_delay: float) -> None:
+            return None
+
+        class Recovering(ScriptedModel):
+            def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
+                if not self.seen:
+                    self.seen.append(list(messages))
+                    request = httpx.Request("POST", "https://models.example.test")
+                    raise openai.APIStatusError("overloaded", response=httpx.Response(503, request=request), body=None)
+                return super()._generate(messages, stop, run_manager, **kwargs)
+
+        monkeypatch.setattr(langchain_retry.asyncio, "sleep", at_once)
+        fake = route()
+
+        result = await _agent(Recovering([_call("finish_intake", summary="Fertig.")])).run(_state())
+
+        (finish,) = fake.bodies("finish")
+        assert finish["summary"] == "Fertig." and result.outcome["ended"] == "model"
 
     async def test_a_model_that_never_stops_is_finished_at_the_step_budget(self, signed_run, route, project):
         fake = route()

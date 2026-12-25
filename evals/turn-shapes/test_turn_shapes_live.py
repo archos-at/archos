@@ -155,12 +155,10 @@ def _build_agent(extra_tools: list = [], llm=None, filing: Filing | None = None)
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.store.memory import InMemoryStore
 
-    graph, tools, backend = compose_deep_chat(
+    graph, tools = compose_deep_chat(
         model=llm, tools=[door(filing), *_TOOLS[1:], *extra_tools], store=InMemoryStore(), checkpointer=InMemorySaver()
     )
-    return DeepChatHarness(
-        DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, backend=backend, research_config=None)
-    )
+    return DeepChatHarness(DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, research_config=None))
 
 
 async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry | None = None) -> ConversationState:

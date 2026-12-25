@@ -1,13 +1,10 @@
 import logging
-import threading
-import time
 
 from agent.common import bff_http
+from agent.common.cached_settings import CachedSettings
 
 logger = logging.getLogger(__name__)
 
-_POSITIVE_TTL_SECONDS = 60.0
-_NEGATIVE_TTL_SECONDS = 30.0
 _REQUEST_TIMEOUT_SECONDS = 5.0
 
 _BOUNDS: dict[str, tuple[int, int]] = {
@@ -29,24 +26,6 @@ _ALLOWED_VALUES: dict[str, frozenset[int]] = {
     "ris.page_size": frozenset({10, 20, 50, 100}),
     "chat.answer_streaming": frozenset({0, 1}),
 }
-
-
-class _CacheEntry:
-    __slots__ = ("expires_at", "settings")
-
-    def __init__(self, settings: dict[str, int], ttl: float) -> None:
-        self.settings = settings
-        self.expires_at = time.monotonic() + ttl
-
-
-_cache: _CacheEntry | None = None
-_cache_lock = threading.Lock()
-
-
-def reset_retrieval_settings_cache() -> None:
-    global _cache
-    with _cache_lock:
-        _cache = None
 
 
 def sanitize_retrieval_settings(data: object) -> dict[str, int]:
@@ -83,31 +62,15 @@ def _fetch_settings() -> dict[str, int]:
     return sanitize_retrieval_settings(settings) if settings else {}
 
 
-def _resolve() -> dict[str, int]:
-    global _cache
-    now = time.monotonic()
-    from agent.common.profiler import annotate_current_span
+_settings = CachedSettings[int]("retrieval_settings", lambda: _fetch_settings())
 
-    with _cache_lock:
-        if _cache is not None and _cache.expires_at > now:
-            annotate_current_span(cache_retrieval_settings="hit")
-            return _cache.settings
 
-    annotate_current_span(cache_retrieval_settings="miss")
-    try:
-        settings = _fetch_settings()
-        ttl = _POSITIVE_TTL_SECONDS if settings else _NEGATIVE_TTL_SECONDS
-    except Exception as exc:  # noqa: BLE001 - fail open by design
-        logger.warning("Retrieval-settings resolution failed: %s", type(exc).__name__)
-        settings, ttl = {}, _NEGATIVE_TTL_SECONDS
-
-    with _cache_lock:
-        _cache = _CacheEntry(settings, ttl)
-    return settings
+def reset_retrieval_settings_cache() -> None:
+    _settings.reset()
 
 
 def get_retrieval_setting(key: str, fallback: int) -> int:
     if key not in _BOUNDS:
         logger.warning("get_retrieval_setting: unknown key %r, using fallback %d", key, fallback)
         return fallback
-    return _resolve().get(key, fallback)
+    return _settings.resolve().get(key, fallback)

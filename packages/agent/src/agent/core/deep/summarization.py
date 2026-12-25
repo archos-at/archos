@@ -23,6 +23,7 @@ from agent.common import LLMProvider
 from agent.common import LLMRole
 from agent.common import content_to_text
 from agent.common.licensed_text import licensed_expansion_off
+from agent.common.model_retry import with_model_retry
 from agent.common.model_vision import model_context_window
 from agent.common.model_vision import model_name_of
 
@@ -80,12 +81,12 @@ def at_turn_start(messages: Sequence[AnyMessage]) -> bool:
     return bool(messages) and isinstance(messages[-1], HumanMessage)
 
 
-def cache_cold(messages: Sequence[AnyMessage], now: float | None = None) -> bool:
+def cache_cold(messages: Sequence[AnyMessage]) -> bool:
     last = _last_answer(messages)
     called_at = (getattr(last, "response_metadata", None) or {}).get(CALLED_AT_KEY)
     if not isinstance(called_at, int | float):
         return False
-    return (now if now is not None else time.time()) - called_at > CACHE_TTL_SECONDS
+    return time.time() - called_at > CACHE_TTL_SECONDS
 
 
 def turn_boundaries(messages: Sequence[AnyMessage]) -> list[int]:
@@ -147,8 +148,9 @@ class ChatSummarization(SummarizationMiddleware):
 
     async def _asummarize(self, messages: list[AnyMessage]) -> str:
         model = turn_model(current_turn_context()) or self._boot
+        prompt = self._lc_helper._format_summary_prompt(messages)
         with licensed_expansion_off():
-            reply = await model.ainvoke(self._lc_helper._format_summary_prompt(messages))
+            reply = await with_model_retry(lambda: model.ainvoke(prompt))
         return content_to_text(reply.content)
 
     @property

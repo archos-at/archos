@@ -117,14 +117,14 @@ def deep_chat(
     research_config: Any = None,
 ) -> DeepChat:
     provider = chat_provider(model)
-    graph, bound, backend = compose_deep_chat(
+    graph, bound = compose_deep_chat(
         model=model,
         tools=tools or [web_search],
         store=store if store is not None else InMemoryStore(),
         checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
         research_config=research_config,
     )
-    return DeepChat(graph=graph, provider=provider, tools=bound, backend=backend, research_config=None)
+    return DeepChat(graph=graph, provider=provider, tools=bound, research_config=None)
 
 
 def deep_harness(model: ScriptedChatModel, tools: list[BaseTool] | None = None, **chat: Any) -> Harness:
