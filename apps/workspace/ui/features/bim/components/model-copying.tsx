@@ -7,6 +7,7 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { isSentHere } from '@/lib/cad/states/state-wire'
 import { cn } from '@/lib/utils'
+import { Arrival } from '@/components/motion/height-arrival'
 
 /** At the model itself: whether it still follows what somebody has open, and the switch for that. */
 export function ModelCopying({
@@ -42,11 +43,13 @@ export function ModelCopying({
         <CopySwitch model={shared.name} on={shared.standing.copying.kind === 'on'} onChange={copy} />
       )}
       <CopyingSentence standing={shared.standing} />
-      {problem && (
-        <p role="alert" className="text-destructive text-sm">
-          {t(`problems.${problem}`)}
-        </p>
-      )}
+      <Arrival>
+        {problem && (
+          <p role="alert" className="text-destructive text-sm">
+            {t(`problems.${problem}`)}
+          </p>
+        )}
+      </Arrival>
     </InspectorGroup>
   )
 }

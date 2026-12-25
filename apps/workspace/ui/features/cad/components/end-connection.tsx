@@ -7,6 +7,7 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { problemOf, type CadProblem } from '../lib/client'
 import { PEOPLE_PATH, SESSIONS_PATH } from '../lib/office'
+import { Arrival } from '@/components/motion/height-arrival'
 
 export interface Leaving {
   id: string
@@ -87,11 +88,13 @@ export function EndConnectionDialog({
             )}
           </li>
         </Points>
-        {problem && (
-          <p role="alert" className="text-destructive">
-            {t(`problems.${problem}`)}
-          </p>
-        )}
+        <Arrival>
+          {problem && (
+            <p role="alert" className="text-destructive">
+              {t(`problems.${problem}`)}
+            </p>
+          )}
+        </Arrival>
       </div>
     </ConfirmDialog>
   )

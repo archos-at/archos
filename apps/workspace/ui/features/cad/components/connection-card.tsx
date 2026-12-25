@@ -27,6 +27,7 @@ import { EndConnectionDialog, type Leaving } from './end-connection'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
 import { PlaceLink, usePlaceName } from './place-link'
+import { Arrival } from '@/components/motion/height-arrival'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
 export function CadConnectionCard({ managesOffice = false }: { managesOffice?: boolean }): JSX.Element {
@@ -82,11 +83,13 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
         {(devices.length > 0 || data === null || refusal !== null) && (
         <section className="flex flex-col gap-2">
           <SectionLabel as="h3">{t('connect.devices')}</SectionLabel>
-          {refusal && (
-            <p role="alert" className="text-destructive text-sm">
-              {t(`problems.${refusal}`)}
-            </p>
-          )}
+          <Arrival>
+            {refusal && (
+              <p role="alert" className="text-destructive text-sm">
+                {t(`problems.${refusal}`)}
+              </p>
+            )}
+          </Arrival>
           {data === null && problem ? (
             <LoadError
               title={t('station.failedTitle')}

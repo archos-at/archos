@@ -1547,6 +1547,8 @@ export const chat: typeof en.chat = {
         openModelSharing: { doing: 'Schaltet das Kopieren ins Projekt um', done: 'Kopieren ins Projekt umgeschaltet', name: 'Modell ins Projekt kopieren ein- oder ausschalten' },
         modelCopiesRead: { doing: 'Liest, was aus Archicad kopiert wird', done: 'Kopien aus Archicad gelesen', name: 'Kopien aus Archicad lesen' },
         modelCopiesDelete: { doing: 'Löscht alle Kopien des Modells', done: 'Alle Kopien des Modells gelöscht', name: 'Alle Kopien des Modells löschen' },
+        cadUpdatesRead: { doing: 'Liest, wann die Rechner des Büros eine neue Version nehmen', done: 'Gelesen, wann die Rechner des Büros eine neue Version nehmen', name: 'Lesen, wann die Rechner eine neue Version nehmen' },
+        cadUpdatesSet: { doing: 'Legt fest, wann die Rechner des Büros eine neue Version nehmen', done: 'Festgelegt, wann die Rechner des Büros eine neue Version nehmen', name: 'Festlegen, wann die Rechner eine neue Version nehmen' },
         computersRead: { doing: 'Liest die verbundenen Rechner', done: 'Verbundene Rechner gelesen', name: 'Verbundene Rechner lesen' },
         computerEnd: { doing: 'Beendet die Verbindung des Rechners', done: 'Verbindung des Rechners beendet', name: 'Verbindung des Rechners beenden' },
         openModelUnlink: { doing: 'Hebt die Zuordnung zum Projekt auf', done: 'Zuordnung zum Projekt aufgehoben', name: 'Zuordnung des Modells zum Projekt aufheben' },

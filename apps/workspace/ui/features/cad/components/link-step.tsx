@@ -21,6 +21,7 @@ import { useModelLink } from '../hooks/use-model-link'
 import { projectNameFrom, rankProjects } from '../lib/project-match'
 import { CopyingAfterLink, SameModelChoice } from './model-sharing'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
+import { Arrival } from '@/components/motion/height-arrival'
 
 export interface LinkStepProps {
   model: CadModelView
@@ -119,11 +120,13 @@ export function LinkStep({
         <h2 className="text-section text-balance [overflow-wrap:anywhere]">{t('link.title', { model: name })}</h2>
       </div>
       {!chosen.question && <CopyingAfterLink model={name} />}
-      {problem && (
-        <p role="alert" className="text-destructive text-sm">
-          {t(`problems.${problem}`)}
-        </p>
-      )}
+      <Arrival>
+        {problem && (
+          <p role="alert" className="text-destructive text-sm">
+            {t(`problems.${problem}`)}
+          </p>
+        )}
+      </Arrival>
       {chosen.question ? (
         <>
           <SameModelChoice link={chosen} />

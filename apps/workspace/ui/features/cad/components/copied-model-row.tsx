@@ -19,6 +19,7 @@ import { problemOf } from '../lib/client'
 import { modelFileHref } from '../lib/office'
 import { CopySwitch } from './copy-switch'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
+import { Arrival } from '@/components/motion/height-arrival'
 
 const isHeld = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'reason' in error && error.reason === LEGAL_HOLD_REASON
@@ -130,11 +131,13 @@ function CopiedModelPlace({ model, client, onChanged }: Changing & { model: Offi
             t('sharing.none')
           )}
         </p>
-        {refusal && !deleting && (
-          <p role="alert" className="text-destructive text-sm">
-            {refusal}
-          </p>
-        )}
+        <Arrival>
+          {refusal && !deleting && (
+            <p role="alert" className="text-destructive text-sm">
+              {refusal}
+            </p>
+          )}
+        </Arrival>
       </div>
       {model.mayDelete && (
         <div className="flex flex-wrap items-center gap-3">
@@ -168,11 +171,13 @@ function CopiedModelPlace({ model, client, onChanged }: Changing & { model: Offi
       >
         <div className="flex flex-col gap-2 pt-1">
           <p>{t('office.copies.deleteAfter')}</p>
-          {refusal && (
-            <p role="alert" className="text-destructive">
-              {refusal}
-            </p>
-          )}
+          <Arrival>
+            {refusal && (
+              <p role="alert" className="text-destructive">
+                {refusal}
+              </p>
+            )}
+          </Arrival>
         </div>
       </ConfirmDialog>
     </li>

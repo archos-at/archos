@@ -20,6 +20,7 @@ import { CopySwitch } from './copy-switch'
 import { CopyingSentence } from './copying-sentence'
 import { ShareOpenModel } from './model-sharing'
 import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
+import { Arrival } from '@/components/motion/height-arrival'
 
 /** One open model: its project, how far the copy there is, and the switch that stops the copying. */
 export function LinkedModelRow({
@@ -77,11 +78,13 @@ export function LinkedModelRow({
         </div>
         {shared && <CopyState shared={shared} projectId={projectId} />}
         {!model.shares && <p className="text-meta text-muted-foreground">{t(sharesModels ? 'sharing.notShared' : 'sharing.off')}</p>}
-        {problem && (
-          <p role="alert" className="text-destructive text-sm">
-            {t(`problems.${problem}`)}
-          </p>
-        )}
+        <Arrival>
+          {problem && (
+            <p role="alert" className="text-destructive text-sm">
+              {t(`problems.${problem}`)}
+            </p>
+          )}
+        </Arrival>
       </div>
       {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
       {shared && isSentHere(shared.standing.copying) && <CopySwitch model={name} on={shared.standing.copying.kind === 'on'} onChange={copy} />}

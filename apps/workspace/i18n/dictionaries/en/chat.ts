@@ -1537,6 +1537,8 @@ export const chat = {
         openModelSharing: { doing: 'Switches copying to the project', done: 'Copying to the project switched', name: 'Switch copying the model to the project on or off' },
         modelCopiesRead: { doing: 'Reads what is copied from Archicad', done: 'Copies from Archicad read', name: 'Read the copies from Archicad' },
         modelCopiesDelete: { doing: 'Deletes all copies of the model', done: 'All copies of the model deleted', name: 'Delete all copies of the model' },
+        cadUpdatesRead: { doing: 'Reads when the office’s computers take a new version', done: 'Read when the office’s computers take a new version', name: 'Read when the computers take a new version' },
+        cadUpdatesSet: { doing: 'Sets when the office’s computers take a new version', done: 'Set when the office’s computers take a new version', name: 'Set when the computers take a new version' },
         computersRead: { doing: 'Reads the connected computers', done: 'Connected computers read', name: 'Read the connected computers' },
         computerEnd: { doing: 'Ends the connection of the computer', done: 'Connection of the computer ended', name: 'End the connection of the computer' },
         openModelUnlink: { doing: 'Removes the model from the project', done: 'Model removed from the project', name: 'Remove the model from the project' },

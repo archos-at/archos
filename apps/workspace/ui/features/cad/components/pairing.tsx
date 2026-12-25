@@ -13,6 +13,7 @@ import { formatTimeOfDay } from '@/lib/format'
 import { useHostPairing, useOneTimeCode } from '../hooks/use-pairing'
 import { isFirstAsking } from '../lib/first-asking'
 import { StationPicture } from './station-picture'
+import { Arrival } from '@/components/motion/height-arrival'
 
 /** Inside the add-on: one press, then the CAD program itself asks the person. */
 export function HostPairing({
@@ -41,11 +42,13 @@ export function HostPairing({
       >
         {t('connect.insideAction')}
       </BusyButton>
-      {problem && (
-        <p role="alert" className="text-destructive text-sm">
-          {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
-        </p>
-      )}
+      <Arrival>
+        {problem && (
+          <p role="alert" className="text-destructive text-sm">
+            {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
+          </p>
+        )}
+      </Arrival>
       {problem && (
         <form
           className="flex w-full flex-col gap-2"
