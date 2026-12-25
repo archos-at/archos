@@ -200,7 +200,7 @@ const inDateien = (path: string): boolean => DATEIEN_MODULES.has(path) || DATEIE
 
 const AFFORDANCE_MODULES = new Set([
   ...DATEIEN_MODULES,
-  ...modulesOf('FileFilterMenu', 'AssignPopover', 'UploadTray', 'FilingBar', 'FilingSuggestionSlot', 'HeldUploadDecision', 'SuggestionNotice', 'DocumentActionsMenu'),
+  ...modulesOf('FileFilterMenu', 'AssignPopover', 'UploadTray', 'FilingBar', 'FilingSuggestionSlot', 'HeldUploadDecision', 'SuggestionNotice', 'useDocumentActionMenu'),
 ])
 const AFFORDANCE_DIRECTORIES = [...DATEIEN_DIRECTORIES, 'ui/features/documents/components/mail-thread/']
 const inAffordance = (path: string): boolean => AFFORDANCE_MODULES.has(path) || AFFORDANCE_DIRECTORIES.some((dir) => path.startsWith(dir))

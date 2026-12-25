@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { cn } from '@/lib/utils'
 import { DeleteDocumentDialog } from './delete-document-dialog'
 import { RenameDocumentDialog } from './rename-document-dialog'
 import { findRovingItem, rovingItems, rovingKey } from '../../hooks/use-roving-focus'
@@ -40,28 +39,17 @@ export type { DocumentActionKind }
 
 const NO_ENTRIES: readonly ActionMenuEntry[] = []
 
-const DEFAULT_ACTIONS: readonly DocumentActionKind[] = [
-  'download',
-  'downloadPdf',
-  'rename',
-  'move',
-  'duplicate',
-  'copyTo',
-  'delete',
-  'reingest',
-]
-
 export type MoveTargetFolder = PathFolder
 
 export interface PageMenuHost extends PageActionsHost {
   readonly shelf: CopyTarget
 }
 
-export interface DocumentActionsMenuProps {
+export interface DocumentActionMenuProps {
   document: ActionableDocument & { originPath?: string | null; tags?: readonly string[] | null; pageFacts?: PageShelfFacts | null }
   scope: DocumentScope
   onTagsUpdated?: (documentId: string, tags: string[]) => void
-  actions?: readonly DocumentActionKind[]
+  actions: readonly DocumentActionKind[]
   canManage?: boolean
   onRenamed?: (documentId: string, displayName: string | null) => void
   onDeleted?: (documentId: string) => void
@@ -81,16 +69,16 @@ export interface DocumentActionsMenuProps {
   extraEntries?: readonly ActionMenuEntry[]
   linkable?: boolean
   href?: string | null
-  trigger?: ReactNode
-  surface?: 'floating' | 'toolbar'
-  align?: 'start' | 'end'
-  side?: 'top' | 'right' | 'bottom' | 'left'
+  live?: boolean
+  returnsFocusToObject?: boolean
+  /** The host's own actions, so a failed download shows where the host shows it. */
+  downloads?: Pick<DocumentActions, 'download' | 'downloadPdf' | 'isDownloading'>
 }
 
 export function useDocumentActionMenu({
   document,
   scope,
-  actions = DEFAULT_ACTIONS,
+  actions,
   canManage = true,
   onRenamed,
   onDeleted,
@@ -113,12 +101,7 @@ export function useDocumentActionMenu({
   live = true,
   returnsFocusToObject = false,
   downloads,
-}: Omit<DocumentActionsMenuProps, 'trigger' | 'align' | 'side'> & {
-  live?: boolean
-  returnsFocusToObject?: boolean
-  /** The host's own actions, so a failed download shows where the host shows it. */
-  downloads?: Pick<DocumentActions, 'download' | 'downloadPdf' | 'isDownloading'>
-}) {
+}: DocumentActionMenuProps) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const filesT = useTranslations(filesCopy)
   const pagesT = useTranslations(pagesCopy)
@@ -407,20 +390,14 @@ export function objectAnchors(kind: 'file' | 'folder', id: string): HTMLElement[
 
 export type DocumentActionMenu = ReturnType<typeof useDocumentActionMenu>
 
-export function DocumentActionsMenu({ trigger, surface = 'floating', align = 'end', side = 'bottom', ...props }: DocumentActionsMenuProps): ReactNode {
-  const menu = useDocumentActionMenu(props)
-  return <DocumentActionsDropdown menu={menu} scope={props.scope} trigger={trigger} surface={surface} align={align} side={side} />
-}
-
 /** ⋯ for a menu its owner built once, so a right-click can hold the same entries. */
 export function DocumentActionsDropdown({
   menu: { entries, dialogs, name },
   scope,
-  trigger,
-  surface = 'floating',
-  align = 'end',
-  side = 'bottom',
-}: Pick<DocumentActionsMenuProps, 'scope' | 'trigger' | 'surface' | 'align' | 'side'> & { menu: DocumentActionMenu }): ReactNode {
+}: {
+  menu: DocumentActionMenu
+  scope: DocumentScope
+}): ReactNode {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   if (entries.length === 0) return null
   return (
@@ -428,26 +405,18 @@ export function DocumentActionsDropdown({
       <ActionMenu
         mode="dropdown"
         entries={entries}
-        align={align}
-        side={side}
         trigger={
-          trigger ?? (
-            <Button
-              type="button"
-              variant={surface === 'toolbar' ? 'secondary' : 'ghost'}
-              size="icon"
-              className={cn(
-                'size-8 shrink-0',
-                surface === 'floating' && 'bg-background/85 rounded-full backdrop-blur-sm',
-                surface === 'toolbar' && 'pointer-coarse:size-11',
-              )}
-              aria-label={t('actions.label', { name })}
-              title={t('actions.menuLabel')}
-              data-testid="document-actions-trigger"
-            >
-              <MoreHorizontal className="size-4" aria-hidden />
-            </Button>
-          )
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            className="size-8 shrink-0 pointer-coarse:size-11"
+            aria-label={t('actions.label', { name })}
+            title={t('actions.menuLabel')}
+            data-testid="document-actions-trigger"
+          >
+            <MoreHorizontal className="size-4" aria-hidden />
+          </Button>
         }
       />
       {dialogs}
