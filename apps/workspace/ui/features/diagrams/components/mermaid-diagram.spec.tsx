@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const renderer = vi.fn()
 vi.mock('../render-diagram', () => ({
-  diagramRendererFor: () => renderer,
+  renderMermaid: (request: unknown) => renderer(request),
 }))
 
 const openFiledDocument = vi.fn()

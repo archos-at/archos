@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DiagramModel } from '../model'
 
 const renderer = vi.fn()
-vi.mock('../render-diagram', () => ({ diagramRendererFor: () => renderer }))
+vi.mock('../render-diagram', () => ({ renderMermaid: (request: unknown) => renderer(request) }))
 
 const MODEL: DiagramModel = {
   kind: 'shares',
