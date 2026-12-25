@@ -3,9 +3,6 @@
 # date: 2026-12-24
 fixes:
   - >
-    An answer that looked nothing up no longer claims to rest on general expertise; its line now says only that
-    nothing was looked up and no source is cited.
-  - >
     Connecting Archicad now says when the model is uploaded to its project: when you open it, when you save and two
     minutes after your last change.
   - >
