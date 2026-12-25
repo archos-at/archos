@@ -320,10 +320,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:identity'],
     why: 'The document an upload names by id as the one it replaces, which its caller has already opened to write or found as the holder of a name; a held row of another person answers as taken (`assertMayReplaceHeld`).',
   },
-  'lib/documents/shelf-upload.ts#placeUpload': {
-    makes: ['internal:identity'],
-    why: 'The document an earlier try of the same sending made, by an id that holds the person, the place and the bytes: only a repeat of their own upload finds it.',
-  },
   'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],
     why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
