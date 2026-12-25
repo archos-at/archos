@@ -20,6 +20,7 @@ from langchain_core.runnables import RunnableConfig
 
 from agent import project_context
 from agent.auth.errors import AuthError
+from agent.cards.registry import get_card_registry
 from agent.citations.passage_ids import passage_ids_in
 from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
@@ -160,7 +161,17 @@ def deep_pending_check(values: Mapping[str, Any], judge: Any) -> PendingCheck | 
     return PendingCheck(evidence, judge)
 
 
+def _turn_cards() -> list[dict[str, Any]]:
+    registry = get_card_registry()
+    return registry.snapshot() if registry is not None else []
+
+
 async def _relayed(namespace: tuple, mode: str, chunk: Any, relay: MessagesAnswerRelay | None) -> list[Any]:
+    bodies = await _streamed(namespace, mode, chunk, relay)
+    return bodies if relay is None else [*bodies, *relay.new_proposals()]
+
+
+async def _streamed(namespace: tuple, mode: str, chunk: Any, relay: MessagesAnswerRelay | None) -> list[Any]:
     if mode == "custom":
         return [chunk]
     if mode != "messages" or namespace or relay is None:
@@ -335,7 +346,7 @@ class DeepChatHarness:
             _capture_what_was_read(await self.history(context.thread_id))
         if start.extras:
             context = dataclasses.replace(context, extras={**context.extras, **start.extras})
-        relay = MessagesAnswerRelay.for_turn(_live)
+        relay = MessagesAnswerRelay.for_turn(_live, _turn_cards)
         run = self.graph.astream(
             start.graph_input, config=config, context=context, stream_mode=STREAM_MODES, subgraphs=True
         )

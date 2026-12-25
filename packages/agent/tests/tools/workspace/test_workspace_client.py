@@ -186,7 +186,7 @@ async def test_a_run_outside_a_conversation_names_no_answer(monkeypatch, sent) -
 async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> None:
     bind(monkeypatch, turn_of("anna"))
     await workspace.run_search("x", domain="projects", limit=3)
-    await workspace.run_call("describe-operation", {"name": "a", "field": "body.files"})
+    await workspace.run_call("describe-operation", {"name": "a", "field": "body.files", "variant": "preview"})
     await workspace.run_call("a")
     await workspace.run_call("report-missing-operation", {"body": {"description": "cannot do b", "category": ""}})
 
@@ -194,7 +194,7 @@ async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> 
     assert names == ["search-operations", "describe-operation", "call-operation", "report-missing-operation"]
     arguments = [json.loads(r.data)["params"]["arguments"] for r in sent]
     assert arguments[0] == {"query": "x", "limit": 3, "domain": "projects"}
-    assert arguments[1] == {"name": "a", "field": "body.files"}
+    assert arguments[1] == {"name": "a", "field": "body.files", "variant": "preview"}
     assert arguments[3] == {"description": "cannot do b"}
 
 
