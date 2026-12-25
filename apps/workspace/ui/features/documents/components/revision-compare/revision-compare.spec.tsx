@@ -198,6 +198,16 @@ describe('RevisionCompare pages', () => {
     expect(screen.getAllByTestId('compare-page')).toHaveLength(1)
   })
 
+  it('does not keep a page number that does not exist in the box', async () => {
+    await open(setup(5, 5))
+    const box = within(screen.getByRole('navigation')).getByRole('textbox')
+    for (const typed of ['99', '99']) {
+      fireEvent.change(box, { target: { value: typed } })
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(box).toHaveValue('5')
+    }
+  })
+
   it('stops at the first and last page', async () => {
     await open(setup(2, 2))
     expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
@@ -368,6 +378,21 @@ describe('RevisionCompare: the agent marks the changes', () => {
     expect(screen.queryByText('Alt')).not.toBeInTheDocument()
     expect(mark()).toHaveTextContent('Page 1 is marked')
     expect(mark()).toBeDisabled()
+  })
+
+  it('keeps the facts about the whole page off the single changes, also when there are as many', async () => {
+    visual.current = idleVisual({
+      state: 'done',
+      regions: [region({ label: 'Wand versetzt' }), region({ y: 0.1, label: 'Stempel neu' })],
+      facts: { places: 2, unmarked: 0, shifted: true, anchors: 40, markups: 0 },
+    })
+    await open(setup(1, 1))
+    fireEvent.click(mark())
+    const list = screen.getByTestId('compare-changes')
+    const rows = await within(list).findAllByRole('button', { name: /Wand versetzt|Stempel neu/ })
+    for (const row of rows) expect(row).not.toHaveTextContent(/shifted|places/)
+    expect(list).toHaveTextContent(/2 places/)
+    expect(list).toHaveTextContent(/shifted/)
   })
 
   it.each([
