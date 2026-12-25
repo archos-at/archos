@@ -89,9 +89,7 @@ function fetchedIn(markdown: string): FetchedPage | null {
   return { icon: ICON.exec(attributes)?.[1] ?? null, properties: parsed(PROPERTIES.exec(head)?.[1] ?? '') ?? {}, body: bodyIn(inside) }
 }
 
-function unwrapped(markdown: string, title: string, leftOut: LeftOut[]): string {
-  const page = fetchedIn(markdown)
-  if (!page) return markdown
+function unwrapped(page: FetchedPage, title: string, leftOut: LeftOut[]): string {
   if (page.icon && !isPageIcon(page.icon)) leftOut.push({ kind: 'icon', name: nameOfIcon(page.icon) })
   return [propertyLines(page.properties, title, leftOut), withoutBlankEdges(page.body)].filter((text) => text.trim() !== '').join('\n\n')
 }
@@ -107,10 +105,15 @@ const listingsOf = (text: string): string =>
     .map((stretch) => (stretch.code ? stretch.text.replace(/^([^\n`~]*(?:`{3,}|~{3,}))html(?=\s|$)/, '$1markup') : stretch.text))
     .join('\n')
 
+const asPage = (text: string): string => withoutBlankEdges(listingsOf(text))
+
 /** Another tool's page as a page here: its tags become our blocks, and what cannot come along is named. */
 export function takeOverPage(markdown: string, title = ''): TakenOver<string> {
   const leftOut: LeftOut[] = []
-  return { content: taken(unwrapped(markdown.replaceAll('\r\n', '\n'), title, leftOut), leftOut, (text) => withoutBlankEdges(listingsOf(text))), leftOut }
+  const sent = markdown.replaceAll('\r\n', '\n')
+  const page = fetchedIn(sent)
+  if (!page) return { content: taken(sent, leftOut, asPage), leftOut }
+  return { content: asPage(taken(unwrapped(page, title, leftOut), leftOut)), leftOut }
 }
 
 export function iconOfFetched(markdown: string): string | null {
