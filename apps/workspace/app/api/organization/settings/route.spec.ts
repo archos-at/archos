@@ -15,7 +15,11 @@ vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockImplementation(async () => session),
 }))
 
-const stored: { settings: Record<string, unknown>; displayName: string | null } = { settings: {}, displayName: null }
+const stored: { settings: Record<string, unknown>; displayName: string | null; homeCountry: string | null } = {
+  settings: {},
+  displayName: null,
+  homeCountry: null,
+}
 const upsertOrganization = vi.fn(async (row: { settings: Record<string, unknown>; displayName: string | null }) => {
   stored.settings = row.settings
   stored.displayName = row.displayName
@@ -26,7 +30,12 @@ vi.mock('@/lib/organizations/repository', () => ({
     displayName: stored.displayName,
     defaultLocale: 'de',
     settings: stored.settings,
+    homeCountry: stored.homeCountry,
   })),
+  createOrganizationRow: vi.fn(),
+  placeOrganization: vi.fn(async (_id: string, homeCountry: string) => {
+    stored.homeCountry = homeCountry
+  }),
   upsertOrganization: (row: { settings: Record<string, unknown>; displayName: string | null }) =>
     upsertOrganization(row),
 }))
@@ -62,6 +71,7 @@ describe('PUT /api/organization/settings', () => {
     vi.clearAllMocks()
     stored.settings = {}
     stored.displayName = null
+    stored.homeCountry = null
   })
 
   it.each([false, true, 'off', null])('refuses zdrOnly=%s with a 400 naming the ZDR route', async (value) => {
@@ -100,6 +110,13 @@ describe('PUT /api/organization/settings', () => {
       })
     )
     expect(invalidateBackendModelConfig).not.toHaveBeenCalled()
+  })
+
+  it('audits the home country the first statement of it stores', async () => {
+    const res = await put({ homeCountry: 'AT' })
+
+    expect((await res.json()).settings.homeCountry).toBe('AT')
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ metadata: { fields: 'homeCountry' } }))
   })
 })
 

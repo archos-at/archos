@@ -1,5 +1,7 @@
 import 'server-only'
 import type { SwitchableOrganization } from './switchable'
+import type { HomeCountry } from './home-country'
+import { stateHomeCountry } from './home-country-row'
 import { findOrganization, upsertOrganization } from './repository'
 import { getWorkOS } from '@/lib/workos/client'
 import { getCached, invalidateCached } from '@/lib/cache'
@@ -348,10 +350,11 @@ export async function setOrgWebSearchEnabled(
 
 export async function saveOrgSettings(
   session: AuthorizedSession,
-  patch: OrgSettingsPatch,
+  { homeCountry, ...patch }: OrgSettingsPatch & { homeCountry?: HomeCountry },
   request: Request
 ): Promise<OrgSettings> {
   const before = await getOrgSettings(session.organizationId)
+  if (homeCountry) await stateHomeCountry(session.organizationId, homeCountry)
   const settings = await updateOrgSettings(session.organizationId, patch)
   await recordAuditEvent({
     organizationId: session.organizationId,
