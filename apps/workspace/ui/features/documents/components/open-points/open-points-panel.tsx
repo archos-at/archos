@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type JSX } from 'react'
+import { useRef, useState, type JSX, type ReactNode } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { WhileOpen } from '@/components/ui/while-open'
@@ -94,9 +94,11 @@ export interface OpenPointsPanelProps {
   currentUserId: string | null
   initial: ProjectMarksResponse | null
   filing?: { projectName: string } | null
+  /** Where else something is still undecided. */
+  alsoOpen?: ReactNode
 }
 
-export function OpenPointsPanel({ projectId, currentUserId, initial, filing = null }: OpenPointsPanelProps): JSX.Element {
+export function OpenPointsPanel({ projectId, currentUserId, initial, filing = null, alsoOpen }: OpenPointsPanelProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const pathname = usePathname() ?? `/app/projects/${projectId}/open-points`
   const searchParams = useSearchParams()
@@ -318,6 +320,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
             </>
           )}
         </div>
+        {alsoOpen}
       </div>
       <WhileOpen value={openIssue}>
         {(issueId, open) => <IssueDialog key={issueId} open={open} projectId={projectId} issueId={issueId} onChanged={list.refresh} onClose={() => showIssue(null)} />}

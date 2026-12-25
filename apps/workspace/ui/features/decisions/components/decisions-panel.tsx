@@ -12,23 +12,26 @@ import { WhileOpen } from '@/components/ui/while-open'
 import { UploadFab, usePhoneLayout } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { DECISIONS_WAITING_PARAM, DECISION_PARAM, decisionsHref, type DecisionList, type DecisionView } from '@/lib/project-decisions/wire'
+import { DECISIONS_WAITING_PARAM, DECISION_PARAM, decisionsHref, type DecisionList, type DecisionSourceView, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisions } from '../hooks/use-decisions'
 import { filterChoices, isFiltering, matchesFilters, NO_FILTERS } from '../lib/filters'
 import { countRead, logTopics, namesOutside, waitingForReader } from '../lib/log'
 import { AnswerDialog } from './answer-dialog'
+import { AttachToDecision } from './attach-to-decision'
 import { CorrectDialog } from './correct-dialog'
 import type { DecisionAction } from './decision-sentence'
 import { DecisionTopic } from './decision-topic'
 import { ActiveFilters, DecisionsSearch } from './decisions-search'
 import { HistoryDialog } from './history-dialog'
 import { RecordDialog, type Recording } from './record-dialog'
+import { TakeOffDialog } from './take-off-dialog'
 import { WithdrawDialog } from './withdraw-dialog'
 
 type Showing =
   | { window: 'record'; recording: Recording }
   | { window: 'answer'; ids: readonly string[] }
-  | { window: 'correct' | 'history' | 'withdraw'; decision: DecisionView }
+  | { window: 'take-off'; decision: DecisionView; source: DecisionSourceView }
+  | { window: 'attach' | 'correct' | 'history' | 'withdraw'; decision: DecisionView }
 
 const windowOf = (action: DecisionAction, decision: DecisionView): Showing => {
   if (action === 'answer') return { window: 'answer', ids: [decision.id] }
@@ -127,6 +130,7 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
               {topics.map((topic) => (
                 <DecisionTopic
                   key={topic.topic ?? ''}
+                  projectId={projectId}
                   topic={topic}
                   untitled={unsorted}
                   opened={opened}
@@ -134,6 +138,7 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
                   dated={filters.when.length + filters.decider.length > 0}
                   onOpen={show}
                   onAction={(action, decision) => setShowing(windowOf(action, decision))}
+                  onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })}
                 />
               ))}
               {log.rest === 'loading' && (
@@ -150,9 +155,11 @@ export function DecisionsPanel({ projectId, initial }: { projectId: string; init
       <WhileOpen value={showing}>
         {(now, open) => {
           const window = { open, projectId, readAgain: log.refresh, onClose: close }
-          if (now.window === 'record') return <RecordDialog {...window} recording={now.recording} decisions={log.decisions} topics={log.topics} onRecorded={written} />
+          if (now.window === 'record') return <RecordDialog {...window} recording={now.recording} decisions={log.decisions} topics={log.topics} leads={log.leads} onRecorded={written} />
           if (now.window === 'answer') return <AnswerDialog {...window} ids={now.ids} decisions={log.decisions} names={namesOutside(log.decisions)} />
           if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} topics={log.topics} onCorrected={written} />
+          if (now.window === 'attach') return <AttachToDecision {...window} decision={asItStands(now.decision)} onAttached={written} />
+          if (now.window === 'take-off') return <TakeOffDialog {...window} decision={asItStands(now.decision)} source={now.source} />
           if (now.window === 'withdraw') return <WithdrawDialog {...window} decision={asItStands(now.decision)} />
           return <HistoryDialog open={open} projectId={projectId} decision={now.decision} onClose={close} />
         }}

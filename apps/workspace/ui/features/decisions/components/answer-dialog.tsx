@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { useIssuePeople } from '@/components/project-issue/issue-fields'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -9,15 +9,18 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { FieldError } from '@/components/ui/field'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { answerDecisions } from '@/lib/project-decisions/client'
+import { answerDecisions, setReplacedDecisions } from '@/lib/project-decisions/client'
 import type { DecisionAnswerRequest, DecisionBasis, DecisionView } from '@/lib/project-decisions/wire'
 import { cn } from '@/lib/utils'
 import { useDecisionWrite, type DecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
 import { deciderFields, deciderMissing, UNSAID, type Decider } from '../lib/decider'
+import { holdingBeside } from '../lib/log'
 import { useDecisionWords } from '../lib/use-decision-words'
+import { AlreadyHolds } from './already-holds'
+import { AttachedDocuments } from './attached-documents'
 import { STANDS_STILL } from './decision-window'
-import { BasisRow, DecidedOnRow, DeciderRow, SentenceField } from './form-rows'
+import { BasisRow, DecidedOnRow, DeciderRow, SentenceField, type Changed } from './form-rows'
 
 type Answer = Omit<DecisionAnswerRequest, 'decisionId'>
 
@@ -51,9 +54,12 @@ export function AnswerDialog({
     if (at + 1 < ids.length) setAt(at + 1)
     else onClose()
   }
-  const answer = async (given: Answer): Promise<void> => {
+  const answer = async (given: Answer, instead: Changed | null = null): Promise<void> => {
     if (!decision) return
-    const done = await write.run(() => answerDecisions(projectId, { answers: [{ decisionId: decision.id, ...given }] }))
+    const done = await write.run(async () => {
+      const revision = instead ? await replaceToo(projectId, decision, given.revision, instead) : given.revision
+      return answerDecisions(projectId, { answers: [{ decisionId: decision.id, ...given, revision }] })
+    })
     if (!done) return
     setAnswered((was) => new Set(was).add(decision.id))
     next()
@@ -62,9 +68,9 @@ export function AnswerDialog({
   const settled = decision !== undefined && !decision.may.answer && !answered.has(decision.id)
   return (
     <Dialog open={open} onOpenChange={(stays) => !stays && onClose()}>
-      <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} data-testid="decision-answer">
+      <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => event.preventDefault()} data-testid="decision-answer">
         {decision && !settled ? (
-          <Question key={decision.id} projectId={projectId} decision={decision} names={names} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onLater={ids.length > 1 ? next : null} />
+          <Question key={decision.id} projectId={projectId} decision={decision} decisions={decisions} names={names} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onLater={ids.length > 1 ? next : null} />
         ) : (
           <div className="flex flex-col gap-6">
             <DialogTitle>{t('answer.settled')}</DialogTitle>
@@ -79,9 +85,16 @@ export function AnswerDialog({
   )
 }
 
+async function replaceToo(projectId: string, { id, replaces }: DecisionView, revision: number, { decisionId, onlyFor }: Changed): Promise<number> {
+  const before = replaces.flatMap((link) => (link.decisionId ? [{ decisionId: link.decisionId, onlyFor: link.onlyFor }] : []))
+  const part = onlyFor.trim()
+  return (await setReplacedDecisions(projectId, id, { revision, replaces: [...before, { decisionId, ...(part && { onlyFor: part }) }] })).revision
+}
+
 function Question({
   projectId,
   decision,
+  decisions,
   names,
   place,
   write: { busy, refused },
@@ -90,22 +103,27 @@ function Question({
 }: {
   projectId: string
   decision: DecisionView
+  decisions: readonly DecisionView[]
   names: readonly string[]
   place: string | null
   write: DecisionWrite
-  onAnswer: (answer: Answer) => Promise<void>
+  onAnswer: (answer: Answer, instead?: Changed | null) => Promise<void>
   onLater: (() => void) | null
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const words = useDecisionWords()
   const [wrong, setWrong] = useState(false)
+  const [instead, setInstead] = useState<Changed | null>(null)
+  const sentence = useRef<HTMLHeadingElement>(null)
+  /** The sentence has the focus, never the answer: a held Enter key confirms nothing. */
+  useEffect(() => sentence.current?.focus(), [])
   if (wrong) return <Otherwise projectId={projectId} decision={decision} names={names} busy={busy} refused={refused} onAnswer={onAnswer} />
   return (
     <div className="flex min-w-0 flex-col">
       <p className="text-muted-foreground h-5 text-sm tabular-nums">{place}</p>
       <div className="flex flex-1 flex-col justify-center gap-3 py-10">
         {decision.question && <p className="text-muted-foreground text-base break-words">{decision.question}</p>}
-        <DialogTitle className="text-2xl leading-8 font-medium break-words">{decision.statement}</DialogTitle>
+        <DialogTitle ref={sentence} tabIndex={-1} className="text-2xl leading-8 font-medium break-words outline-none!">{decision.statement}</DialogTitle>
         {[...words.replaces(decision), ...words.readBy(decision)].map((line) => (
           <p key={line} className="text-foreground text-base break-words" data-testid="decision-answer-replaces">
             {line}
@@ -114,10 +132,12 @@ function Question({
         <DialogDescription className="text-sm leading-5">
           {words.asked(decision).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
         </DialogDescription>
+        <AttachedDocuments projectId={projectId} sources={decision.sources} elsewhere />
+        {decision.topic && <AlreadyHolds topic={decision.topic} holding={holdingBeside(decisions, decision)} replaced={instead} mayReplace={decision.may.replace} onReplace={setInstead} />}
       </div>
       <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
-        <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void onAnswer({ revision: decision.revision, answer: 'yes' })} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
+        <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void onAnswer({ revision: decision.revision, answer: 'yes' }, instead)} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
           {t('answer.yes')}
         </BusyButton>
         <div className="flex flex-1 items-center justify-between gap-2 phone:justify-around">

@@ -24,6 +24,20 @@ export const waitingForReader = (decisions: readonly DecisionView[]): DecisionVi
 export const inForce = (decisions: readonly DecisionView[], topic: string | null): DecisionView[] =>
   decisions.filter((decision) => decision.standing === 'confirmed' && decision.topic === topic).sort(inReadingOrder)
 
+const wordsOf = (statement: string): Set<string> => new Set(statement.toLocaleLowerCase('de').match(/[\p{L}\d]{3,}/gu) ?? [])
+
+export function holdingBeside(decisions: readonly DecisionView[], { id, topic, statement, replaces }: DecisionView): DecisionView[] {
+  if (topic === null) return []
+  const words = wordsOf(statement)
+  const shared = (other: DecisionView): number => [...wordsOf(other.statement)].filter((word) => words.has(word)).length
+  const named = new Set(replaces.map(({ decisionId }) => decisionId))
+  return inForce(decisions, topic)
+    .filter((other) => other.id !== id && !named.has(other.id))
+    .sort((a, b) => shared(b) - shared(a))
+}
+
+export const isContested = ({ standing, replacedBy }: DecisionView): boolean => standing === 'confirmed' && replacedBy.some(({ confirmed }) => !confirmed)
+
 export const namesOutside = (decisions: readonly DecisionView[]): string[] => [
   ...new Set(decisions.flatMap(({ decidedByUserId, decidedByName }) => (decidedByUserId === null && decidedByName !== null ? [decidedByName] : []))),
 ]
@@ -32,7 +46,7 @@ const isFound = (decision: DecisionView, query: string): boolean =>
   matchesEveryWord([decision.statement, decision.question, decision.reason, decision.topic, decision.decidedByName, decision.askedName, decision.createdByName], query)
 
 const byName = (a: LogTopic, b: LogTopic): number => {
-  if (a.topic === null || b.topic === null) return a.topic === b.topic ? 0 : a.topic === null ? -1 : 1
+  if (a.topic === null || b.topic === null) return a.topic === b.topic ? 0 : a.topic === null ? 1 : -1
   return a.topic.localeCompare(b.topic, 'de')
 }
 

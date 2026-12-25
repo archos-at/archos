@@ -9,7 +9,11 @@ import { PROJECT_MARKS_PAGE_SIZE } from '@/lib/annotations/project-types'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { getTranslations } from '@/i18n/server'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { listDecisions } from '@/lib/project-decisions/service'
+import { OpenQuestionsLine } from '@/features/decisions/components/open-questions-line'
 import { OpenPointsPanel } from '@/features/documents/components/open-points/open-points-panel'
+
+const MOST_COUNTED = 100
 
 interface OpenPointsPageProps {
   params: Promise<{ id: string }>
@@ -27,6 +31,10 @@ export default async function OpenPointsPage({ params }: OpenPointsPageProps): P
     const project = await findProjectInOrg(id, session.organizationId)
     if (!project) notFound()
     const mayFile = project.status !== 'closed' && (await canWriteFolder(session, id, null))
+    const questions = listDecisions(session, id, { standing: 'open', limit: MOST_COUNTED }).then(
+      ({ decisions }) => decisions.length,
+      () => 0
+    )
     const initial = await listIssues(session, {
       projectId: id,
       status: 'open',
@@ -42,6 +50,7 @@ export default async function OpenPointsPage({ params }: OpenPointsPageProps): P
         currentUserId={session.userId}
         initial={initial}
         filing={mayFile ? { projectName: project.name } : null}
+        alsoOpen={<OpenQuestionsLine projectId={id} count={await questions} />}
       />
     )
   })
