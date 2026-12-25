@@ -121,9 +121,7 @@ def get_org_llm_credential_from_context() -> OrgLLMCredential | None:
     return resolve_org_llm_credential(get_organization_id_from_context())
 
 
-def apply_org_credential(llm: object, credential: OrgLLMCredential | None = None) -> object:
-    if credential is None:
-        credential = get_org_llm_credential_from_context()
+def apply_org_credential(llm: object, credential: OrgLLMCredential | None) -> object:
     if credential is None:
         return llm
 

@@ -27,7 +27,6 @@ from agent.citations.session import get_session_registry
 from agent.citations.session import record_turn_capture
 from agent.citations.session import reset_session_registry
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common.action_rows import ToolStepCallback
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
@@ -188,7 +187,7 @@ def assembled_state(
         "routing_decision": "shallow",
         **{field: value for field, value in lifted.items() if value is not None},
         **kept,
-        "reasoning_effort": effort_of(provider.get(LLMRole.RESEARCHER)),
+        "reasoning_effort": effort_of(provider.get()),
     }
     update["retrieval_ledger"] = (
         update.get("retrieval_ledger") or build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None

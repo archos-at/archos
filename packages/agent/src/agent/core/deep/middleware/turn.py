@@ -19,7 +19,6 @@ from langchain_core.messages import ToolMessage
 from langgraph.runtime import Runtime
 
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common.request_llm_context import read_request_llm_context
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.stack import BuildContext
@@ -33,7 +32,7 @@ async def turn_llm_provider(boot: LLMProvider) -> LLMProvider:
 
 def turn_model(context: ChatTurnContext | None) -> BaseChatModel | None:
     provider = context.extras.get(TURN_LLM_PROVIDER) if context is not None else None
-    return provider.get(LLMRole.RESEARCHER) if isinstance(provider, LLMProvider) else None
+    return provider.get() if isinstance(provider, LLMProvider) else None
 
 
 class TurnFreshState(AgentState):

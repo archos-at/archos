@@ -20,7 +20,6 @@ from langchain_core.runnables import RunnableLambda
 
 from agent.citations.session import get_session_registry
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common import content_to_text
 from agent.common.licensed_text import licensed_expansion_off
 from agent.common.model_vision import model_context_window
@@ -56,7 +55,7 @@ def compaction_limits(context_window: int | None) -> CompactionLimits:
 
 
 async def turn_context_window(provider: LLMProvider) -> int | None:
-    model = model_name_of(provider.get(LLMRole.RESEARCHER))
+    model = model_name_of(provider.get())
     return await asyncio.to_thread(model_context_window, model)
 
 

@@ -66,9 +66,10 @@ def resolve_group_llm(base: Any, agent_group: AgentGroup, *, label: str) -> Any:
     from agent.common import apply_model_override
     from agent.common import apply_org_credential
     from agent.common import apply_zdr_routing
+    from agent.common import get_org_llm_credential_from_context
 
     try:
-        return apply_model_override(apply_org_credential(base), agent_group)
+        return apply_model_override(apply_org_credential(base, get_org_llm_credential_from_context()), agent_group)
     except Exception:
         logger.warning("%s: model override/credential swap failed; using the configured model", label)
     try:
