@@ -7,7 +7,6 @@ import { FilterX, FolderOpen } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { SectionLabel } from '@/components/ui/section-label'
 import { ProjectSectionPlace, useSectionPlaceSlot, useSectionTabActionsSlot } from '@/components/shell/project-section-frame'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useLocale, useTranslations } from '@/i18n'
@@ -27,9 +26,9 @@ import { useSearchHits } from '../hooks/use-search-hits'
 import { useSearchSpelling } from '../hooks/use-search-spelling'
 import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
-import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FileListView } from './file-list-view'
+import { FoldersThenFiles } from './folders-then-files'
 import { LevelFolder } from './level-folder'
 import { ListingEndRoom } from './listing-end-room'
 import { SelectionToggle } from './selection-toggle'
@@ -360,7 +359,6 @@ export function FileBrowserPane({
   const currentFolder =
     folderNav && currentFolderId ? (folderNav.folders.find((folder) => folder.id === currentFolderId) ?? null) : null
   const levelEmpty = files.length === 0 && childFolders.length === 0 && !paging?.hasMore
-  const bothKinds = Boolean(folderNav) && childFolders.length > 0 && orderedFiles.length > 0
   const nothingToPick = searching ? hits.keys.length === 0 : orderedFiles.length === 0 && childFolders.length === 0
 
   const pagingFooter = paging ? (
@@ -542,39 +540,14 @@ export function FileBrowserPane({
             {/* ONE ENTRANCE FOR THE LEVEL, NOT ONE PER TILE. A `motion.div` per cell compounded with the level's own
                 slide, and motion writes `initial` into the server's HTML, so every card shipped at `opacity: 0`
                 until hydration. The level's transition carries the grid: one animation, a Finder-style drill. */}
-            {/* One grammar at every level: folders first, then files, each labelled when both are there (32px apart, 12px
-                over their tiles); a subfolder mixed them and stretched „Index C“ to a thumbnail's height (finding 9). */}
             <div className={cn(isSorting && WAITS_FOR_THE_ORDER)}>
-            <RovingGrid>
-            {folderNav && childFolders.length > 0 && (
-              <section aria-label={t('folders.heading')} data-testid="folder-tiles">
-                {bothKinds && (
-                  <SectionLabel as="p" className="mb-1.5 px-0" /* 12px to the sheets, past the tiles' 6px inset */ data-testid="folders-label">
-                    {t('folders.heading')}
-                  </SectionLabel>
-                )}
-                <FileGrid className={FOLDER_GRID}>
-                  {childFolders.map((folder) => (
-                    <Fragment key={folder.id}>{folderTile(folder, false)}</Fragment>
-                  ))}
-                </FileGrid>
-              </section>
-            )}
-            {orderedFiles.length > 0 && (
-              <section aria-label={t('browser.recentlyUploaded')} className={cn(bothKinds && 'mt-8')}>
-                {bothKinds && (
-                  <SectionLabel as="p" className="mb-1.5 px-0">
-                    {t('browser.recentlyUploaded')}
-                  </SectionLabel>
-                )}
-                <FileGrid>
-                  {orderedFiles.map((file) => (
-                    <Fragment key={file.id}>{fileCard(file)}</Fragment>
-                  ))}
-                </FileGrid>
-              </section>
-            )}
-            </RovingGrid>
+              <FoldersThenFiles
+                folders={folderNav ? childFolders : []}
+                files={orderedFiles}
+                folderTile={(folder) => folderTile(folder, false)}
+                fileCard={fileCard}
+                foldersTestId="folder-tiles"
+              />
             </div>
             {pagingFooter}
         </motion.div>
