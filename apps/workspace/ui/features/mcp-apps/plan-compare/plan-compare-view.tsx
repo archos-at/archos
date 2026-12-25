@@ -19,7 +19,7 @@ import { useGlidingZoom } from '../host/use-gliding-zoom'
 import { WHOLE_SHEET } from '../host/zoom'
 import { ChangeActions, NOTHING_NOTED, type ChangeNote } from './change-actions'
 import { comparedPageOf, pairOfInput, type ComparedPage, type ComparePair } from './compare-result'
-import { lookAt, PlanStage, StageLegend, type CompareMode, type Sheets } from './plan-stage'
+import { InkLegend, lookAt, PlanStage, type CompareMode, type Sheets } from './plan-stage'
 import { PLAN_COMPARE_TOOLS } from './tool-names'
 
 const FIRST_LOOK_PIXELS = 2000
@@ -121,11 +121,13 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
           <Notice testId="plan-compare-undrawn">{t('planCompare.undrawn')}</Notice>
         ) : (
           <div className={cn('bg-desk rounded-surface flex min-w-0 flex-col gap-3 self-start p-3 transition-opacity duration-base', turning && 'opacity-60')}>
-            <StageLegend mode={mode} />
             {sheets.sheets ? (
               <PlanStage key={page} sheets={sheets.sheets} compared={compared} mode={mode} picked={picked} hovered={hovered} zoom={zoom} onZoom={jump} onPick={pick} onHover={setHovered} onLetGo={() => setPicked(null)} />
             ) : (
-              <BlankSheet />
+              <>
+                <BlankSheet />
+                <InkLegend />
+              </>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <ToggleGroup type="single" segmented value={mode} onValueChange={(value) => value && setMode(value as CompareMode)} aria-label={t('planCompare.mode')}>

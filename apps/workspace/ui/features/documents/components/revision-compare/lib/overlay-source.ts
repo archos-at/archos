@@ -1,7 +1,8 @@
 import type { CompareAlignment, PageSize, PageSource, RenderHandle } from '../types'
 import { alignmentMatrix, commonStage, IDENTITY, type Matrix } from './pages'
 import { pageRaster, regionRaster } from './page-source'
-import { overlayInks, PAPER, rgbCss, type LayInks } from './tint'
+import type { LayInks } from './picture-inks'
+import { overlayInks, PAPER, rgbCss } from './tint'
 
 interface Sheet {
   source: PageSource
