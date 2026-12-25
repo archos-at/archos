@@ -596,7 +596,7 @@ it('does not take the folder from the decision that is open, but from the one it
 })
 
 it('ends one that holds without a new sentence, names what took its place, and takes that back', async () => {
-  const [gas, pump] = [decision(1, 'Gaskessel bleibt.', { folder: 'Heizung', may: { outdate: true } }), decision(2, 'Wärmepumpe aus dem Mühlbach', { folder: 'Heizung' })]
+  const [gas, pump] = [decision(1, 'Gaskessel bleibt.', { folder: 'Heizung', may: { outdate: true, sort: true } }), decision(2, 'Wärmepumpe aus dem Mühlbach', { folder: 'Heizung' })]
   log = [gas, pump]
   write = () => answered(decision(1, gas.statement, { folder: 'Heizung', standing: 'outdated', revision: 2, may: { takeBack: true } }))
   const user = show(gas)
@@ -614,6 +614,14 @@ it('ends one that holds without a new sentence, names what took its place, and t
     await waitFor(() => expect(screen.queryByTestId('decision-end')).toBeNull())
   }
   expect(toast.success).toHaveBeenCalledWith('“Gaskessel bleibt.” no longer holds.', { action: { label: 'Take back', onClick: expect.any(Function) } })
+})
+
+it('says on one that was ended what holds instead, and then asks for no new sentence', () => {
+  const pump = decision(2, 'Wärmepumpe')
+  log = [decision(1, 'Gaskessel', { standing: 'outdated', nowHolds: [linkTo(pump)], may: { takeBack: true } }), pump]
+  show(log[0])
+  expect(screen.getByTestId('decision-around')).toHaveTextContent('Wärmepumpe')
+  expect(screen.queryByTestId('decision-page-instead')).toBeNull()
 })
 
 it('shows with a filter how many of these no longer hold', async () => {

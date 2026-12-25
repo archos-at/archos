@@ -27,7 +27,7 @@ export function offeredActions(decision: DecisionView, mayRecord: boolean): Offe
       ['askAgain', returned && may.remind],
       ['withdraw', may.withdraw && may.putRight],
       ['decide', may.decide],
-      ['instead', mayRecord && decision.standing === 'outdated'],
+      ['instead', mayRecord && decision.standing === 'outdated' && decision.nowHolds.length === 0],
       ['change', change && !mine && !may.putRight],
       ['remind', may.remind && !returned],
     ]),

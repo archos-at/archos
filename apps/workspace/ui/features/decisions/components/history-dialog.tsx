@@ -71,7 +71,7 @@ export function HistoryDialog({ open, projectId, decision, onClose }: { open: bo
           <ol className="flex flex-col gap-4">
             {history.map((event) => (
               <li key={`${event.at}-${event.act}`} className="flex flex-col text-sm leading-5">
-                <span className="text-foreground">{t(event.source === 'elicitation' ? 'acts.elsewhere' : event.byAgent ? 'acts.byAgent' : 'acts.by', { act: t(event.act === 'taken_back' && event.before.status === 'outdated' ? 'acts.holds_again' : `acts.${event.act}`), name: event.byName ?? t('told.someone') })}</span>
+                <span className="text-foreground">{t(event.source === 'elicitation' ? 'acts.elsewhere' : event.byAgent ? 'acts.byAgent' : 'acts.by', { act: t(`acts.${event.act}`), name: event.byName ?? t('told.someone') })}</span>
                 <span className="text-muted-foreground">{words.day(event.at)}</span>
                 {TOLD.filter((field) => field in event.before).map((field) => (
                   <span key={field} className="text-muted-foreground break-words">

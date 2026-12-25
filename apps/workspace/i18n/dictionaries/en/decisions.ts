@@ -327,7 +327,7 @@ export const decisions = {
     taken_back: 'Confirmation taken back',
     outdated: 'Marked as no longer holding',
     denied: 'Marked as not decided',
-    holds_again: 'Noted as still holding',
+    held_again: 'Noted as still holding',
     replaces_set: 'What it replaces changed',
     by: '{act} by {name}',
     byAgent: '{act} by {productName}, on behalf of {name}',

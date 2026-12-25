@@ -329,7 +329,7 @@ export const decisions: typeof en = {
     taken_back: 'Bestätigung zurückgenommen',
     outdated: 'Als nicht mehr gültig vermerkt',
     denied: 'Als nicht entschieden vermerkt',
-    holds_again: 'Als weiter gültig vermerkt',
+    held_again: 'Als weiter gültig vermerkt',
     replaces_set: 'Ersetzung geändert',
     by: '{act} von {name}',
     byAgent: '{act} von {productName}, im Auftrag von {name}',

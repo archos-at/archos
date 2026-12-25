@@ -19,7 +19,7 @@ export function EndDialog({ open, projectId, decision: now, decisions, readAgain
   const { busy, refused, run } = useDecisionWrite(readAgain)
   const { seen: decision } = useSeenDecision(now, refused)
   const [instead, setInstead] = useState<string | null>(null)
-  const others = inForce(decisions, decision.folder).filter((one) => one.id !== decision.id && coversAll(one, decision))
+  const others = !decision.may.sort ? [] : inForce(decisions, decision.folder).filter((one) => one.id !== decision.id && coversAll(one, decision))
   const replacedBy = others.some(({ id }) => id === instead) ? instead : null
   const end = async (): Promise<void> => {
     const done = await run(() => sayOutdated(projectId, decision, replacedBy ?? undefined))
