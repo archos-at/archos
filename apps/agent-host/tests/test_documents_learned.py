@@ -265,7 +265,7 @@ async def test_what_the_service_understood_becomes_the_reading(rows):
         "place": {"address": "Hauptstraße 1", "municipality": "Wien", "state": None},
         "facts": [{"key": "building_class", "value": "3", "unit": None, "page": 2, "quote": "Gebäudeklasse 3"}],
     }
-    assert rows.get_provenance(SCOPE, NAME, document_id=document["id"]) == {
+    assert json.loads(rows._get_column(SCOPE, NAME, "provenance", document_id=document["id"])) == {
         "authored_by": "agent",
         "approved_by": "Ada",
     }
