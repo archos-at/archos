@@ -222,7 +222,7 @@ def test_an_open_model_answers_and_keeps_its_name_when_its_file_is_gone(tools: l
     opened = call(tools, "open_model", {"path": str(copy)})
     copy.unlink()
 
-    briefing = call(tools, "briefing", {"model": opened["model"], "format": "json"})
+    briefing = call(tools, "briefing", {"model": opened["contentHash"], "format": "json"})
     copy.write_bytes(NO_NORTH.read_bytes())
     reopened = call(tools, "open_model", {"path": str(copy)})
 

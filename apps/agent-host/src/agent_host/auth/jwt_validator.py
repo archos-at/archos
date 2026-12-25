@@ -38,6 +38,8 @@ class JWTValidator:
         return len(parts) == 3
 
     def _fetch_jwks_keys(self) -> list[tuple[str | None, Any]]:
+        # The address is the sign-in provider's with our own client id, never a value of the token.
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         with urllib.request.urlopen(self.jwks_uri, timeout=10) as resp:  # noqa: S310
             raw = resp.read(_MAX_FETCH_BYTES + 1)
             if len(raw) > _MAX_FETCH_BYTES:
