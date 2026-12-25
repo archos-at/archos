@@ -139,7 +139,7 @@
     "ioredis": "^6.2.0",
     "ipaddr.js": "2.5.0",
     "jose": "6.3.1",
-    "katex": "^0.16.47",
+    "katex": "^0.18.11",
     "lucide": "1.92.0",
     "lucide-react": "^1.92.0",
     "mailauth": "^8.2.1",
@@ -211,7 +211,7 @@
     "dockerfile-ast": "0.7.1",
     "fast-check": "4.11.0",
     "fontkit": "3.1.1",
-    "happy-dom": "~20.11.15",
+    "happy-dom": "~21.0.4",
     "json-logic-js": "2.0.5",
     "json-schema-to-zod": "^2.8.1",
     "msw": "^2.15.0",
@@ -226,6 +226,7 @@
   },
   "overrides": {
     "esbuild": "^0.25.12",
+    "katex": "^0.18.11",
     "@langfuse/core": "5.11.1",
     "@langfuse/tracing": "5.11.1",
     "postcss": "^8.5.29",
@@ -242,6 +243,6 @@
     "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
     "@ifc-lite/renderer@9.0.0": "patches/@ifc-lite%2Frenderer@9.0.0.patch",
     "drizzle-orm@0.45.4": "patches/drizzle-orm@0.45.4.patch",
-    "happy-dom@20.11.15": "patches/happy-dom@20.11.15.patch"
+    "happy-dom@21.0.4": "patches/happy-dom@21.0.4.patch"
   }
 }

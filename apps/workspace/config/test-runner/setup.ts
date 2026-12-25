@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, afterEach, expect, vi } from 'vitest'
-import { matchBrowserEvents } from './browser-parity'
+import { matchBrowserEvents, withholdElementAnimations } from './browser-parity'
 import { endCase, startCase } from './case-reset'
 import { runClockAhead } from './clock-ahead'
 import { refuseNetwork } from './network-guard'
@@ -11,6 +11,7 @@ import { draftsLeftOpen } from '../../ui/features/documents/lib/drafts-left-open
 const hasDom = typeof document !== 'undefined'
 if (hasDom) {
   matchBrowserEvents()
+  withholdElementAnimations()
   await import('@testing-library/jest-dom/vitest')
   const { configure, getConfig } = await import('@testing-library/dom')
   configure(({ getElementError }) => ({
