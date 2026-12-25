@@ -1,7 +1,10 @@
+import type { JSX } from 'react'
 import { render, screen, waitFor } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
-import { IntakeSetup } from './intake-setup'
+import type { IntakeView } from '@/lib/project-intake/types'
+import { useIntake } from '../hooks/use-intake'
+import { IntakeSetupSession } from './intake-setup'
 
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
@@ -20,6 +23,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
 
+const INITIAL: IntakeView = INTAKE_WAITING
 const send = vi.fn()
 const uploadHook = vi.hoisted(() => vi.fn())
 vi.mock('../hooks/use-intake-upload', () => ({ useIntakeUpload: uploadHook }))
@@ -32,7 +36,12 @@ const decision = {
   kind: 'folder',
 }
 
-describe('IntakeSetup', () => {
+function Setup({ projectClosed = false }: { projectClosed?: boolean }): JSX.Element {
+  const intake = useIntake({ projectId: 'p1', initial: INITIAL })
+  return <IntakeSetupSession intake={intake} projectId="p1" collectionName="proj_1" projectClosed={projectClosed} />
+}
+
+describe('IntakeSetupSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     uploadHook.mockReturnValue({
@@ -83,7 +92,7 @@ describe('IntakeSetup', () => {
       (step) => {
         window.history.replaceState(null, '', `/app/projects/p1/setup?setup=${step}`)
         uploads({ trackedFiles: [sent], isUploading: true })
-        render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
+        render(<Setup />)
         expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', step)
         expect(screen.getByRole('main')).toHaveTextContent('Lageplan.pdf')
         expect(screen.getByTestId('upload-tray-track')).toHaveAttribute('aria-valuenow', '40')
@@ -93,21 +102,21 @@ describe('IntakeSetup', () => {
     it('asks where a dropped folder goes on the step it was dropped on', () => {
       window.history.replaceState(null, '', '/app/projects/p1/setup?setup=reading')
       uploads({}, true)
-      render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
+      render(<Setup />)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
 
     it('does not ask for the project folder again while the first files are being read', () => {
       window.history.replaceState(null, '', '/app/projects/p1/setup?setup=filing')
       uploads({ trackedFiles: [{ ...sent, status: 'ingesting', progress: 100 }] })
-      render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
+      render(<Setup />)
       expect(screen.getByTestId('filing-arrived')).toHaveTextContent('The documents have arrived')
       expect(screen.queryByTestId('intake-upload-zone')).toBeNull()
     })
   })
 
   it('offers no upload on a closed project', async () => {
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed />)
+    render(<Setup projectClosed />)
     await waitFor(() => expect(screen.getByTestId('intake-setup')).toBeInTheDocument())
     expect(screen.queryByTestId('intake-upload-zone')).toBeNull()
   })
