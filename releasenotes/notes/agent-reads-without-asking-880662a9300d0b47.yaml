@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-25
+improvements:
+  - >
+    A connected assistant such as Claude now has separate tools for reading,
+    changing and deleting in ARCHOS, so you can let it read and make changes
+    without being asked each time while deletions still ask. Permissions you
+    gave the former single tool do not carry over.

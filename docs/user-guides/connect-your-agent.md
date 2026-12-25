@@ -197,10 +197,18 @@ ARCHOS filed. Agent access (`agent-mcp`) and `agent-requests` must both be on.
 
 ## What stays with you
 
-- **Changes and deletions need your yes.** The client asks you before it makes a
-  call marked as a change or a deletion. ARCHOS marks every operation as a read,
-  a change or a deletion, and a deletion that cannot be undone is marked as
-  such. Read what the client shows before you confirm.
+- **Reading, changing and deleting are separate tools.** ARCHOS offers your
+  assistant one tool that only reads, one that adds or changes and removes
+  nothing, and one that deletes, overwrites or changes who may do what. An
+  assistant that asks before it uses a tool lets you allow reading, and
+  changing, for good, and still ask for every deletion. ARCHOS decides which of
+  the three an action belongs to, and runs it with no other. A script that only
+  reads has a tool of its own too.
+- **Read what the assistant shows before you confirm.** A few actions, such as
+  applying a proposal, also need your own yes from ARCHOS; what cannot be undone
+  says so.
+- **An assistant that already uses ARCHOS** sees the new tools the next time it
+  connects. Permissions you gave the former single tool do not carry over.
 - **Access changes stay in ARCHOS.** Sharing a document or a chat, setting who
   may open a folder, defining a role, letting a held file through and lifting a
   legal hold are not available to connected agents yet.
