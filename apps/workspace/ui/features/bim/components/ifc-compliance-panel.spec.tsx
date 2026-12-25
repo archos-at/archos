@@ -64,9 +64,9 @@ const panel = (overrides?: Parameters<typeof compliance>[0]) => render(complianc
 
 describe('IfcCompliancePanel', () => {
   const JUDGED = [
-    { id: 'judged-0', label: 'Türen unter 0,80 m', status: 'fail' as const, globalIds: ['g-door-1'], total: 1, ruleId: DOORS.ruleId },
-    { id: 'judged-1', label: 'Feuerwiderstand fehlt', status: 'warning' as const, globalIds: ['g-wall-1'], total: 1, ruleId: UNRATED.ruleId },
-    { id: 'judged-2', label: 'Türen ab 0,80 m', status: 'pass' as const, globalIds: ['g-door-2', 'g-door-3'], total: 2, ruleId: DOORS.ruleId },
+    { id: 'judged-0', label: 'Türen unter 0,80 m', status: 'fail' as const, globalIds: ['g-door-1'], total: 1, ruleId: DOORS.ruleId, value: null },
+    { id: 'judged-1', label: 'Feuerwiderstand fehlt', status: 'warning' as const, globalIds: ['g-wall-1'], total: 1, ruleId: UNRATED.ruleId, value: null },
+    { id: 'judged-2', label: 'Türen ab 0,80 m', status: 'pass' as const, globalIds: ['g-door-2', 'g-door-3'], total: 2, ruleId: DOORS.ruleId, value: null },
   ]
   const ELEMENTS = [
     ...DOORS.readings.flatMap(({ elements }) => elements),

@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-25
+improvements:
+  - >
+    When the agent judges a building model, it is now asked to mark every
+    element it judged, across all topics. A mark can show the value the agent
+    measured, such as the clear width of a door.

@@ -80,6 +80,14 @@ describe('a judgement', () => {
       [2, 'w · Feuerwiderstand fehlt', 'w, OG: Feuerwiderstand fehlt.'],
     ])
   })
+
+  it('shows the value the answer states before the one the model has, and says it once', () => {
+    const subjects = [subject({ readings: [line('0,885 m', 'a')] })]
+    const elements = new Map([['a', element('a')]])
+    const found = (label: string) => judgedFindings(judgementIn({ highlights: [{ ...doors, label, value: '0,785 m' }] }), elements, subjects)
+    expect(found('Zu schmal')).toMatchObject([{ words: 'a · 0,785 m', note: 'a, EG: Zu schmal, 0,785 m.' }])
+    expect(found('Nur 0,785 m breit')).toMatchObject([{ note: 'a, EG: Nur 0,785 m breit.' }])
+  })
 })
 
 describe('topicName', () => {

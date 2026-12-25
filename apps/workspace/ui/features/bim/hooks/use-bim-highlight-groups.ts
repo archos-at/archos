@@ -12,6 +12,7 @@ export interface BimHighlightSpec {
   status: BimHighlightStatus
   /** The reading of the model the verdict is about. */
   ruleId?: string
+  value?: string
 }
 
 export function useBimHighlightGroups(

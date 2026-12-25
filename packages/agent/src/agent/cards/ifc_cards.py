@@ -117,6 +117,14 @@ class IfcHighlight(CardModel):
             "Each element then carries the value the model has for it. Leave empty when no reading was judged."
         ),
     )
+    value: str | None = Field(
+        default=None,
+        description=(
+            "The value the verdict is about, with its unit, as the answer states it, e.g. '0,785 m'. Give it for "
+            "a value that is not a model reading, such as one ifc_measure returned; it is shown on every element "
+            "here, so elements with different values are separate highlights. Leave empty when rule_id says it."
+        ),
+    )
 
     @model_validator(mode="after")
     def exactly_one_selector(self) -> IfcHighlight:
@@ -131,7 +139,7 @@ class IfcViewerCard(CardModel):
     model_config = ConfigDict(
         json_schema_extra={
             "description": (
-                "The project's IFC model, rendered in 3D, with findings highlighted on it.\n"
+                "The project's IFC model in 3D: one card marks every element the answer judges, across all topics.\n"
                 "\n"
                 "Use when the answer is ABOUT specific parts of the building and seeing them\n"
                 "beats reading their names — a compliance finding on particular walls, the\n"
