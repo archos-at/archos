@@ -46881,8 +46881,8 @@
     "/api/release-notes/notice-preference": {
       "get": {
         "operationId": "release-summary-notice-get",
-        "summary": "Read whether the person wants the weekly summary notice",
-        "description": "Whether the app shows the person the newest weekly summary once, in a notice, as `{ enabled }`.",
+        "summary": "Read whether the person wants new weeks marked in the account menu",
+        "description": "Whether the account menu marks a week of release notes as new until the person opens it, as `{ enabled }`.",
         "tags": [
           "organization"
         ],
@@ -46912,7 +46912,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Read whether the person wants the weekly summary notice",
+          "title": "Read whether the person wants new weeks marked in the account menu",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -46921,8 +46921,8 @@
       },
       "put": {
         "operationId": "release-summary-notice-set",
-        "summary": "Turn the weekly summary notice on or off for the person",
-        "description": "Sets `enabled`. Turning it back on records the newest summary as seen, so the notice resumes with the next week published. Returns `{ enabled }`.",
+        "summary": "Turn the mark for new weeks of release notes on or off for the person",
+        "description": "Sets `enabled`. Turning it back on records the newest summary as seen, so the mark resumes with the next week published. Returns `{ enabled }`.",
         "tags": [
           "organization"
         ],
@@ -46971,7 +46971,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Turn the weekly summary notice on or off for the person",
+          "title": "Turn the mark for new weeks of release notes on or off for the person",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -46983,7 +46983,7 @@
       "post": {
         "operationId": "release-summary-seen-mark",
         "summary": "Record that the person has seen a weekly summary",
-        "description": "Records `week` (from preference-get `view: release-unseen`) as seen, so the app’s notice does not show it again on any device; `stop: true` also turns the notice off, as preference-change `act: release-notice` does. Never moves back to an older week; a week without a published summary is refused.",
+        "description": "Records `week` (from preference-get `view: release-unseen`) as seen, so the app no longer marks it as new on any device; `stop: true` also turns the mark off, as preference-change `act: release-notice` does. Never moves back to an older week; a week without a published summary is refused.",
         "tags": [
           "organization"
         ],
@@ -47049,7 +47049,7 @@
       "get": {
         "operationId": "release-summary-unseen-get",
         "summary": "Read the newest weekly summary the person has not seen",
-        "description": "The newest week’s release-notes summary, in English and German, when the person has not seen it yet; `{ summary: null }` once they have, or when the newest week has no summary. What the app’s notice shows. To read the summaries themselves, use preference-get `view: release-notes`.",
+        "description": "The newest week’s release-notes summary, in English and German, when the person has not seen it yet; `{ summary: null }` once they have, or when the newest week has no summary. What the app marks as new in the account menu. To read the summaries themselves, use preference-get `view: release-notes`.",
         "tags": [
           "organization"
         ],
