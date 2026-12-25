@@ -23,6 +23,7 @@ from agent.common import LLMProvider
 from agent.common import LLMRole
 from agent.common import content_to_text
 from agent.common.licensed_text import licensed_expansion_off
+from agent.common.model_retry import with_model_retry
 from agent.common.model_vision import model_context_window
 from agent.common.model_vision import model_name_of
 
@@ -147,8 +148,9 @@ class ChatSummarization(SummarizationMiddleware):
 
     async def _asummarize(self, messages: list[AnyMessage]) -> str:
         model = turn_model(current_turn_context()) or self._boot
+        prompt = self._lc_helper._format_summary_prompt(messages)
         with licensed_expansion_off():
-            reply = await model.ainvoke(self._lc_helper._format_summary_prompt(messages))
+            reply = await with_model_retry(lambda: model.ainvoke(prompt))
         return content_to_text(reply.content)
 
     @property

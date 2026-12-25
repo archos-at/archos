@@ -45,7 +45,8 @@ llms:
     temperature: 1.0
     top_p: 0.95
     max_tokens: 65536
-    max_retries: 2
+    max_retries: 0
+    num_retries: 1
     request_timeout: 120
     reasoning_effort: medium
     api_type: chat_completion
