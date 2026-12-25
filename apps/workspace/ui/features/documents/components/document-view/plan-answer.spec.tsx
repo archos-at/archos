@@ -6,6 +6,7 @@ import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
 import { fireEvent, render, screen } from '@/test-utils'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
+import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { AnswerPlacesLayer, citedFocus, planRevisionOf, REVISIONS_LOADING, usePlanAnswer, type PlanAnswerOptions } from './plan-answer'
 
 describe('citedFocus', () => {
@@ -34,6 +35,9 @@ const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:0
 function converse(...messages: ReturnType<typeof named>[]): void {
   act(() => useChatStore.setState({ currentConversation: { id: 'conv-1', messages } as never }))
 }
+
+const showOnScreen = (documentId: string, hidden = false) =>
+  act(() => useFilePreviewStore.setState({ file: { id: documentId } as never, mode: 'peek', hidden }))
 
 function mount(documentId: string, over: Partial<PlanAnswerOptions> = {}) {
   const look = vi.fn()
@@ -88,11 +92,24 @@ describe('the plan brings a new answer into view', () => {
     const doc = freshDocument()
     converse(named('m1', doc))
     act(() => pointAnswerPlace('m1', 'B', 'text', doc))
+    showOnScreen(doc)
     const { look } = mount(doc)
     expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([expect.stringMatching(/^letter:/)])
 
     act(() => pointAnswerPlace('m1', 'A', 'text', 'another-document'))
     expect(look).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits with a pressed letter until the plan is on screen', () => {
+    const doc = freshDocument()
+    converse(named('m1', doc))
+    showOnScreen(doc, true)
+    act(() => pointAnswerPlace('m1', 'B', 'text', doc))
+    const { look } = mount(doc)
+    expect(look).not.toHaveBeenCalled()
+
+    showOnScreen(doc)
+    expect(look.mock.calls.map(([focus]) => focus.key)).toEqual([expect.stringMatching(/^letter:/)])
   })
 
   it('still fits a document opened after a letter was pressed on another one', () => {
