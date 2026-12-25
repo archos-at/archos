@@ -6,6 +6,7 @@ export type BimComplianceTrend =
   | 'decidable'
   | 'undecidable'
   | 'moved'
+  | 'gone'
 
 export interface BimComplianceChange {
   ruleId: string
@@ -42,6 +43,7 @@ export function diffBimCompliance(
       if (to === 'pass') trend = from === 'unknown' ? 'decidable' : 'resolved'
       else if (to === 'fail') trend = 'broken'
       else if (to === 'unknown') trend = 'undecidable'
+      else trend = 'gone'
     } else if (to === 'fail' && then.failed !== now.failed) {
       trend = 'moved'
     }
@@ -61,8 +63,9 @@ export function diffBimCompliance(
     broken: 0,
     undecidable: 1,
     moved: 2,
-    decidable: 3,
-    resolved: 4,
+    gone: 3,
+    decidable: 4,
+    resolved: 5,
   }
   return changes.sort(
     (a, b) => order[a.trend] - order[b.trend] || a.ruleId.localeCompare(b.ruleId)
@@ -71,8 +74,9 @@ export function diffBimCompliance(
 
 const TREND_DE: Record<BimComplianceTrend, string> = {
   broken: 'neu nicht erfüllt',
-  undecidable: 'nicht mehr entscheidbar (Wert im Modell entfallen)',
+  undecidable: 'jetzt nicht entscheidbar',
   moved: 'weiterhin nicht erfüllt, andere Anzahl',
+  gone: 'nichts mehr zu prüfen',
   decidable: 'jetzt entscheidbar und erfüllt',
   resolved: 'jetzt erfüllt',
 }
