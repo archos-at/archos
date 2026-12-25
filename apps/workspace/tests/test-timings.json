@@ -779,7 +779,6 @@
   "bff/documents/lifecycle-replace-content.spec.ts": 281,
   "bff/documents/lifecycle-review-round.spec.ts": 115,
   "bff/documents/lifecycle-revision-task.spec.ts": 278,
-  "bff/documents/lifecycle-schema.spec.ts": 52,
   "bff/documents/lifecycle-types.spec.ts": 28,
   "bff/documents/lifecycle-version-views.spec.ts": 302,
   "bff/documents/lifecycle.spec.ts": 175,

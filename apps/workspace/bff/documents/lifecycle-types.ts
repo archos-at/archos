@@ -235,11 +235,3 @@ export const documentArchiveResponseSchema = z.object({
 })
 
 export type DocumentArchiveResponse = z.infer<typeof documentArchiveResponseSchema>
-
-export const DOCUMENT_LIFECYCLE_WIRE_SCHEMAS = {
-  replaceContentRequest: replaceContentRequestSchema,
-  submitRequest: submitRequestSchema,
-  documentVersionView: documentVersionViewSchema,
-  documentVersionListResponse: documentVersionListResponseSchema,
-  documentVersionResponse: documentVersionResponseSchema,
-} as const
