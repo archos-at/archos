@@ -1,10 +1,6 @@
 from __future__ import annotations
 
-import logging
-
 from agent.stages.spec import StageSpec
-
-logger = logging.getLogger(__name__)
 
 _STAGES: dict[str, StageSpec] = {}
 
@@ -19,11 +15,3 @@ def register_stage(spec: StageSpec) -> StageSpec:
 
 def iter_stages() -> tuple[StageSpec, ...]:
     return tuple(_STAGES.values())
-
-
-def get_stage(stage_id: str) -> StageSpec | None:
-    return _STAGES.get(stage_id)
-
-
-def unregister_stage(stage_id: str) -> StageSpec | None:
-    return _STAGES.pop(stage_id, None)
