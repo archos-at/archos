@@ -136,7 +136,7 @@ export function buildAnswerSections(
       ]
     : []
 
-  const prose = markdownToBlocks(body, { diagramPlaceholder: input.diagramPlaceholder })
+  const prose = markdownToBlocks(body, t, { diagramPlaceholder: input.diagramPlaceholder })
   const answerSection: (DocBlock | null)[] =
     prose.length > 0 ? [{ kind: 'heading', level: 2, text: t('answer') }, ...prose] : []
 

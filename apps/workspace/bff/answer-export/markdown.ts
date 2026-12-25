@@ -1,9 +1,9 @@
 import { stripDirectives } from '@/lib/text/answer-directives'
 import { marked, type Token, type Tokens } from 'marked'
+import type { Translator } from '@/i18n/translate'
 import type { DocBlock, DocRun, HeadingLevel } from './blocks'
 import { DIAGRAM_SOURCE_KINDS } from '@/lib/diagrams/diagram-sources'
 import { REFUSED_SKETCH_FENCE_LANGUAGE } from '@/lib/diagrams/sketch-fence'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 type InlineHost = { tokens?: Token[]; text?: string; raw?: string }
 
@@ -78,7 +78,7 @@ const listBlocks = (token: Tokens.List): DocBlock[] => {
   return blocks
 }
 
-const blockFrom = (token: Token, options: MarkdownToBlocksOptions = {}): DocBlock[] => {
+const blockFrom = (token: Token, t: Translator, options: MarkdownToBlocksOptions): DocBlock[] => {
   switch (token.type) {
     case 'space':
       return []
@@ -96,12 +96,12 @@ const blockFrom = (token: Token, options: MarkdownToBlocksOptions = {}): DocBloc
     case 'list':
       return listBlocks(token as Tokens.List)
     case 'blockquote':
-      return (token as Tokens.Blockquote).tokens.flatMap((child) => blockFrom(child, options)).map((block) =>
+      return (token as Tokens.Blockquote).tokens.flatMap((child) => blockFrom(child, t, options)).map((block) =>
         block.kind === 'paragraph' ? { ...block, style: 'quote' as const } : block
       )
     case 'code': {
       const code = token as Tokens.Code
-      if (isDiagramFence(code.lang)) return diagramBlocks(code.lang, code.text, options.diagramPlaceholder)
+      if (isDiagramFence(code.lang)) return diagramBlocks(code.lang, code.text, t, options.diagramPlaceholder)
       return [{ kind: 'paragraph', runs: [{ text: code.text, mono: true }] }]
     }
     case 'table': {
@@ -134,14 +134,12 @@ const isDiagramFence = (lang: string | undefined): boolean =>
 const isSketchFence = (lang: string | undefined): boolean =>
   /^excalidraw(?:-refused)?$/.test((lang ?? '').trim().toLowerCase())
 
-export const diagramLabel = (lang: string | undefined): string =>
-  isSketchFence(lang)
-    ? 'Skizze — in dieser Datei nicht dargestellt. Die Antwort in ' + PRODUCT_NAME + ' zeigt sie als Zeichnung.'
-    : `Diagramm (${(lang ?? '').trim().toLowerCase()}) — hier als Quelltext, im Original als Zeichnung.`
+const diagramLabel = (lang: string | undefined, t: Translator): string =>
+  isSketchFence(lang) ? t('sketchPlaceholder') : t('diagramSource', { language: (lang ?? '').trim().toLowerCase() })
 
-export const diagramBlocks = (lang: string | undefined, source: string, placeholder?: string): DocBlock[] => {
+const diagramBlocks = (lang: string | undefined, source: string, t: Translator, placeholder?: string): DocBlock[] => {
   if (placeholder) return [{ kind: 'paragraph', runs: [{ text: placeholder, italic: true }], style: 'meta' }]
-  const label: DocBlock = { kind: 'paragraph', runs: [{ text: diagramLabel(lang), italic: true }], style: 'meta' }
+  const label: DocBlock = { kind: 'paragraph', runs: [{ text: diagramLabel(lang, t), italic: true }], style: 'meta' }
   return source && !isSketchFence(lang) ? [label, { kind: 'paragraph', runs: [{ text: source, mono: true }] }] : [label]
 }
 
@@ -152,8 +150,9 @@ export interface MarkdownToBlocksOptions {
 
 export function markdownToBlocks(
   markdown: string,
+  t: Translator,
   options: MarkdownToBlocksOptions = {}
 ): DocBlock[] {
   if (!markdown.trim()) return []
-  return marked.lexer(stripDirectives(markdown)).flatMap((token) => blockFrom(token, options))
+  return marked.lexer(stripDirectives(markdown)).flatMap((token) => blockFrom(token, t, options))
 }

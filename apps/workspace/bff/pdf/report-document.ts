@@ -101,7 +101,7 @@ const reportSections = (
       ...(request.facts ?? []),
     ],
     body: [
-      ...markdownToBlocks(lifted.body, { diagramPlaceholder: request.diagramPlaceholder }),
+      ...markdownToBlocks(lifted.body, t, { diagramPlaceholder: request.diagramPlaceholder }),
       ...legalBasisBlocks(lifted.body, references, t),
       ...(references.length > 0
         ? ([
