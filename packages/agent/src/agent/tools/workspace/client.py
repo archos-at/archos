@@ -197,12 +197,6 @@ def _result_text(message: dict[str, Any]) -> str:
     return f"{ERROR_PREFIX}{text}" if result.get("isError") else text
 
 
-def call_tool(
-    name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
-) -> str:
-    return call_tool_result(name, arguments, envelope, answer_message_id=answer_message_id).text
-
-
 def ask_as_program(
     operation: str, given: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
 ) -> ToolResult:

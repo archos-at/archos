@@ -9,8 +9,12 @@ from agent.citations.entries import normalize_url
 from agent.citations.entries import split_url
 from agent.citations.extraction import URL_TRIM_CHARS
 from agent.citations.handed_links import HandedLinks
+from agent.citations.markdown_code import code_spans
+from agent.citations.markdown_code import inside
 from agent.citations.markdown_code import map_outside_code
+from agent.citations.markdown_code import sub_outside_code
 from agent.citations.references import CITATION_LINE_RE
+from agent.citations.references import INLINE_CITATION_RE
 from agent.citations.references import REFERENCE_SECTION_RE
 from agent.citations.report_layout import normalize_citation_syntax
 from agent.citations.report_layout import normalize_source_section_layout
@@ -89,8 +93,12 @@ def sanitize_report(report_text: str, handed: HandedLinks | None = None) -> Repo
 
     vetted = _vet_source_urls(ref_section)
     ref_section = vetted.ref_section
-    for num in vetted.removed_numbers:
-        cleaned_body = re.sub(rf"\[{num}\]", "", cleaned_body)
+    if vetted.removed_numbers:
+        cleaned_body = sub_outside_code(
+            INLINE_CITATION_RE,
+            lambda match: "" if int(match.group(1)) in vetted.removed_numbers else match.group(0),
+            cleaned_body,
+        )
 
     renumber_map: dict[int, int] = {}
     if ref_section:
@@ -167,7 +175,6 @@ class _VettedSources:
     shortened: list[str] = field(default_factory=list)
     truncated: list[str] = field(default_factory=list)
     unsafe: list[str] = field(default_factory=list)
-    signed_queries_stripped: int = 0
 
 
 def _url_problem(line: str, url_match: re.Match) -> tuple[str, str] | None:
@@ -187,12 +194,9 @@ def _url_problem(line: str, url_match: re.Match) -> tuple[str, str] | None:
     return None
 
 
-def _without_signed_query(line: str, url_match: re.Match, vetted: _VettedSources) -> str:
+def _without_signed_query(line: str, url_match: re.Match) -> str:
     url = url_match.group(0).rstrip(URL_TRIM_CHARS)
     stripped = strip_signed_query(url)
-    if stripped == url:
-        return line
-    vetted.signed_queries_stripped += 1
     return line[: url_match.start()] + stripped + line[url_match.start() + len(url) :]
 
 
@@ -206,7 +210,7 @@ def _vet_source_urls(ref_section: str) -> _VettedSources:
         url_match = _BARE_URL_RE.search(line)
         problem = _url_problem(line, url_match) if url_match else None
         if problem is None:
-            kept.append(_without_signed_query(line, url_match, vetted) if url_match else line)
+            kept.append(_without_signed_query(line, url_match) if url_match else line)
             continue
         kind, url = problem
         getattr(vetted, kind).append(url)
@@ -220,13 +224,13 @@ def _vet_source_urls(ref_section: str) -> _VettedSources:
     return vetted
 
 
+_TOOL_CALL_TAG_RE = re.compile(r"</?(?:parameter|function|tool_call|tool_use|invoke|antml:\w+)[\s>]")
+
+
 def _strip_tool_call_fragments(report: str) -> str:
-    return re.sub(
-        r"</?(parameter|function|tool_call|tool_use|invoke|antml:[\w]+)[\s>].*",
-        "",
-        report,
-        flags=re.DOTALL,
-    )
+    code = code_spans(report)
+    leaked = next((tag for tag in _TOOL_CALL_TAG_RE.finditer(report) if not inside(tag.start(), code)), None)
+    return report if leaked is None else report[: leaked.start()]
 
 
 def _trim_after_last_citation(report: str) -> str:

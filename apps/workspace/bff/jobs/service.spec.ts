@@ -868,24 +868,22 @@ describe('submitAgentRun', () => {
     conversationId: 's_conv',
   }
 
-  it('carries the approved plan and the Unterlagen to the worker', async () => {
+  it('carries the Unterlagen of the plan to the worker', async () => {
     const documents = {
       basis: [{ name: 'Einreichplan.pdf', shelf: 'project' as const }],
       excluded: [{ name: 'Altbestand.pdf' }],
     }
-    await submitAgentRun({ ...spec, clarifierResult: 'Rechercheplan: …', documents })
+    await submitAgentRun({ ...spec, documents })
 
     const submitted = vi.mocked(submitJob).mock.calls[0][0]
     expect(submitted.run_id).toBe('run-7')
-    expect(submitted.clarifier_result).toBe('Rechercheplan: …')
     expect(submitted.documents).toEqual(documents)
   })
 
-  it('sends neither key for a run that settled nothing first', async () => {
+  it('sends no documents for a run whose plan names none', async () => {
     await submitAgentRun(spec)
 
     const submitted = vi.mocked(submitJob).mock.calls[0][0]
-    expect(submitted).not.toHaveProperty('clarifier_result')
     expect(submitted).not.toHaveProperty('documents')
   })
 

@@ -346,14 +346,6 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
                 {t('mentions.picker.needsInvite')}
               </Badge>
             ) : null}
-            {/* No badge for an ordinary participant. `badgeInChat` said "In diesem
-                Chat" on every row of the group headed "IN DIESEM CHAT" — the
-                participants group is the only place those rows are ever rendered,
-                so the badge restated its own heading once per row and could never
-                say anything else. Worse, it competed for attention with the two
-                badges that DO carry information: "Assistent", and "Wird
-                eingeladen", which warns that picking this row also invites someone.
-                A badge now means the row is not ordinary. */}
           </div>
         </CommandItem>
       )
@@ -382,10 +374,6 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
           onValueChange={handleValueChange}
           className="min-h-0 flex-1 bg-transparent"
         >
-          {/* `scroll-fade-bottom`: with more candidates than fit, the panel used to
-              cut the next row through its own text, which reads as a rendering bug
-              rather than as an invitation to scroll. The footer below stays sharp —
-              it is outside this scroll region. */}
           <CommandList
             label={resultsAria}
             className="scroll-fade-bottom max-h-none min-h-0 flex-1 p-1.5"

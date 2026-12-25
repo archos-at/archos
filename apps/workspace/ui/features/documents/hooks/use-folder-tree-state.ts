@@ -3,35 +3,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FolderItem } from '../file-types'
 import { folderAncestorIds } from '../lib/folder-tree-rows'
+import { readStored, readStoredIds, writeStored } from '../lib/stored-values'
 
 const EXPANDED_PREFIX = 'files.tree.expanded:'
 const SHOWN_KEY = 'files.tree.shown'
-
-function readStored(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function writeStored(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value)
-  } catch {
-    return
-  }
-}
-
-function parseIds(raw: string | null): string[] {
-  if (!raw) return []
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
-  } catch {
-    return []
-  }
-}
 
 export interface FolderTreeExpansion {
   expanded: ReadonlySet<string>
@@ -50,7 +25,7 @@ export function useFolderTreeExpansion(
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
   useEffect(() => {
-    setExpanded((before) => new Set([...before, ...parseIds(readStored(storageKey))]))
+    setExpanded((before) => new Set([...before, ...readStoredIds(storageKey)]))
     setLoadedFor(storageKey)
   }, [storageKey])
 

@@ -4,13 +4,14 @@ import { useLayoutStore } from '@/features/layout/store'
 import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
 import { isAwaitingServerMessages } from './chat-storage'
-import { hasLiveRun, hasNoUserChatMessages } from '../lib/session-activity'
+import { isEmptyChat } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { turnStateFor } from './messages-store'
 import { runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { turnStartedBy } from '../lib/turn-row'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
+import { sourcesOfConversation } from '../lib/conversation-sources'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
 
@@ -22,27 +23,12 @@ const answeredSince = (conversation: Conversation, resumable: SessionsSlice['res
   return asked === -1 || conversation.messages.slice(asked + 1).some((m) => ANSWERS.has(m.messageType ?? ''))
 }
 
-const getDefaultEnabledDataSourceIds = (): string[] => {
-  const layoutStore = useLayoutStore.getState()
-  return layoutStore.availableDataSources?.map((source) => source.id) ?? []
+const restoreConversationDataSources = (conversation?: Conversation): void => {
+  const { availableDataSources, setEnabledDataSources } = useLayoutStore.getState()
+  setEnabledDataSources(sourcesOfConversation(conversation, availableDataSources))
 }
 
-export const resetDraftDataSources = (): void =>
-  useLayoutStore.getState().setEnabledDataSources(getDefaultEnabledDataSourceIds())
-
-const restoreConversationDataSources = (conversation: Conversation): void => {
-  const layoutStore = useLayoutStore.getState()
-
-  if (conversation.enabledDataSourceIds) {
-    const availableIds = new Set(layoutStore.availableDataSources?.map((source) => source.id) ?? [])
-    const validIds = conversation.enabledDataSourceIds.filter((id) => availableIds.has(id))
-    layoutStore.setEnabledDataSources(validIds)
-    return
-  }
-
-  const defaultIds = getDefaultEnabledDataSourceIds()
-  layoutStore.setEnabledDataSources(defaultIds)
-}
+export const resetDraftDataSources = (): void => restoreConversationDataSources()
 
 const maybeDiscardAbandonedUploadOnlySession = (
   get: () => ChatStore,
@@ -56,8 +42,7 @@ const maybeDiscardAbandonedUploadOnlySession = (
   const conv = conversations.find((c) => c.id === sessionId && c.userId === currentUserId)
   if (!conv) return
   if (isAwaitingServerMessages(conv.id) || hydratingConversationIds.has(conv.id)) return
-  if (!hasNoUserChatMessages(conv.messages)) return
-  if (hasLiveRun(conv.messages)) return
+  if (!isEmptyChat(conv)) return
   if (get().composerDrafts[conv.id]?.trim()) return
 
   const docsInFlight = useDocumentsStore
@@ -85,7 +70,6 @@ export const createSessionNavigationSlice: StateCreator<
     | 'setPendingMessagesFor'
     | 'setCurrentUser'
     | 'getUserConversations'
-    | 'createConversation'
     | 'startNewSessionDraft'
     | 'ensureSession'
     | 'selectConversation'
@@ -145,31 +129,6 @@ export const createSessionNavigationSlice: StateCreator<
     return conversationsOnSide(conversations, currentUserId, projectId)
   },
 
-  createConversation: () => {
-    const { currentUserId, projectId } = get()
-    if (!currentUserId) {
-      throw new Error('Cannot create conversation without authenticated user')
-    }
-    const layoutState = useLayoutStore.getState()
-    const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
-    layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
-    const newConversation: Conversation = {
-      ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
-      enabledDataSourceIds: defaultEnabledDataSourceIds,
-    }
-    set(
-      (state) => ({
-        conversations: [newConversation, ...state.conversations],
-        currentConversation: newConversation,
-        composerTemporary: false,
-        pendingInteraction: null,
-      }),
-      false,
-      'createConversation'
-    )
-    return newConversation
-  },
-
   startNewSessionDraft: () => {
     const { currentUserId, currentConversation } = get()
     if (!currentUserId) {
@@ -207,9 +166,10 @@ export const createSessionNavigationSlice: StateCreator<
       return undefined
     }
 
+    const { availableDataSources, enabledDataSourceIds } = useLayoutStore.getState()
     const newConversation: Conversation = {
       ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
-      enabledDataSourceIds: [...useLayoutStore.getState().enabledDataSourceIds],
+      ...(availableDataSources && { enabledDataSourceIds: [...enabledDataSourceIds] }),
     }
     set(
       (state) => ({

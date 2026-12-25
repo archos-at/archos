@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 
 import { render, screen, waitFor } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import { SuggestSourceProvider, type SuggestSource } from '../hooks/use-filter-suggestions'
-import { EMPTY_SEARCH_STATE } from '../lib/search-url'
+import { EMPTY_SEARCH_STATE, type SearchUrlState } from '../lib/search-url'
 import { PartyNameFilter, SearchFilterForm } from './search-filter-form'
 
 function form(onChange = vi.fn()) {
@@ -72,5 +72,79 @@ describe('SearchFilterForm', () => {
     expect(screen.queryByText('Bitte einen Wert eingeben.')).not.toBeInTheDocument()
     await userEvent.click(add)
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { currentOnly: true, facts: [{ key: 'building_class', equals: '4' }] } }))
+  })
+
+  it('asks again about a number whose separator could mean either, instead of filtering by a thousandth', async () => {
+    const onChange = form()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Welche Angabe' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Bruttogrundfläche' }))
+    const min = screen.getByTestId('filter-fact-min')
+    for (const typed of ['1.200', '1.200,50', 'viel']) {
+      await userEvent.clear(min)
+      await userEvent.type(min, typed)
+      await userEvent.click(screen.getByTestId('filter-fact-add'))
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(min).toHaveAttribute('aria-invalid', 'true')
+    }
+    expect(onChange).not.toHaveBeenCalled()
+
+    await userEvent.clear(min)
+    await userEvent.type(min, '1200,5{Enter}')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { currentOnly: true, facts: [{ key: 'gross_floor_area', min: 1200.5 }] } }))
+  })
+
+  function pages(initial: SearchUrlState, onChange: (next: SearchUrlState) => void) {
+    function Form(): ReactElement {
+      const [state, setState] = useState(initial)
+      return (
+        <>
+          <button type="button" onClick={() => setState(EMPTY_SEARCH_STATE)}>
+            chip
+          </button>
+          <SearchFilterForm
+            state={state}
+            onChange={(next) => {
+              setState(next)
+              onChange(next)
+            }}
+            defaultOpen
+          />
+        </>
+      )
+    }
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <Form />
+      </I18nProvider>
+    )
+  }
+
+  it('empties the page fields with the filter, so leaving one never brings the filter back', async () => {
+    const onChange = vi.fn()
+    pages({ ...EMPTY_SEARCH_STATE, filters: { currentOnly: true, pages: { min: 5 } } }, onChange)
+    const min = screen.getByRole('textbox', { name: 'Seiten Min.' })
+    expect(min).toHaveValue('5')
+    await userEvent.click(screen.getByRole('button', { name: 'chip' }))
+    expect(min).toHaveValue('')
+    await userEvent.click(min)
+    await userEvent.tab()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('goes on to the upper bound while the lower one is taken over, and keeps the filter as it was while a number cannot be read', async () => {
+    const onChange = vi.fn()
+    pages(EMPTY_SEARCH_STATE, onChange)
+    const min = screen.getByRole('textbox', { name: 'Seiten Min.' })
+    const max = screen.getByRole('textbox', { name: 'Seiten Max.' })
+    await userEvent.type(min, '5')
+    await userEvent.tab()
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true, pages: { min: 5 } } }))
+    expect(max).toHaveFocus()
+    await userEvent.type(max, '7.200')
+    await userEvent.tab()
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(max).toHaveValue('7.200')
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })

@@ -7,16 +7,12 @@ vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue(null),
 }))
 
-vi.mock('@/lib/proxy/collection-authz', () => ({
-  parseQueryContext: vi.fn(() => ({})),
-  validateCollectionName: vi.fn().mockResolvedValue(null),
-}))
-
 vi.mock('@/lib/conversation-context', () => ({
   resolveConversationScope: vi.fn().mockResolvedValue({ shelves: [{ collection: 'base_corpus', shelf: 'base' }] }),
 }))
 
 vi.mock('@/lib/proxy/proxy-request', () => ({
+  parseQueryContext: vi.fn(() => ({})),
   buildProxyUrl: vi.fn(() => 'http://aiq-api:8000/v1/data_sources'),
 }))
 

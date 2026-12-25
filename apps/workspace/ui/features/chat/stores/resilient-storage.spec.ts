@@ -18,6 +18,7 @@ const message = (content: string, isStreaming: boolean): ChatMessage => ({
 })
 
 const NO_DRAFTS: Record<string, string> = {}
+const NO_MENTIONS: PersistedChatState['composerMentions'] = {}
 
 const OTHER: Conversation = {
   id: 'c2',
@@ -49,6 +50,7 @@ const value = (
     currentConversation: conversation,
     pendingInteraction: null,
     composerDrafts: drafts,
+    composerMentions: NO_MENTIONS,
     lastChatBySide: {},
   }
   return { state, version: 0 } as StorageValue<typeof state>
@@ -148,6 +150,7 @@ describe('createResilientStorage', () => {
       conversations: [open, OTHER],
       currentConversation: open,
       composerDrafts: { c1: 'Entwurf' },
+      composerMentions: { c1: [{ targetId: 'u-anna', display: 'Anna Weber' }] },
       lastChatBySide: { p1: 'c2', '': 'c1' },
     }
     createResilientStorage()!.setItem(KEY, { state, version: 0 })
@@ -235,6 +238,7 @@ describe('createResilientStorage', () => {
         conversations: [conversation],
         currentConversation: conversation,
         composerDrafts: NO_DRAFTS,
+        composerMentions: NO_MENTIONS,
         lastChatBySide: {},
       }
       return { state, version: 0 } as StorageValue<typeof state>

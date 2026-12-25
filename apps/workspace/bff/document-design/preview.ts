@@ -1,6 +1,7 @@
 import 'server-only'
 import { ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { contentDisposition } from '@/lib/documents/content-disposition'
 import {
   findPlatformSkillRowByName,
   listPlatformSkillFiles,
@@ -94,7 +95,7 @@ export async function previewDesignSystem(
     headers: {
       'Content-Type': sample.mediaType,
       'Content-Length': String(bytes.byteLength),
-      'Content-Disposition': `attachment; filename="${sample.name.replace(/["\\\r\n]/g, '')}"`,
+      'Content-Disposition': contentDisposition('attachment', sample.name),
       'Cache-Control': 'no-store',
       ETag: `"${system.revision}-${input.format}"`,
     },

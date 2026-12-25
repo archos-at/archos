@@ -70,10 +70,6 @@ class CancellationMonitor:
             self._monitor_task = None
             logger.debug("Stopped cancellation monitor for job %s", self.job_id)
 
-    def check(self) -> None:
-        if self._cancelled.is_set():
-            raise asyncio.CancelledError("Job cancelled by user")
-
 
 HEARTBEAT_INTERVAL_SECONDS = 30
 

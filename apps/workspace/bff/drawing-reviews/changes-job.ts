@@ -223,6 +223,13 @@ const pairOf = (organizationId: string, { newer, older, newerVersion, olderVersi
   olderVersionId: olderVersion?.id ?? null,
 })
 
+const arrivalOf = ({ newer, older, newerVersion, olderVersion }: Revisions): Arrival => ({
+  newer,
+  older,
+  newerVersionId: newerVersion.id,
+  olderVersionId: olderVersion?.id ?? null,
+})
+
 const tellEnded = (session: AuthorizedSession, documentId: string, created: string[] = []): void =>
   announce(session, documentId, created, 'created', AGENT)
 
@@ -292,13 +299,13 @@ export async function compareRevisions(organizationId: string, payload: Revision
   if (typeof revisions === 'string') return skipped(revisions)
   const { newer, older, newerVersion, olderVersion } = revisions
   const pair = pairOf(organizationId, revisions)
+  const arrival = arrivalOf(revisions)
   if (!olderVersion) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('older_missing'))
-    await tellAfter(organizationId, payload, null)
+    await settle(session, payload, arrival, null, null)
     tellEnded(session, newer.id)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
-  const arrival: Arrival = { newer, older, newerVersionId: newerVersion.id, olderVersionId: olderVersion.id }
   if (!isPdf(newer, newerVersion) || !isPdf(older, olderVersion)) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('not_a_drawing'))
     await settle(session, payload, arrival, null, null)
@@ -352,6 +359,7 @@ async function keepGivenUp(organizationId: string, payload: RevisionChangesPaylo
   if (!session || !revisions || typeof revisions === 'string') return
   await keepInterrupted(pairOf(organizationId, revisions), revisions.number)
   tellEnded(session, revisions.newer.id)
+  await settle(session, payload, arrivalOf(revisions), null, null)
 }
 
 export async function runRevisionChanges(organizationId: string, payload: RevisionChangesPayload, attempt: JobAttempt): Promise<void> {

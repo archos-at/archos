@@ -212,12 +212,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       if (useChatStore.getState().currentConversation?.messages.some(isTransientConnectionError)) return
       addErrorCard('connection.lost')
     },
-    onQueueFull: (conversationId: string, text: string, retryAfter: number | null) => {
-      const message = retryAfter
-        ? `${tChat('errorRegistry.researchQueueFull.full')} ${tChat('errorRegistry.researchQueueFull.retryHint', { seconds: retryAfter })}`
-        : tChat('errorRegistry.researchQueueFull.message')
-      addErrorCard('research.queue_full', message, text.trim() || undefined, conversationId)
-    },
     onConnectorsNotSaved: (conversationId: string, turnId: string) => {
       useChatStore.getState().failTurn(turnId)
       addErrorCard('system.unknown', tConnectors('menu.turnHeld'), undefined, conversationId)
@@ -271,7 +265,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
             return hooksRef.current.onGaveUp(conversationId)
           },
           onOffline: () => hooksRef.current.onOffline(conversationId),
-          onQueueFull: (text, retryAfter) => hooksRef.current.onQueueFull(conversationId, text, retryAfter),
         }
         return createTurnDriver(conversationId, projectId, driverHooks)
       },
@@ -382,7 +375,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         addErrorCard('system.unknown', 'No active conversation')
         return false
       }
-      const { canvas, subject, beside, sourcePreset } = askContextOf(conversationId, asked)
+      const { canvas, subject, beside } = askContextOf(conversationId, asked)
       if (isOpenChat(conversationId)) keepAskedArea(messageId, !asked && canvas ? takeAskFrame(canvas.documentId) : null)
       const subjectName = subject?.filename?.trim() || subject?.title?.trim() || undefined
       const effort = reasoningEffort ?? useEffortStore.getState().levelForSend(conversationId)
@@ -410,7 +403,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(canvas?.element ? { focus_element: focusElementOf(canvas.element) } : {}),
         ...(canvas?.passage ? { focus_passage: focusPassageOf(canvas.passage) } : {}),
         ...(canvas?.replyInThread ? { reply_in_thread: true } : {}),
-        source_preset: sourcePreset,
         reasoning_effort: effort,
         ...(posthogSessionId ? { posthog_session_id: posthogSessionId } : {}),
         ...(clientTools.length ? { client_tools: clientTools } : {}),
@@ -478,7 +470,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
                 ...(messageFiles.length > 0 ? { messageFiles } : {}),
                 ...(options.answerExcerpt ? { answerExcerpt: options.answerExcerpt } : {}),
               },
-              createdAt: new Date().toISOString(),
               mentions: mentions.map((mention) => ({ targetId: mention.targetId })),
               ...(options.mentionNote ? { mentionNote: options.mentionNote } : {}),
             }),

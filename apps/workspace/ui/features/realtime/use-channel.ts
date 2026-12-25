@@ -114,12 +114,6 @@ export function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, index) => Object.is(item, b[index]))
 }
 
-export const useRosterSelector = <S, R>(
-  roster: SnapshotStore<readonly RosterEntry<S>[]>,
-  select: (entries: readonly RosterEntry<S>[]) => R,
-  equal?: (a: R, b: R) => boolean
-) => useStoreSelector(roster, select, equal)
-
 const NOBODY: readonly never[] = []
 
 const newPeerId = () =>

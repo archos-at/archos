@@ -7,7 +7,6 @@ import { isSteerRead, type TurnView } from '@/lib/turns/turn-fold'
 import { watchRestoring } from '../connection-restoring'
 import { useChatStore } from '../store'
 import { focusRegionOf, type CanvasFocusRegion } from './canvas-bridge'
-import { fetchRunMessage } from './commissioned-run'
 import { endFailedTurn, endInterruptedTurn, ending } from './turn-endings'
 import { stagesExpected } from './turn-projection'
 import { dropViewerActions, newViewerActions, proposeViewerAction, releaseViewerActions } from './viewer-actions'
@@ -36,7 +35,6 @@ export interface DriverHooks {
   onConnected: (connected: boolean, steerOffered: boolean) => void
   onGaveUp: () => Promise<ConnectionFailure>
   onOffline: () => void
-  onQueueFull: (text: string, retryAfterSeconds: number | null) => void
 }
 
 export interface TurnDriver {
@@ -224,15 +222,6 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       socket.send({ type: 'attach', conversation_id: conversationId, turn_id: view.turnId, after_seq: view.lastSeq })
     }
     if (view.phase === 'failed' && previous?.phase !== 'failed') endFailedTurn(view)
-    const result = view.result
-    if (!result || result === previous?.result) return
-    if (result.job_admission_rejected) hooks.onQueueFull(result.text, result.retry_after_seconds)
-    const run = result.run
-    if (run) {
-      void fetchRunMessage(conversationId, run.run_message_id).then((message) => {
-        if (message) store().adoptRunMessage(conversationId, message)
-      })
-    }
   }
 
   const flush = (): void => {

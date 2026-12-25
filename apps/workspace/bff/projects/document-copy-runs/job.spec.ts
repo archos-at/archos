@@ -32,7 +32,8 @@ import { assertMoveKeepsOutOfStandards, isUnderStandards, uploadOfficeShelfDocum
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { createCopiedFolder, readableFolders, removeCopiedFolder } from './folders'
-import { COPY_SLICE_ITEMS, runCopyItemsSlice, runRemoveCopiedItemsSlice } from './job'
+import { RUN_SLICE_ITEMS } from '@/lib/projects/run-slice'
+import { runCopyItemsSlice, runRemoveCopiedItemsSlice } from './job'
 import { findDocumentCopyRun, listChildFolders, updateDocumentCopyRun } from './repository'
 
 const session = {
@@ -209,11 +210,11 @@ describe('runCopyItemsSlice', () => {
   })
 
   it('works a bounded slice and leaves the rest to the next one', async () => {
-    const items = Array.from({ length: COPY_SLICE_ITEMS + 3 }, (_, index) => ({ id: `d${index}`, name: `d${index}.pdf` }))
+    const items = Array.from({ length: RUN_SLICE_ITEMS + 3 }, (_, index) => ({ id: `d${index}`, name: `d${index}.pdf` }))
     vi.mocked(findDocumentCopyRun).mockResolvedValue(runRow({ items }))
     vi.mocked(uploadToShelf).mockImplementation(async (_session, _shelf, input) => stored(`copy_${input.file.name}`, input.file.name))
     const result = await runCopyItemsSlice(session, payload)
-    expect(uploadToShelf).toHaveBeenCalledTimes(COPY_SLICE_ITEMS)
+    expect(uploadToShelf).toHaveBeenCalledTimes(RUN_SLICE_ITEMS)
     expect(result.done).toBe(false)
   })
 

@@ -34,10 +34,11 @@ const QuarantineQueueItemSchema = z.object({
   verdict: QuarantineFieldSchema,
 })
 
-const QuarantineQueueSchema = z.object({ items: z.array(QuarantineQueueItemSchema) })
+const QuarantineQueueSchema = z.object({ items: z.array(QuarantineQueueItemSchema), more: z.boolean().default(false) })
 
 export type UploadScreeningState = z.infer<typeof UploadScreeningResponseSchema>
 export type QuarantineQueueItem = z.infer<typeof QuarantineQueueItemSchema>
+export type QuarantineQueueList = z.infer<typeof QuarantineQueueSchema>
 
 async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
   const body: unknown = await response.json().catch(() => null)
@@ -66,10 +67,10 @@ export async function saveUploadScreening(
   return SavedUploadScreeningSchema.parse(await response.json())
 }
 
-export async function listQuarantineQueue(signal?: AbortSignal): Promise<QuarantineQueueItem[]> {
+export async function listQuarantineQueue(signal?: AbortSignal): Promise<QuarantineQueueList> {
   const response = await fetch('/api/quarantine', { signal })
   if (!response.ok) throw await requestError(response, 'Failed to load the quarantine queue')
-  return QuarantineQueueSchema.parse(await response.json()).items
+  return QuarantineQueueSchema.parse(await response.json())
 }
 
 const ReleaseSchema = z.object({ status: z.string() })

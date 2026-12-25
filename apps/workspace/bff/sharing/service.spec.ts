@@ -25,8 +25,6 @@ vi.mock('@/lib/conversations/repository', () => ({
   findConversationTenancy: vi.fn(),
   updateConversationVisibilityInOrg: vi.fn(),
   findConversationInOrg: vi.fn(),
-  conversationIdsExisting: vi.fn(),
-  listConversationIdsForProject: vi.fn(),
 }))
 
 const widenings = vi.hoisted(() => ({ executor: { tx: true } }))
@@ -42,8 +40,6 @@ vi.mock('@/lib/conversations/audience-widening', () => ({
 vi.mock('@/lib/documents/repository', () => ({
   findDocumentTenancy: vi.fn(),
   updateDocumentVisibilityInOrg: vi.fn(),
-  documentIdsExisting: vi.fn(),
-  listDocumentIdsForProject: vi.fn(),
 }))
 
 vi.mock('@/lib/mentions/service', () => ({

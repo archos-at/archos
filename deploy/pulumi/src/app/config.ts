@@ -201,8 +201,6 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     { name: "BYOK_ALLOW_PRIVATE_BASE_URLS", value: "false" },
     { name: "PROVIDER_LIMIT_CEILING", value: String(cfg.providerLimits.limitCeiling) },
     { name: "PROVIDER_MODEL_LIMIT_CEILING", value: String(cfg.providerLimits.modelLimitCeiling) },
-    { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },
-    { name: "SEAWEED_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
   ];
   env.push(...backendQdrantEnv(w));
   return env;

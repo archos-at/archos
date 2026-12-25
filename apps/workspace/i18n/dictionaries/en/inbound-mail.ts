@@ -346,7 +346,6 @@ export const inboundMail = {
       macro: 'Contains macros. Open it only if you trust the sender.',
       type_mismatch: 'The file name and its content do not match.',
       acknowledgeRisk: 'I trust the sender of this file',
-      acknowledgeRevision: 'I am sure it is the next revision',
       encrypted: 'Encrypted – {productName} cannot read its content',
       forwarded_inner: 'From a forwarded mail',
       lastFailure: 'Could not be filed: {reason}',
@@ -366,6 +365,7 @@ export const inboundMail = {
   preview: {
     close: 'Close preview',
     description: 'A preview before filing. Nothing in the file runs.',
+    loadError: 'The picture could not be loaded.',
     position: 'Attachment {position} of {count}',
     previous: 'Previous',
     next: 'Next',
@@ -430,7 +430,6 @@ export const inboundMail = {
     dismiss: 'Dismiss',
     dismissBusy: 'Dismissing …',
     dismissNote: 'Dismissing acts only in {productName}, not in the mail program, and can be restored for {days} days.',
-    busy: 'Filing …',
     acknowledgeImpersonation: 'I checked by phone that the mail is genuine',
     acknowledgeSender: 'I know the sender and trust this mail',
     fileGenuine: 'File as genuine',
@@ -629,7 +628,6 @@ export const inboundMail = {
     selected: '{count} selected',
     clear: 'Clear selection',
     fileSuggested: 'File as suggested',
-    fileSuggestedBusy: 'Filing …',
     dismiss: 'Dismiss',
     blocked: {
       not_waiting: 'Some of the selected mail is already handled.',

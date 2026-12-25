@@ -84,6 +84,28 @@ def _exact_clearance(model: SpatialModel, rake: _Rake, candidates: dict[str, flo
     return best, culprit
 
 
+def _narrowest(
+    exact: float | None, culprit: str | None, sampled: float | None, candidates: dict[str, float]
+) -> tuple[float | None, str | None]:
+    if exact is not None and (sampled is None or exact <= sampled):
+        return exact, culprit
+    return sampled, min(candidates, key=candidates.get) if candidates else None  # type: ignore[arg-type]
+
+
+def _vertical_note(perpendicular: float, vertical: float | None) -> str | None:
+    if vertical is None or abs(vertical - perpendicular) <= DIMENSION_TOLERANCE:
+        return None
+    if vertical < perpendicular:
+        return (
+            f"Lotrecht gemessen sind es nur {vertical:.3f} m, also {perpendicular - vertical:.3f} m weniger: unter "
+            "einer Decke, die über den ganzen Lauf reicht, ist das lotrechte Maß das kleinere."
+        )
+    return (
+        f"Lotrecht gemessen wären es {vertical:.3f} m, also {vertical - perpendicular:.3f} m mehr als "
+        f"die tatsächlich durchgehende Höhe von {perpendicular:.3f} m."
+    )
+
+
 def headroom(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
     method = f"headroom({global_id})"
     subject = _require(model, global_id, method)
@@ -134,7 +156,7 @@ def headroom(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
         exclude = {*excluded_self, element.GlobalId}
         sampled, candidates = _overhead_hits(model, samples, rake.normal, exclude)
         vertical, _ = _overhead_hits(model, samples, np.array([0.0, 0.0, 1.0]), exclude)
-        exact, culprit = _exact_clearance(model, rake, candidates)
+        clear, culprit = _narrowest(*_exact_clearance(model, rake, candidates), sampled, candidates)
         index = seen[element.GlobalId] = seen.get(element.GlobalId, 0) + 1
         label = model.label(element)
         per_flight.append(
@@ -145,10 +167,10 @@ def headroom(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
                     if per_body[element.GlobalId] <= 1
                     else f"{label or element.GlobalId} — Lauf {index} von {per_body[element.GlobalId]}"
                 ),
-                "headroom": exact if exact is not None else sampled,
+                "headroom": clear,
                 "sampledPerpendicular": sampled,
                 "vertical": vertical,
-                "obstructedBy": culprit or (min(candidates, key=candidates.get) if candidates else None),
+                "obstructedBy": culprit,
                 "samples": int(len(samples)),
             }
         )
@@ -195,17 +217,11 @@ def headroom(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
     }
 
     caveats = [
-        "Lichte Durchgangshöhe, senkrecht zur Lauflinie gemessen — nicht lotrecht. Die enge Stelle einer "
-        "Treppe ist die Kante der Decke darüber, und ein senkrecht nach oben gemessener Wert geht daran "
-        "vorbei."
+        "Lichte Durchgangshöhe, senkrecht zur Lauflinie gemessen — nicht lotrecht. Endet die Decke über der "
+        "Treppe, ist ihre Kante die enge Stelle, und ein lotrecht nach oben gemessener Wert geht daran vorbei."
     ]
-    if tightest["vertical"] is not None and tightest["headroom"] is not None:
-        difference = tightest["vertical"] - tightest["headroom"]
-        if difference > DIMENSION_TOLERANCE:
-            caveats.append(
-                f"Lotrecht gemessen wären es {tightest['vertical']:.3f} m, also {difference:.3f} m mehr als "
-                f"die tatsächlich durchgehende Höhe von {tightest['headroom']:.3f} m."
-            )
+    if vertical_note := _vertical_note(tightest["headroom"], tightest["vertical"]):
+        caveats.append(vertical_note)
     if culprit_name:
         caveats.append(f"Die engste Stelle liegt unter: {culprit_name}.")
     if len(per_flight) > 1:

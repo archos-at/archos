@@ -38,6 +38,7 @@ import {
   type ProductFeedbackStatusFilter,
   type SupportTicketStatus,
 } from '@/lib/product-feedback/types'
+import { settleAddress } from '@/shared/utils/settle-address'
 import { ReportRow } from './feedback-triage/report-row'
 import { StatusFilterChip } from './feedback-triage/status-filter-chip'
 
@@ -137,6 +138,11 @@ export function FeedbackTriage({
   React.useEffect(() => {
     if (!claimTicketId || !canTriage || !client.claim) return
     let cancelled = false
+    settleAddress(() => {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('claim')
+      window.history.replaceState(null, '', url)
+    })
     client
       .claim(claimTicketId)
       .then((report) => {
@@ -165,7 +171,7 @@ export function FeedbackTriage({
       const next = await client.list({ ...filters, cursor: data.nextCursor })
       if (id !== requestId.current) return
       setData((current) =>
-        current
+        current && current.source === next.source
           ? { ...next, reports: [...current.reports, ...next.reports], unticketed: current.unticketed }
           : next
       )

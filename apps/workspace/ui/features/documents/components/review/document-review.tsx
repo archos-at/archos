@@ -9,10 +9,10 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { PdfDocumentView } from '@/features/knowledge/components/pdf-document-view'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { regionAround } from '@/lib/annotations/region'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import { sameValue } from '@/lib/utils/same-value'
 import { useRoomSelector, type RoomPeerState } from '../../hooks/use-document-room'
-import { askRegionOf } from '../../hooks/use-canvas-ask'
 import { CursorChat } from './cursor-chat'
 import { keepTrigger, restoreFocus } from './focus-return'
 import { AgentAnswerCard } from './agent-answer-card'
@@ -352,7 +352,7 @@ export function DocumentReviewMode({
     copyLink,
     spotAt: sheet.spotAt,
     agent: {
-      ask: agent.available ? (place) => agent.compose(askRegionOf(place)) : null,
+      ask: agent.available ? (place) => agent.compose(regionAround(place)) : null,
       delegate: review.agentWakes ? (annotation) => toggleDelegation(review, annotation) : null,
     },
     view: reviewMenuView(review, calibration, viewPage ?? 1),

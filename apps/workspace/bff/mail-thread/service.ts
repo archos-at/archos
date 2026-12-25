@@ -133,7 +133,6 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
   return {
     ...summaryView(thread, follows, session.userId),
     participantDomains: thread.participantDomains,
-    continuesThreadId: thread.continuesThreadId,
     entries: entries.map((row) =>
       entryView(
         row,

@@ -38,8 +38,8 @@ import { useHeaderHeight } from '../hooks/use-header-height'
 import { ChatConnectionLine } from './ChatConnectionLine'
 import { THREAD_COLUMN_INNER, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { ChatTitleText } from './chat-title-text'
-import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
-import { formatCalendarDate } from '@/lib/format'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
+import { formatDate } from '@/lib/format'
 import { PhonePlaceOfShell } from '@/components/shell/phone-floating-bar'
 
 
@@ -105,9 +105,10 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const { locale } = useLocale()
   const sharedChat = useChatStore((s) => s.currentConversation?.shared === true)
   const updatedAt = useChatStore((s) => s.currentConversation?.updatedAt)
-  const changedOn = updatedAt ? formatCalendarDate(new Date(updatedAt).toISOString(), locale) : null
+  const changedOn = updatedAt ? formatDate(new Date(updatedAt).toISOString(), locale) : null
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [editedTitle, setEditedTitle] = useState(sessionTitle)
+  const openedTitleRef = useRef(sessionTitle)
   const [timesEdited, setTimesEdited] = useState(0)
   const titleInputRef = useRef<HTMLInputElement>(null)
   const titleButtonRef = useRef<HTMLButtonElement>(null)
@@ -138,6 +139,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const startEditingTitle = useCallback(() => {
     if (!canRename) return
     setEditedTitle(sessionTitle)
+    openedTitleRef.current = sessionTitle
     editResolvedRef.current = false
     setIsEditingTitle(true)
   }, [canRename, sessionTitle])
@@ -162,10 +164,10 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
     setIsEditingTitle(false)
     setTimesEdited((times) => times + 1)
     const trimmed = editedTitle.trim()
-    if (trimmed && trimmed !== sessionTitle && currentSessionId && updateConversationTitle) {
+    if (trimmed && trimmed !== openedTitleRef.current && currentSessionId && updateConversationTitle) {
       updateConversationTitle(currentSessionId, trimmed)
     }
-  }, [editedTitle, sessionTitle, currentSessionId, updateConversationTitle])
+  }, [editedTitle, currentSessionId, updateConversationTitle])
 
   const handleTitleBlur = useCallback(() => {
     if (!menuHoldsFocusRef.current) commitTitle()
@@ -408,10 +410,11 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
           />
         )}
       </WhileOpen>
-      <DeleteSessionConfirmationModal
+      <DeleteConfirmationModal
+        what="session"
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
-        sessionTitle={sessionTitle}
+        name={sessionTitle}
         onConfirm={async () => {
           if (currentSessionId) await onDeleteSession?.(currentSessionId)
         }}

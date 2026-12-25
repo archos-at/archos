@@ -2,15 +2,16 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type JSX,
   type ReactNode,
 } from 'react'
+import { toast } from 'sonner'
 import { Arrival } from '@/components/motion/height-arrival'
 import { FilingChip, NewMark } from '@/components/ui/filing-chip'
 import { PathChange } from '@/components/ui/path-change'
@@ -139,27 +140,54 @@ export function FilingSuggestionsProvider({
   )
 }
 
+type FilingProposal = ProposalOfKind<'file_operation'>
+
+export const leftFilesBehind = (status: FilingProposal['status']): boolean =>
+  status === 'failed' || status === 'partially_applied'
+
 export function useFilingDecision(suggestion: FilingSuggestionView, onSettled: () => void) {
   const t = useTranslations(filesCopy)
-  const settled = useCallback((_proposal: ProposalOfKind<'file_operation'>) => onSettled(), [onSettled])
+  const outcomeOf = (proposal: FilingProposal): string | null => {
+    const results = proposal.results ?? []
+    switch (proposal.status) {
+      case 'proposed':
+        return null
+      case 'applied':
+        return t('filing.moved', { folder: suggestion.folder })
+      case 'partially_applied':
+        return t('filing.movedPartly', {
+          folder: suggestion.folder,
+          moved: results.filter((result) => result.ok).length,
+          total: results.length,
+          names: results
+            .filter((result) => !result.ok)
+            .map((result) => result.label)
+            .join(', '),
+        })
+      case 'failed':
+        return t('filing.failed')
+      case 'dismissed':
+        return t('filing.kept')
+    }
+  }
+  const pressed = useRef(false)
+  const settled = (next: FilingProposal) => {
+    if (pressed.current && leftFilesBehind(next.status)) toast.error(outcomeOf(next))
+    onSettled()
+  }
   const { proposal, problem, busy, decide } = useServerProposal(suggestion.proposalId, 'file_operation', settled)
   const status = proposal?.status ?? 'proposed'
-  const outcome =
-    status === 'proposed'
-      ? null
-      : status === 'applied' || status === 'partially_applied'
-        ? t('filing.moved', { folder: suggestion.folder })
-        : status === 'failed'
-          ? t('filing.failed')
-          : t('filing.kept')
   return {
     status,
-    outcome,
-    failure: status === 'failed' ? (proposal?.results?.find((result) => !result.ok)?.reason ?? null) : null,
+    outcome: proposal ? outcomeOf(proposal) : null,
+    failure: proposal?.results?.find((result) => !result.ok)?.reason ?? null,
     mayDecide: proposal ? proposal.canDecide : suggestion.canDecide,
     error: problem === 'apply' || problem === 'dismiss' ? t('filing.error') : null,
     busy,
-    apply: () => void decide('apply'),
+    apply: () => {
+      pressed.current = true
+      void decide('apply')
+    },
     dismiss: () => void decide('dismiss'),
   }
 }

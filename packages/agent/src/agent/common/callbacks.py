@@ -1,5 +1,4 @@
 import logging
-import os
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -21,79 +20,6 @@ DIM = "\033[2m"
 RESET_ALL = "\033[0m"
 
 
-def is_verbose_enabled() -> bool:
-    return os.environ.get("AGENT_VERBOSE", "").lower() in ("1", "true", "yes")
-
-
-class ResearchLogger:
-    def __init__(self, logger_instance: logging.Logger, verbose: bool | None = None):
-        self.logger = logger_instance
-        self.verbose = verbose if verbose is not None else is_verbose_enabled()
-
-    def section(self, label: str, message: str, *args):
-        self.logger.info(f"{BOLD}[{label}]{RESET_ALL} {message}", *args)
-
-    def success(self, label: str, message: str, *args):
-        self.logger.info(f"{GREEN}[{label}]{RESET} {message}", *args)
-
-    def info(self, label: str, message: str, *args):
-        self.logger.info(f"{CYAN}[{label}]{RESET} {message}", *args)
-
-    def detail(self, message: str, *args):
-        if self.verbose:
-            self.logger.info(f"{DIM}  {message}{RESET_ALL}", *args)
-
-    def item(self, label: str, message: str, *args):
-        self.logger.info(f"{MAGENTA}[{label}]{RESET} {message}", *args)
-
-    def result(self, label: str, message: str, *args):
-        self.logger.info(f"{GREEN}[{label}]{RESET} {message}", *args)
-
-    def warning(self, label: str, message: str, *args):
-        self.logger.warning(f"{YELLOW}[{label}]{RESET} {message}", *args)
-
-    def error(self, label: str, message: str, *args):
-        self.logger.error(f"{RED}[{label}]{RESET} {message}", *args)
-
-    def skip(self, label: str, message: str, *args):
-        self.logger.info(f"{DIM}[{label}]{RESET_ALL} {message}", *args)
-
-    def query(self, query_id: str, query_text: str):
-        self.logger.info(f"{MAGENTA}[Query]{RESET} {query_id}")
-        if self.verbose:
-            self.logger.info(f"{YELLOW}  Query: {query_text}{RESET}")
-
-    def tool_call(self, tool_name: str, input_preview: str | None = None):
-        self.logger.info(f"{GREEN}[Tool Call]{RESET} {tool_name}")
-        if self.verbose and input_preview:
-            self.logger.info(f"{DIM}  Input: {input_preview[:200]}{RESET_ALL}")
-
-    def tool_result(self, tool_name: str, result_preview: str | None = None, chars: int | None = None):
-        msg = f"{tool_name}: {chars} chars" if chars is not None else tool_name
-        self.logger.info(f"{GREEN}[Tool Result]{RESET} {msg}")
-        if self.verbose and result_preview:
-            self.logger.debug(f"{DIM}  Result: {result_preview[:300]}{RESET_ALL}")
-
-    def relevancy(self, relevant: int, total: int, reasoning: str | None = None):
-        self.logger.info(f"{CYAN}[Relevancy]{RESET} {relevant}/{total} relevant")
-        if self.verbose and reasoning:
-            self.logger.info(f"{DIM}  Reasoning: {reasoning}{RESET_ALL}")
-
-    def relevant_item(self, title: str, url: str | None = None):
-        if self.verbose:
-            self.logger.info(f"{GREEN}    [Relevant]{RESET} {title}")
-            if url:
-                self.logger.info(f"{DIM}      URL: {url}{RESET_ALL}")
-
-    def banner(self, agent_name: str, query: str, **kwargs):
-        self.logger.info("=" * 80)
-        self.logger.info(f"{BOLD}[{agent_name}]{RESET_ALL} Starting research")
-        self.logger.info(f"{YELLOW}Query:{RESET} {query[:100]}...")
-        for key, value in kwargs.items():
-            self.logger.info(f"{DIM}{key}: {value}{RESET_ALL}")
-        self.logger.info("=" * 80)
-
-
 class VerboseTraceCallback(BaseCallbackHandler):
     def __init__(self, log_reasoning: bool = True, max_chars: int = 5000):
         self.log_reasoning = log_reasoning
@@ -102,9 +28,6 @@ class VerboseTraceCallback(BaseCallbackHandler):
         self.active_chains: dict[Any, str] = {}
         self.active_tools: dict[Any, str] = {}
         self.depth = 0
-
-    def for_new_run(self) -> VerboseTraceCallback:
-        return VerboseTraceCallback(log_reasoning=self.log_reasoning, max_chars=self.max_chars)
 
     def _get_indent(self) -> str:
         return "  " * self.depth
@@ -231,18 +154,3 @@ class VerboseTraceCallback(BaseCallbackHandler):
         tool_name = self.active_tools.pop(kwargs.get("run_id"), None) or kwargs.get("name") or "unknown"
         level = logging.WARNING if is_argument_rejection(error) else logging.ERROR
         logger.log(level, "%s[Tool Error] %s: %s%s", RED, tool_name, error, RESET)
-
-    def on_agent_action(self, action: Any, **kwargs) -> None:
-        tool_name = getattr(action, "tool", "unknown")
-        tool_input = getattr(action, "tool_input", {})
-        logger.info("%s[Agent Action] Delegating to: %s%s", MAGENTA, tool_name, RESET)
-        if isinstance(tool_input, dict) and "messages" in tool_input:
-            msg_content = tool_input["messages"][-1].content if tool_input["messages"] else ""
-            preview = msg_content[:200] + "..." if len(msg_content) > 200 else msg_content
-            logger.info("%s  Task: %s%s", DIM, preview, RESET_ALL)
-
-    def on_agent_finish(self, finish: Any, **kwargs) -> None:
-        output = getattr(finish, "return_values", {})
-        if output:
-            output_str = str(output)[:500]
-            logger.info("%s[Agent Finish] %s%s", GREEN, output_str, RESET)

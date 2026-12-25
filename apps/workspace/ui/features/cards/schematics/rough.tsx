@@ -62,6 +62,14 @@ export const sketchLine = (
   overrides?: RoughOptions
 ): ReactNode => toNodes(generator.line(x1, y1, x2, y2, opts(seed, overrides)))
 
+export const groundHatch = (xs: readonly number[], y: number): ReactNode => (
+  <g stroke="var(--muted-foreground)" strokeWidth={0.8} opacity={0.5}>
+    {xs.map((x, i) => (
+      <line key={i} x1={x} y1={y} x2={x - 6} y2={y + 6} />
+    ))}
+  </g>
+)
+
 export const sketchCircle = (
   cx: number,
   cy: number,

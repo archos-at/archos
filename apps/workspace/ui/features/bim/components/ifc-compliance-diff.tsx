@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { ArrowRight, GitCompare, TrendingDown, TrendingUp, HelpCircle } from 'lucide-react'
+import { ArrowRight, GitCompare, Minus, TrendingDown, TrendingUp, HelpCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -26,6 +26,7 @@ const TREND_STYLE: Record<
   broken: { variant: 'destructive', Icon: TrendingDown },
   undecidable: { variant: 'warning', Icon: HelpCircle },
   moved: { variant: 'warning', Icon: ArrowRight },
+  gone: { variant: 'secondary', Icon: Minus },
   decidable: { variant: 'success', Icon: TrendingUp },
   resolved: { variant: 'success', Icon: TrendingUp },
 }

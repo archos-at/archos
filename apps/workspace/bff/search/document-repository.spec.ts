@@ -16,7 +16,6 @@ const reach = {
   projects: [{ project: { id: 'p1' }, hiddenFolderIds: [], reviewsQuarantine: false }],
   officeShelf: null,
   folderIds: null,
-  screenedOnly: true,
 } as unknown as SearchReach
 
 const query = (contentKeys: string[]): DocumentQuery => ({

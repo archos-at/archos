@@ -62,7 +62,6 @@ vi.mock('@/features/layout/store', () => ({
     getState: () => ({
       ...layout.sources,
       knowledgeLayerAvailable: false,
-      activeSourcePreset: null,
       setEnabledDataSources: vi.fn(),
     }),
   },
@@ -70,8 +69,6 @@ vi.mock('@/features/layout/store', () => ({
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
 }))
-const runMessage = vi.hoisted(() => vi.fn())
-vi.mock('../lib/commissioned-run', () => ({ fetchRunMessage: runMessage }))
 const client = vi.hoisted(() => ({
   list: vi.fn().mockResolvedValue([]),
   get: vi.fn().mockResolvedValue(undefined),
@@ -851,11 +848,11 @@ describe('Stop', () => {
 })
 
 describe('a question for the asker', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
+  const hitl = wireEvents('turn-hitl.jsonl')
   const TURN = hitl[0]!.turn_id
   const HITL_CONVERSATION = hitl[0]!.conversation_id
 
-  it("answers a choice with the option's id, and follows the run the turn hands off to", async () => {
+  it("answers a choice with the option's id, and the turn goes on to its answer", async () => {
     const { result } = openTurn(hitl)
     deliver(hitl.filter((event) => event.seq <= 4))
     expect(result.current.pendingInteraction).toEqual({ turnId: TURN, interactionId: 'ask_01J9Z6', input: 'choice' })
@@ -876,11 +873,10 @@ describe('a question for the asker', () => {
       promptResponse: '1',
     })
 
-    runMessage.mockResolvedValue(null)
     deliver(hitl.filter((event) => event.seq > 4))
     const finish = hitl.find((event) => event.type === 'RUN_FINISHED')!
-    const runMessageId = finish.type === 'RUN_FINISHED' ? finish.result.run!.run_message_id : ''
-    expect(runMessage).toHaveBeenCalledWith(HITL_CONVERSATION, runMessageId)
+    const answered = finish.type === 'RUN_FINISHED' ? finish.result : undefined
+    expect(messages().at(-1)).toMatchObject({ id: answered?.message_id, content: answered?.text })
   })
 })
 

@@ -1,9 +1,8 @@
 // @vitest-environment node
 // @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { graphFromProposals } from '../chain/from-proposals'
+import { packRecords } from '../platform/testing/packs'
 import { proposedRecordSchema } from '../platform/wire'
 import { editionBindingsOf, editionsOn, type EditionBindings } from './resolve'
 
@@ -90,8 +89,6 @@ describe('deviations and interpretations', () => {
   })
 })
 
-const packs = join(process.cwd(), '..', '..', 'configs', 'knowledge-packs')
-const records = (name: string) => (JSON.parse(readFileSync(join(packs, name), 'utf8')) as { records: Record<string, unknown>[] }).records
 const cite = [{ url: 'https://www.oib.or.at/', note: 'test' }]
 const NOTES = [
   { type: 'work', key: 'oib-rl-2-erlaeuterungen', kind: 'commentary', title: 'Erläuterungen zu OIB-Richtlinie 2', territoryIds: ['AT'], citations: cite },
@@ -99,7 +96,7 @@ const NOTES = [
   { type: 'edition', key: 'oib-rl-2-erlaeuterungen-2023', workKey: 'oib-rl-2-erlaeuterungen', label: 'Ausgabe Mai 2023', issuedOn: '2023-05-25', citations: cite },
   { type: 'relation', key: 'oib-rl-2-erlaeuterungen-interprets', relationType: 'interprets', from: { type: 'work', key: 'oib-rl-2-erlaeuterungen' }, to: { type: 'work', key: 'oib-rl-2' }, citations: cite },
 ]
-const AUSTRIA = graphFromProposals(proposedRecordSchema.array().parse([...records('eu.json'), ...records('at.json'), ...NOTES]))
+const AUSTRIA = graphFromProposals([...packRecords('eu.json'), ...packRecords('at.json'), ...proposedRecordSchema.array().parse(NOTES)])
 
 describe('editionBindingsOf the Austrian packs', () => {
   const editions = editionsOn(editionBindingsOf(AUSTRIA, ['AT']), '2026-12-19')

@@ -14,7 +14,6 @@ from agent.profile_names import legacy_profile_token
 from .payload import coerce_field
 from .schema import BASE_CORPUS_SCOPE
 from .schema import COUNTRY_FIELD
-from .schema import DATETIME_FIELDS
 from .schema import FOLDER_KIND
 from .schema import INDEXED_FIELDS
 from .schema import INTEGER_FIELDS
@@ -36,13 +35,8 @@ _OPERATORS = frozenset({"$eq", "$ne", "$in", "$nin", "$exists", *_RANGE_OPERATOR
 
 def _range(field: str, op: str, value: Any) -> models.FieldCondition:
     bound = _RANGE_OPERATORS[op]
-    if field in DATETIME_FIELDS:
-        moment = coerce_field(field, value)
-        if moment is None:
-            raise ValueError(f"Filter on {field!r}: {op} needs an ISO 8601 date, got {value!r}")
-        return models.FieldCondition(key=field, range=models.DatetimeRange(**{bound: moment}))
     if field not in INTEGER_FIELDS:
-        raise ValueError(f"Filter on {field!r}: {op} needs an integer or datetime field")
+        raise ValueError(f"Filter on {field!r}: {op} needs an integer field")
     number = coerce_field(field, value)
     if number is None:
         raise ValueError(f"Filter on {field!r}: {op} needs a number, got {value!r}")

@@ -59,9 +59,7 @@ def knowledge_search(query: str) -> str:
 def _clean_slate():
     SEEN.clear()
     SKILLS_SEEN.clear()
-    turn_status._retrieval_round.set(None)
     yield
-    turn_status._retrieval_round.set(None)
 
 
 class TestTheTurnModel:

@@ -70,6 +70,15 @@ describe('the shown document after a card filed its new version (refreshShownDoc
     expect(useFilePreviewStore.getState().file).toMatchObject({ contentHash: 'sha256:v3', versionCount: 3 })
   })
 
+  it('keeps the reason a held document already shows', async () => {
+    const quarantine = { reasons: [{ kind: 'iban', count: 1, pages: [2] }], checked: 'full' }
+    const held = { ...v2, status: 'quarantined', quarantine }
+    useFilePreviewStore.setState({ file: held as FileItem, mode: 'peek', hidden: false })
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ...held, versionCount: 3, createdAt: '2026-12-07T16:34:16Z' })))
+    await refreshShownDocument('doc-1')
+    expect(useFilePreviewStore.getState().file).toMatchObject({ quarantine, versionCount: 3 })
+  })
+
   it('reads nothing when the preview shows another document', async () => {
     useFilePreviewStore.setState({ file: { ...v2, id: 'doc-2' } as FileItem, mode: 'peek', hidden: false })
     await refreshShownDocument('doc-1')

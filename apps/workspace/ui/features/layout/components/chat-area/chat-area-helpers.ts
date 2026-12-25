@@ -7,6 +7,18 @@ import { motionInstant, motionSheetEnter, motionSnap } from '@/components/motion
 
 const GIST_MAX_CHARS = 120
 
+const ENDS_ABBREVIATED =
+  /(?:(?:^|[\s(])(?:\d{1,2}|Abb|Abs|Anh|Anm|Art|Bsp|bspw|bzgl|bzw|ca|Dipl|Dr|evtl|exkl|gem|ggf|Hr|incl|Ing|inkl|Kap|lit|lt|Mag|max|min|mind|Nr|Pkt|sog|St|Tab|vgl|Ziff|zzgl)|(?:^|[^\d\s]\s|[(.])\p{L})\.$/iu
+
+const firstSentence = (text: string): string => {
+  for (const { index } of text.matchAll(/[.!?](?=\s|$)/g)) {
+    const sentence = text.slice(0, index + 1)
+    const runsOn = /^\s[\p{Ll}\d]/u.test(text.slice(index + 1)) || ENDS_ABBREVIATED.test(sentence)
+    if (text[index] !== '.' || !runsOn) return sentence
+  }
+  return text
+}
+
 export const answerGist = (answer: ChatMessage): string => {
   const verdict = answer.answerMeta?.verdict
   if (verdict) return `${verdict.subject}: ${verdict.value}`
@@ -16,7 +28,7 @@ export const answerGist = (answer: ChatMessage): string => {
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
-  const sentence = plain.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? plain
+  const sentence = firstSentence(plain)
   if (sentence.length <= GIST_MAX_CHARS) return sentence
   const cut = sentence.slice(0, GIST_MAX_CHARS)
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 0)) || cut}…`
@@ -29,18 +41,11 @@ export const turnEnding = (
   turnMessages: ChatMessage[],
   failed: boolean
 ): ThinkingEnding | undefined => {
-  if (
-    view?.outcome === 'handed_off' ||
-    view?.result?.run ||
-    turnMessages.some((m) => m.runLedger)
-  ) {
-    return 'handed_off'
-  }
+  if (turnMessages.some((m) => m.runLedger)) return 'handed_off'
   const refusedByBanner = turnMessages.some(
     (m) => m.messageType === 'error' && REFUSAL_CODES.has(m.errorData?.errorCode ?? '')
   )
-  if (view?.outcome === 'refused' || view?.result?.job_admission_rejected || refusedByBanner)
-    return 'refused'
+  if (view?.outcome === 'refused' || refusedByBanner) return 'refused'
   return failed ? 'failed' : undefined
 }
 

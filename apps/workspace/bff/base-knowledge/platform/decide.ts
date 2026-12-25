@@ -1,8 +1,7 @@
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { UserSession } from '@/lib/auth/types'
-import { recordAuditEvent } from '@/lib/audit/service'
-import { getPlatformOrganizationId } from '@/lib/authz/platform'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import type {
   ApprovalRole,
   ChangeRequestApproval,
@@ -136,10 +135,7 @@ export async function audit(
   session: UserSession,
   { action, targetId, metadata }: { action: KnowledgeAuditAction; targetId: string; metadata: Record<string, string | number | boolean> },
 ) {
-  const organizationId = await getPlatformOrganizationId()
-  if (!organizationId) return
-  await recordAuditEvent({
-    organizationId,
+  await recordPlatformAuditEvent({
     actor: { userId: session.userId, email: session.email },
     action,
     targetType: 'knowledge_change_request',

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from agent.citations.citation_keys import entry_shelf
@@ -19,8 +18,6 @@ from agent.common.knowledge_context import EditionUse
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import kind_for_lane
 from agent.common.web_sources import source_name_at
-
-logger = logging.getLogger(__name__)
 
 
 def source_entry_to_wire(entry: SourceEntry, *, number: int | None = None) -> dict[str, Any]:

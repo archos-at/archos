@@ -119,11 +119,14 @@ describe('useChatStore', () => {
       })
       useChatStore.getState().setComposerDraft('conv-1', 'draft to drop')
       useChatStore.getState().setComposerDraft('conv-2', 'keep me')
+      const anna = [{ targetId: 'u-anna', display: 'Anna Weber' }]
+      for (const id of ['conv-1', 'conv-2']) useChatStore.getState().setComposerMentions(id, anna)
 
       await useChatStore.getState().deleteConversation('conv-1')
 
       expect('conv-1' in useChatStore.getState().composerDrafts).toBe(false)
       expect(useChatStore.getState().getComposerDraft('conv-2')).toBe('keep me')
+      expect(useChatStore.getState().composerMentions).toEqual({ 'conv-2': anna })
     })
   })
 })

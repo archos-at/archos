@@ -235,12 +235,21 @@ describe('runRootSortSlice', () => {
     expect(slice.done).toBe(false)
   })
 
-  it('records only moves that changed something, so an undo never moves what the run did not', async () => {
-    const keptMoves = ['d0', 'd1'].map((documentId) => ({ documentId, folderId: 'f1', newFolderPath: null }))
-    vi.mocked(findRootSortRun).mockResolvedValue(run({ status: 'applying', cursor: 1, keptMoves }))
-    vi.mocked(moveDocumentsToFolders).mockResolvedValue([{ documentId: 'd1', ok: true, error: null, changed: false }])
+  it('records a file a broken-off slice already put in its folder as moved, so an undo takes it back', async () => {
+    const keptMoves = ['d0', 'd1', 'd2'].map((documentId) => ({ documentId, folderId: 'f1', newFolderPath: null }))
+    vi.mocked(findRootSortRun).mockResolvedValue(run({ status: 'applying', keptMoves }))
+    vi.mocked(moveDocumentsToFolders).mockResolvedValue([
+      { documentId: 'd0', ok: true, error: null, changed: false },
+      { documentId: 'd1', ok: true, error: null, changed: true },
+      { documentId: 'd2', ok: false, error: 'Moved since.' },
+    ])
     await runRootSortSlice(SESSION, PAYLOAD)
-    expect(written()[0].patch.movedDocuments).toEqual([])
+    const [{ patch }] = written()
+    expect(patch.movedDocuments).toEqual([
+      { documentId: 'd0', folderId: 'f1' },
+      { documentId: 'd1', folderId: 'f1' },
+    ])
+    expect(patch.moveFailures).toEqual([{ documentId: 'd2', error: 'Moved since.' }])
   })
 
   it('writes a slice only over the cursor it started from', async () => {

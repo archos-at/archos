@@ -24,14 +24,13 @@ hosts:
   clusters.postgresql.cnpg.io: a Kubernetes resource name (CNPG's Cluster), never fetched
   rabbitmq.com: a Kubernetes API group name (the RabbitMQ operator), never fetched
   rabbitmqclusters.rabbitmq.com: a Kubernetes resource name (the RabbitMQ operator's cluster), never fetched
-  integrate.api.nvidia.com: the removed NIM host, named so config_validation can refuse an llm entry on it
+  integrate.api.nvidia.com: the removed NIM host, named so credential_resolution can refuse a base URL on it
   wien.gv.at: a source link in a docstring and the registry, shown to people
   schema.org: a structured-data vocabulary identifier, never fetched
   www.sitemaps.org: an XML namespace, never fetched
   www.dsb.gv.at: a link to the Austrian data protection authority, shown to people
   app.example.at: an example address in a comment
   piloti.at: our own domain
-  ec.europa.eu: a link on the legal page (the EU complaint platform)
   errors.pydantic.dev: a link inside pydantic error text
   json-schema.org: a JSON Schema dialect identifier, never fetched
   static.modelcontextprotocol.io: the schema identifier an MCP server card carries, never fetched
@@ -95,7 +94,6 @@ model_vendors:
 posthog_destinations:
   01a163d8-dfc6-0000-3e2d-82d9d653bc47: the older feedback workflow, archived on 2026-10-27 (deploy/posthog/README.md); it posts nothing
 env:
-  DEFAULT_BASE_URL: a Python constant in ris-adapter (src/client.py), not a variable; it holds RIS's base URL from configs/sources/at/ris/source.yml, whose hosts public-sources.yaml lists
   A11Y_BASE_URL: the accessibility audit script's target, our own app
   ADMIN_TOKEN: a token our own admin routes check
   ANSWER_CARDS_KEY: a constant's name, not a variable
@@ -157,7 +155,6 @@ env:
   TRACE_USER_IDENTITY_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   WEB_PUSH_VAPID_PRIVATE_KEY: signs our push messages (web-push.yaml); never sent
   WEB_PUSH_VAPID_PUBLIC_KEY: identifies our push messages to the browser's push service (web-push.yaml)
-  NVIDIA_API_KEY: credential_resolution maps the removed NIM host to it; config_validation refuses an llm entry on NIM at boot
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'
@@ -300,9 +297,12 @@ packages:
     - 'py:pypdfium2'
     - 'py:python-dotenv'
     - 'py:python-multipart'
+    - 'py:pyyaml'
     - 'py:regex'
     - 'py:shapely'
+    - 'py:starlette'
     - 'py:striprtf'
+    - 'py:uvicorn'
     - 'py:validators'
   'assets it would fetch are self-hosted: Excalidraw fonts (EXCALIDRAW_ASSET_PATH), pdf.js cmaps and fonts (public/pdfjs), PDF fonts from local files, Geist from the package':
     - 'js:@excalidraw/excalidraw'
@@ -339,6 +339,7 @@ packages:
     - 'js:ws'
     - 'py:asyncpg'
     - 'py:hatchet-sdk'
+    - 'py:httpcore'
     - 'py:httpx'
     - 'py:langfuse'
     - 'py:langgraph-checkpoint-postgres'

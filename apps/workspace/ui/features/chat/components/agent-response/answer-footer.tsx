@@ -59,7 +59,6 @@ export function AnswerFooter({
     confidencePending: controller.confidencePending,
     skillsActivated: controller.skillsActivated,
     skillsHidden: controller.skillsHidden,
-    showReasoning: controller.showReasoning,
     researchTruncated: controller.researchTruncated,
     truncationReason: controller.truncationReason,
     degradedReasons: controller.degradedReasons,

@@ -3,6 +3,7 @@ import type { BudgetPolicy, BudgetScope, BudgetUnit } from '@/lib/db/schema/budg
 import { ConflictError } from '@/lib/api/errors'
 import * as repository from './repository'
 import { getOrgBudget, getOrgBudgetUnit } from './policy-lookup'
+import { budgetLimitSchema, MAX_BUDGET_LIMIT } from './platform-contract'
 import { invalidateLimitsCache } from './limits-cache'
 
 export class BudgetValidationError extends Error {}
@@ -25,8 +26,8 @@ export async function setBudgetPolicy(params: {
     throw new BudgetValidationError(`${scope} scope requires a subjectId`)
   }
   for (const value of [params.dailyLimit, params.monthlyLimit]) {
-    if (value !== null && (!Number.isFinite(value) || value < 0)) {
-      throw new BudgetValidationError('limits must be non-negative numbers or null')
+    if (!budgetLimitSchema.safeParse(value).success) {
+      throw new BudgetValidationError(`limits must be numbers from 0 to ${MAX_BUDGET_LIMIT} or null`)
     }
   }
 

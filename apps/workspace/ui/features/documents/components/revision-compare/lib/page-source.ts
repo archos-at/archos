@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { documentParameters, loadPdfjs } from '@/features/knowledge/lib/pdfjs-runtime'
 import { maxCanvasPixels, rasterFor, type Raster } from '@/features/knowledge/lib/pdf-raster'
@@ -12,18 +13,16 @@ import {
 import { compareKindOf } from './compare-kind'
 
 export function pageRaster(size: PageSize, scale: number, pixelRatio: number): Raster {
-  const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
   return rasterFor({
     width: size.width * scale,
     height: size.height * scale,
     dpr: pixelRatio,
-    maxPixels: maxCanvasPixels(coarse),
+    maxPixels: maxCanvasPixels(isCoarsePointer()),
   })
 }
 
 const regionRaster = (region: { width: number; height: number }, pixelRatio: number): Raster => {
-  const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
-  return rasterFor({ width: region.width, height: region.height, dpr: pixelRatio, maxPixels: maxCanvasPixels(coarse) })
+  return rasterFor({ width: region.width, height: region.height, dpr: pixelRatio, maxPixels: maxCanvasPixels(isCoarsePointer()) })
 }
 
 const sizeCanvas = (canvas: HTMLCanvasElement, raster: Raster): void => {

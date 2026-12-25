@@ -213,7 +213,7 @@ FROM builder AS configs
 
 COPY configs/ ./configs/
 
-RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; import ris_adapter.register; import public_sources.fetcher; import tavily_web_search.register; print('✓ Base packages installed')" \
+RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; import ris_adapter.client; import public_sources.fetcher; import tavily_web_search.register; print('✓ Base packages installed')" \
     && /app/.venv/bin/python -c "import ifc_spatial.tools; print('✓ Spatial engine installed')"
 
 # =============================================================================

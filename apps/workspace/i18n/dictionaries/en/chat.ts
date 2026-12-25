@@ -95,9 +95,6 @@ export const chat = {
     placeholderPersonal: 'Ask {productName} anything …',
     placeholderSubject: 'Ask a question …',
     placeholderResting: 'Ask a follow-up …',
-    sources: 'Data basis',
-    sourcesAria: 'Data basis — {enabled} of {total} sources enabled. Opens the data sources panel.',
-    sourcesActiveMobile: '{count, plural, one {# source} other {# sources}} active',
   },
   dictation: {
     start: 'Dictate',
@@ -415,6 +412,10 @@ export const chat = {
     replaceDescription: 'The view proposes this question: "{text}". Your message box already holds a draft.',
     replace: 'Replace draft',
     keep: 'Keep draft',
+  },
+  draftKept: {
+    title: 'Your message box still holds a draft',
+    description: 'This was not inserted: "{text}"',
   },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
@@ -1040,17 +1041,12 @@ export const chat = {
         someone: 'someone',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'high confidence',
-      confidenceMedium: 'medium confidence',
-      confidenceLow: 'low confidence',
-    },
     schematics: {
       daylight: {
         glassArea: 'Glazed area',
         window: 'Window',
         obstruction: '45° daylight angle — {label}',
-        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² (10 %).',
+        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² ({share} %).',
         obstructionPierces: 'The obstruction pierces the 45° daylight cone.',
       },
       egress: {
@@ -1424,9 +1420,7 @@ export const chat = {
         taskDelete: { doing: 'Deletes a task', done: 'Task deleted', name: 'Delete a task' },
         taskRun: { doing: 'Runs a task now', done: 'Task started', name: 'Run a task now' },
         taskRunCancel: { doing: 'Stops a run', done: 'Run stopped', name: 'Stop a run' },
-        taskRunAddDocument: { doing: 'Adds a document to a run', done: 'Document added to the run', name: 'Add a document to a run' },
         taskRunReview: { doing: 'Reviews a finished run', done: 'Run reviewed', name: 'Review a run' },
-        taskRunWriteNow: { doing: 'Asks the run for its report now', done: 'Report requested', name: 'Ask for the report now' },
         taskTemplatesRead: { doing: 'Reads the task templates', done: 'Task templates read', name: 'Read the task templates' },
         taskTemplateSave: { doing: 'Saves a task as a template', done: 'Template saved', name: 'Save a task as a template' },
         taskTemplateUpdate: { doing: 'Changes a task template', done: 'Template changed', name: 'Change a task template' },
@@ -2269,9 +2263,7 @@ export const chat = {
     },
     researchQueueFull: {
       title: 'Research is busy',
-      full: 'The research queue is currently full.',
       message: 'The research queue is currently full. Please resend your request in a moment.',
-      retryHint: 'Please try again in about {seconds, plural, one {# second} other {# seconds}}.',
     },
   },
   budgetExhausted: {

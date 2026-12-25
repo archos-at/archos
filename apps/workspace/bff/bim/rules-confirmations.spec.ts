@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { attachConfirmations, outstandingRules } from './rules'
-import { runBimRules, element, STOREYS } from './rules.fixtures'
+import { attachConfirmations } from './rules'
+import { runBimRules, element } from './rules.fixtures'
 
 describe('human confirmations', () => {
   const failing = runBimRules(
@@ -83,52 +83,5 @@ describe('human confirmations', () => {
     const rules = attachConfirmations(failing, [], 'rev-3')
     expect(rules.every((rule) => rule.confirmation === null)).toBe(true)
     expect(rules.every((rule) => rule.confirmationStale === false)).toBe(true)
-  })
-})
-
-describe('outstandingRules', () => {
-  const run = runBimRules(
-    [
-      element({ ifcType: 'IfcDoor', name: 'narrow', quantities: { Qto_DoorBaseQuantities: { Width: 0.7 } } }),
-      element({ ifcType: 'IfcWall', name: 'W1', properties: { Pset_WallCommon: { LoadBearing: true } } }),
-    ],
-    { buildingClass: 3, storeys: STOREYS }
-  )
-  const cover = (ruleId: string, modelId: string) => ({
-    ruleId,
-    modelId,
-    confirmedBy: 'a.muster',
-    note: null,
-    confirmedAt: '2026-03-02T09:00:00.000Z',
-  })
-
-  it('lists what still needs a human', () => {
-    const outstanding = outstandingRules(attachConfirmations(run, [], 'rev-3'))
-    const ids = outstanding.map((rule) => rule.ruleId)
-    expect(ids).toContain('oib4-door-clear-width')
-    expect(ids).toContain('oib2-fire-resistance-load-bearing')
-  })
-
-  it('drops a rule a current confirmation covers', () => {
-    const outstanding = outstandingRules(
-      attachConfirmations(run, [cover('oib4-door-clear-width', 'rev-3')], 'rev-3')
-    )
-    expect(outstanding.map((rule) => rule.ruleId)).not.toContain('oib4-door-clear-width')
-  })
-
-  it('does NOT let a stale confirmation close a rule', () => {
-    const outstanding = outstandingRules(
-      attachConfirmations(run, [cover('oib4-door-clear-width', 'rev-2')], 'rev-3')
-    )
-    expect(outstanding.map((rule) => rule.ruleId)).toContain('oib4-door-clear-width')
-  })
-
-  it('never lists a rule that passed or stood down', () => {
-    const outstanding = outstandingRules(attachConfirmations(run, [], 'rev-3'))
-    expect(outstanding.length).toBeGreaterThan(0)
-    for (const rule of outstanding) {
-      expect(rule.applicable).toBe(true)
-      expect(rule.failed + rule.undecidable).toBeGreaterThan(0)
-    }
   })
 })

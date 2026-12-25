@@ -67,11 +67,11 @@ describe('loadDocumentRolesPromptSection', () => {
     expect(listProjectDocumentRoles).toHaveBeenCalledWith('proj-1', { unfiledOnly: true, documents: { kind: 'screened-only' } })
   })
 
-  it('drops the whole block when folder access cannot be decided', async () => {
+  it('fails when folder access cannot be decided, and asks for no document', async () => {
     vi.mocked(getRestrictedFolderIds).mockRejectedValue(new Error('db down'))
     vi.mocked(listProjectDocumentRoles).mockResolvedValue([binding({ filename: 'Honorarnote.pdf' })])
 
-    expect(await loadDocumentRolesPromptSection('proj-1', 'org-1')).toBe('')
+    await expect(loadDocumentRolesPromptSection('proj-1', 'org-1')).rejects.toThrow('db down')
     expect(listProjectDocumentRoles).not.toHaveBeenCalled()
   })
 })

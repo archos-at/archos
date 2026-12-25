@@ -82,14 +82,9 @@ const row = (id: string, overrides: Partial<InboxItemView> = {}): InboxItemView 
 function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {}): UseInboxListResult {
   return {
     items,
-    pending: items.length,
     counts: { requests: 0, news: 0, unread: 0, later: 0 },
     loading: false,
     error: false,
-    mutationError: false,
-    dismissMutationError: vi.fn(),
-    mutating: false,
-    connected: true,
     refresh: vi.fn(),
     hasMore: false,
     loadingMore: false,
@@ -101,7 +96,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     snooze: vi.fn(async () => true),
     unsnooze: vi.fn(async () => true),
     unarchiveAll: vi.fn(async () => true),
-    archive: vi.fn(async () => {}),
+    archive: vi.fn(async () => true),
     unarchive: vi.fn(async () => true),
     ...overrides,
   }
@@ -364,6 +359,39 @@ describe('InboxWorkspace', () => {
     expect(list.refresh).toHaveBeenCalled()
   })
 
+  test('says that the colleagues could not be loaded, and asks again the next time the menu is opened', async () => {
+    vi.mocked(listAssignmentCandidates).mockRejectedValueOnce(new Error('offline')).mockResolvedValue([{ userId: 'u-jakob', name: 'Jakob Huber' }] as never)
+    serve('requests', [newer])
+    render(<InboxWorkspace viewerId="u-me" markClient={markClient()} />)
+    await userEvent.click(await screen.findByTestId('inbox-pass-on'))
+    expect(await screen.findByRole('menuitem')).toHaveTextContent('The people could not be loaded.')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByTestId('inbox-pass-on'))
+    expect(await screen.findByRole('menuitem', { name: 'Jakob Huber' })).toBeInTheDocument()
+  })
+
+  test('a link to the updates goes to them once they are there, and only that once', () => {
+    window.history.replaceState(null, '', '/app/inbox#inbox-changed')
+    const goTo = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const updates = (): unknown[] => goTo.mock.contexts.filter((element) => (element as Element).id === 'inbox-changed')
+    serve('requests', [], { loading: true })
+    serve('news', [], { loading: true })
+    const view = render(<InboxWorkspace />)
+    serve('requests', [newer])
+    view.rerender(<InboxWorkspace />)
+    expect(updates()).toEqual([])
+    serve('news', [news])
+    view.rerender(<InboxWorkspace />)
+    expect(updates()).toHaveLength(1)
+    serve('requests', [newer], { loading: true })
+    view.rerender(<InboxWorkspace />)
+    serve('requests', [newer, older])
+    view.rerender(<InboxWorkspace />)
+    expect(updates()).toHaveLength(1)
+    goTo.mockRestore()
+    window.history.replaceState(null, '', '/')
+  })
+
   describe('where one pane fits', () => {
     const matchMedia = window.matchMedia
     beforeEach(() => {
@@ -552,6 +580,34 @@ describe('InboxWorkspace', () => {
     expect(list.archive).toHaveBeenCalledWith('x')
     pressUndo()
     await waitFor(() => expect(list.unarchive).toHaveBeenCalledWith('x'))
+  })
+
+  test('says when what was called done could not be written, and does not take back what never happened', async () => {
+    const list = serve('requests', [onDocument('x', 'doc-1', { type: 'annotation.mentioned' })], { archive: vi.fn(async () => false) })
+    render(<InboxWorkspace markClient={markClient()} />)
+    await screen.findByTestId('inbox-opened-done')
+    await userEvent.keyboard('e')
+    expect(toast.error).not.toHaveBeenCalled()
+    await hideTab()
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged.')
+    pressUndo()
+    await act(async () => {})
+    expect(list.unarchive).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['done', 'e', { unarchive: vi.fn(async () => false) }],
+    ['later', 'h', { unsnooze: vi.fn(async () => false) }],
+  ])('says when an „Undo“ could not be written (%s)', async (_, key, refused) => {
+    serve('requests', [onDocument('x', 'doc-1', { type: 'annotation.mentioned' })], refused)
+    render(<InboxWorkspace markClient={markClient()} />)
+    await screen.findByTestId('inbox-opened-done')
+    await userEvent.keyboard(key)
+    if (key === 'h') await userEvent.click(await screen.findByTestId('inbox-later-tomorrow'))
+    else await hideTab()
+    await waitFor(() => expect(toast).toHaveBeenCalled())
+    pressUndo()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged.'))
   })
 
   test('an answered question of the agent leaves „To do“, and the next entry opens', async () => {

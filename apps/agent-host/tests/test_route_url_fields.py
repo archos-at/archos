@@ -15,7 +15,6 @@ from pydantic.fields import FieldInfo
 
 import agent_host
 from agent_host import routes as routes_package
-from agent_host.object_store_url import ObjectStoreUrl
 
 _URL_NAME = re.compile(r"^(url|uri|href)$|_(url|ref|uri|href)$")
 
@@ -73,20 +72,9 @@ def _models_in(annotation: object) -> Iterator[type[BaseModel]]:
         yield from _models_in(argument)
 
 
-_GATE = typing.get_args(ObjectStoreUrl)[1:]
-
-
-def _is_gated(field: FieldInfo) -> bool:
-    return all(part in field.metadata for part in _GATE) or _annotates_gate(field.annotation)
-
-
-def _annotates_gate(annotation: object) -> bool:
-    if typing.get_origin(annotation) is typing.Annotated:
-        return typing.get_args(annotation)[1:] == _GATE
-    return any(_annotates_gate(argument) for argument in typing.get_args(annotation))
-
-
 def _says_str(annotation: object) -> bool:
+    if typing.get_origin(annotation) is typing.Annotated:
+        return _says_str(typing.get_args(annotation)[0])
     if annotation is str:
         return True
     if isinstance(annotation, types.UnionType) or typing.get_origin(annotation) in (typing.Union, list, tuple, set):
@@ -110,21 +98,16 @@ def _url_fields() -> dict[str, FieldInfo]:
     return found
 
 
-def test_every_url_a_request_names_is_an_object_store_url():
-    fields = _url_fields()
-
+def test_every_url_a_request_names_is_on_a_list_with_its_reason():
     plain = sorted(
         name
-        for name, field in fields.items()
-        if not _is_gated(field)
-        and _says_str(field.annotation)
-        and name not in NOT_REQUESTED
-        and name not in GATED_BY_SOURCE
+        for name, field in _url_fields().items()
+        if _says_str(field.annotation) and name not in NOT_REQUESTED and name not in GATED_BY_SOURCE
     )
 
     assert plain == [], (
-        f"URL-named fields typed as a plain str: {plain}. Type each as agent_host.object_store_url.ObjectStoreUrl, "
-        "or, if this tier never requests it, add it to NOT_REQUESTED with the reason."
+        f"URL-named fields nobody vouches for: {plain}. This tier fetches no address a request names. If it never "
+        "requests this one, add it to NOT_REQUESTED with the reason; if its fetch has a gate, to GATED_BY_SOURCE."
     )
 
 
@@ -138,9 +121,7 @@ def test_no_route_takes_a_url_as_a_plain_query_path_header_or_body_parameter():
             *route.dependant.header_params,
             *route.dependant.body_params,
         )
-        if _URL_NAME.search(parameter.name)
-        and not _is_gated(parameter.field_info)
-        and _says_str(parameter.field_info.annotation)
+        if _URL_NAME.search(parameter.name) and _says_str(parameter.field_info.annotation)
     )
 
     assert plain == [], f"URL-named route parameters typed as a plain str: {plain}"

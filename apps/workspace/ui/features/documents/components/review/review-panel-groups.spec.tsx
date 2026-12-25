@@ -89,6 +89,15 @@ describe('reminding who holds an item', () => {
     expect(screen.queryByTestId('review-row-remind')).toBeNull()
   })
 
+  it('offers no Remind for a guest, who has no inbox to be reminded in', async () => {
+    serve([view({ id: 'mine', number: 1, assigneeUserId: 'user_me' }), view({ id: 'max_1', number: 2, assigneeUserId: 'guest_max', assigneeName: 'Max Ortner' })])
+    render(<Harness transport={scriptedRoom().transport} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Waiting on Max Ortner · 1' }))
+
+    expect(screen.getAllByTestId('review-row')).toHaveLength(1)
+    expect(screen.queryByTestId('review-row-remind')).toBeNull()
+  })
+
   it('offers Remind again when the reminder failed', async () => {
     server.use(http.post('/api/documents/:id/annotations/:annotationId/remind', () => HttpResponse.json({ error: 'down' }, { status: 503 })))
     await openAnna()

@@ -4,11 +4,11 @@ import io
 import json
 import pathlib
 import urllib.error
+from contextlib import nullcontext
 
 import pytest
 from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import ORGANISATION
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 
 from agent.common.bff_http import SignedEnvelope
@@ -459,8 +459,8 @@ class TestRendering:
         assert "More hits exist" in rendered
 
     def test_a_drawing_forbids_reading_numbers_off_it(self):
-        rendered = _render("draw", {"path": "/tmp/plan.svg", "bytes": 120_000, "seconds": 5.1})
-        assert "/tmp/plan.svg" in rendered
+        rendered = _render("draw", {"file": {"name": "plan-1.svg", "text": "<svg/>"}, "bytes": 120_000, "seconds": 5.1})
+        assert "plan-1.svg" in rendered
         assert "Do NOT read dimensions off the image" in rendered
 
     def test_a_unit_goes_after_a_number_and_beside_a_set_of_them(self):
@@ -682,8 +682,13 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
         "briefing": {"briefing": "Zwei Geschoße, 14 Räume."},
         "find_elements": {"elements": [], "total": 0},
         "element": {"element": {"ifcType": "IfcSpace", "name": "Küche", "globalId": "1kTv"}},
-        "draw": {"path": "/tmp/plan.svg", "bytes": 4096, "seconds": 0.4},
-        "shopping_list": {"summary": "3 Spezifikationen.", "path": "/tmp/x.ids", "specifications": 3, "bytes": 900},
+        "draw": {"file": {"name": "plan.svg", "text": "<svg/>"}, "bytes": 4096, "seconds": 0.4},
+        "shopping_list": {
+            "summary": "3 Spezifikationen.",
+            "file": {"name": "x.ids", "text": "<ids/>"},
+            "specifications": 3,
+            "bytes": 900,
+        },
     }
 
     @pytest.mark.parametrize("operation", sorted(PAYLOADS))
@@ -820,8 +825,7 @@ class TestAnEngineRefusalKeepsItsReason:
         )
         monkeypatch.setattr(client, "_engine", lambda: (None, []))
         monkeypatch.setattr(client, "model_file", lambda *_: STORED_MODEL)
-        monkeypatch.setattr(client, "_download", lambda *_: b"")
-        monkeypatch.setattr(client, "_spill", lambda *_: self.SPILLED)
+        monkeypatch.setattr(client, "_on_disk", lambda *_: nullcontext(self.SPILLED))
         client.reset_cache_for_tests()
         yield
         client.reset_cache_for_tests()
@@ -924,8 +928,7 @@ class TestTheModelIsFetchedFromTheFileService:
             ("GET /v1/files/{id}", f"/v1/files/{FILE_ID}", {}),
             ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes", {}),
         ]
-        assert {asked.headers["x-internal-token"] for asked in service.asked} == {TOKEN}
-        assert {asked.headers["x-organization-id"] for asked in service.asked} == {ORGANISATION}
+        assert {asked.organization for asked in service.asked} == {ORGANISATION}
         assert service.off_contract == []
 
     @pytest.mark.parametrize("arrived", [b"", b"ISO-10303-21;\n"], ids=["nothing", "the_start"])
@@ -986,7 +989,6 @@ class TestTheSourceClientDrawsTheSameDistinction:
     @pytest.fixture(autouse=True)
     def _token(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
-        monkeypatch.setenv("FILES_TOKEN", "test-token")
 
     @staticmethod
     def _http_error(status: int, body) -> urllib.error.HTTPError:
@@ -1178,7 +1180,7 @@ class TestTheSameModelIsParsedOncePerProcess:
         with pytest.raises(ModelSourceUnavailableError):
             engine.open_model("org_other", self._source())
 
-        assert [asked.headers["x-organization-id"] for asked in served.asked] == [
+        assert [asked.organization for asked in served.asked] == [
             ORGANISATION,
             ORGANISATION,
             "org_other",
@@ -1740,7 +1742,11 @@ class TestEveryWellFormedCallStillDispatchesIdentically:
         ),
         (
             {"operation": "survey", "measure": "clearHeight", "ifc_type": "IfcSpace", "storey": "Keller"},
-            ("survey", {"measure": "clearHeight", "limit": 50, "ifcType": "IfcSpace", "storey": "Keller"}),
+            ("survey", {"measure": "clearHeight", "ifcType": "IfcSpace", "storey": "Keller"}),
+        ),
+        (
+            {"operation": "survey", "measure": "headroom", "limit": 80},
+            ("survey", {"measure": "headroom", "limit": 50}),
         ),
         (
             {"operation": "element_profile", "global_id": "1kTv", "kind": "expensive"},
@@ -1819,7 +1825,7 @@ class TestEveryWellFormedCallStillDispatchesIdentically:
             storey=parsed.storey,
             kind=parsed.kind or "",
             room_kind=parsed.room_kind or "",
-            limit=parsed.limit if parsed.limit and parsed.limit > 0 else 50,
+            limit=parsed.limit,
             angle_deg=parsed.angle_deg,
             swivel_deg=parsed.swivel_deg,
             when=parsed.when,

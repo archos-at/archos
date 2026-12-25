@@ -4,17 +4,15 @@ import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionCard } from '@/features/platform/components/section-card'
-import {
-  PlatformStorageTable,
-  type PlatformStorageResponse,
-} from '../../app/(shell)/platform/storage-table'
+import type { PlatformStorageOverview } from '@/lib/storage/platform-service'
+import { PlatformStorageTable } from '../../app/(shell)/platform/storage-table'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const GB = 1e9
 const MB = 1e6
 const DEFAULT_UPLOAD_LIMIT = 100 * MB
 
-const OVERVIEW: PlatformStorageResponse = {
+const OVERVIEW: PlatformStorageOverview = {
   organizations: [
     {
       organizationId: 'org_01HQZX3K8ACME',
@@ -68,6 +66,7 @@ const OVERVIEW: PlatformStorageResponse = {
     },
   ],
   totals: { usedBytes: 115.54 * GB, documents: 3762, organizations: 5 },
+  truncated: false,
   uploadLimit: { defaultBytes: DEFAULT_UPLOAD_LIMIT, minBytes: MB, ceilingBytes: 250 * MB },
 }
 

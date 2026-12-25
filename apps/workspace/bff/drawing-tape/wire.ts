@@ -109,7 +109,6 @@ export const TAPE_CODES = [
   'no_symbol',
   'other',
 ] as const
-export type TapeCode = (typeof TAPE_CODES)[number]
 const tapeCode = z.enum(TAPE_CODES).catch('other')
 
 export const tapeNoNumberSchema = z.object({
@@ -128,7 +127,6 @@ export const tapeSnapSchema = z.object({
   detail: z.string().nullable(),
   candidates: z.array(place),
 })
-export type TapeSnap = z.infer<typeof tapeSnapSchema>
 
 const shareBox = z.tuple([z.number(), z.number(), z.number(), z.number()])
 type ShareBox = z.infer<typeof shareBox>

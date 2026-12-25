@@ -4,7 +4,6 @@ import logging
 import threading
 from collections.abc import Callable
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -24,7 +23,6 @@ _client: Hatchet | None = None
 _worker_name: str | None = None
 
 REST_TIMEOUT_SECONDS = 15.0
-_rest_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="orchestrator-rest")
 
 
 def client() -> Hatchet:
@@ -79,10 +77,6 @@ def start_worker(
     worker = client().worker(name, workflows=list(workflows), **options)
     before_start()
     worker.start()
-
-
-def within_rest_timeout[T](call: Callable[[], T], timeout: float = REST_TIMEOUT_SECONDS) -> T:
-    return _rest_pool.submit(call).result(timeout=timeout)
 
 
 def task_error(failure: TaskFailure, *, retry: bool) -> Exception:

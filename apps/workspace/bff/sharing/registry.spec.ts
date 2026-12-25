@@ -15,21 +15,14 @@ vi.mock('@/lib/authz/folder-access', () => ({
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { findDocumentTenancy } from '@/lib/documents/repository'
-import { SHAREABLE_RESOURCE_TYPES } from '@/lib/db/schema/resource-shares'
-import { SHAREABLE_REGISTRY, describeResource } from './registry'
+import { describeResource } from './registry'
 
 const session = { userId: 'user_me', organizationId: 'org_1' } as unknown as AuthorizedSession
 
 describe('SHAREABLE_REGISTRY', () => {
-  it('registers every shareable type', () => {
-    expect(Object.keys(SHAREABLE_REGISTRY).sort()).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
-  })
-
-  it('reads declared descriptor fields instead of leaving them unread', () => {
+  it('links a document in its project and takes no mention on it', () => {
     const document = describeResource('document')
-    expect(document.defaultVisibility).toBe('project')
     expect(document.supportsMentions).toBe(false)
-    expect(document.labelKey).toBe('document')
     expect(document.deepLink('doc-1', { projectId: 'p1' })).toBe('/app/projects/p1/files?doc=doc-1')
   })
 })

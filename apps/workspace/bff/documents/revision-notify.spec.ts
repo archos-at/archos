@@ -745,10 +745,10 @@ describe('announceSettledVersions — a link written at ingestion', () => {
     expect(emitInboxItems).not.toHaveBeenCalled()
   })
 
-  it('is bounded: only the first 50 documents are looked at', async () => {
+  it('looks at every document that settled at once, however many the file service reports', async () => {
     await announceSettledVersions('org-1', Array.from({ length: 80 }, (_, i) => `doc-${i}`))
 
-    expect(findDocumentInOrg).toHaveBeenCalledTimes(50)
+    expect(findDocumentInOrg).toHaveBeenCalledTimes(80)
   })
 
   it.each([

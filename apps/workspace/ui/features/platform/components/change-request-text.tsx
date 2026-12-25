@@ -12,6 +12,8 @@ import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import type { AttachedTextView } from '@/lib/base-knowledge/platform/text-wire'
 import { countryName } from '@/lib/format'
+import { hostOf } from './change-request-format'
+import { refusal } from './change-request-release'
 
 interface Props {
   requestId: string
@@ -20,19 +22,6 @@ interface Props {
   text: AttachedTextView | undefined
   canAttach: boolean
   onAttached: () => void
-}
-
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
-}
-
-async function refusal(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: string; details?: { hint?: string } } | null
-  return [body?.error ?? String(response.status), body?.details?.hint].filter(Boolean).join(' ')
 }
 
 export function ManifestationText({ requestId, countryId, recordId, text, canAttach, onAttached }: Props): JSX.Element {
@@ -51,7 +40,7 @@ export function ManifestationText({ requestId, countryId, recordId, text, canAtt
     try {
       const response = await fetch(path, { method: 'POST', ...init }).catch(() => null)
       if (!response?.ok) {
-        toast.error(t('countryKnowledge.failed', { reason: response ? await refusal(response) : '0' }))
+        toast.error(response ? t('countryKnowledge.failed', { reason: await refusal(response) }) : t('countryKnowledge.noAnswer'))
         return
       }
       const attached = (await response.json()) as { text: AttachedTextView }

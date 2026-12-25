@@ -1,6 +1,8 @@
 import { PROJECT_MEMORY_KINDS } from '@/lib/db/schema/project-memory'
 import { levelStands, sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { CAPPED_REASONS, type AnswerConfidenceCappedReason } from './message-provenance'
+import { isRecord } from '@/lib/agent-api/json-record'
+import { trimmedText } from './metadata-values'
 
 export interface StoredFollowUp {
   question: string
@@ -46,12 +48,6 @@ export const MAX_MEMORY_ITEMS = 12
 const MAX_MEMORY_CONTENT_CHARS = 500
 const MAX_MEMORY_ID_CHARS = 64
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.trim().length > 0 ? value.trim().slice(0, max) : undefined
-
 export function sanitizeFollowUpsStage(input: unknown): StoredFollowUpsStage | null {
   if (!isRecord(input) || !Array.isArray(input.items)) return null
 
@@ -59,9 +55,9 @@ export function sanitizeFollowUpsStage(input: unknown): StoredFollowUpsStage | n
   for (const raw of input.items) {
     if (items.length >= MAX_FOLLOW_UPS) break
     if (!isRecord(raw)) continue
-    const question = cap(raw.question, MAX_QUESTION_CHARS)
+    const question = trimmedText(raw.question, MAX_QUESTION_CHARS)
     if (!question) continue
-    const hint = cap(raw.hint, MAX_HINT_CHARS)
+    const hint = trimmedText(raw.hint, MAX_HINT_CHARS)
     items.push(hint ? { question, hint } : { question })
   }
 
@@ -77,11 +73,11 @@ export function sanitizeMemoryReflectionStage(input: unknown): StoredMemoryRefle
   for (const raw of input.items) {
     if (items.length >= MAX_MEMORY_ITEMS) break
     if (!isRecord(raw)) continue
-    const id = cap(raw.id, MAX_MEMORY_ID_CHARS)
-    const content = cap(raw.content, MAX_MEMORY_CONTENT_CHARS)
+    const id = trimmedText(raw.id, MAX_MEMORY_ID_CHARS)
+    const content = trimmedText(raw.content, MAX_MEMORY_CONTENT_CHARS)
     const kind = typeof raw.kind === 'string' ? raw.kind.trim() : ''
     if (!id || !content || !MEMORY_KINDS.has(kind)) continue
-    const supersedes = cap(raw.supersedes, MAX_MEMORY_CONTENT_CHARS)
+    const supersedes = trimmedText(raw.supersedes, MAX_MEMORY_CONTENT_CHARS)
     items.push({
       id,
       kind,

@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
 import { researchCopy } from '@/i18n/namespaces/research'

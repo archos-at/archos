@@ -3,6 +3,7 @@ import { diffArrays } from 'diff'
 import type { Node as PageNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { isList } from './block-selection'
 
 export type ShownChange = { readonly kind: 'new'; readonly from: number; readonly to: number } | { readonly kind: 'gone'; readonly at: number; readonly text: string }
 
@@ -50,8 +51,6 @@ function decorationsOf(page: PageNode, changes: readonly ShownChange[]): Decorat
   )
 }
 
-const LISTS: ReadonlySet<string> = new Set(['bulletList', 'orderedList', 'taskList'])
-
 const wordsOf = (node: PageNode): string => node.textBetween(0, node.content.size, '\n', ' ')
 
 const partsOf = (parent: PageNode): string[] => parent.children.map((child) => JSON.stringify(child.toJSON()))
@@ -66,7 +65,7 @@ function changesInside(before: PageNode, now: PageNode, start: number, compared:
     if (change.kind !== 'new') continue
     const node = now.maybeChild(change.at)
     const [old, ...others] = goneAt(change.at)
-    if (node && old && others.length === 0 && LISTS.has(node.type.name) && old.type === node.type) reworked.set(change.at, old)
+    if (node && old && others.length === 0 && isList(node) && old.type === node.type) reworked.set(change.at, old)
   }
   return compared.flatMap((change): ShownChange[] => {
     const old = reworked.get(change.at)

@@ -9,6 +9,7 @@ import { resetThumbnailCache } from '@/features/documents/lib/thumbnail-cache'
 import { resetFilePeekBinding } from '@/features/documents/lib/open-file-peek'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { useChatStore } from '@/features/chat/store'
+import type { Conversation } from '@/features/chat/types'
 import { shelfPost } from '@/test-utils/shelf-handlers'
 
 function row(id: string, filename: string, extra: Record<string, unknown> = {}) {
@@ -30,12 +31,27 @@ function row(id: string, filename: string, extra: Record<string, unknown> = {}) 
   }
 }
 
+const answers = (...ids: string[]): Conversation => ({
+  id: 'conv-1',
+  userId: 'user-1',
+  title: 'Test',
+  messages: ids.map((id) => ({
+    id,
+    role: 'assistant',
+    messageType: 'agent_response',
+    content: 'Ein Plan.',
+    timestamp: new Date(0),
+  })),
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+})
+
 afterEach(() => {
   resetSurfacedDocumentsCache()
   resetThumbnailCache()
   resetFilePeekBinding()
   useFilePreviewStore.setState({ file: null, hidden: false, mode: 'modal', context: {} })
-  useChatStore.setState({ composerSubject: null })
+  useChatStore.setState({ composerSubject: null, currentConversation: null })
 })
 
 describe('DocumentAnswerCard', () => {
@@ -59,7 +75,6 @@ describe('DocumentAnswerCard', () => {
     render(
       <DocumentAnswerCard
         title="Relevante Dokumente – Fluchtwege"
-        query="Fluchtwege"
         projectId="proj-1"
         documents={[
           {
@@ -145,7 +160,8 @@ describe('DocumentAnswerCard', () => {
     expect(screen.queryByTestId('document-answer-error')).not.toBeInTheDocument()
   })
 
-  it('one file is a receipt that peeks; several files stay a choice', async () => {
+  it('one file of the last answer is a receipt that peeks; several files stay a choice', async () => {
+    useChatStore.setState({ currentConversation: answers('msg-1', 'msg-2') })
     server.use(
       shelfPost('project', '/api/documents/by-name', () =>
         HttpResponse.json({ documents: [row('p1', 'Plan.dwg', { contentType: 'application/acad' })] })
@@ -157,7 +173,12 @@ describe('DocumentAnswerCard', () => {
     )
 
     render(
-      <DocumentAnswerCard title="CAD" documents={[{ file_name: 'Plan.dwg', source: 'project' }]} projectId="proj-1" />
+      <DocumentAnswerCard
+        title="CAD"
+        documents={[{ file_name: 'Plan.dwg', source: 'project' }]}
+        projectId="proj-1"
+        messageId="msg-2"
+      />
     )
 
     await waitFor(() => expect(screen.getByTestId('document-answer-card')).toHaveAttribute('data-layout', 'receipt'))
@@ -165,6 +186,31 @@ describe('DocumentAnswerCard', () => {
     await waitFor(() => expect(useFilePreviewStore.getState().file?.filename).toBe('Plan.dwg'))
     await userEvent.click(screen.getByText(/Plan\.dwg/))
     expect(useFilePreviewStore.getState().file?.filename).toBe('Plan.dwg')
+  })
+
+  it('leaves the panel and the next question alone when the file belongs to an earlier answer', async () => {
+    useChatStore.setState({ currentConversation: answers('msg-1', 'msg-2') })
+    server.use(
+      shelfPost('project', '/api/documents/by-name', () => HttpResponse.json({ documents: [row('p1', 'Plan.pdf')] })),
+      shelfPost('office_shelf', '/api/documents/by-name', () => HttpResponse.json({}, { status: 403 })),
+      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })),
+    )
+
+    render(
+      <DocumentAnswerCard
+        title="Plan"
+        documents={[{ file_name: 'Plan.pdf', source: 'project' }]}
+        projectId="proj-1"
+        messageId="msg-1"
+      />,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('document-answer-card')).toHaveAttribute('data-layout', 'receipt'))
+    expect(useFilePreviewStore.getState().file).toBeNull()
+    expect(useChatStore.getState().composerSubject).toBeNull()
+
+    await userEvent.click(screen.getByText(/Plan\.pdf/))
+    expect(useFilePreviewStore.getState().file?.filename).toBe('Plan.pdf')
   })
 
   it('does NOT cross corpora when the backend tagged a source (avoids opening a same-named file)', async () => {
@@ -264,7 +310,6 @@ describe('DocumentAnswerCard', () => {
     render(
       <DocumentAnswerCard
         title="Grundrisse"
-        query="Grundriss"
         search={{ text: 'Grundriss', scope: 'project' }}
         documents={[
           { file_name: 'Grundriss EG.pdf', source: 'project' },

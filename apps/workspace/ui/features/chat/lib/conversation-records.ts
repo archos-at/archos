@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from 'uuid'
 import type { ChatStore, Conversation } from '../types'
 
 export const updateConversationInList = (
@@ -18,12 +17,3 @@ export const withConversation = (
     ...(currentConversation?.id === conversation.id && { currentConversation: conversation }),
   }
 }
-
-export const createNewConversation = (userId: string): Conversation => ({
-  id: `s_${uuidv4().replace(/-/g, '_')}`,
-  userId,
-  title: '',
-  messages: [],
-  createdAt: new Date(),
-  updatedAt: new Date(),
-})

@@ -49,11 +49,11 @@ function stemAndExtension(filename: string): [string, string] {
 
 export function versionOf(filename: string): { base: string; version: number } | null {
   const [stem] = stemAndExtension(filename)
-  const numbered = /^(.*?)[\s_.-]*(?:v|ver|version|rev|r|stand)[\s_.-]?(\d{1,3})$/i.exec(stem)
+  const numbered = /^(.*?)[\s_.-]+(?:v|ver|version|rev|r|stand)[\s_.-]?(\d{1,3})$/i.exec(stem)
   if (numbered && numbered[1].trim().length > 0) {
     return { base: numbered[1].trim().toLowerCase(), version: Number(numbered[2]) }
   }
-  const lettered = /^(.*?)[\s_.-]*(?:index|idx)[\s_.-]?([a-z])$/i.exec(stem)
+  const lettered = /^(.*?)[\s_.-]+(?:index|idx)[\s_.-]?([a-z])$/i.exec(stem)
   if (lettered && lettered[1].trim().length > 0) {
     return { base: lettered[1].trim().toLowerCase(), version: lettered[2].toLowerCase().charCodeAt(0) - 96 }
   }

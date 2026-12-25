@@ -173,7 +173,7 @@ export function useSharing(
   )
 
   return {
-    state,
+    state: state?.resourceType === resourceType && state.resourceId === resourceId ? state : null,
     loading,
     loadError,
     failure,
@@ -244,17 +244,20 @@ export function useAwaitingState(
   conversationId: string | null,
   enabled: boolean,
 ): { awaiting: AwaitingStateResponse | null; refresh: () => void; release: (requestId: string) => Promise<boolean> } {
-  const [awaiting, setAwaiting] = useState<AwaitingStateResponse | null>(null)
+  const [held, setHeld] = useState<{ conversationId: string; awaiting: AwaitingStateResponse } | null>(null)
+  const seq = useRef(0)
 
   const refresh = useCallback(async () => {
+    const current = ++seq.current
     if (!enabled || !conversationId) {
-      setAwaiting(null)
+      setHeld(null)
       return
     }
     try {
-      setAwaiting(await getAwaitingState(conversationId))
+      const awaiting = await getAwaitingState(conversationId)
+      if (current === seq.current) setHeld({ conversationId, awaiting })
     } catch {
-      // Keep the last known state: a failed poll must not make the thread look
+      // Keep the last known state: a failed poll must not make the thread look answered.
     }
   }, [conversationId, enabled])
 
@@ -274,16 +277,17 @@ export function useAwaitingState(
   const release = useCallback(
     async (requestId: string): Promise<boolean> => {
       try {
-        setAwaiting(await releaseMention(requestId))
+        const awaiting = await releaseMention(requestId)
+        setHeld((current) => (current?.conversationId === conversationId ? { ...current, awaiting } : current))
         return true
       } catch {
         return false
       }
     },
-    [],
+    [conversationId],
   )
 
-  return { awaiting, refresh: () => void refresh(), release }
+  return { awaiting: held && held.conversationId === conversationId ? held.awaiting : null, refresh: () => void refresh(), release }
 }
 
 export function useMentionCandidates(

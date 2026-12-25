@@ -37,7 +37,7 @@ export function useTypingBroadcast(
       body: JSON.stringify({ typing }),
       keepalive: true,
     }).catch(() => {
-      // Deliberately silent — see the module comment.
+      // Presence is a hint: a lost one is not worth a word to the writer.
     })
   }, [])
 

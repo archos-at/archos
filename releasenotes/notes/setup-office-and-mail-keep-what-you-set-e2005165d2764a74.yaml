@@ -1,0 +1,22 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    If you correct the storeys or the escape level while setting up a project, the building class follows, and finishing
+    confirms the class you see. Until now it could confirm the one from before your correction.
+  - >
+    Taking all suggestions at once now also works in a project with more than 60 of them. Until now nothing was taken.
+  - >
+    A new office name shows at once, and two people who save office settings at the same moment both keep their change.
+  - >
+    An invitation is sent in the language named for it, and otherwise in the language of the office. Until now the
+    office language always won.
+  - >
+    In an office with more than 100 people, everyone is now listed and gets the notices meant for them. A person with two
+    roles is shown with both.
+  - >
+    If you file a mail into a mail thread just after filing without a click had run out there, it is switched on again.
+    Until now the next replies waited in the inbox.
+  - >
+    A quote from beyond page 1,000 of a document is now found when an answer is checked. Until now it was called missing.

@@ -1,6 +1,5 @@
 import 'server-only'
 import {
-  BUILD,
   DesignSystemRefused,
   MANIFEST,
   compile as compileSystem,
@@ -111,5 +110,3 @@ export async function compileDesignSystem(source: DesignSource, scope: CompiledS
     throw error
   }
 }
-
-export const COMPILED_FILES: readonly string[] = [MANIFEST, ...Object.values(BUILD as Record<string, string>)]

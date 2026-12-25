@@ -18,7 +18,7 @@ import { workingCopyOf } from '@/lib/pages/working-copy'
 import { binPolicyOf } from './bin-shelf'
 import { deleteEmptyCreatedFolder } from './cleanup-repository'
 import { moveFolderToBin, restoreFolderFromBin } from './folder-bin'
-import { findActiveBinEntry, findFolderInOrg, type FolderBinPayload } from './folder-bin-repository'
+import { findActiveBinEntry, findFolderInOrg, type FolderBinPayload, type FolderQueueRow } from './folder-bin-repository'
 import {
   BINNED_WITH_FOLDER_REASON,
   BINNED_WITH_PAGE_REASON,
@@ -66,17 +66,20 @@ async function makeHolder(session: AuthorizedSession, shelf: DocumentShelf, doc:
   throw new ConflictError('Could not name the folder that takes the document to the bin.')
 }
 
-async function entryDocumentOf(organizationId: string, rootId: string): Promise<string | undefined> {
+type DocumentBinEntry = Pick<FolderQueueRow, 'requestedBy' | 'requestedAt' | 'purgeAfter'> & { documentId: string }
+
+async function documentEntryOf(organizationId: string, rootId: string): Promise<DocumentBinEntry | null> {
   const entry = await withTenant({ organizationId }, () => findActiveBinEntry(getDb(), organizationId, rootId))
-  return (entry?.payload as Partial<FolderBinPayload> | null)?.documentId
+  const documentId = (entry?.payload as Partial<FolderBinPayload> | null)?.documentId
+  return entry && documentId ? { ...entry, documentId } : null
 }
 
-/** The document whose bin entry this one lies in: itself, or the page it went along with. */
-export async function binnedWithDocument(session: AuthorizedSession, documentId: string): Promise<string | null> {
+/** The document entry of the bin this one lies in: its own, or that of the page it went along with. */
+export async function binEntryHolding(session: AuthorizedSession, documentId: string): Promise<DocumentBinEntry | null> {
   const doc = await findDocumentForSession(session, documentId)
   const shelf = doc && documentShelf(doc)
   const holder = shelf ? await folderOf(session.organizationId, shelf, doc.folderId) : null
-  return holder?.deletedAt ? ((await entryDocumentOf(session.organizationId, holder.binRootId ?? holder.id)) ?? null) : null
+  return holder?.deletedAt ? documentEntryOf(session.organizationId, holder.binRootId ?? holder.id) : null
 }
 
 export async function assertMayBinDocument(
@@ -189,7 +192,7 @@ export async function restoreDocumentFromBin(
     throw new ConflictError('This document is not in the bin.', { reason: DOCUMENT_NOT_IN_BIN_REASON })
   }
   const rootId = holder.binRootId ?? holder.id
-  const withDocumentId = await entryDocumentOf(session.organizationId, rootId)
+  const withDocumentId = (await documentEntryOf(session.organizationId, rootId))?.documentId
   if (rootId !== holder.id && withDocumentId) {
     throw new ConflictError('This page went to the bin with the page it lies in; restore that page instead.', {
       reason: BINNED_WITH_PAGE_REASON,

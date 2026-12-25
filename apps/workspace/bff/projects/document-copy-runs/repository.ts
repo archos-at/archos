@@ -1,15 +1,15 @@
 import 'server-only'
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
-import { documentCopyRuns, type DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
+import { documentCopyRuns } from '@/lib/db/schema/document-copy-runs'
 import { documents } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
 import { shelfDocumentWhere, shelfFolderWhere, type DocumentShelf } from '@/lib/documents/shelf'
 import { shelvedDocumentColumns, type ShelvedDocument } from '@/lib/documents/shelved-document'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
-import { DOCUMENT_COPY_RUN_LIFECYCLE, type DocumentCopyRunStatus } from './types'
+import { runStore } from '@/lib/projects/run-store'
+import { DOCUMENT_COPY_RUN_LIFECYCLE } from './types'
 
 export interface CopyCandidate extends ShelvedDocument {
   projectId: string | null
@@ -88,94 +88,9 @@ export async function listChildFolders(
   )
 }
 
-export type NewDocumentCopyRun = Pick<
-  typeof documentCopyRuns.$inferInsert,
-  'organizationId' | 'scope' | 'projectId' | 'targetScope' | 'targetProjectId' | 'requestedBy' | 'status' | 'targetFolderId' | 'items' | 'refusals' | 'jobId'
->
-
-export type DocumentCopyRunPatch = Partial<
-  Pick<
-    DocumentCopyRun,
-    | 'status'
-    | 'items'
-    | 'cursor'
-    | 'copied'
-    | 'refusals'
-    | 'conflicts'
-    | 'skippedIds'
-    | 'removeCursor'
-    | 'removed'
-    | 'removeFailures'
-    | 'jobId'
-    | 'finishedAt'
-  >
->
-
-export async function insertDocumentCopyRun(run: NewDocumentCopyRun): Promise<DocumentCopyRun> {
-  const [row] = await withTenant({ organizationId: run.organizationId }, () =>
-    getDb().insert(documentCopyRuns).values(run).returning()
-  )
-  return row
-}
-
-export async function findDocumentCopyRun(organizationId: string, runId: string): Promise<DocumentCopyRun | null> {
-  const [row] = await withTenant({ organizationId }, () =>
-    getDb()
-      .select()
-      .from(documentCopyRuns)
-      .where(and(eq(documentCopyRuns.organizationId, organizationId), eq(documentCopyRuns.id, runId)))
-      .limit(1)
-  )
-  return row ?? null
-}
-
-export async function updateDocumentCopyRun(
-  organizationId: string,
-  runId: string,
-  from: readonly DocumentCopyRunStatus[],
-  patch: DocumentCopyRunPatch,
-  expected: { cursor?: number; removeCursor?: number } = {}
-): Promise<DocumentCopyRun | null> {
-  const [row] = await withTenant({ organizationId }, () =>
-    getDb()
-      .update(documentCopyRuns)
-      .set({ ...patch, updatedAt: sql`now()` })
-      .where(
-        and(
-          eq(documentCopyRuns.organizationId, organizationId),
-          eq(documentCopyRuns.id, runId),
-          inArray(documentCopyRuns.status, [...from]),
-          expected.cursor === undefined ? undefined : eq(documentCopyRuns.cursor, expected.cursor),
-          expected.removeCursor === undefined ? undefined : eq(documentCopyRuns.removeCursor, expected.removeCursor)
-        )
-      )
-      .returning()
-  )
-  return row ?? null
-}
-
-export const COPY_RUN_STALL_MS = 2 * 60 * 1000
-
-export async function failStalledDocumentCopyRun(organizationId: string, runId: string): Promise<DocumentCopyRun | null> {
-  const [row] = await withTenant({ organizationId }, () =>
-    getDb()
-      .update(documentCopyRuns)
-      .set({ status: 'failed', finishedAt: sql`now()`, updatedAt: sql`now()` })
-      .where(
-        and(
-          eq(documentCopyRuns.organizationId, organizationId),
-          eq(documentCopyRuns.id, runId),
-          inArray(documentCopyRuns.status, [...DOCUMENT_COPY_RUN_LIFECYCLE.sourcesOf('fail')]),
-          lt(documentCopyRuns.updatedAt, sql`now() - make_interval(secs => ${COPY_RUN_STALL_MS / 1000})`),
-          sql`NOT EXISTS (
-            SELECT 1 FROM ${bffJobQueue}
-            WHERE ${bffJobQueue.jobId} = ${documentCopyRuns.jobId}
-              AND ${bffJobQueue.lane} = ${organizationId}
-              AND ${bffJobQueue.status} IN ('queued', 'claimed')
-          )`
-        )
-      )
-      .returning()
-  )
-  return row ?? null
-}
+export const {
+  insertRun: insertDocumentCopyRun,
+  findRun: findDocumentCopyRun,
+  updateRun: updateDocumentCopyRun,
+  failStalledRun: failStalledDocumentCopyRun,
+} = runStore(documentCopyRuns, DOCUMENT_COPY_RUN_LIFECYCLE)

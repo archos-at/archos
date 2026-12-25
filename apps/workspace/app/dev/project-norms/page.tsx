@@ -8,9 +8,7 @@ import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ProjectNormNotices } from '@/features/documents/components/project-norm-notices'
-import { InboxItemRow } from '@/features/collaboration/components/InboxItemRow'
-import type { InboxNormDecisionClient } from '@/features/collaboration/components/InboxNormSuggestionDecision'
-import type { InboxItemView } from '@/lib/inbox/types'
+import { InboxNormSuggestionDecision, type InboxNormDecisionClient } from '@/features/collaboration/components/InboxNormSuggestionDecision'
 import type { NormsFetch } from '@/lib/office-shelf/project-norms/client'
 import type { PlaceProjectNormsBody, ProjectNormsResponse } from '@/lib/office-shelf/project-norms/wire'
 import type { ProposalResponse } from '@/lib/proposals/types'
@@ -76,30 +74,6 @@ function AfterUpload({ canManageOfficeShelf, deciders = true }: { canManageOffic
   )
 }
 
-const suggestion: InboxItemView = {
-  id: 'i-norm',
-  type: 'office_shelf.norm_suggested',
-  state: 'unread',
-  archived: false,
-  read: false,
-  actionable: true,
-  resourceType: 'project',
-  resourceId: PROJECT,
-  anchorId: '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c',
-  actorName: 'Anna Berger',
-  actorUserId: 'user_anna',
-  count: 1,
-  href: `/app/projects/${PROJECT}/files`,
-  subject: 'Wohnhaus Floridsdorf',
-  related: null,
-  excerpt: 'ÖNORM B 3691',
-  mentions: [],
-  variant: null,
-  answerIn: null,
-  createdAt: '2026-11-19T09:00:00Z',
-  updatedAt: '2026-11-19T09:00:00Z',
-}
-
 const decided = (status: 'applied' | 'dismissed') => ({ proposal: { status, results: [] } }) as unknown as ProposalResponse
 const suggestedNorms = {
   proposal: {
@@ -147,9 +121,7 @@ export default function ProjectNormsPreview(): JSX.Element {
             </section>
             <section className="grid gap-2">
               <SectionLabel>Postfach</SectionLabel>
-              <ul className="grid gap-1">
-                <InboxItemRow item={suggestion} normDecisionClient={decisions} />
-              </ul>
+              <InboxNormSuggestionDecision proposalId="0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c" client={decisions} />
             </section>
           </main>
         </NormDialogProvider>

@@ -1,8 +1,8 @@
 import type { EditorView } from '@tiptap/pm/view'
 import { isPlainClick } from '@/shared/utils/plain-click'
+import { leadsOutside } from './link-address'
 
 const IN_APP = /^\/app(?:[/?#]|$)/
-const OUTSIDE = /^(?:https?|mailto|tel):/i
 
 const DOUBLE_CLICK_MS = 300
 
@@ -15,11 +15,11 @@ function openAfter(view: EditorView, event: MouseEvent, open: () => void): void 
   else open()
 }
 
-const leadsSomewhere = (href: string): boolean => IN_APP.test(href) || OUTSIDE.test(href)
+const leadsSomewhere = (href: string): boolean => IN_APP.test(href) || leadsOutside(href)
 
 export function openLink(href: string, openDocument: (href: string) => void): void {
   if (IN_APP.test(href)) openDocument(href)
-  else if (OUTSIDE.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
+  else if (leadsOutside(href)) window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 const wordsAreSelected = (view: EditorView): boolean => view.editable && !view.state.selection.empty

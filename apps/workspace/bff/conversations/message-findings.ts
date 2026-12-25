@@ -1,3 +1,6 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+import { oneOf, trimmedText } from './metadata-values'
+
 export const FINDINGS_VERSION = 1
 
 export const FINDING_STATUSES = ['met', 'not_met', 'open', 'not_applicable'] as const
@@ -49,26 +52,12 @@ export interface Findings {
   items: Finding[]
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const text = (value: unknown, max: number): string | undefined => {
-  if (typeof value !== 'string') return undefined
-  const trimmed = value.trim()
-  return trimmed ? trimmed.slice(0, max) : undefined
-}
-
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
-  typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : undefined
-
 const sanitizeReference = (value: unknown): FindingReference | undefined => {
   if (!isRecord(value)) return undefined
-  const document = text(value.document, MAX_LABEL_CHARS)
+  const document = trimmedText(value.document, MAX_LABEL_CHARS)
   if (!document) return undefined
   const out: FindingReference = { document }
-  const section = text(value.section, MAX_LABEL_CHARS)
+  const section = trimmedText(value.section, MAX_LABEL_CHARS)
   if (section) out.section = section
   if (typeof value.page === 'number' && Number.isInteger(value.page) && value.page > 0)
     out.page = value.page
@@ -77,7 +66,7 @@ const sanitizeReference = (value: unknown): FindingReference | undefined => {
 
 const sanitizeFinding = (value: unknown): Finding | null => {
   if (!isRecord(value)) return null
-  const requirement = text(value.requirement, MAX_LABEL_CHARS)
+  const requirement = trimmedText(value.requirement, MAX_LABEL_CHARS)
   const status = oneOf(legacy(value.status, LEGACY_FINDING_STATUS), FINDING_STATUSES)
   const grounding = oneOf(legacy(value.grounding, LEGACY_FINDING_GROUNDING), FINDING_GROUNDINGS)
   if (!requirement || !grounding) return null
@@ -89,13 +78,13 @@ const sanitizeFinding = (value: unknown): Finding | null => {
     : []
   const out: Finding = { requirement, grounding, citations }
   if (status) out.status = status
-  const val = text(value.value, MAX_VALUE_CHARS)
+  const val = trimmedText(value.value, MAX_VALUE_CHARS)
   if (val) out.value = val
   const reference = sanitizeReference(value.reference)
   if (reference) out.reference = reference
-  const comment = text(value.comment, MAX_COMMENT_CHARS)
+  const comment = trimmedText(value.comment, MAX_COMMENT_CHARS)
   if (comment) out.comment = comment
-  const area = text(value.area, MAX_LABEL_CHARS)
+  const area = trimmedText(value.area, MAX_LABEL_CHARS)
   if (area) out.area = area
   return out
 }

@@ -144,6 +144,15 @@ describe('runPageImport', () => {
     expect(pages.get('A')?.markdown).toBe('Statik.pdf\n\nSetup.exe\n')
   })
 
+  it('names a file a property links to but the export does not hold, and no value that only looks like one', async () => {
+    const { pages, result } = await importing({
+      [`Projekte ${PROJECTS}.csv`]: `Name,Stand,Abgabe,Planung,Statik\nSchulbau,50%,12/2026,Huber (Statiker),Projekte%20${PROJECTS}/Schulbau%20${SCHOOL}/Statik%20EG.pdf\nWohnhaus,1/2.OG,,,\n`,
+      [`Projekte ${PROJECTS}/Schulbau ${SCHOOL}.md`]: '# Schulbau\n\nStand: 50%\nAbgabe: 12/2026\nPlanung: Huber (Statiker)\n',
+    })
+    expect(result.leftOut).toEqual([{ path: 'Projekte/Statik EG.pdf', reason: 'missing' }])
+    expect(pages.get('Schulbau')?.markdown).toBe('**Stand:** 50%\\\n**Abgabe:** 12/2026\\\n**Planung:** Huber (Statiker)\n')
+  })
+
   it('attaches a table too large for a page and still brings its rows over', async () => {
     const rows = Array.from({ length: 1_600 }, (_, at) => `Raum ${at},${at}`).join('\n')
     const { pages, uploads } = await importing({ [`Räume ${PROJECTS}.csv`]: `Name,Fläche\n${rows}\n`, [`Räume ${PROJECTS}/Raum 7 ${HOUSE}.md`]: '# Raum 7\n\nFläche: 7\n', [`Räume ${PROJECTS}/Raum 8 ${SCHOOL}.md`]: '# Raum 8\n\nFläche: 8\n' })

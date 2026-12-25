@@ -41,9 +41,9 @@ function adminMembershipIds(
 function assertNotLastAdmin(
   assignments: Array<{ organizationMembershipId: string; role: { slug: string } }>,
   targetMembershipId: string,
-  willRemainAdmin: boolean
+  willHold: Array<{ role: { slug: string } }>
 ): void {
-  if (willRemainAdmin) return
+  if (willHold.some((assignment) => assignment.role.slug === PROJECT_ADMIN_ROLE_SLUG)) return
   const admins = adminMembershipIds(assignments)
   if (!admins.has(targetMembershipId)) return
   const otherAdmins = [...admins].filter((id) => id !== targetMembershipId)
@@ -247,11 +247,13 @@ export async function setProjectMemberRole(
 
   const { held, removed } = await withProjectMembersLock(session.organizationId, projectId, async () => {
     const assignments = await listAssignments(workosResourceId)
-    assertNotLastAdmin(assignments, organizationMembershipId, roleSlug === PROJECT_ADMIN_ROLE_SLUG)
-
     const held = assignments.filter((assignment) => assignment.organizationMembershipId === organizationMembershipId)
     const kept = roleSlug ? held.find((assignment) => isDirect(assignment) && assignment.role.slug === roleSlug) : undefined
     const removed = held.filter((assignment) => isDirect(assignment) && assignment !== kept)
+    assertNotLastAdmin(assignments, organizationMembershipId, [
+      ...held.filter((assignment) => !removed.includes(assignment)),
+      { role: { slug: roleSlug } },
+    ])
     await assertWithinCeiling(session, projectId, [
       ...(roleSlug && !kept ? [roleSlug] : []),
       ...removed.map((assignment) => assignment.role.slug),
@@ -315,7 +317,8 @@ export async function removeProjectRoleAssignment(
     const assignment = assignments.find((candidate) => candidate.id === assignmentId)
     if (!assignment) throw new NotFoundError()
 
-    assertNotLastAdmin(assignments, assignment.organizationMembershipId, false)
+    const sameMember = assignments.filter((other) => other.organizationMembershipId === assignment.organizationMembershipId)
+    assertNotLastAdmin(assignments, assignment.organizationMembershipId, sameMember.filter((other) => other !== assignment))
     await assertWithinCeiling(session, projectId, [assignment.role.slug])
 
     try {
@@ -326,7 +329,6 @@ export async function removeProjectRoleAssignment(
     } finally {
       await forgetResourceGrants(session.organizationId, assignment.organizationMembershipId)
     }
-    const sameMember = assignments.filter((other) => other.organizationMembershipId === assignment.organizationMembershipId)
     return { assignment, sameMember }
   })
 

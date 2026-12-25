@@ -47,7 +47,6 @@ function Transition() {
         title={TITLE}
         goal="Prüf die Fluchtwege in Haus A gegen OIB 2 und die Wiener Abweichungen"
         dueAt="2026-09-18T23:59:59.999Z"
-        conversationId="s_00000000_0000_4000_8000_0000000000a2"
       />
       <RunBlock ledger={RUN_CREATED} title={TITLE} projectId={PROJECT} />
     </div>
@@ -129,20 +128,6 @@ export default function RunBlockPreview(): JSX.Element {
               note="Der Stand: Titel, Laufzeit, die Spur, und eine Zeile, die die laufende Phase und die Zahlen nennt. Darunter jede Runde als eigene Zeile mit dem Vorsatz des Läufers, den erreichten Dokumenten als „Belegt durch“-Chips (Familie nach Regal, OIB/RIS-Kennung nach Namen) und den offenen Punkten; ein zweites Mal gelesenes Dokument sagt das im Chip, statt noch einmal gezählt zu werden. Abgeschlossene Phasen stehen als Akte darunter — dieselbe Form wie die Versionshistorie eines Dokuments. „Abbrechen“ ist der leise Ausweg und fragt nach, bevor es beendet."
             >
               <RunBlock ledger={RUN_RUNNING} title={TITLE} projectId={PROJECT} onCancel={() => {}} />
-            </Panel>
-
-            <Panel
-              title="Läuft — eine Unterlage wurde abgelehnt"
-              note="„Unterlage hinzufügen“ hat eine Unterlage aus einem eingeschränkten Ordner genannt. Der Auswahldialog ist schon zu; die Ablehnung steht deshalb unter der Statuszeile, im Wortlaut der API, bis zum nächsten Versuch. Ohne sie sähe die Unterlage aus, als käme sie in der nächsten Runde dran."
-            >
-              <RunBlock
-                ledger={RUN_RUNNING}
-                title={TITLE}
-                projectId={PROJECT}
-                onCancel={() => {}}
-                onAddDocument={() => {}}
-                addDocumentFailure="Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff, deshalb lässt sie sich einer Recherche nicht als Unterlage mitgeben: Unterlagen und Bericht einer Recherche sind für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind."
-              />
             </Panel>
 
             <Panel

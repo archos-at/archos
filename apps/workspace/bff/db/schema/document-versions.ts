@@ -1,4 +1,4 @@
-import { relations, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import {
   check,
   date,
@@ -13,8 +13,6 @@ import {
 } from 'drizzle-orm/pg-core'
 import {
   DOCUMENT_REVIEW_OUTCOMES,
-  DOCUMENT_SUBMIT_ACTORS,
-  DOCUMENT_VERSION_ORIGINS,
   DOCUMENT_VERSION_STATES,
   type DocumentReviewOutcome,
   type DocumentSubmitActor,
@@ -23,10 +21,7 @@ import {
 } from '@/lib/documents/lifecycle-vocabulary'
 import { documents } from './documents'
 
-export { DOCUMENT_VERSION_STATES, type DocumentVersionState }
-export { DOCUMENT_SUBMIT_ACTORS, type DocumentSubmitActor }
-export { DOCUMENT_VERSION_ORIGINS, type DocumentVersionOrigin }
-export { DOCUMENT_REVIEW_OUTCOMES, type DocumentReviewOutcome }
+export type { DocumentReviewOutcome, DocumentSubmitActor }
 
 const STATE_LIST = sql.raw(DOCUMENT_VERSION_STATES.map((state) => `'${state}'`).join(', '))
 
@@ -117,13 +112,6 @@ export const documentVersions = pgTable(
   })
 )
 
-export const documentVersionsRelations = relations(documentVersions, ({ one }) => ({
-  document: one(documents, {
-    fields: [documentVersions.documentId],
-    references: [documents.id],
-  }),
-}))
-
 export type DocumentVersion = typeof documentVersions.$inferSelect
 export type NewDocumentVersion = typeof documentVersions.$inferInsert
 
@@ -170,4 +158,3 @@ export const documentVersionReviews = pgTable(
 )
 
 export type DocumentVersionReview = typeof documentVersionReviews.$inferSelect
-export type NewDocumentVersionReview = typeof documentVersionReviews.$inferInsert

@@ -118,10 +118,10 @@ def balustrade_check(
     }
 
     caveat = (
-        f"{_NOT_A_VERDICT} An einer SENKRECHTEN Öffnung (lage „senkrecht“: Fenster, Tür, Wandöffnung) ist "
+        f"{_NOT_A_VERDICT} An einer SENKRECHTEN Öffnung (position „vertical“: Fenster, Tür, Wandöffnung) ist "
         f"„fall“ der gemessene Höhenunterschied zwischen dem Fußboden innen und der Fläche "
         f"{OUTSIDE_PROBE:.2f} m vor der Öffnung, „parapet“ die Höhe der Öffnungsunterkante über dem Fußboden "
-        "innen. An einer WAAGRECHTEN Öffnung (lage „waagrecht“: Deckendurchbruch, Galerieöffnung) ist „fall“ "
+        "innen. An einer WAAGRECHTEN Öffnung (position „horizontal“: Deckendurchbruch, Galerieöffnung) ist „fall“ "
         "der Abstand vom Fußboden am Rand der Öffnung senkrecht hinab zur tiefsten von fünf Sondierungen "
         "durch die Öffnung, und „parapet“ ist null, weil eine Bodenöffnung keine Brüstung hat. Welche "
         "Fallhöhe eine Absturzsicherung verlangt und wie hoch sie sein muss, steht in der Bestimmung."

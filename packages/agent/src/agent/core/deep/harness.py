@@ -27,7 +27,6 @@ from agent.citations.session import get_session_registry
 from agent.citations.session import record_turn_capture
 from agent.citations.session import reset_session_registry
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common.action_rows import ToolStepCallback
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
@@ -53,7 +52,7 @@ from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
 from agent.common.wire_v2 import EventBody
 from agent.core.answer_check import PendingCheck
-from agent.core.answer_check import turn_check
+from agent.core.answer_check import answer_judge
 from agent.core.answer_pipeline import answer_index
 from agent.core.answer_pipeline import this_turn
 from agent.core.live_answer import LiveAnswer
@@ -182,17 +181,13 @@ def assembled_state(
     research = answer_research_state(values)
     lifted = {field: getattr(research, source) for source, field in ANSWER_LIFTS} if research is not None else {}
     kept = {name: values[name] for name in STATE_KEYS if values.get(name) is not None}
-    if skills is not None and research is not None and research.skills_applied:
-        skills.record_applied(research.skills_applied)
     update: dict[str, Any] = {
         "routing_decision": "shallow",
         **{field: value for field, value in lifted.items() if value is not None},
         **kept,
-        "reasoning_effort": effort_of(provider.get(LLMRole.RESEARCHER)),
+        "reasoning_effort": effort_of(provider.get()),
     }
-    update["retrieval_ledger"] = (
-        update.get("retrieval_ledger") or build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None
-    )
+    update["retrieval_ledger"] = build_retrieval_ledger(values.get("retrieval_rounds"), lane_hits) or None
     if skills is not None:
         update["skills_activated"] = list(skills.activated)
         update["skills_hidden"] = list(skills.hidden_activated) or None
@@ -326,7 +321,7 @@ class DeepChatHarness:
         skills = turn_skills(context)
         final = assembled_state(state, values, provider=provider, skills=skills, lane_hits=get_lane_captures())
         final.pending_interaction = await awaiting_input(self.graph, config)
-        final.confidence_pending = await asyncio.to_thread(self._hand_over_check, state, values, final)
+        final.confidence_pending = await asyncio.to_thread(self._hand_over_check, values, final)
         return final
 
     async def _run(self, context: ChatTurnContext, opening: list[BaseMessage]) -> AsyncIterator[EventBody]:
@@ -353,10 +348,10 @@ class DeepChatHarness:
         for body in await relay.close() if relay is not None else ():
             yield body
 
-    def _hand_over_check(self, state: ConversationState, values: Mapping[str, Any], final: ConversationState) -> bool:
-        if final.pending_interaction is not None or final.routing_decision == "error":
+    def _hand_over_check(self, values: Mapping[str, Any], final: ConversationState) -> bool:
+        if final.pending_interaction is not None:
             return False
-        pending = deep_pending_check(values, turn_check(state, self.chat.models.get("claim_judge")).judge)
+        pending = deep_pending_check(values, answer_judge(self.chat.models.get("claim_judge")))
         research = answer_research_state(values)
         if pending is None or research is None:
             return False

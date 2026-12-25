@@ -3,7 +3,9 @@ import { closeHistory } from '@tiptap/pm/history'
 import { Fragment, Slice, type Node as PageNode, type NodeType, type Schema } from '@tiptap/pm/model'
 import { Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { ReplaceAroundStep } from '@tiptap/pm/transform'
+import { MAX_COLUMNS } from '@/lib/text/page-directives'
 import { BlockSelection, blocksOf, isList, selectedRun, type BlockRun } from './block-selection'
+import { isItem } from './line-places'
 import { offerMenu } from './offered-menu'
 import { isToggle, openToggle } from './open-toggles'
 import { isAlready, turnBlockInto, type TurnInto } from './turn-into'
@@ -13,9 +15,7 @@ export interface DropPlace {
   readonly side: 'above' | 'below' | 'left' | 'right' | 'inside'
 }
 
-const MOST_COLUMNS = 4
 const ITEM_OF: Record<string, string> = { bulletList: 'listItem', orderedList: 'listItem', taskList: 'taskItem' }
-export const isItem = (node: PageNode): boolean => node.type.name === 'listItem' || node.type.name === 'taskItem'
 const typeIn = (schema: Schema, name: string): NodeType => {
   const type = schema.nodes[name]
   if (!type) throw new Error(`The page schema has no ${name}`)
@@ -64,7 +64,7 @@ function insertBeside(tr: Transaction, at: number, side: 'left' | 'right', nodes
   const content = standingAlone(nodes, from)
   if (!target || !column.validContent(content) || target.type === columns) return null
   if ($at.parent.type === column) {
-    if ($at.node(-1).childCount >= MOST_COLUMNS) return null
+    if ($at.node(-1).childCount >= MAX_COLUMNS) return null
     const edge = side === 'left' ? $at.before() : $at.after()
     tr.insert(edge, column.create(null, content))
     return { from: edge + 1, to: edge + 1 + content.size }

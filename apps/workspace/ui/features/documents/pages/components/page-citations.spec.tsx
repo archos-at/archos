@@ -54,7 +54,7 @@ function answerTo(markdown: string, standing: CitedSource['standing'] = 'verbati
 }
 
 const asked = vi.fn<(path: string) => void>()
-const reply = { sources: [] as CitedSource[] }
+const reply = { sources: [] as CitedSource[], refusals: [] as number[] }
 
 async function open(markdown: string, { mayEdit = true, sources = answerTo(markdown), page: facts = {} }: { mayEdit?: boolean; sources?: CitedSource[]; page?: Partial<PageView> } = {}) {
   reply.sources = sources
@@ -89,11 +89,14 @@ beforeEach(() => {
   vi.stubGlobal('__UI_SDK_STRICT__', true)
   postSearch.mockResolvedValue({ sections: {} })
   asked.mockReset()
+  reply.refusals = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
       asked(String(input))
-      return Response.json(String(input).endsWith('/page/sources') ? { contentHash: 'hash', sources: reply.sources } : {})
+      if (!String(input).endsWith('/page/sources')) return Response.json({})
+      const refusal = reply.refusals.shift()
+      return refusal ? Response.json({ error: 'refused' }, { status: refusal }) : Response.json({ contentHash: 'hash', sources: reply.sources })
     })
   )
 })
@@ -250,6 +253,23 @@ describe('the request for the sources', () => {
     await saved('hash-3')
     expect(requests()).toBe(2)
     await waitFor(() => expect(numbers()).toEqual(['1', '2', '3', '4']))
+  })
+
+  it('is made again after one the server was too busy for', async () => {
+    reply.refusals = [503]
+    await open(`Die Wand trägt${STATICS}.`)
+    await waitFor(() => expect(markers()[0]).toHaveAccessibleName(/Statik Neubau/), { timeout: 3_000 })
+    expect(requests()).toBe(2)
+  })
+
+  it('is made again once the connection is back', async () => {
+    reply.refusals = [404]
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    await open(`Die Wand trägt${STATICS}.`)
+    await waitFor(() => expect(requests()).toBe(1))
+    online.mockReturnValue(true)
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(markers()[0]).toHaveAccessibleName(/Statik Neubau/))
   })
 
   it('is not made for a page that cites nothing', async () => {

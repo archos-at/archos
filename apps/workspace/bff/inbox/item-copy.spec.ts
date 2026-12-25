@@ -138,3 +138,106 @@ describe('a page that names the reader', () => {
     })
   })
 })
+
+describe('what a row says, by its count, its state and what the reader may still see', () => {
+  const english = { collaboration: collaborationCopy.messages.en }
+  const enT = createTranslator(english, 'collaboration')
+  const said = (overrides: Partial<InboxItemView>) => inboxItemCopy(quarantined({ subject: 'Atrium', variant: null, ...overrides }), enT, english)
+
+  it('names an upload’s place, or says its own sentence where it has none', () => {
+    const upload = { type: 'upload.completed', resourceType: 'upload_batch', href: '/app/uploads/b1' } as const
+    expect(said({ ...upload, subject: 'Wohnbau Nord' }).body).toBe('Wohnbau Nord: open the summary to see what arrived.')
+    expect(said({ ...upload, subject: null }).body).toBe('Open the summary to see what arrived.')
+  })
+
+  it('has a neutral sentence for a type this build does not know', () => {
+    expect(said({ type: 'conversation.reaction' as never }).title).toBe('Something happened')
+  })
+
+  it('counts the messages of a group and says who wrote last, and claims no new one once they are read', () => {
+    const chat = { type: 'conversation.activity', resourceType: 'conversation' } as const
+    expect(said({ ...chat, count: 3 }).title).toBe('3 new messages in “Atrium”, latest from Anna Weber')
+    expect(said({ ...chat, count: 0, state: 'read', read: true }).title).toBe('Messages in “Atrium”')
+  })
+
+  it('says whose question an answered one was', () => {
+    expect(said({ type: 'mention.requested', resourceType: 'conversation', state: 'resolved' }).title).toBe('Anna Weber’s question has been answered')
+  })
+
+  it('tells a thread without a name from one the reader may no longer see', () => {
+    const asked = { type: 'mention.requested', resourceType: 'conversation', subject: null } as const
+    expect(said(asked).body).toBe('in Untitled conversation')
+    expect(said({ ...asked, href: null }).body).toBe('This is no longer available to you.')
+  })
+})
+
+describe('what a row about an annotation says', () => {
+  const onMark = (overrides: Partial<InboxItemView>) =>
+    inboxItemCopy(
+      quarantined({
+        type: 'annotation.assigned_to_you',
+        actionable: true,
+        resourceType: 'document',
+        resourceId: 'doc-eg',
+        anchorId: 'mark-4',
+        href: '/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-4',
+        subject: 'Grundriss EG',
+        related: '4',
+        excerpt: 'Türbreite prüfen',
+        variant: 'person',
+        ...overrides,
+      }),
+      t,
+      dictionary,
+      'de',
+    )
+  const agent = { actorName: null, actorUserId: null, variant: null } as const
+
+  it('says until when the reader is responsible, then that the day is near, then that it has passed', () => {
+    expect(onMark({ dueOn: '2099-10-24' }).body).toBe('Sie sind dafür zuständig, bis 24. Okt. 2099. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.')
+    expect(onMark({ ...agent, dueOn: '2026-10-18', variant: 'due_soon' }).title).toBe('Anmerkung 4 in „Grundriss EG“ ist am 18. Okt. 2026 fällig')
+    const late = onMark({ ...agent, dueOn: '2026-10-18', variant: 'overdue' })
+    expect(late.title).toBe('Anmerkung 4 in „Grundriss EG“ war am 18. Okt. 2026 fällig')
+    expect(late.body).toContain('die Frist ist abgelaufen')
+  })
+
+  it.each([
+    [{ count: 1 }, 'Anna Weber hat zu Anmerkung 4 in „Grundriss EG“ geantwortet'],
+    [{ count: 3 }, '3 neue Antworten zu Anmerkung 4 in „Grundriss EG“, zuletzt von Anna Weber'],
+    [{ count: 3, subject: null }, '3 neue Antworten zu Anmerkung 4, zuletzt von Anna Weber'],
+    [{ count: 1, actorName: null, actorUserId: null }, 'Neue Antwort zu Anmerkung 4 in „Grundriss EG“'],
+    [{ count: 0, state: 'read', read: true }, 'Antworten zu Anmerkung 4 in „Grundriss EG“'],
+  ] as const)('counts the replies on it: %o', (row, title) => {
+    expect(onMark({ type: 'annotation.activity', actionable: false, variant: 'reply', ...row }).title).toBe(title)
+  })
+
+  it('names it even where the document has no name', () => {
+    expect(onMark({ ...agent, type: 'agent.work_done', subject: null }).title).toBe(`${PRODUCT_NAME} hat Anmerkung 4 für Sie bearbeitet`)
+  })
+
+  it.each([
+    ['budget', 'Das Nutzungsbudget ist aufgebraucht.'],
+    ['busy', 'kam nicht rechtzeitig dazu, weil gerade zu viel zu tun war.'],
+    ['access', 'konnte sich nicht in Ihrem Namen anmelden.'],
+    ['error', 'Die Bearbeitung brach ab, bevor eine Antwort da war.'],
+    [null, 'noch einmal darum oder bearbeiten Sie sie selbst'],
+    ['quota_from_the_future', 'noch einmal darum oder bearbeiten Sie sie selbst'],
+  ])('says why the agent did not get it done: %s', (variant, why) => {
+    const { title, body } = onMark({ ...agent, type: 'agent.work_failed', variant })
+    expect(title).toBe(`${PRODUCT_NAME} konnte Anmerkung 4 in „Grundriss EG“ nicht bearbeiten`)
+    expect(body).toContain(why)
+  })
+
+  it('names neither it nor the reason to a reader who may no longer see it', () => {
+    expect(onMark({ ...agent, type: 'agent.work_failed', href: null, subject: null, related: null, excerpt: null })).toEqual({
+      title: `${PRODUCT_NAME} konnte eine Anmerkung nicht bearbeiten`,
+      body: 'Das ist für Sie nicht mehr verfügbar.',
+    })
+  })
+
+  it('says how many of a new revision’s are still open, and which revision they are from', () => {
+    const revision = { type: 'document.new_revision', actionable: false, related: null, excerpt: null } as const
+    expect(onMark({ ...revision, variant: 'marks', openMarks: 4, marksRevision: 2 }).body).toBe('4 offene Anmerkungen aus Fassung 2 prüfen')
+    expect(onMark({ ...revision, variant: 'mark_earlier', openMarks: 1, marksRevision: null }).body).toBe('1 offene Anmerkung aus der vorigen Fassung prüfen')
+  })
+})

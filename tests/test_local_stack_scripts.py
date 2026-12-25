@@ -107,6 +107,18 @@ def _defaults(expression: str, **env: str) -> str:
     return result.stdout.strip()
 
 
+def test_a_check_of_flags_that_do_not_exist_is_refused_before_it_looks_at_the_stack(tmp_path):
+    result = subprocess.run(
+        ["bash", str(STACK / "local-stack.sh"), "check", "every"],
+        env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LOCAL_STACK_DIR": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "check takes usual or all, not 'every'" in result.stderr
+
+
 def test_a_checkout_takes_a_place_of_its_own(tmp_path):
     places = tmp_path / "local-stack"
     env = {"LOCAL_STACK_PLACES": str(places)}
@@ -235,7 +247,7 @@ def test_the_stand_in_model_takes_every_model_address_of_the_backend():
 
 def test_the_ui_asks_the_stand_in_for_models_unless_the_provider_is_chosen():
     sources = " ".join(f'. "{STACK / name}";' for name in ("services.sh", "ui.sh"))
-    show = f"{sources} FILES_WEB_TOKEN=; ui_env; printf '%s\\n' \"${{UI_ENV[@]}}\""
+    show = f"{sources} ui_env; printf '%s\\n' \"${{UI_ENV[@]}}\""
     shell = {
         "UI_URL": "",
         "WORKOS_URL": "",

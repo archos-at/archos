@@ -11,7 +11,7 @@ MODEL_SCOPE = "model"
 RETRY_AFTER_CAP_SECONDS = 30.0
 
 
-def _chain(exc: BaseException) -> Iterator[BaseException]:
+def exception_chain(exc: BaseException) -> Iterator[BaseException]:
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen:
@@ -21,7 +21,7 @@ def _chain(exc: BaseException) -> Iterator[BaseException]:
 
 
 def is_rate_limited(exc: BaseException) -> bool:
-    for error in _chain(exc):
+    for error in exception_chain(exc):
         response = getattr(error, "response", None)
         if 429 in (getattr(error, "status_code", None), getattr(response, "status_code", None)):
             return True
@@ -31,7 +31,7 @@ def is_rate_limited(exc: BaseException) -> bool:
 
 
 def retry_after_seconds(exc: BaseException) -> float:
-    for error in _chain(exc):
+    for error in exception_chain(exc):
         headers = getattr(getattr(error, "response", None), "headers", None)
         if headers is None:
             continue
@@ -73,7 +73,7 @@ def _body_of(error: BaseException) -> object:
 
 
 def rate_limit_scope(exc: BaseException) -> str:
-    for error in _chain(exc):
+    for error in exception_chain(exc):
         body = _body_of(error)
         if body is not None:
             return scope_of_error(body)

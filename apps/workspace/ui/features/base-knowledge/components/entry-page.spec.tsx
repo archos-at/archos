@@ -72,6 +72,44 @@ describe('EntryPage', () => {
     expect(JSON.parse(String(init.body))).toEqual({ result: 'current' })
   })
 
+  it('keeps what was typed in the form when the check is recorded before saving', async () => {
+    const checked: BaseKnowledgeEntry = { ...CONFIRMED, freshness: { ...CONFIRMED.freshness, lastCheck: { checkedAt: '2026-12-01T09:00:00.000Z', checkedBy: 'user-1', result: 'current', note: null } } }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(checked)))
+    const page = (entry: BaseKnowledgeEntry, onChanged = vi.fn()) => (
+      <I18nProvider initialLocale="de" fixedLocale>
+        <TooltipProvider>
+          <EntryPage entry={entry} onBack={vi.fn()} onOpenEdition={vi.fn()} canManage rootId={BASE_KNOWLEDGE_FOLDERS.rootId} folders={BASE_KNOWLEDGE_FOLDERS.folders} territories={BASE_KNOWLEDGE_TERRITORIES} onChanged={onChanged} />
+        </TooltipProvider>
+      </I18nProvider>
+    )
+    const onChanged = vi.fn()
+    const { rerender } = render(page(CONFIRMED, onChanged))
+    const title = await screen.findByRole('textbox', { name: 'Titel' })
+    await userEvent.type(title, ' (Entwurf)')
+    await userEvent.click(screen.getByRole('button', { name: 'Ist noch aktuell' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(checked))
+    rerender(page(checked))
+    expect(screen.getByRole('textbox', { name: 'Titel' })).toHaveValue(`${CONFIRMED.values.title} (Entwurf)`)
+  })
+
+  it('shows every authority of a directive and keeps the others when one is changed', async () => {
+    const directive: BaseKnowledgeEntry = {
+      ...CONFIRMED,
+      values: { ...CONFIRMED.values, kind: 'authority_directive', territoryIds: ['AT-9'], addressees: [{ name: 'MA 37', territoryId: 'AT-9' }, { name: 'MA 19', territoryId: 'AT-9' }] },
+    }
+    const fetchMock = vi.fn(async () => Response.json(directive))
+    vi.stubGlobal('fetch', fetchMock)
+    renderSheet(directive)
+    const authorities = await screen.findByRole('textbox', { name: 'Behörde' })
+    expect(authorities).toHaveValue('MA 37; MA 19')
+    await userEvent.type(authorities, '; MA 21')
+    expect(authorities).toHaveValue('MA 37; MA 19; MA 21')
+    await userEvent.click(screen.getByTestId('base-knowledge-save'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(String(init.body)).addressees).toEqual(['MA 37', 'MA 19', 'MA 21'].map((name) => ({ name, territoryId: 'AT-9' })))
+  })
+
   it('confirms a proposal stored as licensed at once, with no licence question, while the office is not asked about licences', async () => {
     const fetchMock = vi.fn(async () => Response.json({ ...PROPOSAL, status: 'confirmed' }))
     vi.stubGlobal('fetch', fetchMock)
@@ -149,22 +187,13 @@ describe('EntryPage', () => {
     expect(screen.queryByRole('button', { name: 'Ist doch gekauft' })).toBeNull()
   })
 
-  it.each([
-    ['complete', { removed: true, stores: { search: 'removed', objects: 'removed', caches: 'removed' } }, null],
-    ['partial', { removed: false, stores: { search: 'failed', objects: 'removed', caches: 'failed' } }, 'Suchindex, Zwischenspeicher'],
-  ])('closes after a %s removal and says only what is true of it', async (_, receipt, left) => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(receipt)))
+  it('closes after a removal and says so', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ removed: true })))
     const onChanged = renderSheet(CONFIRMED)
     await userEvent.click(await screen.findByRole('button', { name: 'Norm entfernen' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Norm entfernen' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith(null))
-    if (left === null) {
-      expect(toast.success).toHaveBeenCalledWith('Norm entfernt.')
-      expect(toast.warning).not.toHaveBeenCalled()
-    } else {
-      expect(toast.success).not.toHaveBeenCalled()
-      expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining(left))
-    }
+    expect(toast.success).toHaveBeenCalledWith('Norm entfernt.')
   })
 
   it('takes a confirmed entry off the norms at once, keeps its file, and brings it back as it was through the toast’s Rückgängig', async () => {

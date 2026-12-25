@@ -42,6 +42,7 @@ const model = (over: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 'file
   errorMessage: null,
   summary: null,
   searchKeysIndexed: true,
+  arrivedAt: new Date('2026-05-04T09:30:15.400Z'),
   updatedAt: new Date('2026-05-04T09:30:15.400Z'),
   ...over,
 })
@@ -171,6 +172,19 @@ describe('POST /api/internal/bim/source', () => {
 
       expect(body).toMatchObject({ resolved: false, reason: 'not_ready' })
       expect(findDocumentInOrg).not.toHaveBeenCalled()
+    })
+
+    it('says a model that could not be read is broken, never that it is still being read', async () => {
+      const failed = model({ ...NEW, status: 'failed' })
+      vi.mocked(listBimModels).mockResolvedValueOnce([failed])
+      const alone = await (await post({ organizationId: 'org-1', projectId: PROJECT })).json()
+      vi.mocked(listBimModels).mockResolvedValueOnce([failed, model({ ...OLD, projectId: null })])
+      const besideTheOffice = await (await post({ organizationId: 'org-1', projectId: PROJECT })).json()
+
+      expect(alone).toMatchObject({ resolved: false, reason: 'not_ready' })
+      expect(alone.message).toContain('konnte kein IFC-Modell gelesen werden')
+      expect(besideTheOffice).toMatchObject({ resolved: false, reason: 'not_ready' })
+      expect(besideTheOffice.message).toContain('could not be read')
     })
 
     it('reports a modelId whose extraction has not finished as not ready', async () => {

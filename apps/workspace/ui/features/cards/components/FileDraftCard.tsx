@@ -214,8 +214,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
     setSaveOpen(true)
   }
 
+  const canOpen = !life.superseded && Boolean(shownFiled ? filing.href : urls)
   const openFile = () => {
-    if (life.superseded) return
     if (shownFiled) {
       if (filing.href && filing.shownDocumentId && filing.projectId) {
         openFiled({ documentId: filing.shownDocumentId, projectId: filing.projectId, href: filing.href, isMobile })
@@ -248,7 +248,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
             type={type}
             name={name}
             urls={shownFiled || life.superseded ? null : urls}
-            onOpen={openFile}
+            onOpen={canOpen ? openFile : null}
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">

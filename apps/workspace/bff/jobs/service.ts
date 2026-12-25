@@ -272,7 +272,6 @@ export interface AgentRunSpec {
   dataSources: string[] | null
   runId: string
   conversationId: string | null
-  clarifierResult?: string | null
   documents?: PlanDocuments | null
   priority?: JobPriority
 }
@@ -306,7 +305,6 @@ export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgent
     output: spec.output,
     conversationId,
     runId: spec.runId,
-    clarifierResult: spec.clarifierResult,
     documents: spec.documents,
     dataSources: withAlwaysOnSources(spec.dataSources ?? null),
     priority: spec.priority ?? 'interactive',

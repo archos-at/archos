@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
@@ -12,8 +11,6 @@ from urllib.parse import urlparse
 from urllib.parse import urlunparse
 
 from agent.common.grounding_block import SourceRegion
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass

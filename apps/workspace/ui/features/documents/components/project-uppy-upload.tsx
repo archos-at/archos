@@ -6,7 +6,7 @@ import { Plus, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useInSectionToolRow, useSectionToolTier } from '@/components/shell/project-section-frame'
-import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import type { NewPage } from '@/hooks/use-new-page-offer'
 import { useLocale, useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
@@ -14,15 +14,12 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { formatBytes } from '@/lib/format'
 import { useAppConfig } from '@/shared/context'
-import { DEFAULT_ACCEPTED_FILE_TYPES, DEFAULT_MAX_FILE_SIZE } from '../constants'
 import { withZipAccepted } from '../lib/zip-types'
 import { withMailArchivesAccepted } from '../lib/mail-archive'
 import { documentsOnlyAccept, photoIntake, prepareSitePhotos } from '../lib/site-photo'
 import { AddMenu } from './add-menu'
 
 interface ProjectUppyUploadProps {
-  projectId?: string
-  folderId?: string | null
   onUpload: (files: File[], target?: { folderId: string | null }) => void
   isUploading: boolean
   variant?: 'default' | 'secondary'
@@ -94,13 +91,9 @@ export function ProjectUppyUpload({
   const tier = useSectionToolTier()
   const headerInstance = useInSectionToolRow() && !glyphOnly
   const compact = headerInstance && tier === 'narrow' && !createsToo
-  const fileUpload = useAppConfig().fileUpload
-  const acceptedTypes = withZipAccepted(fileUpload?.acceptedTypes ?? DEFAULT_ACCEPTED_FILE_TYPES)
-  const maxFileSize = fileUpload?.maxFileSize ?? DEFAULT_MAX_FILE_SIZE
-  const photos = photoIntake({
-    acceptedTypes: fileUpload?.acceptedTypes ?? DEFAULT_ACCEPTED_FILE_TYPES,
-    imageUploadBlockedReason: fileUpload?.imageUploadBlockedReason ?? null,
-  })
+  const { fileUpload } = useAppConfig()
+  const acceptedTypes = withZipAccepted(fileUpload.acceptedTypes)
+  const photos = photoIntake(fileUpload)
   const photoEntries = allowFolders && touch
   const documentsAccept = photoEntries ? documentsOnlyAccept(acceptedTypes) : acceptedTypes
   const filesAccept = acceptsMailArchives ? withMailArchivesAccepted(documentsAccept) : documentsAccept
@@ -229,7 +222,7 @@ export function ProjectUppyUpload({
                 limits: (
                   <>
                     {!touch && <span className="block">{t('uploadZone.dropAnywhere')}</span>}
-                    {typesLabel} · {t('uploadZone.maxSizeShort', { size: formatBytes(maxFileSize, locale) })}
+                    {typesLabel} · {t('uploadZone.maxSizeShort', { size: formatBytes(fileUpload.maxFileSize, locale) })}
                     {acceptsMailArchives && <span className="mt-1 block">{t('uploadZone.mailArchives')}</span>}
                   </>
                 ),

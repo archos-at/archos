@@ -1,5 +1,4 @@
 id: connectors
-kind: processor
 status: conditional
 order: 106
 name: A service a person connects themselves (an MCP server)

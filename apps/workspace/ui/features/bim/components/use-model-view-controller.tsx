@@ -12,9 +12,8 @@ import {
   type BimModelTab,
   type BimModelView,
 } from '../lib/model-link'
-import { levelElevation, pickStageModel, stageLevels, stageModelMatched } from '../lib/stage-model'
+import { stageLevels, stageModelMatched } from '../lib/stage-model'
 import {
-  cutOverFloor,
   groundLevel,
   heightAboveFloor,
   levelNamed,
@@ -22,7 +21,7 @@ import {
   modelCamera,
   planCamera,
 } from '../lib/plan-mode'
-import type { BimViewerCameraState } from '../lib/viewer-camera'
+import { cutOverFloor, type BimViewerCameraState } from '../lib/viewer-camera'
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
@@ -193,7 +192,7 @@ export function useModelViewController(options: ModelViewOptions) {
   const propertiesOpen = own !== null && propertiesFor === own
   const setPropertiesOpen = useCallback((open: boolean) => setPropertiesFor(open ? own : null), [own])
   const handleSelect = useCallback(
-    (element: BimViewerElement | null) => {
+    (element: Pick<BimViewerElement, 'globalId' | 'storeyName'> | null) => {
       if (!element) {
         setPropertiesOpen(false)
         setView({ element: undefined })
@@ -300,7 +299,7 @@ export function useModelViewController(options: ModelViewOptions) {
   )
 
   const levels = useMemo(() => stageLevels(model?.summary), [model?.summary])
-  const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
+  const cutDefault = viewport.defaultCut(levelNamed(levels, storey)?.elevation ?? null)
   const section = viewport.section
   const mode = modeOf(viewport.camera)
   const toggleSection = useCallback(
@@ -369,13 +368,11 @@ export function useModelViewController(options: ModelViewOptions) {
   }, [copyLink, hrefOf, view])
 
   const openOtherModel = useCallback(
-    (wanted: string) => {
-      if (!models) return
-      const header = models.find((candidate) => candidate.filename === wanted) ?? pickStageModel(models, wanted)
-      if (!header || header.documentId === documentId) return
+    (header: BimModelHeaderView) => {
+      if (header.documentId === documentId) return
       openModel(header, { ...(view.tab ? { tab: view.tab } : {}) })
     },
-    [models, documentId, openModel, view.tab]
+    [documentId, openModel, view.tab]
   )
 
   const measureLabels = useMemo(

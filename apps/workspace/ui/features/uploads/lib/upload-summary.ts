@@ -96,7 +96,8 @@ export function otherTags(tags: readonly string[]): string[] {
 }
 
 export function isSettling(summary: UploadSummary): boolean {
-  return summary.completedAt === null && summary.documents.some((document) => document.outcome === 'reading')
+  if (summary.completedAt !== null) return false
+  return summary.sealedAt === null || summary.documents.some((document) => document.outcome === 'reading')
 }
 
 export function documentHref(summary: Pick<UploadSummary, 'scope' | 'projectId'>, documentId: string): string | null {

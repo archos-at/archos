@@ -79,10 +79,6 @@ export function purgeFolderNow(binPath: string, folderId: string): Promise<z.inf
   return request(`${binPath}/${encodeURIComponent(folderId)}`, { method: 'DELETE' }, PurgeSchema)
 }
 
-export async function getDeletedFolderContentPolicy(): Promise<DeletedFolderContentPolicy> {
-  return (await request('/api/organization/deleted-folder-content', { method: 'GET' }, PolicySchema)).policy
-}
-
 export async function saveDeletedFolderContentPolicy(policy: DeletedFolderContentPolicy): Promise<DeletedFolderContentPolicy> {
   return (
     await request(

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import re
 from functools import cache
@@ -167,117 +166,16 @@ def is_retrieval_round(tool_calls: list[dict[str, Any]] | None) -> bool:
     return any(is_search_call(call) for call in tool_calls or ())
 
 
-_SIGNATURE_SEPARATOR = "\x1f"
-
-
-def _argument_text(args: dict[str, Any], name: str, *, fold_case: bool = False) -> str:
+def _argument_text(args: dict[str, Any], name: str) -> str:
     value = args.get(name)
-    text = str(value).strip() if value is not None else ""
-    return text.casefold() if fold_case else text
-
-
-def _page_text(value: Any) -> str:
-    text = str(value).strip() if value is not None else ""
-    if not text:
-        return ""
-    try:
-        return str(int(text))
-    except ValueError:
-        return text
-
-
-def _pages_text(value: Any) -> str:
-    text = str(value).strip() if value is not None else ""
-    return "".join(text.replace("\u2013", "-").replace("\u2014", "-").lower().split())
-
-
-def _search_signature(args: dict[str, Any]) -> str:
-    filters = args.get("filters")
-    canonical = (
-        json.dumps(filters, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str) if filters else ""
-    )
-    parts = [
-        "knowledge_search",
-        " ".join(str(args.get("query") or "").split()).casefold(),
-        _argument_text(args, "doc_class"),
-        _argument_text(args, "title_contains"),
-        _argument_text(args, "file_name", fold_case=True),
-        _argument_text(args, "folder"),
-        canonical,
-    ]
-    if str(args.get("match") or "").strip().lower() == "exact":
-        parts.append("exact")
-    return _SIGNATURE_SEPARATOR.join(parts)
+    return str(value).strip() if value is not None else ""
 
 
 def _clause_argument(args: dict[str, Any]) -> str:
     return _argument_text(args, "clause") or _argument_text(args, "punkt")
 
 
-def _passage_signature(args: dict[str, Any]) -> str:
-    return _SIGNATURE_SEPARATOR.join(
-        [
-            "read_passage",
-            _argument_text(args, "document", fold_case=True),
-            _clause_argument(args).strip("."),
-            _page_text(args.get("page")),
-            _pages_text(args.get("pages")),
-            str(args.get("cursor") or "").strip(),
-        ]
-    )
-
-
 FETCH_FAILED_MARKER = "[fetch failed]"
-
-
-def fetch_signature(call: Any) -> str | None:
-    if not isinstance(call, dict):
-        return None
-    call = as_handled(call)
-    args = call.get("args")
-    if not isinstance(args, dict):
-        return None
-    base = tool_basename(str(call.get("name") or ""))
-    if base == "knowledge_search":
-        return _search_signature(args)
-    if base == "read_passage":
-        return _passage_signature(args)
-    if base in (READ_FILE_TOOL, "grep"):
-        return _filesystem_signature(base, args)
-    return None
-
-
-def _filesystem_signature(base: str, args: dict[str, Any]) -> str | None:
-    from agent.common.estate_paths import nfc
-    from agent.common.estate_paths import reaches_agent_files_only
-
-    if reaches_agent_files_only(base, args):
-        return None
-    if base == READ_FILE_TOOL and not _argument_text(args, "file_path"):
-        return None
-    if base == READ_FILE_TOOL:
-        parts = [
-            READ_FILE_TOOL,
-            nfc(_argument_text(args, "file_path", fold_case=True)),
-            _pages_text(args.get("pages")),
-            _clause_argument(args).strip("."),
-            _page_text(args.get("offset")),
-            _page_text(args.get("limit")),
-        ]
-        return _SIGNATURE_SEPARATOR.join(parts)
-    return _SIGNATURE_SEPARATOR.join(
-        [
-            "grep",
-            " ".join(str(args.get("pattern") or "").split()).casefold(),
-            nfc(_argument_text(args, "path", fold_case=True)),
-            _argument_text(args, "glob", fold_case=True),
-            _argument_text(args, "output_mode") or "files_with_matches",
-            _argument_text(args, "mode") or "exact",
-            _argument_text(args, "stemmed", fold_case=True),
-            _argument_text(args, "context"),
-            _argument_text(args, "max_count"),
-        ]
-    )
 
 
 def locator_line(args: Any) -> tuple[str, dict[str, str]] | None:

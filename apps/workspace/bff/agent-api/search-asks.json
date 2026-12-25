@@ -3141,14 +3141,6 @@
         "Aufgabe jetzt ausführen"
       ]
     },
-    "task-change#run-add-document": {
-      "en": [
-        "add a document to a running task run"
-      ],
-      "de": [
-        "Dokument zum Lauf hinzufügen"
-      ]
-    },
     "task-change#run-cancel": {
       "en": [
         "stop a running task run"
@@ -3163,14 +3155,6 @@
       ],
       "de": [
         "Lauf ablehnen"
-      ]
-    },
-    "task-change#run-write-now": {
-      "en": [
-        "tell a task run to write its report now"
-      ],
-      "de": [
-        "Bericht jetzt schreiben"
       ]
     },
     "task-change#template-delete": {

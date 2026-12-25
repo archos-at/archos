@@ -3,6 +3,8 @@ import type { Translator } from '@/i18n'
 
 export const SKILL_NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
+const XML_TAG_PATTERN = /<[^>]+>/
+
 export const DESCRIPTION_MAX = 1024
 
 export interface EditorValues {
@@ -23,7 +25,8 @@ export function buildSkillEditorSchema(t: Translator) {
       .string()
       .trim()
       .min(1, t('editor.descriptionRequired'))
-      .max(1024, t('editor.descriptionTooLong')),
+      .max(1024, t('editor.descriptionTooLong'))
+      .refine((description) => !XML_TAG_PATTERN.test(description), t('editor.descriptionTag')),
     body: z
       .string()
       .trim()

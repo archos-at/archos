@@ -16,7 +16,7 @@ from pydantic import model_validator
 from agent.common.data_flow_register import assert_no_latent_vendor
 from agent.common.log_redaction import install_presigned_url_scrubbing
 from agent.common.residency import assert_residency
-from agent.knowledge.leader_lock import require_direct_dsns
+from agent.knowledge.leader_lock import require_direct_dsn
 from agent.observability import posthog_exceptions
 from agent.stages.delivery import register_stage_frame_sink
 from agent_host.auth.middleware import AuthMiddleware
@@ -38,7 +38,6 @@ from .chat_registry import send_stage
 from .chat_socket import chat_socket_endpoint
 from .health import install_health_route
 from .inflight import InFlightMiddleware
-from .jobs.connection_manager import get_connection_manager
 from .jobs.event_store import EventStore
 from .roles import WebRole
 from .roles import web_role
@@ -69,7 +68,6 @@ from .routes.lesson_distill import add_lesson_distill_routes
 from .routes.mail import add_mail_routes
 from .routes.mail_archive import add_mail_archive_routes
 from .routes.maintenance import add_maintenance_routes
-from .routes.maintenance import add_tenant_scope_routes
 from .routes.norms import add_norm_routes
 from .routes.note_embeddings import add_note_embedding_routes
 from .routes.oib import add_oib_routes
@@ -90,13 +88,6 @@ logger = logging.getLogger(__name__)
 CHAT_SOCKET_PATH = "/websocket"
 
 register_stage_frame_sink(send_stage)
-
-
-_validators: list = []
-
-
-def register_validator(validator) -> None:
-    _validators.append(validator)
 
 
 def _load_validators_from_entry_points() -> list:
@@ -163,9 +154,6 @@ _shutdown_signal_received = False
 async def drain_owned_work(role: WebRole) -> None:
     if role is WebRole.CHAT:
         await drain_chat_turns()
-    else:
-        logger.info("Shutting down SSE connections...")
-        await get_connection_manager().shutdown(timeout=5.0)
     await EventStore.dispose_all_engines_async()
     logger.info("Shutdown complete (%s)", role.value)
 
@@ -183,10 +171,7 @@ def _create_shutdown_signal_handler(
             os._exit(1)
 
         _shutdown_signal_received = True
-        logger.info("Signal %s received, signaling SSE shutdown... (press again to force quit)", sig.name)
-        connection_manager = get_connection_manager()
-
-        connection_manager.signal_shutdown()
+        logger.info("Signal %s received, shutting down... (press again to force quit)", sig.name)
 
         if original_handler and callable(original_handler):
             original_handler(signum, frame)
@@ -243,7 +228,6 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
         add_norm_routes,
         add_ris_routes,
         add_maintenance_routes,
-        add_tenant_scope_routes,
         add_draft_routes,
         add_skill_routes,
         add_skill_review_routes,
@@ -253,8 +237,8 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
 
 
 def _add_request_middleware(app: FastAPI, *, validators: list, require_auth: bool, role: WebRole) -> None:
-    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth, validators=validators)
-    app.add_middleware(AuthMiddleware, validators=validators, require_auth=require_auth)
+    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth)
+    app.add_middleware(AuthMiddleware, validators=validators)
     app.add_middleware(InFlightMiddleware, role=role.value)
 
 
@@ -277,7 +261,7 @@ class AgentHostWorker(FastApiFrontEndPluginWorker):
         log_boot_line()
         logger.info("Web role: %s", self._role.value)
 
-        require_direct_dsns(listen=self._role is WebRole.API)
+        require_direct_dsn()
         assert_no_latent_vendor()
         assert_residency()  # no model call outside the cell's zone (ADR-0167)
 
@@ -298,16 +282,15 @@ class AgentHostWorker(FastApiFrontEndPluginWorker):
         logger.info("%s routes registered", self._role.value)
 
         require_auth = os.getenv("REQUIRE_AUTH", "false").lower() == "true"
-        validators = _validators + _load_validators_from_entry_points()
+        validators = _load_validators_from_entry_points()
         if require_auth and not validators:
             raise RuntimeError(
                 "REQUIRE_AUTH=true but no validators have been registered. "
-                "Either call agent_host.plugin.register_validator() before starting the server, "
-                "or declare an 'agent_host.validators' entry point in your package."
+                "Declare an 'agent_host.validators' entry point in your package."
             )
         _add_request_middleware(app, validators=validators, require_auth=require_auth, role=self._role)
         if self._role is WebRole.CHAT:
-            configure_websocket_auth(validators=validators, require_auth=require_auth)
+            configure_websocket_auth(validators=validators)
         logger.info(
             "AuthMiddleware registered (require_auth=%s, validators=%s)",
             require_auth,
@@ -353,8 +336,8 @@ class AgentHostWorker(FastApiFrontEndPluginWorker):
         app.add_api_websocket_route(CHAT_SOCKET_PATH, chat_socket_endpoint(session_manager))
 
     async def _add_api_routes(self, app: FastAPI, builder: WorkflowBuilder) -> None:
-        for register in API_APP_REGISTRARS:
-            await register(app, builder, self)
+        for add_app_routes in API_APP_REGISTRARS:
+            await add_app_routes(app, builder, self)
         logger.info("Async Job API routes registered")
 
     async def _create_chat_session_manager(self, builder: WorkflowBuilder) -> SessionManager:
@@ -390,7 +373,7 @@ class AgentHostWorker(FastApiFrontEndPluginWorker):
                 signal.SIGTERM,
                 _create_shutdown_signal_handler(self._original_sigterm_handler, signal.SIGTERM),
             )
-            logger.debug("Installed SSE shutdown signal handlers")
+            logger.debug("Installed shutdown signal handlers")
         except Exception as e:
             logger.warning("Failed to install signal handlers: %s", e)
 

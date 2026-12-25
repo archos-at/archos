@@ -273,7 +273,6 @@ export const PlanChecklist: FC<{
                 {t('agentPrompt.plan.documents.choose')}
               </Button>
               <DocumentsDialog
-                mode="pick"
                 open={picking}
                 onOpenChange={setPicking}
                 documents={plan.documents}

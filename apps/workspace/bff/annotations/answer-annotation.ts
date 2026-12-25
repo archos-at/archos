@@ -21,6 +21,7 @@ import { goesWithThePage } from './passage-place'
 import { placeOnPassage } from './passage-wire'
 import { VersionMovedError } from './version-guard'
 import { ANSWER_REFUSAL, type AnswerAnnotationRequest, type AnswerPlace } from './answer-annotation-wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export { answerPoint }
 
@@ -42,9 +43,6 @@ const ANSWER_KIND = 'defect'
 
 const UNTITLED = 'Untitled source'
 const PUBLIC_KINDS: ReadonlySet<string> = new Set(['building_law', 'web'])
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const sharedWithReaders =
   (documentId: string) =>

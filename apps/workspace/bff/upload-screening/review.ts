@@ -1,5 +1,5 @@
 import 'server-only'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -105,7 +105,7 @@ async function settleReviewersWithNothingHeld(organizationId: string): Promise<v
   if (held.length === QUARANTINE_LIST_LIMIT) return
   const finished: string[] = []
   for (const userId of told) {
-    const theirs = await Promise.all(held.map((document) => isQuarantineReviewer(organizationId, document, userId)))
+    const theirs = await Promise.all(held.map((document) => isQuarantineReviewer(organizationId, document, userId, { strict: true })))
     if (!theirs.includes(true)) finished.push(userId)
   }
   await resolveInboxItemsFor(finished.map((recipientUserId) => ({ organizationId, recipientUserId, groupKey })))
@@ -126,9 +126,7 @@ export async function requestQuarantineRelease(
     throw new ConflictError('Only a held document can be asked for', { status: doc.status })
   }
 
-  const reviewers = (await quarantineReviewersOf(session.organizationId, doc)).filter(
-    (userId) => userId !== session.userId
-  )
+  const reviewers = (await reviewersToAsk(session.organizationId, doc)).filter((userId) => userId !== session.userId)
   await emitInboxItems(
     reviewers.map((reviewer) => ({
       organizationId: session.organizationId,
@@ -145,6 +143,15 @@ export async function requestQuarantineRelease(
   return { id: doc.id, notified: reviewers.length }
 }
 
+async function reviewersToAsk(organizationId: string, doc: Document): Promise<string[]> {
+  try {
+    return await quarantineReviewersOf(organizationId, doc)
+  } catch (error) {
+    console.warn(`[upload-screening] the reviewers of ${doc.id} could not be looked up:`, error)
+    throw new ServiceUnavailableError('Who may review this document could not be looked up. Try again shortly.')
+  }
+}
+
 export interface QuarantineReviewAccess {
   canReview: boolean
   canAskForReview: boolean
@@ -159,7 +166,7 @@ export async function quarantineReviewAccess(
   const canReview =
     (await mayReviewQuarantine(session, doc)) &&
     (doc.scope !== 'project' || !doc.projectId || (await canWriteFolder(session, doc.projectId, doc.folderId)))
-  return { canReview, canAskForReview: !canReview && doc.createdBy === session.userId }
+  return { canReview, canAskForReview: !canReview && doc.scope !== 'personal' && doc.createdBy === session.userId }
 }
 
 export interface QuarantineQueueItem {
@@ -174,9 +181,15 @@ export interface QuarantineQueueItem {
   verdict: QuarantineVerdict | null
 }
 
+export interface QuarantineQueue {
+  items: QuarantineQueueItem[]
+  /** Held files are left that this list does not show. */
+  more: boolean
+}
+
 export const QUARANTINE_QUEUE_PAGES = 10
 
-export async function listQuarantineQueue(session: AuthorizedSession): Promise<QuarantineQueueItem[]> {
+export async function listQuarantineQueue(session: AuthorizedSession): Promise<QuarantineQueue> {
   const verdictByPlace = new Map<string, Promise<boolean>>()
   const mayReview = (row: Document): Promise<boolean> => {
     const key = `${row.scope}:${row.projectId ?? ''}:${row.folderId ?? ''}`
@@ -190,16 +203,20 @@ export async function listQuarantineQueue(session: AuthorizedSession): Promise<Q
 
   const visible: Document[] = []
   let cursor: QuarantineCursor | null = null
-  for (let page = 0; page < QUARANTINE_QUEUE_PAGES && visible.length < QUARANTINE_LIST_LIMIT; page += 1) {
+  let readToTheEnd = false
+  for (let page = 0; page < QUARANTINE_QUEUE_PAGES && visible.length <= QUARANTINE_LIST_LIMIT; page += 1) {
     const rows = await listQuarantinedDocuments(session.organizationId, cursor)
     const verdicts = await Promise.all(rows.map(mayReview))
     visible.push(...rows.filter((_, index) => verdicts[index]))
-    if (rows.length < QUARANTINE_LIST_LIMIT) break
+    if (rows.length < QUARANTINE_LIST_LIMIT) {
+      readToTheEnd = true
+      break
+    }
     const last = rows[rows.length - 1]
     cursor = { updatedAt: new Date(last.updatedAt), id: last.id }
   }
 
-  return visible.slice(0, QUARANTINE_LIST_LIMIT).map((row) => ({
+  const items = visible.slice(0, QUARANTINE_LIST_LIMIT).map((row) => ({
     id: row.id,
     held: row.status === 'quarantined' ? ('quarantined' as const) : ('unscreened' as const),
     filename: row.filename,
@@ -210,4 +227,5 @@ export async function listQuarantineQueue(session: AuthorizedSession): Promise<Q
     quarantinedAt: new Date(row.updatedAt).toISOString(),
     verdict: quarantineVerdictOf(row),
   }))
+  return { items, more: !readToTheEnd || visible.length > items.length }
 }

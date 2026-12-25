@@ -31,8 +31,10 @@ vi.mock('@/adapters/auth', () => ({
 const mockProjectId: string | null = null
 
 vi.mock('@/features/chat', () => ({
-  AgentPrompt: ({ content }: { content: string }) => (
-    <div data-testid="agent-prompt">{content}</div>
+  AgentPrompt: ({ content, addresseeName }: { content: string; addresseeName?: string | null }) => (
+    <div data-testid="agent-prompt" data-waits-for={addresseeName ?? undefined}>
+      {content}
+    </div>
   ),
   AgentResponse: ({ content }: { content: string }) => (
     <div data-testid="agent-response">{content}</div>
@@ -190,6 +192,22 @@ describe('ChatArea — shared thread', () => {
     const bubbles = screen.getAllByTestId('user-message')
     expect(bubbles[0]).toHaveAttribute('data-author', 'you')
     expect(bubbles[1]).toHaveAttribute('data-author', 'Anna Berger')
+  })
+
+  test('names whom a question waits for once the people of the thread are there', () => {
+    setThread([
+      userMessage('m1', ME, 'my question'),
+      { id: 'p1', role: 'assistant', messageType: 'prompt', content: 'Which floor?', promptFor: ANNA },
+    ])
+    const loaded = mockSharedThread
+    mockSharedThread = { ...loaded, participants: [], authorOf: () => null }
+    const { rerender } = render(<ChatArea isAuthenticated canCollaborate onSignIn={vi.fn()} />)
+    expect(screen.getByTestId('agent-prompt')).not.toHaveAttribute('data-waits-for')
+
+    mockSharedThread = loaded
+    rerender(<ChatArea isAuthenticated canCollaborate onSignIn={vi.fn()} />)
+
+    expect(screen.getByTestId('agent-prompt')).toHaveAttribute('data-waits-for', 'Anna Berger')
   })
 
   test('groups consecutive messages from the same author, and only those', () => {

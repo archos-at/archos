@@ -31,6 +31,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
+import { filesMeant } from '@/shared/utils/clipboard-files'
 
 export type RichTextImageRefusal = 'upload' | 'tooMany' | 'type' | 'tooLarge'
 
@@ -88,7 +89,7 @@ function accepts(accept: string, type: string): boolean {
     .some((entry) => entry === type || (entry.endsWith('/*') && type.startsWith(entry.slice(0, -1))))
 }
 
-function imagesOf(files: FileList | null | undefined): File[] {
+function imagesOf(files: FileList | readonly File[] | null | undefined): File[] {
   return Array.from(files ?? []).filter((file) => file.type.startsWith('image/'))
 }
 
@@ -169,7 +170,7 @@ export function RichTextEditor({
       },
       transformPastedHTML: (html) => html.replace(/<img\b[^>]*>/gi, ''),
       handlePaste: (_view, event) => {
-        const files = imagesOf(event.clipboardData?.files)
+        const files = imagesOf(filesMeant(event.clipboardData))
         if (files.length === 0 || !latest.current.uploadImage) return false
         event.preventDefault()
         insertImagesRef.current(files)

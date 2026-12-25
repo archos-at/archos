@@ -2,7 +2,6 @@
 # start while one of `activation_env` is set (agent.common.data_flow_register).
 # An env slot is documented; no code reads it today.
 id: serper
-kind: processor
 status: latent
 order: 120
 name: Serper.dev

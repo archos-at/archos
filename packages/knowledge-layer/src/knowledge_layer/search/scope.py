@@ -42,15 +42,11 @@ def resolve_scoped_collections(
 ):
     from agent.common.source_kinds import Shelf
     from agent.knowledge.scoping import ScopedCollection
+    from agent.knowledge.scoping import get_scoped_collections_from_context
 
-    try:
-        from agent.knowledge.scoping import get_scoped_collections_from_context
-
-        signed_scope = get_scoped_collections_from_context()
-        if signed_scope is not None:
-            return signed_scope
-    except ImportError:
-        pass
+    signed_scope = get_scoped_collections_from_context()
+    if signed_scope is not None:
+        return signed_scope
 
     global _warned_legacy_fallback
     if not _warned_legacy_fallback:
@@ -60,9 +56,6 @@ def resolve_scoped_collections(
         )
 
     base = base_collection if base_collection is not None else config.collection_name
-
-    if config.use_fixed_collection:
-        return [ScopedCollection(base, Shelf.BASE)]
 
     session_collection = _normalize_session_collection_name(session_id)
 
@@ -103,22 +96,13 @@ def restrict_scope_to_shelf(entries, shelf: str | None):
 
 
 def restrict_scope_to_turn(entries):
-    try:
-        from agent.common.focus_file import get_turn_shelves
+    from agent.common.focus_file import get_turn_shelves
 
-        allowed = get_turn_shelves()
-    except Exception:
-        allowed = None
+    allowed = get_turn_shelves()
     if not allowed:
         return entries
     filtered = [entry for entry in entries if _shelf_name(entry) in allowed or _shelf_name(entry) is None]
     return filtered if filtered else entries
-
-
-def _resolve_target_collections(
-    config: KnowledgeRetrievalConfig, session_id: str | None, base_collection: str | None = None
-) -> list[str]:
-    return [entry.collection for entry in scoped_collections_for_site(config, session_id, base_collection)]
 
 
 _NON_EVIDENCE_CHUNKING = "page"

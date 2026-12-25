@@ -1,29 +1,16 @@
 'use client'
 
 import type { JSX } from 'react'
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { ChevronRight, Folder } from 'lucide-react'
 
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { Item } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { AnimatePresence, motion, motionQuick } from '@/components/motion'
-import { BackControl } from '@/components/shell/back-link'
-import { ProjectSectionTabActions, useSectionPlaceSlot, useSectionTabActionsSlot, useSectionToolTier } from '@/components/shell/project-section-frame'
+import { ProjectSectionTabActions, useSectionTabActionsSlot } from '@/components/shell/project-section-frame'
 import { NewFolderDialog } from './new-folder-dialog'
-import { FolderActionsMenu, NewFolderControl } from './folder-controls'
-
-export { FolderActionsMenu } from './folder-controls'
 import { FolderPlaceInHeader, folderPath } from './folder-trail'
 import { FolderName } from './file-name'
 import { useTranslations } from '@/i18n'
@@ -40,7 +27,6 @@ import { FolderReadState } from './folder-read-state'
 import { FolderPlace } from './folder-place'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import type { FolderItem } from './project-file-workspace'
-import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 
 export interface FolderNavProps {
   folders: FolderItem[]
@@ -64,19 +50,15 @@ export function FolderBreadcrumbRow({
   onDropFiles,
   onFileAim,
   mayWriteAt,
-  rootToolsElsewhere = false,
   itemCount,
   searching = false,
-  rootLabel,
   newFolderLabel,
 }: Pick<FolderNavProps, 'folders' | 'currentFolderId' | 'onNavigate'> & {
-  rootLabel?: string
   newFolderLabel?: string
   searching?: boolean
   itemCount?: number
   onCreateFolder?: FolderNavProps['onCreateFolder']
   children?: ReactNode
-  rootToolsElsewhere?: boolean
   readOnly?: boolean
   onDropDocument?: DropDocuments
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
@@ -85,8 +67,6 @@ export function FolderBreadcrumbRow({
   onFileAim?: (aim: FileDropAim | null) => void
   mayWriteAt?: (folderId: string | null) => boolean
 }): JSX.Element | null {
-  const t = useTranslations(filesCopy)
-  const allLabel = rootLabel ?? t('folders.allFiles')
   const path = useMemo(() => folderPath(folders, currentFolderId), [folders, currentFolderId])
   const crumb = (folderId: string | null, label: string, children: ReactNode) => (
     <CrumbDropTarget
@@ -104,147 +84,28 @@ export function FolderBreadcrumbRow({
     </CrumbDropTarget>
   )
 
-  const parent = currentFolderId === null ? undefined : path[path.length - 2]
-  const parentLabel = parent ? parent.name : allLabel
   const tabSlot = useSectionTabActionsSlot()
-  const placeSlot = useSectionPlaceSlot()
-  const tier = useSectionToolTier()
-  const folderInMenu = tabSlot && tier !== null && !readOnly && onCreateFolder !== undefined
+  const folderInMenu = !readOnly && onCreateFolder !== undefined
   const [newFolderOpen, setNewFolderOpen] = useState(false)
   const openNewFolder = useCallback(() => setNewFolderOpen(true), [])
-  const tools = (
-    <>
-      {children}
-      {readOnly ? (
-        <FolderReadOnlyBadge testId="folder-level-read-only" />
-      ) : (
-        onCreateFolder && !folderInMenu && <NewFolderControl currentFolderId={currentFolderId} onCreateFolder={onCreateFolder} label={newFolderLabel} />
-      )}
-    </>
-  )
-  const inRow = (
+  const inRow = tabSlot ? (
     <>
       <ProjectSectionTabActions newFolder={folderInMenu ? openNewFolder : undefined}>
-        {tools}
+        {children}
+        {readOnly && <FolderReadOnlyBadge testId="folder-level-read-only" />}
       </ProjectSectionTabActions>
       {folderInMenu && (
         <NewFolderDialog open={newFolderOpen} onOpenChange={setNewFolderOpen} onCreate={(name) => onCreateFolder(name, currentFolderId ?? undefined)} label={newFolderLabel} />
       )}
     </>
-  )
+  ) : null
 
-  if ((currentFolderId === null || searching) && tabSlot) return inRow
-  if (searching || (currentFolderId === null && rootToolsElsewhere)) return null
-  if (placeSlot && (tabSlot || rootToolsElsewhere)) {
-    return (
-      <>
-        <FolderPlaceInHeader path={path} onNavigate={onNavigate} itemCount={itemCount} wrapStep={(folderId, label, step) => crumb(folderId, label, step)} />
-        {tabSlot && inRow}
-      </>
-    )
-  }
-
+  if (currentFolderId === null || searching) return inRow
   return (
-    <div
-      className={cn('sticky top-0 z-10 flex listing-container shrink-0 items-center justify-between gap-2 bg-background px-4 pb-2 pt-4 phone:pt-2 md:px-8', currentFolderId === null && 'pb-0 pt-2')}
-      data-testid="folder-breadcrumb-row"
-    >
-      <div className="flex min-w-0 items-center gap-2">
-        {/*
-          Up one level, as its own control rather than as a breadcrumb segment.
-
-          The breadcrumb says where you ARE — it is a map, and reading a map to
-          find the way out is work. Three levels deep the parent is a truncated
-          word in the middle of a scrolling row, which is a 90px target for the
-          single most common thing anyone does in a folder. Named, so it says
-          what it will do before it is pressed.
-
-          The same control the org-wide pages use to leave, deliberately: going
-          up a level and leaving a page are one idea, and drawing them twice is
-          how two lookalikes drift on the first token retune.
-        */}
-        {currentFolderId !== null &&
-          crumb(
-            parent?.id ?? null,
-            parentLabel,
-            <BackControl
-              label={t('folders.backTo', { name: parentLabel })}
-              onClick={() => onNavigate(parent?.id ?? null)}
-              className="shrink-0 whitespace-nowrap pr-3"
-              testId="folder-back"
-            />
-          )}
-      <Breadcrumb aria-label={t('folders.breadcrumb')} className="min-w-0">
-        <BreadcrumbList className="flex-nowrap overflow-x-auto">
-          <BreadcrumbItem>
-            {currentFolderId === null ? (
-              <BreadcrumbPage className="sr-only" /* the tab above says it */>{allLabel}</BreadcrumbPage>
-            ) : (
-              crumb(
-                null,
-                allLabel,
-                <BreadcrumbLink asChild>
-                  <button data-attr="files-navigate"
-                    type="button"
-                    onClick={() => onNavigate(null)}
-                    onAuxClick={opensInNewTabOnMiddleClick({ folderId: null })}
-                    className="hover:text-foreground transition-colors rounded-inline whitespace-nowrap px-1"
-                  >
-                    {allLabel}
-                  </button>
-                </BreadcrumbLink>
-              )
-            )}
-          </BreadcrumbItem>
-          <AnimatePresence initial={false}>
-            {path.map((folder, index) => (
-              <Fragment key={folder.id}>
-                <BreadcrumbSeparator>
-                  <motion.span
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    transition={motionQuick}
-                  >
-                    <ChevronRight className="size-3.5" aria-hidden />
-                  </motion.span>
-                </BreadcrumbSeparator>
-                <BreadcrumbItem>
-                  <motion.span
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -8 }}
-                    transition={motionQuick}
-                  >
-                    {index === path.length - 1 ? (
-                      <BreadcrumbPage className="block max-w-80 truncate text-sm font-medium" title={folder.name}>{folder.name}</BreadcrumbPage>
-                    ) : (
-                      crumb(
-                        folder.id,
-                        folder.name,
-                        <BreadcrumbLink asChild>
-                          <button data-attr="files-navigate"
-                            type="button"
-                            className="max-w-48 truncate hover:text-foreground transition-colors px-1"
-                            title={folder.name}
-                            onClick={() => onNavigate(folder.id)}
-                            onAuxClick={opensInNewTabOnMiddleClick({ folderId: folder.id })}
-                          >
-                            {folder.name}
-                          </button>
-                        </BreadcrumbLink>
-                      )
-                    )}
-                  </motion.span>
-                </BreadcrumbItem>
-              </Fragment>
-            ))}
-          </AnimatePresence>
-        </BreadcrumbList>
-      </Breadcrumb>
-      </div>
-      {!rootToolsElsewhere /* a phone's are in its ⋯: here they were the same two a second time */ && <div className="flex shrink-0 items-center gap-3" /* tonal presses 12px apart */>{tools}</div>}
-    </div>
+    <>
+      <FolderPlaceInHeader path={path} onNavigate={onNavigate} itemCount={itemCount} wrapStep={(folderId, label, step) => crumb(folderId, label, step)} />
+      {inRow}
+    </>
   )
 }
 
@@ -256,10 +117,9 @@ export interface FolderTileProps {
   knowledge?: KnowledgeTally
   onOpen: (id: string) => void
   onRenameFolder: FolderNavProps['onRenameFolder']
-  onDeleteFolder: FolderNavProps['onDeleteFolder']
-  actions?: ReactNode
-  editing?: boolean
-  onEditingChange?: (editing: boolean) => void
+  actions: ReactNode
+  editing: boolean
+  onEditingChange: (editing: boolean) => void
   onDropDocument?: DropDocuments
   onDropFolder?: (draggedFolderId: string, parentId: string | null) => void
   canAcceptFolder?: (draggedFolderId: string, targetFolderId: string | null) => boolean | string
@@ -405,12 +265,11 @@ export function FolderCard({
   knowledge,
   onOpen,
   onRenameFolder,
-  onDeleteFolder,
   onDropDocument,
   onDropFolder,
   canAcceptFolder,
   actions,
-  editing: editingProp,
+  editing,
   onEditingChange,
   readOnly = false,
   onDropFiles,
@@ -420,9 +279,6 @@ export function FolderCard({
 }: FolderTileProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly, where)
-  const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
-  const editing = editingProp ?? uncontrolledEditing
-  const setEditing = onEditingChange ?? setUncontrolledEditing
   const drop = useFolderDropTarget({
     folderId: folder.id,
     onDropDocument: onDropDocument ?? (() => {}),
@@ -477,7 +333,7 @@ export function FolderCard({
           </span>
           <div className="min-w-0 flex-1">
             {editing ? (
-              <FolderNameEditor folder={folder} onRenameFolder={onRenameFolder} onDone={() => setEditing(false)} />
+              <FolderNameEditor folder={folder} onRenameFolder={onRenameFolder} onDone={() => onEditingChange(false)} />
             ) : (
               <div className="flex min-w-0 items-center gap-1.5">
                 {lockLabel && <FolderAccessMark label={lockLabel} testId={`folder-lock-${folder.id}`} />}
@@ -514,9 +370,7 @@ export function FolderCard({
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        {selection ? null : (actions ?? (
-          <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />
-        ))}
+        {selection ? null : actions}
       </div>
     </TileShell>
   )

@@ -37,6 +37,10 @@ export interface DraftFiling {
   kind: DraftFilingKind
 }
 
+function recordedFiling(filed: z.infer<typeof filingSchema> | undefined, filedAtVersion: number | undefined): DraftFiling | null {
+  return filed ? { ...filed, kind: filed.kind ?? '', filedAtVersion: filedAtVersion ?? 0 } : null
+}
+
 export interface DraftFacts {
   version: number
   filing: DraftFiling | null
@@ -56,7 +60,7 @@ export async function readDraftFacts(
   const { version, filed, filed_at_version: filedAt, previous_version: previous, derived_from: derived } = parsed.data
   return {
     version,
-    filing: filed ? { ...filed, kind: filed.kind ?? '', filedAtVersion: filedAt ?? 0 } : null,
+    filing: recordedFiling(filed, filedAt),
     previousVersion: previous ?? null,
     derivedFrom: derived
       ? { documentId: derived.document_id, name: derived.name, contentHash: derived.content_hash ?? null }
@@ -64,13 +68,16 @@ export async function readDraftFacts(
   }
 }
 
-const filedAtSchema = { filed_at_version: z.number().int().nonnegative().optional() }
+const filedSchema = {
+  filed: filingSchema.optional().catch(undefined),
+  filed_at_version: z.number().int().nonnegative().optional(),
+}
 
 const textDraftSchema = z.object({
   path: z.string(),
   content: z.string(),
   version: z.number().int().nonnegative(),
-  ...filedAtSchema,
+  ...filedSchema,
 })
 
 const binaryDraftSchema = z.object({
@@ -78,7 +85,7 @@ const binaryDraftSchema = z.object({
   encoding: z.literal('base64'),
   bytes: z.number().int().nonnegative(),
   version: z.number().int().nonnegative(),
-  ...filedAtSchema,
+  ...filedSchema,
 })
 
 interface DraftPreviewFacts {
@@ -87,6 +94,7 @@ interface DraftPreviewFacts {
   bytes: number
   mediaType: string
   filedAtVersion: number | null
+  filing: DraftFiling | null
 }
 
 export type ConversationDraftPreview =
@@ -104,7 +112,7 @@ export async function readConversationDraft(
 
   const binary = binaryDraftSchema.safeParse(body)
   if (binary.success) {
-    const { path: shownPath, bytes, version, filed_at_version: filedAt } = binary.data
+    const { path: shownPath, bytes, version, filed, filed_at_version: filedAt } = binary.data
     const type = draftFileType(shownPath)
     const shown = {
       path: shownPath,
@@ -113,6 +121,7 @@ export async function readConversationDraft(
       version,
       mediaType: type.contentType,
       filedAtVersion: filedAt ?? null,
+      filing: recordedFiling(filed, filedAt),
     }
     if (type.preview !== 'html') return shown
     const draft = await readConversationDraftBytes(session, conversationId, path)
@@ -128,5 +137,6 @@ export async function readConversationDraft(
     bytes: Buffer.byteLength(text.data.content, 'utf8'),
     mediaType: draftFileType(text.data.path).contentType,
     filedAtVersion: text.data.filed_at_version ?? null,
+    filing: recordedFiling(text.data.filed, text.data.filed_at_version),
   }
 }

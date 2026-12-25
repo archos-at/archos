@@ -7,6 +7,7 @@ import { withAssigneeNamed } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
+import { userHoldsAnyProjectPermission } from '@/lib/authz/any-project-permission'
 import { PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { assertMayWidenConversation } from '@/lib/conversations/audience-widening'
@@ -46,11 +47,9 @@ import type {
   ProjectIssueView,
   UpdateProjectIssueRequest,
 } from './wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 type Directory = ReadonlyMap<string, DirectoryPerson>
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const nameOf = (directory: Directory, userId: string | null): string | null =>
   userId ? (directory.get(userId)?.name ?? null) : null
@@ -94,12 +93,8 @@ async function refusedAsNo<T>(read: Promise<T>): Promise<T | null> {
   }
 }
 
-async function maySettle(organizationId: string, projectId: string, userId: string): Promise<boolean> {
-  for (const permission of DOCUMENT_WRITE_PERMISSIONS) {
-    if (await userHoldsProjectPermission({ organizationId }, projectId, userId, permission)) return true
-  }
-  return false
-}
+const maySettle = (organizationId: string, projectId: string, userId: string): Promise<boolean> =>
+  userHoldsAnyProjectPermission({ organizationId }, projectId, userId, DOCUMENT_WRITE_PERMISSIONS)
 
 async function requireAssignee(session: AuthorizedSession, projectId: string, userId: string): Promise<void> {
   if (await maySettle(session.organizationId, projectId, userId)) return

@@ -31,11 +31,10 @@ function Site({ app, input, result, hostContext }: ViewProps & { result: CallToo
   if (!shown) return <AsText result={result} />
   const { plan } = shown
   const asked = askedOf(shown.input)
-  const { between: _between, parcels: _parcels, ...kept } = shown.input
+  const { between: _between, parcels: _parcels, setbacks: _setbacks, ...kept } = shown.input
   const open = ({ number }: Parcel) => {
     setZoom(WHOLE_SHEET)
-    const { setbacks: _setbacks, ...sameSite } = kept
-    void ask({ ...sameSite, operation: asked.setback_m == null ? 'parcel' : 'buildable', parcel: number }, () => `The person opened parcel ${number} in the site plan.`)
+    void ask({ ...kept, operation: asked.setback_m == null ? 'parcel' : 'buildable', parcel: number }, () => `The person opened parcel ${number} in the site plan.`)
   }
   const trySetback = (metres: number) =>
     void ask(

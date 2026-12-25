@@ -66,7 +66,7 @@ def test_latent_vendors_are_switchable_off_by_the_boot_check(register) -> None:
     latent = {row["id"]: row for row in register.rows if row["status"] == "latent"}
     assert {"serper", "jina", "wandb", "langsmith"} <= set(latent)
     for row in latent.values():
-        assert row.get("activation_env") or row.get("no_boot_check"), row["id"]
+        assert row.get("activation_env"), row["id"]
 
 
 def test_every_store_holding_tenant_text_says_how_deletion_reaches_it(register) -> None:

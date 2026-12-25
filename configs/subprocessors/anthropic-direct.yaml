@@ -1,8 +1,7 @@
-# Latent: the agent runtime supports an `llms:` entry of `_type: anthropic`, and
-# agent.common.config_validation names this key for it. The shipped config routes every
-# model through OpenRouter, so the key alone would show an attempt to bypass the seam.
+# Latent: langchain-anthropic is installed (deepagents brings it in, uv.lock) and reads this
+# key. The shipped config routes every model through OpenRouter, so the key alone
+# would show an attempt to bypass the seam.
 id: anthropic-direct
-kind: processor
 status: latent
 order: 170
 name: Anthropic, PBC (direct)
@@ -21,7 +20,7 @@ hosts: [api.anthropic.com]
 env: [ANTHROPIC_API_KEY]
 activation_env: [ANTHROPIC_API_KEY]
 evidence:
-  - packages/agent/src/agent/common/config_validation.py
+  - uv.lock
 copy:
   name:
     de: Anthropic (direkt, ohne OpenRouter)

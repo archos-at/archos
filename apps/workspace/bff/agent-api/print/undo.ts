@@ -79,7 +79,7 @@ export const UNDO: NextTable = {
   'project-folder-restore': 'project-folder-delete',
   'inbound-mail-address-create': 'inbound-mail-address-delete',
   'mail-import-start': 'mail-import-cancel',
-  'mail-thread-follow': 'mail-thread-unfollow',
+  'mail-thread-follow': ({ body }) => (body.renewed === true ? null : { route: 'mail-thread-unfollow' }),
   'mail-thread-unfollow': 'mail-thread-follow',
   'annotation-create': 'annotation-delete',
   'annotation-photo-upload': 'annotation-photo-delete',

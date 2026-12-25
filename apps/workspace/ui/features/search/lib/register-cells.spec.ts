@@ -20,6 +20,13 @@ describe('titleSpan', () => {
     expect(titleSpan(columns, { ...concept, scale: '1:100' })).toBe(2)
   })
 
+  it('leaves the shelf’s mark in its cell, on the office’s shelf and on one’s own', () => {
+    const plain: DocumentHit = { ...concept, planDate: null, scale: null, documentType: null, author: null, projectId: null, projectName: null }
+    expect(titleSpan(columns, { ...plain, shelf: 'office_shelf' })).toBe(5)
+    expect(titleSpan(columns, { ...plain, shelf: 'personal' })).toBe(5)
+    expect(titleSpan(columns, { ...plain, shelf: 'project' })).toBe(6)
+  })
+
   it('never runs into the cells before the name', () => {
     expect(titleSpan(['planNumber', 'title'], concept)).toBe(1)
   })

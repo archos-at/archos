@@ -6,6 +6,7 @@ import { FieldError } from '@/components/ui/field'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { MAX_ANNOTATION_PHOTO_BYTES, MAX_DRAFT_PHOTOS, MAX_PHOTOS_PER_MESSAGE } from '@/lib/annotation-photos/wire'
+import { filesMeant } from '@/shared/utils/clipboard-files'
 import type { AnnotationPhotos } from '../../../hooks/use-annotation-photos'
 import { photoFilesOf } from '../../../lib/annotation-photo'
 import { PhotoStrip } from './photo-strip'
@@ -68,7 +69,7 @@ export function usePhotoDrop(photos: AnnotationPhotos | undefined): {
     dragging,
     handlers: {
       onPaste: (event) => {
-        const pasted = photoFilesOf(Array.from(event.clipboardData.files))
+        const pasted = photoFilesOf(filesMeant(event.clipboardData))
         if (pasted.length === 0) return
         event.preventDefault()
         photos.add(pasted)

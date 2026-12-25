@@ -70,6 +70,11 @@ const PAGE: ProjectMarksResponse = {
   nextCursor: null,
 }
 
+const ISSUE = {
+  id: 'i1', projectId: 'proj_1', projectName: 'Wohnhaus Lend', number: 1, body: 'Fluchtweg zu lang', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
+  createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
+}
+
 const fetchMock = vi.fn()
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -82,7 +87,10 @@ beforeEach(() => {
   Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:protokoll'), revokeObjectURL: vi.fn() })
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.stubEnv('TZ', 'UTC')
+})
 
 const show = (initial: ProjectMarksResponse | null = PAGE) =>
   render(
@@ -199,11 +207,14 @@ describe('OpenPointsPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('says the day a handed over point was made on the reader’s clock, as its dialog does', () => {
+    vi.stubEnv('TZ', 'Europe/Vienna')
+    show({ marks: [], issues: [{ ...ISSUE, createdAt: '2026-05-04T22:30:00.000Z' }], nextCursor: null })
+    expect(screen.getByTestId('issue-row')).toHaveTextContent('May 5, 2026')
+  })
+
   it('lists the points handed over from chats, and opens one with its answer and no way into a closed chat', async () => {
-    const issue = {
-      id: 'i1', projectId: 'proj_1', projectName: 'Wohnhaus Lend', number: 1, body: 'Fluchtweg zu lang', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
-      createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
-    }
+    const issue = ISSUE
     const list = { marks: [], issues: [issue], nextCursor: null }
     let replyFails = false
     const said = (id: string, body: string, createdByName: string) => ({ id, body, createdBy: createdByName.toLowerCase(), createdByName, byAgent: false, createdAt: issue.createdAt })

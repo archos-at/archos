@@ -117,11 +117,7 @@ export function AwaitingBanner({
 
           <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
 
-          {/* Only stated at thread level when ONE person is awaited. With several,
-              "asked by X, since Y" taken from the oldest request described somebody
-              else's wait — most confusingly for the reader who is themselves
-              awaited by a different person. Each row below carries both facts for
-              its own request instead, so nothing is lost by narrowing this. */}
+          {/* With several, the oldest wait would speak for somebody else's; each row below names its own. */}
           {single && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {oldest.requestedBy && (
@@ -150,12 +146,7 @@ export function AwaitingBanner({
               state resolves per person (MN-10). */}
           {!single && (
             <ul className="mt-2.5 flex flex-col divide-y rounded-lg border bg-background">
-              {/* Releasing one person removes their row while the others stay. A CSS
-                  `animate-in` can only play on mount, so without this the released
-                  row vanished between frames and the rows below snapped upward —
-                  the one moment in this banner where something the user just did
-                  has a visible result. `popLayout` takes the leaving row out of
-                  flow so the remainder closes the gap smoothly rather than after. */}
+              {/* `popLayout` takes the leaving row out of the flow, so the others close the gap at once. */}
               <AnimatePresence initial={false} mode="popLayout">
                 {pending.map((request) => (
                   <motion.li
@@ -172,11 +163,6 @@ export function AwaitingBanner({
                       <PersonAvatar person={request.person} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm">{request.person.name}</span>
-                        {/* Both facts per row, because the thread-level line above
-                            is only shown for a single request (see there) — the
-                            asker AND how long this particular person has been
-                            waited on. Same absolute-time reading as up there, for
-                            the same reason. */}
                         <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                           {request.requestedBy && (
                             <span className="truncate">
@@ -194,14 +180,7 @@ export function AwaitingBanner({
                         </span>
                       </span>
                     </span>
-                    {/* The question, per person. It used to render only when
-                        exactly one person was awaited, so the moment two people
-                        were asked the thing they were asked disappeared.
-
-                        Before the button in the DOM, `order-last` in the layout:
-                        a screen reader follows source order, and reading "release
-                        this person" before the question they were asked offers the
-                        way out of a wait whose reason has not been said yet. */}
+                    {/* Before the button in the source, so a screen reader reads the question first; `order-last` only moves it on screen. */}
                     {request.note && (
                       <Quote as="p" className="order-last w-full text-sm leading-relaxed">
                         {request.note}

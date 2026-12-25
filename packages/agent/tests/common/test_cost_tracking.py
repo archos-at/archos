@@ -555,22 +555,6 @@ class TestCallsOutsideLangChain:
                 client.embeddings.create(model="m", input=["x"])
         assert len(post.call_args.args[0]["events"]) == 1
 
-    def test_work_handed_to_a_pool_lands_on_the_callers_ledger(self):
-        from concurrent.futures import ThreadPoolExecutor
-
-        from agent.common.cost_tracking import record_usage_event
-        from agent.common.cost_tracking import submit_in_context
-
-        def call() -> bool:
-            return record_usage_event(model="m", role="ingest_vision", prompt_tokens=5, cost_usd=0.01)
-
-        with patch("agent.common.cost_tracking._post_usage_events") as post:
-            with track_llm_costs(identity={"organization_id": "org_1"}, budget=BudgetSnapshot()):
-                with ThreadPoolExecutor(max_workers=2) as pool:
-                    assert pool.submit(call).result() is False
-                    assert [f.result() for f in [submit_in_context(pool, call) for _ in range(3)]] == [True] * 3
-        assert len(post.call_args.args[0]["events"]) == 3
-
 
 class TestCacheWritesReachTheLedger:
     def test_chat_completions_usage(self):

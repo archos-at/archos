@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { documentTitle } from '@/lib/documents/display-name'
 import { versionContentUrl } from '@/lib/documents/revision-timeline'
+import { UPLOAD_KEY_HEADER } from '@/lib/documents/upload-key'
 import { citedSourcesSchema, type CitedSources } from '@/lib/pages/cited-sources-wire'
 import {
   pageConflictSchema,
@@ -43,9 +44,9 @@ async function request<T>(path: string, init: RequestInit, parse: (body: unknown
   return parse(await response.json().catch(() => null))
 }
 
-const sending = (method: string, body: unknown, init: RequestInit = {}): RequestInit => ({
+const sending = (method: string, body: unknown, { headers, ...init }: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {}): RequestInit => ({
   method,
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', ...headers },
   body: JSON.stringify(body),
   ...init,
 })
@@ -77,7 +78,9 @@ async function outliving<T>(path: string, method: string, body: unknown, parse: 
 }
 
 export const pageClient = {
-  create: (page: CreatePageRequest): Promise<PageView> => request('/api/pages', sending('POST', page), viewIn),
+  /** Sent again under the same `key`, it answers with the page the first sending made. */
+  create: (page: CreatePageRequest, key?: string): Promise<PageView> =>
+    request('/api/pages', sending('POST', page, key ? { headers: { [UPLOAD_KEY_HEADER]: key } } : {}), viewIn),
   read: (documentId: string, signal?: AbortSignal): Promise<PageView> => request(pagePath(documentId), { signal }, viewIn),
   save: (documentId: string, markdown: string, ifMatch: string, { leaving = false } = {}): Promise<PageSaved> =>
     leaving ? outliving(pagePath(documentId), 'PUT', { markdown, ifMatch }, savedIn) : request(pagePath(documentId), sending('PUT', { markdown, ifMatch }), savedIn),

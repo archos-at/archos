@@ -240,8 +240,7 @@ describe('a date after an at sign', () => {
   it('is offered above a new page and written out when picked', async () => {
     const { write, written } = open('Frist:')
     await write(' @15. Jänner')
-    await waitFor(() => expect(screen.queryByTestId('page-menu-create')).not.toBeNull())
-    expect(groups()).toEqual(['page-menu-date-2027-01-15', 'page-menu-create'])
+    await waitFor(() => expect(groups()).toEqual(['page-menu-date-2027-01-15', 'page-menu-create']))
     await act(async () => void fireEvent.click(screen.getByTestId('page-menu-date-2027-01-15')))
     expect(written()).toBe('Frist: 15. Jänner 2027')
   })
@@ -260,6 +259,18 @@ describe('a date after an at sign', () => {
     expect(offered()).toEqual([])
     expect(screen.getByText('Zum Beispiel: Montag, 15.1. oder übermorgen')).toBeDefined()
   })
+})
+
+it.each([
+  [true, '::page['],
+  [false, '::file['],
+])('puts a Markdown file in as a page card only where the server knows it for a page (%s)', async (isPage, card) => {
+  postSearch.mockResolvedValue({ sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Bericht', filename: 'Bericht.md', title: null, projectName: 'Schule', isPage }] } } })
+  const { write, written } = open('', 'card')
+  await write('@Bericht')
+  const found = await screen.findByTestId(`page-menu-document-${DOC}`)
+  await act(async () => void fireEvent.click(found))
+  expect(written()).toContain(card)
 })
 
 it('keeps both ends of a long name, where the numbers stand that tell two apart', async () => {

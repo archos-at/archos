@@ -1,0 +1,27 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    Opening a chat no longer files a draft again; the card offers to update the document or to file it again, and
+    nothing happens until you press it. Until now the document in the project could be overwritten with a newer state of
+    the draft, and one you had deleted could come back.
+  - >
+    The daylight drawing now asks for a glass area of 12 percent of the floor area, as the calculation beside it does.
+    Until now it asked for 10 percent and called rooms sufficient that are not.
+  - >
+    Drawings with measures in metres keep their scale: a corridor of 1.2 m is no longer drawn 1.2 cm wide. In new
+    answers an escape route of 38 m no longer reads as 38 cm.
+  - >
+    Site coverage and floor area ratio are compared by the exact figure, so 1.204 no longer meets a limit of 1.2. A
+    railing with something to climb on is no longer called sufficient.
+  - >
+    The drawing of a long stair names all its risers, not only 30. The site plan no longer shows a north arrow, because
+    the direction is not known.
+  - >
+    When you compare two states of a model, the card says that the older one is still being read or could not be read,
+    instead of saying it is not in the project. A room list for one storey counts only the rooms of that storey that
+    have no area.
+  - >
+    A sequence diagram shows its conditions, such as „complete“ and „incomplete“. Until now all steps stood one after
+    the other, as if every one of them happened.

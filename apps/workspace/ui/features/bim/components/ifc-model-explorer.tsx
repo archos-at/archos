@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Boxes, CheckCircle2, Info, Layers3, Ruler, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,11 +11,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { cn } from '@/lib/utils'
-import { formatMeasure, formatPropertyValue } from '../lib/format-value'
+import { formatMeasure } from '../lib/format-value'
 import { readableElementName } from '../lib/model-menu'
 import { ERROR_FREE_MINIMUM_SCORE } from '@/lib/bim/health-score'
 import type { BimModelSummary } from '@/lib/bim/types'
-import { CopyableValue } from '@/components/ui/copyable-value'
 import type { BimHealth } from '@/lib/bim/validate'
 import {
   flattenSpatialTree,
@@ -23,7 +22,6 @@ import {
   shortIfcType,
   type BimViewerElement,
 } from '../lib/model-index'
-import type { BimElementDetail } from '../hooks/use-bim-model'
 
 interface StatProps {
   label: string
@@ -92,13 +90,6 @@ export function IfcModelOverview({ summary, filename }: IfcModelOverviewProps): 
         {facts.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 border-b py-1 last:border-b-0">
             <dt className="text-muted-foreground">{label}</dt>
-            {/*
-              Wraps, where it used to truncate behind a `title`. A `title` is a
-              hover, and a phone has none: a long author, an application name or
-              a file description ended in an ellipsis that nothing could expand.
-              `min-w-0 break-words` lets a flex child shrink and break a long
-              unbroken token instead of pushing the row wider than the screen.
-            */}
             <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
           </div>
         ))}
@@ -115,7 +106,6 @@ export function IfcModelOverview({ summary, filename }: IfcModelOverviewProps): 
 
 export interface IfcModelHealthPanelProps {
   health: BimHealth
-  compact?: boolean
   onShowElements?: (globalIds: string[]) => void
 }
 
@@ -138,14 +128,11 @@ function healthBadgeVariant(score: number): 'destructive' | 'warning' | 'success
 
 export function IfcModelHealthPanel({
   health,
-  compact = false,
   onShowElements,
 }: IfcModelHealthPanelProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const order = { error: 0, warning: 1, info: 2 } as const
-  const issues = [...health.issues]
-    .filter((issue) => !compact || issue.severity !== 'info')
-    .sort((a, b) => order[a.severity] - order[b.severity])
+  const issues = [...health.issues].sort((a, b) => order[a.severity] - order[b.severity])
 
   return (
     <section aria-labelledby="bim-health-heading" className="space-y-2">
@@ -180,13 +167,6 @@ export function IfcModelHealthPanel({
                 key={`${issue.rule}-${issue.detail ?? ''}`}
                 className="flex items-start gap-2 rounded-md border p-2 text-sm"
               >
-                {/*
-                  `role="img"` with the label, not a bare `aria-label` on an
-                  `<svg>`: a label on an element with no role is unreliably
-                  exposed, and the severity word appears nowhere else in the
-                  row — so "Fehler", "Warnung" and "Hinweis" were all silent
-                  and every health finding sounded equally serious.
-                */}
                 <Icon
                   role="img"
                   className={cn('mt-0.5 size-4 shrink-0', SEVERITY_CLASS[issue.severity])}
@@ -414,13 +394,6 @@ export function IfcElementTable({
           : filtered.length === 1
             ? t('elements.countOne', { shown: shown.length, total: filtered.length })
             : t('elements.count', { shown: shown.length, total: filtered.length })}
-        {/*
-          `total` is a count over the STORED rows, which stop at the
-          extraction cap — so "300 von 10.000" was a fraction of a fraction,
-          and the type filter beside it is built from the same set, so a type
-          that exists only past the cap is missing from the filter entirely.
-          The Überblick tab says this; the Struktur tab did not.
-        */}
         {truncatedAt !== null && ` · ${t('overview.truncated', { limit: truncatedAt })}`}
       </p>
       <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
@@ -439,10 +412,6 @@ export function IfcElementTable({
             </tr>
           </thead>
           <tbody>
-            {/*
-              Three different reasons for an empty table, and only one of them
-              is about the reader's filter. It used to be the only one rendered.
-            */}
             {shown.length === 0 && (
               <tr>
                 <td colSpan={3} className="px-2 py-6 text-center text-muted-foreground">
@@ -477,20 +446,7 @@ export function IfcElementTable({
               >
                 <td className="px-2 py-1 text-muted-foreground">{shortIfcType(element.ifcType)}</td>
                 <td className="px-2 py-1">
-                  {/*
-                    A real button, not a click handler on the row. The row's
-                    own `onClick` keeps the whole row clickable for a mouse,
-                    but a `<tr onClick>` is reachable by nothing else: no Tab
-                    stop, no Enter, and nothing announced to a screen reader —
-                    the element list was mouse-only, and it is the primary way
-                    into every other surface on this page.
-
-                    `aria-current` sits here rather than `aria-selected` on the
-                    row: `role="row"` inside a `role="table"` does not support
-                    `aria-selected`, so it was dropped from the accessibility
-                    tree and the selected element was conveyed by `bg-muted`
-                    alone — invisible to a reader who cannot see it.
-                  */}
+                  {/* A button, since a keyboard cannot reach a row; aria-current, since a row in a table takes no aria-selected. */}
                   <button
                     type="button"
                     onClick={() => onSelect(element)}
@@ -507,114 +463,5 @@ export function IfcElementTable({
         </table>
       </div>
     </section>
-  )
-}
-
-export interface IfcPropertyPanelProps {
-  element: BimElementDetail | null
-  isLoading: boolean
-  error: string | null
-}
-
-export function IfcPropertyPanel({ element, isLoading, error }: IfcPropertyPanelProps): JSX.Element {
-  const t = useTranslations(bimCopy)
-  const { locale } = useLocale()
-
-  if (error) {
-    return <p className="text-sm text-destructive">{t('properties.loadFailed')}</p>
-  }
-  if (!element) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {isLoading ? '…' : t('properties.none')}
-      </p>
-    )
-  }
-
-  const identity: Array<[string, ReactNode]> = [
-    [t('properties.ifcType'), element.ifcType],
-    [t('properties.globalId'), <CopyableValue key="gid" value={element.globalId} className="font-mono" />],
-    [t('properties.predefinedType'), element.predefinedType ?? '—'],
-    [t('properties.typeName'), element.typeName ?? '—'],
-    [t('properties.tag'), element.tag ?? '—'],
-    [t('properties.storey'), element.storeyName ?? '—'],
-  ]
-
-  return (
-    <div className="space-y-4 text-sm">
-      <div>
-        <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-          {t('properties.identity')}
-        </h3>
-        <dl className="space-y-0.5">
-          {identity.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-3">
-              <dt className="text-muted-foreground shrink-0">{label}</dt>
-              <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      {element.materials.length > 0 && (
-        <div>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-            {t('properties.materials')}
-          </h3>
-          <ol className="list-inside list-decimal space-y-0.5">
-            {element.materials.map((material) => (
-              <li key={material}>{material}</li>
-            ))}
-          </ol>
-        </div>
-      )}
-
-      {element.classifications.length > 0 && (
-        <div>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-            {t('properties.classifications')}
-          </h3>
-          <ul className="space-y-0.5">
-            {element.classifications.map((classification) => (
-              <li key={`${classification.system}-${classification.identification}`}>
-                <span className="font-medium">{classification.identification ?? '—'}</span>{' '}
-                {classification.name ?? ''}{' '}
-                <span className="text-muted-foreground">{classification.system ?? ''}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {Object.entries(element.properties).map(([setName, properties]) => (
-        <div key={setName}>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">{setName}</h3>
-          <dl className="space-y-0.5">
-            {Object.entries(properties).map(([name, value]) => (
-              <div key={name} className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{name}</dt>
-                <dd className="text-right font-medium">{formatPropertyValue(value, locale)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
-
-      {Object.entries(element.quantities).map(([setName, quantities]) => (
-        <div key={setName}>
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">{setName}</h3>
-          <dl className="space-y-0.5">
-            {Object.entries(quantities).map(([name, value]) => (
-              <div key={name} className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{name}</dt>
-                <dd className="text-right font-medium tabular-nums">
-                  {value.toLocaleString(locale, { maximumFractionDigits: 3, signDisplay: 'negative' })}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
-    </div>
   )
 }

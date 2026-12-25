@@ -7,8 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./document-search', () => ({ listSearchDocumentsForExport: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/i18n/server', () => ({ getLocale: vi.fn().mockResolvedValue('de') }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn().mockResolvedValue('Europe/Vienna') }))
 
+import { translatorFor } from '@/i18n/namespace'
 import { dossierCopy } from '@/i18n/namespaces/dossier'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { searchExportCopy } from '@/i18n/namespaces/search-export'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -49,7 +52,17 @@ const hit = (overrides: Partial<DocumentHit> = {}): DocumentHit => ({
   ...overrides,
 })
 
-const de = { dossier: dossierCopy.messages.de, searchExport: searchExportCopy.messages.de }
+const de = {
+  dossier: dossierCopy.messages.de,
+  searchExport: searchExportCopy.messages.de,
+  files: translatorFor(filesCopy, 'de'),
+  timeZone: 'Europe/Vienna',
+}
+
+function columnOf(csv: string, header: string): string[] {
+  const rows = csv.replace('\uFEFF', '').trimEnd().split('\r\n').map((line) => line.split(';').map((cell) => cell.slice(1, -1)))
+  return rows.slice(1).map((row) => row[rows[0].indexOf(header)])
+}
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -60,9 +73,13 @@ describe('renderPlanListCsv', () => {
       [hit({ newest: { ...newest, standing: 'open' } }), hit({ newest: { ...newest, standing: 'unclear' } }), hit({ superseded: true })],
       de
     )
-    const rows = csv.replace('\uFEFF', '').trimEnd().split('\r\n').map((line) => line.split(';').map((cell) => cell.slice(1, -1)))
-    const current = rows[0].indexOf('Aktuelle Fassung')
-    expect(rows.slice(1).map((row) => row[current])).toEqual(['neuere liegt vor, nicht bestätigt', 'unklar', 'nein'])
+    expect(columnOf(csv, 'Aktuelle Fassung')).toEqual(['neuere liegt vor, nicht bestätigt', 'unklar', 'nein'])
+  })
+
+  it('writes the upload day of the office and the status in words', () => {
+    const csv = renderPlanListCsv([hit({ uploadedAt: '2026-07-01T22:30:00.000Z' }), hit({ status: 'quarantined' }), hit({ status: 'stored' })], de)
+    expect(columnOf(csv, 'Hochgeladen')).toEqual(['2026-07-02', '2026-10-20', '2026-10-20'])
+    expect(columnOf(csv, 'Status')).toEqual(['Zitierbar', 'Zurückgehalten', 'Abgelegt'])
   })
 
   it('writes a German-locale CSV: BOM, German headers, semicolons, the register in order', () => {
@@ -97,11 +114,11 @@ describe('renderPlanListWorkbook', () => {
 })
 
 describe('exportPlanList', () => {
-  it('names the file by the day, and records counts and the scope kind only', async () => {
+  it('names the file by the day of the office, and records counts and the scope kind only', async () => {
     vi.mocked(listSearchDocumentsForExport).mockResolvedValue({ scope: { kind: 'office' }, hits: [hit()] })
     const session = { organizationId: 'org_1', userId: 'user_1', email: 'lena@example.at' } as AuthorizedSession
 
-    const file = await exportPlanList(session, {}, { text: 'Grundriss' }, 'csv', undefined, new Date('2026-10-27T09:00:00Z'))
+    const file = await exportPlanList(session, {}, { text: 'Grundriss' }, 'csv', undefined, new Date('2026-10-26T23:30:00Z'))
 
     expect(file.filename).toBe('Planliste 2026-10-27.csv')
     expect(file.mediaType).toContain('text/csv')

@@ -53,6 +53,7 @@ class RunReport:
 @dataclass
 class _Collection:
     organization_id: str
+    loaded_at: float
     rows: list[Any]
     cards: dict[str, dict[str, Any]]
     descriptions: dict[str, str] = field(default_factory=dict)
@@ -81,9 +82,29 @@ def collection_rows(collection: str) -> list[Any]:
 
 
 def _load(collection: str, organization_id: str) -> _Collection:
+    loaded_at = time.time()
     queue.remember_collection(collection, organization_id)
+    cards, descriptions, owned = _read_cards(collection, organization_id)
+    return _Collection(organization_id, loaded_at, collection_rows(collection), cards, descriptions, owned)
+
+
+def _read_cards(
+    collection: str, organization_id: str
+) -> tuple[dict[str, dict[str, Any]], dict[str, str], set[str] | None]:
+    carded = queue.carded_folders(collection)  # before the cards: a card is stored ahead of its manifest
     cards, descriptions, owned = client.read_collection(organization_id, collection)
-    return _Collection(organization_id, collection_rows(collection), cards, descriptions, owned)
+    if owned is not None:
+        _drop_points_without_a_card(collection, carded, cards)
+    return cards, descriptions, owned
+
+
+def _drop_points_without_a_card(collection: str, carded: set[str], cards: Iterable[str]) -> None:
+    from knowledge_layer.vector_store import folder_key
+
+    in_use = {folder_key(path) for path in cards}
+    for path in sorted(carded.difference(cards)):
+        if folder_key(path) in in_use or _drop_point(collection, path):
+            queue.delete_manifest(collection, path)
 
 
 def _publish_point(collection: str, card: dict[str, Any]) -> None:
@@ -112,20 +133,22 @@ def _restamp_point(collection: str, folder_path: str, status: str) -> None:
         logger.warning("folder cards: could not restamp the point of %s in %s", folder_path, collection, exc_info=True)
 
 
-def _drop_point(collection: str, folder_path: str) -> None:
+def _drop_point(collection: str, folder_path: str) -> bool:
     try:
         from knowledge_layer.vector_store import delete_folder_card
         from knowledge_layer.vector_store import get_store
 
         delete_folder_card(get_store(), collection, folder_path)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 — its manifest stays, so the next read of the collection tries again
         logger.warning("folder cards: could not delete the point of %s in %s", folder_path, collection, exc_info=True)
+        return False
+    return True
 
 
 def _mark_parent(folder: queue.Due, context: _Collection) -> None:
     parent = queue.parent_of(folder.folder_path)
     if parent:
-        queue.mark(folder.collection, [parent], context.organization_id, with_ancestors=False)
+        queue.mark(folder.collection, [parent], context.organization_id, with_ancestors=False, now=context.loaded_at)
 
 
 def _restamp(folder: queue.Due, context: _Collection, existing: dict[str, Any], status: str) -> None:
@@ -151,8 +174,8 @@ def _restamp(folder: queue.Due, context: _Collection, existing: dict[str, Any], 
 def _drop(folder: queue.Due, context: _Collection, existing: dict[str, Any] | None) -> Outcome:
     if existing is not None:
         client.delete_card(context.organization_id, folder.collection, folder.folder_path)
-        _drop_point(folder.collection, folder.folder_path)
-        queue.delete_manifest(folder.collection, folder.folder_path)
+        if _drop_point(folder.collection, folder.folder_path):
+            queue.delete_manifest(folder.collection, folder.folder_path)
         context.cards.pop(folder.folder_path, None)
         _mark_parent(folder, context)
     return "skipped"
@@ -216,6 +239,11 @@ def _stored_manifest(folder: queue.Due) -> incremental.Manifest | None:
         return None
 
 
+def _publish_moved_card(folder: queue.Due, card: dict[str, Any], inputs: FolderInputs) -> None:
+    _publish_point(folder.collection, card)
+    queue.put_manifest(folder.collection, folder.folder_path, incremental.manifest_of(inputs).to_json())
+
+
 def _prune(
     folder: queue.Due,
     context: _Collection,
@@ -266,9 +294,12 @@ async def _build(folder: queue.Due, context: _Collection, llm: Any, report: RunR
     outcome, digest = _decide(inputs, existing)
     if outcome == "skipped":
         return await asyncio.to_thread(_drop, folder, context, existing)
+    written_from = await asyncio.to_thread(_stored_manifest, folder)
     if outcome is not None:
+        if existing is not None and written_from is None:
+            await asyncio.to_thread(_publish_moved_card, folder, existing, inputs)
         return outcome
-    update = incremental.plan(existing, await asyncio.to_thread(_stored_manifest, folder), inputs)
+    update = incremental.plan(existing, written_from, inputs)
     if update.mode == "prune" and existing is not None and names_removed(existing["abstract"], update.diff.removed):
         update = incremental.Plan("incremental", update.diff, increments=update.increments + 1, reason="named removal")
     if update.mode == "prune" and existing is not None:
@@ -304,7 +335,6 @@ def _give_up(folder: queue.Due, context: _Collection) -> None:
 
 
 async def _settle(folder: queue.Due, context: _Collection, llm: Any, report: RunReport, final: bool) -> Outcome:
-    started = time.time()
     try:
         outcome = await _build(folder, context, llm, report)
     except Exception as error:  # noqa: BLE001
@@ -313,7 +343,7 @@ async def _settle(folder: queue.Due, context: _Collection, llm: Any, report: Run
         if final:
             await asyncio.to_thread(_give_up, folder, context)
         return "failed"
-    await asyncio.to_thread(queue.finish, folder.collection, folder.folder_path, started)
+    await asyncio.to_thread(queue.finish, folder.collection, folder.folder_path, context.loaded_at)
     return outcome
 
 
@@ -424,7 +454,7 @@ def _folders(rows: list[Any]) -> set[str]:
 
 def reconcile_collection(collection: str, organization_id: str) -> int:
     rows = collection_rows(collection)
-    cards, descriptions, owned = client.read_collection(organization_id, collection)
+    cards, descriptions, owned = _read_cards(collection, organization_id)
     due: list[str] = []
     for path in sorted(_folders(rows) | set(cards)):
         if owned is not None and path not in owned:

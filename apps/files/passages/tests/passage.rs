@@ -575,6 +575,30 @@ fn a_clause_over_many_pages_is_cited_by_the_pages_each_part_is_on() -> Fallible 
 }
 
 #[test]
+fn a_section_over_many_pages_is_cited_by_the_pages_each_part_is_on() -> Fallible {
+    let sentence = |on: u32, at: u32| format!("Auf Seite {on} steht Satz {at} über die Brandwand des Bauteils.");
+    let mut pages = report();
+    for on in 3..=12 {
+        let lines: Vec<String> = (0..7).map(|at| sentence(on, at)).collect();
+        let heading = (on == 3).then_some(("3 Brandwände", true));
+        let borrowed: Vec<(&str, bool)> = heading.into_iter().chain(lines.iter().map(|line| (line.as_str(), false))).collect();
+        pages.push(page(on, vec![text(20.0, &borrowed)]));
+    }
+    let passages = cut_named(&pages, Source::Office, Label::default());
+    let parts: Vec<&Passage> = passages.iter().filter(|passage| clause_of(passage).as_deref() == Some("3")).collect();
+    assert!(parts.len() > 2, "the section is cut into parts");
+    for part in &parts {
+        let (first, last) = span(part)?;
+        assert_eq!(part.page, first);
+        for on in 3..=12 {
+            let holds = (0..7).any(|at| part.text.contains(&sentence(on, at)));
+            assert_eq!(holds, (first..=last).contains(&on), "page {on} is inside {first}–{last} exactly when the part holds its text");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_table_continued_over_pages_cites_each_part_by_its_own_pages() -> Fallible {
     let row = |on: u32, at: u32| vec![format!("Raum {on}.{at:02}"), format!("Büro mit Fenster nach Süden und einer Fläche von {at},5 m²"), "EI 30".to_owned()];
     let mut pages = report();
@@ -819,6 +843,46 @@ fn a_last_clause_set_over_two_lines_in_the_contents_keeps_its_text() -> Fallible
     let passages = cut_named(&pages, Source::Law, GUIDELINE);
     assert_eq!(title_over(&passages, "zu lüften")?.0.as_deref(), Some("Zusätzliche Anforderungen an Garagen für gasbetriebene Kraftfahrzeuge"));
     assert_eq!(clause_of(found(&passages, "Die Skizzen")?), None);
+    Ok(())
+}
+
+#[test]
+fn text_beside_the_contents_on_their_page_is_cut_like_any_other() -> Fallible {
+    let entry = |title: &str, at: u32| format!("{title} {} {at}", ".".repeat(40));
+    let first = [
+        "Leitfaden für Umbauten".to_owned(),
+        "Dieser Leitfaden ersetzt die Fassung aus dem Vorjahr.".to_owned(),
+        "Inhaltsverzeichnis".to_owned(),
+        entry("0 Vorbemerkungen", 1),
+        entry("1 Begriffe", 2),
+        entry("2 Abstände", 2),
+        entry("3 Fluchtwege", 2),
+        entry("4 Löschwasser", 2),
+        entry("5 Rauchableitung", 2),
+        "0 Vorbemerkungen".to_owned(),
+        "Die Vorbemerkungen gelten für alle Punkte.".to_owned(),
+    ];
+    let first: Vec<(&str, bool)> = first.iter().map(|line| (line.as_str(), false)).collect();
+    let second = [
+        ("1 Begriffe", false),
+        ("Es gelten die Begriffsbestimmungen.", false),
+        ("2 Abstände", false),
+        ("Die Abstände sind einzuhalten.", false),
+        ("3 Fluchtwege", false),
+        ("Die Fluchtwege sind freizuhalten.", false),
+        ("4 Löschwasser", false),
+        ("Das Löschwasser ist vorzuhalten.", false),
+        ("5 Rauchableitung", false),
+        ("Rauch ist abzuleiten.", false),
+    ];
+    let passages = cut_named(&[page(1, vec![text(20.0, &first)]), page(2, vec![text(20.0, &second)])], Source::Law, Label::default());
+    assert_eq!(clause_of(found(&passages, "gelten für alle Punkte")?).as_deref(), Some("0"));
+    assert_eq!(clause_of(found(&passages, "Es gelten die Begriffsbestimmungen")?).as_deref(), Some("1"));
+    assert_eq!(found(&passages, "aus dem Vorjahr")?.text, "Leitfaden für Umbauten\nDieser Leitfaden ersetzt die Fassung aus dem Vorjahr.");
+    assert!(
+        passages.iter().all(|passage| !passage.text.contains("....") && !passage.text.contains("Inhaltsverzeichnis")),
+        "the list itself is no text: {passages:?}"
+    );
     Ok(())
 }
 

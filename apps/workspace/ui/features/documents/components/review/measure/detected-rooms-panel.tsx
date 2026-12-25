@@ -8,7 +8,7 @@ import { StackedLabel } from '@/components/ui/stacked-label'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { TapeRequestError } from '@/lib/drawing-tape/client'
+import { RequestError } from '@/lib/api/json-client'
 import type { DetectedRoom, TapeRooms } from '@/lib/drawing-tape/wire'
 import { cn } from '@/lib/utils'
 import type { DetectedRooms } from '../../../hooks/use-detected-rooms'
@@ -156,7 +156,7 @@ function FoundActions({ rooms, found, names }: { rooms: DetectedRooms; found: Ta
       const changed = kept.skipped.filter((skip) => skip.reason === 'changed').length
       if (changed > 0) toast.warning(t(`${roomKey}.changed`, { count: changed }), reviewToast())
     } catch (error) {
-      const stale = error instanceof TapeRequestError && error.status === 409
+      const stale = error instanceof RequestError && error.status === 409
       toast.error(t(stale ? `${roomKey}.keepStale` : `${roomKey}.keepFailed`), reviewToast())
     }
   }

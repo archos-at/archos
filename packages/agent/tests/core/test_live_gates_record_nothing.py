@@ -5,14 +5,14 @@ from unittest.mock import patch
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
 from agent.common import envelope_gates
-from agent.common.answer_envelope import SUMMARY_MAX_CHARS
+from agent.common.answer_envelope import TOPIC_MAX_CHARS
 from agent.common.answer_envelope import AnswerMeta
 from agent.core.deep.middleware.settle import _gated
 from agent.core.live_answer import LiveAnswer
 
 PROSE = "In GK 4 darf der Fluchtweg höchstens 40 m lang sein [1]."
 SOURCES = "**Quellen:**\n- [1] oib-rl_2.pdf, p.12"
-FIELDS = {"kind": "direct", "summary": "Zu lang. " * (SUMMARY_MAX_CHARS // 4)}
+FIELDS = {"kind": "direct", "topic": "Zu lang. " * (TOPIC_MAX_CHARS // 4)}
 
 
 def _registry() -> SourceRegistry:
@@ -36,5 +36,5 @@ def test_the_live_masthead_and_settle_record_no_drop_and_the_finished_answer_rec
         assert settled is not None  # the settle did gate the masthead again
         assert emitted.call_count == 0
 
-        _gated(AnswerMeta.model_validate(FIELDS), PROSE + "\n\n" + SOURCES, registry, lookup_found_nothing=False)
-    emitted.assert_called_once_with(field="summary", reason="too_long")
+        _gated(AnswerMeta.model_validate(FIELDS), registry, lookup_found_nothing=False)
+    emitted.assert_called_once_with(field="topic", reason="too_long")

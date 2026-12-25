@@ -8,7 +8,7 @@ vi.mock('@/lib/documents/revision-compare-service', () => ({ postToBackend: vi.f
 vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn(async () => true) }))
 vi.mock('./annotation-access', () => ({ PERSON: { kind: 'person' }, isAssignable: vi.fn(async () => true) }))
 vi.mock('./annotation-events', () => ({ announce: vi.fn(), markEvent: vi.fn() }))
-vi.mock('./annotation-notifications', () => ({ traceSettled: vi.fn() }))
+vi.mock('./annotation-notifications', () => ({ traceCarried: vi.fn() }))
 vi.mock('./carry', () => ({ replacingDocumentOf: vi.fn(async () => null) }))
 vi.mock('./carry-repository', () => ({ carryInPlace: vi.fn(async () => true), markCarryPlace: vi.fn() }))
 vi.mock('./mentions', () => ({ keepMentions: vi.fn(async () => []) }))
@@ -25,6 +25,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { markEvent } from './annotation-events'
+import { traceCarried } from './annotation-notifications'
 import { replacingDocumentOf } from './carry'
 import { arrivalPlace, carriedOnArrival, carryOnArrival, type Arrival, type ComparedPage } from './carry-on-arrival'
 import { carryInPlace, markCarryPlace } from './carry-repository'
@@ -117,6 +118,16 @@ describe('carrying on arrival', () => {
       place: { page: 2, x: 0.1, y: 0.2 },
     })
     expect(markCarryPlace).toHaveBeenCalledWith('org-1', 'ann_on_d', 'unchecked')
+  })
+
+  it('asks the people of the carried Anmerkung again on the newer document, as a carry by hand does', async () => {
+    const C = doc('doc_c', 'v1')
+    const copy = { id: 'ann_on_c', assigneeUserId: 'jakob' } as unknown as AnnotationRecord
+    vi.mocked(carryAnnotationToDocument).mockResolvedValueOnce(copy)
+
+    await carryOnArrival(SESSION, { ...ARRIVAL, newer: C, newerVersionId: 'v1' }, [aligned])
+
+    expect(traceCarried).toHaveBeenCalledExactlyOnceWith(SESSION, 'ann_7', C, copy, { kind: 'person' })
   })
 
   it('carries nothing for a person who may not write the newer document', async () => {

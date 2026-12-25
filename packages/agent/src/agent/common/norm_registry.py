@@ -22,7 +22,6 @@ from agent.common.legacy_lane_names import LEGACY_AGENT_AUTHORED_LANE
 from agent.common.oib_file_names import canonical_oib_file_name
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
 from agent.common.source_kinds import AGENT_AUTHORED_LANE_LABEL
-from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import MAIL_LANE
 from agent.common.source_kinds import MAIL_LANE_LABEL
 from agent.common.source_kinds import MAIL_SOURCE_FORMAT
@@ -133,8 +132,6 @@ class NormEntry(BaseModel):
 
 class NormsFile(BaseModel):
     version: int = 1
-    corpus_collection: str = BASE_CORPUS_COLLECTION
-    language: str = ""
     states: dict[str, str | None] = Field(default_factory=dict)
 
     @field_validator("states", mode="before")
@@ -144,20 +141,11 @@ class NormsFile(BaseModel):
             return value
         return {normalize_profile_token("federal_state", str(token)): name for token, name in value.items()}
 
-    corpus_note: str = ""
-    doctrine: str = ""
-    parcel_tags: list[str] = Field(default_factory=list)
     entries: list[NormEntry] = Field(default_factory=list)
 
 
 class NormRegistry(BaseModel):
     entries: list[NormEntry] = Field(default_factory=list)
-
-    def by_id(self, entry_id: str) -> NormEntry | None:
-        for entry in self.entries:
-            if entry.id == entry_id:
-                return entry
-        return None
 
 
 def _normalize(text: str) -> str:

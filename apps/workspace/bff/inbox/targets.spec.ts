@@ -17,6 +17,7 @@ import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
 import { getOwnProductFeedback } from '@/lib/product-feedback/repository'
 import { resolveResourceAccess } from '@/lib/sharing/access'
 import { describeResource } from '@/lib/sharing/registry'
+import { minutesPageHref } from '@/features/documents/lib/minutes-href'
 import { INBOX_TARGET_REGISTRY, findInboxTarget, type InboxTargetLinkContext } from './targets'
 
 function makeSession(organizationId = 'org_1'): AuthorizedSession {
@@ -192,6 +193,14 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
     access!.deepLink(context)
     return deepLink.mock.calls.at(-1)?.[1]
   }
+
+  it('opens sent minutes on their own page', async () => {
+    vi.mocked(resolveResourceAccess).mockResolvedValue(reachable)
+    const access = await INBOX_TARGET_REGISTRY.document.resolve(makeSession(), 'res_1')
+    expect(access!.deepLink({ itemType: 'drawing_review.minutes_sent', anchorId: 'minutes-1' })).toBe(
+      minutesPageHref('res_1', { minutesId: 'minutes-1' })
+    )
+  })
 
   it.each(['agent.asks_you', 'agent.work_done', 'agent.work_failed', 'annotation.assigned_to_you', 'annotation.activity'] as const)(
     'opens a document at the mark for %s',

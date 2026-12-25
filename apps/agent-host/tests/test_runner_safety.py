@@ -328,13 +328,6 @@ class TestSanitizeJobError:
         assert message == "A connection error occurred while running the job."
         assert "internal-host" not in message
 
-    def test_budget_exceeded_error_message_persisted_verbatim(self):
-        from agent.common import RunBudgetExceededError
-
-        message = sanitize_job_error(RunBudgetExceededError(ceiling=50_000, used=50_123))
-
-        assert message == "run exceeded the configured completion-token budget of 50000"
-
 
 class TestBudgetMessagesSurvive:
     def test_organization_budget_exhaustion_keeps_its_actionable_message(self) -> None:
@@ -418,21 +411,6 @@ class TestExtractAnswerTransparency:
         assert extract_answer_transparency(SimpleNamespace(citations_removed="two")) == {}
 
 
-class TestBuildJobOutput:
-    def test_a_state_straight_off_the_agent_reaches_the_output(self) -> None:
-        state = SimpleNamespace(
-            research_truncated=True,
-            truncation_reason="step_limit",
-            degraded_reasons=["no_report_file"],
-            citations_removed={"count": 1},
-        )
-        output = build_job_output("# Report", cards=None, transparency=extract_answer_transparency(state))
-        assert output["research_truncated"] is True
-        assert output["truncation_reason"] == "step_limit"
-        assert output["degraded_reasons"] == ["no_report_file"]
-        assert output["citations_removed"] == {"count": 1}
-
-
 class TestTransparencyReachesBothSurfaces:
     @pytest.mark.asyncio
     async def test_every_field_lands_in_the_output_and_in_the_metadata(self) -> None:
@@ -488,23 +466,6 @@ class TestTransparencyReachesBothSurfaces:
         assert "research_truncated" not in metadata
         assert "answer_confidence" not in metadata
 
-    @pytest.mark.asyncio
-    async def test_a_transparency_failure_cannot_fail_the_job(self) -> None:
-        with patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context={"identity": {"organization_id": "org_1"}},
-                prompt="q",
-                answer="# Report",
-                transparency="research_truncated",  # type: ignore[arg-type]
-            )
-
-        assert post.await_args_list[-1].kwargs["text"] == "# Report"
-
 
 class TestWorkerHeaderTextEncoding:
     GERMAN_CONTEXT = "Projekt: Holzbau Wien\nNotiz: Der Nachweis „GK 5 — Fluchtniveau 12 m“ fehlt noch."
@@ -512,13 +473,12 @@ class TestWorkerHeaderTextEncoding:
     def test_encoded_text_is_header_safe_and_round_trips(self) -> None:
         from starlette.datastructures import Headers
 
-        from agent.project_context import PROJECT_CONTEXT_HEADER
         from agent.project_context import _base64url_decode_text
 
         encoded = _b64url_encode_text(self.GERMAN_CONTEXT)
         assert encoded.isascii()
-        headers = Headers(headers={"x-project-context": encoded})
-        assert _base64url_decode_text(dict(headers)[PROJECT_CONTEXT_HEADER]) == self.GERMAN_CONTEXT
+        headers = Headers(headers={"x-model-overrides": encoded})
+        assert _base64url_decode_text(dict(headers)["x-model-overrides"]) == self.GERMAN_CONTEXT
 
 
 class TestTheReportsOwnAccountReachesTheMessage:

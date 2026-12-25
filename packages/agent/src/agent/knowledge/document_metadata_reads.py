@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC
 from datetime import date
 from datetime import datetime
@@ -170,4 +171,4 @@ async def get_all_async(store, collection: str) -> list[AvailableDocument]:
             return store._attach_supersedes([store._row_to_document(row, collection) for row in result])
     except Exception as e:
         logger.warning("Failed to get metadata async for %s: %s", collection, e)
-        return store.get_all(collection)
+        return await asyncio.to_thread(store.get_all, collection)

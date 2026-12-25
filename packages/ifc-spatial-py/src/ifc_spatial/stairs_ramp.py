@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -25,7 +26,6 @@ from .envelope import computed
 from .envelope import declared
 from .envelope import undecidable
 from .geometry import triangle_normals_areas
-from .model import DeclaredQuantity
 from .model import SpatialModel
 from .operators import _geometry_or_answer
 from .operators import _require
@@ -76,7 +76,6 @@ def _running_surface(model: SpatialModel, element: Any) -> _Running | None:
     rise = float(vertices[:, 2].max() - vertices[:, 2].min())
 
     return _Running(
-        global_id=element.GlobalId,
         normal=normal,
         rise=rise,
         run=run,
@@ -173,15 +172,7 @@ def ramp_slope(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
 
     block, conflict = _reconcile(
         steepest["slopePercent"],
-        None
-        if declared_slope is None
-        else DeclaredQuantity(
-            path=declared_slope.path,
-            value=math.tan(declared_slope.value) * 100.0,
-            raw=declared_slope.raw,
-            scale=declared_slope.scale,
-            unit_label=declared_slope.unit_label,
-        ),
+        None if declared_slope is None else replace(declared_slope, value=math.tan(declared_slope.value) * 100.0),
         subject_id=global_id,
         declared_on=declared_on,
         method=method,
@@ -240,7 +231,7 @@ def _rakes_of(model: SpatialModel, element: Any) -> tuple[list[_Rake], list[str]
         return ([rake] if rake is not None else []), []
 
     body = _read_body(model, element)
-    rakes = [rake for flight in body.flights if (rake := _flight_rake(element, flight)) is not None]
+    rakes = [rake for flight in body.flights if (rake := _flight_rake(flight)) is not None]
     return rakes, body.refusals
 
 
@@ -268,17 +259,10 @@ def _ramp_rake(model: SpatialModel, element: Any) -> _Rake | None:
             pitch * high + across * left + surface.normal * height,
         ]
     )
-    return _Rake(
-        global_id=element.GlobalId,
-        corners=corners,
-        normal=surface.normal,
-        pitch=pitch,
-        length=high - low,
-        width=right - left,
-    )
+    return _Rake(corners=corners, normal=surface.normal, length=high - low)
 
 
-def _flight_rake(element: Any, flight: _Flight) -> _Rake | None:
+def _flight_rake(flight: _Flight) -> _Rake | None:
     if len(flight.nosings) < 2:
         return None
     first, last = flight.nosings[0], flight.nosings[-1]
@@ -299,14 +283,7 @@ def _flight_rake(element: Any, flight: _Flight) -> _Rake | None:
     corners = np.array(
         [base_first - across * half, base_first + across * half, base_last + across * half, base_last - across * half]
     )
-    return _Rake(
-        global_id=element.GlobalId,
-        corners=corners,
-        normal=normal,
-        pitch=pitch,
-        length=length,
-        width=flight.clear_width,
-    )
+    return _Rake(corners=corners, normal=normal, length=length)
 
 
 def _rake_samples(rake: _Rake) -> np.ndarray:

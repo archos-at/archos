@@ -97,9 +97,6 @@ export const chat: typeof en.chat = {
     placeholderPersonal: 'Fragen Sie {productName} etwas …',
     placeholderSubject: 'Frage stellen …',
     placeholderResting: 'Weiterfragen …',
-    sources: 'Datengrundlage',
-    sourcesAria: 'Datengrundlage – {enabled} von {total} Quellen aktiv. Öffnet die Datenquellen.',
-    sourcesActiveMobile: '{count, plural, one {# Quelle} other {# Quellen}} aktiv',
   },
   dictation: {
     start: 'Diktieren',
@@ -420,6 +417,10 @@ export const chat: typeof en.chat = {
     replaceDescription: 'Die Ansicht schlägt diese Frage vor: „{text}“. Im Eingabefeld steht schon ein Entwurf.',
     replace: 'Entwurf ersetzen',
     keep: 'Entwurf behalten',
+  },
+  draftKept: {
+    title: 'Im Eingabefeld steht noch ein Entwurf',
+    description: 'Nicht eingefügt: „{text}“',
   },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
@@ -1048,18 +1049,13 @@ export const chat: typeof en.chat = {
         someone: 'jemand',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'hohe Sicherheit',
-      confidenceMedium: 'mittlere Sicherheit',
-      confidenceLow: 'geringe Sicherheit',
-    },
     schematics: {
       daylight: {
         glassArea: 'Lichteintrittsfläche',
         window: 'Fenster',
         obstruction: 'Lichteinfall 45° — {label}',
         requiredArea:
-          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² (10 %).',
+          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² ({share} %).',
         obstructionPierces: 'Die Verschattung durchdringt den 45°-Lichteinfallskegel.',
       },
       egress: {
@@ -1434,9 +1430,7 @@ export const chat: typeof en.chat = {
         taskDelete: { doing: 'Löscht eine Aufgabe', done: 'Aufgabe gelöscht', name: 'Aufgabe löschen' },
         taskRun: { doing: 'Startet eine Aufgabe jetzt', done: 'Aufgabe gestartet', name: 'Aufgabe jetzt starten' },
         taskRunCancel: { doing: 'Stoppt einen Lauf', done: 'Lauf gestoppt', name: 'Lauf stoppen' },
-        taskRunAddDocument: { doing: 'Gibt einem Lauf ein Dokument dazu', done: 'Dokument zum Lauf gegeben', name: 'Dokument zum Lauf geben' },
         taskRunReview: { doing: 'Nimmt einen Lauf ab', done: 'Lauf abgenommen', name: 'Lauf abnehmen' },
-        taskRunWriteNow: { doing: 'Lässt den Lauf jetzt berichten', done: 'Bericht angestoßen', name: 'Jetzt berichten lassen' },
         taskTemplatesRead: { doing: 'Liest die Aufgabenvorlagen', done: 'Aufgabenvorlagen gelesen', name: 'Aufgabenvorlagen lesen' },
         taskTemplateSave: { doing: 'Speichert eine Aufgabe als Vorlage', done: 'Vorlage gespeichert', name: 'Aufgabe als Vorlage speichern' },
         taskTemplateUpdate: { doing: 'Ändert eine Aufgabenvorlage', done: 'Vorlage geändert', name: 'Aufgabenvorlage ändern' },
@@ -2280,11 +2274,8 @@ export const chat: typeof en.chat = {
     },
     researchQueueFull: {
       title: 'Recherche ausgelastet',
-      full: 'Die Recherche-Warteschlange ist gerade voll.',
       message:
         'Die Recherche-Warteschlange ist gerade voll. Bitte senden Sie Ihre Anfrage in einem Moment erneut.',
-      retryHint:
-        'Bitte in etwa {seconds, plural, one {# Sekunde} other {# Sekunden}} erneut senden.',
     },
   },
   budgetExhausted: {

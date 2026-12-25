@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { projectShelf, shelfDocumentWhere, type DocumentShelf } from '../shelf'
 import { isUuid } from '@/lib/ids'
-import { documentAliasKey, documentNameVariants } from '../name-match'
+import { documentNameMatchKey, documentNameVariants } from '../name-match'
 import { FILENAME_LOOKUP_MAX_NAMES } from '../filename-lookup'
 import { documents, type DocumentAuthor, type DocumentLifecycle } from '@/lib/db/schema/documents'
 import { documentVisibleTo, underLiveNameIndex, type DocumentReader } from '../visibility'
@@ -97,7 +97,7 @@ const NAME_PROBE_ROW_LIMIT = NAME_PROBE_CHUNK * 4
 
 function nameProbeWhere(names: readonly string[]): SQL | undefined {
   const exact = [...new Set(names.flatMap(documentNameVariants))]
-  const folded = [...new Set(names.flatMap((name) => documentNameVariants(documentAliasKey(name))))]
+  const folded = [...new Set(names.flatMap((name) => documentNameVariants(documentNameMatchKey(name))))]
   return and(
     underLiveNameIndex(),
     or(

@@ -169,6 +169,35 @@ class TestSanitizeFindings:
 
         assert [i.content for i in items] == ["Für Bergsteiggasse ist OIB-RL 2.1 anwendbar (betriebsanlage=true)."]
 
+    @pytest.mark.parametrize(
+        ("old", "corrected"),
+        [
+            ("Der U-Wert der Fassade beträgt 0,15.", "Der U-Wert der Fassade beträgt 0,1."),
+            ("Das Gebäude ist Gebäudeklasse 4 oder 5", "Das Gebäude ist Gebäudeklasse 4"),
+        ],
+    )
+    def test_keeps_a_correction_whose_words_stand_in_the_note_it_corrects(self, old, corrected):
+        shared = [{"kind": "derived_fact", "content": corrected, "supersedes": old}]
+        own = [_person(content=corrected, supersedes=old)]
+
+        [project] = _sanitize(shared, memory_digest=f'PROJECT_MEMORY v1\n- [derived_fact | high | unverified] "{old}"')
+        [person] = _sanitize(
+            own, can_write_personal=True, personal_memory=f'PERSONAL_MEMORY v1\n- [preference] "{old}"'
+        )
+
+        assert (project.content, project.supersedes) == (corrected, old)
+        assert (person.content, person.supersedes) == (corrected, old)
+
+    def test_drops_a_correction_that_repeats_the_note_it_quotes_and_a_shorter_note_that_corrects_nothing(self):
+        digest = 'PROJECT_MEMORY v1\n- [derived_fact | high | unverified] "Das Gebäude ist Gebäudeklasse 4 oder 5"'
+        same = "Das Gebäude ist Gebäudeklasse 4 oder 5."
+        raw = [
+            {"kind": "derived_fact", "content": same, "supersedes": same},
+            {"kind": "derived_fact", "content": "Das Gebäude ist Gebäudeklasse 4", "supersedes": "Nie gemerkt."},
+        ]
+
+        assert _sanitize(raw, memory_digest=digest) == []
+
     def test_passes_through_a_supersedes_quote_present_in_the_digest(self):
         digest = (
             "PROJECT_MEMORY v1\n"

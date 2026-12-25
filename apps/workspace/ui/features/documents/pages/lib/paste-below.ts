@@ -1,7 +1,8 @@
 import { Fragment, type Node as PageNode, type Slice } from '@tiptap/pm/model'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
-import { insertRun, isItem, selectRun } from './block-moves'
+import { insertRun, selectRun } from './block-moves'
 import { wholeBlocks } from './block-selection'
+import { isItem } from './line-places'
 
 const isBlockOfPage = (node: PageNode): boolean => isItem(node) || (node.type.spec.group ?? '').split(' ').includes('block')
 

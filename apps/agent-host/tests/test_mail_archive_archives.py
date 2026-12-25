@@ -4,7 +4,6 @@ import threading
 import uuid
 
 import pytest
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import stand_in_file_service
 
@@ -14,6 +13,7 @@ from agent_host.mail_archive.remote_file import RangeFile
 from agent_host.mail_archive.remote_file import RemoteFileError
 
 OFFICE = "org_a"
+TOKEN = "internal-token"
 PART_SIZE = 6
 
 
@@ -97,7 +97,7 @@ def test_an_archive_one_office_opened_is_never_handed_to_a_caller_naming_another
     ):
         pytest.fail("another office was handed the open archive")
 
-    assert [asked.headers["x-organization-id"] for asked in service.asked] == [OFFICE, OFFICE, "org_b"]
+    assert [asked.organization for asked in service.asked] == [OFFICE, OFFICE, "org_b"]
     assert list(archives._open) == [archive]
     with archives.use_archive(archive) as again:
         assert again is theirs
@@ -151,10 +151,9 @@ def test_the_route_reads_the_archive_it_was_given_as_the_office_it_was_given(fak
     assert ask(OFFICE) == 200
 
     assert len(fake_open) == 1
-    assert [(asked.route, asked.path, asked.headers["x-organization-id"]) for asked in service.asked] == [
+    assert [(asked.route, asked.path, asked.organization) for asked in service.asked] == [
         ("GET /v1/files/{id}/bytes", f"/v1/files/{archive.parts[0]}/bytes", OFFICE),
         ("GET /v1/files/{id}/bytes", f"/v1/files/{archive.parts[1]}/bytes", OFFICE),
         ("GET /v1/files/{id}/bytes", f"/v1/files/{archive.parts[0]}/bytes", "org_b"),
     ]
-    assert {asked.headers["x-internal-token"] for asked in service.asked} == {TOKEN}
     assert service.off_contract == []

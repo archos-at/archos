@@ -9,9 +9,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from collections.abc import Callable
-from collections.abc import Iterator
 from contextlib import asynccontextmanager
-from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field
@@ -46,10 +44,6 @@ class TurnAdmissionError(RuntimeError):
         super().__init__(message)
         self.retry_after_seconds = retry_after_seconds
 
-
-_ACQUIRE_LUA = ACQUIRE_LUA
-_RELEASE_LUA = RELEASE_LUA
-_RENEW_LUA = RENEW_LUA
 
 _local_slots: dict[str, dict[str, float]] = {}
 _local_lock = threading.Lock()
@@ -90,7 +84,7 @@ def _local_release(key: str, member: str) -> None:
 def _acquire(key: str, limit: int, member: str) -> bool:
     now = time.time()
     try:
-        result = cache.eval_script(_ACQUIRE_LUA, [key], [now, TURN_LEASE_SECONDS, limit, member])
+        result = cache.eval_script(ACQUIRE_LUA, [key], [now, TURN_LEASE_SECONDS, limit, member])
     except Exception:
         logger.warning("Turn admission check failed on %s; admitting", key, exc_info=True)
         return True
@@ -100,7 +94,7 @@ def _acquire(key: str, limit: int, member: str) -> bool:
 
 
 def _release(key: str, member: str) -> None:
-    cache.eval_script(_RELEASE_LUA, [key], [member])
+    cache.eval_script(RELEASE_LUA, [key], [member])
     _local_release(key, member)
 
 
@@ -108,7 +102,7 @@ def _renew_all(held: list[str], member: str, released: Callable[[], bool] = lamb
     now = time.time()
     for key in held:
         try:
-            renewed = cache.eval_script(_RENEW_LUA, [key], [now, TURN_LEASE_SECONDS, member])
+            renewed = cache.eval_script(RENEW_LUA, [key], [now, TURN_LEASE_SECONDS, member])
         except Exception:  # pragma: no cover - renewal must never break the turn
             logger.warning("Failed to renew turn slot on %s", key, exc_info=True)
             continue
@@ -233,18 +227,6 @@ def _release_abandoned(acquisition: asyncio.Task, member: str) -> None:
     try:
         asyncio.get_running_loop().run_in_executor(None, _release_all, held, member)
     except RuntimeError:  # pragma: no cover - loop already closed during shutdown
-        _release_all(held, member)
-
-
-@contextmanager
-def admit_turn(organization_id: str | None) -> Iterator[None]:
-    member = uuid.uuid4().hex
-    held, refusal = _acquire_all(organization_id, member)
-    if refusal is not None:
-        raise TurnAdmissionError(refusal)
-    try:
-        yield
-    finally:
         _release_all(held, member)
 
 

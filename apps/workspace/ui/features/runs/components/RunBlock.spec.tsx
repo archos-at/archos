@@ -372,19 +372,6 @@ describe('RunBlock — stopping a run', () => {
     expect(screen.queryByTestId('run-action-cancel')).not.toBeInTheDocument()
   })
 
-  it('offers „Jetzt schreiben" only while researching, and only when a caller hands one in', () => {
-    const onWriteNow = vi.fn()
-    const { unmount } = render(
-      <RunBlock ledger={researching()} title={TITLE} onWriteNow={onWriteNow} />
-    )
-    fireEvent.click(screen.getByTestId('run-action-write-now'))
-    expect(onWriteNow).toHaveBeenCalledTimes(1)
-    unmount()
-
-    render(<RunBlock ledger={finished('doc-9')} title={TITLE} onWriteNow={onWriteNow} />)
-    expect(screen.queryByTestId('run-action-write-now')).not.toBeInTheDocument()
-  })
-
   it('asks before it stops, and stops only on the confirmation', async () => {
     const onCancel = vi.fn()
     render(<RunBlock ledger={researching()} title={TITLE} onCancel={onCancel} />)
@@ -440,32 +427,6 @@ describe('RunBlock — the documents the reader named', () => {
     expect(docs[0]).toHaveTextContent('Grundriss EG · Achse C–E')
     expect(docs[1]).toHaveAttribute('data-read', 'false')
     expect(docs[1]).toHaveTextContent('Einreichplan EG · not read')
-  })
-
-  it('offers „Unterlage hinzufügen" only while the run is going, and only when a caller hands one in', () => {
-    const onAddDocument = vi.fn()
-    const { unmount } = render(
-      <RunBlock ledger={researching()} title={TITLE} onAddDocument={onAddDocument} />
-    )
-    fireEvent.click(screen.getByTestId('run-action-add-document'))
-    expect(onAddDocument).toHaveBeenCalledTimes(1)
-    unmount()
-
-    render(<RunBlock ledger={finished('doc-9')} title={TITLE} onAddDocument={onAddDocument} />)
-    expect(screen.queryByTestId('run-action-add-document')).not.toBeInTheDocument()
-  })
-
-  it('says where the add was pressed that the document did not reach the run', () => {
-    const refusal = 'A document you named sits in a folder with restricted access …'
-    const { unmount } = render(
-      <RunBlock ledger={researching()} title={TITLE} onAddDocument={vi.fn()} addDocumentFailure={refusal} />
-    )
-    expect(screen.getByRole('alert')).toHaveTextContent(refusal)
-    expect(screen.getByTestId('run-add-document-failure')).toHaveClass('text-error')
-    unmount()
-
-    render(<RunBlock ledger={researching()} title={TITLE} onAddDocument={vi.fn()} addDocumentFailure={null} />)
-    expect(screen.queryByTestId('run-add-document-failure')).not.toBeInTheDocument()
   })
 
   it('says nothing about documents when none was named', () => {

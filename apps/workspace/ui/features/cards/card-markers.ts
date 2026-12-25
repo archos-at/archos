@@ -2,6 +2,8 @@ import type { Paragraph, PhrasingContent, Root, RootContent, Text } from 'mdast'
 import type { Parent } from 'unist'
 import { MARKDOWN_SLOT_TAG } from '@/shared/components/MarkdownRenderer/slot-context'
 import { documentContinues } from '@/shared/components/MarkdownRenderer/markdown-blocks'
+import { closesCodeFence, openingCodeFence, type CodeFence, type CodeFenceOptions } from '@/lib/text/code-fence'
+import { directiveDepths } from '@/lib/text/directive-fences'
 
 export interface CardMarkerOptions {
   count: number
@@ -182,42 +184,41 @@ const lastText = (node: Parent): Text | null => {
   return null
 }
 
-const FENCE = /^ {0,3}(?:```|~~~)/
-const LINE_MARKER = /^ {0,3}\[\[card:(\d+)\]\][ \t]*$/
+const ANSWER_FENCE: CodeFenceOptions = { math: true, maxIndent: 3 }
+const MARKER_LINE = /^ {0,3}\[\[(?:card:(\d+)|callout)\]\][ \t]*$/
+
+interface AnswerLine {
+  text: string
+  marker: Marker['number'] | null
+}
+
+/** The lines of an answer, with the marker a line places; one inside code or a container block places nothing. */
+const answerLines = (markdown: string): AnswerLine[] => {
+  const lines = markdown.split('\n')
+  const depths = directiveDepths(lines)
+  let fence: CodeFence | null = null
+  return lines.map((text, index) => {
+    if (fence) {
+      if (closesCodeFence(text, fence, ANSWER_FENCE)) fence = null
+      return { text, marker: null }
+    }
+    fence = openingCodeFence(text, ANSWER_FENCE)
+    const match = fence || depths[index] > 0 ? null : MARKER_LINE.exec(text)
+    return { text, marker: match ? (match[1] === undefined ? 'callout' : Number(match[1])) : null }
+  })
+}
 
 export const placedCardIndices = (markdown: string, count: number): ReadonlySet<number> => {
   const placed = new Set<number>()
   if (count <= 0) return placed
-
-  let fenced = false
-  for (const line of markdown.split('\n')) {
-    if (FENCE.test(line)) {
-      fenced = !fenced
-      continue
-    }
-    if (fenced) continue
-    const match = LINE_MARKER.exec(line)
-    if (!match) continue
-    const number = Number(match[1])
-    if (number >= 1 && number <= count) placed.add(number - 1)
+  for (const { marker } of answerLines(markdown)) {
+    if (typeof marker === 'number' && marker >= 1 && marker <= count) placed.add(marker - 1)
   }
   return placed
 }
 
-const CALLOUT_LINE_MARKER = /^ {0,3}\[\[callout\]\][ \t]*$/
-
-export const hasPlacedCalloutMarker = (markdown: string): boolean => {
-  let fenced = false
-  for (const line of markdown.split('\n')) {
-    if (FENCE.test(line)) {
-      fenced = !fenced
-      continue
-    }
-    if (fenced) continue
-    if (CALLOUT_LINE_MARKER.test(line)) return true
-  }
-  return false
-}
+export const hasPlacedCalloutMarker = (markdown: string): boolean =>
+  answerLines(markdown).some(({ marker }) => marker === 'callout')
 
 export const unplacedCardIndices = (markdown: string, count: number): number[] => {
   const placed = placedCardIndices(markdown, count)
@@ -228,20 +229,19 @@ export const unplacedCardIndices = (markdown: string, count: number): number[] =
   return rest
 }
 
-export const onceEachCardMarker = (markdown: string): string => {
-  if (!markdown.includes('[[card:')) return markdown
-  const seen = new Set<number>()
-  let fenced = false
+/** Each card's first marker only, in a block of its own, so markdown cannot take it into the list, table or quote above it. */
+export const cardMarkersApart = (markdown: string): string => {
+  if (!markdown.includes('[[c')) return markdown
+  const seen = new Set<Marker['number']>()
   const kept: string[] = []
-  for (const line of markdown.split('\n')) {
-    if (FENCE.test(line)) fenced = !fenced
-    const match = fenced ? null : LINE_MARKER.exec(line)
-    if (match) {
-      const number = Number(match[1])
-      if (seen.has(number)) continue
-      seen.add(number)
-    }
-    kept.push(line)
+  let afterMarker = false
+  for (const { text, marker } of answerLines(markdown)) {
+    if (typeof marker === 'number' && seen.has(marker)) continue
+    const blank = text.trim() === ''
+    if (!blank && kept.length > 0 && (afterMarker || (marker !== null && kept[kept.length - 1].trim() !== ''))) kept.push('')
+    if (marker !== null) seen.add(marker)
+    kept.push(marker === null ? text : text.trim())
+    afterMarker = marker !== null
   }
-  return kept.length === markdown.split('\n').length ? markdown : kept.join('\n')
+  return kept.join('\n')
 }

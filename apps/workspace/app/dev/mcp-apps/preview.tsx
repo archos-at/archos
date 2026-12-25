@@ -8,7 +8,7 @@ import type { MeasureResponse } from '@/lib/drawing-tape/wire'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { answered, evidenceDoor, fileDoor, measureDoor, modelDoor, planDoor, pointsDoor, proposalDoor, siteDoor } from './fake-doors'
 import { checkedHouse, HOUSE_MODEL, roomsOfHouse, type DrawnHouse } from './house-model'
-import { ANSWERED_ASK, CHECKED_ANSWER, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
+import { ANSWERED_ASK, CHECKED_ANSWER, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_ISSUES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
 import { HostFrame, type Scene } from './host-frame'
 import { measuredSite } from './site'
 import { MEASURED_ROOMS, MEASURED_WIDTH } from './measured-plan'
@@ -71,10 +71,10 @@ const evidence = (label: string, hostContext: McpUiHostContext): Scene => ({
 
 const points = (label: string, hostContext: McpUiHostContext): Scene => ({
   label,
-  says: 'Three points are still open on this project.',
+  says: 'Four points are still open on this project.',
   hostContext,
   input: PROJECT,
-  result: answered({ marks: OPEN_POINTS, nextCursor: null }),
+  result: answered({ marks: OPEN_POINTS, issues: OPEN_ISSUES, nextCursor: null }),
   door: () => pointsDoor,
 })
 

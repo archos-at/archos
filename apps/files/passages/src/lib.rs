@@ -19,7 +19,7 @@ use table::Stretch;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 11;
+pub const CUT_VERSION: u16 = 13;
 
 pub const HEADER_SINCE_CUT: u16 = 6;
 
@@ -286,8 +286,7 @@ impl Draft {
     }
 
     fn flowed(flow: Flow, place: Place) -> Self {
-        let whole = flow.whole();
-        Self { text: whole.text, place, starts: Vec::new(), tints: Some(whole.tints) }
+        Self { text: flow.text, place, starts: Vec::new(), tints: Some(flow.tints) }
     }
 
     fn page_at(&self, at: usize) -> Option<u32> {

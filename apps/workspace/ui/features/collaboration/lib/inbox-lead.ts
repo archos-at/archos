@@ -16,21 +16,3 @@ export function leadOf(item: InboxItemView, title: string): { lead: string; deta
   if (!item.excerpt) return { lead: title, detail: null }
   return IN_THEIR_WORDS.has(item.type) ? { lead: item.excerpt, detail: title } : { lead: title, detail: item.excerpt }
 }
-
-export type InboxVerb = 'answer' | 'decide' | 'settle' | 'look'
-
-const VERB: Partial<Record<string, InboxVerb>> = {
-  'mention.requested': 'answer',
-  'annotation.mentioned': 'answer',
-  'agent.asks_you': 'answer',
-  'task_run.waiting': 'answer',
-  'drawing_review.response_requested': 'answer',
-  'document.review_requested': 'decide',
-  'agent.proposal_waiting': 'decide',
-  'office_shelf.norm_suggested': 'decide',
-  'document.release_requested': 'decide',
-  'document.quarantined': 'decide',
-  'annotation.assigned_to_you': 'settle',
-}
-
-export const verbOf = (item: InboxItemView): InboxVerb => VERB[item.type] ?? 'look'

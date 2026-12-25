@@ -6,9 +6,11 @@ import { AlertCircle, Download, FileQuestion, Upload } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
-import { base64ToBytes, formatBytes, type DraftFile } from './skill-folder'
+import { saveBlob } from '@/lib/browser-download'
+import { formatBytes } from '@/lib/format'
+import type { DraftFile } from './skill-folder'
 
 interface SkillFileEditorProps {
   file: DraftFile
@@ -35,17 +37,13 @@ export function SkillFileProblems({ problems, testId }: { problems: readonly str
 }
 
 function download(file: Extract<DraftFile, { kind: 'binary' }>): void {
-  const bytes = base64ToBytes(file.base64)
-  const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer]))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.path.split('/').pop() ?? file.path
-  link.click()
-  URL.revokeObjectURL(url)
+  const bytes = Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0))
+  saveBlob(new Blob([bytes]), file.path.split('/').pop() ?? file.path)
 }
 
 export function SkillFileEditor({ file, problems, canEdit, onText, onReplace }: SkillFileEditorProps): JSX.Element {
   const t = useTranslations(platformCopy)
+  const { locale } = useLocale()
   const upload = useRef<HTMLInputElement>(null)
 
   return (
@@ -69,7 +67,7 @@ export function SkillFileEditor({ file, problems, canEdit, onText, onReplace }: 
             <div className="min-w-0">
               <p className="text-name font-medium">{t('skills.page.binaryTitle')}</p>
               <p className="text-meta text-muted-foreground">
-                {t('skills.page.binarySize', { size: formatBytes(file.size) })}
+                {t('skills.page.binarySize', { size: formatBytes(file.size, locale) })}
               </p>
             </div>
           </div>

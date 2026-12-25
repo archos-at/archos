@@ -3,36 +3,12 @@
  */
 
 import { describe, expect, test } from 'vitest'
-import * as backend from '@/shared/vocabularies.generated'
-import {
-  DEFAULT_DOC_CLASS,
-  DOC_CLASSES,
-  DOC_CLASS_LABELS,
-  asDocClass,
-  docClassAuthority,
-  docClassSignal,
-  isOibBinding,
-  LEGACY_DOC_CLASSES,
-} from './doc-class'
-
-describe('doc-class vocabulary parity', () => {
-  test('key list + order match backend DOCUMENT_CLASSES', () => {
-    expect([...DOC_CLASSES]).toEqual([...backend.DOCUMENT_CLASSES])
-  })
-
-  test('German labels match backend DOCUMENT_CLASS_LABELS', () => {
-    expect(DOC_CLASS_LABELS).toEqual(backend.DOCUMENT_CLASS_LABELS)
-  })
-
-  test('DEFAULT_DOC_CLASS matches backend DEFAULT_DOC_CLASS', () => {
-    expect(DEFAULT_DOC_CLASS).toBe(backend.DEFAULT_DOC_CLASS)
-  })
-})
+import { LEGACY_DOC_CLASSES } from '@/shared/vocabularies.generated'
+import { DOC_CLASSES, asDocClass, docClassAuthority, docClassSignal, isOibBinding } from './doc-class'
 
 describe('keys written before the English names', () => {
-  test('are the backend LEGACY_DOC_CLASSES, each mapped onto a current class', () => {
-    expect(LEGACY_DOC_CLASSES).toEqual(backend.LEGACY_DOC_CLASSES)
-    for (const [legacy, current] of Object.entries(backend.LEGACY_DOC_CLASSES)) {
+  test('are each read as a current class', () => {
+    for (const [legacy, current] of Object.entries(LEGACY_DOC_CLASSES)) {
       expect(DOC_CLASSES as readonly string[]).toContain(current)
       expect(asDocClass(legacy)).toBe(current)
     }
@@ -62,5 +38,9 @@ describe('doc-class badge derivation', () => {
   test('unknown / null values resolve to the neutral default', () => {
     expect(docClassSignal(null)).toBe('law')
     expect(isOibBinding('nonsense')).toBe(false)
+  })
+
+  test('only the guidelines and the definitions they use are binding, never what explains or accompanies them', () => {
+    expect(DOC_CLASSES.filter(isOibBinding)).toEqual(['oib_guideline', 'oib_definitions'])
   })
 })

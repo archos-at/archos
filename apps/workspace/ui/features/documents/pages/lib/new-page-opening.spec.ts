@@ -25,8 +25,8 @@ describe('what is typed before a new page is there', () => {
     newPageAsked()
     for (const key of ['A', 'Enter', 'b']) press(key)
     press('Enter', document.body, { repeat: true })
-    press('c')
-    expect(takeTypedAhead()).toEqual({ title: 'A', text: 'bc' })
+    for (const key of ['c', 'Enter', 'd']) press(key)
+    expect(takeTypedAhead()).toEqual({ title: 'A', text: 'bc\nd' })
   })
 
   it('leaves shortcuts, and what is typed into another field, alone', () => {

@@ -33,6 +33,7 @@ const MAIL: UnreadText = {
   rawFileId: 'raw-file-1',
   readFileId: 'read-file-old',
   readerFaultAt: new Date('2026-11-03T06:00:00Z'),
+  receivedAt: new Date('2026-11-03T05:00:00Z'),
   senderClass: 'verified_writer',
 }
 const READ: MailRead = {
@@ -81,6 +82,24 @@ describe('a text the reader did not answer for', () => {
 
     expect(putStagedObject).not.toHaveBeenCalled()
     expect(recordReread).not.toHaveBeenCalled()
+  })
+
+  it.each(['timeout', 'failed'] as const)('waits again when the reader answers that it %s, writing nothing', async (reason) => {
+    vi.mocked(readMail).mockResolvedValueOnce(unreadableRead(reason))
+
+    expect(await rereadHeldText(MAIL, LEFT_MS)).toBe('later')
+
+    expect(putStagedObject).not.toHaveBeenCalled()
+    expect(recordReread).not.toHaveBeenCalled()
+    expect(queueSenderFiling).not.toHaveBeenCalled()
+  })
+
+  it('takes that answer after a day, so a mail no reader survives leaves the queue to the others', async () => {
+    vi.mocked(readMail).mockResolvedValueOnce(unreadableRead('failed'))
+
+    expect(await rereadHeldText({ ...MAIL, receivedAt: new Date('2026-11-02T06:00:00Z') }, LEFT_MS)).toBe('read')
+
+    expect(recordReread).toHaveBeenCalledWith(expect.objectContaining({ id: MAIL.id }), expect.objectContaining({ riskFlags: ['unreadable'] }))
   })
 
   it('takes a refusal as the answer: unreadable for good, and never read again', async () => {

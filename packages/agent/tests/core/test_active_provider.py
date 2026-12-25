@@ -3,7 +3,6 @@ from pydantic import BaseModel
 
 from agent.common import AgentGroup
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common import request_llm_context
 from agent.core.deep.middleware.turn import turn_llm_provider
 
@@ -39,13 +38,13 @@ class TestATurnCarriesBothDials:
         boot = _boot_provider()
         active = await turn_llm_provider(boot)
         assert active is not boot
-        assert active.get(LLMRole.RESEARCHER).reasoning_effort == "low"
-        assert boot.get(LLMRole.RESEARCHER).reasoning_effort == "medium"
+        assert active.get().reasoning_effort == "low"
+        assert boot.get().reasoning_effort == "medium"
 
     async def test_model_and_effort_compose(self, readers):
         readers["overrides"] = {"agent": "vendor/fast"}
         readers["efforts"] = {"agent": "none"}
-        llm = (await turn_llm_provider(_boot_provider())).get(LLMRole.RESEARCHER)
+        llm = (await turn_llm_provider(_boot_provider())).get()
         assert (llm.model_name, llm.reasoning_effort) == ("vendor/fast", "none")
 
     async def test_a_broken_effort_lookup_costs_only_the_effort(self, readers, monkeypatch):
@@ -54,5 +53,5 @@ class TestATurnCarriesBothDials:
 
         monkeypatch.setattr(request_llm_context, "get_reasoning_efforts", boom)
         readers["overrides"] = {"agent": "vendor/fast"}
-        llm = (await turn_llm_provider(_boot_provider())).get(LLMRole.RESEARCHER)
+        llm = (await turn_llm_provider(_boot_provider())).get()
         assert (llm.model_name, llm.reasoning_effort) == ("vendor/fast", "medium")

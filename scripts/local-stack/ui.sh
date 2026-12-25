@@ -6,19 +6,17 @@ UI_NEXT="${LOCAL_STACK_UI_DIR:?}/.next"
 
 # The UI's environment: a real AuthKit session against fake-workos.mjs.
 ui_env() {
-  local more provider=(OPENROUTER_API_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}")
+  local provider=(OPENROUTER_API_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}")
   [ "$LOCAL_STACK_LLM" != fake ] || read -r -a provider <<<"$(model_provider_env)"
   UI_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1 REQUIRE_AUTH=true
     APP_DATABASE_URL="$DB_URL_RUNTIME" REDIS_URL="$REDIS_URL_LOCAL"
     BACKEND_URL="http://127.0.0.1:$LOCAL_STACK_API_PORT" BACKEND_CHAT_URL="http://127.0.0.1:$LOCAL_STACK_CHAT_PORT"
-    INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" "${FILES_ENV[@]}" FILES_TOKEN="$FILES_WEB_TOKEN"
+    INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" "${FILES_ENV[@]}"
     WORKOS_CLIENT_ID="$LOCAL_STACK_CLIENT_ID" WORKOS_API_KEY=sk_test_local_stack
     WORKOS_COOKIE_PASSWORD="$LOCAL_STACK_COOKIE_PASSWORD"
     NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback"
     WORKOS_API_HOSTNAME=127.0.0.1 WORKOS_API_HTTPS=false WORKOS_API_PORT="$LOCAL_STACK_WORKOS_PORT"
     LOCAL_STACK_WORKOS_ORIGIN="$WORKOS_URL" NODE_OPTIONS="${NODE_OPTIONS:-} --require $STACK_SCRIPTS/workos-redirect.cjs" "${provider[@]}")
-  read -r -a more <<<"$LOCAL_STACK_UI_ENV"
-  UI_ENV+=(${more[@]+"${more[@]}"})
 }
 
 # Every page imports the release notes, and git holds only their sources.
@@ -119,6 +117,7 @@ ui_build() {
   (cd "$LOCAL_STACK_UI_DIR" && env NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" \
     bun run build) >"$LOG_DIR/build.log" 2>&1 </dev/null ||
     { tail -n 40 "$LOG_DIR/build.log" >&2; die "the production build failed; its log is above ($LOG_DIR/build.log)"; }
+  say "ui: $(grep -m 1 -o 'Compiled.*' "$LOG_DIR/build.log" || echo built)"
   echo "$is" >"$stamp"
 }
 

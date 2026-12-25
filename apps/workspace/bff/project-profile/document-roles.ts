@@ -153,22 +153,10 @@ export function isDocumentRole(value: string): value is DocumentRole {
   return DEFINITION_BY_ROLE.has(value as DocumentRole)
 }
 
-export function isRoleConfidence(value: string): value is RoleConfidence {
-  return (ROLE_CONFIDENCES as readonly string[]).includes(value)
-}
-
-export function isRoleSource(value: string): value is RoleSource {
-  return (ROLE_SOURCES as readonly string[]).includes(value)
-}
-
 export function documentRoleDefinition(role: DocumentRole): DocumentRoleDefinition {
   const definition = DEFINITION_BY_ROLE.get(role)
   if (!definition) throw new Error(`Unknown document role: ${role}`)
   return definition
-}
-
-export function documentRoleLabel(role: DocumentRole): string {
-  return documentRoleDefinition(role).label
 }
 
 export function roleRequiresScopeInstance(role: DocumentRole): boolean {
