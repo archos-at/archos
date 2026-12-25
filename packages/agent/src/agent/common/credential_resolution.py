@@ -18,25 +18,6 @@ from agent.common.openrouter import targets_openrouter
 
 logger = logging.getLogger(__name__)
 
-LEGACY_NVIDIA_KEY_ENV = "NVIDIA_API_KEY"
-
-_nvidia_deprecation_warned = False
-
-
-def warn_on_legacy_nvidia_key() -> bool:
-    global _nvidia_deprecation_warned
-    if _nvidia_deprecation_warned:
-        return False
-    if read_api_key_env(LEGACY_NVIDIA_KEY_ENV) and not read_api_key_env("OPENROUTER_API_KEY"):
-        _nvidia_deprecation_warned = True
-        logger.warning(
-            "%s is set but OPENROUTER_API_KEY is not — NVIDIA NIM is no longer supported. "
-            "Set OPENROUTER_API_KEY instead (see configs/config_oib_openrouter.yml).",
-            LEGACY_NVIDIA_KEY_ENV,
-        )
-        return True
-    return False
-
 
 def read_api_key_env(name: str) -> str:
     value = os.environ.get(name, "")
@@ -64,10 +45,6 @@ class ResolvedCredential:
         if not targets_openrouter(self.base_url):
             return dict(body)
         return self.data_policy.apply(body)
-
-    def request_extra_body(self, extra_body: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
-        merged = self.request_body(extra_body or {})
-        return merged or None
 
 
 def _infer_provider_key_env(base_url: str) -> str | None:
@@ -118,8 +95,6 @@ def _resolve(
     base_url = (read_api_key_env(base_url_env) if base_url_env else "") or default_base_url
     base_url = base_url.rstrip("/")
     model = (read_api_key_env(model_env) if model_env else "") or default_model
-
-    warn_on_legacy_nvidia_key()
 
     if NIM_API_HOST in (urlsplit(base_url).hostname or ""):
         raise ValueError(f"{NIM_UNSUPPORTED_MESSAGE} (base_url {base_url} points at the removed endpoint)")

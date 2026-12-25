@@ -49,7 +49,6 @@ SKIPPED_BYOK_HOST = "byok_host"
 SKIPPED_BREAKER = "breaker"
 SKIPPED_TIMEOUT = "timeout"
 SKIPPED_ERROR = "error"
-SKIPPED_TOO_SHORT = "too_short"
 SKIPPED_DEADLINE = "deadline"
 
 _BREAKER_THRESHOLD = 5

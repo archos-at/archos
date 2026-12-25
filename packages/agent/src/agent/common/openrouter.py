@@ -1,17 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import contextvars
-import dataclasses
 import json
 import logging
 import os
 import re
 import time
 from collections.abc import Callable
-from collections.abc import Iterator
 from collections.abc import Mapping
-from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -70,10 +66,6 @@ def vision_reasoning_body(base_url: object) -> dict[str, Any]:
 @dataclass(frozen=True)
 class DataPolicy:
     zdr: bool = False
-    eu_only: bool = False
-
-    def for_page_reads(self) -> DataPolicy:
-        return dataclasses.replace(self, eu_only=True) if self.zdr else self
 
     def apply(self, body: Mapping[str, Any] | None) -> dict[str, Any]:
         merged: dict[str, Any] = dict(body) if isinstance(body, Mapping) else {}
@@ -83,10 +75,7 @@ class DataPolicy:
         provider = dict(existing) if isinstance(existing, Mapping) else {}
         provider.update(ZDR_PROVIDER_ROUTING)
         order = preferred_providers()
-        if self.eu_only and order and not {"order", "only"} & provider.keys():
-            provider["only"] = list(order)
-            provider["allow_fallbacks"] = False
-        elif order and "order" not in provider:
+        if order and "order" not in provider:
             provider["order"] = list(order)
             provider.setdefault("allow_fallbacks", True)
         merged["provider"] = provider
@@ -125,16 +114,12 @@ def data_policy_for(organization_id: str | None) -> DataPolicy:
 class ZdrRoutingError(RuntimeError): ...
 
 
+def _names_data_policy(text: str) -> bool:
+    return DATA_POLICY_REFUSAL_MARKER in text or ("no endpoints found" in text and "retention" in text)
+
+
 def is_data_policy_refusal(exc: BaseException) -> bool:
-    seen: set[int] = set()
-    current: BaseException | None = exc
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        text = str(current).lower()
-        if DATA_POLICY_REFUSAL_MARKER in text or ("no endpoints found" in text and "retention" in text):
-            return True
-        current = current.__cause__ or current.__context__
-    return False
+    return any(_names_data_policy(str(error).lower()) for error in rate_limit_errors.exception_chain(exc))
 
 
 def pin_chat_model(llm: object, policy: DataPolicy) -> object:
@@ -368,25 +353,6 @@ class _AsyncPinningTransport(httpx.AsyncBaseTransport):
 
     async def aclose(self) -> None:
         await self._inner.aclose()
-
-
-_scoped_policy: contextvars.ContextVar[DataPolicy | None] = contextvars.ContextVar(
-    "openrouter_data_policy", default=None
-)
-
-
-@contextmanager
-def data_policy_scope(policy: DataPolicy) -> Iterator[DataPolicy]:
-    token = _scoped_policy.set(policy)
-    try:
-        yield policy
-    finally:
-        _scoped_policy.reset(token)
-
-
-def scoped_data_policy() -> DataPolicy:
-    scoped = _scoped_policy.get()
-    return scoped if scoped is not None else ZERO_DATA_RETENTION
 
 
 def openai_client(*, base_url: str, api_key: str, policy: DataPolicy, **kwargs: Any):

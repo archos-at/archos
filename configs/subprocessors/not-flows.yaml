@@ -157,7 +157,6 @@ env:
   TRACE_USER_IDENTITY_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   WEB_PUSH_VAPID_PRIVATE_KEY: signs our push messages (web-push.yaml); never sent
   WEB_PUSH_VAPID_PUBLIC_KEY: identifies our push messages to the browser's push service (web-push.yaml)
-  NVIDIA_API_KEY: credential_resolution maps the removed NIM host to it; config_validation refuses an llm entry on NIM at boot
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'

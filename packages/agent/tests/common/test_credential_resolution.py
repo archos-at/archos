@@ -17,7 +17,6 @@ _ALL_ENVS = (
     "SOME_FALLBACK_KEY",
     "OPENROUTER_API_KEY",
     "OPENAI_API_KEY",
-    "NVIDIA_API_KEY",
     "LLM_API_KEY",
     "PRIMARY_KEY",
     "FALLBACK_A",
@@ -31,7 +30,6 @@ _ALL_ENVS = (
 def _clear_env(monkeypatch):
     for name in _ALL_ENVS:
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(credential_resolution, "_nvidia_deprecation_warned", False)
 
 
 def test_read_api_key_env_logs_the_name_never_the_value(monkeypatch, caplog):
