@@ -15,7 +15,7 @@ _RECORD_RE = re.compile(
 
 
 def is_web_search_tool(tool_name: str) -> bool:
-    return "web_search" in tool_name
+    return "web_search" in tool_name or tool_name == "read_web_page"
 
 
 def parse_web_results(content: str, tool_name: str) -> list[SourceEntry]:

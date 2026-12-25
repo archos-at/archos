@@ -344,7 +344,7 @@ describe('extractProjectExperience', () => {
       makeMemoryItem({ kind: 'decision', content: 'd'.repeat(400) }),
       makeMemoryItem({ kind: 'derived_fact', content: 'Keine Entscheidung' }),
     ])
-    vi.mocked(sharedDecisions).mockResolvedValueOnce([{ statement: 'Fassade in Lärche' }] as never)
+    vi.mocked(sharedDecisions).mockResolvedValueOnce([{ statement: 'Fassade in Lärche', appliesTo: null }] as never)
     answerWith(backendAnswer())
 
     await extractProjectExperience(session, PROJECT_ID)

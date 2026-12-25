@@ -1382,6 +1382,15 @@
                           "minLength": 1,
                           "maxLength": 1000
                         },
+                        "replaces": {
+                          "description": "With `yes`: earlier decisions it takes the place of as well, beside those it names already. Both happen, or neither.",
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
                         "decidedByUserId": {
                           "description": "The colleague who decided: `me`, or a user id from people-list `of: issue-assignees`. That colleague is asked to confirm.",
                           "anyOf": [
@@ -1415,21 +1424,6 @@
                               "type": "string",
                               "format": "date",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "basis": {
-                          "description": "For somebody without an account: `in_writing` when they wrote it themselves, `by_word` when somebody heard it.",
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "in_writing",
-                                "by_word"
-                              ]
                             },
                             {
                               "type": "null"
@@ -1598,8 +1592,8 @@
     "/api/projects/{id}/decisions/{decisionId}": {
       "patch": {
         "operationId": "project-decision-correct",
-        "summary": "Correct a slip in a decision, or sort it under another topic",
-        "description": "Fixes the wording, day, reason or topic; the old words stay in the history. A changed mind is not a correction: record a new decision that `replaces` this one.",
+        "summary": "Correct a slip in a decision, or put it in another folder",
+        "description": "Fixes the wording, day, reason, part or `folder`; the old words stay in the history. A changed mind is not a correction: record a new decision that `replaces` this one.",
         "tags": [
           "projects"
         ],
@@ -1645,17 +1639,18 @@
                     "minLength": 1,
                     "maxLength": 1000
                   },
-                  "topic": {
+                  "folder": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 200
+                        "minLength": 1,
+                        "maxLength": 60
                       },
                       {
                         "type": "null"
                       }
                     ],
-                    "description": "1–3 words in the person's language; reuse a topic. null: none."
+                    "description": "The folder it lies in, by name, such as \"Fenster\": one the project already has where one fits, else a new name makes the folder. Null: in none."
                   },
                   "appliesTo": {
                     "anyOf": [
@@ -1694,34 +1689,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "basis": {
-                    "description": "For somebody without an account: `in_writing` when they wrote it themselves, `by_word` when somebody heard it.",
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "in_writing",
-                          "by_word"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "teamStatement": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 1000
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "With `internal`: what everyone else in the project reads in its place. Null leaves them a hint whom to ask."
                   }
                 },
                 "required": [
@@ -1758,7 +1725,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Correct a slip in a decision, or sort it under another topic",
+          "title": "Correct a slip in a decision, or put it in another folder",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -1919,21 +1886,6 @@
                       }
                     ]
                   },
-                  "basis": {
-                    "description": "For somebody without an account: `in_writing` when they wrote it themselves, `by_word` when somebody heard it.",
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "in_writing",
-                          "by_word"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "reason": {
                     "anyOf": [
                       {
@@ -1990,11 +1942,165 @@
         }
       }
     },
+    "/api/projects/{id}/decisions/folders": {
+      "patch": {
+        "operationId": "project-decision-folder-rename",
+        "summary": "Rename a folder of the decision log, or put two together",
+        "description": "Moves every decision of the project from folder `from` to `to`; `to: null` takes them out of it. A name already taken needs `join: true`, which only the person decides. Each keeps the change in its history. Answers `{ moved }`. Only a project lead; one decision moves with `folder` of decision-correct.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The folder as it is called now. Null: everything that lies in none."
+                  },
+                  "to": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Its new name. Null: its decisions lie in no folder from then on."
+                  },
+                  "join": {
+                    "description": "True to put them into a folder that already has that name. Without it a taken name is refused with 409 folder-exists.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Rename a folder of the decision log, or put two together",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "project-decision-folders",
+        "summary": "List the folders and parts decisions are sorted by",
+        "description": "The folders of the project’s decision log with how many in each hold, wait and are open, the parts of the project its decisions apply to, and `officeFolders`: names the office already uses in the person’s other projects. Take one of these before you make up a new one.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the folders and parts decisions are sorted by",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/decisions": {
       "get": {
         "operationId": "project-decision-list",
         "summary": "List what a project decided",
-        "description": "The decision log of a project: what holds (`confirmed`), what still waits for one person (`unconfirmed`), what is `open`, and what was `replaced`, each with who decided it, when, and what it replaces. An `unconfirmed` one never holds: say so, and name `askedName`. `hints` are internal decisions the person may not read: say that one exists and whom to ask.",
+        "description": "The decision log of a project: what holds (`confirmed`), what still waits for one person (`unconfirmed`), what is `open`, and what was `replaced`, each with who decided it, when, and what it replaces. An `unconfirmed` one never holds: say so, and name `askedName`. One with `appliesTo` goes before one for the whole project where both hold. `folders` counts what lies in each; `path` is the file to read under /decisions/.",
         "tags": [
           "projects"
         ],
@@ -2028,27 +2134,27 @@
             "description": "Only these: `confirmed` holds now, `unconfirmed` waits for one person, `open` is undecided, `replaced` and `not_decided` are history."
           },
           {
-            "name": "topic",
+            "name": "folder",
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only this topic, as `topics` of the answer names it.",
+              "description": "Only what lies in this folder, by the name `folders` of the answer gives it.",
               "type": "string",
               "maxLength": 200
             },
-            "description": "Only this topic, as `topics` of the answer names it."
+            "description": "Only what lies in this folder, by the name `folders` of the answer gives it."
           },
           {
             "name": "query",
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Only those that hold every one of these words, in the sentence, question, reason, topic or a decider without an account. Part of a word is enough: `window` finds `windowsill`.",
+              "description": "Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
-            "description": "Only those that hold every one of these words, in the sentence, question, reason, topic or a decider without an account. Part of a word is enough: `window` finds `windowsill`."
+            "description": "Only those that hold every one of these words, in the sentence, question, reason, folder or a decider without an account. Part of a word is enough: `window` finds `windowsill`."
           },
           {
             "name": "waitingForMe",
@@ -2160,17 +2266,18 @@
                     "description": "True for a question nobody has decided yet.",
                     "type": "boolean"
                   },
-                  "topic": {
+                  "folder": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 200
+                        "minLength": 1,
+                        "maxLength": 60
                       },
                       {
                         "type": "null"
                       }
                     ],
-                    "description": "1–3 words in the person's language; reuse a topic. null: none."
+                    "description": "The folder it lies in, by name, such as \"Fenster\": one the project already has where one fits, else a new name makes the folder. Null: in none."
                   },
                   "appliesTo": {
                     "anyOf": [
@@ -2224,21 +2331,6 @@
                       }
                     ]
                   },
-                  "basis": {
-                    "description": "For somebody without an account: `in_writing` when they wrote it themselves, `by_word` when somebody heard it.",
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "in_writing",
-                          "by_word"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "reason": {
                     "description": "Why, only where somebody said it.",
                     "anyOf": [
@@ -2276,52 +2368,17 @@
                     "additionalProperties": false
                   },
                   "internal": {
-                    "description": "True: only the people it names read it, and whoever may open the restricted folder its source document lies in. Must be said, true or false, when the source document lies in a restricted folder.",
+                    "description": "True: only the people it names read it: who wrote it down, who decided, who is asked and who confirmed. Must be said, true or false, when a document of it lies in a restricted folder.",
                     "type": "boolean"
-                  },
-                  "teamStatement": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 1000
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "With `internal`: what everyone else in the project reads in its place. Null leaves them a hint whom to ask."
                   },
                   "replaces": {
                     "maxItems": 20,
                     "type": "array",
                     "items": {
-                      "type": "object",
-                      "properties": {
-                        "decisionId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "onlyFor": {
-                          "description": "The part it replaces the earlier one for, such as \"Haus B\". The earlier one then goes on holding for the rest. Null: all of it. Left out: the part this decision applies to, where the earlier one covers more.",
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 120
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "decisionId"
-                      ],
-                      "additionalProperties": false
+                      "type": "string",
+                      "format": "uuid"
                     },
-                    "description": "Earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike."
+                    "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
                   },
                   "documentIds": {
                     "minItems": 1,
@@ -2380,7 +2437,7 @@
       "put": {
         "operationId": "project-decision-replaces-set",
         "summary": "Say which earlier decisions a decision replaces",
-        "description": "Sets the whole list of earlier decisions this one takes the place of, for good or for a part (`onlyFor`); an empty list takes it back. It takes effect once this decision is confirmed.",
+        "description": "Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. It takes effect once this decision is confirmed. One about a part replaces only one about the same part.",
         "tags": [
           "projects"
         ],
@@ -2424,32 +2481,10 @@
                     "maxItems": 20,
                     "type": "array",
                     "items": {
-                      "type": "object",
-                      "properties": {
-                        "decisionId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "onlyFor": {
-                          "description": "The part it replaces the earlier one for, such as \"Haus B\". The earlier one then goes on holding for the rest. Null: all of it. Left out: the part this decision applies to, where the earlier one covers more.",
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 120
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "decisionId"
-                      ],
-                      "additionalProperties": false
+                      "type": "string",
+                      "format": "uuid"
                     },
-                    "description": "Earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike."
+                    "description": "Ids of the earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike. One about a part of the project replaces only one about the same part; beside one that covers more it simply stands."
                   }
                 },
                 "required": [
@@ -2489,156 +2524,6 @@
         "x-mcp-annotations": {
           "title": "Say which earlier decisions a decision replaces",
           "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
-    "/api/projects/{id}/decisions/topics": {
-      "patch": {
-        "operationId": "project-decision-topic-rename",
-        "summary": "Rename or merge a topic of the decision log",
-        "description": "Moves every decision of the project from topic `from` to `to`; an existing `to` merges, `to: null` ungroups. Each keeps the change in its history. Answers `{ moved }`. Only a project lead.",
-        "tags": [
-          "projects"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Topic to rename. null: no topic."
-                  },
-                  "to": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "New name; an existing one merges. null: none."
-                  }
-                },
-                "required": [
-                  "from",
-                  "to"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Rename or merge a topic of the decision log",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
-          "openWorldHint": false
-        }
-      },
-      "get": {
-        "operationId": "project-decision-topics",
-        "summary": "List the topics and parts decisions are sorted by",
-        "description": "The topics of the project’s decision log and the parts of the project its decisions apply to, most used first, and `officeTopics`: names the office already uses in the person’s other projects. Take one of these before you make up a new one.",
-        "tags": [
-          "projects"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "List the topics and parts decisions are sorted by",
-          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
@@ -11988,19 +11873,20 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents. Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), `*` inside a word (wildcard on names, e.g. `EP-0*`), `\"exact phrase\"`, `-word` (leave out), `projekt:Name` (project), `von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.",
+                    "description": "Matches names, what documents are and say (with the page), decisions of a project, annotations, folders, projects, conversations. Write it in the language of the documents. Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), `*` inside a word (wildcard on names, e.g. `EP-0*`), `\"exact phrase\"`, `-word` (leave out), `projekt:Name` (project), `von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.",
                     "type": "string",
                     "maxLength": 500
                   },
                   "kinds": {
                     "description": "Default: every kind.",
                     "minItems": 1,
-                    "maxItems": 5,
+                    "maxItems": 6,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "document",
+                        "decision",
                         "annotation",
                         "folder",
                         "project",
@@ -30652,7 +30538,7 @@
       "post": {
         "operationId": "inbox-waiting-on-remind",
         "summary": "Remind others of what the person asked them",
-        "description": "Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. Once a day; a second time on the same day is refused.",
+        "description": "Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. A decision that waits for a colleague is reminded of by its own id, by whoever recorded it or leads the project (`may.remind`). Once a day; a second time on the same day is refused.",
         "tags": [
           "collaboration"
         ],
@@ -30663,9 +30549,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The id of the entry, from inbox-get `view: waiting-on`."
+              "description": "The id of the entry, from inbox-get `view: waiting-on`, or of a decision that waits."
             },
-            "description": "The id of the entry, from inbox-get `view: waiting-on`."
+            "description": "The id of the entry, from inbox-get `view: waiting-on`, or of a decision that waits."
           }
         ],
         "responses": {
@@ -38892,7 +38778,7 @@
       "post": {
         "operationId": "bim-model-query",
         "summary": "Ask a structured question of a BIM model",
-        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId. `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
+        "description": "Exact facts about one model as numbers and rows, for every count, sum and filter about this building; changes nothing. Rooms are IfcSpace elements contained in a storey, so \"which storey\" is answered by containment, not geometry.\nBy `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. `properties` the property names and values the model uses; read it before filtering on a property you have not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId, with sizes and the standard property sets (`sets` adds the authoring software’s others). `schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip elements without the quantity and say \"of X of Y elements\", so report both. `profile` project facts the model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or UNDECIDABLE when the value is not published; it reads no geometry, so it orients and never certifies. `compliance-diff` and `compare` take the older revision in `body.baseModelId`.\nFilters (`ifcTypes`, `storeys`, `nameContains`, `material` as the export names it, `classification`, `globalIds`, `properties`) apply to `elements`, `aggregate` and `takeoff`. An unknown key is rejected. A missing value is a fact about the export, not the building; a number the export lacks (clear height, an unpublished area) is for ifc-measure. A `Link:` path or a BCF export path in a result is data to copy verbatim.",
         "tags": [
           "bim"
         ],
@@ -39373,6 +39259,16 @@
                         "minLength": 1,
                         "maxLength": 64,
                         "description": "The element’s IFC GlobalId."
+                      },
+                      "sets": {
+                        "description": "Further property sets to print beside the standard Pset_ and Qto_ ones, named as the answer lists them.",
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
                       }
                     },
                     "required": [

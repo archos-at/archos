@@ -1,0 +1,6 @@
+{"expires": "drop after release 2027-W12",
+  "kind": "count",
+  "phase": "after-switch",
+  "database": "app",
+  "count": "count.sql"
+}

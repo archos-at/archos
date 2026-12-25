@@ -2,40 +2,64 @@ import 'server-only'
 import { formatBoundedDigest, type DigestLineItem } from '@/lib/knowledge/digest-format'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { inPool } from '@/lib/utils/in-pool'
+import { countDecisions, listDecisionFolders } from './repository'
 import { sharedDecisions, type SharedDecision } from './shared-log'
 
-export const DECISION_LOG_HEADER = 'DECISION_LOG v1'
-const BLOCK_MAX_CHARS = 2400
-const LINE_MAX_CHARS = 240
+export const DECISION_LOG_HEADER = 'DECISION_LOG v2'
+const FOLDERS_MAX_CHARS = 600
+const HOLDING_MAX_CHARS = 1300
+const WAITING_MAX_CHARS = 700
+const LINE_MAX_CHARS = 180
 const MASKED_AT_ONCE = 8
-const SHOWN = { unconfirmed: 5, open: 10, confirmed: 40 } as const
+const FOLDERS_SHOWN = 20
+const SHOWN = { confirmed: 15, unconfirmed: 4, open: 4 } as const
 
 const STANDING_TAG: Readonly<Record<keyof typeof SHOWN, string>> = {
   unconfirmed: 'not confirmed, does not hold yet',
   open: 'open question',
   confirmed: 'holds',
 }
+/** Whoever is in the chat: an internal decision never reaches a prompt others may see, not even by its count. */
+const ANYBODY = { userId: null, leads: false } as const
 
-const partsOf = ({ replacedFor }: SharedDecision): string => `replaced for ${replacedFor.map((part) => part ?? 'a part').join(', ')}`
-
-/** What the project decided, as everybody in it reads it: an internal decision never reaches a prompt others may see. */
+/** What the project decided at a glance; the files under `/decisions/` say the rest. */
 export async function buildDecisionLogBlock(projectId: string, organizationId: string): Promise<string> {
+  const scope = { organizationId, projectId }
   const read = (standing: keyof typeof SHOWN) => sharedDecisions(organizationId, [projectId], { standing, limit: SHOWN[standing] })
-  const [waiting, open, holding] = await Promise.all([read('unconfirmed'), read('open'), read('confirmed')])
+  const [counts, folders, holding, waiting, open] = await Promise.all([
+    countDecisions(scope, ANYBODY),
+    listDecisionFolders(scope, ANYBODY),
+    read('confirmed'),
+    read('unconfirmed'),
+    read('open'),
+  ])
+  if (counts.holds + counts.unconfirmed + counts.open + counts.replaced === 0) return `${DECISION_LOG_HEADER}\n(nothing recorded yet)`
   const masked = async (text: string): Promise<string> => (await maskChatText(organizationId, text)).text
-  const lines = await inPool<SharedDecision, DigestLineItem>([...waiting, ...open, ...holding], MASKED_AT_ONCE, async (decision) => {
-    const content = await masked(decision.statement)
-    return {
-      tags: [
-        `No. ${decision.number}`,
-        STANDING_TAG[decision.standing as keyof typeof SHOWN],
-        ...(decision.topic ? [await masked(decision.topic)] : []),
-        ...(decision.appliesTo ? [await masked(`only for ${decision.appliesTo}`)] : []),
-        decision.day,
-        ...(decision.replacedFor.length > 0 ? [await masked(partsOf(decision))] : []),
-      ],
-      content: content.length > LINE_MAX_CHARS ? `${content.slice(0, LINE_MAX_CHARS - 1)}…` : content,
-    }
-  })
-  return formatBoundedDigest(DECISION_LOG_HEADER, lines, BLOCK_MAX_CHARS) ?? `${DECISION_LOG_HEADER}\n(nothing recorded yet)`
+  const linesOf = (decisions: readonly SharedDecision[]) =>
+    inPool<SharedDecision, DigestLineItem>(decisions, MASKED_AT_ONCE, async (decision) => {
+      const content = await masked(decision.statement)
+      return {
+        tags: [
+          `No. ${decision.number}`,
+          STANDING_TAG[decision.standing as keyof typeof SHOWN],
+          ...(decision.folder ? [await masked(`folder ${decision.folder}`)] : []),
+          ...(decision.appliesTo ? [await masked(`only for ${decision.appliesTo}`)] : []),
+          decision.day,
+        ],
+        content: content.length > LINE_MAX_CHARS ? `${content.slice(0, LINE_MAX_CHARS - 1)}…` : content,
+      }
+    })
+  const folderLines = await inPool(folders.slice(0, FOLDERS_SHOWN), MASKED_AT_ONCE, async ({ name, ...held }) => ({
+    tags: [`${held.holds} hold`, `${held.unconfirmed} not confirmed`, `${held.open} open`],
+    content: await masked(name),
+  }))
+  return [
+    DECISION_LOG_HEADER,
+    `${counts.holds} hold, ${counts.unconfirmed} not confirmed, ${counts.open} open, ${counts.replaced} replaced. The newest of each stand here; all of them are files under /decisions/.`,
+    formatBoundedDigest('Folders:', folderLines, FOLDERS_MAX_CHARS),
+    formatBoundedDigest('What holds:', await linesOf(holding), HOLDING_MAX_CHARS),
+    formatBoundedDigest('What does not hold yet:', await linesOf([...waiting, ...open]), WAITING_MAX_CHARS),
+  ]
+    .filter(Boolean)
+    .join('\n')
 }

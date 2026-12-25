@@ -25,22 +25,22 @@ const decision = (n: number, patch: Partial<NamedDecision> & Pick<NamedDecision,
   number: n,
   question: null,
   standing: 'confirmed',
-  topic: null,
+  folder: null,
   appliesTo: null,
   internal: false,
   alongside: [],
   reason: null,
   decidedByName: 'Fam. Lindner',
   decidedOn: '2026-10-06',
-  basis: 'by_word',
-  teamStatement: null,
+  withoutProof: true,
   replaces: [],
   sources: [],
   revision: 1,
   ...patch,
 })
 
-const CLINKER = decision(4, { statement: 'Die Fassade wird mit Klinker verkleidet.', topic: 'Fassade' })
+const CLINKER = decision(4, { statement: 'Die Fassade wird mit Klinker verkleidet.', folder: 'Fassade' })
+const BASE = decision(6, { statement: 'Der Sockel wird in Faserzement verkleidet.', folder: 'Fassade' })
 const attached = (n: number, patch: Partial<NamedDecision['sources'][number]>): NamedDecision['sources'][number] => ({
   id: id(70 + n),
   label: null,
@@ -53,18 +53,21 @@ const attached = (n: number, patch: Partial<NamedDecision['sources'][number]>): 
   versionId: null,
   addedByName: 'Mia Huber',
   addedAt: '2026-10-12T09:00:00.000Z',
-  later: false,
   mayTakeOff: true,
   ...patch,
 })
 const TIMBER = decision(7, {
   statement: 'Die Fassade wird mit Lärche verkleidet.',
-  topic: 'Fassade',
+  folder: 'Fassade',
   standing: 'unconfirmed',
   internal: true,
+  withoutProof: false,
   revision: 2,
-  alongside: [{ decisionId: id(55), number: 5, statement: 'Das Hofgebäude wird verputzt.', topic: 'Fassade', appliesTo: 'Hofgebäude' }],
-  replaces: [{ decisionId: CLINKER.id, number: 4, statement: CLINKER.statement, onlyFor: null, confirmed: true }],
+  alongside: [
+    { decisionId: id(55), number: 5, statement: 'Das Hofgebäude wird verputzt.', folder: 'Fassade', appliesTo: 'Hofgebäude' },
+    { decisionId: BASE.id, number: 6, statement: BASE.statement, folder: 'Fassade', appliesTo: null },
+  ],
+  replaces: [{ decisionId: CLINKER.id, number: 4, statement: CLINKER.statement, confirmed: true }],
   sources: [
     attached(1, { documentName: 'Fassadenansicht Süd.pdf', documentId: id(81), state: 'changed', changedAt: '2026-10-12T15:00:00.000Z' }),
     attached(2, { kind: null, state: 'no-access', mayTakeOff: false }),
@@ -75,10 +78,10 @@ const HEATING = decision(8, {
   standing: 'unconfirmed',
   question: 'Womit wird geheizt?',
   decidedByName: 'Anna Berger',
+  withoutProof: false,
   decidedOn: null,
-  basis: null,
 })
-const ROOF = decision(9, { statement: 'Wird das Dach begrünt?', standing: 'open', decidedByName: null, decidedOn: null, basis: null })
+const ROOF = decision(9, { statement: 'Wird das Dach begrünt?', standing: 'open', decidedByName: null, withoutProof: false, decidedOn: null })
 
 type OperationProposal = Extract<ProposedChangeView, { kind: 'operation' }>
 
@@ -118,7 +121,7 @@ const proposal = (
 
 const ANSWER = {
   answers: [
-    { decisionId: TIMBER.id, revision: 2, answer: 'yes' },
+    { decisionId: TIMBER.id, revision: 2, answer: 'yes', replaces: [BASE.id] },
     { decisionId: HEATING.id, revision: 1, answer: 'no' },
   ],
 }
@@ -130,12 +133,12 @@ export const DECISION_PROPOSALS: readonly OperationProposal[] = [
     {
       body: {
         statement: 'Die Fassade wird mit Lärche verkleidet.',
-        topic: 'Fassade',
+        folder: 'Fassade',
         decidedByUserId: 'me',
         decidedOn: '2026-10-12',
         reason: 'Der Klinker ist zu schwer für die Bestandsmauer.',
         source: { label: 'Telefonat mit der Statikerin' },
-        replaces: [{ decisionId: CLINKER.id, onlyFor: 'Haus B' }],
+        replaces: [CLINKER.id],
         documentIds: [SHEET],
       },
     },
@@ -159,13 +162,13 @@ export const DECISION_PROPOSALS: readonly OperationProposal[] = [
     { decisionId: TIMBER.id, body: { revision: 2, replaces: [] } },
     [TIMBER]
   ),
-  proposal(DECISION_DEMO.answer, DECISION_OPERATIONS.answer, { body: ANSWER }, [TIMBER, HEATING]),
-  proposal(DECISION_DEMO.moved, DECISION_OPERATIONS.answer, { body: ANSWER }, [{ ...TIMBER, revision: 3 }, HEATING]),
+  proposal(DECISION_DEMO.answer, DECISION_OPERATIONS.answer, { body: ANSWER }, [TIMBER, HEATING, BASE]),
+  proposal(DECISION_DEMO.moved, DECISION_OPERATIONS.answer, { body: ANSWER }, [{ ...TIMBER, revision: 3 }, HEATING, BASE]),
   proposal(DECISION_DEMO.unreadable, DECISION_OPERATIONS.answer, { body: ANSWER }, [TIMBER]),
   proposal(
     DECISION_DEMO.decide,
     DECISION_OPERATIONS.decide,
-    { decisionId: ROOF.id, body: { revision: 1, statement: 'Das Dach wird extensiv begrünt.', decidedByName: 'Fam. Lindner', decidedOn: '2026-10-12', basis: 'in_writing' } },
+    { decisionId: ROOF.id, body: { revision: 1, statement: 'Das Dach wird extensiv begrünt.', decidedByName: 'Fam. Lindner', decidedOn: '2026-10-12' } },
     [ROOF]
   ),
   proposal(

@@ -3,6 +3,7 @@ import { isAuthzRefusal, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { can } from '@/lib/authz/decide'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { inItsWords } from '@/lib/project-decisions/in-its-words'
 import { sharedDecisions, type SharedDecision } from '@/lib/project-decisions/shared-log'
 import { memoryOriginOf } from '@/lib/cross-project/decision-origin'
 import { oibEditionOf, projectPeriodOf } from '@/lib/cross-project/service'
@@ -73,7 +74,7 @@ function decisionsOf(logged: readonly SharedDecision[], items: readonly ProjectM
     origin: memoryOriginOf(item),
     sources: (item.evidence ?? []).slice(0, SIMILAR_DECISION_SOURCES_MAX).map(({ fileName, page }) => ({ fileName, page })),
   }))
-  return [...logged.map(({ id, statement }) => ({ id, kind: 'decision' as const, content: statement, origin: 'person' as const, sources: [] })), ...noted]
+  return [...logged.map((decision) => ({ id: decision.id, kind: 'decision' as const, content: inItsWords(decision), origin: 'person' as const, sources: [] })), ...noted]
 }
 
 function permitsOf(records: readonly ListedPermitRecord[]): ReferencePermit[] {

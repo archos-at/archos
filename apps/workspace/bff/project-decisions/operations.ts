@@ -13,11 +13,12 @@ const NAMES: ReadonlySet<string> = new Set(Object.values(DECISION_OPERATIONS))
 export const isDecisionOperation = (operation: string): operation is DecisionOperation => NAMES.has(operation)
 
 const field = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined)
-const idsIn = (list: unknown): string[] =>
-  Array.isArray(list) ? list.map((item) => field(item, 'decisionId')).filter((id): id is string => typeof id === 'string') : []
+const idsIn = (list: unknown): string[] => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [])
+const answered = (answers: unknown): unknown[] =>
+  Array.isArray(answers) ? answers.flatMap((answer) => [field(answer, 'decisionId'), ...idsIn(field(answer, 'replaces'))]) : []
 
 /** Every stored decision a change speaks about: the one it is for, those it answers and those it replaces. */
 export function decisionIdsIn(input: { params?: unknown; body?: unknown }): string[] {
   const own = field(input.params, 'decisionId')
-  return [...new Set([...(typeof own === 'string' ? [own] : []), ...idsIn(field(input.body, 'answers')), ...idsIn(field(input.body, 'replaces'))])]
+  return [...new Set([...(typeof own === 'string' ? [own] : []), ...idsIn(answered(field(input.body, 'answers'))), ...idsIn(field(input.body, 'replaces'))])]
 }

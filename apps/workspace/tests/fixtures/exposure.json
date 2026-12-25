@@ -2852,7 +2852,7 @@
     "project-restore"
    ]
   },
-  "project-update#decision-topic": {
+  "project-update#decision-folder": {
    "kind": "variant",
    "domain": "projects",
    "sensitivity": null,
@@ -2863,7 +2863,7 @@
    "withheld": null,
    "reason": null,
    "routes": [
-    "project-decision-topic-rename"
+    "project-decision-folder-rename"
    ]
   },
   "project-check#classification": {
@@ -5208,7 +5208,7 @@
     "organization-memory-list"
    ]
   },
-  "memory-get#decision-topics": {
+  "memory-get#decision-folders": {
    "kind": "variant",
    "domain": "projects",
    "sensitivity": null,
@@ -5219,7 +5219,7 @@
    "withheld": null,
    "reason": null,
    "routes": [
-    "project-decision-topics"
+    "project-decision-folders"
    ]
   },
   "memory-change#create": {

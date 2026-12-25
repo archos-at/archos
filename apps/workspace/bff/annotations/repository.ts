@@ -6,6 +6,8 @@ import { isUniqueViolation } from '@/lib/db/errors'
 import type { DbTransaction } from '@/lib/db/executor'
 import {
   anmerkungRows,
+  annotationItemColumns,
+  annotationItems,
   documentAnnotationReplies,
   documentAnnotations,
   numbersTakenOf,
@@ -67,7 +69,7 @@ export const carriedSource = alias(documentAnnotations, 'carried_source')
 export const carriedCopy = alias(documentAnnotations, 'carried_copy')
 
 export const selection = {
-  row: documentAnnotations,
+  row: annotationItemColumns,
   revisionNumber: documentVersions.versionNumber,
   fromId: carriedSource.id,
   fromDocumentId: carriedSource.documentId,
@@ -114,8 +116,8 @@ export async function withThreads(organizationId: string, rows: SelectedRow[]): 
 }
 
 export const carryJoins = (organizationId: string) => ({
-  source: and(eq(carriedSource.id, documentAnnotations.carriedFromId), eq(carriedSource.organizationId, organizationId)),
-  copy: and(eq(carriedCopy.carriedFromId, documentAnnotations.id), eq(carriedCopy.organizationId, organizationId), eq(carriedCopy.carryUndone, false)),
+  source: and(eq(carriedSource.id, annotationItems.carriedFromId), eq(carriedSource.organizationId, organizationId)),
+  copy: and(eq(carriedCopy.carriedFromId, annotationItems.id), eq(carriedCopy.organizationId, organizationId), eq(carriedCopy.carryUndone, false)),
 })
 
 export async function listDocumentAnnotations(
@@ -127,17 +129,17 @@ export async function listDocumentAnnotations(
   const rows = await withTenant({ organizationId }, () =>
     db
       .select(selection)
-      .from(documentAnnotations)
-      .leftJoin(documentVersions, eq(documentVersions.id, documentAnnotations.versionId))
+      .from(annotationItems)
+      .leftJoin(documentVersions, eq(documentVersions.id, annotationItems.versionId))
       .leftJoin(carriedSource, joins.source)
       .leftJoin(carriedCopy, joins.copy)
       .where(
         and(
-          eq(documentAnnotations.organizationId, organizationId),
-          eq(documentAnnotations.documentId, documentId)
+          eq(annotationItems.organizationId, organizationId),
+          eq(annotationItems.documentId, documentId)
         )
       )
-      .orderBy(asc(sql`${documentAnnotations.kind} = 'change'`), asc(documentAnnotations.number))
+      .orderBy(asc(sql`${annotationItems.kind} = 'change'`), asc(annotationItems.number))
       .limit(2 * MAX_ANNOTATIONS_PER_DOCUMENT)
   )
   return withThreads(organizationId, rows)
@@ -154,24 +156,24 @@ export async function tallyLiveMarks(
   const rows = await withTenant({ organizationId }, () =>
     db
       .select({
-        documentId: documentAnnotations.documentId,
-        open: sql<number | string>`count(*) filter (where ${documentAnnotations.status} = 'open')`,
-        proposed: sql<number | string>`count(*) filter (where ${documentAnnotations.status} = 'proposed')`,
-        forYou: sql<number | string>`count(*) filter (where ${documentAnnotations.status} = 'open' and ${documentAnnotations.assigneeUserId} = ${readerUserId})`,
+        documentId: annotationItems.documentId,
+        open: sql<number | string>`count(*) filter (where ${annotationItems.status} = 'open')`,
+        proposed: sql<number | string>`count(*) filter (where ${annotationItems.status} = 'proposed')`,
+        forYou: sql<number | string>`count(*) filter (where ${annotationItems.status} = 'open' and ${annotationItems.assigneeUserId} = ${readerUserId})`,
       })
-      .from(documentAnnotations)
-      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .from(annotationItems)
+      .innerJoin(documents, eq(documents.id, annotationItems.documentId))
       .where(
         and(
-          eq(documentAnnotations.organizationId, organizationId),
+          eq(annotationItems.organizationId, organizationId),
           eq(documents.organizationId, organizationId),
-          inArray(documentAnnotations.documentId, [...documentIds]),
-          inArray(documentAnnotations.status, [...LIVE_ANNOTATION_STATUSES]),
+          inArray(annotationItems.documentId, [...documentIds]),
+          inArray(annotationItems.status, [...LIVE_ANNOTATION_STATUSES]),
           anmerkungRows(),
           documentVisibleTo(reader)
         )
       )
-      .groupBy(documentAnnotations.documentId)
+      .groupBy(annotationItems.documentId)
       .limit(documentIds.length)
   )
   return new Map(
@@ -201,21 +203,21 @@ export async function listFindingSiblings(
   const rows = await withTenant({ organizationId }, () =>
     db
       .select({
-        annotationId: documentAnnotations.id,
-        documentId: documentAnnotations.documentId,
-        number: documentAnnotations.number,
-        page: documentAnnotations.page,
-        findingGroupId: documentAnnotations.findingGroupId,
+        annotationId: annotationItems.id,
+        documentId: annotationItems.documentId,
+        number: annotationItems.number,
+        page: annotationItems.page,
+        findingGroupId: annotationItems.findingGroupId,
       })
-      .from(documentAnnotations)
+      .from(annotationItems)
       .where(
         and(
-          eq(documentAnnotations.organizationId, organizationId),
-          inArray(documentAnnotations.findingGroupId, [...groups]),
-          sql`NOT EXISTS (SELECT 1 FROM document_annotations later WHERE later.carried_from_id = ${documentAnnotations.id} AND later.organization_id = ${organizationId} AND NOT later.carry_undone)`
+          eq(annotationItems.organizationId, organizationId),
+          inArray(annotationItems.findingGroupId, [...groups]),
+          sql`NOT EXISTS (SELECT 1 FROM document_annotations later WHERE later.carried_from_id = ${annotationItems.id} AND later.organization_id = ${organizationId} AND NOT later.carry_undone)`
         )
       )
-      .orderBy(asc(documentAnnotations.createdAt), asc(documentAnnotations.number))
+      .orderBy(asc(annotationItems.createdAt), asc(annotationItems.number))
       .limit(MAX_FINDING_SIBLINGS)
   )
   return rows.flatMap((row) => (row.findingGroupId ? [{ ...row, number: Number(row.number), page: Number(row.page), findingGroupId: row.findingGroupId }] : []))
@@ -231,15 +233,15 @@ export async function findDocumentAnnotation(
   const rows = await withTenant({ organizationId }, () =>
     db
       .select(selection)
-      .from(documentAnnotations)
-      .leftJoin(documentVersions, eq(documentVersions.id, documentAnnotations.versionId))
+      .from(annotationItems)
+      .leftJoin(documentVersions, eq(documentVersions.id, annotationItems.versionId))
       .leftJoin(carriedSource, joins.source)
       .leftJoin(carriedCopy, joins.copy)
       .where(
         and(
-          eq(documentAnnotations.organizationId, organizationId),
-          eq(documentAnnotations.documentId, documentId),
-          eq(documentAnnotations.id, annotationId)
+          eq(annotationItems.organizationId, organizationId),
+          eq(annotationItems.documentId, documentId),
+          eq(annotationItems.id, annotationId)
         )
       )
       .limit(1)

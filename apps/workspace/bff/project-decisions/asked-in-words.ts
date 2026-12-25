@@ -3,8 +3,8 @@ import type { OperationInput } from '@/lib/agent-api/dispatch'
 import { UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
-import { documentToAttach } from './sources'
-import { decisionsAsked, deskOf, partsReplaced } from './service'
+import { nameToAttach } from './sources'
+import { decisionsAsked } from './service'
 import {
   answerDecisionsSchema,
   correctDecisionSchema,
@@ -13,45 +13,41 @@ import {
   setAttachedSchema,
   setReplacedSchema,
   type DecisionAnswerRequest,
-  type DecisionBasis,
   type DecisionView,
   type LinkedDecision,
-  type SetReplacedRequest,
 } from './wire'
 import { DECISION_OPERATIONS } from './operations'
 
 /** More than this nobody reads before saying yes. */
 export const MAX_ANSWERS_ASKED_AT_ONCE = 10
 
-type Change = Partial<Pick<DecisionAnswerRequest, 'statement' | 'decidedOn' | 'basis' | 'decidedByUserId' | 'decidedByName'>> & {
+type Change = Partial<Pick<DecisionAnswerRequest, 'statement' | 'decidedOn' | 'decidedByUserId' | 'decidedByName'>> & {
   reason?: string | null
-  topic?: string | null
+  folder?: string | null
   appliesTo?: string | null
-  teamStatement?: string | null
 }
 type NameOf = (userId: string) => string
 
 const quoted = (text: string): string => `"${text.replace(/\s+/g, ' ').trim()}"`
 const called = ({ number, statement }: Pick<DecisionView, 'number' | 'statement'>): string => `no. ${number} ${quoted(statement)}`
-const linked = ({ number, statement, onlyFor }: LinkedDecision): string =>
-  `${number === null || statement === null ? 'an internal decision the person may not read' : called({ number, statement })}${onlyFor ? ` (only for ${quoted(onlyFor)})` : ''}`
+const forPart = (appliesTo: string | null | undefined): string => (appliesTo ? ` (only for ${quoted(appliesTo)})` : '')
+const linked = ({ number, statement }: LinkedDecision): string =>
+  number === null || statement === null ? 'an internal decision the person may not read' : called({ number, statement })
 const factsOf = ({ decidedByUserId, decidedByName, decidedOn }: Pick<Change, 'decidedByUserId' | 'decidedByName' | 'decidedOn'>, nameOf: NameOf): string => {
   const who = decidedByUserId ? nameOf(decidedByUserId) : decidedByName
   return `${who ? `, decided by ${who}` : ''}${decidedOn ? `${who ? '' : ', decided'} on ${decidedOn}` : ''}`
 }
-const HOW_KNOWN: Readonly<Record<DecisionBasis, string>> = { in_writing: 'in writing', by_word: 'by word of mouth' }
 /** What is stored beside the sentence: whatever is left out here, a person would agree to unseen. */
-const besideIt = ({ topic, appliesTo, reason, basis, teamStatement }: Pick<Change, 'topic' | 'appliesTo' | 'reason' | 'basis' | 'teamStatement'>): string =>
+const besideIt = ({ folder, appliesTo, reason }: Pick<Change, 'folder' | 'appliesTo' | 'reason'>): string =>
   [
     appliesTo && ` It applies only to ${quoted(appliesTo)}.`,
-    topic && ` Topic: ${quoted(topic)}.`,
+    folder && ` Folder: ${quoted(folder)}.`,
     reason && ` Reason: ${quoted(reason)}.`,
-    basis && ` Known ${HOW_KNOWN[basis]}.`,
-    teamStatement && ` The rest of the project reads ${quoted(teamStatement)}.`,
   ]
     .filter(Boolean)
     .join('')
-const STAYS_INTERNAL = ' It is internal: only the people it names read it. Everybody else in the project learns that it exists and whom to ask.'
+const STAYS_INTERNAL = ' It is internal: only the people it names read it. Others can at most notice that something internal exists.'
+const WITHOUT_PROOF = ' No document shows it.'
 type Lying = { label: string | null; quote: string | null; documentName: string | null; hidden?: boolean }
 const lyingWith = (sources: readonly Lying[]): string =>
   sources
@@ -69,11 +65,9 @@ const listed = (links: readonly LinkedDecision[]): string => (links.length === 0
 const FIELDS: readonly { key: keyof Change & keyof DecisionView; name: string }[] = [
   { key: 'statement', name: 'wording' },
   { key: 'decidedOn', name: 'day' },
-  { key: 'basis', name: 'how it is known' },
   { key: 'reason', name: 'reason' },
-  { key: 'topic', name: 'topic' },
+  { key: 'folder', name: 'folder' },
   { key: 'appliesTo', name: 'part it applies to' },
-  { key: 'teamStatement', name: 'what the rest of the project reads' },
 ]
 
 const changesTo = (decision: DecisionView, change: Change): string[] =>
@@ -83,10 +77,12 @@ const changesTo = (decision: DecisionView, change: Change): string[] =>
     return [`${name} ${before ? `from ${quoted(before)} ` : ''}to ${after === null ? 'nothing' : quoted(after)}`]
   })
 
-const heldBeside = ({ alongside }: DecisionView): string =>
-  alongside.length === 0 ? '' : ` Already confirmed and still holding beside it: ${alongside.map((one) => linked({ ...one, onlyFor: one.appliesTo, confirmed: true })).join(', ')}.`
+const heldBeside = ({ alongside }: DecisionView, taken: readonly DecisionView[]): string => {
+  const beside = alongside.filter(({ decisionId }) => !taken.some(({ id }) => id === decisionId))
+  return beside.length === 0 ? '' : ` Already confirmed and still holding beside it: ${beside.map((one) => `${called(one)}${forPart(one.appliesTo)}`).join(', ')}.`
+}
 
-function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, nameOf: NameOf): string {
+function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, nameOf: NameOf, taken: ReadonlyMap<string, DecisionView>): string {
   const about = `${called(decision)}${factsOf(decision, nameOf)}`
   if (answer.answer === 'no') return `${about}: no, nobody decided that. ${decision.standing === 'unconfirmed' && decision.question ? `The question ${quoted(decision.question)} is open again.` : 'It leaves the log.'}`
   const changes = changesTo(decision, answer)
@@ -95,8 +91,10 @@ function answerInWords(decision: DecisionView, answer: DecisionAnswerRequest, na
     const decider = answer.decidedByUserId ? nameOf(answer.decidedByUserId) : (answer.decidedByName ?? 'somebody else')
     return `${about}: ${decider} decided it, not you.${with_}`
   }
-  const replaces = decision.replaces.length > 0 ? ` From then on it takes the place of ${listed(decision.replaces)}.` : ''
-  return `${about}: yes, it was decided so.${besideIt(decision)}${replaces}${heldBeside(decision)}${lyingWithStored(decision)}${decision.internal ? STAYS_INTERNAL : ''}${with_}`
+  const added = (answer.replaces ?? []).flatMap((id) => taken.get(id.toLowerCase()) ?? []).filter(({ id }) => !decision.replaces.some((link) => link.decisionId === id))
+  const earlier = [...decision.replaces.map(linked), ...added.map(called)]
+  const replaces = earlier.length > 0 ? ` From then on it takes the place of ${earlier.join(', ')}.` : ''
+  return `${about}: yes, it was decided so.${besideIt(decision)}${replaces}${heldBeside(decision, added)}${lyingWithStored(decision)}${decision.withoutProof ? WITHOUT_PROOF : ''}${decision.internal ? STAYS_INTERNAL : ''}${with_}`
 }
 
 async function namesFor(session: AuthorizedSession): Promise<NameOf> {
@@ -109,8 +107,14 @@ async function answers(session: AuthorizedSession, projectId: string, body: unkn
   if (given.length > MAX_ANSWERS_ASKED_AT_ONCE) {
     throw new UnprocessableError(`Ask the person about at most ${MAX_ANSWERS_ASKED_AT_ONCE} decisions at once, so that they read each one.`, { field: 'answers' })
   }
-  const [decisions, nameOf] = await Promise.all([decisionsAsked(session, projectId, given), namesFor(session)])
-  return decisions.map((decision, index) => `- ${answerInWords(decision, given[index], nameOf)}`).join('\n')
+  const taking = [...new Set(given.flatMap((one) => one.replaces ?? []).map((id) => id.toLowerCase()))]
+  const [decisions, earlier, nameOf] = await Promise.all([
+    decisionsAsked(session, projectId, given),
+    decisionsAsked(session, projectId, taking.map((decisionId) => ({ decisionId }))),
+    namesFor(session),
+  ])
+  const taken = new Map(earlier.map((decision) => [decision.id, decision]))
+  return decisions.map((decision, index) => `- ${answerInWords(decision, given[index], nameOf, taken)}`).join('\n')
 }
 
 async function correction(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {
@@ -119,8 +123,8 @@ async function correction(session: AuthorizedSession, projectId: string, decisio
   return `- ${called(decision)}, a correction of the ${changesTo(decision, change).join(', the ') || 'same words'}.`
 }
 
-const documentNames = async (session: AuthorizedSession, projectId: string, documentIds: readonly string[]): Promise<string[]> =>
-  (await Promise.all(documentIds.map((id) => documentToAttach(session, { organizationId: session.organizationId, projectId }, id)))).map(({ source }) => source.documentName ?? '')
+const documentNames = (session: AuthorizedSession, projectId: string, documentIds: readonly string[]): Promise<string[]> =>
+  Promise.all(documentIds.map((id) => nameToAttach(session, { organizationId: session.organizationId, projectId }, id)))
 
 async function attachment(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {
   const { revision, documentIds = [], takeOff = [] } = setAttachedSchema.parse(body)
@@ -129,38 +133,28 @@ async function attachment(session: AuthorizedSession, projectId: string, decisio
   return `- ${called(decision)}:${added.length > 0 ? ` attach ${added.map(quoted).join(', ')}.` : ''}${takeOff.length > 0 ? ` Take off ${off.join(', ') || 'a document that does not lie with it'}.` : ''}`
 }
 
-async function earlierOnes(session: AuthorizedSession, projectId: string, replaces: SetReplacedRequest['replaces'], appliesTo: string | null): Promise<LinkedDecision[]> {
-  const [earlier, parts] = await Promise.all([
-    decisionsAsked(session, projectId, replaces.map(({ decisionId }) => ({ decisionId }))),
-    deskOf(session, projectId, 'read').then((desk) => partsReplaced(desk, replaces, appliesTo)),
-  ])
-  return earlier.map(({ id, number, statement, standing }, index) => ({
-    decisionId: id, number, statement, onlyFor: parts[index].onlyFor, confirmed: standing === 'confirmed',
-  }))
-}
-
 async function replacement(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {
   const { revision, replaces } = setReplacedSchema.parse(body)
   const [decision] = await decisionsAsked(session, projectId, [{ decisionId, revision }])
-  const earlier = await earlierOnes(session, projectId, replaces, decision.appliesTo)
-  return `- ${called(decision)} takes the place of ${listed(earlier)}. Until now it took the place of ${listed(decision.replaces)}.`
+  const earlier = await decisionsAsked(session, projectId, replaces.map((id) => ({ decisionId: id })))
+  return `- ${called(decision)} takes the place of ${earlier.map(called).join(', ') || 'nothing'}. Until now it took the place of ${listed(decision.replaces)}.`
 }
 
 async function newRecord(session: AuthorizedSession, projectId: string, body: unknown): Promise<string> {
   const { statement, open, replaces = [], internal, documentIds = [], source, ...given } = recordDecisionSchema.parse(body)
   const [earlier, nameOf, [saidIn], attached] = await Promise.all([
-    earlierOnes(session, projectId, replaces, given.appliesTo ?? null),
+    decisionsAsked(session, projectId, replaces.map((decisionId) => ({ decisionId }))),
     namesFor(session),
     documentNames(session, projectId, source?.documentId ? [source.documentId] : []),
     documentNames(session, projectId, documentIds),
   ])
   const what = open ? `A question still to be decided: ${quoted(statement)}` : `A new decision: ${quoted(statement)}${factsOf(given, nameOf)}`
-  const taking = earlier.length > 0 ? ` It takes the place of ${listed(earlier)}.` : ''
+  const taking = earlier.length > 0 ? ` It takes the place of ${earlier.map(called).join(', ')}.` : ''
   const lying = lyingWith([
     ...(source ? [{ label: source.label ?? null, quote: source.quote ?? null, documentName: saidIn ?? null }] : []),
     ...attached.map((documentName) => ({ label: null, quote: null, documentName })),
   ])
-  return `- ${what}.${besideIt({ ...given, ...(open && { basis: null }) })}${taking}${lying}${internal ? STAYS_INTERNAL : ''}`
+  return `- ${what}.${besideIt(given)}${taking}${lying}${given.decidedByName && !saidIn && attached.length === 0 ? WITHOUT_PROOF : ''}${internal ? STAYS_INTERNAL : ''}`
 }
 
 async function decided(session: AuthorizedSession, projectId: string, decisionId: string, body: unknown): Promise<string> {

@@ -132,7 +132,7 @@ class TestSanitizeFindings:
         digest = (
             "PROJECT_MEMORY v1\n"
             '- [decision | high | unverified] "Client chose a flat roof"\n\n'
-            "DECISION_LOG v1\n"
+            "DECISION_LOG v2\n"
             '- [No. 3 | holds | Facade | 2026-10-12] "Facade in larch"'
         )
         raw = [

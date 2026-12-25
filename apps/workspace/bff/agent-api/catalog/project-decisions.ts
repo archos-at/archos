@@ -5,7 +5,7 @@ import {
   decideQuestionSchema,
   listDecisionsQuerySchema,
   recordDecisionSchema,
-  renameDecisionTopicSchema,
+  renameDecisionFolderSchema,
   setAttachedSchema,
   setReplacedSchema,
 } from '@/lib/project-decisions/wire'
@@ -30,7 +30,7 @@ export const projectDecisionOperations = [
     description:
       'The decision log of a project: what holds (`confirmed`), what still waits for one person (`unconfirmed`), what is `open`, and what was ' +
       '`replaced`, each with who decided it, when, and what it replaces. An `unconfirmed` one never holds: say so, and name `askedName`. ' +
-      '`hints` are internal decisions the person may not read: say that one exists and whom to ask.',
+      'One with `appliesTo` goes before one for the whole project where both hold. `folders` counts what lies in each; `path` is the file to read under /decisions/.',
     method: 'GET',
     path: '/api/projects/[id]/decisions',
     params: projectParams,
@@ -65,9 +65,9 @@ export const projectDecisionOperations = [
   {
     name: 'project-decision-correct',
     domain: 'projects',
-    summary: 'Correct a slip in a decision, or sort it under another topic',
+    summary: 'Correct a slip in a decision, or put it in another folder',
     description:
-      'Fixes the wording, day, reason or topic; the old words stay in the history. A changed mind is not a correction: record a new decision that `replaces` this one.',
+      'Fixes the wording, day, reason, part or `folder`; the old words stay in the history. A changed mind is not a correction: record a new decision that `replaces` this one.',
     method: 'PATCH',
     path: '/api/projects/[id]/decisions/[decisionId]',
     params: decisionParams,
@@ -92,8 +92,8 @@ export const projectDecisionOperations = [
     domain: 'projects',
     summary: 'Say which earlier decisions a decision replaces',
     description:
-      'Sets the whole list of earlier decisions this one takes the place of, for good or for a part (`onlyFor`); an empty list takes it back. ' +
-      'It takes effect once this decision is confirmed.',
+      'Sets the whole list of earlier decisions this one takes the place of, for good; an empty list takes it back. ' +
+      'It takes effect once this decision is confirmed. One about a part replaces only one about the same part.',
     method: 'PUT',
     path: '/api/projects/[id]/decisions/[decisionId]/replaces',
     params: decisionParams,
@@ -132,28 +132,29 @@ export const projectDecisionOperations = [
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/attachments/route'),
   },
   {
-    name: 'project-decision-topics',
+    name: 'project-decision-folders',
     domain: 'projects',
-    summary: 'List the topics and parts decisions are sorted by',
+    summary: 'List the folders and parts decisions are sorted by',
     description:
-      'The topics of the project’s decision log and the parts of the project its decisions apply to, most used first, and `officeTopics`: names the ' +
-      'office already uses in the person’s other projects. Take one of these before you make up a new one.',
+      'The folders of the project’s decision log with how many in each hold, wait and are open, the parts of the project its decisions apply to, and ' +
+      '`officeFolders`: names the office already uses in the person’s other projects. Take one of these before you make up a new one.',
     method: 'GET',
-    path: '/api/projects/[id]/decisions/topics',
+    path: '/api/projects/[id]/decisions/folders',
     params: projectParams,
-    load: () => import('@/app/api/projects/[id]/decisions/topics/route'),
+    load: () => import('@/app/api/projects/[id]/decisions/folders/route'),
   },
   {
-    name: 'project-decision-topic-rename',
+    name: 'project-decision-folder-rename',
     domain: 'projects',
-    summary: 'Rename or merge a topic of the decision log',
+    summary: 'Rename a folder of the decision log, or put two together',
     description:
-      'Moves every decision of the project from topic `from` to `to`; an existing `to` merges, `to: null` ungroups. Each keeps the change in its history. ' +
-      'Answers `{ moved }`. Only a project lead.',
+      'Moves every decision of the project from folder `from` to `to`; `to: null` takes them out of it. A name already taken needs `join: true`, which ' +
+      'only the person decides. Each keeps the change in its history. Answers `{ moved }`. Only a project lead; one decision moves with `folder` of decision-correct.',
     method: 'PATCH',
-    path: '/api/projects/[id]/decisions/topics',
+    path: '/api/projects/[id]/decisions/folders',
     params: projectParams,
-    body: renameDecisionTopicSchema,
-    load: () => import('@/app/api/projects/[id]/decisions/topics/route'),
+    body: renameDecisionFolderSchema,
+    personDecidesWhen: ({ body }) => (body as { join?: unknown } | undefined)?.join === true,
+    load: () => import('@/app/api/projects/[id]/decisions/folders/route'),
   },
 ] as const satisfies readonly AgentOperation[]

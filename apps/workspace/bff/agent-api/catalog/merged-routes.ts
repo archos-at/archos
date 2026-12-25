@@ -245,7 +245,7 @@ export const MERGED_ROUTES = {
     'base-confirm': 'project-base-confirm',
     delete: 'project-delete',
     restore: 'project-restore',
-    'decision-topic': 'project-decision-topic-rename',
+    'decision-folder': 'project-decision-folder-rename',
   },
   'project-check': {
     classification: 'classification-evaluate',
@@ -383,7 +383,7 @@ export const MERGED_ROUTES = {
     project: 'project-memory-list',
     personal: 'personal-memory-list',
     organization: 'organization-memory-list',
-    'decision-topics': 'project-decision-topics',
+    'decision-folders': 'project-decision-folders',
   },
   'memory-change': {
     create: 'memory-note-create',

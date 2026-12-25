@@ -275,7 +275,7 @@ function DecisionRow({ hit, active, id }: { hit: DecisionHit; active: boolean; i
           parts={[
             holds ? null : <MetaPart key="standing">{t(`decision.standings.${hit.standing}`)}</MetaPart>,
             hit.appliesTo ? <MetaPart key="part">{t('decision.appliesTo', { part: hit.appliesTo })}</MetaPart> : null,
-            hit.topic ? <MetaPart key="topic">{hit.topic}</MetaPart> : null,
+            hit.folder ? <MetaPart key="folder">{hit.folder}</MetaPart> : null,
             <MetaPart key="day">{formatCalendarDay(hit.day, locale)}</MetaPart>,
           ]}
         />

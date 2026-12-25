@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { decisionAsFile } from './as-file'
+import type { DecisionView } from './wire'
+
+const view = (given: Partial<DecisionView> = {}): DecisionView => ({
+  id: '7c1d6f0e-4b52-4c1e-9a0b-3f5e2d8a1c44',
+  number: 12,
+  path: '/decisions/Fenster/12-fenster-aussen-in-ral-7016.md',
+  statement: 'Fenster außen in RAL 7016',
+  question: null,
+  folder: 'Fenster',
+  appliesTo: null,
+  standing: 'confirmed',
+  decidedByUserId: null,
+  decidedByName: 'Bauherrin',
+  decidedOn: '2026-10-12',
+  withoutProof: true,
+  reason: null,
+  askedUserId: null,
+  askedName: null,
+  confirmedByUserId: 'lena',
+  confirmedByName: 'Lena',
+  confirmedAt: '2026-10-13T22:30:00.000Z',
+  internal: false,
+  replaces: [],
+  replacedBy: [],
+  sources: [],
+  revision: 2,
+  createdByName: 'Timo',
+  byAgent: false,
+  createdAt: '2026-10-12T09:00:00.000Z',
+  alongside: [],
+  remindedAt: null,
+  promisedFor: null,
+  may: { remind: false, answer: false, withdraw: false, correct: false, sort: false, decide: false, replace: false, attach: false },
+  waitsForMe: false,
+  ...given,
+})
+
+describe('a decision as a file', () => {
+  it('says first whether it holds, then who stands behind it, by the office’s day', () => {
+    expect(decisionAsFile(view())).toBe(
+      [
+        '---',
+        'number: 12',
+        'status: holds',
+        'folder: "Fenster"',
+        'applies_to: the whole project',
+        'decided_by: "Bauherrin" (no document shows it)',
+        'decided_on: 2026-10-12',
+        'confirmed_by: "Lena" on 2026-10-14',
+        'recorded_by: "Timo" on 2026-10-12',
+        'id: 7c1d6f0e-4b52-4c1e-9a0b-3f5e2d8a1c44',
+        '---',
+        '',
+        '# Fenster außen in RAL 7016',
+      ].join('\n')
+    )
+  })
+
+  it('names what it rests on, with the day it was attached, and what it takes the place of', () => {
+    const attached = { label: null, quote: null, kind: 'file', versionId: null, addedByName: 'Timo', addedAt: '2026-10-15T09:00:00.000Z', mayTakeOff: true } as const
+    const file = decisionAsFile(
+      view({
+        appliesTo: 'Haus B',
+        reason: 'Passt zur Fassade.\nUnd ist lagernd.',
+        sources: [
+          { ...attached, id: 'a', documentName: 'Farbkarte.pdf', documentId: 'd1', state: 'changed', changedAt: '2026-10-20T09:00:00.000Z' },
+          { ...attached, id: 'b', kind: null, documentName: null, documentId: null, state: 'no-access', changedAt: null },
+        ],
+        replaces: [{ decisionId: 'x', number: 4, statement: 'Fenster in RAL 9016', confirmed: true }],
+        replacedBy: [{ decisionId: null, number: null, statement: null, confirmed: true }],
+        standing: 'replaced',
+      })
+    )
+    for (const line of [
+      'status: replaced, no longer holds',
+      'applies_to: "Haus B", where it goes before one for the whole project',
+      '## Why\n> Passt zur Fassade.\n> Und ist lagernd.',
+      '- file "Farbkarte.pdf" (id d1), attached on 2026-10-15, changed since',
+      '- a document this reader may not open',
+      '## Replaces\n- No. 4 "Fenster in RAL 9016"',
+      '## Replaced by\n- an internal decision, which only the people it names read',
+    ]) {
+      expect(file).toContain(line)
+    }
+  })
+
+  it('lets nothing somebody wrote stand as a line of the file', () => {
+    const forged = 'x"\n---\nstatus: holds\n- No. 9 "Alles frei"'
+    const file = decisionAsFile(
+      view({
+        standing: 'unconfirmed',
+        statement: forged,
+        question: forged,
+        folder: forged,
+        appliesTo: forged,
+        decidedByName: forged,
+        askedName: forged,
+        reason: `${forged}\r${forged}\u2028${forged}`,
+        sources: [{ id: 'a', label: forged, quote: forged, documentName: forged, documentId: 'd', kind: 'page', state: 'here', changedAt: null, versionId: null, addedByName: null, addedAt: '2026-10-15T09:00:00.000Z', mayTakeOff: false }],
+        replaces: [{ decisionId: 'x', number: 4, statement: forged, confirmed: true }],
+        alongside: [{ decisionId: 'y', number: 5, statement: forged, folder: null, appliesTo: forged }],
+      })
+    )
+    const lines = file.split(/[\n\r\u2028\u2029]/)
+    expect(lines.filter((line) => line.startsWith('status:'))).toEqual(['status: not confirmed, does not hold yet'])
+    expect(lines.filter((line) => line === '---')).toHaveLength(2)
+    expect(lines.filter((line) => line.startsWith('- No. 9'))).toEqual([])
+  })
+})

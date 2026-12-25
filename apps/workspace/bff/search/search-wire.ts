@@ -224,7 +224,8 @@ export interface DecisionHit {
   number: number
   statement: string
   standing: DecisionStanding
-  topic: string | null
+  /** Null: in no folder. */
+  folder: string | null
   /** Null: the whole project. */
   appliesTo: string | null
   /** The day it was decided, else the day it was recorded. */

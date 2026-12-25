@@ -15,12 +15,9 @@ export const DECISION_LIFECYCLE = defineLifecycle<DecisionStatus, 'decide' | 're
   },
 })
 
-/** What a reader is told: the stored status, or `replaced` once a confirmed decision took the place of the whole of it. */
+/** What a reader is told: the stored status, or `replaced` once a confirmed decision took its place, whoever may read that one. */
 export const DECISION_STANDINGS = [...DECISION_STATUSES, 'replaced'] as const
 export type DecisionStanding = (typeof DECISION_STANDINGS)[number]
-
-export const DECISION_BASES = ['in_writing', 'by_word'] as const
-export type DecisionBasis = (typeof DECISION_BASES)[number]
 
 export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'replaces_set', 'attachments_set'] as const
 export type DecisionAct = (typeof DECISION_ACTS)[number]
@@ -44,6 +41,7 @@ export const MAX_DECISION_REASON = 2000
 export const MAX_DECISION_SOURCE = 300
 export const MAX_DECIDER_NAME = 120
 export const MAX_DECISION_PART = 120
+export const MAX_DECISION_FOLDER = 60
 export const MAX_ATTACHED_AT_ONCE = 10
 export const MAX_DECISION_DOCUMENTS = 50
 export const MAX_REPLACED_AT_ONCE = 20
@@ -65,7 +63,9 @@ export const DECISION_REFUSAL = {
   deciderCannotAnswer: 'decider-cannot-answer',
   sayWhoReads: 'say-who-reads-it',
   tooMany: 'too-many-decisions',
-  leadRenames: 'lead-renames-topics',
+  leadRenames: 'lead-renames-folders',
+  folderExists: 'folder-exists',
+  coversMore: 'covers-more',
   idTaken: 'decision-id-taken',
   nothingToAttachTo: 'nothing-to-attach-to',
   nothingToTakeOff: 'nothing-to-take-off',

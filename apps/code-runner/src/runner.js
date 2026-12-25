@@ -163,6 +163,12 @@ function statusOf(result) {
   return "error";
 }
 
+const REFUSED_BEFORE_RUNNING = /is not configured for the codemode backend|but no default|^Workspace (code|runtime|capability) .*(exceeds|must|cannot)/;
+
+function ofTheSource(error) {
+  return error?.name === "SyntaxError" || REFUSED_BEFORE_RUNNING.test(String(error?.message));
+}
+
 export class Runner extends DurableObject {
   async fetch(request) {
     let run;
@@ -206,10 +212,12 @@ async function runIn(ws, run, fetched) {
   }
   const outcome = await execute(ws, run);
   const collected = await collectChanged(ws, sent, fetched).catch((error) => ({
+    fault: error?.code === "ENOENT" ? undefined : "runner",
     error: `The files under ${WORKSPACE_ROOT}/ could not be read after the run: ${error instanceof Error ? error.message : String(error)}`,
   }));
   if (collected.error) {
-    return { ...outcome, status: "error", stderr: explainedStderr(`${outcome.stderr}${outcome.stderr ? "\n" : ""}${collected.error}`), files: [] };
+    const stderr = explainedStderr(`${outcome.stderr}${outcome.stderr ? "\n" : ""}${collected.error}`);
+    return { ...outcome, status: "error", stderr, files: [], fault: collected.fault ?? outcome.fault };
   }
   return { ...outcome, files: collected.files, deleted: collected.deleted };
 }
@@ -222,6 +230,7 @@ async function execute(ws, run) {
   } catch (error) {
     return { ...failed, stderr: truncate(`TypeScript: ${error.message}`) };
   }
+  let started = false;
   try {
     const handle = await ws.runtime.exec(source, {
       backend: "codemode",
@@ -229,6 +238,7 @@ async function execute(ws, run) {
       input: run.input,
       timeoutMs: run.timeoutMs,
     });
+    started = true;
     const result = await handle.result();
     return {
       status: statusOf(result),
@@ -237,7 +247,8 @@ async function execute(ws, run) {
       stderr: explainedStderr(result.stderr),
     };
   } catch (error) {
-    return { ...failed, stderr: explainedStderr(error instanceof Error ? error.message : String(error)) };
+    const fault = started || !ofTheSource(error) ? "runner" : undefined;
+    return { ...failed, stderr: explainedStderr(error instanceof Error ? error.message : String(error)), fault };
   }
 }
 

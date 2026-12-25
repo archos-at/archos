@@ -143,7 +143,7 @@ export function hitHref(hit: SearchHit, from: HitReturn = {}): string {
     case 'document':
       return documentHitHref(hit, from)
     case 'decision':
-      return decisionHref(hit.projectId, hit.id)
+      return decisionHref(hit.projectId, hit)
     case 'annotation':
       return annotationHitHref(hit, from)
     case 'folder':

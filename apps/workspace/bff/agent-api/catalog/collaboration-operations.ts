@@ -122,7 +122,7 @@ export const memoryGet = mergeOperations({
     'What the agent keeps, pinned first then newest, with item ids and `topics` counts, paged by ' +
     '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`projectId`), ' +
     'its members read them; `personal` the notes about the person themself (how they want answers, their role), ' +
-    'which only they read; `organization` knowledge every project of the office carries; `decision-topics` the topics and parts the decisions of a project are ' +
+    'which only they read; `organization` knowledge every project of the office carries; `decision-folders` the folders and parts the decisions of a project are ' +
     'sorted by, with the names the office uses elsewhere. Change them with ' +
     'memory-change, the personal ones with personal-memory-change.',
   discriminator: 'scope',
