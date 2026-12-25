@@ -19,7 +19,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.zip',
       acceptedMimeTypes: ['application/pdf', 'application/zip'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,

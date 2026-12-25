@@ -777,7 +777,6 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
   const config: FileUploadConfig = {
     acceptedTypes: '.pdf,.ifc',
     acceptedMimeTypes: [],
-    maxTotalSizeMB: 100,
     maxFileSize: 1000,
     maxIfcFileSize: 5000,
     maxTotalSize: 100_000,

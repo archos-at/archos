@@ -53,7 +53,6 @@ export interface ValidationContext {
 const DEFAULT_CONFIG: FileUploadConfig = {
   acceptedTypes: DEFAULT_ACCEPTED_FILE_TYPES,
   acceptedMimeTypes: DEFAULT_ACCEPTED_MIME_TYPES,
-  maxTotalSizeMB: 100,
   maxFileSize: DEFAULT_MAX_FILE_SIZE,
   maxIfcFileSize: 0,
   maxTotalSize: DEFAULT_MAX_TOTAL_SIZE,

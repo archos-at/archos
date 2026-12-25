@@ -23,7 +23,6 @@ describe('File Upload Configuration', () => {
     test('uses default max size when env var not set', () => {
       const config = buildFileUploadConfig()
 
-      expect(config.maxTotalSizeMB).toBe(100)
       expect(config.maxFileSize).toBe(100 * 1_000_000)
       expect(config.maxTotalSize).toBe(100 * 1_000_000)
     })
@@ -166,7 +165,6 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.maxTotalSizeMB).toBe(50)
       expect(config.maxFileSize).toBe(50 * 1_000_000)
       expect(config.maxTotalSize).toBe(50 * 1_000_000)
     })
@@ -187,7 +185,6 @@ describe('File Upload Configuration', () => {
       const config = buildFileUploadConfig()
 
       expect(config.acceptedTypes).toBe('.pdf,.txt,.ifc,.ifczip,.bcfzip,.bcf')
-      expect(config.maxTotalSizeMB).toBe(25)
       expect(config.maxFileSize).toBe(25 * 1_000_000)
       expect(config.maxFileCount).toBe(3)
       expect(config.acceptedMimeTypes).toContain('application/pdf')
@@ -213,7 +210,7 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.maxTotalSizeMB).toBe(100) // Default
+      expect(config.maxTotalSize).toBe(100 * 1_000_000) // Default
     })
 
     test('handles invalid number for max file count (falls back to default)', () => {
@@ -265,7 +262,6 @@ describe('an organization upload limit', () => {
     const config = getFileUploadConfigFromEnv({}, { maxFileSizeBytes: 200 * 1_000_000 })
     expect(config.maxFileSize).toBe(200 * 1_000_000)
     expect(config.maxTotalSize).toBe(200 * 1_000_000)
-    expect(config.maxTotalSizeMB).toBe(200)
   })
 
   test('leaves the IFC ceiling alone', () => {

@@ -241,7 +241,6 @@ describe('validation', () => {
         const customConfig = {
           acceptedTypes: '.csv,.json',
           acceptedMimeTypes: ['text/csv', 'application/json'],
-          maxTotalSizeMB: 100,
           maxFileSize: 100 * 1024 * 1024,
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
@@ -257,7 +256,6 @@ describe('validation', () => {
         const smallSizeConfig = {
           acceptedTypes: '.pdf,.txt',
           acceptedMimeTypes: ['application/pdf', 'text/plain'],
-          maxTotalSizeMB: 1,
           maxFileSize: 1 * 1024 * 1024, // 1MB limit
           maxIfcFileSize: 0,
           maxTotalSize: 1 * 1024 * 1024,
@@ -278,7 +276,6 @@ describe('validation', () => {
         const limitedConfig = {
           acceptedTypes: '.pdf,.txt',
           acceptedMimeTypes: ['application/pdf', 'text/plain'],
-          maxTotalSizeMB: 100,
           maxFileSize: 100 * 1024 * 1024,
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
@@ -300,7 +297,6 @@ describe('validation', () => {
         const smallTotalConfig = {
           acceptedTypes: '.pdf,.txt',
           acceptedMimeTypes: ['application/pdf', 'text/plain'],
-          maxTotalSizeMB: 1,
           maxFileSize: 100 * 1024 * 1024, // Individual files can be large
           maxIfcFileSize: 0,
           maxTotalSize: 1 * 1024 * 1024, // But total is limited to 1MB
@@ -321,7 +317,6 @@ describe('validation', () => {
         const customConfig = {
           acceptedTypes: '.csv,.json',
           acceptedMimeTypes: ['text/csv', 'application/json'],
-          maxTotalSizeMB: 100,
           maxFileSize: 100 * 1024 * 1024,
           maxIfcFileSize: 0,
           maxTotalSize: 100 * 1024 * 1024,
@@ -341,7 +336,6 @@ describe('validation', () => {
       const nonImageConfig = {
         acceptedTypes: '.pdf,.docx,.txt,.md',
         acceptedMimeTypes: ['application/pdf'],
-        maxTotalSizeMB: 100,
         maxFileSize: 100 * 1024 * 1024,
         maxIfcFileSize: 0,
         maxTotalSize: 100 * 1024 * 1024,
@@ -379,7 +373,6 @@ describe('a building model is not measured against the document limit', () => {
   const config = {
     acceptedTypes: '.pdf,.ifc',
     acceptedMimeTypes: ['application/pdf', 'application/octet-stream'],
-    maxTotalSizeMB: 100,
     maxFileSize: 100 * 1024 * 1024,
     maxIfcFileSize: 250 * 1024 * 1024,
     maxTotalSize: 250 * 1024 * 1024,
@@ -435,7 +428,6 @@ describe('a model already in the session keeps the IFC ceiling', () => {
   const config = {
     acceptedTypes: '.pdf,.ifc',
     acceptedMimeTypes: ['application/pdf', 'application/octet-stream'],
-    maxTotalSizeMB: 100,
     maxFileSize: 100 * 1024 * 1024,
     maxIfcFileSize: 250 * 1024 * 1024,
     maxTotalSize: 100 * 1024 * 1024,

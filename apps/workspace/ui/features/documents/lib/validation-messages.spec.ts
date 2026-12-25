@@ -25,7 +25,6 @@ const file = (name: string, size: number): File =>
 const config: FileUploadConfig = {
   acceptedTypes: '.pdf,.docx',
   acceptedMimeTypes: ['application/pdf'],
-  maxTotalSizeMB: 100,
   maxFileSize: 50 * 1024 * 1024,
   maxIfcFileSize: 0,
   maxTotalSize: 100 * 1024 * 1024,
