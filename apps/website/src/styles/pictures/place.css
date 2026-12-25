@@ -1,0 +1,11 @@
+/* A dot on the drawing that a visitor can press; its words open to the right, or to the left where the drawing is empty. */
+.picture-place { position: absolute; z-index: 4; display: flex; width: 24px; height: 24px; translate: -12px -12px; }
+.picture-place::before { content: ""; position: absolute; inset: -10px; }
+.picture-place:has(> .app-mark:not([data-on])) { visibility: hidden; transition: visibility 0s 120ms; }
+.picture-place.is-left > .app-mark { right: 0; flex-direction: row-reverse; transform-origin: calc(100% - 12px) 50%; }
+.picture-place.is-fine > .app-mark { background: var(--app-paper); color: var(--app-ink); box-shadow: var(--app-float); }
+.picture-place.is-fine > .app-mark > b { color: var(--app-muted); }
+.picture-place.is-fine > .app-mark > b > svg { width: 15px; height: 15px; }
+
+/* The visitor's own mouse, played, moves in the scene's own pixels and over everything in it. */
+:is([data-picture="clearance"], [data-picture="model"]) .app-cursor { --k: 1; z-index: 12; }

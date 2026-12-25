@@ -1,0 +1,11 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  placeholder: string;
+}
+
+const { placeholder } = Astro.props;
+---
+
+<button type="button" class="phone-composer" data-composer><span data-typed data-placeholder={placeholder}>{placeholder}</span><span class="phone-send" aria-hidden="true"><Icon name="arrow-up" /></span></button>

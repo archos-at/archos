@@ -1,0 +1,21 @@
+---
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import { sourceIcon, type PictureSource } from '../../lib/pictures';
+import Icon from './Icon.astro';
+
+interface Props {
+  index: number;
+  source: PictureSource;
+  locale: Locale;
+}
+
+const { index, source, locale } = Astro.props;
+const { shelves } = copy[locale];
+---
+
+<div class="app-card app-pops app-peek" data-peek={index}>
+  <p data-shelf={source.shelf}><Icon name={sourceIcon(source)} />{shelves[source.shelf]}</p>
+  <strong>{source.title}</strong><small>{source.page}</small>
+  <blockquote>{source.quote}</blockquote>
+</div>
