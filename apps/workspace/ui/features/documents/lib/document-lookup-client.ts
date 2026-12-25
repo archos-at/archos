@@ -1,7 +1,7 @@
-import type { DocumentWireRow } from '@/features/documents/lib/file-item'
-import { byNameResponseSchema } from './by-name-types'
-import { FILENAME_LOOKUP_MAX_NAMES } from './filename-lookup'
-import { DOCUMENT_ID_LOOKUP_MAX_IDS } from './id-lookup'
+import type { DocumentWireRow } from './file-item'
+import { byNameResponseSchema } from '@/lib/documents/by-name-types'
+import { FILENAME_LOOKUP_MAX_NAMES } from '@/lib/documents/filename-lookup'
+import { DOCUMENT_ID_LOOKUP_MAX_IDS } from '@/lib/documents/id-lookup'
 
 export const BY_ID_PATH = '/api/documents/by-id'
 export const BY_NAME_PATH = '/api/documents/by-name'

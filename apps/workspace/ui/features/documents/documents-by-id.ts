@@ -1,5 +1,5 @@
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
-import { createDocumentByIdClient, DocumentLookupError, type ResolvedDocumentRow } from '@/lib/documents/document-lookup-client'
+import { createDocumentByIdClient, DocumentLookupError, type ResolvedDocumentRow } from '@/features/documents/lib/document-lookup-client'
 import { isUuidString } from '@/lib/ids'
 
 export interface IdentifiedDocument {

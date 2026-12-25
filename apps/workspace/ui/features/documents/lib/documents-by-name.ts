@@ -1,4 +1,4 @@
-import { createDocumentByNameClient, DocumentLookupError, type ResolvedDocumentRow } from '@/lib/documents/document-lookup-client'
+import { createDocumentByNameClient, DocumentLookupError, type ResolvedDocumentRow } from '@/features/documents/lib/document-lookup-client'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 import { documentNameMatchKey } from '@/lib/documents/name-match'
 
