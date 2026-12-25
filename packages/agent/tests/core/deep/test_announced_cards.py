@@ -8,6 +8,7 @@ from agent_testing.deep_chat import deep_harness
 from agent_testing.deep_rounds import DeepRounds
 from agent_testing.scripted_chat import ScriptedChatModel as RoundsModel
 from langchain_core.messages import AIMessage
+from langchain_core.messages import ToolMessage
 
 from agent.cards import model_cards
 from agent.cards.registry import CardRegistry
@@ -97,3 +98,21 @@ async def test_the_chat_turn_asks_once_and_keeps_the_answer_when_the_card_still_
     assert len(model.requests) == 2
     assert "will not see 1 of the cards" in str(model.requests[-1][-1].content)
     assert turn.result.text.startswith("Den Standort trage ich gern")
+
+
+def test_a_limit_whose_quote_no_tool_returned_is_named():
+    reference = {"document": "Richtlinie 4", "edition": "Ausgabe 1", "excerpt": "Stufenhöhe höchstens 18 cm"}
+    card = {
+        "type": "formula",
+        "title": "Stiege Haus A",
+        "formula": {
+            "name": "stair_step_rule",
+            "riser": {"value": 17},
+            "going": {"value": 29},
+            "riser_limit": {"at_most": 18, "reference": reference},
+        },
+    }
+    [refused] = refused_cards(_answer(card), [])
+    assert "copy the passage's words as they stand" in refused
+    read = ToolMessage("Haupttreppen: Stufenhöhe höchstens 18 cm", tool_call_id="c1")
+    assert refused_cards(_answer(card), [read]) == []

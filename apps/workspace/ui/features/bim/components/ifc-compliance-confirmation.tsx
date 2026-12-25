@@ -10,15 +10,15 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { hasOpenWork } from '@/lib/bim/rules'
-import type { BimRuleResultWithConfirmation } from '@/lib/bim/rules'
+import { hasElements } from '@/lib/bim/reading-summary'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 
 export function Confirmation({
   rule,
   onConfirm,
   onWithdraw,
 }: {
-  rule: BimRuleResultWithConfirmation
+  rule: BimConfirmedReadings
   onConfirm?: (ruleId: string, note: string) => Promise<void>
   onWithdraw?: (ruleId: string) => Promise<void>
 }): JSX.Element | null {
@@ -42,8 +42,7 @@ export function Confirmation({
   const [denied, setDenied] = useState(false)
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
 
-  const needsHuman = hasOpenWork(rule)
-  if (!needsHuman && !rule.confirmation) return null
+  if (!hasElements(rule) && !rule.confirmation) return null
 
   const submit = async (): Promise<void> => {
     if (!onConfirm) return

@@ -22,8 +22,6 @@ const THE_INTAKE: Record<string, string> = {
 }
 
 const NOT_THE_INTAKE: Record<string, string> = {
-  'bff/bim/query-schema.ts#main_use':
-    "The model rules' mainUse parameter keeps the tokens of the retired main_use fact and normalizes a German token with its table; it reads no profile.",
   'bff/documents/dossier.ts#escape_level': "A document's fact, which profile-contradictions compares with escape_level_m.",
   'bff/documents/profile-contradictions.ts#escape_level': "A document's fact, compared with escape_level_m.",
   'bff/files-contract/types.generated.ts#escape_level': 'A fact the file service reads off a document, generated from its contract.',

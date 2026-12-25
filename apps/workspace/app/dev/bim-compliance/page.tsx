@@ -3,120 +3,72 @@
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { IfcCompliancePanel } from '@/features/bim/components/ifc-compliance-panel'
-import type { BimRuleResult, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
+import { missingPropertyShoppingList } from '@/lib/bim/reading-summary'
+import type { BimReadElement } from '@/lib/bim/reading-types'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 
-function rule(
-  overrides: Partial<BimRuleResultWithConfirmation> & Pick<BimRuleResult, 'ruleId'>
-): BimRuleResultWithConfirmation {
-  return {
-    confirmation: null,
-    confirmationStale: false,
-    richtlinie: 'OIB 2',
-    clause: '3',
-    titleDe: 'Tragende Bauteile — Feuerwiderstand',
-    thresholdDe: 'Feuerwiderstand nach Gebäudeklasse (GK1 R 30 … GK5 REI 90)',
-    applicable: true,
-    passed: 0,
-    failed: 0,
-    undecidable: 0,
-    failures: [],
-    unknowns: [],
-    truncated: false,
-    missing: [],
-    ...overrides,
-  }
-}
+const element = (globalId: string, name: string, storeyName: string): BimReadElement => ({ globalId, name, storeyName })
 
-const RULES: BimRuleResultWithConfirmation[] = [
-  rule({
-    ruleId: 'oib4-door-clear-width',
-    richtlinie: 'OIB 4',
-    clause: '3',
-    titleDe: 'Türen — lichte Durchgangsbreite',
-    thresholdDe: 'lichte Durchgangsbreite ≥ 0,80 m',
-    passed: 22,
-    failed: 2,
-    failures: [
-      {
-        globalId: '1kTvXnbbzCWw8lcMd1dR4o',
-        name: 'T-14 Abstellraum',
-        storeyName: 'Erdgeschoss',
-        status: 'fail',
-        reading: 'Breite 0,7 m — Schwellwert ≥ 0,80 m',
-      },
-      {
-        globalId: '0RSwXnbbzCWw8lcMd1dR9z',
-        name: 'T-21 Technik',
-        storeyName: 'Kellergeschoss',
-        status: 'fail',
-        reading: 'Breite 0,75 m — Schwellwert ≥ 0,80 m',
-      },
-    ],
-  }),
-  rule({
+const group = (reading: string, ...elements: BimReadElement[]) => ({ reading, total: elements.length, elements })
+
+const subject = (fields: Pick<BimConfirmedReadings, 'ruleId' | 'titleDe'> & Partial<BimConfirmedReadings>): BimConfirmedReadings => ({
+  confirmation: null,
+  confirmationStale: false,
+  read: 0,
+  unread: 0,
+  readings: [],
+  unknowns: [],
+  truncated: false,
+  missing: [],
+  ...fields,
+})
+
+const SUBJECTS: BimConfirmedReadings[] = [
+  subject({
     ruleId: 'oib4-stair-rise-run-ratio',
-    richtlinie: 'OIB 4',
-    clause: '2.2',
-    titleDe: 'Treppen — Steigungsverhältnis',
-    thresholdDe: '2 × Steigung + Auftritt = 59–65 cm, Steigung ≤ 18 cm, Auftritt ≥ 28 cm',
-    passed: 3,
+    titleDe: 'Treppen: Steigung und Auftritt',
+    read: 2,
+    readings: [group('Steigung 17,5 cm, Auftritt 28,0 cm, 2h + b = 63,0 cm', element('1sTvXnbbzCWw8lcMd1dR4o', 'Stiege 1', 'Erdgeschoß'), element('2sTvXnbbzCWw8lcMd1dR4o', 'Stiege 1', '1. Obergeschoß'))],
   }),
-  rule({
-    ruleId: 'oib2-fire-resistance-load-bearing',
-    undecidable: 34,
-    unknowns: [
-      {
-        globalId: '2mUvXnbbzCWw8lcMd1dR7q',
-        name: 'AW 38 Nord',
-        storeyName: 'Erdgeschoss',
-        status: 'undecidable',
-        reading: 'Kein Feuerwiderstand am Bauteil hinterlegt — erforderlich REI 60',
-      },
-      {
-        globalId: '3nWvXnbbzCWw8lcMd1dR2p',
-        name: 'IW 20 Stiegenhaus',
-        storeyName: '1. Obergeschoss',
-        status: 'undecidable',
-        reading: 'Feuerwiderstand „F 90“ nicht mit REI 60 vergleichbar (andere oder unlesbare Klassifizierung) — bitte manuell prüfen',
-      },
+  subject({
+    ruleId: 'oib4-door-clear-width',
+    titleDe: 'Türen: lichte Durchgangsbreite',
+    read: 5,
+    readings: [
+      group('Lichte Durchgangsbreite 0,70 m', element('1kTvXnbbzCWw8lcMd1dR4o', 'T-14 Abstellraum', 'Erdgeschoß')),
+      group('Lichte Durchgangsbreite 0,80 m', element('1kTvXnbbzCWw8lcMd1dR5o', 'T-01', 'Erdgeschoß'), element('1kTvXnbbzCWw8lcMd1dR6o', 'T-02', '1. Obergeschoß'), element('1kTvXnbbzCWw8lcMd1dR7o', 'T-03', '1. Obergeschoß')),
+      group('Lichte Durchgangsbreite 0,90 m', element('1kTvXnbbzCWw8lcMd1dR8o', 'T-10 Hauseingang', 'Erdgeschoß')),
     ],
-    missing: [{ path: 'Pset_WallCommon.FireRating', elements: 34 }],
   }),
-  rule({
+  subject({
     ruleId: 'oib3-room-height',
-    richtlinie: 'OIB 3',
-    clause: '2',
-    titleDe: 'Aufenthaltsräume — lichte Raumhöhe',
-    thresholdDe: 'lichte Raumhöhe ≥ 2,50 m',
-    passed: 9,
-    undecidable: 2,
-    unknowns: [
-      {
-        globalId: '4pXvXnbbzCWw8lcMd1dR5t',
-        name: 'Kind 2',
-        storeyName: 'Dachgeschoss',
-        status: 'undecidable',
-        reading: 'Keine Raumhöhe im Modell veröffentlicht',
-      },
+    titleDe: 'Aufenthaltsräume: lichte Raumhöhe',
+    read: 3,
+    unread: 1,
+    readings: [
+      group('Lichte Raumhöhe 2,42 m', element('4pXvXnbbzCWw8lcMd1dR5a', 'Schlafen', '3. Obergeschoß')),
+      group('Lichte Raumhöhe 2,60 m', element('4pXvXnbbzCWw8lcMd1dR5b', 'Wohnen', '3. Obergeschoß'), element('4pXvXnbbzCWw8lcMd1dR5c', 'Wohnen', '2. Obergeschoß')),
     ],
-    missing: [{ path: 'Qto_SpaceBaseQuantities.FinishCeilingHeight', elements: 2 }],
+    unknowns: [{ ...element('4pXvXnbbzCWw8lcMd1dR5t', 'Kind 2', 'Dachgeschoß'), reading: 'Keine Raumhöhe im Modell veröffentlicht' }],
+    missing: [{ path: 'Qto_SpaceBaseQuantities.FinishCeilingHeight', elements: 1 }],
   }),
-  rule({
+  subject({
+    ruleId: 'oib2-fire-resistance-load-bearing',
+    titleDe: 'Tragende Bauteile: Feuerwiderstand',
+    unread: 2,
+    unknowns: [
+      { ...element('2mUvXnbbzCWw8lcMd1dR7q', 'AW 38 Nord', 'Erdgeschoß'), reading: 'Kein Feuerwiderstand am Bauteil hinterlegt' },
+      { ...element('3nWvXnbbzCWw8lcMd1dR2p', 'IW 20 Stiegenhaus', '1. Obergeschoß'), reading: 'Kein Feuerwiderstand am Bauteil hinterlegt' },
+    ],
+    missing: [{ path: 'Pset_WallCommon.FireRating', elements: 2 }],
+  }),
+  subject({
     ruleId: 'oib6-u-value-external-wall',
-    richtlinie: 'OIB 6',
-    clause: '4.1',
-    titleDe: 'Außenwände — Wärmedurchgangskoeffizient',
-    thresholdDe: 'U ≤ 0,35 W/m²K',
-    applicable: false,
-    notApplicableReason:
-      'Gebäudeklasse in den Projektangaben nicht gesetzt — die Anforderung hängt daran',
+    titleDe: 'Außenwände: Wärmedurchgangskoeffizient',
+    read: 1,
+    readings: [group('U = 0,18 W/m²K', element('5qWvXnbbzCWw8lcMd1dR2p', 'AW 38 Süd', 'Erdgeschoß'))],
   }),
-  rule({
-    ruleId: 'oib5-sound-insulation-declared',
-    richtlinie: 'OIB 5',
-    titleDe: 'Trennbauteile — Schalldämmung deklariert',
-    thresholdDe: 'bewertetes Schalldämm-Maß am Bauteil hinterlegt',
-  }),
+  subject({ ruleId: 'oib5-sound-insulation-declared', titleDe: 'Trennbauteile: Schalldämm-Maß' }),
 ]
 
 export default function BimCompliancePreviewPage(): JSX.Element {
@@ -125,37 +77,15 @@ export default function BimCompliancePreviewPage(): JSX.Element {
     <div data-testid="bim-compliance-preview" className="bg-background text-foreground min-h-dvh p-6">
       <div className="mx-auto max-w-[820px]">
         <IfcCompliancePanel
-          rules={RULES}
-          summary={{
-            rulesApplicable: 5,
-            rulesNotApplicable: 1,
-            rulesFailing: 1,
-            rulesUndecidable: 1,
-            rulesPassing: 2,
-            rulesEmpty: 1,
-            elementsFailed: 2,
-            elementsUndecidable: 36,
-          }}
-          shoppingList={[
-            {
-              path: 'Pset_WallCommon.FireRating',
-              elements: 34,
-              rules: ['oib2-fire-resistance-load-bearing'],
-            },
-            {
-              path: 'Qto_SpaceBaseQuantities.FinishCeilingHeight',
-              elements: 2,
-              rules: ['oib3-room-height'],
-            },
-          ]}
+          rules={SUBJECTS}
+          shoppingList={missingPropertyShoppingList(SUBJECTS)}
           isLoading={false}
           error={null}
           onShowElements={() => undefined}
           confirmationsFailed={false}
           onRetryConfirmations={() => undefined}
-          missingFacts={['buildingClass']}
           askHref="/app/projects/p1/chat?ask=x"
-          bcfHref="/api/projects/p1/bim/checks/export?modelId=m1&buildingClass=4"
+          bcfHref="/api/projects/p1/bim/checks/export?modelId=m1"
         />
 
       </div>

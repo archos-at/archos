@@ -180,18 +180,18 @@
     },
     "bim-check-change#confirm": {
       "en": [
-        "confirm an OIB rule for a model"
+        "confirm a point of the model check"
       ],
       "de": [
-        "OIB Regel bestätigen"
+        "Prüfpunkt am Modell bestätigen"
       ]
     },
     "bim-check-change#withdraw": {
       "en": [
-        "withdraw a confirmed OIB rule"
+        "withdraw a confirmed point of the model check"
       ],
       "de": [
-        "OIB Bestätigung zurückziehen"
+        "Bestätigung eines Prüfpunkts zurückziehen"
       ]
     },
     "bim-check-get#export": {

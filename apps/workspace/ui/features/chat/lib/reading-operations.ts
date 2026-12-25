@@ -45,7 +45,6 @@ export const READING_OPERATIONS = [
   'aggregate',
   'compare',
   'compliance',
-  'compliance-diff',
 ] as const
 
 export type ReadingOperation = (typeof READING_OPERATIONS)[number]

@@ -32,6 +32,7 @@ CARD_ANCHOR = (
 
 
 def refused_cards(text: str, turn: Sequence[Any]) -> list[str]:
+    from agent.cards.cited_limit import drop_unread_limits
     from agent.cards.model_cards import REFUSED_RETIRED_TYPE
     from agent.cards.model_cards import validate_model_card
     from agent.cards.retired_cards import retired_card_markdown
@@ -47,6 +48,11 @@ def refused_cards(text: str, turn: Sequence[Any]) -> list[str]:
             refused.append(f"card {number} ({refusal.card_type}): {refusal.message}")
         elif card is not None and (unsourced := unsourced_ids(card, returned)):
             refused.append(f"card {number} ({card['type']}): no tool returned {', '.join(unsourced[:5])} in this turn")
+        elif card is not None and drop_unread_limits(card, returned.all_text):
+            refused.append(
+                f"card {number} ({card['type']}): a limit's `reference.excerpt` is not what a tool returned in this "
+                "turn: copy the passage's words as they stand, or leave the limit and its verdict out"
+            )
     return refused
 
 

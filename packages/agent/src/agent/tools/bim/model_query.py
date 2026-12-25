@@ -27,8 +27,6 @@ BIM_MODEL_LIST = "bim-model-list"
 
 _LIST_PAGE = 200
 
-_COMPARING = frozenset({"compare", "compliance-diff"})
-
 _UNCORRECTABLE = frozenset({401, 403, 429})
 
 _MAX_REASON_CHARS = 600
@@ -75,7 +73,7 @@ async def _project_models(op: str, project_id: str) -> list[dict[str, Any]]:
 
 def _base_model(op: str, models: list[dict[str, Any]], selected_id: str, body: dict[str, Any]) -> str | None:
     named = str(body.get("baseModelId") or "").strip()
-    if op not in _COMPARING:
+    if op != "compare":
         return None
     if not named:
         _refuse_unresolved(
@@ -147,11 +145,6 @@ def _trace(op: str, answer: dict[str, Any]) -> None:
     )
 
 
-def _building_class(body: dict[str, Any]) -> int:
-    value = body.get("buildingClass")
-    return value if isinstance(value, int) else 0
-
-
 async def present(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
     body = (arguments.get("input") or {}).get("body") or {}
     op = str(body.get("op") or "unknown")
@@ -165,7 +158,5 @@ async def present(result: ToolResult, arguments: dict[str, Any], outcome: dict[s
     answer = {"resolved": True, **result.structured, "selection": selection}
     _trace(op, answer)
     outcome.update({"ifc_op": op, "ifc_model": model_handle((answer.get("model") or {}).get("filename"))})
-    rendered = render_query(
-        answer, get_project_id_from_context(), _building_class(body), str(body.get("mainUse") or "").strip().lower()
-    )
+    rendered = render_query(answer, get_project_id_from_context())
     return await with_query_data(answer, rendered)

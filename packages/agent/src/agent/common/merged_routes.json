@@ -3825,9 +3825,7 @@
     "bim-checks-export": {
       "query": [
         "modelId",
-        "model",
-        "buildingClass",
-        "mainUse"
+        "model"
       ],
       "renamed": {
         "projectId": "params.id"

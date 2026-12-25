@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from agent.cards.card_examples import CARD_EXAMPLES
+from agent.cards.cited_limit import drop_unread_limits
 from agent.cards.formula_card import stated_result_fields
 from agent.cards.models import answer_card_adapter
 from agent.core import envelope_cards
@@ -18,7 +19,7 @@ def _stair(**changes) -> dict:
     card = {
         "type": "formula",
         "title": "Stiege Haus A",
-        "formula": {"name": "stair_step_rule", "stair_type": "main", "riser": {"value": 17}, "going": {"value": 29}},
+        "formula": {"name": "stair_step_rule", "riser": {"value": 17}, "going": {"value": 29}},
     }
     card.update(changes)
     return card
@@ -53,7 +54,6 @@ class TestTheModelNamesACaseNeverANumber:
             "title": "Fluchtweg Top 1",
             "formula": {
                 "name": "escape_route_length",
-                "start": "room",
                 "segments": [{"label": "Gang 18 m", "length": {"value": 18}}],
             },
         }
@@ -101,6 +101,77 @@ class TestAStatedResultIsCounted:
         monkeypatch.setattr(envelope_cards, "emit_scores", lambda scores, writer: written.extend(scores))
         assert await envelope_cards._checked_envelope_card(_stair(), 0, "", None) is not None
         assert written == []
+
+
+STEP_RULE = "Das Schrittmaß (2s + a) muss 62 ± 3 cm betragen."
+
+
+def _limited(excerpt: str | None = STEP_RULE, edition: str | None = "Ausgabe Mai 2023", **ends) -> dict:
+    card = _stair()
+    reference = {"document": "OIB-Richtlinie 4", "section": "Pkt. 3.2.1", "edition": edition, "excerpt": excerpt}
+    card["formula"]["step_measure_limit"] = {**(ends or {"at_least": 59, "at_most": 65}), "reference": reference}
+    return card
+
+
+class TestALimitIsWrittenInItsPassage:
+    def test_a_margin_states_both_ends(self):
+        answer_card_adapter.validate_python(_limited())
+
+    @pytest.mark.parametrize("ends", [{"at_most": 64}, {"at_least": 59, "at_most": 66}])
+    def test_a_figure_the_excerpt_does_not_state_is_refused(self, ends):
+        with pytest.raises(ValidationError, match="is not written in"):
+            answer_card_adapter.validate_python(_limited(**ends))
+
+    def test_a_decimal_comma_and_a_share_are_read(self):
+        excerpt = "WÄNDE gegen Außenluft 0,35 … um mindestens 24 % zu unterschreiten"
+        answer_card_adapter.validate_python(_limited(excerpt, at_most=0.35, reduced_by_percent=24))
+        with pytest.raises(ValidationError, match="30 is not written"):
+            answer_card_adapter.validate_python(_limited(excerpt, at_most=0.35, reduced_by_percent=30))
+
+    @pytest.mark.parametrize("missing", [{"excerpt": None}, {"edition": None}])
+    def test_the_passage_and_its_edition_are_required(self, missing):
+        with pytest.raises(ValidationError, match="own words"):
+            answer_card_adapter.validate_python(_limited(**missing))
+
+    def test_a_limit_without_an_end_or_with_its_ends_swapped_is_refused(self):
+        with pytest.raises(ValidationError, match="needs `at_least`"):
+            answer_card_adapter.validate_python(_limited(reduced_by_percent=3))
+        with pytest.raises(ValidationError, match="must be below"):
+            answer_card_adapter.validate_python(_limited(at_least=65, at_most=59))
+
+    def test_every_figure_of_a_daylight_limit_is_held_to_the_passage(self):
+        card = json.loads(
+            json.dumps(next(c["card"] for c in FIXTURE["cases"] if c["id"] == "daylight-above-12-percent"))
+        )
+        card["formula"]["limit"]["per_depth"]["beyond_m"] = 6
+        with pytest.raises(ValidationError, match="6 is not written"):
+            answer_card_adapter.validate_python(card)
+
+
+class TestALimitQuotesWhatAToolReturned:
+    def test_a_quote_a_tool_returned_stays_whatever_its_spacing_and_markup(self):
+        card = _limited()
+        assert drop_unread_limits(card, "3.2.1 **Das Schrittmaß** (2s + a)\nmuss 62 ± 3 cm betragen.") == 0
+        assert "step_measure_limit" in card["formula"]
+
+    def test_a_quote_no_tool_returned_goes_and_the_number_stays(self):
+        card = _limited()
+        assert drop_unread_limits(card, "Treppen müssen sicher begehbar sein.") == 1
+        assert "step_measure_limit" not in card["formula"]
+        assert card["formula"]["riser"]["value"] == 17
+
+    def test_each_place_of_a_joined_quote_must_have_been_returned(self):
+        excerpt = "gegen Außenluft 0,35 … um mindestens 24 %"
+        both = "WÄNDE gegen Außenluft 0,35\n\num mindestens 24 % zu unterschreiten"
+        assert drop_unread_limits(_limited(excerpt, at_most=0.35, reduced_by_percent=24), both) == 0
+        assert drop_unread_limits(_limited(excerpt, at_most=0.35, reduced_by_percent=24), both[:30]) == 1
+
+    def test_a_figure_is_not_found_inside_a_longer_one(self):
+        assert drop_unread_limits(_limited("höchstens 40 m", at_most=40), "höchstens 40,5 m") == 1
+
+    def test_a_leaf_of_a_surface_is_held_as_well(self):
+        leaf = {"id": "a", "component": "formula", "formula": _limited()["formula"]}
+        assert drop_unread_limits({"type": "surface", "components": [leaf]}, "") == 1
 
 
 class TestProvenanceScore:

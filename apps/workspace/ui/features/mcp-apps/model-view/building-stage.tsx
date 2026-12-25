@@ -299,11 +299,10 @@ interface StoreysProps {
 function Storeys({ storeys, marked, shown, onShow }: StoreysProps) {
   const t = useTranslations(mcpAppsCopy)
   const counts = useMemo(() => {
-    const held = new Map<string, { count: number; failing: boolean }>()
-    for (const { storey, standing } of marked.values()) {
+    const held = new Map<string, number>()
+    for (const { storey } of marked.values()) {
       if (storey === null) continue
-      const before = held.get(storey)
-      held.set(storey, { count: (before?.count ?? 0) + 1, failing: before?.failing === true || standing === 'fail' })
+      held.set(storey, (held.get(storey) ?? 0) + 1)
     }
     return held
   }, [marked])
@@ -323,7 +322,7 @@ function Storeys({ storeys, marked, shown, onShow }: StoreysProps) {
           )}
         >
           <span className="truncate">{label}</span>
-          {count && <span className={cn('font-semibold tabular-nums', count.failing && shown !== name && 'text-error')}>{count.count}</span>}
+          {count !== undefined && <span className="font-semibold tabular-nums">{count}</span>}
         </button>
       </li>
     )

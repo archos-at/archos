@@ -116,10 +116,10 @@ def test_the_worked_example_proposes_facts_the_workspace_reads():
 def test_the_names_the_agent_is_told_in_prose_are_the_workspace_names():
     held_examples = (HeldValue.model_fields["key"].description or "").split(":", 1)[1]
     held = re.findall(r"\b[a-z]+(?:_[a-z0-9]+)+\b", held_examples)
-    measure = UValueFormula.model_fields["measure"].description or ""
+    limit_hint = UValueFormula.model_json_schema()["description"]
     for name in {name.split("@")[0] for name in held}:
         assert profile_fact(name), name
-    assert "construction_status@bldgN" in measure and "major_renovation@bldgN" in measure
+    assert "construction_status@bldgN" in limit_hint and "major_renovation@bldgN" in limit_hint
 
 
 def test_a_fact_only_the_address_register_writes_is_sent_to_the_call_that_sets_the_site():
