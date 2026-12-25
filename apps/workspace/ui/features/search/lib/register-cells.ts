@@ -1,6 +1,6 @@
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { DocumentHit } from '@/lib/search/search-wire'
-import type { RegisterColumn } from './search-sort'
+import type { RegisterColumn } from '@/lib/search/saved-search-wire'
 
 export function registerCellEmpty(column: RegisterColumn, hit: DocumentHit): boolean {
   switch (column) {

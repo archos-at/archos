@@ -1,5 +1,5 @@
 import { collectPages, MAX_PAGE_LIMIT } from '@/lib/api/offset-page'
-import type { SavedSearchListResponse, SavedSearchView } from './saved-search-wire'
+import type { SavedSearchDisplay, SavedSearchListResponse, SavedSearchView } from './saved-search-wire'
 import type { SearchBody, SearchScopeQuery } from './search-wire'
 
 export type { SavedSearchView }
@@ -8,6 +8,7 @@ export interface SavedSearchDraft {
   name: string
   scope: SearchScopeQuery
   query: SearchBody
+  display?: SavedSearchDisplay
   shared: boolean
 }
 

@@ -22,6 +22,6 @@ export function useSavedSearchSummary(): (item: SavedSearchView) => string {
         SELF_NAMING.has(filter.value.kind) ? (labels.filterValue(filter, () => null) ?? '') : labels.activeFilter(filter, () => null),
       everything: t('saved.summaryEverything'),
     }
-    return (item: SavedSearchView) => savedSearchSummary(item.query, words)
+    return (item: SavedSearchView) => savedSearchSummary(item, words)
   }, [t, labels])
 }

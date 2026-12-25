@@ -22,6 +22,7 @@ const MINE: SavedSearchView = {
   ownerName: null,
   createdAt: '2026-10-21T09:10:00.000Z',
 }
+const PLANS: SavedSearchView = { ...MINE, display: { view: 'register', columns: ['title', 'folder'] } }
 const OTHER: SavedSearchView = { ...MINE, id: '22222222-2222-4222-8222-222222222222', name: 'Brandschutz' }
 const UNDO_MS = 1000
 
@@ -90,14 +91,14 @@ describe('useSavedSearches: delete with undo', () => {
     const again = { ...MINE, id: '33333333-3333-4333-8333-333333333333' }
     vi.mocked(createSavedSearch).mockResolvedValue(again)
     const { result } = await loaded()
-    act(() => result.current.remove(MINE))
+    act(() => result.current.remove(PLANS))
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
     hidden.mockRestore()
     expect(deleteSavedSearch).toHaveBeenCalledWith(MINE.id)
 
-    await act(async () => result.current.undoRemove(MINE))
-    expect(createSavedSearch).toHaveBeenCalledWith({ name: MINE.name, scope: MINE.scope, query: MINE.query, shared: false })
+    await act(async () => result.current.undoRemove(PLANS))
+    expect(createSavedSearch).toHaveBeenCalledWith({ name: MINE.name, scope: MINE.scope, query: MINE.query, display: PLANS.display, shared: false })
     await waitFor(() => expect(result.current.items?.map((item) => item.id)).toEqual([again.id, OTHER.id]))
   })
 

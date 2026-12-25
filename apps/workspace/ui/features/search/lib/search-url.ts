@@ -1,6 +1,7 @@
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES, type DossierFactKey } from '@/lib/documents/dossier'
 import { ALLOWED_TAGS } from '@/lib/documents/tag-vocabulary'
+import { REGISTER_COLUMNS, SEARCH_VIEWS, type RegisterColumn, type SavedSearchDisplay, type SearchView } from '@/lib/search/saved-search-wire'
 import {
   SEARCH_KINDS,
   SEARCH_READ_STATES,
@@ -13,10 +14,7 @@ import {
   type SearchKind,
   type SearchSort,
 } from '@/lib/search/search-wire'
-import { effectiveSort, normalizeRegisterColumns, REGISTER_COLUMNS, type RegisterColumn } from './search-sort'
-
-export const SEARCH_VIEWS = ['list', 'register'] as const
-export type SearchView = (typeof SEARCH_VIEWS)[number]
+import { effectiveSort, normalizeRegisterColumns } from './search-sort'
 
 export type SortDirection = 'asc' | 'desc'
 
@@ -399,20 +397,25 @@ export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions =
   }
 }
 
-export function fromSearchBody(body: SearchBody, projectId: string | null = null): SearchUrlState {
+export function savedDisplay(state: SearchUrlState): SavedSearchDisplay {
+  const columns = state.view === 'register' ? normalizeRegisterColumns(state.columns) : null
+  return { view: state.view, ...(columns ? { columns } : {}) }
+}
+
+export function fromSearchBody(body: SearchBody, projectId: string | null = null, display?: SavedSearchDisplay): SearchUrlState {
   const documentsOnly = body.kinds?.length === 1 && body.kinds[0] === 'document'
-  const registerOrder = body.sort !== undefined && body.sort !== 'relevance'
+  const register = display ? display.view === 'register' : documentsOnly && body.sort !== undefined && body.sort !== 'relevance'
   return {
     text: body.text ?? '',
-    view: documentsOnly && registerOrder ? 'register' : 'list',
-    kinds: documentsOnly && registerOrder ? null : body.kinds ?? null,
+    view: register ? 'register' : 'list',
+    kinds: register ? null : body.kinds ?? null,
     sort: body.sort ?? null,
     dir: body.dir ?? null,
     filters: compactFilters(body.filters ?? {}),
     ...(narrowsAnnotations(body.annotationFilters) ? { annotationFilters: body.annotationFilters } : {}),
     projectId,
     ...(body.nearProjectId ? { nearProjectId: body.nearProjectId } : {}),
-    columns: null,
+    columns: normalizeRegisterColumns(display?.columns ?? null),
   }
 }
 

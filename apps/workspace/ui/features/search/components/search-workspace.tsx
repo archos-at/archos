@@ -17,7 +17,7 @@ import { useSearchUrlState } from '../hooks/use-search-url-state'
 import { useSuggestedSearchName } from '../hooks/use-suggested-search-name'
 import { exportSearch, postSuggest, type SearchExportFormat } from '../lib/search-client'
 import { captureRefinements, captureSavedSearchRun, filterDimensions, parseServerTiming, telemetrySurface } from '../lib/search-telemetry'
-import { fromSearchBody, toSearchBody, type SearchUrlState } from '../lib/search-url'
+import { fromSearchBody, savedDisplay, toSearchBody, type SearchUrlState } from '../lib/search-url'
 import { projectFromSavedScope, surfaceScope, type SearchSurface } from '../lib/search-surface'
 import { SavedSearchesMenu } from './saved-searches-menu'
 import { SearchInset } from './search-atoms'
@@ -101,7 +101,7 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
           failed={saved.failed}
           onApply={(item) => {
             captureSavedSearchRun(item)
-            setState(fromSearchBody(item.query, projectFromSavedScope(surface, item.scope)))
+            setState(fromSearchBody(item.query, projectFromSavedScope(surface, item.scope), item.display))
           }}
           onToggleShare={(item) => {
             void saved.toggleShare(item).then((ok) => {
@@ -113,7 +113,7 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
           onUndoDelete={saved.undoRemove}
           suggestedName={suggestedName}
           onSave={async ({ name, shared }) => {
-            const outcome = await saved.save({ name, shared, scope, query: toSearchBody(state) })
+            const outcome = await saved.save({ name, shared, scope, query: toSearchBody(state), display: savedDisplay(state) })
             if (outcome === 'saved') toast.success(t('saved.savedToast'))
             else if (outcome === 'failed') toast.error(t('saved.saveFailed'))
             return outcome

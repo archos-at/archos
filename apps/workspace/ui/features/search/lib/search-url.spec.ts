@@ -9,6 +9,7 @@ import {
   parseFactParam,
   parsePartyParam,
   parseSearchParams,
+  savedDisplay,
   toSearchBody,
   withoutSearchParams,
   writeFactParam,
@@ -178,6 +179,14 @@ describe('the body a search state asks', () => {
     const list = { ...EMPTY_SEARCH_STATE, text: 'Statik', kinds: ['document' as const] }
     expect(fromSearchBody(toSearchBody(list))).toEqual(list)
     expect(fromSearchBody({ text: 'x' }, PROJECT).projectId).toBe(PROJECT)
+  })
+
+  it('comes back as the plan list it was saved from, with its columns, and as a list where it was one', () => {
+    const plans: SearchUrlState = { ...EMPTY_SEARCH_STATE, text: 'Schnitt', view: 'register', columns: ['title', 'folder'] }
+    expect(savedDisplay(plans)).toEqual({ view: 'register', columns: ['title', 'folder'] })
+    expect(fromSearchBody(toSearchBody(plans), null, savedDisplay(plans))).toEqual(plans)
+    const list: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['document'], sort: 'plan_number', dir: 'asc' }
+    expect(fromSearchBody(toSearchBody(list), null, savedDisplay(list))).toEqual(list)
   })
 
   it('keeps the narrowing of annotations, which the plan list of documents does not ask for', () => {

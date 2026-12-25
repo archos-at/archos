@@ -84,8 +84,8 @@ export function useSavedSearches({ onRemoveFailed, onUndoFailed, undoMs = UNDO_M
     const item = removed.current.get(id)
     if (!item) return
     try {
-      const { name, scope, query, shared } = item
-      const created = await createSavedSearch({ name, scope, query, shared })
+      const { name, scope, query, display, shared } = item
+      const created = await createSavedSearch({ name, scope, query, ...(display ? { display } : {}), shared })
       setItems((list) => [created, ...(list ?? [])])
     } catch {
       undoFailedRef.current?.()
