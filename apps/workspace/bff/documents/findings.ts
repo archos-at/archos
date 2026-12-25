@@ -1,6 +1,7 @@
 import { documentTitle } from './display-name'
 import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'
 import {
+  germanNumber,
   profileDisagreements,
   PROFILE_COMPARED_KEYS,
   type ProfileComparedKey,
@@ -219,8 +220,11 @@ export function referencedBy(document: FindingsDocument, documents: readonly Fin
 }
 
 export function normalizeFactValue(value: string): string {
-  const text = value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase().replace(/(\d),(\d)/g, '$1.$2')
-  return /^-?\d+(\.\d+)?$/.test(text) ? String(Number(text)) : text
+  const text = value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+  const negative = text.startsWith('-')
+  const number = germanNumber(negative ? text.slice(1) : text)
+  if (number === null) return text.replace(/(\d),(\d)/g, '$1.$2')
+  return String(negative ? -number : number)
 }
 
 const byName = (a: DocumentPointer, b: DocumentPointer): number => a.name.localeCompare(b.name, 'de')
