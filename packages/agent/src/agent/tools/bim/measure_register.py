@@ -109,7 +109,7 @@ __all__ = [
 
 
 def _selection_args(a: IfcMeasureInput, ceiling: int) -> dict[str, Any] | str:
-    args: dict[str, Any] = {"limit": max(1, min(a.limit, ceiling))}
+    args: dict[str, Any] = {"limit": max(1, min(a.limit, ceiling))} if a.limit else {}
     for key, value in (("ifcType", a.ifc_type), ("nameContains", a.name_contains), ("storey", a.storey)):
         if value:
             args[key] = value
@@ -289,8 +289,9 @@ def _engine_call(arguments: IfcMeasureInput, default_limit: int = 50) -> _Engine
             f"Error: operation '{arguments.operation}' needs a global_id (the element's IFC GlobalId). "
             "Get one from operation='find_elements' — never invent one."
         )
-    with_limit = arguments.model_copy(update={"limit": arguments.limit or default_limit})
-    return _CALL_BUILDERS[arguments.operation](with_limit)
+    if arguments.operation == "find_elements" and not arguments.limit:
+        arguments = arguments.model_copy(update={"limit": default_limit})
+    return _CALL_BUILDERS[arguments.operation](arguments)
 
 
 def _refusal(exc: ValidationError) -> str:

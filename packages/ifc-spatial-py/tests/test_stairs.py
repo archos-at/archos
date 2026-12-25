@@ -15,6 +15,8 @@ from ifc_spatial import stairs as st
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.model import UnknownElementError
 from ifc_spatial.model import WrongKindError
+from ifc_spatial.tools import call
+from ifc_spatial.tools import create_tools
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -652,6 +654,24 @@ def test_a_stair_without_parts_reports_the_export_and_not_the_building(stairs: S
     assert "heißt NICHT" in answer.missing.remedy
     assert "exportieren" in answer.missing.remedy
     assert "stairGeometry()" in answer.missing.remedy
+
+
+def _survey(model: SpatialModel, measure: str) -> dict[str, Any]:
+    tools = create_tools()
+    handle = call(tools, "open_model", {"path": model.path})["contentHash"]
+    return call(tools, "survey", {"model": handle, "measure": measure})
+
+
+def test_a_survey_of_steps_asks_only_what_steps_of_can_answer(stairs: SpatialModel) -> None:
+    surveyed = _survey(stairs, "stepsOf")
+    assert surveyed["scopedTo"] == ["IfcStair", "IfcRamp"]
+    assert [row["name"] for row in surveyed["results"] if "error" in row["answer"]] == []
+
+
+def test_a_survey_of_ramps_says_how_far_their_slopes_lie_apart(stairs: SpatialModel) -> None:
+    summary = _survey(stairs, "rampSlope")["summary"]
+    assert summary["spreadOf"] == "slopePercent"
+    assert (summary["min"], summary["max"]) == (pytest.approx(6.0), pytest.approx(10.0))
 
 
 def test_steps_of_on_a_flight_points_at_the_assembly_it_belongs_to(stairs: SpatialModel) -> None:

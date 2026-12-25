@@ -87,7 +87,7 @@ MEASURE_SUBJECT: dict[str, tuple[str, ...]] = {
     "stairGeometry": ("IfcStair", "IfcStairFlight"),
     "rampSlope": ("IfcRamp", "IfcRampFlight"),
     "headroom": ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight"),
-    "stepsOf": ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight"),
+    "stepsOf": ("IfcStair", "IfcRamp"),
 }
 
 MEASURE_EXPENSIVE: frozenset[str] = frozenset({"egressPath", "reachableFrom", "turningCircle", "clearApproach"})
@@ -104,7 +104,7 @@ MEASURE_HEADLINE: dict[str, str] = {
     "roomDepth": "depth",
     "thresholdHeight": "threshold",
     "azimuth": "degrees",
-    "rampSlope": "percent",
+    "rampSlope": "slopePercent",
     "elevation": "heightAboveStorey",
     "egressPath": "length",
 }

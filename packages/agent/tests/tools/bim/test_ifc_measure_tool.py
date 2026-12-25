@@ -1745,7 +1745,11 @@ class TestEveryWellFormedCallStillDispatchesIdentically:
         ),
         (
             {"operation": "survey", "measure": "clearHeight", "ifc_type": "IfcSpace", "storey": "Keller"},
-            ("survey", {"measure": "clearHeight", "limit": 50, "ifcType": "IfcSpace", "storey": "Keller"}),
+            ("survey", {"measure": "clearHeight", "ifcType": "IfcSpace", "storey": "Keller"}),
+        ),
+        (
+            {"operation": "survey", "measure": "headroom", "limit": 80},
+            ("survey", {"measure": "headroom", "limit": 50}),
         ),
         (
             {"operation": "element_profile", "global_id": "1kTv", "kind": "expensive"},
@@ -1824,7 +1828,7 @@ class TestEveryWellFormedCallStillDispatchesIdentically:
             storey=parsed.storey,
             kind=parsed.kind or "",
             room_kind=parsed.room_kind or "",
-            limit=parsed.limit if parsed.limit and parsed.limit > 0 else 50,
+            limit=parsed.limit,
             angle_deg=parsed.angle_deg,
             swivel_deg=parsed.swivel_deg,
             when=parsed.when,
