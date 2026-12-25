@@ -1150,6 +1150,13 @@ body {
   }
 }
 
+/* The page a side change takes away, as it last stood (`PageSwipe`): nothing in it starts over. */
+[data-still],
+[data-still] * {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* The rail folding and unfolding. Its width moves; what is drawn in it does not, because every icon stands at the
    same place in the strip as in the open rail. What only the open rail has fades, the current row's sheet closes
    around its icon, and what only the strip has arrives once the rail is closed. */

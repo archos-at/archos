@@ -14,6 +14,7 @@ import { PhonePlaceProvider, PhoneProjectProvider } from './phone-floating-bar'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useRecordLastPlace } from './last-place'
+import { PageSwipe } from './page-swipe'
 import { useRailSide, type RailSide } from './rail-side'
 import { onSideChat } from './shell-side'
 import { OpenSetupsProvider, type OpenSetups } from './setup-progress'
@@ -97,7 +98,7 @@ export function AppShellChrome({
       data-phone-page={phonePage}
       data-keyboard={keyboardUp ? 'up' : undefined}
       className={cn(
-        'bg-background text-foreground flex h-[var(--visual-viewport-bottom,100dvh)] overflow-hidden',
+        'bg-background text-foreground relative flex h-[var(--visual-viewport-bottom,100dvh)] overflow-hidden',
         'flex-col md:flex-row',
         '[--shell-inset-bottom:env(safe-area-inset-bottom)] data-[keyboard=up]:[--shell-inset-bottom:0px]',
         '[--phone-top-room:calc(max(0.5rem,env(safe-area-inset-top))+3.5rem)] max-md:data-[phone-page=page]:[--phone-main-top:var(--phone-top-room)]',
@@ -118,6 +119,7 @@ export function AppShellChrome({
         phoneMenuMark={chrome.phoneMenuMark}
       />
       {children}
+      <PageSwipe side={mode} />
       </PhoneProjectProvider>
       </PhonePlaceProvider>
       <React.Suspense fallback={null}>
