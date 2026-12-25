@@ -203,7 +203,6 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         {isAdmin && (
           <>
             <Separator />
-            {/* Organization limits */}
             <div>
               <p className="text-sm font-medium">{t('budgets.limitsTitle')}</p>
               <p className="text-muted-foreground mt-0.5 max-w-2xl text-pretty text-xs">
@@ -253,7 +252,6 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             </div>
 
             <Separator />
-            {/* Member usage & limits table */}
             <div>
               <p className="text-sm font-medium">{t('budgets.membersTitle')}</p>
               <p className="text-muted-foreground mt-0.5 max-w-2xl text-pretty text-xs">
@@ -330,7 +328,6 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             </div>
 
             <Separator />
-            {/* Project limits */}
             <div>
               <p className="text-sm font-medium">{t('budgets.scopedTitle')}</p>
               <p className="text-muted-foreground mt-0.5 max-w-2xl text-pretty text-xs">

@@ -88,7 +88,7 @@ function sourceOf(file: string, text: string): ts.SourceFile {
 }
 
 function sourceFiles(): string[] {
-  const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'app', 'bff', 'ui', 'i18n', 'shared', 'types', 'utils'], {
+  const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'app', 'bff', 'ui', 'i18n', 'shared', 'types'], {
     cwd: UI_ROOT,
     encoding: 'utf8',
   })

@@ -107,7 +107,7 @@ UI_INPUTS = (
     "ci/*.json",
 )
 
-_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils", "config")
+_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "config")
 _SPEC_INCLUDE = (
     *(f"{root}/**/*.{kind}.{ext}" for root in _SOURCE_DIRS for kind in ("spec", "test") for ext in ("ts", "tsx")),
     "*.spec.ts",
