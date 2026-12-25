@@ -11,6 +11,7 @@ import { runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { turnStartedBy } from '../lib/turn-row'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
+import { sourcesOfConversation } from '../lib/conversation-sources'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
 
@@ -22,27 +23,12 @@ const answeredSince = (conversation: Conversation, resumable: SessionsSlice['res
   return asked === -1 || conversation.messages.slice(asked + 1).some((m) => ANSWERS.has(m.messageType ?? ''))
 }
 
-const getDefaultEnabledDataSourceIds = (): string[] => {
-  const layoutStore = useLayoutStore.getState()
-  return layoutStore.availableDataSources?.map((source) => source.id) ?? []
+const restoreConversationDataSources = (conversation?: Conversation): void => {
+  const { availableDataSources, setEnabledDataSources } = useLayoutStore.getState()
+  setEnabledDataSources(sourcesOfConversation(conversation, availableDataSources))
 }
 
-export const resetDraftDataSources = (): void =>
-  useLayoutStore.getState().setEnabledDataSources(getDefaultEnabledDataSourceIds())
-
-const restoreConversationDataSources = (conversation: Conversation): void => {
-  const layoutStore = useLayoutStore.getState()
-
-  if (conversation.enabledDataSourceIds) {
-    const availableIds = new Set(layoutStore.availableDataSources?.map((source) => source.id) ?? [])
-    const validIds = conversation.enabledDataSourceIds.filter((id) => availableIds.has(id))
-    layoutStore.setEnabledDataSources(validIds)
-    return
-  }
-
-  const defaultIds = getDefaultEnabledDataSourceIds()
-  layoutStore.setEnabledDataSources(defaultIds)
-}
+export const resetDraftDataSources = (): void => restoreConversationDataSources()
 
 const maybeDiscardAbandonedUploadOnlySession = (
   get: () => ChatStore,
@@ -181,9 +167,10 @@ export const createSessionNavigationSlice: StateCreator<
       return undefined
     }
 
+    const { availableDataSources, enabledDataSourceIds } = useLayoutStore.getState()
     const newConversation: Conversation = {
       ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
-      enabledDataSourceIds: [...useLayoutStore.getState().enabledDataSourceIds],
+      ...(availableDataSources && { enabledDataSourceIds: [...enabledDataSourceIds] }),
     }
     set(
       (state) => ({

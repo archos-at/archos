@@ -162,6 +162,29 @@ describe('Providers', () => {
     })
   })
 
+  describe('the sources of the open chat, once the source list is there', () => {
+    afterEach(() => {
+      layoutState.availableDataSources = []
+      chatState.currentConversation = null
+    })
+
+    test.each([
+      ['its own selection', ['ris'], ['ris']],
+      ['every source, when it saved an empty one', [], ['ris', 'web_search']],
+    ])('are %s', (_which, saved, asked) => {
+      layoutState.availableDataSources = [{ id: 'ris' }, { id: 'web_search' }]
+      chatState.currentConversation = { id: 's_open', enabledDataSourceIds: saved }
+
+      render(
+        <Providers config={baseConfig} locale="en">
+          <div>content</div>
+        </Providers>
+      )
+
+      expect(layoutState.setEnabledDataSources).toHaveBeenCalledWith(asked)
+    })
+  })
+
   describe('PostHog identity', () => {
     const signedInAs = (id: string): void => {
       authState.authRequired = true

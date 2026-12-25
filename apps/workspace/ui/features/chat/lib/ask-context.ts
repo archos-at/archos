@@ -4,6 +4,7 @@ import { canvasBeside } from '@/shared/canvas-beside'
 import { useChatStore } from '../store'
 import type { ComposerSubject, Conversation } from '../types'
 import { openCanvasFocus, type CanvasFocus } from './canvas-bridge'
+import { sourcesOfConversation } from './conversation-sources'
 
 export const isOpenChat = (conversationId: string): boolean =>
   useChatStore.getState().currentConversation?.id === conversationId
@@ -36,9 +37,7 @@ export function askContextOf(conversationId: string, asked?: CanvasFocus): AskCo
 const enabledSourcesOf = (conversationId: string | undefined): string[] => {
   const { enabledDataSourceIds, availableDataSources } = useLayoutStore.getState()
   if (!conversationId || isOpenChat(conversationId)) return enabledDataSourceIds
-  const available = availableDataSources?.map((source) => source.id) ?? []
-  const chosen = chatInStore(conversationId)?.enabledDataSourceIds
-  return chosen ? chosen.filter((id) => available.includes(id)) : available
+  return sourcesOfConversation(chatInStore(conversationId), availableDataSources)
 }
 
 export function sendMetadataOf(conversationId: string | undefined) {
