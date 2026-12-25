@@ -16,7 +16,7 @@ from cad_simulator import (
 )
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
-from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
+from cad_simulator.schema_check import available_since, input_problem, output_problem
 
 TAPIR: dict[str, Handler] = {
     **BATCHABLE,
@@ -156,7 +156,7 @@ def _answer(archicad: Archicad, request: dict) -> dict:
 
 
 def _is_registered(archicad: Archicad, command: str) -> bool:
-    if archicad.tapir_version is None or not is_known(command):
+    if archicad.tapir_version is None or command not in TAPIR:
         return False
     return archicad.version >= available_since(command)
 

@@ -52,7 +52,7 @@ EXCLUDED = re.compile(
             r"^scripts/rls-test-db(\.sh$|/)",
             r"^apps/workspace/bff/turns/headless-mode\.ts$",
             r"^apps/website/redirects\.mjs$",
-            r"(^|/)(command_policy|tapir_schemas)\.json$",  # Archicad's own command names, its grid elements among them
+            r"(^|/)command_policy\.json$",  # Archicad's own command names, its grid elements among them
             r"document-design/default/build/print\.css$",  # fonts as base64 data: URLs, which spell anything
         )
     )

@@ -31,7 +31,11 @@ log, `connector.log`, holds no model content and lies in the data folder:
 ## Run the whole product without Archicad
 
 `simulator/` answers Archicad's JSON API with a small apartment building. It
-checks requests and its own answers against Tapir's published schemas.
+checks requests and its own answers against the schemas Tapir publishes for the
+version pinned in `../archicad-addon/addon.json`. `task setup` fetches them once
+into `~/.cache/tapir-schemas`, or by itself
+`python3 ../archicad-addon/tools/fetch.py tapir-schemas`. The simulator checks
+them against their SHA-256 in the pin, and does not start without them.
 
 ```bash
 uv run cad-simulator run --archicad 30        # 25 to 30; --elements 20000, --without-tapir
@@ -81,7 +85,9 @@ stops it with an error, and none given means that something stays. Enter
 `restores` only for a command you saw taken back whole.
 
 1. Change the pin in `pyproject.toml` and `server` in `command_policy.json`; `uv lock`.
-2. `python3 simulator/extract_schemas.py <checkout of tapir>`.
+2. For a new Tapir, raise `tapir` in `../archicad-addon/addon.json`: its version and
+   the SHA-256 of its add-ons and of its schema files, which
+   `python3 ../archicad-addon/tools/fetch.py tapir-schemas` names when they differ.
 3. `uv run pytest tests/test_command_policy.py` names each new, removed and changed
    command. Review it, then enter its access and the hash the test prints.
 

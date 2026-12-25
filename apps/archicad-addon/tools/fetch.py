@@ -12,6 +12,9 @@ HERE = "macos" if sys.platform == "darwin" else "windows"
 FOLDER = Path(__file__).resolve().parent.parent
 DEVKIT_URL = "https://github.com/GRAPHISOFT/archicad-api-devkit/releases/download/{release}/API.Development.Kit.{system}.{release}.zip"
 TAPIR_URL = "https://github.com/ENZYME-APD/tapir-archicad-automation/releases/download/{version}/{name}"
+TAPIR_SCHEMA_URL = (
+    "https://raw.githubusercontent.com/ENZYME-APD/tapir-archicad-automation/{version}/docs/archicad-addon/{name}"
+)
 
 
 def download(url: str, sha256: str, target: Path) -> None:
@@ -62,14 +65,30 @@ def fetch_tapir(pins: dict, system: str, archicad: str, out: Path) -> None:
     download(TAPIR_URL.format(version=pin["version"], name=name), sha256, out / name)
 
 
+def tapir_schema_folder(version: str) -> Path:
+    return Path.home() / ".cache" / "tapir-schemas" / version
+
+
+def fetch_tapir_schemas(pins: dict) -> None:
+    version = pins["tapir"]["version"]
+    for name, sha256 in pins["tapir"]["schemaSha256"].items():
+        download(TAPIR_SCHEMA_URL.format(version=version, name=name), sha256, tapir_schema_folder(version) / name)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Downloads a pinned dependency and checks its SHA-256.")
-    parser.add_argument("what", choices=["devkit", "tapir"])
-    parser.add_argument("archicad", nargs="+")
-    parser.add_argument("--system", choices=["windows", "macos"], default=HERE)
-    parser.add_argument("--out", type=Path, required=True)
+    what = parser.add_subparsers(dest="what", required=True)
+    for name in ("devkit", "tapir"):
+        one = what.add_parser(name)
+        one.add_argument("archicad", nargs="+")
+        one.add_argument("--system", choices=["windows", "macos"], default=HERE)
+        one.add_argument("--out", type=Path, required=True)
+    what.add_parser("tapir-schemas", help="Tapir's published JSON schemas, which the simulator holds itself to")
     args = parser.parse_args()
     pins = json.loads((FOLDER / "addon.json").read_text(encoding="utf-8"))
+    if args.what == "tapir-schemas":
+        fetch_tapir_schemas(pins)
+        return
     fetch = fetch_devkit if args.what == "devkit" else fetch_tapir
     for archicad in args.archicad:
         fetch(pins, args.system, archicad, args.out)
