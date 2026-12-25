@@ -4,7 +4,7 @@ import * as React from 'react'
 import { usePathname } from 'next/navigation'
 import { Folder, SquarePen } from 'lucide-react'
 
-import { AnimatePresence, motion, motionInstant, motionQuick, motionSnap } from '@/components/motion'
+import { AnimatePresence, motion, motionInstant, motionQuick } from '@/components/motion'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import {
   Sidebar,
@@ -53,10 +53,22 @@ import { TOUR_ANCHORS, sectionAnchor } from '@/lib/onboarding/product-tour'
 const SIDE_DIRECTION: Record<RailMode, number> = { personal: -1, project: 1 }
 const SIDE_SLIDE_PX = 10
 
+/** The side that goes is gone before the one that comes can be read, so no two lists lie over each other. */
+const SIDE_HANDOVER_S = 0.06
+
 const SIDE_VARIANTS = {
   enter: (direction: number) => ({ opacity: 0, x: direction * SIDE_SLIDE_PX }),
-  shown: { pointerEvents: 'auto' as const, opacity: 1, x: 0 },
-  leave: (direction: number) => ({ pointerEvents: 'none' as const, opacity: 0, x: -direction * SIDE_SLIDE_PX, transition: direction === 0 ? motionInstant : motionSnap }),
+  shown: (direction: number) => ({
+    pointerEvents: 'auto' as const,
+    opacity: 1,
+    x: 0,
+    transition: direction === 0 ? motionInstant : { ...motionQuick, delay: SIDE_HANDOVER_S },
+  }),
+  leave: (direction: number) => ({
+    pointerEvents: 'none' as const,
+    opacity: 0,
+    transition: direction === 0 ? motionInstant : { ...motionQuick, duration: SIDE_HANDOVER_S },
+  }),
 }
 
 export function railActivePillId(iconRail: boolean, side: RailMode): string {
@@ -122,7 +134,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const pathname = pathnameOverride ?? routerPathname ?? ''
   const t = useTranslations(navCopy)
   const tCollaboration = useTranslations(collaborationCopy)
-  const { state, isMobile, peek } = useSidebar()
+  const { isMobile, strip: iconRail } = useSidebar()
   const railChats = useRailChats()
   const pending = useRailSide((state) => state.pending)
   const begin = useRailSide((state) => state.begin)
@@ -137,7 +149,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const railPath = pending?.path ?? pathname
 
   const onChat = onSideChat(pathname, projectId, onSide)
-  const iconRail = state === 'collapsed' && !isMobile && !peek
   const chatOpen = !pending && railChats ? (railChats.chatOpen ?? railChats.items.some((chat) => chat.current)) : false
   const back = projectId === null || !onSide ? null : phoneBackTarget(pathname, projectId)
   const menuOpen = useShellOverlays((s) => s.menuOpen)
@@ -245,12 +256,11 @@ function AppSidebarFrame(props: AppSidebarProps) {
               initial="enter"
               animate="shown"
               exit="leave"
-              transition={reduceMotion ? motionInstant : motionQuick}
               className="flex min-h-0 flex-1 flex-col"
             >
               {sideProjectId !== null && (
-                <div data-tour={TOUR_ANCHORS.projectSwitcher} className={cn('flex shrink-0', iconRail ? cn('bg-selected p-0.5', RAIL_TRACK_BOTTOM) : 'mt-1')}>
-                  <ProjectSwitcher projects={projects} activeProjectId={sideProjectId} collapsed={iconRail} away={!onSide} navigate={navigateSide} />
+                <div data-tour={TOUR_ANCHORS.projectSwitcher} data-rail-strip={iconRail ? '' : undefined} className={cn('flex shrink-0', iconRail ? cn('bg-selected p-0.5', RAIL_TRACK_BOTTOM) : 'mt-1')}>
+                  <ProjectSwitcher projects={projects} activeProjectId={sideProjectId} collapsed={iconRail} besideOfficePage={!onSide} navigate={navigateSide} />
                 </div>
               )}
               <nav

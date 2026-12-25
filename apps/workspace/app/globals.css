@@ -1150,20 +1150,55 @@ body {
   }
 }
 
-@keyframes rail-peek {
-  from {
-    clip-path: inset(0 calc(100% - var(--sidebar-width-icon)) 0 0);
-  }
+/* The rail folding and unfolding. Its width moves; what is drawn in it does not, because every icon stands at the
+   same place in the strip as in the open rail. What only the open rail has fades, the current row's sheet closes
+   around its icon, and what only the strip has arrives once the rail is closed. */
+@keyframes rail-fades {
   to {
-    clip-path: inset(0);
+    opacity: 0;
   }
 }
 
-/* The folded rail opening, over the page under the pointer or into its own room on a press: the whole rail is
-   laid out at once and uncovered from its strip, so nothing in it or beside it
-   is laid out twice. Callers add `motion-reduce:animate-none`. */
-@utility animate-rail-peek {
-  animation: rail-peek var(--motion-base) var(--ease-entrance);
+@keyframes rail-appears {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rail-sheet-closes {
+  to {
+    left: 4px;
+    right: calc(100% - 35px);
+  }
+}
+
+@keyframes rail-sheet-opens {
+  from {
+    left: 4px;
+    right: calc(100% - 35px);
+  }
+}
+
+[data-slot='sidebar'] {
+  &[data-glide='closing'] [data-rail-wide] {
+    animation: rail-fades calc(var(--motion-base) / 2) var(--ease-exit) forwards;
+  }
+
+  &[data-glide='closing'] [data-slot='rail-active-pill'] {
+    animation: rail-sheet-closes var(--motion-base) var(--ease-entrance) forwards;
+  }
+
+  &[data-glide='opening'] [data-rail-wide] {
+    animation: rail-appears var(--motion-base) var(--ease-exit);
+  }
+
+  &[data-glide='opening'] [data-slot='rail-active-pill'] {
+    animation: rail-sheet-opens var(--motion-base) var(--ease-entrance);
+  }
+
+  &[data-moved][data-collapsible='icon'] [data-rail-strip] {
+    animation: rail-appears calc(var(--motion-base) / 2) var(--ease-exit);
+  }
 }
 
 /* A folded sidebar before React has read that it is folded: the server's open drawing in the strip's width. The

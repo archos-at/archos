@@ -95,7 +95,7 @@ export function RailModeSwitch({
     const personal = mode === 'personal'
     const label = personal ? (lastName ?? labels.project) : labels.personal
     return (
-      <nav {...frame} className={cn('bg-selected p-0.5', personal ? RAIL_TRACK : RAIL_TRACK_TOP)}>
+      <nav {...frame} data-rail-strip="" className={cn('bg-selected p-0.5', personal ? RAIL_TRACK : RAIL_TRACK_TOP)}>
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
@@ -121,7 +121,6 @@ export function RailModeSwitch({
     const shown = value === mode
     const link = (
       <Link
-        key={value}
         {...linkTo(value)}
         aria-current={shown ? 'true' : undefined}
         className={cn(
@@ -133,11 +132,11 @@ export function RailModeSwitch({
         {value === 'personal' && !shown && <RailKeyHint shortcutKey={PERSONAL_JUMP_KEY} className="right-1 [&>kbd]:h-5 [&>kbd]:min-w-5" />}
       </Link>
     )
-    if (value !== 'project' || shown || !lastName) return link
+    const leadsTo = value === 'project' && !shown ? lastName : undefined
     return (
       <Tooltip key={value}>
         <TooltipTrigger asChild>{link}</TooltipTrigger>
-        <TooltipContent side="bottom">{lastName}</TooltipContent>
+        {leadsTo && <TooltipContent side="bottom">{leadsTo}</TooltipContent>}
       </Tooltip>
     )
   }
