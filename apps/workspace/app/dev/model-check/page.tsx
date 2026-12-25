@@ -6,7 +6,9 @@ import { notFound } from 'next/navigation'
 import { FilePreviewDialog } from '@/features/documents/components/file-preview-dialog'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import type { BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
-import { BIM_RULES, runBimRules, type BimCheckConfirmation } from '@/lib/bim/rules'
+import { handModelView } from '@/features/bim/model-handoff'
+import { readBimSubjects } from '@/lib/bim/readings'
+import type { BimCheckConfirmation } from '@/lib/bim/rule-confirmations'
 import { BUILDING_ELEMENTS, BUILDING_IFC, STOREYS } from './sample-building'
 import { notesAnswer } from './sample-notes'
 
@@ -86,8 +88,6 @@ let confirmations: BimCheckConfirmation[] = []
 interface ModelQuery {
   op: string
   globalId?: string
-  buildingClass?: number
-  mainUse?: string
 }
 
 function answer(query: ModelQuery): unknown {
@@ -95,10 +95,7 @@ function answer(query: ModelQuery): unknown {
   if (query.op === 'element') return { element: BUILDING_ELEMENTS.find((element) => element.globalId === query.globalId) ?? null }
   if (query.op !== 'compliance') return {}
   return {
-    compliance: runBimRules(BUILDING_ELEMENTS, {
-      bases: Object.fromEntries(BIM_RULES.map((rule) => [rule.id, { kind: 'verdict' as const }])),
-      buildingClass: query.buildingClass ?? null,
-      mainUse: query.mainUse ?? null,
+    compliance: readBimSubjects(BUILDING_ELEMENTS, {
       storeys: STOREYS.map(({ name, elevation }) => ({ name, elevation })),
       lengthScale: MILLIMETRE,
     }),
@@ -128,20 +125,38 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (url.endsWith(`/api/bim/models/${MODEL_ID}/source`)) return Response.json({ url: URL.createObjectURL(new Blob([BUILDING_IFC])) })
       if (url.includes(`/api/projects/${PROJECT_ID}/bim/models`)) return Response.json({ models: [MODEL] })
       if (url.includes(`/api/projects/${PROJECT_ID}/bim/checks`)) return confirmationsAnswer(init)
-      if (url.includes(`/api/projects/${PROJECT_ID}/profile`)) {
-        return Response.json({ facts: { building_class: { value: 'GK 3' }, main_use: { value: 'office' } } })
-      }
       if (url.includes(`/api/documents/${FILE.id}/annotations`)) return notesAnswer(FILE.id, url, init)
       return real(input, init)
     }
   }
 }
 
+const named = (...names: string[]): string[] =>
+  names.flatMap((name) => BUILDING_ELEMENTS.filter((element) => `${element.name} ${element.storeyName}` === name).map(({ globalId }) => globalId))
+
+let isHanded = false
+const handedOver = (): boolean => (isHanded ||= handJudgement())
+
+/** The judgement an answer would hand over: open the page with ?judged to see it. */
+function handJudgement(): boolean {
+  if (new URLSearchParams(window.location.search).has('judged')) {
+    handModelView(FILE.id, {
+      highlights: [
+        { status: 'fail', label: 'Türen unter 0,80 m lichter Breite', globalIds: named('T-05 Abstellraum Erdgeschoß', 'T-16 Technik Obergeschoß') },
+        { status: 'fail', label: 'Raumhöhe unter 2,50 m', globalIds: named('Besprechung Obergeschoß') },
+        { status: 'warning', label: 'Feuerwiderstand nicht angegeben', globalIds: named('AW 30 Süd Obergeschoß', 'AW 30 Nord Obergeschoß', 'STB-Stütze Erdgeschoß') },
+        { status: 'pass', label: 'U-Werte der Fenster', globalIds: BUILDING_ELEMENTS.filter(({ ifcType }) => ifcType === 'IfcWindow').map(({ globalId }) => globalId) },
+      ],
+    })
+  }
+  return true
+}
+
 const subscribeNever = () => () => {}
 
 export default function ModelCheckDevPage(): JSX.Element | null {
   if (process.env.NODE_ENV !== 'development') notFound()
-  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false)
+  const mounted = useSyncExternalStore(subscribeNever, handedOver, () => false)
   if (!mounted) return null
   return <FilePreviewDialog file={FILE} projectId={PROJECT_ID} projectName="Bürohaus Lindengasse" canManage onClose={() => {}} />
 }

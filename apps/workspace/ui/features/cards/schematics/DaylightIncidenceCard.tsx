@@ -15,8 +15,6 @@ import {
   worstStatus,
 } from './kit'
 import { groundHatch, sketchLine, sketchRect } from './rough'
-import { verdictFor } from '../lib/calculate'
-import { DAYLIGHT } from '../lib/formulas'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, DimStatus, NormReferenceData, ObstructionData } from '@/shared/cards/schemas'
@@ -35,18 +33,13 @@ interface DaylightIncidenceCardProps {
 const FALLBACK_SILL_M = 1.0
 const FALLBACK_HEAD_M = 2.4
 
-const glassAreaCheck = (glassArea: DimensionCheckData, floorArea: number | null, label: string): DimensionCheckData => {
-  const unit = glassArea.unit ?? 'm²'
-  const check = { ...glassArea, label: glassArea.label || label, unit, comparator: glassArea.comparator ?? '>=' }
-  if (glassArea.required != null) return check
-  const required = unit === '%' ? DAYLIGHT.base : floorArea == null ? null : (floorArea * DAYLIGHT.base) / 100
-  if (required == null || glassArea.value == null) return { ...check, required }
-  const judged = verdictFor(
-    { value: glassArea.value, tolerance: null, unit, undecidable: null },
-    { comparator: '>=', value: required }
-  )
-  return { ...check, required, status: judged === 'fail' ? 'fail' : glassArea.status }
-}
+const glassAreaCheck = (glassArea: DimensionCheckData, label: string): DimensionCheckData => ({
+  ...glassArea,
+  label: glassArea.label || label,
+  unit: glassArea.unit ?? 'm²',
+  comparator: glassArea.comparator ?? '>=',
+  status: glassArea.required == null ? 'needs_input' : glassArea.status,
+})
 
 export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
   title,
@@ -93,7 +86,7 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
 
   const lightEndM = Math.min(extentM, totalHm - sill - 0.15)
 
-  const glassCheck = glassAreaCheck(glass_area, floorArea ?? null, t('cards.schematics.daylight.glassArea'))
+  const glassCheck = glassAreaCheck(glass_area, t('cards.schematics.daylight.glassArea'))
   const requirement =
     floorArea && glassCheck.required != null
       ? glassCheck.unit === '%'

@@ -14,11 +14,9 @@ import type { BimModelTab } from '../lib/model-link'
 import { findRevisionSeries, groupModelRevisions } from '../lib/revisions'
 import {
   useBimCompliance,
-  useBimComplianceDiff,
   useBimProfileSuggestions,
   useBimRoomSchedule,
   useBimTakeoff,
-  useProjectRuleFacts,
   type BimModelHeaderView,
 } from '../hooks/use-bim-model'
 import { useEarlierStates } from '../hooks/use-earlier-states'
@@ -30,8 +28,8 @@ import {
   IfcSpatialTree,
 } from './ifc-model-explorer'
 import type { CheckStage } from '../hooks/use-model-check'
+import type { JudgedGroup } from '../lib/judgement'
 import { IfcCompliancePanel } from './ifc-compliance-panel'
-import { IfcComplianceDiff } from './ifc-compliance-diff'
 import { IfcModelCompare } from './ifc-model-compare'
 import { IfcProfileSuggestions, IfcQuantityTakeoff, IfcRoomSchedule } from './ifc-model-tables'
 import { IfcRevisionTimeline } from './ifc-revision-timeline'
@@ -43,6 +41,7 @@ export interface ModelAdvancedSheetProps {
   /** Kept while a note is written over it, so the check stands where it was left. */
   hidden?: boolean
   check?: CheckStage
+  judged?: readonly JudgedGroup[]
   onAsk?: (() => void) | null
   onClose: () => void
   projectId: string | null
@@ -65,6 +64,7 @@ export interface ModelAdvancedSheetProps {
 export function ModelAdvancedSheet({
   hidden = false,
   check,
+  judged,
   onAsk = null,
   onClose,
   projectId,
@@ -106,7 +106,6 @@ export function ModelAdvancedSheet({
   )
   const profile = useBimProfileSuggestions(opened('overview') ? modelId : null)
 
-  const ruleFacts = useProjectRuleFacts(projectId)
   const earlierStates = useEarlierStates(model, projectId, tab === 'revisions')
 
   const series = useMemo(
@@ -122,16 +121,8 @@ export function ModelAdvancedSheet({
   const compliance = useBimCompliance(
     projectId,
     projectId && opened('compliance') ? modelId : null,
-    ruleFacts,
     seriesModelIds
   )
-
-  const previousRevision = useMemo(() => {
-    if (!series) return null
-    const index = series.revisions.findIndex((entry) => entry.model.id === model.id)
-    return index > 0 ? series.revisions[index - 1].model : null
-  }, [series, model.id])
-  const complianceDiff = useBimComplianceDiff(modelId, previousRevision?.id ?? null, ruleFacts)
 
   const [compareRequest, setCompareRequest] = useState<{
     modelId: string
@@ -139,21 +130,12 @@ export function ModelAdvancedSheet({
     at: number
   } | null>(null)
 
-  const bcfHref = useMemo(() => {
-    if (!modelId || !projectId) return null
-    const query = new URLSearchParams({ modelId })
-    if (ruleFacts.buildingClass !== null) {
-      query.set('buildingClass', String(ruleFacts.buildingClass))
-    }
-    if (ruleFacts.mainUse !== null) query.set('mainUse', ruleFacts.mainUse)
-    return `/api/projects/${projectId}/bim/checks/export?${query.toString()}`
-  }, [modelId, projectId, ruleFacts.buildingClass, ruleFacts.mainUse])
+  const bcfHref = modelId && projectId ? `/api/projects/${projectId}/bim/checks/export?${new URLSearchParams({ modelId }).toString()}` : null
 
-  const profileQuestionHref = useMemo(() => {
-    if (!projectId) return null
-    const question = `Übernimm die aus dem Modell ${model.filename} ableitbaren Projektangaben in die Projektdaten.`
-    return `/app/projects/${projectId}/chat?${new URLSearchParams({ ask: question }).toString()}`
-  }, [model.filename, projectId])
+  const askHref = (question: string): string | null =>
+    projectId ? `/app/projects/${projectId}/chat?${new URLSearchParams({ ask: question }).toString()}` : null
+  const profileQuestionHref = askHref(t('ask.profile', { model: model.filename }))
+  const checkQuestionHref = askHref(t('ask.check', { model: model.filename }))
 
   return (
     <ViewerSurface
@@ -242,18 +224,17 @@ export function ModelAdvancedSheet({
           <IfcCompliancePanel
             shown={tab === 'compliance'}
             check={check}
+            judged={judged}
+            elements={elements}
             onAsk={onAsk}
             onRetry={compliance.reload}
-            factsFailed={ruleFacts.failed}
-            onRetryFacts={ruleFacts.reload}
             confirmationsFailed={compliance.confirmationsFailed}
             onRetryConfirmations={compliance.reloadConfirmations}
             rules={compliance.data?.rules ?? null}
-            isLoading={compliance.isLoading || !ruleFacts.ready}
+            isLoading={compliance.isLoading}
             error={compliance.error}
             truncated={compliance.data?.truncated ?? false}
-            missingFacts={ruleFacts.missing}
-            askHref={profileQuestionHref}
+            askHref={checkQuestionHref}
             onConfirm={compliance.confirm}
             onWithdraw={compliance.withdraw}
             bcfHref={bcfHref}
@@ -335,14 +316,6 @@ export function ModelAdvancedSheet({
               onOpenModel(revision.model)
               setCompareRequest({ modelId: revision.model.id, baseModelId: previous.id, at: compareToken() })
             }}
-          />
-          <IfcComplianceDiff
-            baseModel={previousRevision}
-            changes={complianceDiff.data?.changes ?? null}
-            truncated={complianceDiff.data?.truncated ?? false}
-            isLoading={complianceDiff.isLoading}
-            error={complianceDiff.error}
-            onRun={complianceDiff.run}
           />
           <IfcModelCompare
             modelId={model.id}

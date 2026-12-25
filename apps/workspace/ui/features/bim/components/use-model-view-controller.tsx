@@ -22,6 +22,7 @@ import { back } from '@/features/documents'
 import { elementName, modelMenuEntries } from '../lib/model-menu'
 import { classmates, classTitle, isolationOf, namedClass } from '../lib/model-classes'
 import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
+import { judgementIn, type JudgedGroup } from '../lib/judgement'
 import { useStoreySwitch } from '../hooks/use-storey-switch'
 import { useModelSearch } from './use-model-search'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
@@ -70,6 +71,14 @@ const namesNoPlace = ({ camera, storey, element, mark, highlights, tab }: BimMod
 interface ShownView {
   for: string | null
   view: BimModelView
+  judged: readonly JudgedGroup[]
+}
+
+/** A view handed over with a judgement opens at the check, where each judged element is listed. */
+function handedView(documentId: string | null, canCheck: boolean): ShownView {
+  const view = readModelView(documentId)
+  const judged = canCheck ? judgementIn(view) : []
+  return { for: documentId, judged, view: judged.length > 0 && !view.tab ? { ...view, tab: 'compliance' } : view }
 }
 
 export function useModelViewController(options: ModelViewOptions) {
@@ -78,10 +87,11 @@ export function useModelViewController(options: ModelViewOptions) {
   const { locale } = useLocale()
   const own = enabled ? documentId : null
 
-  const [shown, setShown] = useState<ShownView>(() => ({ for: own, view: readModelView(own) }))
-  const stale = shown.for !== own
-  if (stale) setShown({ for: own, view: readModelView(own) })
-  const view = stale ? readModelView(own) : shown.view
+  const canCheck = projectId !== null
+  const [held, setShown] = useState<ShownView>(() => handedView(own, canCheck))
+  const shown = held.for === own ? held : handedView(own, canCheck)
+  if (shown !== held) setShown(shown)
+  const { view, judged } = shown
   const viewRef = useRef(view)
   useLayoutEffect(() => {
     viewRef.current = view
@@ -92,7 +102,7 @@ export function useModelViewController(options: ModelViewOptions) {
   const showView = useCallback(
     (next: BimModelView) => {
       viewRef.current = next
-      setShown({ for: own, view: next })
+      setShown((before) => ({ for: own, view: next, judged: before.for === own ? before.judged : [] }))
     },
     [own]
   )
@@ -104,13 +114,14 @@ export function useModelViewController(options: ModelViewOptions) {
     if (!own) return
     return onModelViewHanded((documentId) => {
       if (documentId !== own) return
-      const handed = readModelView(own)
+      const handed = handedView(own, canCheck)
       dropModelView(own)
-      if (buildModelQuery(handed) === buildModelQuery(viewRef.current)) return
+      if (buildModelQuery(handed.view) === buildModelQuery(viewRef.current)) return
       pushStep({ view: viewRef.current, visibility: null })
-      showView(handed)
+      viewRef.current = handed.view
+      setShown(handed)
     })
-  }, [own, setHistory, hoverStore, pushStep, showView])
+  }, [own, canCheck, setHistory, hoverStore, pushStep])
 
   const setView = useCallback(
     (patch: Partial<BimModelView>) => {
@@ -557,6 +568,7 @@ export function useModelViewController(options: ModelViewOptions) {
     menuEntries,
     menuTarget,
     isolation,
+    judged,
     boxed,
     className,
     search,

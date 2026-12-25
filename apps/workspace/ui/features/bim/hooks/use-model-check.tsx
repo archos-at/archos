@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { AnnotationView } from '@/lib/annotations/types'
 import { FindingDots } from '../components/finding-dots'
 import { ModelPins } from '../components/model-pins'
-import { checkCamera, checkCut, findingWords, type CheckFinding } from '../lib/check-stage'
+import { checkCamera, checkCut, type CheckFinding } from '../lib/check-stage'
 import type { BimHighlightStatus } from '../lib/model-index'
 import { withModelView, type BimModelView } from '../lib/model-link'
 import type { ViewerBridge, ViewerPin } from '../lib/viewpoint-bridge'
@@ -43,10 +43,13 @@ export const NO_STAGE: CheckStage = {
 const NONE: readonly CheckFinding[] = []
 const pinId = (globalId: string): string => `finding:${globalId}`
 
+/** A question stands out by its dot; in the model it takes the calm tint, not a second warning colour. */
+const STAGE_TINT: Record<BimHighlightStatus, BimHighlightStatus> = { fail: 'fail', warning: 'info', info: 'info', pass: 'pass' }
+
 const grouped = (findings: readonly CheckFinding[]): BimModelView['highlights'] => {
-  const groups = (['fail', 'info'] as const).map((status: BimHighlightStatus) => ({
+  const groups = (['fail', 'info', 'pass'] as const).map((status: BimHighlightStatus) => ({
     status,
-    globalIds: findings.filter((finding) => finding.status === status).map(({ globalId }) => globalId),
+    globalIds: findings.filter((finding) => STAGE_TINT[finding.status] === status).map(({ globalId }) => globalId),
   }))
   const filled = groups.filter(({ globalIds }) => globalIds.length > 0)
   return filled.length > 0 ? filled : undefined
@@ -128,21 +131,21 @@ export function useModelCheck({ open, view, viewRef, showView, floorOf, fit, mar
     [active, pointed, show, marks.byElement, annotate, openMark],
   )
 
-  const seen = useMemo(() => besideChosen(findings, active, floorOf), [findings, active, floorOf])
+  const seen = useMemo(() => besideChosen(findings, active, floorOf).filter((finding) => finding.dotted || finding === active), [findings, active, floorOf])
   const pins = useMemo(() => seen.map(({ globalId }) => ({ id: pinId(globalId), world: null, globalIds: [globalId], stands: 'top' as const })), [seen])
   const shared = marks.bridge
   const noted = marks.byElement
   /** A person's own mark on a finding keeps clear of the number on its top, and is left out while its storey is cut away. */
   const besidePins = useMemo(() => {
     const elementOf = new Map([...noted].map(([globalId, note]) => [note.id, globalId]))
-    const inView = new Set(seen.map(({ globalId }) => globalId))
+    const inView = new Set(besideChosen(findings, active, floorOf).map(({ globalId }) => globalId))
     const cutAway = new Set(findings.map(({ globalId }) => globalId).filter((globalId) => !inView.has(globalId)))
     return (shared?.pins ?? []).flatMap((pin): readonly ViewerPin[] => {
       const globalId = elementOf.get(pin.id)
       if (globalId === undefined) return [pin]
       return cutAway.has(globalId) ? [] : [{ id: pin.id, world: null, globalIds: [globalId], stands: 'foot' }]
     })
-  }, [shared?.pins, noted, seen, findings])
+  }, [shared?.pins, noted, findings, active, floorOf])
   const bridge = useMemo<ViewerBridge | undefined>(() => {
     if (!shared || seen.length === 0) return shared
     return {
@@ -154,7 +157,7 @@ export function useModelCheck({ open, view, viewRef, showView, floorOf, fit, mar
             dots={seen.map((finding) => ({
               pin: pinId(finding.globalId),
               number: finding.number,
-              words: findingWords(finding),
+              words: finding.words,
               quiet: finding.status !== 'fail',
               chosen: finding === active,
               open: finding.globalId === (pointed ?? active?.globalId),

@@ -507,7 +507,6 @@ export const chat = {
       inputsLabel: 'Inputs',
       derivationLabel: 'Derivation',
       checksLabel: 'Assessment',
-      notesLabel: 'Notes',
       yourAssumption: 'Your assumption',
       withYourAssumptions: 'with your assumptions',
       sourceValue: 'Source: {value}',
@@ -518,9 +517,9 @@ export const chat = {
       resetLabel: 'Reset every value to the source',
       withAssumptions: "Computed with your assumptions, not the source's values.",
       cannotJudge: 'A value is missing: without it the card cannot judge.',
-      measureUnknown: 'New build or renovation is not stated: without it the card cannot judge.',
-      majorRenovationUndecided:
-        'A major renovation is measured by energy figures (Sec. 4.3), not by one component’s U-value: the card does not judge it.',
+      noLimit: 'No requirement is given for this result. The card calculates but does not judge.',
+      uValueScope:
+        'Homogeneous layers per ÖNORM EN ISO 6946; air layers, inhomogeneous layers and corrections are not included.',
       inputRejected: 'A value you entered is not admissible: with it the card cannot judge.',
       undefinedResult: 'Divided by zero: the result is not defined.',
       zeroNotPossible: '{quantity} = 0 is not possible.',
@@ -532,7 +531,6 @@ export const chat = {
       hold: {
         label: 'Hint',
         otherEdition: 'Values from {edition}; at the site, {binding} applies. So no verdict.',
-        notBinding: 'Values from {edition}; this rule set does not bind at the site. So no verdict.',
         unsettled: 'Values from {edition}; which edition applies at the site has not been reviewed yet. So no verdict.',
         siteUnknown: 'Values from {edition}; which edition applies at the site is not known. So no verdict.',
         unavailable: 'Values from {edition}; which edition applies at the site could not be read just now. So no verdict.',
@@ -541,16 +539,6 @@ export const chat = {
         external_wall: 'External wall against outside air',
         roof_or_ceiling_to_outside_air: 'Ceiling or roof slope against outside air',
         floor_over_outside_air: 'Ceiling over outside air',
-      },
-      measure: {
-        new_build: 'New build',
-        renovation: 'Renovation',
-        major_renovation: 'Major renovation',
-      },
-      stairType: {
-        main: 'Main stair',
-        dwelling: 'Stair within a dwelling',
-        secondary: 'Secondary stair',
       },
       input: {
         riser: 'Riser height s',
@@ -581,12 +569,12 @@ export const chat = {
         surfaceOutside: 'R_se',
         layerResistance: 'R {layer}',
         totalResistance: 'R_T',
-        baseShare: 'Base requirement (Sec. 9.1.1)',
-        raisedShare: 'Overhang over 1.50 m (Sec. 9.1.3)',
-        overhangIncrement: 'Overhang over 3.00 m (Sec. 9.1.3)',
-        overhangIncrementMetres: 'Overhang over 3.00 m: {metres} started m (Sec. 9.1.3)',
-        depthIncrement: 'Room depth over 5.00 m (Sec. 9.1.4)',
-        depthIncrementMetres: 'Room depth over 5.00 m: {metres} started m (Sec. 9.1.4)',
+        baseShare: 'Base requirement',
+        raisedShare: 'Overhang beyond {from} m',
+        overhangIncrement: 'Overhang beyond {from} m',
+        overhangIncrementMetres: 'Overhang beyond {from} m: {metres} started m',
+        depthIncrement: 'Room depth beyond {from} m',
+        depthIncrementMetres: 'Room depth beyond {from} m: {metres} started m',
       },
       line: {
         layerResistance: 'Thermal resistance {layer}',
@@ -598,38 +586,12 @@ export const chat = {
         requiredShare: 'Required share',
       },
       check: {
-        stepRule: 'Step rule 62 ± 3 cm',
+        stepRule: 'Step measure',
         riserMax: 'Riser height',
         goingMin: 'Going',
         uMax: 'U-value',
-      uMaxRenovation: 'U-value, without a renovation concept',
         routeMax: 'Escape route length',
         daylightMin: 'Glazing area',
-      },
-      caveat: {
-        uValueNewBuild:
-          'Highest value for a new build (OIB guideline 6, Sec. 4.4.1, row {row}). A renovation by single measures follows Sec. 4.5.',
-        uValueRenovation:
-          'Renovation by single measures without a renovation concept (Sec. 4.5 b): the highest value of row {row} undercut by at least 24 %. With a concept under Sec. 4.5 a) the concept sets the value; a major renovation is not covered by Sec. 4.5.',
-        uValueMeasureUnknown:
-          'Whether this is a new build (Sec. 4.4.1) or a renovation (Sec. 4.5) is not stated; the highest value depends on it.',
-        uValueMajorRenovation:
-          'Major renovation: the energy-figure requirements of Sec. 4.3 apply, not the highest values of single components; the card computes the U-value but does not judge it.',
-        uValueScope:
-          'Homogeneous layers per ÖNORM EN ISO 6946; air layers, inhomogeneous layers and corrections are not included.',
-        routeFromRoom: 'Measured from the most remote point of the room (Sec. 5.1.1).',
-        routeFromDwelling:
-          'Measured from the dwelling’s entrance door (Sec. 5.1.2): for a dwelling over at most two storeys whose route leads to a stair enclosure or an external stair.',
-        routeOnlyGuideline2:
-          'Only OIB guideline 2 is modelled. Industrial buildings (2.1), garages and parking decks (2.2) and buildings with an escape level above 22 m (2.3) follow their own provisions.',
-        daylightRoomsOnly:
-          'Applies to habitable rooms (Sec. 9.1.1), not to rooms whose use needs less or no natural light (Sec. 9.1.6).',
-        daylightAngle:
-          'A free light angle of 45° to the horizontal is assumed, turned sideways by at most 30° (Sec. 9.1.2); the card does not check it.',
-        daylightOtherLaw:
-          'The room-depth increment applies unless other law (such as the workplace regulation) provides otherwise.',
-        daylightWinterGarden:
-          'Where a winter garden or a glazed loggia lies in front of the window, the requirement applies to the outer and the inner glazing area (Sec. 9.1.5); the card checks only one of them.',
       },
     },
     page: {
@@ -1609,9 +1571,9 @@ export const chat = {
         computerEnd: { doing: 'Ends the connection of the computer', done: 'Connection of the computer ended', name: 'End the connection of the computer' },
         openModelUnlink: { doing: 'Removes the model from the project', done: 'Model removed from the project', name: 'Remove the model from the project' },
         viewpointRead: { doing: 'Looks at a mark’s view in the model', done: 'View looked at', name: 'Look at a mark’s view' },
-        bimCheckConfirm: { doing: 'Confirms an OIB rule', done: 'OIB rule confirmed', name: 'Confirm an OIB rule' },
-        bimCheckWithdraw: { doing: 'Withdraws a confirmed OIB rule', done: 'OIB rule withdrawn', name: 'Withdraw an OIB rule' },
-        bimChecksRead: { doing: 'Reads the verdicts on the OIB rules', done: 'Rule verdicts read', name: 'Read the rule verdicts' },
+        bimCheckConfirm: { doing: 'Confirms a point of the model check', done: 'Point of the model check confirmed', name: 'Confirm a point of the model check' },
+        bimCheckWithdraw: { doing: 'Withdraws a confirmed point of the model check', done: 'Confirmation withdrawn', name: 'Withdraw a confirmed point of the model check' },
+        bimChecksRead: { doing: 'Reads the values of the model check', done: 'Values of the model check read', name: 'Read the values of the model check' },
         draftFiled: { doing: 'Files the draft in the project', done: 'Draft filed in the project', name: 'File the draft in the project' },
         draftRead: { doing: 'Reads a draft', done: 'Draft read', name: 'Read a draft' },
         draftDelete: { doing: 'Deletes a draft from the chat', done: 'Draft deleted', name: 'Delete a draft' },
@@ -2323,7 +2285,6 @@ export const chat = {
           aggregate: 'Totals',
           compare: 'Comparison',
           compliance: 'Requirement check',
-          'compliance-diff': 'Change in the requirement check',
         },
       },
       cardLink: 'Highlight the steps for {name}',

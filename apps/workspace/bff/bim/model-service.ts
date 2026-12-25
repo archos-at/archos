@@ -12,8 +12,7 @@ import { getHiddenFolderIds, isFolderVisibleTo } from '@/lib/authz/folder-access
 const BIM_WRITE: readonly ProjectPermission[] = ['project:documents:write', 'project:edit']
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { isIfcModelsEnabled } from '@/lib/authz/feature-flags'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
-import { contextForPage } from '@/lib/base-knowledge/context/service'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { findDocumentForSession, getAccessibleDocument } from '@/lib/documents/access'
 import { internalRead, type DocumentReader } from '@/lib/documents/document-reader'
 import { personOf, UNKNOWN_AUTHOR } from '@/lib/annotations/bcf-round-trip'
@@ -26,8 +25,8 @@ import { buildComplianceBcf, type BcfExport } from './bcf'
 import { partOf } from './model-shape'
 import { modelShape } from './model-shape-store'
 import { modelSourceFile } from './extraction-repository'
-import { attachConfirmations, BIM_RULES, canonicalBimRuleId } from './rules'
-import { ruleBasis } from './rule-basis'
+import { attachConfirmations } from './rule-confirmations'
+import { canonicalBimRuleId } from './legacy-rule-ids'
 import { revisionSeriesKey } from './revision-series'
 import {
   deleteBimCheckConfirmation,
@@ -41,7 +40,7 @@ import {
 } from './repository'
 import { renderSummary } from './query-summary'
 import { notCarriedBy, notCarriedCaveat } from './not-carried'
-import { runBimQuery, type BimMainUse, type BimQuery, type BimQueryResult } from './query'
+import { runBimQuery, type BimQuery, type BimQueryResult } from './query'
 
 const MODEL_LINK_SECONDS = 600
 
@@ -174,10 +173,10 @@ export async function queryAccessibleModel(
       distinctId: session.userId,
       organizationId: session.organizationId,
       properties: {
-        rules: summary.rulesApplicable,
-        rules_not_applicable: summary.rulesNotApplicable,
-        failed: summary.rulesFailing,
-        undecidable: summary.rulesUndecidable,
+        rules: summary.subjects,
+        with_gaps: summary.subjectsWithGaps,
+        read: summary.elementsRead,
+        unread: summary.elementsUnread,
       },
     })
   }
@@ -278,10 +277,6 @@ export async function confirmAccessibleCheck(
   const model = await getAccessibleModel(session, input.modelId)
   assertModelInProject(model, projectId)
   const ruleId = canonicalBimRuleId(input.ruleId)
-  const rule = BIM_RULES.find((candidate) => candidate.id === ruleId)
-  if (rule && ruleBasis(rule, await contextForPage(session.organizationId, projectId)).kind === 'hint') {
-    throw new ConflictError('The rule gives a hint at this project site, not a verdict, so there is nothing to confirm')
-  }
   await upsertBimCheckConfirmation({
     organizationId: session.organizationId,
     projectId,
@@ -317,12 +312,7 @@ async function resolveModelByName(
 export async function exportAccessibleComplianceBcf(
   session: AuthorizedSession,
   projectId: string,
-  input: {
-    modelId: string | null
-    modelName?: string | null
-    buildingClass: number | null
-    mainUse: BimMainUse | null
-  }
+  input: { modelId: string | null; modelName?: string | null }
 ): Promise<BcfExport> {
   assertIfcModelsEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
@@ -334,11 +324,7 @@ export async function exportAccessibleComplianceBcf(
 
   const [result, { confirmations, people }, project] = await Promise.all([
     runBimQuery(
-      {
-        op: 'compliance',
-        buildingClass: input.buildingClass,
-        mainUse: input.mainUse,
-      },
+      { op: 'compliance' },
       { modelId: model.id, organizationId: session.organizationId }
     ),
     confirmationsWithPeople(session, projectId),

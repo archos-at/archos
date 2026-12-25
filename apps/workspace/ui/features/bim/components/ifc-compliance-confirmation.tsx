@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { UserCheck } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
@@ -10,19 +10,17 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { hasOpenWork } from '@/lib/bim/rules'
-import type { BimRuleResultWithConfirmation } from '@/lib/bim/rules'
+import { hasElements } from '@/lib/bim/reading-summary'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 
 export function Confirmation({
   rule,
   onConfirm,
   onWithdraw,
-  children,
 }: {
-  rule: BimRuleResultWithConfirmation
+  rule: BimConfirmedReadings
   onConfirm?: (ruleId: string, note: string) => Promise<void>
   onWithdraw?: (ruleId: string) => Promise<void>
-  children?: ReactNode
 }): JSX.Element | null {
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
@@ -45,8 +43,7 @@ export function Confirmation({
   const [denied, setDenied] = useState(false)
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
 
-  const needsHuman = hasOpenWork(rule)
-  if (!rule.confirmation && !(needsHuman && onConfirm)) return children ? <div>{children}</div> : null
+  if (!rule.confirmation && !(hasElements(rule) && onConfirm)) return null
 
   const toggle = (next: boolean): void => {
     interacted.current = true
@@ -113,10 +110,8 @@ export function Confirmation({
         <p className="text-xs text-muted-foreground">{t('compliance.confirmed.staleHint')}</p>
       )}
 
-      {(children || onConfirm) && (
+      {onConfirm && (
         <div className="flex flex-wrap gap-2">
-          {children}
-          {onConfirm && (
           <Button
             type="button"
             size="sm"
@@ -130,9 +125,7 @@ export function Confirmation({
               ? t('compliance.confirmed.reconfirm')
               : t('compliance.confirmed.confirm')}
           </Button>
-          )}
-          {onConfirm &&
-            rule.confirmation &&
+          {rule.confirmation &&
             onWithdraw &&
             (confirmingWithdraw ? (
               <>

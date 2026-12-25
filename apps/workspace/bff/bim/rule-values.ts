@@ -49,11 +49,3 @@ export function externalFlag(element: BimElement): boolean | null {
   if (normalized === 'false') return false
   return null
 }
-
-export function undecidableWithoutExternalFlag(missing: string) {
-  return {
-    status: 'undecidable' as const,
-    reading: 'Keine auswertbare Angabe, ob das Bauteil außen liegt — Anforderung nicht bestimmbar',
-    missing,
-  }
-}

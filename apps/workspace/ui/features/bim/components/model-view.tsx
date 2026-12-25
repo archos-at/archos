@@ -487,6 +487,7 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
       <ModelAdvancedSheet
         hidden={noting}
         check={model.check.stage}
+        judged={model.judged}
         onAsk={model.askAboutSelected}
         onClose={model.closeTool}
         projectId={model.projectId}

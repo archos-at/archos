@@ -1,8 +1,8 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, Info, Minus, UserCheck } from 'lucide-react'
+import { Check, ChevronRight, Info, Ruler, UserCheck } from 'lucide-react'
 import { prefersReducedMotion } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -11,36 +11,39 @@ import { PlaceDot } from '@/components/ui/place-dot'
 import { markInk } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import type { BimRuleResultWithConfirmation } from '@/lib/bim/rules'
+import { storeysOf } from '@/lib/bim/reading-summary'
+import type { BimReadElement } from '@/lib/bim/reading-types'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import { cn } from '@/lib/utils'
 import type { CheckStage } from '../hooks/use-model-check'
-import type { CheckFinding } from '../lib/check-stage'
-import { byReading, ruleName, sentences } from '../lib/rule-reading'
-import { isOpenStanding, type RuleStanding } from '../lib/rule-standing'
+import { lineFindings, listedLines, nameOf, readingLines, topicName, type CheckFinding, type ReadingLine } from '../lib/check-stage'
+import type { JudgedGroup } from '../lib/judgement'
+import type { BimHighlightStatus } from '../lib/model-index'
 import { ShowLink } from './show-in-program'
 import { Confirmation } from './ifc-compliance-confirmation'
 
 const VISIBLE_ELEMENTS = 6
 
-type Verdict = BimRuleResultWithConfirmation['failures'][number]
+const ROW = 'duration-quick flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors active:bg-pressed pointer-coarse:min-h-11'
 
-const QUIET_GLYPHS = { hint: Info, confirmed: UserCheck, passing: Check, notApplicable: Minus, noElements: Minus } as const
+type Glyph = BimHighlightStatus | 'gaps' | 'confirmed' | 'measured'
+const DRAWN = { info: Info, pass: Check, confirmed: UserCheck, measured: Ruler } as const
 
-export function RuleGlyph({ standing }: { standing: RuleStanding }): JSX.Element {
-  if (standing === 'failing' || standing === 'undecidable') {
+function TopicGlyph({ glyph }: { glyph: Glyph }): JSX.Element {
+  if (glyph === 'fail' || glyph === 'warning' || glyph === 'gaps') {
     return (
       <span
         aria-hidden
         className={cn(
           'flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-semibold',
-          standing === 'failing' ? 'bg-destructive text-destructive-foreground' : 'border-[1.5px] border-foreground',
+          glyph === 'fail' ? 'bg-destructive text-destructive-foreground' : 'border-[1.5px] border-foreground',
         )}
       >
-        {standing === 'failing' ? '!' : '?'}
+        {glyph === 'fail' ? '!' : '?'}
       </span>
     )
   }
-  const Icon = QUIET_GLYPHS[standing]
+  const Icon = DRAWN[glyph]
   return (
     <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full border text-muted-foreground">
       <Icon className="size-3" />
@@ -48,58 +51,35 @@ export function RuleGlyph({ standing }: { standing: RuleStanding }): JSX.Element
   )
 }
 
-export const sourceOf = (rule: BimRuleResultWithConfirmation): string => `${rule.richtlinie}, Punkt\u00a0${rule.clause}`
-
-export function RuleRow({
-  rule,
-  standing,
-  open: unfolded,
+function Topic({
+  id,
+  glyph,
+  title,
+  about,
+  open,
   onOpenChange,
-  findings,
-  check,
-  onChoose,
-  onConfirm,
-  onWithdraw,
+  children,
 }: {
-  rule: BimRuleResultWithConfirmation
-  standing: RuleStanding
+  id: string
+  glyph: Glyph
+  title: string
+  about: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  findings: readonly CheckFinding[]
-  check: CheckStage
-  onChoose: (globalId: string) => void
-  onConfirm?: (ruleId: string, note: string) => Promise<void>
-  onWithdraw?: (ruleId: string) => Promise<void>
+  children: ReactNode
 }): JSX.Element {
-  const t = useTranslations(bimCopy)
-  const open = isOpenStanding(standing)
-  const { requirement, subject } = ruleName(rule.titleDe)
-  const checked = rule.passed + rule.failed + rule.undecidable
-  const elements = { findings, check, onChoose }
   return (
     <li>
-      <Collapsible open={unfolded} onOpenChange={onOpenChange}>
+      <Collapsible open={open} onOpenChange={onOpenChange}>
         <CollapsibleTrigger
-          data-rule={rule.ruleId}
-          data-attr="model-check-rule"
-          className={cn(
-            'group -mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-control px-2 text-left text-sm hover:bg-hover active:bg-pressed pointer-coarse:min-h-11',
-            open ? 'my-1 py-2' : 'py-1.5',
-          )}
+          data-topic={id}
+          data-attr="model-check-topic"
+          className="group -mx-2 my-1 flex w-[calc(100%+1rem)] items-start gap-3 rounded-control px-2 py-2 text-left text-sm hover:bg-hover active:bg-pressed pointer-coarse:min-h-11"
         >
-          <RuleGlyph standing={standing} />
+          <TopicGlyph glyph={glyph} />
           <span className="min-w-0 flex-1">
-            <span className={cn('block', open ? 'font-semibold' : 'text-muted-foreground')}>
-              {open ? requirement : `${subject}: ${requirement}`}
-            </span>
-            {open && (
-              <span className="block text-muted-foreground tabular-nums">
-                {subject}
-                {rule.failed > 0 && ` · ${t('compliance.count.failed', { count: rule.failed, total: checked })}`}
-                {rule.undecidable > 0 && ` · ${t('compliance.count.undecidable', { count: rule.undecidable, total: checked })}`}
-              </span>
-            )}
-            {!open && <span className={cn('block text-xs text-muted-foreground', standing === 'passing' && 'sr-only')}>{t(`compliance.standing.${standing}`)}</span>}
+            <span className="block font-semibold">{title}</span>
+            <span className="block text-muted-foreground tabular-nums">{about}</span>
           </span>
           <ChevronRight
             aria-hidden
@@ -107,104 +87,185 @@ export function RuleRow({
           />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="space-y-3 pb-4 pl-8 text-sm">
-            {rule.hint && <p className="text-muted-foreground">{rule.hint}</p>}
-            {rule.notApplicableReason && !rule.applicable && <p className="text-xs text-muted-foreground">{sentences(rule.notApplicableReason)}</p>}
-            {rule.applicable && (
-              <>
-                <Elements verdicts={rule.failures} total={rule.failed} status="fail" {...elements} />
-                <Elements verdicts={rule.unknowns} total={rule.undecidable} status="info" {...elements} />
-                {rule.undecidable > 0 && <ModelGaps gaps={rule.missing} />}
-                {standing === 'passing' && <p className="tabular-nums text-muted-foreground">{t('compliance.count.passed', { count: rule.passed })}</p>}
-              </>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {t('compliance.required', { threshold: rule.thresholdDe })}
-              <br />
-              {sourceOf(rule)}{' '}
-              <ShowLink globalIds={findings.map(({ globalId }) => globalId)} className="underline underline-offset-2 pointer-coarse:min-h-11" />
-            </p>
-            <Confirmation rule={rule} onConfirm={onConfirm} onWithdraw={onWithdraw} />
-          </div>
+          <div className="space-y-3 pb-4 pl-8 text-sm">{children}</div>
         </CollapsibleContent>
       </Collapsible>
     </li>
   )
 }
 
-function Elements({
-  verdicts,
-  total,
-  status,
-  findings,
-  check,
-  onChoose,
-}: {
-  verdicts: readonly Verdict[]
-  total: number
-  status: 'fail' | 'info'
-  findings: readonly CheckFinding[]
+interface TopicProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   check: CheckStage
   onChoose: (globalId: string) => void
-}): JSX.Element | null {
+}
+
+/** What ARCHOS said about a set of elements, with each of them under it. */
+export function JudgedRow({ group, findings, check, onChoose, ...row }: TopicProps & { group: JudgedGroup; findings: readonly CheckFinding[] }): JSX.Element {
   const t = useTranslations(bimCopy)
   const [all, setAll] = useState(false)
-  if (total === 0) return null
-  const chosenAt = verdicts.findIndex(({ globalId }) => globalId === check.active?.globalId)
-  const listed = all || chosenAt >= VISIBLE_ELEMENTS ? verdicts : verdicts.slice(0, VISIBLE_ELEMENTS)
-  const folded = verdicts.length - listed.length
-  const unread = total - verdicts.length
+  const chosenAt = findings.findIndex(({ globalId }) => globalId === check.active?.globalId)
+  const listed = all || chosenAt >= VISIBLE_ELEMENTS ? findings : findings.slice(0, VISIBLE_ELEMENTS)
+  const folded = findings.length - listed.length
+  const unnamed = group.total - findings.length
+  const count = group.total === 1 ? t('compliance.elementsOne') : t('compliance.elements', { count: group.total })
   return (
-    <div className="space-y-2">
-      {byReading(listed).map(({ reading, members }) => (
-        <div key={reading ?? 'measured'}>
-          <ul>
-            {members.map((verdict) => {
-              const finding = findings.find(({ globalId }) => globalId === verdict.globalId)
-              return (
-                <ElementRow
-                  key={verdict.globalId}
-                  verdict={verdict}
-                  number={finding?.number ?? null}
-                  failing={status === 'fail'}
-                  check={check}
-                  onChoose={onChoose}
-                />
-              )
-            })}
-          </ul>
-          {reading && <p className="pl-8 text-xs leading-relaxed text-muted-foreground">{reading}</p>}
-        </div>
-      ))}
+    <Topic id={group.id} glyph={group.status} title={group.label} about={`${t(`compliance.verdict.${group.status}`)} · ${count}`} {...row}>
+      <ul>
+        {listed.map((finding) => (
+          <ElementRow
+            key={finding.globalId}
+            element={finding}
+            mark={<PlaceDot mark={finding.number} quiet={finding.status !== 'fail'} />}
+            value={finding.value}
+            failing={finding.status === 'fail'}
+            check={check}
+            onChoose={onChoose}
+          />
+        ))}
+      </ul>
       {folded > 0 && (
         <Button type="button" size="sm" variant="ghost" className="ml-5 text-muted-foreground" data-attr="model-check-more" onClick={() => setAll(true)}>
           {folded === 1 ? t('compliance.moreOne') : t('compliance.more', { count: folded })}
         </Button>
       )}
-      {folded === 0 && unread > 0 && (
-        <p className="pl-8 text-xs text-muted-foreground">{unread === 1 ? t('compliance.moreOne') : t('compliance.more', { count: unread })}</p>
+      {folded === 0 && unnamed > 0 && (
+        <p className="pl-8 text-xs text-muted-foreground">{unnamed === 1 ? t('compliance.moreOne') : t('compliance.more', { count: unnamed })}</p>
       )}
-    </div>
+      <ShowInProgram elements={findings} />
+    </Topic>
+  )
+}
+
+/** What the model says about one subject: its values, smallest first, and what carries none. Never whether they suffice. */
+export function SubjectRow({
+  subject,
+  check,
+  onChoose,
+  onConfirm,
+  onWithdraw,
+  ...row
+}: TopicProps & {
+  subject: BimConfirmedReadings
+  onConfirm?: (ruleId: string, note: string) => Promise<void>
+  onWithdraw?: (ruleId: string) => Promise<void>
+}): JSX.Element {
+  const t = useTranslations(bimCopy)
+  const [all, setAll] = useState(false)
+  const { subject: about, read } = topicName(subject.titleDe)
+  const lines = readingLines(subject)
+  const { low, between, high } = listedLines(lines)
+  const isConfirmed = subject.confirmation !== null && !subject.confirmationStale
+  const [first, last] = [subject.readings[0]?.value, subject.readings.at(-1)?.value]
+  const line = (entry: ReadingLine): JSX.Element => <LineRow key={entry.number} topic={subject.ruleId} line={entry} check={check} onChoose={onChoose} />
+  return (
+    <Topic
+      id={subject.ruleId}
+      glyph={isConfirmed ? 'confirmed' : subject.unread > 0 ? 'gaps' : 'measured'}
+      title={read}
+      about={[
+        about,
+        first && last && (first === last ? first : t('compliance.range', { first, last })),
+        subject.unread > 0 && t('compliance.gaps', { count: subject.unread }),
+        isConfirmed && t('compliance.signed'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      {...row}
+    >
+      <ul>
+        {all ? lines.map(line) : low.map(line)}
+        {!all && between > 0 && (
+          <li>
+            <Button type="button" size="sm" variant="ghost" className="ml-5 text-muted-foreground" data-attr="model-check-more" onClick={() => setAll(true)}>
+              {t('compliance.moreValues', { count: between })}
+            </Button>
+          </li>
+        )}
+        {!all && high.map(line)}
+      </ul>
+      {subject.missing.length > 0 && (
+        <div className="space-y-1 rounded-control bg-surface-sunken p-3">
+          <h4 className="text-xs text-muted-foreground">{t('compliance.shoppingList.title')}</h4>
+          <ul className="space-y-1">
+            {subject.missing.map(({ path }) => (
+              <li key={path}>
+                <code className="text-xs break-all">{path}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ShowInProgram elements={lines.flatMap(({ elements }) => elements)} />
+      <Confirmation rule={subject} onConfirm={onConfirm} onWithdraw={onWithdraw} />
+    </Topic>
+  )
+}
+
+const ShowInProgram = ({ elements }: { elements: readonly BimReadElement[] }): JSX.Element => (
+  <ShowLink globalIds={elements.map(({ globalId }) => globalId)} className="block text-xs text-muted-foreground underline underline-offset-2 pointer-coarse:min-h-11" />
+)
+
+/** One value and what carries it: a single element by its name, several as a set that opens. */
+function LineRow({ topic, line, check, onChoose }: { topic: string; line: ReadingLine; check: CheckStage; onChoose: (globalId: string) => void }): JSX.Element {
+  const t = useTranslations(bimCopy)
+  const [open, setOpen] = useState(false)
+  const [only] = line.elements
+  const value = line.value ?? t('compliance.walk.missing')
+  const mark = <PlaceDot mark={line.number} quiet />
+  if (line.total === 1) return <ElementRow element={only} mark={mark} value={value} check={check} onChoose={onChoose} />
+  const holdsChosen = check.active?.topic === topic && line.elements.some(({ globalId }) => globalId === check.active?.globalId)
+  const unfolded = open || holdsChosen
+  const unnamed = line.total - line.elements.length
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={unfolded}
+        data-attr="model-check-value"
+        className={cn(ROW, 'w-full hover:bg-hover')}
+        onClick={() => {
+          setOpen(!unfolded)
+          check.show(lineFindings(topic, line, t('compliance.walk.missing'), true), null)
+        }}
+      >
+        {mark}
+        <span className="shrink-0 font-medium">{t('compliance.elements', { count: line.total })}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{storeysOf(line)}</span>
+        <span className="min-w-12 shrink-0 text-right font-medium tabular-nums">{value}</span>
+      </button>
+      {unfolded && (
+        <ul className="pl-8">
+          {line.elements.map((element) => (
+            <ElementRow key={element.globalId} element={element} mark={null} value={null} check={check} onChoose={onChoose} />
+          ))}
+          {unnamed > 0 && <li className="px-2 py-1.5 text-xs text-muted-foreground">{unnamed === 1 ? t('compliance.moreOne') : t('compliance.more', { count: unnamed })}</li>}
+        </ul>
+      )}
+    </li>
   )
 }
 
 function ElementRow({
-  verdict,
-  number,
-  failing,
+  element,
+  mark,
+  value,
+  failing = false,
   check,
   onChoose,
 }: {
-  verdict: Verdict
-  number: number | null
-  failing: boolean
+  element: BimReadElement
+  mark: ReactNode
+  value: string | null
+  failing?: boolean
   check: CheckStage
   onChoose: (globalId: string) => void
 }): JSX.Element {
   const t = useTranslations(bimCopy)
   const row = useRef<HTMLLIElement>(null)
-  const chosen = check.active?.globalId === verdict.globalId
-  const note = check.noted.get(verdict.globalId)
+  const chosen = check.active?.globalId === element.globalId
+  const note = check.noted.get(element.globalId)
   useEffect(() => {
     if (chosen) row.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [chosen])
@@ -214,44 +275,22 @@ function ElementRow({
         type="button"
         aria-pressed={chosen}
         data-attr="model-check-element-show"
-        onClick={() => onChoose(verdict.globalId)}
-        onPointerEnter={() => check.point(verdict.globalId)}
+        onClick={() => onChoose(element.globalId)}
+        onPointerEnter={() => check.point(element.globalId)}
         onPointerLeave={() => check.point(null)}
-        className={cn(
-          'duration-quick flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors active:bg-pressed pointer-coarse:min-h-11',
-          chosen ? 'bg-selected' : check.pointed === verdict.globalId && 'bg-hover',
-        )}
+        className={cn(ROW, chosen ? 'bg-selected' : check.pointed === element.globalId && 'bg-hover')}
       >
-        {number !== null && <PlaceDot mark={number} quiet={!failing} />}
-        <span className="min-w-0 flex-1 truncate font-medium">{verdict.name ?? verdict.globalId}</span>
+        {mark}
+        <span className="min-w-0 flex-1 truncate font-medium">{nameOf(element)}</span>
         {note && (
           <>
             <CommentPin as="span" color={markInk(note)} className="h-5 min-w-5" />
             <span className="sr-only">{t('marks.pin', { number: note.number })}</span>
           </>
         )}
-        {verdict.storeyName && <span className="shrink-0 text-xs text-muted-foreground">{verdict.storeyName}</span>}
-        {verdict.measured && (
-          <span className={cn('min-w-12 shrink-0 text-right font-medium tabular-nums', failing && 'text-destructive')}>{verdict.measured}</span>
-        )}
+        {element.storeyName && <span className="shrink-0 text-xs text-muted-foreground">{element.storeyName}</span>}
+        {value && <span className={cn('min-w-12 shrink-0 text-right font-medium tabular-nums', failing && 'text-destructive')}>{value}</span>}
       </button>
     </li>
-  )
-}
-
-function ModelGaps({ gaps }: { gaps: BimRuleResultWithConfirmation['missing'] }): JSX.Element | null {
-  const t = useTranslations(bimCopy)
-  if (gaps.length === 0) return null
-  return (
-    <div className="space-y-1 rounded-control bg-surface-sunken p-3">
-      <h4 className="text-xs text-muted-foreground">{t('compliance.shoppingList.title')}</h4>
-      <ul className="space-y-1">
-        {gaps.map((gap) => (
-          <li key={gap.path}>
-            <code className="text-xs break-all">{gap.path}</code>
-          </li>
-        ))}
-      </ul>
-    </div>
   )
 }

@@ -8,7 +8,12 @@ export const bim = {
     revisions: 'Revisions',
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Requirements are checked against Gebäudeklasse and main use, and both live in the project brief. Open this model inside a project to see the requirement check. Structure, quantities and revisions are fully available here.',
+      'Which requirements apply depends on the site and the project data. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
+  },
+  ask: {
+    profile: 'Take over the project data that can be derived from the model {model} into the project data.',
+    check:
+      'Judge the model {model}: which requirements apply here for stairs, doors, room heights, fire resistance, U-values and sound insulation, and are they met? Name the passage for each verdict and show the elements you judged in the model.',
   },
   loadFailed: {
     title: 'Models could not be loaded',
@@ -147,63 +152,39 @@ export const bim = {
     empty: 'No differences between these two revisions.',
   },
   compliance: {
-    title: 'Requirement check',
-    description: 'Orientation, no legal advice and no formal proof of compliance.',
-    scopeQuestion: 'What is checked?',
-    scope:
-      'Only values the model carries, not its geometry: escape-route lengths, guardrail heights and fire-compartment sizes are not covered here. Not decidable means the value is missing or cannot be read, not that the building fails the requirement.',
-    failed: 'The requirement check could not be run.',
+    title: 'Values for the requirements',
+    description:
+      'What the model says about stairs, doors, rooms, fire resistance, U-values and sound insulation. {productName} judges whether it suffices from the text of the rules in force. No proof of compliance.',
+    ask: 'Let {productName} judge it',
+    failed: 'The values could not be read.',
     truncatedModel:
-      'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
-    disclaimer:
-      'An orienting check — no legal advice and no formal proof of compliance. “Not decidable” means the model does not publish the value, not that the building fails.',
-    counts: '{passed} met · {failed} not met · {undecidable} not decidable',
-    notApplicable: 'Not applicable',
-    noElements: 'No affected elements in this model.',
-    showInModel: 'Show in model',
+      'This model is too large to read in full. Every count below is over the part that was read, not over the building.',
+    judged: 'Judged by {productName}',
+    measured: 'Measured in the model',
+    signed: 'confirmed',
+    absent: 'Not in the model: {subjects}.',
+    range: '{first} to {last}',
+    verdict: { fail: 'Not met', warning: 'To be clarified', info: 'Note', pass: 'Met' },
+    elements: '{count} elements',
+    elementsOne: '1 element',
     more: '{count} more elements',
     moreOne: 'One more element',
-    missingFacts: '{facts} is missing from the project data, so some rules are not checked.',
-    setFacts: 'Set it with the assistant',
-    setFactsShort: 'Set',
-    factName: {
-      buildingClass: 'Gebäudeklasse',
-      mainUse: 'Main use',
-    },
-    factsFailed:
-      'The project brief could not be read, so the rules that depend on it stood down. This says nothing about the brief itself.',
-    tally: {
-      open: '{count} requirements open',
-      openOne: '1 requirement open',
-      hint: '{count} as a hint',
-      confirmed: '{count} confirmed',
-      passing: '{count} met',
-      unchecked: '{count} not checked',
-    },
     walk: {
       previous: 'Previous place',
       next: 'Next place',
       position: '{number} of {count}',
-      count: '{count} open places',
-      countOne: '1 open place',
+      count: '{count} places',
+      countOne: '1 place',
       missing: 'value missing',
       noted: 'View annotation',
     },
-    standing: {
-      failing: 'Not met',
-      undecidable: 'Not decidable',
-      hint: 'As a hint only',
-      confirmed: 'Confirmed manually',
-      passing: 'Met',
-      notApplicable: 'Not applied',
-      noElements: 'No elements in the model',
-    },
-    count: {
-      failed: '{count} of {total} not met',
-      undecidable: '{count} of {total} not decidable',
-      passed: 'Met on {count} elements',
-    },
-    required: 'Required: {threshold}',
+    gaps: '{count} without a value',
+    unread: 'The value is missing on {count} elements.',
+    unreadOne: 'The value is missing on one element.',
+    noElements: 'No affected elements in this model.',
+    showInModel: 'show in model',
+    disclaimer: 'Values from the model, neither a verdict nor a proof of compliance.',
+    moreValues: 'More values in between: {count}',
     confirmed: {
       by: 'Confirmed by {who} on {when}',
       byUnknown: 'Confirmed on {when}',
@@ -225,38 +206,18 @@ export const bim = {
       notePlaceholder: 'e.g. checked against the drawing, agreed with the fire-safety consultant …',
     },
     card: {
-      export: 'Open items as BCF',
+      export: 'Missing values as BCF',
       unresolved: '{count} of the requested rule ids are not in the catalogue.',
       unresolvedOne: 'One of the requested rule ids is not in the catalogue.',
       none: 'None of the requested requirements are in the catalogue.',
     },
     shoppingList: {
-      title: 'Add in your CAD',
+      title: 'What the model is missing',
     },
     export: {
-      action: 'Export as BCF',
+      action: 'Missing values as BCF ({count})',
+      actionOne: 'Missing value as BCF',
       hint: 'BCF 2.1 — opens in ArchiCAD, Revit, Solibri or BIMcollab as a task list and selects the affected elements in the model. Requirements you have confirmed arrive marked done.',
-    },
-  },
-  complianceDiff: {
-    title: 'What this revision changed',
-    description:
-      'Runs the requirement check on both revisions and lists only what changed, against {previous}.',
-    run: 'Compare requirement status',
-    running: 'Comparing…',
-    failed: 'The requirement-status comparison could not be run.',
-    unchanged: 'No requirement changed its status between these two revisions.',
-    truncated:
-      'At least one revision was read only in part, so this comparison covers part of each building — an unchanged status here does not mean nothing changed.',
-    counts:
-      '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} met/not met/not decidable',
-    trend: {
-      broken: 'newly not met',
-      undecidable: 'now not decidable',
-      moved: 'still not met, different count',
-      gone: 'nothing left to check',
-      decidable: 'now decidable and met',
-      resolved: 'now met',
     },
   },
   schedule: {

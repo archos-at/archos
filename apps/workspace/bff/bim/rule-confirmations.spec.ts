@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { attachConfirmations } from './rules'
-import { runBimRules, element } from './rules.fixtures'
+import { attachConfirmations } from './rule-confirmations'
+import { readBimSubjects } from './readings'
+import { element } from './readings.fixtures'
 
 describe('human confirmations', () => {
-  const failing = runBimRules(
+  const read = readBimSubjects(
     [
       element({
         ifcType: 'IfcDoor',
@@ -22,26 +23,17 @@ describe('human confirmations', () => {
     confirmedAt: '2026-03-02T09:00:00.000Z',
   }
 
-  it('sits beside the machine verdict rather than overwriting it', () => {
-    const [rule] = attachConfirmations(failing, [confirmation], 'rev-3').filter(
+  it('sits beside the values rather than overwriting them', () => {
+    const [rule] = attachConfirmations(read, [confirmation], 'rev-3').filter(
       (entry) => entry.ruleId === 'oib4-door-clear-width'
     )
-    expect(rule.failed).toBe(1)
+    expect(rule.read).toBe(1)
     expect(rule.confirmation?.confirmedBy).toBe('a.muster')
     expect(rule.confirmationStale).toBe(false)
   })
 
-  it('shows no confirmation on a rule that now only gives a hint, and keeps it for when it judges again', () => {
-    const hinted = failing.map((entry) => (entry.ruleId === 'oib4-door-clear-width' ? { ...entry, hint: 'Hinweis: Grundlage am Standort nicht bestimmt' } : entry))
-    const [hint] = attachConfirmations(hinted, [confirmation], 'rev-3').filter((entry) => entry.ruleId === 'oib4-door-clear-width')
-    expect(hint.confirmation).toBeNull()
-    expect(hint.confirmationStale).toBe(false)
-    const [judged] = attachConfirmations(failing, [confirmation], 'rev-3').filter((entry) => entry.ruleId === 'oib4-door-clear-width')
-    expect(judged.confirmation?.confirmedBy).toBe('a.muster')
-  })
-
   it('marks a confirmation made against another revision as stale', () => {
-    const [rule] = attachConfirmations(failing, [confirmation], 'rev-4', ['rev-3', 'rev-4']).filter(
+    const [rule] = attachConfirmations(read, [confirmation], 'rev-4', ['rev-3', 'rev-4']).filter(
       (entry) => entry.ruleId === 'oib4-door-clear-width'
     )
     expect(rule.confirmation).not.toBeNull()
@@ -49,7 +41,7 @@ describe('human confirmations', () => {
   })
 
   it('does not show one building’s confirmation on another building’s Prüfbuch', () => {
-    const [rule] = attachConfirmations(failing, [confirmation], 'nebengebaeude-1', [
+    const [rule] = attachConfirmations(read, [confirmation], 'nebengebaeude-1', [
       'nebengebaeude-1',
     ]).filter((entry) => entry.ruleId === 'oib4-door-clear-width')
     expect(rule.confirmation).toBeNull()
@@ -59,7 +51,7 @@ describe('human confirmations', () => {
   it('prefers the current revision’s confirmation over an older one', () => {
     const older = { ...confirmation, modelId: 'rev-3', confirmedBy: 'a.muster' }
     const current = { ...confirmation, modelId: 'rev-4', confirmedBy: 'b.beispiel' }
-    const [rule] = attachConfirmations(failing, [older, current], 'rev-4', [
+    const [rule] = attachConfirmations(read, [older, current], 'rev-4', [
       'rev-3',
       'rev-4',
     ]).filter((entry) => entry.ruleId === 'oib4-door-clear-width')
@@ -70,7 +62,7 @@ describe('human confirmations', () => {
   it('shows the most recent older confirmation when the current revision has none', () => {
     const first = { ...confirmation, modelId: 'rev-2', confirmedAt: '2026-01-01T00:00:00.000Z' }
     const second = { ...confirmation, modelId: 'rev-3', confirmedAt: '2026-03-02T09:00:00.000Z' }
-    const [rule] = attachConfirmations(failing, [first, second], 'rev-4', [
+    const [rule] = attachConfirmations(read, [first, second], 'rev-4', [
       'rev-2',
       'rev-3',
       'rev-4',
@@ -80,7 +72,7 @@ describe('human confirmations', () => {
   })
 
   it('leaves a rule with no confirmation alone', () => {
-    const rules = attachConfirmations(failing, [], 'rev-3')
+    const rules = attachConfirmations(read, [], 'rev-3')
     expect(rules.every((rule) => rule.confirmation === null)).toBe(true)
     expect(rules.every((rule) => rule.confirmationStale === false)).toBe(true)
   })

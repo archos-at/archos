@@ -994,11 +994,10 @@
   ],
   "bim-model-query": [
     "{",
-    "  caveat?: string | null; comparedWith?: string; comparison?: BimComparison; compliance?: BimRuleResult[];",
-    "  complianceChanges?: BimComplianceChange[]; complianceShoppingList?: ComplianceShoppingList[];",
-    "  complianceSummary?: BimComplianceSummary; element?: Element {…} | null; elements?: BimElementListRow {…}[];",
-    "  groups?: BimGroupedCount {…}[]; health?: BimHealth {…}; model: Model {…};",
-    "  op: \"aggregate\" | \"compare\" | \"compliance-diff\" | \"compliance\" | \"element\" | \"elements\" | (7 more values);",
+    "  caveat?: string | null; comparison?: BimComparison; compliance?: BimSubjectReadings[];",
+    "  complianceShoppingList?: BimMissingTotal[]; complianceSummary?: BimReadingSummary; element?: Element | null;",
+    "  elements?: BimElementListRow[]; groups?: BimGroupedCount[]; health?: BimHealth {…}; model: Model {…};",
+    "  op: \"aggregate\" | \"compare\" | \"compliance\" | \"element\" | \"elements\" | \"health\" | (6 more values);",
     "  overview?: BimModelSummary {…}; profileSuggestions?: BimProfileSuggestion {…}[];",
     "  properties?: BimPropertyCatalogEntry {…}[];",
     "  propertyScan?: { complete: boolean; scanned: number; total: number }; schedule?: BimRoomSchedule {…};",
@@ -1010,21 +1009,30 @@
     "  counts: { added: number; changed: number; removed: number }; removed: BimElementRef {…}[];",
     "  totals: { base: number; revision: number }; truncated: boolean; unchangedCount: number;",
     "}",
-    "BimRuleResult = {",
-    "  applicable: boolean; clause: string; failed: number; failures: BimElementVerdict {…}[]; hint?: string;",
-    "  missing: BimMissingProperty {…}[]; notApplicableReason?: string; passed: number; richtlinie: string;",
-    "  ruleId: string; thresholdDe: string; titleDe: string; truncated: boolean; undecidable: number;",
-    "  unknowns: BimElementVerdict {…}[];",
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
     "}",
-    "BimComplianceChange = {",
-    "  after: { failed: number; passed: number; undecidable: number };",
-    "  before: { failed: number; passed: number; undecidable: number }; richtlinie: string; ruleId: string;",
-    "  titleDe: string; trend: \"broken\" | \"decidable\" | \"gone\" | \"moved\" | \"resolved\" | \"undecidable\";",
+    "BimMissingTotal = { elements: number; path: string; rules: string[] }",
+    "BimReadingSummary = {",
+    "  elementsRead: number; elementsUnread: number; subjects: number; subjectsWithGaps: number;",
+    "  subjectsWithoutElements: number;",
     "}",
-    "ComplianceShoppingList = { elements: number; path: string; rules: string[] }",
-    "BimComplianceSummary = {",
-    "  elementsFailed: number; elementsUndecidable: number; rulesApplicable: number; rulesEmpty: number;",
-    "  rulesFailing: number; rulesNotApplicable: number; rulesPassing: number; rulesUndecidable: number;",
+    "Element = {",
+    "  id: number; bounds: [number, number, number, number, number, number] | null;",
+    "  classifications: BimClassification {…}[]; containerKind: string | null; containerName: string | null;",
+    "  expressId: number; globalId: string; ifcType: string; materials: string[]; modelId: string;",
+    "  name: string | null; objectType: string | null; predefinedType: string | null;",
+    "  properties: Record<string, Record<string, boolean | number | string | null>>;",
+    "  quantities: Record<string, Record<string, number>>; searchKeys: Record<string, string[]> | null;",
+    "  storeyGlobalId: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
+    "}",
+    "BimElementListRow = {",
+    "  expressId: number; globalId: string; ifcType: string; materials: string[]; name: string | null;",
+    "  predefinedType: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
+    "}",
+    "BimGroupedCount = {",
+    "  elements: number; key: string | null; measured: number; metric: number | null; truncated: boolean;",
     "}"
   ],
   "bim-model-query#BimChangedElement": [
@@ -1036,30 +1044,13 @@
   "bim-model-query#BimClassification": [
     "BimClassification = { identification: string | null; name: string | null; system: string | null }"
   ],
-  "bim-model-query#BimElementListRow": [
-    "BimElementListRow = {",
-    "  expressId: number; globalId: string; ifcType: string; materials: string[]; name: string | null;",
-    "  predefinedType: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
-    "}"
-  ],
   "bim-model-query#BimElementRef": [
     "BimElementRef = { globalId: string; ifcType: string; name: string | null; storeyName: string | null }"
-  ],
-  "bim-model-query#BimElementVerdict": [
-    "BimElementVerdict = {",
-    "  globalId: string; measured?: string; misses?: string; name: string | null; reading: string;",
-    "  status: \"fail\" | \"pass\" | \"undecidable\"; storeyName: string | null;",
-    "}"
   ],
   "bim-model-query#BimFieldChange": [
     "BimFieldChange = {",
     "  after: boolean | number | string | null; before: boolean | number | string | null; delta: number | null;",
     "  field: string;",
-    "}"
-  ],
-  "bim-model-query#BimGroupedCount": [
-    "BimGroupedCount = {",
-    "  elements: number; key: string | null; measured: number; metric: number | null; truncated: boolean;",
     "}"
   ],
   "bim-model-query#BimHeader": [
@@ -1108,6 +1099,12 @@
   "bim-model-query#BimQuantityRow": [
     "BimQuantityRow = { elements: number; group: string; missing: number; value: number | null }"
   ],
+  "bim-model-query#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "bim-model-query#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
   "bim-model-query#BimRoomRow": [
     "BimRoomRow = {",
     "  category: string | null; globalId: string; grossFloorArea: number | null; height: number | null; name: string;",
@@ -1143,16 +1140,8 @@
   "bim-model-query#BimUnits": [
     "BimUnits = { area: BimUnit {…} | null; length: BimUnit {…} | null; volume: BimUnit {…} | null }"
   ],
-  "bim-model-query#Element": [
-    "Element = {",
-    "  id: number; bounds: [number, number, number, number, number, number] | null;",
-    "  classifications: BimClassification {…}[]; containerKind: string | null; containerName: string | null;",
-    "  expressId: number; globalId: string; ifcType: string; materials: string[]; modelId: string;",
-    "  name: string | null; objectType: string | null; predefinedType: string | null;",
-    "  properties: Record<string, Record<string, boolean | number | string | null>>;",
-    "  quantities: Record<string, Record<string, number>>; searchKeys: Record<string, string[]> | null;",
-    "  storeyGlobalId: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
-    "}"
+  "bim-model-query#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
   ],
   "bim-model-query#Model": [
     "Model = { id: string; elementCount: number; filename: string; schema: string | null }"
@@ -1663,15 +1652,23 @@
     "  documentId: string; filename: string;",
     "}",
     "CadCheckReport = {",
-    "  buildingClass: number | null; coverage: { inFile: number; inModel: number; type: string }[] | null;",
-    "  elementCount: number; mainUse: string | null; missing: { elements: number; path: string }[];",
-    "  rules: CadCheckRule[]; rulesNotApplicable: number; truncated: boolean;",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings[]; truncated: boolean;",
     "}",
-    "CadCheckRule = {",
-    "  clause: string; failed: number; failures: CadFinding[]; hint: string | null; passed: number; ruleId: string;",
-    "  source: string; threshold: string; title: string; undecidable: number; unknowns: CadFinding[];",
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string; titleDe: string;",
+    "  truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
     "}",
-    "CadFinding = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-check#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-check#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-check#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
   ],
   "cad-copies-delete": [
     "{ result: null }"
@@ -1734,18 +1731,28 @@
   "cad-link#Before": [
     "Before = { innerFace?: number; outerFace?: number; thickness: number }"
   ],
-  "cad-link#CadCheckReport": [
-    "CadCheckReport = {",
-    "  buildingClass: number | null; coverage: { inFile: number; inModel: number; type: string }[] | null;",
-    "  elementCount: number; mainUse: string | null; missing: { elements: number; path: string }[];",
-    "  rules: CadCheckRule {…}[]; rulesNotApplicable: number; truncated: boolean;",
+  "cad-link#BimMissingProperty": [
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-link#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-link#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-link#BimSubjectReadings": [
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
     "}"
   ],
-  "cad-link#CadCheckRule": [
-    "CadCheckRule = {",
-    "  clause: string; failed: number; failures: CadFinding {…}[]; hint: string | null; passed: number;",
-    "  ruleId: string; source: string; threshold: string; title: string; undecidable: number;",
-    "  unknowns: CadFinding {…}[];",
+  "cad-link#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-link#CadCheckReport": [
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings {…}[]; truncated: boolean;",
     "}"
   ],
   "cad-link#CadConflict": [
@@ -1753,9 +1760,6 @@
     "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
     "  type: string | null;",
     "}"
-  ],
-  "cad-link#CadFinding": [
-    "CadFinding = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
   ],
   "cad-link#Error": [
     "Error = {",
@@ -1811,15 +1815,23 @@
     "  documentId: string; filename: string;",
     "}",
     "CadCheckReport = {",
-    "  buildingClass: number | null; coverage: { inFile: number; inModel: number; type: string }[] | null;",
-    "  elementCount: number; mainUse: string | null; missing: { elements: number; path: string }[];",
-    "  rules: CadCheckRule[]; rulesNotApplicable: number; truncated: boolean;",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings[]; truncated: boolean;",
     "}",
-    "CadCheckRule = {",
-    "  clause: string; failed: number; failures: CadFinding[]; hint: string | null; passed: number; ruleId: string;",
-    "  source: string; threshold: string; title: string; undecidable: number; unknowns: CadFinding[];",
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string; titleDe: string;",
+    "  truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
     "}",
-    "CadFinding = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-publish#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-publish#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-publish#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
   ],
   "cad-read": [
     "Record<string, unknown> | CadChangeView | CadPending | CadProjectView | (5 more shapes)",
@@ -1883,18 +1895,28 @@
   "cad-read#Below": [
     "Below = { base: number; height: number; outlines: [number, number][][] }"
   ],
-  "cad-read#CadCheckReport": [
-    "CadCheckReport = {",
-    "  buildingClass: number | null; coverage: { inFile: number; inModel: number; type: string }[] | null;",
-    "  elementCount: number; mainUse: string | null; missing: { elements: number; path: string }[];",
-    "  rules: CadCheckRule {…}[]; rulesNotApplicable: number; truncated: boolean;",
+  "cad-read#BimMissingProperty": [
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-read#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-read#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-read#BimSubjectReadings": [
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
     "}"
   ],
-  "cad-read#CadCheckRule": [
-    "CadCheckRule = {",
-    "  clause: string; failed: number; failures: CadFinding {…}[]; hint: string | null; passed: number;",
-    "  ruleId: string; source: string; threshold: string; title: string; undecidable: number;",
-    "  unknowns: CadFinding {…}[];",
+  "cad-read#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-read#CadCheckReport": [
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings {…}[]; truncated: boolean;",
     "}"
   ],
   "cad-read#CadCheckView": [
@@ -1907,9 +1929,6 @@
     "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
     "  type: string | null;",
     "}"
-  ],
-  "cad-read#CadFinding": [
-    "CadFinding = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
   ],
   "cad-read#CadModelView": [
     "CadModelView = {",
@@ -2069,18 +2088,28 @@
   "cad-unlink#Before": [
     "Before = { innerFace?: number; outerFace?: number; thickness: number }"
   ],
-  "cad-unlink#CadCheckReport": [
-    "CadCheckReport = {",
-    "  buildingClass: number | null; coverage: { inFile: number; inModel: number; type: string }[] | null;",
-    "  elementCount: number; mainUse: string | null; missing: { elements: number; path: string }[];",
-    "  rules: CadCheckRule {…}[]; rulesNotApplicable: number; truncated: boolean;",
+  "cad-unlink#BimMissingProperty": [
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-unlink#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-unlink#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-unlink#BimSubjectReadings": [
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
     "}"
   ],
-  "cad-unlink#CadCheckRule": [
-    "CadCheckRule = {",
-    "  clause: string; failed: number; failures: CadFinding {…}[]; hint: string | null; passed: number;",
-    "  ruleId: string; source: string; threshold: string; title: string; undecidable: number;",
-    "  unknowns: CadFinding {…}[];",
+  "cad-unlink#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-unlink#CadCheckReport": [
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings {…}[]; truncated: boolean;",
     "}"
   ],
   "cad-unlink#CadConflict": [
@@ -2088,9 +2117,6 @@
     "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
     "  type: string | null;",
     "}"
-  ],
-  "cad-unlink#CadFinding": [
-    "CadFinding = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
   ],
   "cad-unlink#Error": [
     "Error = {",

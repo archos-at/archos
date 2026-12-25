@@ -3,7 +3,7 @@ import { renderComparison } from './compare'
 import { ERROR_FREE_MINIMUM_SCORE } from './health-score'
 import { renderProfileSuggestions } from './profile'
 import { PROPERTY_CATALOG_SCAN_LIMIT } from './property-catalog'
-import { renderBimComplianceDiff, renderBimRules } from './rules'
+import { renderBimReadings } from './reading-report'
 import type { BimQuery } from './query-schema'
 import type { BimQueryResult } from './query-result'
 import type { BimUnits } from './types'
@@ -88,12 +88,7 @@ export function renderSummary(request: BimQuery, result: Omit<BimQueryResult, 's
         .join('; ')}.`
     }
     case 'compliance':
-      return renderBimRules(result.compliance ?? [])
-    case 'compliance-diff':
-      return (
-        `Statusänderungen gegenüber ${result.comparedWith ?? 'dem Vorstand'}:\n` +
-        renderBimComplianceDiff(result.complianceChanges ?? [])
-      )
+      return renderBimReadings(result.compliance ?? [])
     case 'profile':
       return renderProfileSuggestions(result.profileSuggestions ?? [])
     case 'compare':

@@ -33,10 +33,10 @@ CARD_EXAMPLES: dict[str, dict] = {
     },
     "ifc_compliance": {
         "type": "ifc_compliance",
-        "title": "Offene Anforderungen — Brandschutz",
+        "title": "Feuerwiderstand im Modell",
         "model_file": "haus-a.ifc",
         "rule_ids": ["oib2-fire-resistance-load-bearing"],
-        "note": "Orientierende Prüfung, kein Nachweis.",
+        "note": "Werte aus dem Modell, kein Nachweis.",
     },
     "ifc_viewer": {
         "type": "ifc_viewer",
@@ -148,7 +148,15 @@ CARD_EXAMPLES["formula"] = {
     "formula": {
         "name": "u_value",
         "component": "external_wall",
-        "measure": "new_build",
+        "limit": {
+            "at_most": 0.35,
+            "reference": {
+                "document": "OIB-Richtlinie 6",
+                "section": "Pkt. 4.4.1, Zeile 1",
+                "edition": "Ausgabe Mai 2023",
+                "excerpt": "WÄNDE gegen Außenluft 0,35",
+            },
+        },
         "layers": [
             {
                 "label": "Stahlbeton",

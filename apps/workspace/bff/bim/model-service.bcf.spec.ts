@@ -36,11 +36,6 @@ vi.mock('@/lib/documents/repository', async () => {
   }
 })
 
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { settledContext } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn().mockResolvedValue(settledContext()) }
-})
-
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn().mockResolvedValue(new Map()) }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
@@ -58,21 +53,15 @@ vi.mock('./query', () => ({
     compliance: [
       {
         ruleId: 'oib2-fire-resistance-load-bearing',
-        richtlinie: 'OIB 2',
-        clause: '3.1',
-        titleDe: 'Feuerwiderstand tragender Bauteile',
-        thresholdDe: 'Mindestens REI 60',
-        applicable: true,
-        passed: 0,
-        failed: 0,
-        undecidable: 1,
-        failures: [],
+        titleDe: 'Tragende Bauteile: Feuerwiderstand',
+        read: 0,
+        unread: 1,
+        readings: [],
         unknowns: [
           {
             globalId: 'wall-1',
             name: 'Aussenwand',
             storeyName: 'EG',
-            status: 'undecidable',
             reading: 'kein FireRating veröffentlicht',
           },
         ],
@@ -101,8 +90,6 @@ import {
   deleteBimCheckConfirmation,
 } from './repository'
 import { runBimQuery } from './query'
-import { contextForPage } from '@/lib/base-knowledge/context/service'
-import { contextAt } from './rule-basis.fixtures'
 import { readZipEntries } from '@/test-utils/read-zip'
 
 const SESSION = {
@@ -139,7 +126,7 @@ function model(overrides: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 
 const run = (input: Parameters<typeof exportAccessibleComplianceBcf>[2]) =>
   exportAccessibleComplianceBcf(SESSION, 'proj-1', input)
 
-const byName = (modelName: string) => run({ modelId: null, modelName, buildingClass: 4, mainUse: null })
+const byName = (modelName: string) => run({ modelId: null, modelName })
 
 const FIRE_PLANNER = { userId: 'user-2', email: 'brandschutz@example.at', name: 'Anna Berger', profilePictureUrl: null }
 
@@ -182,13 +169,13 @@ describe('exportAccessibleComplianceBcf', () => {
     expect(markup).toContain('<Filename>Haus-A_V3.ifc</Filename>')
   })
 
-  it('runs the catalogue against the resolved model, with the facts it was given', async () => {
+  it('reads the resolved model', async () => {
     vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-3', filename: 'Haus-A_V3.ifc' })])
 
-    await run({ modelId: null, modelName: 'Haus-A_V3.ifc', buildingClass: 4, mainUse: 'residential' })
+    await run({ modelId: null, modelName: 'Haus-A_V3.ifc' })
 
     expect(runBimQuery).toHaveBeenCalledWith(
-      { op: 'compliance', buildingClass: 4, mainUse: 'residential' },
+      { op: 'compliance' },
       { modelId: 'm-3', organizationId: 'org-1' }
     )
   })
@@ -249,7 +236,7 @@ describe('exportAccessibleComplianceBcf', () => {
     )
 
     await expect(
-      run({ modelId: 'm-other', buildingClass: 4, mainUse: null })
+      run({ modelId: 'm-other' })
     ).rejects.toThrow(/not found in this project/i)
   })
 
@@ -346,16 +333,6 @@ describe('confirming and withdrawing against the right building', () => {
       confirmedBy: 'user-1',
       note: 'Gutachten liegt vor',
     })
-  })
-
-  it('refuses to confirm a rule that is a hint at the project site', async () => {
-    vi.mocked(findBimModelById).mockResolvedValue(model({ id: 'm-3', filename: 'Haus-A_V3.ifc' }))
-    vi.mocked(contextForPage).mockResolvedValueOnce(contextAt('AT-6', 'none'))
-
-    await expect(
-      confirmAccessibleCheck(SESSION, 'proj-1', { ruleId: 'oib2-fire-resistance-load-bearing', modelId: 'm-3', note: null })
-    ).rejects.toMatchObject({ status: 409 })
-    expect(upsertBimCheckConfirmation).not.toHaveBeenCalled()
   })
 
   it('accepts an org-wide Archiv model, which every project may speak for', async () => {

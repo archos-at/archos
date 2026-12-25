@@ -222,7 +222,7 @@ class CalculationCard(CardModel):
                 "derivation laid out line by line instead of a sentence the reader has to\n"
                 "re-derive to trust. The four named rules are NOT a calculation: a U-value\n"
                 "from its layers, the Schrittmaßregel, an escape route's Gehweglänge and a\n"
-                "Lichteintrittsfläche are a `formula`, which owns their bounds.\n"
+                "Lichteintrittsfläche are a `formula`, which compares them with the limits you cite.\n"
                 "\n"
                 "YOU SUPPLY THE INPUTS, NEVER THE ANSWER. Give each operand its label, value\n"
                 "and unit, name the operation, and give the limit if there is one. The card\n"
