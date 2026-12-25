@@ -21,7 +21,7 @@ export interface OfficeSwitchCardProps {
 }
 
 export function OfficeSwitchCard({ kind, canEdit, initial }: OfficeSwitchCardProps): JSX.Element {
-  const t = useTranslations(organizationCopy, kind)
+  const t = useTranslations(organizationCopy)
   const { testId, save } = SWITCHES[kind]
   const [on, setOn] = useState(initial)
   const [saving, setSaving] = useState(false)
@@ -31,10 +31,10 @@ export function OfficeSwitchCard({ kind, canEdit, initial }: OfficeSwitchCardPro
     setSaving(true)
     try {
       setOn(await save(next))
-      toast.success(t('saved'))
+      toast.success(t(`${kind}.saved`))
     } catch {
       setOn(!next)
-      toast.error(t('saveError'))
+      toast.error(t(`${kind}.saveError`))
     } finally {
       setSaving(false)
     }
@@ -44,18 +44,18 @@ export function OfficeSwitchCard({ kind, canEdit, initial }: OfficeSwitchCardPro
     <div className="flex flex-col gap-3" data-testid={testId}>
       <Field orientation="horizontal" className="sm:max-w-xl">
         <div className="flex flex-col gap-1">
-          <FieldLabel htmlFor={`org-${testId}`}>{t('label')}</FieldLabel>
-          <FieldDescription>{t('hint')}</FieldDescription>
+          <FieldLabel htmlFor={`org-${testId}`}>{t(`${kind}.label`)}</FieldLabel>
+          <FieldDescription>{t(`${kind}.hint`)}</FieldDescription>
         </div>
         <Switch
           id={`org-${testId}`}
           checked={on}
           onCheckedChange={(next) => void toggle(next)}
           disabled={!canEdit || saving}
-          aria-label={t('label')}
+          aria-label={t(`${kind}.label`)}
         />
       </Field>
-      {!canEdit && <p className="text-muted-foreground text-xs">{t('readOnly')}</p>}
+      {!canEdit && <p className="text-muted-foreground text-xs">{t(`${kind}.readOnly`)}</p>}
     </div>
   )
 }
