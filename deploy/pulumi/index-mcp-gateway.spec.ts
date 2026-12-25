@@ -392,6 +392,24 @@ describe("the platform MCP gateway, switched on", () => {
     });
   });
 
+  it("has its metrics scraped, on a port the metrics agent alone is admitted to", () => {
+    const { metadata } = find<{ spec: { template: { metadata: { annotations: Record<string, string> } } } }>(
+      TYPE.deployment,
+      "platform-mcp-gateway",
+    ).spec.template;
+    expect(metadata.annotations).toMatchObject({ "prometheus.io/scrape": "true", "prometheus.io/port": "15020" });
+    expect(find<NetworkPolicy>(TYPE.networkPolicy, "allow-agent-to-platform-mcp-gateway-metrics").spec).toEqual({
+      podSelector: { matchLabels: { "app.kubernetes.io/name": "platform-mcp-gateway" } },
+      policyTypes: ["Ingress"],
+      ingress: [
+        {
+          from: [{ podSelector: { matchLabels: { "app.kubernetes.io/name": "otel-agent" } } }],
+          ports: [{ protocol: "TCP", port: 15020 }],
+        },
+      ],
+    });
+  });
+
   it("lets the edge reach the gateway's listener, and the gateway reach Langfuse's web port", () => {
     expect(find<NetworkPolicy>(TYPE.networkPolicy, "allow-edge-to-platform-mcp-gateway").spec).toEqual({
       podSelector: { matchLabels: { "app.kubernetes.io/name": "platform-mcp-gateway" } },

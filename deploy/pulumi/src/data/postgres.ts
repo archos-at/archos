@@ -37,7 +37,6 @@ export interface PgDsnOptions {
 }
 
 export interface Postgres {
-  operator: k8s.helm.v3.Release;
   cluster: k8s.apiextensions.CustomResource;
   ready: pulumi.Resource[];
   initJob: k8s.batch.v1.Job;
@@ -361,7 +360,7 @@ export function installPostgres(
         template: {
           metadata: { labels: commonLabels("pg-init") },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             restartPolicy: "OnFailure",
             ...onNodeGroup(cfg.nodeGroups.app),
             containers: [
@@ -414,7 +413,6 @@ export function installPostgres(
   const langfuseStoreDeps: pulumi.Resource[] = langfuseDatabase ? [langfuseDatabase] : [];
 
   return {
-    operator,
     cluster,
     ready,
     initJob,

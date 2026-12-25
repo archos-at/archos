@@ -223,6 +223,20 @@ export function installCmsNetworkPolicies(cfg: DeployConfig, provider: k8s.Provi
   const cms = byName(CMS.app);
   const http = [{ protocol: "TCP", port: CMS.port }];
   return [
+    ...(cfg.posthog.metricsEnabled
+      ? [
+          mk("allow-agent-to-postgres-metrics", CMS.namespace, {
+            podSelector: { matchLabels: { "cnpg.io/cluster": CMS.cluster } },
+            policyTypes: ["Ingress"],
+            ingress: [
+              {
+                from: [{ ...inNamespace(appNamespace), ...byName("otel-agent") }],
+                ports: [{ protocol: "TCP", port: PORT.postgresMetrics }],
+              },
+            ],
+          }),
+        ]
+      : []),
     mk("default-deny-ingress", CMS.namespace, { podSelector: {}, policyTypes: ["Ingress"] }),
     mk("allow-same-namespace", CMS.namespace, { podSelector: {}, policyTypes: ["Ingress"], ingress: [{ from: [{ podSelector: {} }] }] }),
     mk("allow-cnpg-operator", CMS.namespace, {

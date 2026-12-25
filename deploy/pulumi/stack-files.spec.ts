@@ -82,18 +82,6 @@ describe("committed stack files", () => {
     }
   });
 
-  it("leave no apex redirect standing once any stack in the zone serves the apex", () => {
-    for (const [zoneId, members] of stacksByZone()) {
-      const apexServers = members.filter((s) => {
-        const web = str(s.config, "webDomain") ?? str(s.config, "baseDomain");
-        return web === str(s.config, "dnsZoneName");
-      });
-      if (apexServers.length === 0) continue;
-      const redirecting = members.filter((s) => str(s.config, "dnsApexRedirectTo") !== undefined);
-      expect(redirecting.map((s) => s.file), `zone ${zoneId}`).toEqual([]);
-    }
-  });
-
   function inboundZone(config: StackConfig): string | undefined {
     const domain = str(config, "inboundMailDomain");
     if (domain === undefined) return undefined;

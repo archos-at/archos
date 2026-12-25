@@ -50,7 +50,7 @@ export function installQueueWorker(
         template: {
           metadata: { labels, annotations: secretChecksumAnnotations(worker.checksum) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets: w.imagePullSecrets,
             securityContext: { runAsNonRoot: true, runAsUser: UID.backend, runAsGroup: UID.backend },
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,

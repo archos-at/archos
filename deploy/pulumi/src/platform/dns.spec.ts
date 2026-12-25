@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
-import { hostsOutsideZone, managedHosts, TTL_AUTOMATIC, UNROUTABLE_PLACEHOLDER } from "./dns";
+import { hostsOutsideZone, managedHosts, TTL_AUTOMATIC } from "./dns";
 import { baseStackConfig } from "../test-support/stack-config";
 
 const RESOURCES: Array<{ type: string; name: string; inputs: Record<string, unknown> }> = [];
@@ -21,11 +21,6 @@ pulumi.runtime.setMocks(
 const ZONE = "example.test";
 
 const KEY = (name: string) => `${pulumi.getProject()}:${name}`;
-
-type RedirectRule = {
-  expression: string;
-  actionParameters: { fromValue: { statusCode: number; targetUrl: { value: string } } };
-};
 
 type WwwRedirectRule = {
   expression: string;
@@ -58,9 +53,6 @@ async function install(values: Record<string, string>) {
         (r) => new Promise((resolve) => r.name.apply(resolve)),
       ),
     );
-    if (result.apexRedirect) {
-      await new Promise((resolve) => result.apexRedirect!.ruleset.name.apply(resolve));
-    }
     if (result.wwwRedirect) {
       await new Promise((resolve) => result.wwwRedirect!.name.apply(resolve));
     }
@@ -134,7 +126,6 @@ describe("installDns", () => {
   it("leaves the zone-level records alone unless this stack claims the baseline", async () => {
     const { result, records } = await install(dnsConfig());
     expect(result?.baselineRecords).toEqual([]);
-    expect(result?.apexRedirect).toBeUndefined();
     expect(records.map((r) => r.inputs.name)).not.toContain(`www.${ZONE}`);
   });
 
@@ -155,33 +146,6 @@ describe("installDns", () => {
     expect(dmarc?.inputs.content).toBe("v=DMARC1; p=quarantine;");
   });
 
-  it("parks the apex on an unroutable proxied placeholder plus a 302 ruleset", async () => {
-    const { result, records } = await install({
-      ...dnsConfig(),
-      "grid-oib:dnsZoneBaseline": "true",
-      "grid-oib:dnsApexRedirectTo": `https://dev.${ZONE}`,
-    });
-
-    const apex = records.find((r) => r.inputs.name === ZONE);
-    expect(apex?.inputs.content).toBe(UNROUTABLE_PLACEHOLDER);
-    expect(apex?.inputs.proxied).toBe(true);
-    expect(apex?.inputs.ttl).toBe(TTL_AUTOMATIC);
-
-    const www = records.find((r) => r.inputs.name === `www.${ZONE}`);
-    expect(www?.inputs.proxied).toBe(true);
-    expect(www?.inputs.ttl).toBe(TTL_AUTOMATIC);
-
-    const ruleset = RESOURCES.find((r) => r.type.endsWith(":Ruleset"));
-    expect(ruleset?.inputs.phase).toBe("http_request_dynamic_redirect");
-    expect(ruleset?.inputs.kind).toBe("zone");
-    const rule = (ruleset?.inputs.rules as RedirectRule[])[0];
-    expect(rule.expression).toBe(`http.host in {"${ZONE}" "www.${ZONE}"}`);
-    expect(rule.actionParameters.fromValue.targetUrl.value).toBe(`https://dev.${ZONE}`);
-    expect(rule.actionParameters.fromValue.statusCode).toBe(302);
-
-    expect(result?.apexRedirect).toBeDefined();
-  });
-
   it("serves the apex for real and 301s www to it, when the baseline stack IS the apex", async () => {
     const { result, records } = await install({
       ...dnsConfig(),
@@ -193,7 +157,6 @@ describe("installDns", () => {
     expect(apex).toHaveLength(1);
     expect(apex[0].inputs.content).toBe("203.0.113.10");
     expect(apex[0].inputs.proxied).toBe(false);
-    expect(result?.apexRedirect).toBeUndefined();
 
     const www = records.find((r) => r.inputs.name === `www.${ZONE}`);
     expect(www?.inputs.proxied).toBe(true);
@@ -341,39 +304,12 @@ describe("loadConfig refuses DNS configurations that would deploy cleanly and be
     expect(error?.message).toContain("RELATIVE");
   });
 
-  it("refuses an apex redirect on a stack that already serves the apex", async () => {
-    const error = await loadWith({
-      ...dnsConfig(),
-      "grid-oib:baseDomain": ZONE,
-      "grid-oib:dnsZoneBaseline": "true",
-      "grid-oib:dnsApexRedirectTo": "https://elsewhere.test",
-    });
-    expect(error?.message).toContain("already serves the apex");
-  });
-
   it("refuses a stack that serves the apex without owning the zone baseline", async () => {
     const error = await loadWith({
       ...dnsConfig(),
       "grid-oib:baseDomain": ZONE,
     });
     expect(error?.message).toContain("grid-oib:dnsZoneBaseline must be true");
-  });
-
-  it("refuses an apex redirect from a stack that does not own the zone baseline", async () => {
-    const error = await loadWith({
-      ...dnsConfig(),
-      "grid-oib:dnsApexRedirectTo": `https://dev.${ZONE}`,
-    });
-    expect(error?.message).toContain("grid-oib:dnsZoneBaseline");
-  });
-
-  it("refuses a redirect target that is not an absolute URL", async () => {
-    const error = await loadWith({
-      ...dnsConfig(),
-      "grid-oib:dnsZoneBaseline": "true",
-      "grid-oib:dnsApexRedirectTo": `dev.${ZONE}`,
-    });
-    expect(error?.message).toContain("absolute URL");
   });
 
   it("stays silent when DNS is off, whatever else is unset", async () => {

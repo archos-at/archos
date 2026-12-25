@@ -15,17 +15,6 @@ const readsPdfs = need('LOCAL_STACK_FILES_KIND') !== 'fake'
 const sampleProject = need('LOCAL_STACK_SAMPLE_PROJECT')
 const standInModel = need('LOCAL_STACK_LLM') === 'fake'
 
-function loadPlaywright() {
-  for (const candidate of [process.env.PLAYWRIGHT_MODULE, 'playwright', path.join(uiDir, 'node_modules/playwright-core')].filter(Boolean)) {
-    try {
-      return require(candidate)
-    } catch {
-      continue
-    }
-  }
-  throw new Error('no Playwright found; run task setup, or set PLAYWRIGHT_MODULE')
-}
-
 const TABS = 4
 const QUIET_MS = 400
 const SETTLE_MS = 10_000
@@ -201,7 +190,7 @@ async function captureWhatIsOnTheScreen(browser) {
 }
 
 async function main() {
-  const { chromium } = loadPlaywright()
+  const { chromium } = require('./playwright.cjs')
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})
   try {
     const usual = await signIn(browser)

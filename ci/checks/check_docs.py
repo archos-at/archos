@@ -66,7 +66,6 @@ PAGE_NAME = re.compile(r"(?<![\w./-])[a-z][\w-]*\.md\b")
 SUFFIXES = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".sql", ".yml", ".yaml", ".sh", "/")
 WORKAROUNDS = re.compile(r"^#+ .*\bgotchas?\b", re.IGNORECASE | re.MULTILINE)
 TASK = re.compile(r"\btask ([a-z0-9][\w.-]*(?::[\w.-]+)+)")
-ADR = re.compile(r"\bADR-(\d{4})\b")
 ROW = re.compile(r"^\| (\d{4}) \|", re.MULTILINE)
 YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
