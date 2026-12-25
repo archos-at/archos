@@ -12,7 +12,7 @@ export const bimModels: Chosen = (body) => {
   const office = models.filter((model) => model.shelf === 'office')
   if (office.length === 0) return null
   const own = models.filter((model) => model.shelf !== 'office')
-  const columns = Object.keys(office[0] ?? {}).map((key) => column(key))
+  const columns = [...new Set(models.flatMap((model) => Object.keys(model)))].map((key) => column(key))
   const count = own.length === 1 ? '1 model of this project.' : `${own.length} models of this project.`
   return {
     noun: 'models',
@@ -55,6 +55,12 @@ const ELEMENT_FIELDS: readonly (readonly [label: string, key: string])[] = [
 
 const ROW_PLUMBING = ['id', 'modelId', 'organizationId', 'expressId', 'containerKind', 'containerGlobalId', 'containerName', 'storeyGlobalId', 'searchKeys']
 
+const modelRead = (model: unknown): string | undefined =>
+  isRecord(model) ? `Model ${String(model.filename)}: id ${String(model.id)}, ${String(model.schema)}, ${String(model.elementCount)} elements.` : undefined
+
+const unitsOf = (units: unknown): string | undefined =>
+  isRecord(units) ? `units: ${Object.entries(units).map(([name, unit]) => `${name} ${String(unit)}`).join(', ')}` : undefined
+
 export const bimElement: Chosen = (body, call) => {
   const element = body.element
   if (body.op !== 'element' || !isRecord(element)) return null
@@ -73,7 +79,7 @@ export const bimElement: Chosen = (body, call) => {
     rows: [element],
     columns: [...[...fields, ...sets].filter((each) => !isEmpty(each.of(element))), column('internal', ROW_PLUMBING, () => undefined)],
     head: [String(body.summary || 'Element.')],
-    facts: [body.units, body.caveat].flatMap((value) => (isEmpty(value) ? [] : [typeof value === 'string' ? value : `units: ${Object.entries(value as Row).map(([name, unit]) => `${name} ${String(unit)}`).join(', ')}`])),
+    facts: [modelRead(body.model), unitsOf(body.units), body.caveat].flatMap((value) => (typeof value === 'string' && value !== '' ? [value] : [])),
     notes: rest.length > 0 ? [`Other property sets, from the authoring software (${rest.length}): ${rest.join(', ')}. To read some, repeat with sets: [their names].`] : [],
   }
 }

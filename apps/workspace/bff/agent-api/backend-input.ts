@@ -38,10 +38,11 @@ function routeLike(principal: AgentPrincipal, op: BackendOperation): AgentOperat
   return { ...op, sensitivity: undefined, method: 'POST', readOnly: op.annotations.readOnlyHint, path: '/api/agent', load: async () => ({}), body: bodyOf(op, projectKnown) }
 }
 
-export function backendReadAsMeant(principal: AgentPrincipal, op: BackendOperation, given: Flat): Flat {
+export function backendReadAsMeant(principal: AgentPrincipal, op: BackendOperation, given: Flat): { sent: Flat; repaired: boolean } {
   const route = routeLike(principal, op)
-  const { body } = checkedInput(route, { body: readAsMeant(route, given) })
-  return body as Flat
+  const meant = readAsMeant(route, given)
+  const { body } = checkedInput(route, { body: meant })
+  return { sent: body as Flat, repaired: meant !== given }
 }
 
 export function backendCall(principal: AgentPrincipal, op: BackendOperation, given: Flat): string | null {

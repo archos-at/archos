@@ -6,7 +6,7 @@ import { foldedName, nearName } from './near-name'
 
 const MIN_PREFIX = 4
 
-function choicesOf(schema: Schema): readonly string[] {
+export function choicesOf(schema: Schema): readonly string[] {
   const def = coreOf(schema)._zod.def
   if (def.type === 'enum') return Object.values((def as z.core.$ZodEnumDef).entries).filter((value) => typeof value === 'string')
   if (def.type === 'literal') return (def as z.core.$ZodLiteralDef<z.core.util.Literal>).values.filter((value) => typeof value === 'string')

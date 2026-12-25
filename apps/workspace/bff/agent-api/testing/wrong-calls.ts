@@ -35,6 +35,7 @@ const WRONG_NAMES: readonly WrongCall[] = [
   healed('a name written in another case', 'document-update', { act: 'rename', id: DOC, display_name: 'Site notes' }, RENAMED),
   healed('a misspelt field', 'document-update', { act: 'rename', id: DOC, displayNme: 'Site notes' }, RENAMED),
   healed('documentId for id', 'document-update', { act: 'rename', documentId: DOC, displayName: 'Site notes' }, RENAMED, ['"documentId"', '"id"']),
+  healed('issueId for annotationId', 'issue-get', { view: 'one', id: DOC, issueId: ISSUE }, { view: 'one', id: DOC, annotationId: ISSUE }),
   healed('a comment for the field note', 'issue-change', { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved', comment: 'Door is fitted.' }, { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved', note: 'Door is fitted.' }),
   healed('a text for the body of a reply', 'issue-comment-change', { act: 'add', id: DOC, annotationId: ISSUE, text: 'Seen on site.' }, { act: 'add', id: DOC, annotationId: ISSUE, body: 'Seen on site.' }),
   healed('a title for a task’s name', 'task-change', { act: 'create', projectId: PROJECT, title: 'Weekly check', prompt: 'Check the plans.' }, { act: 'create', projectId: PROJECT, name: 'Weekly check', prompt: 'Check the plans.' }),
@@ -77,6 +78,7 @@ const WRONG_VALUES: readonly WrongCall[] = [
 ]
 
 const SHELVES: readonly WrongCall[] = [
+  healed('the word office for the office shelf', 'folder-list', { view: 'folders', shelf: 'office' }, { view: 'folders', shelf: 'office_shelf' }, ['shelf']),
   healed('a shelf where the id is enough', 'document-update', { ...RENAMED, shelf: PROJECT }, RENAMED, ['"shelf"']),
   named('a shelf nobody knows in a search', 'knowledge-search', { query: 'stair width', shelf: 'base_knowledge' }, ['base_knowledge', '"base"', 'office_shelf', 'project-list']),
   named('a shelf nobody knows in a list', 'document-list', { view: 'documents', shelf: 'base_knowledge' }, ['base_knowledge', 'office_shelf', 'project-list']),
