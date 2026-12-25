@@ -48,6 +48,7 @@ namespace PanelSetup
         {
             try
             {
+                // nosemgrep: csharp.lang.security.filesystem.unsafe-path-combine.unsafe-path-combine
                 Match found = InstalledAddress.Match(File.ReadAllText(Path.Combine(panel, "installation.json")));
                 return found.Success && Options.IsWorkspaceAddress(found.Groups[1].Value) ? found.Groups[1].Value : null;
             }

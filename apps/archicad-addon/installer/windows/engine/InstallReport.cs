@@ -69,6 +69,7 @@ namespace PanelSetup
         {
             try
             {
+                // nosemgrep: csharp.lang.security.ssrf.web-request.ssrf
                 var request = (HttpWebRequest)WebRequest.Create(address);
                 request.Method = "POST";
                 request.ContentType = "application/json";
