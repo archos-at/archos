@@ -655,7 +655,7 @@ export const organization: typeof en.organization = {
   audit: {
     title: 'Protokoll der Änderungen',
     description:
-      'Änderungen an Budgets, Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
+      'Änderungen an Budgets, KI-Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
     open: 'Protokoll ansehen',
     error: 'Das Protokoll konnte nicht geöffnet werden.',
   },

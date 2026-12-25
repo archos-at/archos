@@ -373,6 +373,11 @@ describe('the connection in the profile', () => {
     expect((await screen.findByRole('link', { name: 'Archicad einrichten' })).getAttribute('href')).toBe('/app/cad')
   })
 
+  it('says of a computer that is not there now that it is not connected, in the words it uses for one that is', async () => {
+    card([device({ live: false, lastSeenAt: '2026-12-24T10:00:00Z' })])
+    expect(await screen.findByText('Gerade nicht verbunden')).toBeInTheDocument()
+  })
+
   it('keeps the computers, and leads to the file for a further one', async () => {
     card([device()])
     expect(await screen.findByRole('button', { name: 'Verbindung beenden' })).toBeTruthy()

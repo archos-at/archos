@@ -643,7 +643,7 @@ export const organization = {
   audit: {
     title: 'Audit logs',
     description:
-      'Changes to budgets, models, settings and legal holds are recorded. The log opens in a new tab, where you can export it.',
+      'Changes to budgets, AI models, settings and legal holds are recorded. The log opens in a new tab, where you can export it.',
     open: 'View audit logs',
     error: 'Could not open the audit log viewer.',
   },

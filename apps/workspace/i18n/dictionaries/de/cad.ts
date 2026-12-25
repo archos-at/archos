@@ -557,7 +557,7 @@ export const cad: typeof en.cad = {
     deviceOf: { windows: 'Windows-Rechner', macos: 'Mac' },
     networkName: 'Rechnername „{name}“',
     stateLive: 'Jetzt verbunden',
-    stateAway: 'Läuft nicht',
+    stateAway: 'Gerade nicht verbunden',
     stateTrouble: 'Problem in Archicad',
     cancel: 'Abbrechen',
   },

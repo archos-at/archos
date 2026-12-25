@@ -540,7 +540,7 @@ export const cad = {
     deviceOf: { windows: 'Windows computer', macos: 'Mac' },
     networkName: 'computer name “{name}”',
     stateLive: 'Connected now',
-    stateAway: 'Not running',
+    stateAway: 'Not connected right now',
     stateTrouble: 'Problem in Archicad',
     cancel: 'Cancel',
   },
