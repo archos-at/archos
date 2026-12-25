@@ -6,12 +6,14 @@ import FAQ from '../components/FAQ.astro';
 import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
 import SectionIntro from '../components/SectionIntro.astro';
+import TextLink from '../components/TextLink.astro';
 import { navigation } from '../i18n/nav';
 import copy from '../i18n/pages/building-model';
 import { localePath, type Locale } from '../i18n/paths';
 import { t } from '../i18n/ui';
 import { shareCardPath } from '../lib/share-card-path';
 import { withName } from '../lib/identity';
+import { postOfPage } from '../lib/page-posts';
 
 interface Props {
   locale: Locale;
@@ -32,7 +34,9 @@ const checks = [law, geometry, standard, decisions];
   <CheckFlow words={c.flow} />
 
   <section class="ui-container ui-section">
-    <SectionIntro layout="split" title={c.problem.title} lead={c.problem.lead} text={c.problem.text} />
+    <SectionIntro layout="split" title={c.problem.title} lead={c.problem.lead} text={c.problem.text}>
+      <TextLink href={postOfPage('buildingModel', locale)} arrow>{c.problem.postLink}</TextLink>
+    </SectionIntro>
     <ul class="model-figures" role="list">
       {c.problem.figures.map((figure) => (
         <li>
