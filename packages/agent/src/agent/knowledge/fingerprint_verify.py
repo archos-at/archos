@@ -16,7 +16,7 @@ SLOT = "experience_verify"
 
 STATED_THRESHOLD = 0.1
 
-UNCHECKED_KEYS = frozenset({"building_class", "gebaeudeklasse"})
+UNCHECKED_KEYS = frozenset({"building_class"})
 
 MAX_QUOTES = 3
 
@@ -27,15 +27,6 @@ FACT_LABELS = {
     "work_type": "Art des Vorhabens",
     "oib_edition": "OIB-Richtlinien-Ausgabe, nach der geplant wurde",
 }
-FACT_LABELS.update(
-    {
-        "bundesland": FACT_LABELS["federal_state"],
-        "bauweise": FACT_LABELS["construction_method"],
-        "nutzungen": FACT_LABELS["uses"],
-        "vorhabensart": FACT_LABELS["work_type"],
-        "oib_ausgabe": FACT_LABELS["oib_edition"],
-    }
-)
 
 STATED_QUESTION = {
     "type": "noul",
