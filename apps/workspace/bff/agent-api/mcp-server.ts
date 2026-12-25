@@ -75,6 +75,7 @@ export const MCP_INSTRUCTIONS = [
   'Through this server you act for the signed-in person, with exactly the rights they have.',
   `${GUIDE_URI} says how the workspace fits together and how ids flow, ${GLOSSARY_URI} what the office’s German words mean.`,
   'project-list with `nameContains` finds a project, search-operations everything else.',
+  'People write pages here. A Notion page moves over as a page, never a file: document-upload `as: page` with the text as it came.',
   "Skills (office procedures; PowerPoint, Word, Excel, PDF) are at skill://<name>/SKILL.md, or skill-get `view: search`: load the one for the work.",
   'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
   IDEMPOTENCY_KEY_DESCRIPTION,
