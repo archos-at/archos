@@ -400,8 +400,4 @@ def strict_response_format(schema: Any) -> Any:
 
 
 def strict_json_response_format(schema: Any) -> dict[str, Any]:
-    from openai.lib._pydantic import to_strict_json_schema
-
-    response_format = strict_response_format(schema).to_model_kwargs()["response_format"]
-    strict = {**response_format["json_schema"], "schema": to_strict_json_schema(schema)}
-    return {**response_format, "json_schema": strict}
+    return strict_response_format(schema).to_model_kwargs()["response_format"]

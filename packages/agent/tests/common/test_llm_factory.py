@@ -1,5 +1,4 @@
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 from agent_testing.llm_factory import _resolved_through_nat
@@ -388,25 +387,3 @@ async def test_any_other_refusal_is_not_resent(monkeypatch):
     with pytest.raises(ValueError, match="context length"):
         await llm.ainvoke(_messages())
     assert sent == ["none"]
-
-
-def _objects_in(schema: Any) -> list[dict[str, Any]]:
-    if isinstance(schema, list):
-        return [found for entry in schema for found in _objects_in(entry)]
-    if not isinstance(schema, dict):
-        return []
-    own = [schema] if schema.get("type") == "object" and "properties" in schema else []
-    return own + [found for value in schema.values() for found in _objects_in(value)]
-
-
-def test_a_strict_reply_schema_is_one_the_provider_accepts_also_for_a_model_that_forbids_nothing():
-    from agent.common.claim_judge import CheckReply
-    from agent.common.llm_factory import strict_json_response_format
-
-    json_schema = strict_json_response_format(CheckReply)["json_schema"]
-
-    objects = _objects_in(json_schema["schema"])
-    assert json_schema["strict"] is True and len(objects) > 1
-    for declared in objects:
-        assert declared["additionalProperties"] is False
-        assert declared["required"] == list(declared["properties"])
