@@ -35,6 +35,7 @@ import { InAppLink } from './InAppLink'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
 import { useChatStore } from '../store'
 import { draftDownloadHref, draftFileName, draftLinkPath } from '../lib/draft-links'
+import { createListeners } from '@/shared/utils/listeners'
 
 const NO_FILE_REFERENCES: FileReferenceResolver = () => null
 
@@ -170,7 +171,7 @@ const claim: { value: string | null; owner: number | null; dismissed: boolean } 
   owner: null,
   dismissed: false,
 }
-const listeners = new Set<() => void>()
+const { subscribe: subscribeToClaim, emit: notify } = createListeners()
 
 let claimants = 0
 const nextClaimant = (): number => (claimants += 1)
@@ -181,15 +182,6 @@ const claimSnapshot = (): string =>
   claim.value !== null && claim.owner !== null && !claim.dismissed
     ? claimKey(claim.value, claim.owner)
     : ''
-
-const subscribeToClaim = (listener: () => void): (() => void) => {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-const notify = (): void => listeners.forEach((listener) => listener())
 
 const claimLink = (id: number, value: string): void => {
   if (claim.value !== value) {

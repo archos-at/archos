@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import type { ResourceRole } from '@/lib/sharing/types'
+import { createListeners } from '@/shared/utils/listeners'
 
 export type ThreadSharing = 'unknown' | 'private' | 'shared'
 
@@ -14,18 +15,7 @@ const facts = new Map<string, 'private' | 'shared'>()
 const turnActors = new Map<string, TurnActor>()
 const threadRoles = new Map<string, ResourceRole>()
 const revisions = new Map<string, number>()
-const listeners = new Set<() => void>()
-
-function emit(): void {
-  for (const listener of listeners) listener()
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+const { subscribe, emit } = createListeners()
 
 export function publishThreadSharing(conversationId: string, shared: boolean): void {
   const next = shared ? 'shared' : 'private'

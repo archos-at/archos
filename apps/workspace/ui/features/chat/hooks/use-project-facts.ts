@@ -2,20 +2,12 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 import { projectFactResolver, type ProjectFactResolver } from '@/lib/project-profile/answer-bindings'
+import { createListeners } from '@/shared/utils/listeners'
 
 type Entry = { state: 'loading' } | { state: 'ready'; resolve: ProjectFactResolver } | { state: 'failed' }
 
 const entries = new Map<string, Entry>()
-const listeners = new Set<() => void>()
-
-const notify = () => listeners.forEach((listener) => listener())
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+const { subscribe, emit: notify } = createListeners()
 
 async function load(projectId: string): Promise<void> {
   entries.set(projectId, { state: 'loading' })
