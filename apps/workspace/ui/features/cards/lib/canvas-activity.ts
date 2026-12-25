@@ -5,55 +5,26 @@ import type {
   PersonKind,
   UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
+import type {
+  CanvasChangedItemData,
+  CanvasCreatedItemData,
+  CanvasDeletedItemData,
+  CanvasDocumentData,
+  CanvasFieldChangeData,
+  CanvasProposedItemData,
+  CanvasRepliedItemData,
+} from '@/shared/cards/schemas'
 import type { CardDecision } from '../card-decision'
 
-export interface CanvasProposedItem {
-  action: 'proposed'
-  annotation_id: string
-  number: number
-  page: number
-  shape: 'point' | 'region'
-  x: number
-  y: number
-  w?: number | null
-  h?: number | null
-  kind: AnnotationKind
-  body: string
-}
+type Performed<Item extends { action?: string }> = Item & Required<Pick<Item, 'action'>>
 
-export interface CanvasCreatedItem extends Omit<CanvasProposedItem, 'action'> {
-  action: 'created'
-}
-
-export interface CanvasFieldChange {
-  field: 'status' | 'assignee' | 'due_on' | 'kind' | 'body'
-  before?: string | null
-  after?: string | null
-  before_label?: string | null
-  after_label?: string | null
-}
-
-export interface CanvasChangedItem {
-  action: 'changed'
-  annotation_id: string
-  number: number
-  status: AnnotationStatus
-  changes: CanvasFieldChange[]
-  note: string
-}
-
-export interface CanvasDeletedItem {
-  action: 'deleted'
-  number: number
-  body: string
-}
-
-export interface CanvasRepliedItem {
-  action: 'replied'
-  annotation_id: string
-  number: number
-  excerpt: string
-}
+export type CanvasProposedItem = Performed<CanvasProposedItemData>
+export type CanvasCreatedItem = Performed<CanvasCreatedItemData>
+export type CanvasChangedItem = Performed<CanvasChangedItemData>
+export type CanvasDeletedItem = Performed<CanvasDeletedItemData>
+export type CanvasRepliedItem = Performed<CanvasRepliedItemData>
+export type CanvasFieldChange = CanvasFieldChangeData
+export type CanvasActivityDocument = CanvasDocumentData
 
 export type CanvasActivityItem =
   | CanvasProposedItem
@@ -64,17 +35,8 @@ export type CanvasActivityItem =
 
 export type CanvasSetItem = CanvasProposedItem | CanvasCreatedItem
 
-export type CanvasDocumentShelf = 'project' | 'office' | 'session'
-
-export interface CanvasActivityDocument {
-  id: string
-  name: string
-  shelf?: CanvasDocumentShelf | null
-  project_id?: string | null
-}
-
 export interface DocumentPlace {
-  source: CanvasDocumentShelf
+  source: NonNullable<CanvasDocumentData['shelf']>
   projectId: string | null
 }
 

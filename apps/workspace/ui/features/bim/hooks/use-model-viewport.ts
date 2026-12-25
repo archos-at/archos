@@ -443,6 +443,7 @@ export function useModelViewport({
       colorOverrides,
       isolatedExpressIds: inside ? resolveIsolation(null, edits.isolated) : isolatedExpressIds,
       framedExpressIds,
+      isolatedByPersonExpressIds: edits.isolated,
       hiddenExpressIds: edits.hidden,
       boxedExpressId: edits.boxed ?? null,
       selectedExpressId,

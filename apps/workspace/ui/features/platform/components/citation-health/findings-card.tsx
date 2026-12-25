@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
@@ -24,8 +24,6 @@ import type { FindingCopy, FindingDto, FindingSeverity } from '../../lib/citatio
 import { SectionHeader } from './section-header'
 
 const FINDINGS_VISIBLE = 3
-
-const SEVERITY_RANK: Record<FindingSeverity, number> = { error: 0, warn: 1, info: 2 }
 
 const FINDING_STYLE: Record<FindingSeverity, { icon: LucideIcon; tone: StatCardIconTone }> = {
   error: { icon: AlertTriangle, tone: 'destructive' },
@@ -87,19 +85,7 @@ export function FindingsCard({
   const [expanded, setExpanded] = useState(false)
   const rowsRef = useRef<HTMLUListElement>(null)
   useHeightGlide(rowsRef, expanded)
-  const sorted = useMemo(
-    () =>
-      findings
-        .filter((finding) => finding.id !== 'all_clear')
-        .map((finding, index) => ({ finding, index }))
-        .sort(
-          (a, b) =>
-            SEVERITY_RANK[a.finding.severity] - SEVERITY_RANK[b.finding.severity] ||
-            a.index - b.index
-        )
-        .map(({ finding }) => finding),
-    [findings]
-  )
+  const sorted = findings.filter((finding) => finding.id !== 'all_clear')
   const allClear = findings.find((finding) => finding.id === 'all_clear')
 
   if (sorted.length === 0 && !allClear) return null

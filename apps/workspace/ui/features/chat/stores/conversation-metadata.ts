@@ -2,7 +2,6 @@ import type { StateCreator } from 'zustand'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
 import { getActiveLocale } from '@/i18n'
-import { updateConversationInList } from '../lib/conversation-updates'
 import { getConversationsClient } from '../lib/conversations-client-access'
 import { isRenamed, named, settledTitle } from '../lib/conversation-title'
 
@@ -18,7 +17,6 @@ export const createConversationMetadataSlice: StateCreator<
     SessionsSlice,
     | 'updateConversationTitle'
     | 'maybeGenerateConversationName'
-    | 'saveDataSourcesToConversation'
     | 'markConversationShared'
   >
 > = (set, get) => {
@@ -96,25 +94,6 @@ export const createConversationMetadataSlice: StateCreator<
         settle()
         console.warn('[maybeGenerateConversationName] Failed to generate name:', err)
       })
-  },
-
-  saveDataSourcesToConversation: (ids: string[]) => {
-    const { currentConversation, conversations } = get()
-    if (!currentConversation) return
-
-    const updatedConversation: Conversation = {
-      ...currentConversation,
-      enabledDataSourceIds: ids,
-    }
-
-    set(
-      {
-        currentConversation: updatedConversation,
-        conversations: updateConversationInList(conversations, updatedConversation),
-      },
-      false,
-      'saveDataSourcesToConversation'
-    )
   },
   }
 }

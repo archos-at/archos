@@ -30,7 +30,7 @@ function place(camera: CameraLike, { position, target }: Pose): void {
 }
 
 export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
-  const { walking, onWalkStandRef, planarRef, rendererRef, canvasRef, isolatedRef, hiddenPickOption, requestFrame, runCameraLoop } = viewer
+  const { walking, onWalkStandRef, planarRef, rendererRef, isolatedRef, hiddenPickOption, raycastAt, requestFrame, runCameraLoop } = viewer
   const walkingRef = useRef(walking)
   walkingRef.current = walking
   const [standing, setStanding] = useState(false)
@@ -81,17 +81,8 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
 
   const standAt = useCallback((clientX: number, clientY: number): boolean => {
     const renderer = rendererRef.current
-    const canvas = canvasRef.current
-    if (!renderer?.raycastScene || !canvas) return false
-    const rect = canvas.getBoundingClientRect()
-    let hit: { point: Vec3; normal: Vec3 } | null = null
-    try {
-      hit = renderer.raycastScene(clientX - rect.left, clientY - rect.top, { isolatedIds: isolatedRef.current, ...hiddenPickOption() })?.intersection ?? null
-    } catch {
-      hit = null
-    }
-    const floor = floorAt(hit)
-    if (!floor) return false
+    const floor = floorAt(raycastAt(clientX, clientY)?.intersection ?? null)
+    if (!renderer || !floor) return false
     const camera = renderer.getCamera()
     camera.stopInertia()
     if (!standingRef.current) {
@@ -109,7 +100,7 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
     void camera.animateTo(pose.position, pose.target, cameraMoveDuration())
     runCameraLoop()
     return true
-  }, [rendererRef, canvasRef, isolatedRef, hiddenPickOption, stand, runCameraLoop])
+  }, [rendererRef, isolatedRef, hiddenPickOption, raycastAt, stand, runCameraLoop])
 
   const standAtPlan = useCallback((x: number, z: number): boolean => {
     const camera = rendererRef.current?.getCamera()

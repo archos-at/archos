@@ -15,6 +15,8 @@ import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
 import { findDocumentForSession, getAccessibleDocument } from '@/lib/documents/access'
 import { internalRead, type DocumentReader } from '@/lib/documents/document-reader'
+import { personOf, UNKNOWN_AUTHOR } from '@/lib/annotations/bcf-round-trip'
+import { resolvePeople } from '@/lib/sharing/directory'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import type { Document } from '@/lib/db/schema/documents'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -238,13 +240,24 @@ async function revisionSiblingIds(
   return ids.includes(model.id) ? ids : [...ids, model.id]
 }
 
+async function confirmationsWithPeople(session: AuthorizedSession, projectId: string) {
+  const confirmations = await listBimCheckConfirmations(
+    session.organizationId,
+    projectId,
+    await modelListReader(session, projectId)
+  )
+  const people = await resolvePeople(session.organizationId, confirmations.map((entry) => entry.confirmedBy))
+  return { confirmations, people }
+}
+
 export async function listAccessibleCheckConfirmations(
   session: AuthorizedSession,
   projectId: string
-): Promise<BimStoredConfirmation[]> {
+): Promise<(BimStoredConfirmation & { confirmedByName: string | null })[]> {
   assertIfcModelsEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
-  return listBimCheckConfirmations(session.organizationId, projectId, await modelListReader(session, projectId))
+  const { confirmations, people } = await confirmationsWithPeople(session, projectId)
+  return confirmations.map((entry) => ({ ...entry, confirmedByName: people.get(entry.confirmedBy)?.name ?? null }))
 }
 
 function assertModelInProject(model: BimModelHeader, projectId: string): void {
@@ -317,7 +330,7 @@ export async function exportAccessibleComplianceBcf(
     : await resolveModelByName(session, projectId, input.modelName ?? '')
   assertModelInProject(model, projectId)
 
-  const [result, confirmations, project] = await Promise.all([
+  const [result, { confirmations, people }, project] = await Promise.all([
     runBimQuery(
       {
         op: 'compliance',
@@ -326,7 +339,7 @@ export async function exportAccessibleComplianceBcf(
       },
       { modelId: model.id, organizationId: session.organizationId }
     ),
-    listBimCheckConfirmations(session.organizationId, projectId, await modelListReader(session, projectId)),
+    confirmationsWithPeople(session, projectId),
     findProjectInOrg(projectId, session.organizationId),
   ])
 
@@ -335,7 +348,7 @@ export async function exportAccessibleComplianceBcf(
     confirmations.map((entry) => ({
       ruleId: entry.ruleId,
       modelId: entry.modelId,
-      confirmedBy: entry.confirmedBy,
+      confirmedBy: personOf(people, entry.confirmedBy) ?? UNKNOWN_AUTHOR,
       note: entry.note,
       confirmedAt: entry.confirmedAt.toISOString(),
     })),

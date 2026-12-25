@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { locales } from '@/i18n/config'
+import { calendarDaySchema } from '@/lib/calendar-day'
 import { DELETED_FOLDER_CONTENT_POLICIES } from '@/lib/authz/folder-access-rule'
 import { budgetLimitSchema } from '@/lib/budgets/platform-contract'
 import { ACCESS_LOG_MAX_LIMIT, DOWNLOAD_LOG_KINDS } from '@/lib/download-log/kinds'
@@ -49,18 +50,12 @@ export const deletedFolderContentSchema = z.object({
   policy: z.enum(DELETED_FOLDER_CONTENT_POLICIES),
 })
 
-const day = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .transform((value) => new Date(`${value}T00:00:00.000Z`))
-  .refine((date) => !Number.isNaN(date.getTime()))
-
 export const downloadLogQuerySchema = z.object({
   userId: z.string().min(1).max(128).optional(),
   document: z.string().trim().min(1).max(200).optional(),
   kind: z.enum(DOWNLOAD_LOG_KINDS).optional(),
-  from: day.optional(),
-  to: day.optional(),
+  from: calendarDaySchema.optional(),
+  to: calendarDaySchema.optional(),
   cursor: z.string().min(1).max(500).optional(),
   limit: z.coerce.number().int().min(1).max(ACCESS_LOG_MAX_LIMIT).optional(),
 })

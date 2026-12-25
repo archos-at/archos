@@ -27,8 +27,8 @@ import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
   CALLOUT_SLOT_INDEX,
+  cardMarkersApart,
   hasPlacedCalloutMarker,
-  onceEachCardMarker,
   remarkCardMarkers,
   unplacedCardIndices,
 } from '@/features/cards/card-markers'
@@ -100,7 +100,6 @@ export function useAgentResponseController({
   degradedReasons,
   skillsActivated,
   skillsHidden,
-  showReasoning = false,
   messageId,
   isStreaming = false,
   routingDecision,
@@ -218,7 +217,7 @@ export function useAgentResponseController({
     body,
     entries: sourceEntries,
     numbers: splitNumbers,
-  } = useMemo(() => splitAnswerBody(onceEachCardMarker(drawnContent)), [drawnContent])
+  } = useMemo(() => splitAnswerBody(cardMarkersApart(drawnContent)), [drawnContent])
   const citationNumbersKey = [...new Set([...splitNumbers, ...wireCitationNumbers(citations)])]
     .sort((a, b) => a - b)
     .join(',')
@@ -607,7 +606,6 @@ export function useAgentResponseController({
     degradedReasons,
     skillsActivated,
     skillsHidden,
-    showReasoning,
     messageId,
     routingDecision,
     stopped,

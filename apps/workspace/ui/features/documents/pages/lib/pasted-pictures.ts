@@ -60,9 +60,3 @@ export function sortedPictures(body: HTMLElement, origin: string): PastedPicture
   besideTheirLines(body)
   return { files, leftOut }
 }
-
-export function holdsWords(html: string): boolean {
-  const pasted = new DOMParser().parseFromString(html, 'text/html')
-  for (const element of pasted.querySelectorAll('style, script, title')) element.remove()
-  return (pasted.body.textContent ?? '').trim() !== ''
-}

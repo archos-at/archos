@@ -1,7 +1,6 @@
 import type { JSX } from 'react'
 
 import { Boxes, MonitorX } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
@@ -25,7 +24,6 @@ export function StageCanvas({
   isLoading,
   error,
   onRetry,
-  onClose,
   onSeeElements,
   hasModels,
   model,
@@ -38,7 +36,6 @@ export function StageCanvas({
   isLoading: boolean
   error: string | null
   onRetry: () => void
-  onClose?: () => void
   onSeeElements?: () => void
   hasModels: boolean
   model: { status: string; errorMessage: string | null } | null
@@ -70,13 +67,6 @@ export function StageCanvas({
         icon={Boxes}
         title={t('empty.title')}
         description={t('empty.description')}
-        action={
-          onClose ? (
-            <Button type="button" size="sm" variant="secondary" onClick={onClose}>
-              {t('empty.action')}
-            </Button>
-          ) : undefined
-        }
       />
     )
   }

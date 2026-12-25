@@ -41,7 +41,7 @@ import { ChangesRow } from './change-panel'
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { previewUrl, surface } = state
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showMark, showPage, shownFinding, t, wellSeen } = state
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
   return (
     <div data-testid="file-preview-rail" className="flex flex-col">
               <ThreadRailViews
@@ -90,7 +90,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 {canCollaborate && (
                   <InspectorGroup className="mb-2" data-testid="file-preview-responsible">
                     <Item className="gap-2.5 px-3 py-2 hover:bg-transparent">
-                      <AssignmentFaces assignees={file.assignees} faceOnly />
+                      <AssignmentFaces assignees={file.assignees} />
                       <ItemContent>
                         <ItemTitle className="text-name">
                           {responsibleNames || t('assignment.unassigned')}
@@ -187,7 +187,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 />
               )}
 
-              {showMetadataPanel && hasVisualContent && (
+              {hasVisualContent && (
                 <PageReadings
                   details={details}
                   loading={detailsLoading}

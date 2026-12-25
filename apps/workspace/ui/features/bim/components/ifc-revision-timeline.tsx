@@ -113,7 +113,7 @@ export function IfcRevisionTimeline({
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                {date.format(new Date(revision.model.updatedAt))}
+                {date.format(new Date(revision.model.arrivedAt))}
               </p>
 
               {revision.delta ? (

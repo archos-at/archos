@@ -53,8 +53,7 @@ export interface FileShelf {
   canManage: boolean
   folderAccess?: ShelfFolderAccess
   bin?: { href: string }
-  openPoints?: { href: string }
-  inboundMail?: { href: string; waiting: number | null; more: boolean; openAddress: () => void }
+  inboundMail?: { openAddress: () => void }
   canCollaborate: boolean
   currentUserId?: string
   askAbout?: (file: FileItem) => void

@@ -257,6 +257,31 @@ describe('useLevelListing', () => {
     expect(result.current.error).toBe(false)
   })
 
+  it('says the level could not be read when a quiet reload overtakes the first read and fails', async () => {
+    let requests = 0
+    server.use(
+      http.get('/api/documents', () => {
+        requests += 1
+        return requests === 1 ? new Promise<Response>(() => undefined) : new HttpResponse(null, { status: 503 })
+      })
+    )
+    const { result } = renderHook(() => useLevelListing({ request: request(), resetKey: 'folder:root' }))
+    await waitFor(() => expect(requests).toBe(1))
+    await act(() => result.current.reload())
+    expect(result.current.isLoading).toBe(false)
+    expect(result.current.error).toBe(true)
+  })
+
+  it('keeps the rows, and says nothing, when a quiet reload of them fails', async () => {
+    server.use(http.get('/api/documents', () => HttpResponse.json({ documents: [row('a')], nextCursor: null })))
+    const { result } = renderHook(() => useLevelListing({ request: request(), resetKey: 'folder:root' }))
+    await waitFor(() => expect(ids(result.current.files)).toEqual(['a']))
+    server.use(http.get('/api/documents', () => new HttpResponse(null, { status: 503 })))
+    await act(() => result.current.reload())
+    expect(ids(result.current.files)).toEqual(['a'])
+    expect(result.current.error).toBe(false)
+  })
+
   it('reads nothing while there is no level to read', async () => {
     let requests = 0
     server.use(

@@ -1,6 +1,7 @@
 export const CARD_SHELL = 'border-transparent bg-muted/40 shadow-none'
 
-/** Stacked for a thumb; beside each other for a mouse in a narrow window, where they fill the line. */
+// A decision in flight sets `aria-disabled`, not `disabled`, so focus stays on the pressed button;
+// `StackedLabel` keeps that button as wide as its longer label.
 export const DECISION_ROW =
   'flex flex-wrap gap-2 max-sm:pointer-coarse:flex-col max-sm:pointer-coarse:flex-nowrap sm:items-center sm:justify-end [&>p]:max-sm:basis-full'
 

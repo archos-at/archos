@@ -97,7 +97,7 @@ export interface FolderUploadPlanInput {
   currentFolderId: string | null
   digests?: ReadonlyMap<File, string>
   screening?: PlanScreening
-  revisionOffers?: ReadonlyMap<string, RevisionCandidateMatch>
+  revisionOffers?: ReadonlyMap<File, RevisionCandidateMatch>
   revisionChoices?: ReadonlyMap<File, RevisionChoice>
   conflictChoices?: ReadonlyMap<File, ConflictChoice>
   refusalOf?: (file: File) => UploadRefusal | null
@@ -348,13 +348,13 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
 
 function contestedOffers(
   files: readonly File[],
-  offers: ReadonlyMap<string, RevisionCandidateMatch> | undefined,
+  offers: ReadonlyMap<File, RevisionCandidateMatch> | undefined,
 ): ReadonlySet<File> {
   const contested = new Set<File>()
   if (!offers) return contested
   const byDocument = new Map<string, File[]>()
   for (const file of files) {
-    const offer = offers.get(file.name)
+    const offer = offers.get(file)
     if (offer) byDocument.set(offer.candidates[0].id, [...(byDocument.get(offer.candidates[0].id) ?? []), file])
   }
   for (const group of byDocument.values()) {
@@ -368,7 +368,7 @@ function contestedOffers(
 }
 
 function withRevision(planned: PlannedFile, input: FolderUploadPlanInput, contested: ReadonlySet<File>): PlannedFile {
-  const offer = planned.action === 'new' ? input.revisionOffers?.get(planned.file.name) : undefined
+  const offer = planned.action === 'new' ? input.revisionOffers?.get(planned.file) : undefined
   if (!offer) return planned
   const candidates: RevisionTarget[] = offer.candidates.map((candidate) => ({
     id: candidate.id,

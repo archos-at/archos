@@ -21,6 +21,7 @@ export interface PastingPage extends EditedPage {
   readonly undo: () => void
   readonly uploads: UploadInHand[]
   readonly failed: string[]
+  readonly leftBehind: string[]
   readonly leftOut: number[]
 }
 
@@ -40,6 +41,7 @@ export { closeEditedPages }
 export function pastingPage(markdown: string): PastingPage {
   const uploads: UploadInHand[] = []
   const failed: string[] = []
+  const leftBehind: string[] = []
   const leftOut: number[] = []
   const upload = (file: File) =>
     new Promise<JSONContent>((resolve, reject) => {
@@ -50,7 +52,7 @@ export function pastingPage(markdown: string): PastingPage {
       })
     })
   const page = editPage(markdown, undefined, {
-    files: { upload, onFailed: ({ name }) => void failed.push(name), waiting: (name) => `… ${name}` },
+    files: { upload, onFailed: ({ name }) => void failed.push(name), onLeftBehind: (files) => void leftBehind.push(...files.map(({ name }) => name)), waiting: (name) => `… ${name}` },
     onPicturesLeftOut: (count) => void leftOut.push(count),
   })
   const { editor } = page
@@ -60,6 +62,7 @@ export function pastingPage(markdown: string): PastingPage {
     ...page,
     uploads,
     failed,
+    leftBehind,
     leftOut,
     paste: (clipboard) => void send('paste', 'clipboardData', clipboard),
     drop: (clipboard, { pos, inside = -1, y = 0 }) => {

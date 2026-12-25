@@ -900,7 +900,7 @@
       "properties": {
         "glass_area": {
           "$ref": "#/$defs/DimensionCheck",
-          "description": "Lichteintrittsfl\u00e4che (m\u00b2) vs the \u226510% requirement"
+          "description": "Lichteintrittsfl\u00e4che (m\u00b2) vs the \u226512% requirement"
         },
         "note": {
           "anyOf": [

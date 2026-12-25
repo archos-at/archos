@@ -83,7 +83,7 @@ const MODEL: BimModelHeaderView = {
   summary: SUMMARY,
   extractedAt: null,
   newerVersion: null,
-  updatedAt: '2026-08-04T08:34:00Z',
+  arrivedAt: '2026-08-04T08:34:00Z',
 }
 
 const NEWER_COMES_AFTER_MS = 20_000

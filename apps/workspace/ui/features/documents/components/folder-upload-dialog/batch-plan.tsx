@@ -40,8 +40,7 @@ export function BatchPlan({
   const t = useTranslations(filesCopy)
   return (
     <div className="space-y-4 pb-4">
-      {/* Two by two at every width: stacked one per row on a phone, the four
-          numbers pushed the decision off the first screen. */}
+      {/* Two by two on a phone too, so the decision stays on the first screen. */}
       <div className="grid grid-cols-2 gap-2">
         <PlanCount icon={FilePlus2} tone="success" count={counts.new} label={t('folderUpload.counts.new')} testId="folder-upload-count-new" />
         <PlanCount

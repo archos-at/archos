@@ -141,6 +141,7 @@ export const platform: typeof en.platform = {
       check: 'Vergleichen Sie jeden Eintrag mit seiner Quelle und markieren Sie ihn als richtig oder nicht richtig.',
       wrong: 'Einige Einträge stimmen nicht. Lehnen Sie den Antrag ab, damit sie in einem neuen Antrag korrigiert werden.',
       approve: 'Alle Einträge sind geprüft. Geben Sie den Antrag frei; danach kommt er in die Vorschau.',
+      awaiting: 'Alle Einträge sind geprüft. Eine Freigabe fehlt noch als: {roles}. Danach kommt er in die Vorschau.',
       preview: 'Freigegeben. Veröffentlichen Sie ihn zuerst in die Vorschau: Die Büros sehen ihn noch nicht.',
       stable: 'In der Vorschau. Wenn alles passt, veröffentlichen Sie ihn: Ab dann lesen ihn alle für dieses Land berechtigten Büros.',
       published: 'Veröffentlicht. Die für dieses Land berechtigten Büros lesen ihn. Stimmt etwas nicht, nehmen Sie ihn zurück.',
@@ -158,6 +159,8 @@ export const platform: typeof en.platform = {
       open: 'Noch zu prüfen: {count}',
       alone: 'Sie haben in diesem Antrag geschrieben: eine zweite Person gibt ihn frei, oder Sie geben ihn mit Grund ohne Zweitprüfung frei.',
       wrong: 'Nicht richtig: {count}. Ein Antrag mit falschem Eintrag kann nicht freigegeben werden.',
+      otherRole: 'Freigabe fehlt noch als: {roles}. Diese Rolle haben Sie nicht, daher gibt eine andere Person frei.',
+      inRole: 'Freigabe fehlt noch als: {roles}. Sie geben frei als: {role}.',
     },
     warnings: {
       country_states_no_coverage:
@@ -203,6 +206,7 @@ export const platform: typeof en.platform = {
       rejected: 'Nicht richtig',
     },
     failed: 'Das hat nicht geklappt: {reason}',
+    noAnswer: 'Der Server hat nicht geantwortet. Prüfen Sie den Stand des Antrags, bevor Sie es noch einmal versuchen.',
     cancel: 'Abbrechen',
     rollbackReason: 'In der Plattformansicht zurückgenommen',
     steps: {
@@ -217,6 +221,7 @@ export const platform: typeof en.platform = {
     },
     done: {
       approve: 'Freigegeben.',
+      awaiting: 'Ihre Freigabe ist vermerkt. Sie fehlt noch als: {roles}.',
       reject: 'Abgelehnt.',
       preview: 'In der Vorschau veröffentlicht.',
       stable: 'Veröffentlicht. Berechtigte Büros lesen ihn ab jetzt.',
@@ -337,6 +342,7 @@ export const platform: typeof en.platform = {
       work: 'Werk',
       newWork: 'Ein neues Werk',
       pickWork: 'Werk wählen',
+      worksError: 'Die Werke dieses Landes konnten nicht geladen werden.',
       workTitle: 'Titel des Werks',
       designation: 'Kurzbezeichnung (optional)',
       kind: 'Was es ist',
@@ -372,6 +378,7 @@ export const platform: typeof en.platform = {
     works: {
       addTitle: 'Dokument hinzufügen',
       addDescription: 'Ein Dokument wird zum Text einer Ausgabe, in einem Änderungsantrag, den die Prüfung freigibt. Offene Entwürfe stehen hier.',
+      readOnly: 'Sie können die Werke dieses Landes ansehen, aber keine Dokumente hinzufügen.',
       attach: 'Text anhängen',
       title: 'Werke und Ausgaben mit Text',
       description: 'Jede Ausgabe mit dem Text, den die Büros lesen, oder dem Antrag, in dem er noch steckt.',
@@ -420,9 +427,14 @@ export const platform: typeof en.platform = {
     },
     quality: {
       title: 'Qualität',
-      description: 'Prüffragen mit erwarteter Antwort, die bei jeder Veröffentlichung laufen.',
+      description: 'Prüffragen mit erwarteter Antwort und wie die Antworten im letzten Lauf abschnitten.',
       emptyTitle: 'Noch keine Prüffragen',
       none: 'Für dieses Land gibt es noch keine Prüffragen und keinen Lauf. Sobald Prüffragen als Einträge vorliegen, steht ihr letztes Ergebnis hier.',
+      questions: '{count, plural, one {# Prüffrage} other {# Prüffragen}} veröffentlicht.',
+      noRun: 'Noch kein Lauf.',
+      finished: 'Letzter Lauf am {date}: {passed} von {cases} bestanden.',
+      running: 'Lauf vom {date}: {settled} von {cases} bisher beantwortet, davon {passed} bestanden.',
+      inPreview: 'Er stellte die Prüffragen eines Änderungsantrags in der Vorschau.',
     },
   },
   orgUsage: {
@@ -530,6 +542,8 @@ export const platform: typeof en.platform = {
       '{count, plural, one {# Dokument wird} other {# Dokumente werden}} neu indexiert. Der Status aktualisiert sich laufend.',
     bulkReingestNothing: 'Keines der gewählten Dokumente ist noch im Korpus',
     bulkReingestFailed: 'Neuindexierung konnte nicht gestartet werden',
+    reingestSlow: 'Die Neuindexierung dauert länger. Diese Liste aktualisiert sich nicht mehr von selbst.',
+    reingestCheckAgain: 'Weiter prüfen',
     reingestConfirmTitle: '{count, plural, one {# Dokument} other {# Dokumente}} neu indexieren?',
     reingestConfirmDescription:
       'Die Abschnitte werden komplett neu aufgebaut, auch wenn sich die Datei nicht geändert hat. Bis ein Dokument fertig ist, können Antworten es nicht verwenden.',
@@ -1802,7 +1816,7 @@ export const platform: typeof en.platform = {
         meaning:
           '{sources} verschiedene Quelle(n) wurden in {turns} Turn(s) zitiert, keine davon liegt im Basiskorpus oder im Normenkatalog. Am häufigsten: {subject}.',
         action:
-          'Arbeiten Sie die Liste „Quellen zum Ergänzen“ unten ab. {automatic} davon sind RIS-Verweise, bei denen nur der Rechtsrang zu bestätigen ist; der Rest sind Dokumente, deren PDF Sie beisteuern müssen.',
+          'Arbeiten Sie die Liste „Quellen zum Ergänzen“ unten ab. {automatic} davon sind aus dem RIS zitiert, der Rest sind Dokumente mit Namen. Jede kommt in ihr Land und wird dort geprüft.',
       },
       sources_unretrievable: {
         title: 'Vorhandene Quellen erreichen die Antworten nicht',
@@ -1863,8 +1877,8 @@ export const platform: typeof en.platform = {
       'Quellen, die Antworten immer wieder zitieren und die die Prüfung nicht bestätigen konnte, abgeglichen mit dem Bestand der Plattform. Meistzitierte zuerst.',
     missingCited: '{turns} Turn(s) · {organizations} Org.',
     missingCaveat:
-      'Jede Schaltfläche öffnet die zuständige Verwaltung und legt die Kennung in die Zwischenablage. Ein PDF muss von Ihnen kommen, und ein Eintrag im Normenkatalog braucht bestätigten Rechtsrang und Bundesland, bevor {productName} ihn als verbindlich zitieren darf.',
-    missingReadOnly: 'Zum Ergänzen von Quellen braucht es die Berechtigung, Plattformwissen zu schreiben, oder für den Normenkatalog, Plattform-Einstellungen zu verwalten.',
+      'Jede Schaltfläche öffnet die Länder und legt die Kennung in die Zwischenablage. Fügen Sie die Quelle dort als Dokument ihres Landes hinzu; eine zweite Person prüft sie, bevor {productName} sie zitieren darf.',
+    missingReadOnly: 'Zum Ergänzen von Quellen braucht es die Berechtigung, Plattformwissen zu schreiben.',
     shownOfTotal: '{shown} von {total} angezeigt.',
     missingInventoryUnknown:
       'Der Bestand der Plattform konnte nicht geprüft werden. Ob diese Quellen schon vorhanden sind, ist offen; Ergänzen ist ausgeblendet, bis die Prüfung wieder klappt.',
@@ -1886,7 +1900,7 @@ export const platform: typeof en.platform = {
     },
     missingActions: {
       upload_to_base_knowledge: 'Zum Basiswissen hinzufügen',
-      add_to_norm_catalog: 'Zum Normenkatalog hinzufügen',
+      add_to_norm_catalog: 'Zum Basiswissen hinzufügen',
       investigate_retrieval: 'Indexierung prüfen',
       none: 'Außerhalb des Korpus',
       inventory_unknown: 'Bestand nicht abrufbar',

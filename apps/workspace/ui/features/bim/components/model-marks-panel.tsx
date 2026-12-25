@@ -43,6 +43,7 @@ function noticeText(t: Translate, notice: MarksNotice | null): string | null {
       return [
         notice.notices.selectionCut ? t('marks.notice.selectionCut') : null,
         notice.notices.visibilityDropped ? t('marks.notice.visibilityDropped') : null,
+        notice.notices.boxDropped ? t('marks.notice.boxDropped') : null,
         notice.notices.noSnapshot ? t('marks.notice.noSnapshot') : null,
       ]
         .filter(Boolean)

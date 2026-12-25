@@ -10,15 +10,7 @@ import { FILE_LIST_DATE_WIDTH } from './file-list-layout'
 export function FileListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div className="@container/filelist space-y-1 px-2 pb-4 pt-6 md:-mx-2 md:px-0" data-testid="file-list-skeleton">
-      {/*
-        THE COLUMN HEADINGS ARE PART OF THE SHAPE.
-        This drew rows and no header, so the detail view's first frame was six
-        grey lines that then jumped down by a header's height the moment the
-        answer arrived — on the one view a reader chooses precisely because it
-        is dense and stable. The headings are real words, not grey bars: they
-        are known before the listing is, and they tell a reader what they are
-        about to be looking at while they wait for it.
-      */}
+      {/* Real words, not grey bars: the headings are known before the listing. */}
       <FileListSkeletonHeader />
       {Array.from({ length: rows }).map((_, index) => (
         <div key={index} className="flex items-center gap-2.5 px-2 py-1.5">

@@ -196,19 +196,6 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
         )
       )}
 
-      {/* THE DECISION ROW. „Übernehmen“ comes FIRST, in the DOM and on screen:
-          the reader meets the decision before the alternatives, and a screen
-          reader announces it first. On a phone the three stack, each full
-          width and one height (44px under a coarse pointer, set by the button
-          itself), so the primary is a target the thumb cannot miss and sits in
-          the same place on every proposal card instead of wherever a wrapped
-          row happened to drop it. From `sm` they are one row, right-aligned
-          beside the question.
-
-          BUSY, NOT DISABLED, while a press is in flight: `disabled` on the
-          button the reader just pressed dropped their focus to <body>.
-          `aria-disabled` keeps it, the handler ignores a second press, and
-          `StackedLabel` keeps the button as wide as its longer label. */}
       {proposal?.canDecide && accept !== null && acceptBlocked && (
         <p className="card-caption text-muted-foreground" data-testid="proposal-accept-blocked">
           {acceptBlocked}

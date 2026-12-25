@@ -167,7 +167,6 @@ export const collaboration: typeof en.collaboration = {
         'Alle in Ihrer Organisation können ebenfalls mitlesen und mitschreiben.',
       viaVisibilityPrivate: 'Nur die hier aufgeführten Personen.',
       namedHeading: 'Namentlich eingeladen',
-      derivedMore: 'und {count, plural, one {eine weitere} other {# weitere}}',
     },
   },
 
@@ -273,6 +272,7 @@ export const collaboration: typeof en.collaboration = {
       label: 'Weitergeben',
       done: '{name} hat es jetzt.',
       nobody: 'Hier kann sonst niemand antworten.',
+      failed: 'Die Personen konnten nicht geladen werden.',
     },
     shelf: {
       label: 'Weggelegtes',
@@ -319,12 +319,6 @@ export const collaboration: typeof en.collaboration = {
       previous: 'Vorige',
       next: 'Nächste',
     },
-    verb: {
-      answer: 'Antworten',
-      decide: 'Entscheiden',
-      settle: 'Erledigen',
-      look: 'Ansehen',
-    },
     entryMore: '+ {count} weitere',
     bell: {
       late: '{count} überfällig',
@@ -357,12 +351,7 @@ export const collaboration: typeof en.collaboration = {
     filters: {
       ariaLabel: 'Postfach filtern',
     },
-    archive: 'Archivieren',
     undo: 'Rückgängig',
-    unarchive: 'Wiederherstellen',
-    markRead: 'Als gelesen markieren',
-    markUnread: 'Als ungelesen markieren',
-    moreActions: 'Weitere Aktionen',
     loadMore: 'Ältere Einträge laden',
     loadingMore: 'Ältere Einträge werden geladen …',
     loadMoreFailed: 'Ältere Einträge konnten nicht geladen werden.',
@@ -426,7 +415,6 @@ export const collaboration: typeof en.collaboration = {
       done: 'erledigt',
       later: 'später',
     },
-    openMarks: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}}',
     queue: {
       waiting: 'Zu erledigen',
       news: 'Neuigkeiten',
@@ -450,24 +438,16 @@ export const collaboration: typeof en.collaboration = {
     },
     mark: {
       answerInReview: 'Im Dokument beantworten',
-      reply: 'Antworten',
       replyTo: '{name} antworten',
       replyLabel: 'Ihre Antwort auf Anmerkung {related}',
-      replyLabelNoNumber: 'Ihre Antwort auf die Anmerkung',
       send: 'Senden',
       cancel: 'Abbrechen',
       sent: 'Antwort gesendet.',
       sentAgentNotAsked: 'Antwort gesendet. {productName} liest sie erst, wenn Sie es im Dokument mit @{productName} fragen.',
-      resolve: 'Erledigen',
-      resolved: 'Als erledigt markiert.',
-      conflict: 'Jemand hat die Anmerkung zuerst geändert. Öffnen Sie sie, um den aktuellen Stand zu sehen.',
       failed: 'Das hat nicht geklappt. Es hat sich nichts geändert.',
     },
-    resolved: 'Beantwortet',
     inert: 'Nicht mehr verfügbar',
     bodyUnavailable: 'Das ist für Sie nicht mehr verfügbar.',
-    compareRevisions: 'Fassungen vergleichen',
-    compareRevisionsLabel: 'Neue und ältere Fassung von „{subject}“ vergleichen',
     empty: {
       waitingTitle: 'Nichts zu erledigen',
       waitingDescription: 'Hier steht, wofür jemand Sie braucht: Fragen, Aufgaben und Freigaben. Es bleibt, bis es geklärt ist.',
@@ -1215,6 +1195,8 @@ export const collaboration: typeof en.collaboration = {
     spectatorFailed: 'Diese Antwort endete mit einem Fehler.',
     composerBusy:
       '{productName} beantwortet gerade die Frage von {name} – Sie können senden, sobald das erledigt ist.',
+    composerBusyUnnamed:
+      '{productName} beantwortet gerade die Frage einer anderen Person – Sie können senden, sobald das erledigt ist.',
     accessLost:
       'Dieser Chat ist für Sie nicht mehr verfügbar. Was Sie hier sehen, ist eine lokale Kopie und wird nicht mehr aktualisiert.',
     viewerNotice:

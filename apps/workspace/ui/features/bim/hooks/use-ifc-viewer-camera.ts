@@ -239,8 +239,6 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
   return {
     fitModel,
     frameElement,
-    fittedRef,
-    capturedRef,
   }
 }
 

@@ -11,7 +11,7 @@ export interface BimModelHeaderView {
   elementCount: number
   errorMessage: string | null
   summary: BimModelSummary | null
-  updatedAt: string
+  arrivedAt: string
   filed?: FiledState | null
   extractedAt: string | null
   newerVersion: BimNewerVersion | null

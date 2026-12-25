@@ -34,7 +34,7 @@ export function linkOf(target: PageTarget, label: string): PhrasingContent[] {
 }
 
 export const linkIn = (targetOf: TargetOf): LinkIn => (destination, label) => {
-  const target = targetOf(destination)
+  const target = targetOf(destination, true)
   return target.kind === 'words' ? null : linkOf(target, label.trim())
 }
 

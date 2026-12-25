@@ -60,19 +60,6 @@ describe('DocumentView', () => {
       })
     })
 
-    it('asks for no descriptions when the metadata panel is off', () => {
-      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, json: async () => ({}) } as Response)
-      render(
-        <DocumentView placement="page"
-          file={{ ...mockFile, contentTypes: ['text', 'drawing'] }}
-          projectId="proj-1"
-          showMetadataPanel={false}
-        />
-      )
-      openDetails()
-      expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('/visual-details'))).toBe(false)
-    })
-
     const mockVisualDetails = (details: unknown[]) => {
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
         const url = String(input)

@@ -1,5 +1,6 @@
 
 
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { type HighlightRect } from '../lib/passage-highlight'
 
 import { devicePixelRatioOf, maxCanvasPixels } from '../lib/pdf-raster'
@@ -126,10 +127,7 @@ export const createViewSignal = (): ViewSignal => {
   }
 }
 
-export const canvasBudget = (): number =>
-  maxCanvasPixels(typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(pointer: coarse)').matches
-    : false)
+export const canvasBudget = (): number => maxCanvasPixels(isCoarsePointer())
 
 export const screenRatio = (): number => devicePixelRatioOf(typeof window === 'undefined' ? 1 : window.devicePixelRatio)
 

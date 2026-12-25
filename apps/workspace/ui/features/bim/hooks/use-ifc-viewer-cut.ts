@@ -9,8 +9,6 @@ import { axisOf, extentOf, rendererAxis, type CutAxis } from '../lib/section-axi
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
-type DrawingModule = typeof import('@ifc-lite/drawing-2d')
-
 interface CutRequest {
   renderer: RendererLike
   atMetres: number
@@ -26,7 +24,6 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
   const [theme, setTheme] = useState<ViewerTheme>(readViewerTheme)
   useEffect(() => observeViewerTheme(setTheme), [])
 
-  const drawingRef = useRef<Promise<DrawingModule> | null>(null)
   const wantedRef = useRef<CutRequest | null>(null)
   const busyRef = useRef(false)
   const cappedRef = useRef<RendererLike | null>(null)
@@ -40,8 +37,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
     try {
       for (let request = wantedRef.current; request; request = wantedRef.current) {
         const { renderer } = request
-        const drawing = (drawingRef.current ??= import('@ifc-lite/drawing-2d'))
-        const { cutMeshesStreaming } = await drawing
+        const { cutMeshesStreaming } = await import('@ifc-lite/drawing-2d')
         const across = meshesAcross(allMeshes(renderer), request.axis, request.atMetres, request.visibility)
         const cut = await cutMeshesStreaming(
           across,

@@ -130,12 +130,12 @@ export default {
     type: 'problem',
     docs: {
       description:
-        'Grid cards use the six-step type ramp from answer-card-charter.md §A2 (the card-* classes in globals.css), never a raw Tailwind or arbitrary font size',
+        'Grid cards use the six-step type ramp (the card-* classes in globals.css), never a raw Tailwind or arbitrary font size',
     },
     schema: [],
     messages: {
       offRamp:
-        '`{{utility}}` is a font size outside the card type ramp (answer-card-charter.md §A2). Thirteen sizes is how the card set lost its hierarchy — use {{step}}.',
+        '`{{utility}}` is a font size outside the card type ramp (the card-* classes in globals.css). Thirteen sizes is how the card set lost its hierarchy — use {{step}}.',
     },
   },
 

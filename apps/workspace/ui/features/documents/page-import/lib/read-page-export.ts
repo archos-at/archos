@@ -59,12 +59,16 @@ function unpack(zip: Uint8Array, gate: Admission): ExportEntry[] {
   })
 }
 
-async function withPartsOpened(entries: readonly ExportEntry[], gate: Admission): Promise<ExportEntry[]> {
+async function withPartsOpened(entries: readonly ExportEntry[], gate: Admission, { admitted }: { admitted: boolean }): Promise<ExportEntry[]> {
   const parts = partsAmong(entries.map(({ file }) => file.name))
   const opened: ExportEntry[] = []
   for (const entry of entries) {
-    if (!parts.has(entry.file.name)) opened.push(entry)
-    else opened.push(...unpack(await bytesOf(entry.file), gate))
+    if (!parts.has(entry.file.name)) {
+      opened.push(entry)
+      continue
+    }
+    if (admitted) gate.release(entry.file.size)
+    opened.push(...unpack(await bytesOf(entry.file), gate))
   }
   return opened
 }
@@ -86,7 +90,7 @@ async function readZip(zip: File, gate: Admission): Promise<ZipReading | null> {
   }
   if (kind === null) return null
   if (kind === 'HTML' || kind === 'PDF') return { format: kind, asFiles: [zip] }
-  const entries = await withPartsOpened(unpack(bytes, gate), gate)
+  const entries = await withPartsOpened(unpack(bytes, gate), gate, { admitted: true })
   const asFiles = kind === 'parts' ? openedIn(zip, entries) : [zip]
   const found = archiveKind(zip.name, entries.map(({ file }) => file.name))
   if (found === 'HTML' || found === 'PDF') return { format: found, asFiles }
@@ -107,7 +111,7 @@ async function readLoose(files: readonly File[], gate: Admission): Promise<{ ent
     const names = exported.map(({ name }) => name)
     if (!names.some(isExportedPageName) && partsAmong(names).size === 0) continue
     const own = exported.map((file) => ({ segments: droppedSegments(file), file })).filter(({ segments }) => !isJunk(segments))
-    const opened = await withPartsOpened(own, gate)
+    const opened = await withPartsOpened(own, gate, { admitted: false })
     if (!holdsPages(opened)) continue
     entries.push(...opened)
     taken.push(...exported)

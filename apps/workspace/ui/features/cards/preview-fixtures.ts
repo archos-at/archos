@@ -310,8 +310,8 @@ const RAW_FIXTURES: CardInput[] = [
     room_floor_area_m2: 22,
     glass_area: {
       label: 'Lichteintrittsfläche',
-      value: 2.6,
-      required: 2.2,
+      value: 2.8,
+      required: 2.64,
       unit: 'm²',
       comparator: '>=',
       status: 'pass',

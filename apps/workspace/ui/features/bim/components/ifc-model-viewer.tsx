@@ -19,22 +19,15 @@ export const IfcViewerCanvasLazy = dynamic(
 export interface IfcModelViewerProps extends UseModelViewportOptions {
   className?: string
   onRetry?: () => void
-  frame?: 'inline' | 'stage'
 }
-
-const FRAME = {
-  inline: 'bg-desk rounded-control',
-  stage: 'bg-sheet rounded-surface shadow-md',
-} as const
 
 export function IfcModelViewer({
   className,
   onRetry,
-  frame = 'inline',
   ...options
 }: IfcModelViewerProps): JSX.Element {
   const t = useTranslations(bimCopy)
-  const shell = cn('relative overflow-hidden', FRAME[frame], className)
+  const shell = cn('bg-desk rounded-control relative overflow-hidden', className)
   const viewport = useModelViewport({
     ...options,
     compact: options.compact ?? true,

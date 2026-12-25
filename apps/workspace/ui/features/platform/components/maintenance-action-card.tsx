@@ -32,6 +32,8 @@ import { usePlatformCan } from '@/features/platform/platform-access'
 import { useLocale } from '@/i18n'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 
+const LEFT_PAGE = 'left-page'
+
 export interface MaintenanceMeasure {
   key: string
   label: string
@@ -113,7 +115,7 @@ export function MaintenanceActionCard<R>({
   const [hasFailed, setHasFailed] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
 
-  useEffect(() => () => controllerRef.current?.abort(), [])
+  useEffect(() => () => controllerRef.current?.abort(LEFT_PAGE), [])
 
   const handleRun = useCallback(async () => {
     setIsRunning(true)
@@ -130,6 +132,7 @@ export function MaintenanceActionCard<R>({
       const failed = failures(result)
       if (failed.length > 0) toast.warning(copy.failuresTitle(failed.length))
     } catch {
+      if (controller.signal.reason === LEFT_PAGE) return
       setLastResult(null)
       setHasFailed(true)
       toast.error(copy.failed)

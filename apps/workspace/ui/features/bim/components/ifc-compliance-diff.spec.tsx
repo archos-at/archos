@@ -17,7 +17,7 @@ const BASE: BimModelHeaderView = {
   summary: null,
   extractedAt: null,
   newerVersion: null,
-  updatedAt: '2026-02-11T09:00:00.000Z',
+  arrivedAt: '2026-02-11T09:00:00.000Z',
 }
 
 const CHANGES: BimComplianceChange[] = [

@@ -1,10 +1,11 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { BASE_KNOWLEDGE_ENTRIES, BASE_KNOWLEDGE_FOLDERS, BASE_KNOWLEDGE_TERRITORIES } from '@/app/dev/_fixtures/base-knowledge'
 import { countByFolder, countEntries } from '@/lib/base-knowledge/office/listing'
+import type { BaseKnowledgeFilters } from '../hooks/use-base-knowledge'
 import { EntryList } from './entry-list'
 
 const layout = vi.hoisted(() => ({ phone: false }))
@@ -12,7 +13,7 @@ vi.mock('@/features/documents/hooks/use-phone-layout', () => ({ usePhoneLayout: 
 
 const TOPICS = BASE_KNOWLEDGE_FOLDERS.folders.map((folder) => ({ id: folder.id, name: folder.name }))
 
-function renderList(onFilters = vi.fn(), onTopic = vi.fn()) {
+function renderList(onFilters = vi.fn(), onTopic = vi.fn(), { entries = BASE_KNOWLEDGE_ENTRIES, filters = {} }: { entries?: typeof BASE_KNOWLEDGE_ENTRIES; filters?: Partial<BaseKnowledgeFilters> } = {}) {
   render(
     <I18nProvider initialLocale="de" fixedLocale>
       <TooltipProvider>
@@ -22,11 +23,11 @@ function renderList(onFilters = vi.fn(), onTopic = vi.fn()) {
             counts: countEntries(BASE_KNOWLEDGE_ENTRIES),
             territories: BASE_KNOWLEDGE_TERRITORIES,
             folderCounts: countByFolder(BASE_KNOWLEDGE_ENTRIES),
-            entries: BASE_KNOWLEDGE_ENTRIES,
+            entries,
             nextCursor: null,
           }}
           folders={BASE_KNOWLEDGE_FOLDERS}
-          filters={{ folderId: null, attention: null, kind: null, search: '' }}
+          filters={{ folderId: null, attention: null, kind: null, search: '', ...filters }}
           onFilters={onFilters}
           onReset={vi.fn()}
           selected={new Set()}
@@ -51,6 +52,16 @@ const standOfRow = (designation: string) => {
 }
 
 describe('the norms list', () => {
+  it('says that an open topic is empty, and offers a reset only where a filter hides something', () => {
+    const topic = { folderId: TOPICS[0].id }
+    renderList(undefined, undefined, { entries: [], filters: topic })
+    expect(screen.getByText('In diesem Ordner liegt noch nichts.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Filter zurücksetzen' })).not.toBeInTheDocument()
+    cleanup()
+    renderList(undefined, undefined, { entries: [], filters: { ...topic, attention: 'proposed' } })
+    expect(screen.getByRole('button', { name: 'Filter zurücksetzen' })).toBeInTheDocument()
+  })
+
   it('offers the four filters of the Stand, each with its count', async () => {
     const onFilters = renderList()
     const pills = within(screen.getByTestId('base-knowledge-attention')).getAllByRole('button')

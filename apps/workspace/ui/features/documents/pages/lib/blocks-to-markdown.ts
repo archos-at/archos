@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import type { AlignType, BlockContent, Paragraph, PhrasingContent, RootContent, TableRow } from 'mdast'
 import type { ContainerDirective, LeafDirective } from 'mdast-util-directive'
-import { CALLOUT, COLUMN, COLUMNS, CONTENTS, FILE_CARD, OPEN_POINTS, PAGE_CARD, PERSON, TOGGLE } from './page-elements'
+import { CALLOUT_DIRECTIVE, COLUMN_DIRECTIVE, COLUMNS_DIRECTIVE, CONTENTS_DIRECTIVE, FILE_CARD_DIRECTIVE, OPEN_POINTS_DIRECTIVE, PAGE_CARD_DIRECTIVE, PERSON_DIRECTIVE, TOGGLE_DIRECTIVE } from '@/lib/text/page-directives'
 import { EMPTY_LINE } from './markdown-to-blocks'
 import { CITATION, apartFromCitation, citationOfElement, writtenCitation } from './page-citations'
 import { sharesOf } from './table-widths'
@@ -30,7 +30,7 @@ function literal(node: JSONContent): PhrasingContent[] {
     case 'documentLink':
       return [{ type: 'link', url: attr(node, 'href'), children: [{ type: 'text', value: attr(node, 'label') }] }]
     case 'person':
-      return [{ type: 'textDirective', name: PERSON, attributes: { user: attr(node, 'user') }, children: [{ type: 'text', value: attr(node, 'label') }] }]
+      return [{ type: 'textDirective', name: PERSON_DIRECTIVE, attributes: { user: attr(node, 'user') }, children: [{ type: 'text', value: attr(node, 'label') }] }]
     case CITATION: {
       const citation = citationOfElement({ attrs: node.attrs ?? {} })
       return citation ? [{ type: 'html', value: writtenCitation(citation) }] : [{ type: 'text', value: attr(node, 'label') }]
@@ -246,26 +246,26 @@ export function blockToMdast(node: JSONContent): RootContent {
     case 'image':
       return line([{ type: 'image', url: attr(node, 'src'), alt: attr(node, 'alt') || null, title: attr(node, 'title') || null }])
     case 'callout':
-      return container(CALLOUT, inside(childrenOf(node)), { tone: attr(node, 'tone'), ...(node.attrs?.icon ? { icon: attr(node, 'icon') } : {}) })
+      return container(CALLOUT_DIRECTIVE, inside(childrenOf(node)), { tone: attr(node, 'tone'), ...(node.attrs?.icon ? { icon: attr(node, 'icon') } : {}) })
     case 'toggle': {
       const [summary, ...body] = childrenOf(node)
-      return container(TOGGLE, [...directiveLabel(summary ? inline(summary) : []), ...inside(body)], node.attrs?.level ? { level: attr(node, 'level') } : {})
+      return container(TOGGLE_DIRECTIVE, [...directiveLabel(summary ? inline(summary) : []), ...inside(body)], node.attrs?.level ? { level: attr(node, 'level') } : {})
     }
     case 'columns':
-      return container(COLUMNS, childrenOf(node).map((column) => container(COLUMN, inside(childrenOf(column)))))
+      return container(COLUMNS_DIRECTIVE, childrenOf(node).map((column) => container(COLUMN_DIRECTIVE, inside(childrenOf(column)))))
     case 'officeBlock': {
       const label = attr(node, 'label')
       const words: PhrasingContent[] = label ? [{ type: 'text', value: label }] : []
       return container(attr(node, 'kind'), [...directiveLabel(words), ...inside(childrenOf(node))], (node.attrs?.attributes as Record<string, string> | null) ?? {})
     }
     case 'pageCard':
-      return leaf(PAGE_CARD, attr(node, 'label'), { href: attr(node, 'href') })
+      return leaf(PAGE_CARD_DIRECTIVE, attr(node, 'label'), { href: attr(node, 'href') })
     case 'fileCard':
-      return leaf(FILE_CARD, attr(node, 'label'), attr(node, 'href') ? { href: attr(node, 'href') } : {})
+      return leaf(FILE_CARD_DIRECTIVE, attr(node, 'label'), attr(node, 'href') ? { href: attr(node, 'href') } : {})
     case 'contents':
-      return leaf(CONTENTS, '')
+      return leaf(CONTENTS_DIRECTIVE, '')
     case 'openPoints':
-      return leaf(OPEN_POINTS, attr(node, 'label'), { project: attr(node, 'project') })
+      return leaf(OPEN_POINTS_DIRECTIVE, attr(node, 'label'), { project: attr(node, 'project') })
     case 'source':
       return { type: 'html', value: attr(node, 'value') }
     default:

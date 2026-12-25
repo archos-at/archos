@@ -2,18 +2,15 @@
 
 import { useState, type FC } from 'react'
 import { ChevronDown, CircleCheck } from 'lucide-react'
-import { Card } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { AnswerMetaTakeaway } from '@/lib/conversations/message-answer-meta'
-import { CARD_SHELL } from './card-chrome'
 
 interface KeyTakeawaysCardProps {
   title?: string | null
   items: AnswerMetaTakeaway[]
-  flat?: boolean
 }
 
 const SAGE_WASH = 'bg-[color-mix(in_oklch,var(--source-project)_7%,transparent)]'
@@ -90,18 +87,17 @@ const TakeawayRow: FC<{ item: AnswerMetaTakeaway; index: number }> = ({ item, in
   )
 }
 
-export const KeyTakeawaysCard: FC<KeyTakeawaysCardProps> = ({ title, items, flat = false }) => {
+export const KeyTakeawaysCard: FC<KeyTakeawaysCardProps> = ({ title, items }) => {
   const t = useTranslations(chatCopy)
   const takeaways = items.filter((item) => Boolean(item?.text))
 
   if (takeaways.length === 0) return null
 
-  const body = (
-    <>
-      {/* Hand-rolled rather than `SectionLabel`, for the same reason CalloutCard
-          names in its own body: this eyebrow carries the distillation ink (dark
-          green) where SectionLabel hard-codes the muted one — and the check
-          glyph is the icon half of the hue + label + icon triple. The
+  return (
+    <div className="flex flex-col gap-2 py-1">
+      {/* Hand-rolled rather than `SectionLabel`: this eyebrow carries the
+          distillation ink (dark green) where SectionLabel hard-codes the muted
+          one — and the check glyph is the icon half of the hue + label + icon triple. The
           sage wash rides this pill alone, never the rows below: the marker
           marks the block's eyebrow, it never fills behind the running text. */}
       <span className={cn('card-eyebrow inline-flex w-fit items-center gap-1.5 rounded-control px-1.5 py-0.5 text-success', SAGE_WASH)}>
@@ -119,16 +115,6 @@ export const KeyTakeawaysCard: FC<KeyTakeawaysCardProps> = ({ title, items, flat
           </li>
         ))}
       </ol>
-    </>
+    </div>
   )
-
-  if (flat) {
-    return (
-      <div className="flex flex-col gap-2 py-1">
-        {body}
-      </div>
-    )
-  }
-
-  return <Card className={cn(CARD_SHELL, 'gap-2 p-5')}>{body}</Card>
 }

@@ -39,7 +39,7 @@ function summary(elements: number, spaces: number, score: number, openErrors = 0
 
 function model(
   filename: string,
-  updatedAt: string,
+  arrivedAt: string,
   modelSummary: BimModelSummary | null
 ): BimModelHeaderView {
   return {
@@ -53,7 +53,7 @@ function model(
     elementCount: modelSummary?.totals.elements ?? 0,
     errorMessage: null,
     summary: modelSummary,
-    updatedAt,
+    arrivedAt,
     extractedAt: null,
     newerVersion: null,
   }

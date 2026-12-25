@@ -235,14 +235,14 @@ export async function listChildPageIds(documentId: string, organizationId: strin
   return children.map(({ id }) => id)
 }
 
-export async function listLinkedDocumentIds(documentId: string, organizationId: string, limit: number): Promise<{ links: string[]; linkedFrom: string[] }> {
+export async function listLinkedDocumentIds(documentId: string, organizationId: string, limit: number): Promise<{ links: string[]; linksCut: boolean; linkedFrom: string[] }> {
   const [links, linkedFrom] = await withTenant({ organizationId }, () =>
     Promise.all([
       getDb()
         .select({ id: pageLinks.targetDocumentId })
         .from(pageLinks)
         .where(and(eq(pageLinks.sourceDocumentId, documentId), eq(pageLinks.organizationId, organizationId)))
-        .limit(limit),
+        .limit(limit + 1),
       getDb()
         .select({ id: pageLinks.sourceDocumentId })
         .from(pageLinks)
@@ -250,5 +250,5 @@ export async function listLinkedDocumentIds(documentId: string, organizationId: 
         .limit(limit),
     ]),
   )
-  return { links: links.map(({ id }) => id), linkedFrom: linkedFrom.map(({ id }) => id) }
+  return { links: links.slice(0, limit).map(({ id }) => id), linksCut: links.length > limit, linkedFrom: linkedFrom.map(({ id }) => id) }
 }

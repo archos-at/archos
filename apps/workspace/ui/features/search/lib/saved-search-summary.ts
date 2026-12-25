@@ -1,4 +1,4 @@
-import type { SearchBody } from '@/lib/search/search-wire'
+import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import { activeFilters, type ActiveFilter } from './active-filters'
 import { fromSearchBody } from './search-url'
 
@@ -11,8 +11,8 @@ export interface SavedSearchSummaryWords {
 
 const SEPARATOR = ' · '
 
-export function savedSearchSummary(query: SearchBody, words: SavedSearchSummaryWords): string {
-  const state = fromSearchBody(query)
+export function savedSearchSummary({ query, display }: Pick<SavedSearchView, 'query' | 'display'>, words: SavedSearchSummaryWords): string {
+  const state = fromSearchBody(query, null, display)
   const text = state.text.trim()
   const parts = [
     ...(text ? [words.quote(text)] : []),

@@ -97,9 +97,6 @@ export const chat: typeof en.chat = {
     placeholderPersonal: 'Fragen Sie {productName} etwas …',
     placeholderSubject: 'Frage stellen …',
     placeholderResting: 'Weiterfragen …',
-    sources: 'Datengrundlage',
-    sourcesAria: 'Datengrundlage – {enabled} von {total} Quellen aktiv. Öffnet die Datenquellen.',
-    sourcesActiveMobile: '{count, plural, one {# Quelle} other {# Quellen}} aktiv',
   },
   dictation: {
     start: 'Diktieren',
@@ -421,6 +418,10 @@ export const chat: typeof en.chat = {
     replaceDescription: 'Die Ansicht schlägt diese Frage vor: „{text}“. Im Eingabefeld steht schon ein Entwurf.',
     replace: 'Entwurf ersetzen',
     keep: 'Entwurf behalten',
+  },
+  draftKept: {
+    title: 'Im Eingabefeld steht noch ein Entwurf',
+    description: 'Nicht eingefügt: „{text}“',
   },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
@@ -1050,18 +1051,13 @@ export const chat: typeof en.chat = {
         someone: 'jemand',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'hohe Sicherheit',
-      confidenceMedium: 'mittlere Sicherheit',
-      confidenceLow: 'geringe Sicherheit',
-    },
     schematics: {
       daylight: {
         glassArea: 'Lichteintrittsfläche',
         window: 'Fenster',
         obstruction: 'Lichteinfall 45° — {label}',
         requiredArea:
-          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² (10 %).',
+          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² ({share} %).',
         obstructionPierces: 'Die Verschattung durchdringt den 45°-Lichteinfallskegel.',
       },
       egress: {

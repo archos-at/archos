@@ -47,7 +47,6 @@ export type SessionsSlice = {
   _lockConversation: (conversationId: string) => void
   setCurrentUser: (userId: string | null) => void
   getUserConversations: () => Conversation[]
-  createConversation: () => Conversation
   startNewSessionDraft: () => void
   ensureSession: () => string | undefined
   selectConversation: (conversationId: string) => void
@@ -56,7 +55,6 @@ export type SessionsSlice = {
   updateConversationTitle: (conversationId: string, title: string) => void
   markConversationShared: (conversationId: string, shared: boolean) => void
   maybeGenerateConversationName: (conversationId: string) => void
-  saveDataSourcesToConversation: (ids: string[]) => void
   restoreSessionState: (conversation: Conversation) => void
   _recoverInterruptedAssistantMessage: (
     conversationId: string,
@@ -113,7 +111,7 @@ const forgetErasedConversations = (
     forgetServerConversation(id)
     forgetThreadPosition(id)
   }
-  const { conversations, currentConversation, composerDrafts, turns, unseenAnswers } = get()
+  const { conversations, currentConversation, composerDrafts, composerMentions, turns, unseenAnswers } = get()
   const remaining = currentConversation && erased.has(currentConversation.id) ? null : currentConversation
   const keptTurns = Object.fromEntries(Object.entries(turns).filter(([, view]) => !erased.has(view.conversationId)))
   let keptUnseen = unseenAnswers
@@ -122,6 +120,7 @@ const forgetErasedConversations = (
     {
       conversations: conversations.filter((c) => !erased.has(c.id)),
       composerDrafts: Object.fromEntries(Object.entries(composerDrafts).filter(([id]) => !erased.has(id))),
+      composerMentions: Object.fromEntries(Object.entries(composerMentions).filter(([id]) => !erased.has(id))),
       currentConversation: remaining,
       unseenAnswers: keptUnseen,
       turns: keptTurns,

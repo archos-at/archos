@@ -1,6 +1,6 @@
 import { calloutHead, calloutOpening } from '@/lib/pages/callout-tone'
 import { stretchesOf } from '@/lib/text/code-fence'
-import { TOGGLE } from '../../pages/lib/page-elements'
+import { TOGGLE_DIRECTIVE } from '@/lib/text/page-directives'
 
 export const SUMMARY_MARK = '\uE000'
 
@@ -82,7 +82,7 @@ function directive(held: Holder): string {
     return lines(calloutOpening(head), head.rest.trim() === '' ? '' : `${indent}${head.rest.trimStart()}`)
   }
   const summary = held.summary.map((line) => line.trim()).join(' ').trim()
-  return lines(TOGGLE, `${indent}${SUMMARY_MARK} ${summary}\n\n${body}`)
+  return lines(TOGGLE_DIRECTIVE, `${indent}${SUMMARY_MARK} ${summary}\n\n${body}`)
 }
 
 export const withDirectives = (source: string): string => written(heldIn(source).body)

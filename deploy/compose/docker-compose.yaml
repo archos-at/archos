@@ -691,7 +691,6 @@ services:
       - FILE_UPLOAD_ACCEPTED_TYPES=${FILE_UPLOAD_ACCEPTED_TYPES:-.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf}
       - FILE_UPLOAD_MAX_SIZE_MB=${FILE_UPLOAD_MAX_SIZE_MB:-}
       - FILE_UPLOAD_MAX_FILE_COUNT=${FILE_UPLOAD_MAX_FILE_COUNT:-}
-      - FILE_EXPIRATION_CHECK_INTERVAL_HOURS=${FILE_EXPIRATION_CHECK_INTERVAL_HOURS:-}
       # Address search in the project dialog (ADR-0151): off unless set (ADR-0159).
       # komoot's public Photon is https://photon.komoot.io; it receives every keystroke.
       - GEOCODER_URL=${GEOCODER_URL-}

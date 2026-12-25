@@ -192,11 +192,6 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
       className="flex flex-1 flex-col items-center justify-end px-6 pt-16 pb-(--welcome-floor) md:pb-(--welcome-rest)"
       style={{ '--welcome-floor': WELCOME_FLOOR, '--welcome-rest': WELCOME_REST } as CSSProperties}
     >
-      {/* Hero greeting — the one larger moment in the app, and the only place
-          the ramp's 23px step is used (design language, "Type ramp"). The
-          project-grounded starters live in their own plan (categorized,
-          backend-driven) — until they land, the canvas stays quiet rather
-          than showing static examples. */}
       <div className="relative grid w-full max-w-md items-end justify-items-center" data-temporary={temporary || undefined}>
         <WelcomeFace shown={!temporary} testId="new-chat-greeting">
           <h1 className={cn('text-foreground text-center text-[23px] font-medium', !nameKnown && 'invisible')}>{heading}</h1>

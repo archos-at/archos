@@ -649,7 +649,6 @@ export const organization = {
     hint: 'On, such a draft stays where its sources allow, and nobody can release it.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
-    loadError: 'The setting could not be loaded.',
     readOnly: 'Only organization admins can change this.',
   },
   memberConnectors: {
@@ -682,7 +681,6 @@ export const organization = {
       'How long derived content stays once its source is deleted is your organization’s choice, made here.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
-    loadError: 'The setting could not be loaded.',
     readOnly: 'Only organization admins can change this.',
   },
   screening: {
@@ -732,6 +730,7 @@ export const organization = {
     listLabel: 'Files held back',
     empty: 'Nothing is waiting for review',
     emptyHint: 'When the content check holds a file back, it appears here. You see the files you may review.',
+    more: 'More files are held back than this list shows. The next ones move up as you decide.',
     whereProject: 'Project {name}',
     whereProjectUnknown: 'A project',
     whereOfficeShelf: 'Office library',

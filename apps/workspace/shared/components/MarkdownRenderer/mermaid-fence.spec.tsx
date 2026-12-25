@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 const renderer = vi.fn()
 vi.mock('@/features/diagrams/render-diagram', () => ({
-  diagramRendererFor: () => renderer,
+  renderMermaid: (request: unknown) => renderer(request),
 }))
 
 import { MarkdownRenderer } from './MarkdownRenderer'

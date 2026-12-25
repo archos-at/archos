@@ -18,7 +18,7 @@ const GERMAN_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/basiswissen/i, 'chat.sourceTabs.shelves.base'],
   [/baurecht/i, 'chat.sourceTabs.law'],
   [/modellmessung/i, 'chat.sourceTabs.model'],
-  [/e-mail-eingang/i, 'files.inboundMail.open'],
+  [/e-mail-eingang/i, 'inboundMail.title'],
   [/postfach/i, 'collaboration.inbox.title'],
   [/gedächtnis/i, 'personalMemory.title'],
   [/aufgabe/i, 'chat.cards.taskCreated.eyebrow'],

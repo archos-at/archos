@@ -156,7 +156,7 @@ export function useThreadFollow(
     if (!container || !content) return null
     if (unseenBelow() <= UNSEEN_SLACK_PX) return { atEnd: true }
     const top = container.getBoundingClientRect().top
-    for (const row of content.querySelectorAll<HTMLElement>(':scope > [id^="message-"]')) {
+    for (const row of content.querySelectorAll<HTMLElement>('[id^="message-"]')) {
       const rect = row.getBoundingClientRect()
       if (rect.bottom <= top) continue
       return { atEnd: false, messageId: row.id.slice('message-'.length), offsetTop: rect.top - top }

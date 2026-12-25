@@ -29,7 +29,7 @@ describe('WalkMap', () => {
   it('draws the storey a metre above the feet once the glide settles, with the walker on it', async () => {
     stage()
     const map = await waitFor(() => screen.getByTestId('model-walk-map'))
-    expect(drawPlan).toHaveBeenLastCalledWith(renderer, expect.closeTo(4), null, null)
+    expect(drawPlan).toHaveBeenLastCalledWith(renderer, expect.closeTo(4), { hidden: null }, null)
     await waitFor(() => expect(map.querySelector('g')?.getAttribute('transform')).toBe('translate(100.0 60.0) rotate(0.0)'))
   })
 

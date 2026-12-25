@@ -60,8 +60,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('./components/model-advanced-sheet', () => ({
-  ModelAdvancedSheet: ({ open }: { open: boolean }) =>
-    open ? createElement('div', { 'data-testid': 'advanced-sheet' }) : null,
+  ModelAdvancedSheet: () => createElement('div', { 'data-testid': 'advanced-sheet' }),
 }))
 
 let modelsError: string | null = null

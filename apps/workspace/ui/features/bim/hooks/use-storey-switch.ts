@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { BimModelView } from '../lib/model-link'
 import {
-  cutOverFloor,
   everyStorey,
   groundLevel,
   heightAboveFloor,
@@ -12,7 +11,7 @@ import {
   type StoreyView,
 } from '../lib/plan-mode'
 import type { StageLevel } from '../lib/stage-model'
-import type { BimViewerCameraState } from '../lib/viewer-camera'
+import { cutOverFloor, type BimViewerCameraState } from '../lib/viewer-camera'
 import type { ModelViewport } from './use-model-viewport'
 
 export function useStoreySwitch({

@@ -18,7 +18,7 @@ import { useSessionRows, type SessionRow } from '../hooks/use-session-rows'
 import { useAuth } from '@/adapters/auth'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { useLayoutStore } from '../store'
-import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
 
 export function chatPathOf(projectId: string | null): string {
   return projectId ? `/app/projects/${encodeURIComponent(projectId)}/chat` : PERSONAL_CHAT_PATH
@@ -170,11 +170,12 @@ export function RailChatsProvider({
   return (
     <RailChatsSource value={value}>
       {children}
-      <DeleteSessionConfirmationModal
+      <DeleteConfirmationModal
+        what="session"
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         onConfirm={confirmDelete}
-        sessionTitle={rows.find((row) => row.id === deleting)?.title || t('sessionsPanel.untitledSession')}
+        name={rows.find((row) => row.id === deleting)?.title || t('sessionsPanel.untitledSession')}
       />
     </RailChatsSource>
   )

@@ -39,7 +39,7 @@ const model = (values: Partial<BimModelHeaderView> = {}): BimModelHeaderView => 
   summary: null,
   extractedAt: null,
   newerVersion: null,
-  updatedAt: '2026-12-01T09:00:00Z',
+  arrivedAt: '2026-12-01T09:00:00Z',
   ...values,
 })
 

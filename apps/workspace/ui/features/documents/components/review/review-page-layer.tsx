@@ -15,8 +15,9 @@ import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { regionAround } from '@/lib/annotations/region'
 import { cn } from '@/lib/utils'
-import { askRegionOf, type CanvasAsk, type CanvasAskRegion } from '../../hooks/use-canvas-ask'
+import type { CanvasAsk, CanvasAskRegion } from '../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft, ReviewTool } from '../../hooks/use-document-review'
 import { sameItems, useStoreSelector } from '@/features/realtime/use-channel'
 import type { ShownHighlight } from '../../hooks/use-document-room'
@@ -224,9 +225,9 @@ export function ReviewPageLayer({
   const place = (next: ReviewDraft) => {
     if (tool !== 'ask') {
       review.setDraft(next)
-      if (next.shape === 'region') onRegionDrawn?.(askRegionOf(next))
-    } else if (onAsk) onAsk(askRegionOf(next))
-    else agent.compose(askRegionOf(next))
+      if (next.shape === 'region') onRegionDrawn?.(regionAround(next))
+    } else if (onAsk) onAsk(regionAround(next))
+    else agent.compose(regionAround(next))
   }
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
     const press = pressRef.current

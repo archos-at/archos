@@ -1,6 +1,6 @@
 import { storeyKey } from './model-index'
 import type { StageLevel } from './stage-model'
-import { FLOOR_PLAN_CUT_ABOVE_FLOOR_M, type BimSection, type BimViewerCameraState } from './viewer-camera'
+import { cutOverFloor, round2, type BimSection, type BimViewerCameraState } from './viewer-camera'
 
 export type ModelMode = 'plan' | 'model'
 
@@ -23,17 +23,9 @@ export function levelNamed(levels: readonly StageLevel[], name: string | null): 
   return levels.find((level) => storeyKey(level.name) === storeyKey(name)) ?? null
 }
 
-export function round2(metres: number): number {
-  return Math.round(metres * 100) / 100
-}
-
 export function heightAboveFloor(section: BimSection | null, floorMetres: number | null): number | null {
   if (!section || section.axis || floorMetres === null) return null
   return round2(section.atMetres - floorMetres)
-}
-
-export function cutOverFloor(floorMetres: number, aboveFloor: number = FLOOR_PLAN_CUT_ABOVE_FLOOR_M): number {
-  return round2(floorMetres + aboveFloor)
 }
 
 export function planCamera(atMetres: number): BimViewerCameraState {

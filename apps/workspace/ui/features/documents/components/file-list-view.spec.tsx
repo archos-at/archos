@@ -378,7 +378,7 @@ describe('FileListView — folders in the arrow-key chain', () => {
         selectedFileId={null}
         onSelectFile={onSelectFile}
         folderRows={FOLDERS.map((folder) => (
-          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} />
+          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} actions={null} editing={false} onEditingChange={vi.fn()} />
         ))}
       />
     )

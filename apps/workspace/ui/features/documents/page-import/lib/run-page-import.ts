@@ -2,7 +2,7 @@ import type { PageView } from '@/lib/pages/page-wire'
 import { MAX_PAGE_CHARACTERS } from '@/lib/pages/page-wire'
 import { UPLOAD_CONCURRENCY, runWithConcurrency } from '../../lib/upload-queue'
 import { isPicture, pictureSource } from '../../pages/lib/page-upload'
-import { destinationsOf, pageOnTheWeb, type Destination, type FindDestination } from './export-destinations'
+import { destinationsOf, pageOnTheWeb, readsAsFilePath, type Destination, type FindDestination } from './export-destinations'
 import type { ExportedFile, ExportedPage } from './page-export'
 import { pathOf, withAncestors, type PageImportPlan } from './page-import-plan'
 import type { PageTarget } from './page-target'
@@ -234,7 +234,6 @@ class PageImportRun {
         case 'here':
           return { kind: 'words', name: '' }
         case 'gone':
-          missing.push(destination.name)
           return { kind: 'words', name: destination.name }
       }
     }
@@ -244,7 +243,11 @@ class PageImportRun {
       children: this.childrenOf.get(page.key) ?? [],
       table: (page.parent && this.pageByKey.get(page.parent)?.table) || null,
       find: this.find,
-      targetOf: (destination) => shown(this.find(destination, page.directory)),
+      targetOf: (written, guessed = false) => {
+        const destination = this.find(written, page.directory)
+        if (destination.kind === 'gone' && (!guessed || readsAsFilePath(written))) missing.push(destination.name)
+        return shown(destination)
+      },
       targetOfPage,
       wholeFile: wholeKey === undefined ? null : this.targetOfFile(wholeKey),
     })

@@ -70,7 +70,7 @@ function model(overrides: Partial<BimModelHeaderView> = {}): BimModelHeaderView 
     summary: summary(),
     extractedAt: null,
     newerVersion: null,
-    updatedAt: '2026-08-01T10:00:00.000Z',
+    arrivedAt: '2026-08-01T10:00:00.000Z',
     ...overrides,
   }
 }

@@ -7,13 +7,13 @@ import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning, Noteb
 import { LoadMore } from '@/components/ui/load-more'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
-import { isPage } from '@/lib/pages/page-document'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { passageForReader } from '@/lib/documents/passage-in-words'
 import { formatRelativeTime } from '@/lib/format'
 import { keepUnitsTogether } from '@/lib/text/keep-units'
 import { termSegments } from '@/lib/text/term-segments'
 import {
+  isPageHit,
   SEARCH_KINDS,
   type AnnotationHit,
   type ConversationHit,
@@ -203,7 +203,7 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
   return (
     <ResultRow
       href={documentHitHref(hit, from)}
-      icon={isPage(hit) ? NotebookText : FileText}
+      icon={isPageHit(hit) ? NotebookText : FileText}
       ownIcon={hit.pageIcon}
       title={
         <>

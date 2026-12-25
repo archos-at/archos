@@ -360,6 +360,7 @@ export function ScheduleWizard({
                 >
                   <SkillPromptField
                     id="wizard-prompt"
+                    projectId={projectId}
                     value={field.state.value}
                     onChange={(next) => field.handleChange(next)}
                     onBlur={field.handleBlur}

@@ -170,7 +170,7 @@ function summary(elements: number, spaces: number, score: number): BimModelSumma
 
 function model(
   filename: string,
-  updatedAt: string,
+  arrivedAt: string,
   modelSummary: BimModelSummary | null
 ): BimModelHeaderView {
   return {
@@ -184,7 +184,7 @@ function model(
     elementCount: modelSummary?.totals.elements ?? 0,
     errorMessage: modelSummary ? null : 'Die Datei konnte nicht gelesen werden.',
     summary: modelSummary,
-    updatedAt,
+    arrivedAt,
     extractedAt: null,
     newerVersion: null,
   }

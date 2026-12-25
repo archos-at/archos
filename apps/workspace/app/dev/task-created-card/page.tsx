@@ -43,7 +43,6 @@ export default function TaskCreatedCardPreview(): JSX.Element {
             title="Einreichcheck: Bauansuchen Haus A"
             goal="Mach den Einreichcheck für das Bauansuchen bis Freitag"
             dueAt="2026-09-18T23:59:59.999Z"
-            conversationId="s_00000000_0000_4000_8000_0000000000f2"
           />
         </Panel>
 
@@ -57,7 +56,6 @@ export default function TaskCreatedCardPreview(): JSX.Element {
             title="Normprüfung: Fluchtwege Bauteil B"
             goal="Prüf die Fluchtwege in Bauteil B gegen OIB 2"
             dueAt={null}
-            conversationId={null}
           />
         </Panel>
 
@@ -71,7 +69,6 @@ export default function TaskCreatedCardPreview(): JSX.Element {
             title="Aktenvermerk zur Abweichung der Fluchtweglänge im 2. Obergeschoss, Bauteil B, Haus A"
             goal="Schreib mir einen Aktenvermerk zur Abweichung der Fluchtweglänge im 2. Obergeschoss von Bauteil B und nimm die Tabelle aus dem Brandschutzkonzept mit"
             dueAt="2026-09-30T23:59:59.999Z"
-            conversationId="s_00000000_0000_4000_8000_0000000000f5"
           />
         </Panel>
 
@@ -85,7 +82,6 @@ export default function TaskCreatedCardPreview(): JSX.Element {
             title="Überarbeitung: Brandschutzkonzept Haus A, Fassung 2"
             goal="Die Fluchtweglänge im 2. Obergeschoss fehlt, und Tabelle 3 nennt noch die alte Gebäudeklasse."
             dueAt="2026-09-15T23:59:59.999Z"
-            conversationId="s_00000000_0000_4000_8000_0000000000f7"
           />
         </Panel>
       </div>

@@ -10,7 +10,7 @@ import type { UploadScreeningState } from '@/adapters/api/upload-screening-clien
 import { SUGGESTED_SCREENING_POLICY } from '@/lib/upload-screening/policy'
 import { getUploadScreeningPolicy, hasSavedUploadScreeningPolicy } from '@/lib/upload-screening/service'
 import { getDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content'
-import { ConfidentialReleaseCard } from '@/features/organization/components/confidential-release-card'
+import { OfficeSwitchCard } from '@/features/organization/components/office-switch-card'
 import { confidentialReleaseForbidden } from '@/lib/organizations/confidential-release'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -64,7 +64,8 @@ export default async function OrganizationScreeningPage(): Promise<JSX.Element> 
             <CardDescription>{t('confidentialRelease.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <ConfidentialReleaseCard
+            <OfficeSwitchCard
+              kind="confidentialRelease"
               canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
               initial={await confidentialReleaseForbidden(session.organizationId)}
             />

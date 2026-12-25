@@ -19,7 +19,6 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { rulesWithOpenWork } from '@/lib/bim/rules'
 import type { BimComplianceSummary, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 import type { BimRuleFactKey } from '../hooks/use-bim-model'
-import { verdictHref } from '../lib/verdict-model-link'
 import { ShowLink } from './show-in-program'
 import { Confirmation } from './ifc-compliance-confirmation'
 
@@ -30,13 +29,12 @@ export interface IfcCompliancePanelProps {
   isLoading: boolean
   error: string | null
   truncated?: boolean
-  projectId: string
-  modelFilename: string
   onRetry?: () => void
-  onShowElements?: (globalIds: string[], status: 'fail' | 'info') => void
+  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
   missingFacts: BimRuleFactKey[]
   factsFailed?: boolean
-  confirmationsFailed?: boolean
+  confirmationsFailed: boolean
+  onRetryConfirmations: () => void
   onRetryFacts?: () => void
   askHref: string | null
   onConfirm?: (ruleId: string, note: string) => Promise<void>
@@ -57,11 +55,10 @@ export function IfcCompliancePanel({
   truncated = false,
   onRetry,
   onShowElements,
-  projectId,
-  modelFilename,
   missingFacts,
   factsFailed = false,
-  confirmationsFailed = false,
+  confirmationsFailed,
+  onRetryConfirmations,
   onRetryFacts,
   askHref,
   onConfirm,
@@ -101,8 +98,6 @@ export function IfcCompliancePanel({
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-destructive text-sm">{t('compliance.failed')}</p>
-          {/* The rule the stage states and this panel used to break: "Every
-              error state in this viewer used to be terminal." */}
           {onRetry && (
             <Button
               type="button"
@@ -141,12 +136,6 @@ export function IfcCompliancePanel({
           <Badge variant="secondary">
             {t('compliance.badge.notApplicable')} {summary.rulesNotApplicable}
           </Badge>
-          {/*
-            The fifth bucket. `summarizeBimRules` produces it and nothing
-            rendered it, so on a model with no doors and no stairs a
-            seven-rule catalogue showed badges summing to five — and the rows
-            that explain why are below the fold.
-          */}
           {summary.rulesEmpty > 0 && (
             <Badge variant="secondary">
               {t('compliance.badge.noElements')} {summary.rulesEmpty}
@@ -155,22 +144,20 @@ export function IfcCompliancePanel({
         </div>
       )}
 
-      {/*
-        A brief that could not be READ, said as itself. The rules stand down
-        either way, but "diese Angaben fehlen im Briefing" sends the reader to
-        re-enter values that are already there, and coming back changes
-        nothing.
-      */}
-      {/*
-        The ledger, separately from the brief. A rule that HAS been signed off
-        renders here with no signature and an invitation to confirm it again —
-        so the reader has to be told the record is the thing that is missing,
-        not the answer.
-      */}
       {confirmationsFailed && (
         <p className="bg-warning-subtle text-warning flex flex-wrap items-center gap-2 rounded-md p-2 text-xs">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span>{t('compliance.confirmed.readFailed')}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-xs"
+            data-attr="model-check-confirmations-retry"
+            onClick={onRetryConfirmations}
+          >
+            {t('loadFailed.action')}
+          </Button>
         </p>
       )}
       {factsFailed && (
@@ -240,9 +227,7 @@ export function IfcCompliancePanel({
             <RuleRow
               key={rule.ruleId}
               rule={rule}
-              projectId={projectId}
-              modelFilename={modelFilename}
-              onConfirm={onConfirm}
+              onConfirm={confirmationsFailed ? undefined : onConfirm}
               onWithdraw={onWithdraw}
               onShowElements={onShowElements}
             />
@@ -259,18 +244,14 @@ export function IfcCompliancePanel({
 
 function RuleRow({
   rule,
-  projectId,
-  modelFilename,
   onConfirm,
   onWithdraw,
   onShowElements,
 }: {
   rule: BimRuleResultWithConfirmation
-  projectId: string
-  modelFilename: string
   onConfirm?: (ruleId: string, note: string) => Promise<void>
   onWithdraw?: (ruleId: string) => Promise<void>
-  onShowElements?: (globalIds: string[], status: 'fail' | 'info') => void
+  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
 }): JSX.Element {
   const t = useTranslations(bimCopy)
   const checked = rule.passed + rule.failed + rule.undecidable
@@ -321,8 +302,6 @@ function RuleRow({
                 heading={t('compliance.failures')}
                 verdicts={rule.failures}
                 total={rule.failed}
-                projectId={projectId}
-                modelFilename={modelFilename}
                 status="fail"
                 tone="text-destructive"
                 onShowElements={onShowElements}
@@ -331,8 +310,6 @@ function RuleRow({
                 heading={t('compliance.unknowns')}
                 verdicts={rule.unknowns}
                 total={rule.undecidable}
-                projectId={projectId}
-                modelFilename={modelFilename}
                 status="info"
                 tone="text-warning"
                 onShowElements={onShowElements}
@@ -352,8 +329,6 @@ function VerdictList({
   heading,
   verdicts,
   total,
-  projectId,
-  modelFilename,
   status,
   tone,
   onShowElements,
@@ -361,30 +336,19 @@ function VerdictList({
   heading: string
   verdicts: BimRuleResultWithConfirmation['failures']
   total: number
-  projectId: string
-  modelFilename: string
   status: 'fail' | 'info'
   tone: string
-  onShowElements?: (globalIds: string[], status: 'fail' | 'info') => void
+  onShowElements: (globalIds: string[], status: 'fail' | 'info') => void
 }): JSX.Element | null {
   const t = useTranslations(bimCopy)
   if (verdicts.length === 0) return null
   const shown = verdicts.slice(0, VISIBLE_ROWS)
 
-  const show = (globalIds: string[], children: React.ReactNode, className: string) =>
-    onShowElements ? (
-      <button
-        type="button"
-        onClick={() => onShowElements(globalIds, status)}
-        className={className}
-      >
-        {children}
-      </button>
-    ) : (
-      <Link href={verdictHref(projectId, modelFilename, globalIds, status)} className={className}>
-        {children}
-      </Link>
-    )
+  const show = (globalIds: string[], children: React.ReactNode, className: string) => (
+    <button type="button" onClick={() => onShowElements(globalIds, status)} className={className}>
+      {children}
+    </button>
+  )
 
   return (
     <div className="mt-1 space-y-0.5">

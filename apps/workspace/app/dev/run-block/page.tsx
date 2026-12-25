@@ -47,7 +47,6 @@ function Transition() {
         title={TITLE}
         goal="Prüf die Fluchtwege in Haus A gegen OIB 2 und die Wiener Abweichungen"
         dueAt="2026-09-18T23:59:59.999Z"
-        conversationId="s_00000000_0000_4000_8000_0000000000a2"
       />
       <RunBlock ledger={RUN_CREATED} title={TITLE} projectId={PROJECT} />
     </div>

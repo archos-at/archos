@@ -112,17 +112,3 @@ export const ZERO_QUANTITY_KEYS = {
   conductivity: 'cards.formula.zeroQuantity.conductivity',
   floorArea: 'cards.formula.zeroQuantity.floorArea',
 } as const satisfies Partial<Record<InputLabel, string>>
-
-export const FORMULA_KEY_MAPS = {
-  INPUT_KEYS,
-  TERM_KEYS,
-  TERM_METRES_KEYS,
-  LINE_KEYS,
-  CHECK_KEYS,
-  HOLD_KEYS,
-  CAVEAT_KEYS,
-  COMPONENT_KEYS,
-  MEASURE_KEYS,
-  STAIR_TYPE_KEYS,
-  ZERO_QUANTITY_KEYS,
-}

@@ -559,6 +559,60 @@ describe('SearchWorkspaceView', () => {
   })
 })
 
+describe('the chips of people and references', () => {
+  const chips = (state: Partial<SearchUrlState>, facets: SearchResponse['facets'], currentUserId?: string): string[] => {
+    german(
+      <SearchWorkspaceView
+        surface={{ kind: 'office' }}
+        state={{ ...EMPTY_SEARCH_STATE, ...state }}
+        onStateChange={() => {}}
+        fieldValue=""
+        onFieldChange={() => {}}
+        response={{ ...SEARCH_FIXTURE_RESPONSE, facets }}
+        sections={SECTIONS}
+        loading={false}
+        failed={false}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+        currentUserId={currentUserId}
+      />
+    )
+    return screen.getAllByRole('button', { name: /^Filter entfernen: / }).map((button) => button.getAttribute('aria-label')?.replace('Filter entfernen: ', '') ?? '')
+  }
+
+  it('name the colleague as the filter list does, oneself without a name, and never a raw id', () => {
+    const uploader = [{ value: 'user_max', label: 'Max Gruber', count: 3 }]
+    expect(chips({ filters: { currentOnly: true, uploadedBy: ['user_max', 'user_lena', 'user_gone'] } }, { uploader }, 'user_lena')).toEqual([
+      'Hochgeladen von: Max Gruber',
+      'Hochgeladen von: mir',
+      'Hochgeladen von: …',
+    ])
+  })
+
+  it('show a reference as the filter list writes it, and one typed by hand as it was typed', () => {
+    expect(chips({ filters: { currentOnly: true, cites: ['norm:önorm b 1600', 'EN 1992-1-1: 2015'] } }, {})).toEqual([
+      'Verweist auf: önorm b 1600',
+      'Verweist auf: EN 1992-1-1: 2015',
+    ])
+  })
+})
+
+describe('a search over several kinds', () => {
+  const FILES: SearchUrlState = { ...EMPTY_SEARCH_STATE, kinds: ['document', 'annotation', 'folder'] }
+
+  it('marks none of the kinds, names them in a chip, and goes back to all of them', async () => {
+    const onChange = vi.fn()
+    german(<Harness initial={FILES} onChange={onChange} />)
+    const strip = screen.getByTestId('search-kind')
+    for (const choice of within(strip).getAllByRole('radio')) expect(choice).not.toBeChecked()
+    expect(screen.getByText('Zeigen: Dokumente, Anmerkungen und Ordner')).toBeInTheDocument()
+
+    await userEvent.click(within(strip).getByRole('radio', { name: 'Alles' }))
+    expect(onChange).toHaveBeenLastCalledWith(EMPTY_SEARCH_STATE)
+    expect(within(strip).getByRole('radio', { name: 'Alles' })).toBeChecked()
+  })
+})
+
 describe('SearchWorkspace', () => {
   let asked: Array<{ query: string; body: SearchBody }>
 
@@ -610,6 +664,16 @@ describe('SearchWorkspace', () => {
       `/app/search?view=register&sort=plan_number&dir=asc&project=${PROJECT}&type=submission_drawing`,
       { scroll: false }
     )
+  })
+
+  it('opens a search saved on a shelf there, not across the office', async () => {
+    currentSearch = ''
+    const onShelf = { ...SEARCH_FIXTURE_SAVED[1], scope: { scope: 'office_shelf' as const }, query: { text: 'Statik', filters: { currentOnly: true } } }
+    server.use(http.get('*/api/search/saved', () => HttpResponse.json({ savedSearches: [onShelf], nextCursor: null })))
+    german(<SearchWorkspace surface={{ kind: 'office' }} />)
+    await userEvent.click(screen.getByTestId('saved-searches'))
+    await userEvent.click(await screen.findByTestId('saved-search-apply'))
+    expect(routerPush).toHaveBeenCalledWith('/app/office-shelf?q=Statik&mode=search')
   })
 })
 

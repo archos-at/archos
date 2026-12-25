@@ -7,7 +7,6 @@ export {
   SearchFrame,
   SearchInset,
   SearchToolbar,
-  ToolbarLabel,
 } from './search-atoms/search-frame'
 export {
   FacetFind,

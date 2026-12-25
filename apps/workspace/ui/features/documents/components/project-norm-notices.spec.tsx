@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@/test-utils'
+import { act, render, screen, waitFor, within } from '@/test-utils'
 import type { NormsFetch } from '@/lib/office-shelf/project-norms/client'
 import type { NormOffer, PlaceProjectNormsResponse, ProjectNormsResponse } from '@/lib/office-shelf/project-norms/wire'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -66,10 +66,15 @@ beforeEach(() => {
   toast.mockReset()
 })
 
-const notices = (run: NormsFetch, awaiting?: ReadonlySet<string>, onAwaited?: (ids: readonly string[]) => void) => (
+const notices = (
+  run: NormsFetch,
+  awaiting?: ReadonlySet<string>,
+  onAwaited?: (ids: readonly string[]) => void,
+  folderId: string | null = null
+) => (
   <I18nProvider initialLocale="de" fixedLocale>
     <NormDialogProvider dialog={NormDialog}>
-      <ProjectNormNotices projectId={PROJECT} folderId={null} run={run} awaiting={awaiting} onAwaited={onAwaited} />
+      <ProjectNormNotices projectId={PROJECT} folderId={folderId} run={run} awaiting={awaiting} onAwaited={onAwaited} />
     </NormDialogProvider>
   </I18nProvider>
 )
@@ -190,6 +195,37 @@ describe('the project banner for norms that sit only in this project', () => {
     ])
     expect(screen.getByRole('link', { name: '„OENORM_B_2320.pdf“ in der Bürobibliothek öffnen' })).toHaveAttribute('href', '/app/base-knowledge?entry=edition_b2320')
     expect(screen.getByRole('link', { name: '„OENORM_B_5371.pdf“ in der Bürobibliothek öffnen' })).toHaveAttribute('href', '/app/office-shelf?doc=office-doc-5371')
+    expect(screen.queryByTestId('project-norm-offer')).not.toBeInTheDocument()
+  })
+})
+
+describe('a folder opened while the previous one is still being read', () => {
+  const LATE: NormOffer = { ...OFFER, documentId: '8e1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f', designation: 'ÖNORM B 3691' }
+
+  it('shows the open folder’s norms whichever answer comes last, and leaves the awaited ones to their folder', async () => {
+    const onAwaited = vi.fn()
+    let answerFirstFolder: (value: Response) => void = () => undefined
+    const run: NormsFetch = (path) =>
+      path.includes('folder-b')
+        ? Promise.resolve(Response.json(norms()))
+        : new Promise((resolve) => (answerFirstFolder = resolve))
+    const awaiting = new Set([LATE.documentId])
+    const { rerender } = render(notices(run, awaiting, onAwaited, 'folder-a'))
+    rerender(notices(run, awaiting, onAwaited, 'folder-b'))
+    expect(await screen.findByText(/ÖNORM B 1600/)).toBeInTheDocument()
+
+    await act(async () => answerFirstFolder(Response.json(norms({ offers: [LATE] }))))
+    expect(screen.getByText(/ÖNORM B 1600/)).toBeInTheDocument()
+    expect(screen.queryByText(/ÖNORM B 3691/)).not.toBeInTheDocument()
+    expect(onAwaited).not.toHaveBeenCalled()
+  })
+
+  it('takes the previous folder’s offer away at once', async () => {
+    const run: NormsFetch = (path) =>
+      path.includes('folder-b') ? new Promise(() => undefined) : Promise.resolve(Response.json(norms()))
+    const { rerender } = render(notices(run, undefined, undefined, 'folder-a'))
+    expect(await screen.findByTestId('project-norm-offer')).toBeInTheDocument()
+    rerender(notices(run, undefined, undefined, 'folder-b'))
     expect(screen.queryByTestId('project-norm-offer')).not.toBeInTheDocument()
   })
 })

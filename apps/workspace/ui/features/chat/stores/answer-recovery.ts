@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand'
 import type { ChatStore, Conversation, RecoveryOutcome } from '../types'
 import type { SessionsSlice } from './sessions-store'
 import { mapServerMessagesToChatMessages } from '../lib/server-message-mapper'
-import { updateConversationInList } from '../lib/conversation-updates'
+import { withConversation } from '../lib/conversation-records'
 import { getConversationsClient } from '../lib/conversations-client-access'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { promptAnsweredBy } from '@/lib/turns/reply-turn'
@@ -79,7 +79,7 @@ export const createAnswerRecoverySlice: StateCreator<
       const serverMessages = await conversationsClient.listMessages(conversationId)
       const mapped = mapServerMessagesToChatMessages(serverMessages)
 
-      const { conversations, currentConversation, turns } = get()
+      const { conversations, turns } = get()
       const target = conversations.find((c) => c.id === conversationId)
       if (!target || runningTurnIn(turns, conversationId)) return 'superseded'
 
@@ -97,14 +97,7 @@ export const createAnswerRecoverySlice: StateCreator<
         ...target,
         messages: [...target.messages, recovered],
       }
-      set(
-        {
-          conversations: updateConversationInList(conversations, merged),
-          ...(currentConversation?.id === conversationId && { currentConversation: merged }),
-        },
-        false,
-        'recoverInterruptedAssistantMessage'
-      )
+      set(withConversation(get(), merged), false, 'recoverInterruptedAssistantMessage')
       return 'recovered'
     } catch (err) {
       console.warn('[recoverInterruptedAssistantMessage] Failed:', err)

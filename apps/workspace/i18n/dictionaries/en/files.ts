@@ -160,7 +160,6 @@ export const files = {
     linkCopyFailed: "The link couldn't be copied",
     originPathCopyFailed: "Path couldn't be copied",
     tags: 'Tags',
-    noTags: 'No tags',
     tagsSaveError: "Tags couldn't be saved. Please try again.",
     addTagPlaceholder: 'Add tag',
     addTagLabel: 'Add tag',
@@ -558,6 +557,8 @@ export const files = {
     moveRefusedReadOnly: 'Nothing was moved: you may only read one of the two folders.',
     moveUndoMovedSince: 'Not moved back: the file has been moved to another folder in the meantime.',
     moveRefusedGone: 'Nothing was moved: that folder no longer exists.',
+    moveRefusedNameTaken: 'Nothing was moved: “{folder}” already has a document named “{name}”.',
+    moveRefusedLegalHold: 'Nothing was moved: “{name}” is under a legal hold and cannot become a revision of another document.',
     nameTaken: '“{parent}” already has a folder named “{name}”.',
     allFiles: 'All Files',
     backTo: 'Back to {name}',
@@ -655,6 +656,7 @@ export const files = {
     createAndMove: 'Create and move',
     keep: 'Leave it',
     moved: 'Moved to “{folder}”.',
+    movedPartly: '{moved} of {total} moved to “{folder}”. Not moved: {names}.',
     kept: 'Stays where it is.',
     failed: 'Could not be moved.',
     error: 'That did not work. Please try again.',
@@ -708,6 +710,15 @@ export const files = {
       restoredToRoot: '“{name}” is restored at the top of My files, because its parent folder is deleted.',
       purgeDescription:
         'The folder, its subfolders and {documents, plural, one {# document} other {# documents}} are deleted now, with every revision and preview. This cannot be undone.',
+    },
+    forDocument: {
+      restoreError: 'The document could not be restored. Please try again.',
+      purgeDescription: 'The document is deleted now, with every revision and preview. This cannot be undone.',
+      purgeWithSubpages:
+        'The page and {count, plural, one {its subpage} other {its # subpages}} are deleted now, with every revision and preview. This cannot be undone.',
+      purgeDerived: 'What {productName} derived from this follows your organization’s setting.',
+      held: 'This document is under a retention obligation and cannot be deleted right now.',
+      purgeError: 'The document could not be permanently deleted. Please try again.',
     },
     selectEntry: 'Select “{name}”',
     selectAll: 'Select all',
@@ -775,7 +786,7 @@ export const files = {
     mailArchiveNotHere:
       '{count, plural, one {“{names}” is an Outlook archive and} other {“{names}” are Outlook archives and}} cannot be uploaded here. Save the emails that matter as PDF and upload those.',
     dropUnreadable:
-      '{count, plural, one {One dropped file} other {# dropped files}} could not be read and {count, plural, one {was} other {were}} not uploaded. Save {count, plural, one {it} other {them}} locally first (from Outlook or a cloud folder, for example).',
+      '{count, plural, one {One dropped file or folder} other {# dropped files or folders}} could not be read and {count, plural, one {was} other {were}} not uploaded. Save {count, plural, one {it} other {them}} locally first (from Outlook or a cloud folder, for example).',
     view: {
       label: 'View',
       cards: 'Cards',
@@ -907,6 +918,8 @@ export const files = {
     officeShelf: 'Office library',
     personalShelf: 'My files',
     shelvesLoading: 'Loading shelves …',
+    shelvesLoadError: 'The other shelves could not be loaded.',
+    shelvesRetry: 'Try again',
     foldersLoadError: 'The folders of this shelf could not be loaded.',
     copiedTo: '{count, plural, one {# file copied to “{place}”.} other {# files copied to “{place}”.}}',
     copiedToMixed: '{count, plural, one {# folder or file copied to “{place}”.} other {# folders and files copied to “{place}”.}}',
@@ -1155,8 +1168,6 @@ export const files = {
     movedAsRevision: '“{name}” is now a new revision of “{existing}”',
   },
   inboundMail: {
-    open: 'Project mail',
-    waitingAria: '{count, plural, one {# mail waiting to be filed} other {# mails waiting to be filed}}',
     sendByMail: 'Send by mail …',
     sendByMailHint: 'Forward mail to the project mail address',
     waitingLine: '{count, plural, one {# mail waits to be filed} other {# mails wait to be filed}}',
@@ -1304,6 +1315,7 @@ export const files = {
     nameTaken: 'Another document already has the name “{name}”. Rename the file and upload it again.',
     nameConflict: 'A document in this folder is already called “{name}”. Rename the file or upload it into another folder.',
     uploadChangedMeanwhile: 'Something changed here while the file was uploading. Please try again.',
+    attachmentsNotLoaded: 'The attachments of this chat could not be loaded. Trying again.',
     cannotRetryServerFile: 'Cannot retry server-loaded files. Please upload the file again.',
     imageVlmUnavailable:
       'Images cannot be uploaded here: this deployment has no image recognition set up.',
@@ -1665,9 +1677,6 @@ export const files = {
       blurb: 'Publishing makes revision {number} the one {productName} answers from.',
     },
     archiveSection: {
-      heading: 'Take out of the file list',
-      blurb:
-        'Retiring removes the file from the file list and from the knowledge base. Nothing is deleted.',
       confirmTitle: 'Retire this file?',
       confirmTitleNamed: 'Retire “{filename}”?',
       consequences: {
@@ -1679,8 +1688,6 @@ export const files = {
       },
     },
     archivePage: {
-      heading: 'Take out of the file list',
-      blurb: 'Retiring removes the page from the file list and from the knowledge base. Nothing is deleted.',
       confirmTitle: 'Retire this page?',
       confirmTitleNamed: 'Retire “{filename}”?',
       consequences: {
@@ -1691,25 +1698,9 @@ export const files = {
       },
     },
     meaning: {
-      draftLive: 'A draft of a new revision. {productName} keeps answering from the published revision.',
-      draftAlone: 'A draft. {productName} answers from it only once it is approved.',
-      inReviewLive: 'Waiting for approval. {productName} answers from the published revision.',
-      inReviewAlone: 'Waiting for approval. Until then {productName} does not answer from it.',
-      changesRequestedLive:
-        'Changes requested. {productName} answers from the published revision until the reworked one is approved.',
-      changesRequestedAlone:
-        'Changes requested. {productName} answers from the reworked revision only once it is approved.',
-      published: '{productName} answers from this revision.',
-      rejectedLive: 'Rejected. {productName} answers from the published revision.',
-      rejectedAlone: 'Rejected. {productName} does not answer from it.',
-      discardedLive: 'Discarded. {productName} answers from the published revision.',
-      discardedAlone: 'Discarded. {productName} does not answer from it.',
       behind: 'Based on revision {base}; revision {current} is newer.',
       behindUnknown: 'Revision {current} became current after this draft was started.',
-      superseded: 'Replaced by a newer revision.',
       archived: 'Retired. Gone from the file list; {productName} stops citing it.',
-      none: 'No revision yet.',
-      olderRevision: 'An older revision. {productName} answers from the newer one.',
     },
     comment: {
       reasonLabel: 'Reason for rejection',
@@ -1775,8 +1766,6 @@ export const files = {
     emptyDescription:
       'Another filter brings back every file in this folder.',
     responsible: 'Responsible',
-    discuss: 'Discuss with {productName}',
-    discussShort: 'Discuss',
     askColleague: 'Ask a colleague',
     copyLink: 'Copy link',
     linkCopied: 'Link copied',
@@ -1872,7 +1861,6 @@ export const files = {
       moved: 'Someone changed this point just now. You see its current state.',
       saveFailed: 'The change was not saved.',
     },
-    open: 'Open points',
     title: 'Open points',
     filters: {
       label: 'Filters',

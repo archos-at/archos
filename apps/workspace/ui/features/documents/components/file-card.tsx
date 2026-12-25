@@ -154,7 +154,6 @@ export interface FileCardProps {
   source?: 'project' | 'office' | null
   sourceLabel?: string
   ariaLabel?: string
-  isBusy?: boolean
   footerLead?: ReactNode
   hideFooter?: boolean
   testId?: string
@@ -174,7 +173,6 @@ export const FileCard = memo(function FileCard({
   source,
   sourceLabel,
   ariaLabel,
-  isBusy,
   footerLead,
   hideFooter,
   testId = 'file-card',
@@ -210,7 +208,6 @@ export const FileCard = memo(function FileCard({
       className={cn(
         'group/card',
         (isSelected || selection?.checked) && 'bg-selected',
-        isBusy && 'cursor-progress opacity-70',
         lit && HIGHLIGHT_OUTLINE
       )}
       {...dragProps}
@@ -225,13 +222,7 @@ export const FileCard = memo(function FileCard({
       <div className={cn('absolute left-3.5 z-[1] max-w-[calc(100%-1.75rem)]', showStatus ? 'top-[78px]' : 'top-[102px]')}>
         <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" tabIndex={innerTab} />
       </div>
-      {/* `aria-current`, not `aria-pressed`: pressing this OPENS the file, it
-          does not toggle anything. The card used to close the preview when you
-          clicked the row you were already looking at — the one surface in the
-          product that did — and `aria-pressed` was at least honest about that.
-          The behaviour was the bug; a row opens, and closing is the overlay's
-          job. `aria-current` says the remaining true thing: this is the one on
-          screen. */}
+      {/* `aria-current`, not `aria-pressed`: a press opens the file, it does not toggle. */}
       <button data-attr="files-select"
         type="button"
         {...roving}
@@ -239,14 +230,9 @@ export const FileCard = memo(function FileCard({
         aria-current={isSelected && !selection ? 'true' : undefined}
         aria-pressed={selection ? selection.checked : undefined}
         aria-label={ariaLabel}
-        aria-busy={isBusy}
         data-testid={testId}
         className={cn("group relative flex w-full min-w-0 flex-col overflow-visible text-left focus-visible:ring-2 focus-visible:ring-ring/50", hideFooter && "flex-1")}
       >
-        {/* The tile is on the page, no white block: a row's leftover height goes
-            BELOW the meta line (the footer grows), so every meta line of a row
-            shares one baseline whatever each card carries above it. Without a
-            footer the body takes it. */}
         {/* Nothing above the sheet clips: its edge is a ring drawn 1px outside it, and a clip cut it to the corners. */}
         <FileTileBody className={cn('overflow-visible p-0', hideFooter && 'flex-1 rounded-none')}>
           {/* Under the hover, the open and the picked tile's fill the sheet takes that fill: the one grey on the state grey was grey on grey. */}

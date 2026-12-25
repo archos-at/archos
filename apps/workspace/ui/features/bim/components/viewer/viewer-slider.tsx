@@ -17,7 +17,6 @@ export interface ViewerSliderProps {
   onChange: (value: number) => void
   onCommit?: (value: number) => void
   action?: React.ReactNode
-  disabled?: boolean
   className?: string
   orientation?: 'horizontal' | 'vertical'
 }
@@ -33,7 +32,6 @@ export function ViewerSlider({
   onChange,
   onCommit,
   action,
-  disabled = false,
   className,
   orientation = 'horizontal',
 }: ViewerSliderProps): JSX.Element {
@@ -81,7 +79,6 @@ export function ViewerSlider({
         step={step}
         value={value}
         aria-valuetext={countedFrom ? `${display} ${countedFrom}` : display}
-        disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}

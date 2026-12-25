@@ -314,17 +314,6 @@ describe('one connector', () => {
     await waitFor(() => expect(screen.getByTestId('connectors-window')).toHaveFocus())
   })
 
-  test('one that is gone by now is removed all the same', async () => {
-    api.removeConnector.mockRejectedValue(new ApiRequestError('gone', 404))
-    await open(`connector=${schedule.id}`)
-    await userEvent.click(screen.getByTestId('connector-more'))
-    await userEvent.click(await screen.findByTestId('connector-remove'))
-    await userEvent.click(await screen.findByTestId('connector-remove-confirm'))
-
-    await waitFor(() => expect(screen.queryByText(schedule.url)).not.toBeInTheDocument())
-    expect(toast.error).not.toHaveBeenCalled()
-  })
-
   test('one the office paused in the meantime says so instead of asking to try again', async () => {
     await open(`connector=${notes.id}`)
     api.listConnectors.mockResolvedValue(connectorListFixture({ connectors: [{ ...notes, paused: true }] }))

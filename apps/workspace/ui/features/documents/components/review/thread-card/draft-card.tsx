@@ -6,10 +6,10 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { regionAround } from '@/lib/annotations/region'
 import { isGuestId } from '@/lib/drawing-reviews/wire'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 import { isAgentMentionId } from '@/lib/mentions/types'
-import { askRegionOf } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
 import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
@@ -50,7 +50,7 @@ export function DraftCard({
   const given = draft.body?.trim() ?? ''
   const askAgent = piloti.available
     ? (body: string) => {
-        const region = askRegionOf(draft)
+        const region = regionAround(draft)
         if (body) piloti.ask({ text: body, region })
         else piloti.compose(region)
       }
