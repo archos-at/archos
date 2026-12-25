@@ -10,17 +10,13 @@ vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
 )
 
 vi.mock('@/lib/conversations/repository', () => ({
-  conversationIdsExisting: vi.fn(),
   findConversationInOrg: vi.fn(),
   findConversationTenancy: vi.fn(),
-  listConversationIdsForProject: vi.fn(),
   listMessagesForConversation: vi.fn(),
   updateConversationVisibilityInOrg: vi.fn(),
 }))
 vi.mock('@/lib/documents/repository', () => ({
-  documentIdsExisting: vi.fn(),
   findDocumentTenancy: vi.fn(),
-  listDocumentIdsForProject: vi.fn(),
   updateDocumentVisibilityInOrg: vi.fn(),
 }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
