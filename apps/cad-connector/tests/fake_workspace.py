@@ -123,6 +123,21 @@ class FakeWorkspace:
                 assert left > 0, f"No such sync came; the last was {self.syncs[-1:] or 'none'}"
                 self.changed.wait(left)
 
+    def syncs_so_far(self) -> int:
+        with self.changed:
+            return len(self.syncs)
+
+    def first_since(self, start: int, holds, seconds: float = 30) -> SeenSync:
+        ends = time.monotonic() + seconds
+        with self.changed:
+            while True:
+                seen = next((one for one in self.syncs[start:] if holds(one.request)), None)
+                if seen is not None:
+                    return seen
+                left = ends - time.monotonic()
+                assert left > 0, f"No such sync came since the {start}th; the last was {self.syncs[-1:] or 'none'}"
+                self.changed.wait(left)
+
     def share(self, on: bool = True) -> None:
         key = self.instance().project_key
         with self.changed:

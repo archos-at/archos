@@ -55,8 +55,8 @@ def connected(folder: Path, workspace: FakeWorkspace, trusted: SigningKey) -> Ru
     return running
 
 
-def told(workspace: FakeWorkspace, outcome: str) -> list:
-    sync = workspace.wait_for(lambda request: any(one.outcome == outcome for one in request.updates))
+def told(workspace: FakeWorkspace, outcome: str, since: int = 0) -> list:
+    sync = workspace.first_since(since, lambda request: any(one.outcome == outcome for one in request.updates))
     return [one for one in sync.request.updates if one.outcome == outcome]
 
 
@@ -78,10 +78,11 @@ def test_a_later_genuine_connector_is_staged_and_the_add_on_is_asked_to_start_it
     assert (folder / "cad-connector" / "_internal" / "cad_connector" / "build_number").read_text() == "148"
     assert (folder / "cad-connector" / "cad-connector").stat().st_mode & 0o111
     assert workspace.fetched == [(f"cad-connector-linux-{LATER}.zip", None)]
+    before_the_restart = workspace.syncs_so_far()
     again = started(tmp_path, workspace, key)
     try:
         again.reaches("connected")
-        assert [(one.version, one.part, one.reason) for one in told(workspace, "staged")] == [
+        assert [(one.version, one.part, one.reason) for one in told(workspace, "staged", before_the_restart)] == [
             (LATER, "connector", None)
         ]
         time.sleep(2)
