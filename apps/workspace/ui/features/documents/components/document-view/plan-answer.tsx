@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, type JSX } from 'react'
 import { pointAnswerPlace, showAnswersOn, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import { useChatStore } from '@/features/chat/store'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { cn } from '@/lib/utils'
 import { firstSpot, shownAnswer, type AnswerOnPlan, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
@@ -185,13 +185,10 @@ export function AnswerPlacesLayer({
               aria-label={t('markdown.placeLetter', { letter: place.letter })}
               title={t('markdown.placeLetter', { letter: place.letter })}
               onClick={() => pointAnswerPlace(answer.messageId, place.letter, 'plan')}
-              className={cn(
-                'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
-                lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-paper-ink-foreground'
-              )}
+              className="pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11"
               style={spot && end ? ledAt(px, py, spot) : at(px, py)}
             >
-              {place.letter}
+              <PlaceDot mark={place.letter} onPlan active={lit} className="shadow-sm" />
             </button>
           </span>
         )

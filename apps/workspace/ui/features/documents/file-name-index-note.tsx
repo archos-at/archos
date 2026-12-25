@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { Info } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
+import type { RevisionVisualChanges } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
 
 /** A hint beside the index, never a correction of it: the title block stays what counts. */
@@ -28,4 +29,10 @@ export function FileNameIndexNote({
       <span className="min-w-0 [overflow-wrap:anywhere]">{fileName ? `${fileName}: ${words}` : words}</span>
     </p>
   )
+}
+
+export function FileNameIndexNotes({ found }: { found: RevisionVisualChanges['index_disagreements'] }): JSX.Element[] | undefined {
+  return found?.map(({ name, name_says_index, title_block_says_index }, side) => (
+    <FileNameIndexNote key={side} fileName={name} inName={name_says_index} titleBlock={title_block_says_index} />
+  ))
 }

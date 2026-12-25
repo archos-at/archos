@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import { cn } from '@/lib/utils'
-import { FileNameIndexNote } from '@/features/documents/file-name-index-note'
+import { FileNameIndexNotes } from '@/features/documents/file-name-index-note'
 import type { CompareRegion } from '@/lib/documents/revision-compare-types'
 import { callTool, pictureOf, tellAssistant } from '../host/call-tool'
 import { EnlargeButton } from '../host/enlarge-button'
@@ -91,9 +92,7 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
           <EnlargeButton app={app} hostContext={hostContext} />
         </div>
       </header>
-      {compared.indexDisagreements.map((found, side) => (
-        <FileNameIndexNote key={side} fileName={found.name} inName={found.name_says_index} titleBlock={found.title_block_says_index} />
-      ))}
+      <FileNameIndexNotes found={compared.indexDisagreements} />
       {missing !== null && <Notice testId="plan-compare-missing">{t('planCompare.noPage', { page: missing })}</Notice>}
       <div className={cn('grid gap-4', fullscreen && 'md:grid-cols-[minmax(0,1fr)_22rem]')}>
         {sheets.state === 'failed' ? (
@@ -183,8 +182,8 @@ function Changes({ app, documentId, page, compared, sheets, picked, onPick }: Ch
                 <ArrowRight aria-hidden className="text-muted-foreground size-3" />
                 <PageExcerpt src={sheets?.newer ?? null} box={change} frame={CROP_FRAME} label={t('planCompare.after')} className="w-22" />
               </span>
-              <span className="flex min-w-0 items-baseline gap-2 text-sm">
-                <span className="text-muted-foreground text-xs tabular-nums">{index + 1}</span>
+              <span className="flex min-w-0 items-start gap-2 text-sm">
+                <PlaceDot mark={index + 1} active={picked === change} />
                 <span className="text-pretty">{change.label}</span>
               </span>
             </button>

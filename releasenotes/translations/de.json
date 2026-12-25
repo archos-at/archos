@@ -5140,6 +5140,10 @@
     "de": "Dateilisten und Antworten zu den letzten Änderungen zeigen jetzt den Tag des Datei-Uploads. Bisher wurde bei erneutem Lesen durch ARCHOS der Tag dieses Lesens angezeigt."
   },
   {
+    "en": "File names in the list stand on one line with their type and description again, and the rows are lower, so more files fit on the screen.",
+    "de": "Dateinamen werden in der Liste wieder gemeinsam mit Typ und Beschreibung in einer Zeile angezeigt; die Zeilen sind niedriger, sodass mehr Dateien auf den Bildschirm passen."
+  },
+  {
     "en": "File names keep their ending on a phone, so revision letters and drawing numbers stay readable, and folders are listed as compact rows.",
     "de": "Dateinamen behalten auf dem Smartphone ihre Endung, sodass Revisionsbuchstaben und Plannummern lesbar bleiben; Ordner werden als kompakte Zeilen aufgelistet."
   },
@@ -6402,6 +6406,10 @@
   {
     "en": "Measuring on a PDF drawing now works anywhere on the sheet, so you can measure several areas in a row; points still snap to corners and lines when close, and holding Ctrl (Cmd on a Mac) places a point exactly where the pointer is.",
     "de": "Das Messen auf einer PDF-Zeichnung funktioniert jetzt überall auf dem Blatt, sodass Sie mehrere Bereiche hintereinander messen können. Punkte rasten weiterhin in der Nähe von Ecken und Linien ein. Wenn Sie Strg (Cmd auf einem Mac) gedrückt halten, setzen Sie einen Punkt genau an der Position des Mauszeigers."
+  },
+  {
+    "en": "Measuring rooms and walls on a plan with very dense hatching or thousands of dimensions is now several times faster.",
+    "de": "Das Messen von Räumen und Wänden auf Plänen mit sehr dichter Schraffur oder Tausenden von Maßangaben ist jetzt um ein Vielfaches schneller."
   },
   {
     "en": "Measuring snaps to the lines of a plan again when the drawing runs past the edge of its page.",
@@ -9912,6 +9920,10 @@
     "de": "Die Projektauswahl oben in der Seitenleiste ist eine einzelne Schaltfläche mit dem Projektnamen in einer Zeile, und die Projektliste öffnet sich direkt darunter."
   },
   {
+    "en": "The project settings open on three short lists, each line with its current value and one tap from the page behind it. Members shows the people first, and similar projects list only what is known about them.",
+    "de": "Die Projekteinstellungen öffnen sich mit drei kurzen Listen: Jede Zeile zeigt den aktuellen Wert und ist mit einem Tippen erreichbar. Unter „Mitglieder“ werden zuerst die Personen angezeigt; ähnliche Projekte führen nur die dazu bekannten Informationen auf."
+  },
+  {
     "en": "The project setup asks for the Bundesland right away, before a country is chosen, and hides it only when the project is outside Austria.",
     "de": "Bei der Projekteinrichtung wird sofort nach dem Bundesland gefragt, noch bevor ein Land ausgewählt wurde, und das Feld wird nur bei Projekten außerhalb Österreichs ausgeblendet."
   },
@@ -10316,6 +10328,10 @@
     "de": "Die Ansichten, die {productName} in Claude und ChatGPT anzeigt, weisen jetzt darauf hin, was darin fehlt: ein abgeschnittenes Gebäude, Bereiche, die ein Planvergleich nicht markiert, Blätter, die bei einer Zählung nicht geprüft wurden, und offene Punkte, die keinem Dokument zugeordnet sind."
   },
   {
+    "en": "The website explains 23 Austrian building terms, each at its place in one drawn house, and the building code of each of the nine states. Every figure names its clause and edition, in German and English.",
+    "de": "Die Website erklärt 23 österreichische Baubegriffe, jeweils an ihrer Stelle in einem gezeichneten Haus, sowie die Bauordnung jedes der neun Bundesländer. Jede Abbildung nennt den zugehörigen Paragraphen und die Ausgabe auf Deutsch und Englisch."
+  },
+  {
     "en": "The website explains how an office can trust AI in the building model. A drawing shows changes running through five stages, where the wrong ones stop and a person decides last.",
     "de": "Die Website erklärt, wie ein Büro der KI im Gebäudemodell vertrauen kann. Eine Grafik zeigt, wie Änderungen fünf Phasen durchlaufen: Fehlerhafte Änderungen werden gestoppt, und am Ende entscheidet ein Mensch."
   },
@@ -10370,6 +10386,10 @@
   {
     "en": "The weekly news and the right-click menu in the building view no longer take the cursor away from where you are working, and long file names, the pop-up on selected text and the sidebar edge behave on the first try.",
     "de": "Die wöchentlichen News und das Rechtsklick-Menü in der Gebäudeansicht lassen den Cursor dort, wo Sie arbeiten; lange Dateinamen, das Pop-up bei markiertem Text und die Kante der Seitenleiste funktionieren auf Anhieb."
+  },
+  {
+    "en": "The weekly summary of what is new no longer opens over the page and covers the send button. A small mark in your account menu shows when there is one you have not read.",
+    "de": "Die wöchentliche Zusammenfassung der Neuigkeiten öffnet sich nicht mehr als Overlay über der Seite, das den Senden-Button verdeckt. Eine kleine Markierung in Ihrem Kontomenü zeigt an, wenn Sie eine ungelesene Zusammenfassung haben."
   },
   {
     "en": "The welcome and project tours show the app as it is today: the Persönlich | Projekt switch, your projects, the Bürobibliothek, the Postfach, search and your account with the switch to another office. On a phone they point at the switch at the top of the chat, the tab bar and „Mehr“.",
