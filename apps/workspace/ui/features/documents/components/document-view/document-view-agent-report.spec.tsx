@@ -26,7 +26,7 @@ describe('DocumentView — a report the agent wrote', () => {
   }
 
   it('drops the read-by section, which would be a false claim', () => {
-    render(<DocumentView placement="page" file={generated} projectId="proj-1" showMetadataPanel />)
+    render(<DocumentView placement="page" file={generated} projectId="proj-1" />)
     openDetails()
 
     expect(screen.queryByText(`Read by ${PRODUCT_NAME}`)).not.toBeInTheDocument()
