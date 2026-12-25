@@ -20,8 +20,6 @@ vi.mock('./repository', () => ({
 }))
 
 const countDocumentsByProject = vi.fn()
-const waitingMailCounts = vi.hoisted(() => vi.fn(async (_session: unknown, ids: readonly string[]) => (ids.includes('proj_beta') ? { proj_beta: 2 } : {})))
-vi.mock('@/lib/inbound-mail/waiting-counts', () => ({ waitingMailCounts }))
 vi.mock('@/lib/documents/repository', () => ({
   countDocumentsByProject: (...args: unknown[]) => countDocumentsByProject(...args),
 }))

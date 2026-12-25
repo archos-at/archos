@@ -56,10 +56,10 @@ export function parseReferences(field: string | null | undefined): string[] {
   return ids.length <= MAX_REFERENCES ? ids : [ids[0], ...ids.slice(-(MAX_REFERENCES - 1))]
 }
 
-const LEADER =
+export const SUBJECT_LEADER =
   /^(?:re|aw|antw|antwort|wg|fw|fwd|wtr|tr|sv|vs|rif|r|rv|enc|odp|pd|doorst|vl|ynt)(?:\[\d+\]|\(\d+\))?\s*[:：]\s*/iu
-const GATEWAY = /^(?:\[\s*(?:extern|external|ext|extern\s*e-mail|caution)\s*\]|(?:extern|external|caution)\s*[:\-–])\s*/iu
-const TRAILER = /\s*\((?:fwd|fw)\)\s*$/iu
+export const SUBJECT_GATEWAY = /^(?:\[\s*(?:extern|external|ext|extern\s*e-mail|caution)\s*\]|(?:extern|external|caution)\s*[:\-–])\s*/iu
+export const SUBJECT_TRAILER = /\s*\((?:fwd|fw)\)\s*$/iu
 const BLOB = /^\[[^[\]]*\]\s*/u
 const FORWARD_WRAPPER = /^\[(?:fwd|fw|wg)\s*:\s*(.*)\]$/iu
 
@@ -67,10 +67,10 @@ export function baseSubject(subject: string | null | undefined): string {
   let current = (subject ?? '').normalize('NFC').replace(/\s+/gu, ' ').trim()
   for (let previous = ''; previous !== current; ) {
     previous = current
-    current = current.replace(TRAILER, '')
+    current = current.replace(SUBJECT_TRAILER, '')
     const withoutBlob = current.replace(BLOB, '')
     if (withoutBlob) current = withoutBlob
-    current = current.replace(LEADER, '').replace(GATEWAY, '')
+    current = current.replace(SUBJECT_LEADER, '').replace(SUBJECT_GATEWAY, '')
     const wrapped = FORWARD_WRAPPER.exec(current)
     if (wrapped) current = wrapped[1]
     current = current.trim()
