@@ -85,6 +85,12 @@ const ADDRESS_CANDIDATE = /("[^"\s@]{1,64}"|[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64
 
 const HOST_CHARACTER = /[A-Za-z0-9-]/
 
+function tokenBehindMark(local: string, localPart: string): string | null {
+  const start = asciiLower(local).lastIndexOf(asciiLower(localPart) + SUBADDRESS_SEPARATOR)
+  if (start === -1 || /[a-z0-9]/i.test(local.charAt(start - 1))) return null
+  return tokenOfLocalPart(local.slice(start), localPart)
+}
+
 export function redactProjectAddresses(
   text: string,
   domain: string,
@@ -96,9 +102,9 @@ export function redactProjectAddresses(
   return text.replace(ADDRESS_CANDIDATE, (whole: string, local: string, host: string) => {
     const lowerHost = asciiLower(host)
     if (!lowerHost.startsWith(lowerDomain) || HOST_CHARACTER.test(lowerHost.charAt(lowerDomain.length))) return whole
-    const token = tokenOfLocalPart(local, localPart)
-    if (!token || token === keep) return whole
     const bare = unquote(local)
+    const token = tokenBehindMark(bare, localPart)
+    if (!token || token === keep) return whole
     const kept = bare.slice(0, bare.length - token.length)
     return `${kept}${REDACTED_TOKEN}@${lowerDomain}${host.slice(lowerDomain.length)}`
   })
