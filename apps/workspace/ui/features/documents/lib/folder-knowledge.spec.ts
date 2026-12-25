@@ -11,12 +11,10 @@ import {
   talliesFromSummary,
   type KnowledgeTally,
   emptyTally,
-  filesInSubtree,
   isUnplaced,
   readShare,
   readStateOf,
   selectInBrief,
-  subtreeFolderIds,
   subtreeTallies,
   tallyOf,
   type ReadState,
@@ -208,32 +206,6 @@ describe('subtreeTallies', () => {
     }).not.toThrow()
     expect(tallies?.get('X')?.failed).toBe(1)
     expect(tallies?.get('Y')?.readable).toBe(1)
-  })
-})
-
-describe('subtreeFolderIds', () => {
-  it('is null for the shelf root, meaning everything', () => {
-    expect(subtreeFolderIds(TREE, null)).toBeNull()
-  })
-
-  it('holds the folder and every folder beneath it, not its siblings', () => {
-    expect(subtreeFolderIds(TREE, 'A')).toEqual(new Set(['A', 'B', 'C']))
-    expect(subtreeFolderIds(TREE, 'B')).toEqual(new Set(['B', 'C']))
-  })
-})
-
-describe('filesInSubtree', () => {
-  const files = [
-    file({ id: 'fa', folderId: 'A' }),
-    file({ id: 'fb', folderId: 'B' }),
-    file({ id: 'fc', folderId: 'C' }),
-    file({ id: 'fd', folderId: 'D' }),
-    file({ id: 'shelf', folderId: null }),
-  ]
-
-  it('returns the documents anywhere under a folder, and only those', () => {
-    expect(filesInSubtree(files, TREE, 'B').map((f) => f.id)).toEqual(['fb', 'fc'])
-    expect(filesInSubtree(files, TREE, 'A').map((f) => f.id)).toEqual(['fa', 'fb', 'fc'])
   })
 })
 

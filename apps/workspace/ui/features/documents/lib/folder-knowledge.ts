@@ -3,6 +3,7 @@ import type { ShelfSummary } from '@/lib/documents/shelf-summary-types'
 import { DISCIPLINE_TAGS, DOCUMENT_TYPE_TAGS, documentTypeOf } from '@/lib/documents/tag-vocabulary'
 import type { FileItem, FolderItem } from '../file-types'
 import { withoutOlderRevisions } from './revision-chain'
+import { filesUnderFolder, folderSubtreeIds } from './search-scope'
 
 export type ReadState = DocumentReadFamily
 
@@ -157,32 +158,6 @@ function childrenIndex(folders: readonly FolderItem[]): Map<string, FolderItem[]
   return index
 }
 
-export function subtreeFolderIds(folders: readonly FolderItem[], rootId: string | null): Set<string> | null {
-  if (rootId === null) return null
-  const childrenByParent = childrenIndex(folders)
-  const ids = new Set<string>([rootId])
-  const stack = [rootId]
-  while (stack.length > 0) {
-    const id = stack.pop()!
-    for (const child of childrenByParent.get(id) ?? []) {
-      if (ids.has(child.id)) continue
-      ids.add(child.id)
-      stack.push(child.id)
-    }
-  }
-  return ids
-}
-
-export function filesInSubtree<T extends FileItem>(
-  files: readonly T[],
-  folders: readonly FolderItem[],
-  folderId: string | null
-): readonly T[] {
-  const ids = subtreeFolderIds(folders, folderId)
-  if (ids === null) return files
-  return files.filter((file) => file.folderId != null && ids.has(file.folderId))
-}
-
 export interface CountedLabel {
   label: string
   count: number
@@ -257,7 +232,7 @@ export function buildFolderBrief(
   folderId: string | null
 ): FolderBrief {
   const files = withoutOlderRevisions(allFiles, false)
-  const subtree = filesInSubtree(files, folders, folderId)
+  const subtree = filesUnderFolder(files, folders, folderId)
   const tally = tallyOf(subtree)
 
   const types = new Map<string, number>()
@@ -326,7 +301,7 @@ function hotspotsFrom(
   folders: readonly FolderItem[],
   folderId: string | null
 ): FolderLocation[] {
-  const below = subtreeFolderIds(folders, folderId)
+  const below = folderId === null ? null : folderSubtreeIds(folders, folderId)
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
   const spots: FolderLocation[] = []
   for (const [id, tally] of direct) {
@@ -348,7 +323,7 @@ export function buildFolderBriefFromSummary(
   folderId: string | null
 ): FolderBrief {
   const { direct } = talliesFromSummary(summary, folders)
-  const ids = subtreeFolderIds(folders, folderId)
+  const ids = folderId === null ? null : folderSubtreeIds(folders, folderId)
   const inSubtree = (id: string | null): boolean => ids === null || (id !== null && ids.has(id))
   const tally = emptyTally()
   for (const [id, own] of direct) {
