@@ -2006,6 +2006,114 @@
                       ]
                     }
                   },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "quote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documentName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "file",
+                                "page"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "state": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "here",
+                                "changed",
+                                "in-bin",
+                                "deleted",
+                                "no-access"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "changedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "versionId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "addedByName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "addedAt": {
+                          "type": "string"
+                        },
+                        "later": {
+                          "type": "boolean"
+                        },
+                        "mayTakeOff": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "quote",
+                        "documentName",
+                        "documentId",
+                        "kind",
+                        "state",
+                        "changedAt",
+                        "versionId",
+                        "addedByName",
+                        "addedAt",
+                        "later",
+                        "mayTakeOff"
+                      ]
+                    }
+                  },
                   "revision": {
                     "type": "number"
                   }
@@ -2023,6 +2131,7 @@
                   "basis",
                   "teamStatement",
                   "replaces",
+                  "sources",
                   "revision"
                 ]
               }
@@ -3580,6 +3689,114 @@
                           ]
                         }
                       },
+                      "sources": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "quote": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "documentName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "documentId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "file",
+                                    "page"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "state": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "here",
+                                    "changed",
+                                    "in-bin",
+                                    "deleted",
+                                    "no-access"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "changedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "versionId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "addedByName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "addedAt": {
+                              "type": "string"
+                            },
+                            "later": {
+                              "type": "boolean"
+                            },
+                            "mayTakeOff": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label",
+                            "quote",
+                            "documentName",
+                            "documentId",
+                            "kind",
+                            "state",
+                            "changedAt",
+                            "versionId",
+                            "addedByName",
+                            "addedAt",
+                            "later",
+                            "mayTakeOff"
+                          ]
+                        }
+                      },
                       "revision": {
                         "type": "number"
                       }
@@ -3597,6 +3814,7 @@
                       "basis",
                       "teamStatement",
                       "replaces",
+                      "sources",
                       "revision"
                     ]
                   }

@@ -84,6 +84,31 @@ CREATE INDEX IF NOT EXISTS "idx_project_decision_replacements_organization_id" O
 --> statement-breakpoint
 SELECT secure_table('project_decision_replacements', 'organization_id = current_org()');
 --> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "project_decision_events" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "organization_id" text NOT NULL,
+  "decision_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "act" text NOT NULL,
+  "actor_user_id" text NOT NULL,
+  "decision_source" text NOT NULL,
+  "before" jsonb,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT project_decision_events_decision_fk
+    FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
+  CONSTRAINT project_decision_events_act_known
+    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'replaces_set', 'attachments_set')),
+  CONSTRAINT project_decision_events_source_known CHECK ("decision_source" IN ('app', 'elicitation', 'agent')),
+  CONSTRAINT project_decision_events_agent_never_answers
+    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied')))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decision_events_revision" ON "project_decision_events" ("decision_id", "revision");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_project_decision_events_organization_id" ON "project_decision_events" ("organization_id");
+--> statement-breakpoint
+SELECT secure_table('project_decision_events', 'organization_id = current_org()');
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "project_decision_sources" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "organization_id" text NOT NULL,
@@ -92,9 +117,20 @@ CREATE TABLE IF NOT EXISTS "project_decision_sources" (
   "quote" text,
   "document_id" uuid,
   "document_name" text,
-  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT project_decision_sources_decision_fk
-    FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
+  "document_kind" text,
+  "content_hash" text,
+  "open_to_project" boolean DEFAULT false NOT NULL,
+  "added_by" text NOT NULL,
+  "added_revision" integer NOT NULL,
+  "removed_revision" integer,
+  "created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+  CONSTRAINT project_decision_sources_added_fk
+    FOREIGN KEY ("decision_id", "added_revision") REFERENCES "project_decision_events"("decision_id", "revision") ON DELETE CASCADE,
+  CONSTRAINT project_decision_sources_removed_fk
+    FOREIGN KEY ("decision_id", "removed_revision") REFERENCES "project_decision_events"("decision_id", "revision") ON DELETE CASCADE,
+  CONSTRAINT project_decision_sources_removed_later CHECK ("removed_revision" > "added_revision"),
+  CONSTRAINT project_decision_sources_document_kind
+    CHECK (("document_name" IS NULL) = ("document_kind" IS NULL) AND "document_kind" IN ('file', 'page')),
   CONSTRAINT project_decision_sources_document_fk
     FOREIGN KEY ("document_id") REFERENCES "documents"("id") ON DELETE SET NULL,
   CONSTRAINT project_decision_sources_says_something
@@ -111,33 +147,9 @@ CREATE INDEX IF NOT EXISTS "idx_project_decision_sources_organization_id" ON "pr
 --> statement-breakpoint
 SELECT secure_table('project_decision_sources', 'organization_id = current_org()');
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS "project_decision_events" (
-  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-  "organization_id" text NOT NULL,
-  "decision_id" uuid NOT NULL,
-  "revision" integer NOT NULL,
-  "act" text NOT NULL,
-  "actor_user_id" text NOT NULL,
-  "decision_source" text NOT NULL,
-  "before" jsonb,
-  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT project_decision_events_decision_fk
-    FOREIGN KEY ("decision_id") REFERENCES "project_decisions"("id") ON DELETE CASCADE,
-  CONSTRAINT project_decision_events_act_known
-    CHECK ("act" IN ('recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'replaces_set')),
-  CONSTRAINT project_decision_events_source_known CHECK ("decision_source" IN ('app', 'elicitation', 'agent')),
-  CONSTRAINT project_decision_events_agent_never_answers
-    CHECK (NOT ("decision_source" = 'agent' AND "act" IN ('confirmed', 'passed_on', 'denied')))
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "uniq_project_decision_events_revision" ON "project_decision_events" ("decision_id", "revision");
---> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "idx_project_decision_events_organization_id" ON "project_decision_events" ("organization_id");
---> statement-breakpoint
-SELECT secure_table('project_decision_events', 'organization_id = current_org()');
---> statement-breakpoint
 -- After secure_table, which grants them. A cascade from the project still deletes: it runs as the owner.
 DO $$ BEGIN
   EXECUTE format('REVOKE DELETE ON project_decisions FROM %I', rls_role('rw'));
   EXECUTE format('REVOKE UPDATE, DELETE ON project_decision_sources, project_decision_events FROM %I', rls_role('rw'));
+  EXECUTE format('GRANT UPDATE (removed_revision, open_to_project) ON project_decision_sources TO %I', rls_role('rw'));
 END $$;

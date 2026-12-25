@@ -4,6 +4,7 @@ import {
   DECISION_ACTS,
   DECISION_SOURCES,
   DECISION_BASES,
+  DECISION_DOCUMENT_KINDS,
   DECISION_STATUSES,
   MAX_DECIDER_NAME,
   MAX_DECISION_PART,
@@ -13,6 +14,7 @@ import {
   type DecisionAct,
   type DecisionSource,
   type DecisionBasis,
+  type DecisionDocumentKind,
   type DecisionStatus,
 } from '@/lib/project-decisions/vocabulary'
 import { documents } from './documents'
@@ -111,43 +113,6 @@ export const projectDecisionReplacements = pgTable(
 )
 export type ProjectDecisionReplacementRow = typeof projectDecisionReplacements.$inferSelect
 
-/** Where a decision was said or written, in the words of then: it outlives the document it names. */
-export const projectDecisionSources = pgTable(
-  'project_decision_sources',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: text('organization_id').notNull(),
-    decisionId: uuid('decision_id').notNull(),
-    label: text('label'),
-    quote: text('quote'),
-    documentId: uuid('document_id'),
-    documentName: text('document_name'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => ({
-    decisionFk: foreignKey({
-      name: 'project_decision_sources_decision_fk',
-      columns: [table.decisionId],
-      foreignColumns: [projectDecisions.id],
-    }).onDelete('cascade'),
-    documentFk: foreignKey({
-      name: 'project_decision_sources_document_fk',
-      columns: [table.documentId],
-      foreignColumns: [documents.id],
-    }).onDelete('set null'),
-    decisionIdx: index('idx_project_decision_sources_decision').on(table.decisionId, table.createdAt),
-    documentIdx: index('idx_project_decision_sources_document').on(table.documentId),
-    organizationIdx: index('idx_project_decision_sources_organization_id').on(table.organizationId),
-    saysSomething: check(
-      'project_decision_sources_says_something',
-      sql`${table.label} IS NOT NULL OR ${table.quote} IS NOT NULL OR ${table.documentName} IS NOT NULL`
-    ),
-    labelLength: check('project_decision_sources_label_length', sql`char_length(${table.label}) <= ${max(MAX_DECISION_SOURCE)}`),
-    quoteLength: check('project_decision_sources_quote_length', sql`char_length(${table.quote}) <= ${max(MAX_DECISION_STATEMENT)}`),
-  })
-)
-export type ProjectDecisionSourceRow = typeof projectDecisionSources.$inferSelect
-
 /** What a change overwrote, by field; for `replaces_set` the whole list from before. */
 export interface DecisionBefore {
   readonly fields?: Record<string, string | null>
@@ -184,3 +149,59 @@ export const projectDecisionEvents = pgTable(
   })
 )
 export type ProjectDecisionEventRow = typeof projectDecisionEvents.$inferSelect
+
+/** Where a decision was said or written, in the words of then: it outlives the document it names. */
+export const projectDecisionSources = pgTable(
+  'project_decision_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id').notNull(),
+    decisionId: uuid('decision_id').notNull(),
+    label: text('label'),
+    quote: text('quote'),
+    documentId: uuid('document_id'),
+    documentName: text('document_name'),
+    documentKind: text('document_kind').$type<DecisionDocumentKind>(),
+    /** The state that was attached: another hash now means the document changed since. */
+    contentHash: text('content_hash'),
+    /** Set as the document is deleted: everybody in the project could open it to the end, so they go on reading its name and words. */
+    openToProject: boolean('open_to_project').notNull().default(false),
+    addedBy: text('added_by').notNull(),
+    addedRevision: integer('added_revision').notNull(),
+    removedRevision: integer('removed_revision'),
+    /** Not `now()`: documents attached together keep the order they came in. */
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (table) => ({
+    addedFk: foreignKey({
+      name: 'project_decision_sources_added_fk',
+      columns: [table.decisionId, table.addedRevision],
+      foreignColumns: [projectDecisionEvents.decisionId, projectDecisionEvents.revision],
+    }).onDelete('cascade'),
+    removedFk: foreignKey({
+      name: 'project_decision_sources_removed_fk',
+      columns: [table.decisionId, table.removedRevision],
+      foreignColumns: [projectDecisionEvents.decisionId, projectDecisionEvents.revision],
+    }).onDelete('cascade'),
+    removedLater: check('project_decision_sources_removed_later', sql`${table.removedRevision} > ${table.addedRevision}`),
+    documentKindKnown: check(
+      'project_decision_sources_document_kind',
+      sql`(${table.documentName} IS NULL) = (${table.documentKind} IS NULL) AND ${table.documentKind} IN (${list(DECISION_DOCUMENT_KINDS)})`
+    ),
+    documentFk: foreignKey({
+      name: 'project_decision_sources_document_fk',
+      columns: [table.documentId],
+      foreignColumns: [documents.id],
+    }).onDelete('set null'),
+    decisionIdx: index('idx_project_decision_sources_decision').on(table.decisionId, table.createdAt),
+    documentIdx: index('idx_project_decision_sources_document').on(table.documentId),
+    organizationIdx: index('idx_project_decision_sources_organization_id').on(table.organizationId),
+    saysSomething: check(
+      'project_decision_sources_says_something',
+      sql`${table.label} IS NOT NULL OR ${table.quote} IS NOT NULL OR ${table.documentName} IS NOT NULL`
+    ),
+    labelLength: check('project_decision_sources_label_length', sql`char_length(${table.label}) <= ${max(MAX_DECISION_SOURCE)}`),
+    quoteLength: check('project_decision_sources_quote_length', sql`char_length(${table.quote}) <= ${max(MAX_DECISION_STATEMENT)}`),
+  })
+)
+export type ProjectDecisionSourceRow = typeof projectDecisionSources.$inferSelect

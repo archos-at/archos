@@ -396,6 +396,7 @@ export const MERGED_ROUTES = {
     'decision-decide': 'project-decision-decide',
     'decision-replaces': 'project-decision-replaces-set',
     'decision-answer': 'project-decision-answer',
+    'decision-attach': 'project-decision-attachments-set',
   },
   'personal-memory-change': {
     update: 'personal-memory-update',

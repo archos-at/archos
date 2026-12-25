@@ -22,7 +22,7 @@ export type DecisionStanding = (typeof DECISION_STANDINGS)[number]
 export const DECISION_BASES = ['in_writing', 'by_word'] as const
 export type DecisionBasis = (typeof DECISION_BASES)[number]
 
-export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'replaces_set'] as const
+export const DECISION_ACTS = ['recorded', 'corrected', 'decided', 'confirmed', 'passed_on', 'denied', 'replaces_set', 'attachments_set'] as const
 export type DecisionAct = (typeof DECISION_ACTS)[number]
 
 export const DECISION_ANSWERS = ['yes', 'someone_else', 'no'] as const
@@ -32,11 +32,20 @@ export type DecisionAnswer = (typeof DECISION_ANSWERS)[number]
 export const DECISION_SOURCES = ['app', 'elicitation', 'agent'] as const
 export type DecisionSource = (typeof DECISION_SOURCES)[number]
 
+export const DECISION_DOCUMENT_KINDS = ['file', 'page'] as const
+export type DecisionDocumentKind = (typeof DECISION_DOCUMENT_KINDS)[number]
+
+/** How the document a decision points to stands now, beside how it was when it was attached. */
+export const DECISION_DOCUMENT_STATES = ['here', 'changed', 'in-bin', 'deleted', 'no-access'] as const
+export type DecisionDocumentState = (typeof DECISION_DOCUMENT_STATES)[number]
+
 export const MAX_DECISION_STATEMENT = 1000
 export const MAX_DECISION_REASON = 2000
 export const MAX_DECISION_SOURCE = 300
 export const MAX_DECIDER_NAME = 120
 export const MAX_DECISION_PART = 120
+export const MAX_ATTACHED_AT_ONCE = 10
+export const MAX_DECISION_DOCUMENTS = 50
 export const MAX_REPLACED_AT_ONCE = 20
 export const MAX_ANSWERS_AT_ONCE = 50
 export const MAX_DECISIONS_PER_PROJECT = 5000
@@ -54,4 +63,8 @@ export const DECISION_REFUSAL = {
   sayWhoReads: 'say-who-reads-it',
   tooMany: 'too-many-decisions',
   idTaken: 'decision-id-taken',
+  nothingToAttachTo: 'nothing-to-attach-to',
+  nothingToTakeOff: 'nothing-to-take-off',
+  notYoursToTakeOff: 'not-yours-to-take-off',
+  tooManyDocuments: 'too-many-documents',
 } as const

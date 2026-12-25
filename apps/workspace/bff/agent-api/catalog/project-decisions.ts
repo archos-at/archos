@@ -5,6 +5,7 @@ import {
   decideQuestionSchema,
   listDecisionsQuerySchema,
   recordDecisionSchema,
+  setAttachedSchema,
   setReplacedSchema,
 } from '@/lib/project-decisions/wire'
 import { DECISION_OPERATIONS, type DecisionOperation } from '@/lib/project-decisions/operations'
@@ -113,5 +114,20 @@ export const projectDecisionOperations = [
     personDecides: true,
     ...readFirst(DECISION_OPERATIONS.answer),
     load: () => import('@/app/api/projects/[id]/decisions/answers/route'),
+  },
+  {
+    name: 'project-decision-attachments-set',
+    domain: 'projects',
+    summary: 'Attach files or pages to a decision, or take them off',
+    description:
+      'Lays documents of the project with a decision (`documentIds`), or takes some off (`takeOff`, ids of its `sources`). The sentence stands without ' +
+      'them and nobody is asked to confirm again; the history says who attached what and when. A new file is uploaded first, a new page written first. ' +
+      'Each keeps the state it was attached in, so a document that changed later says so.',
+    method: 'POST',
+    path: '/api/projects/[id]/decisions/[decisionId]/attachments',
+    params: decisionParams,
+    body: setAttachedSchema,
+    ...readFirst(DECISION_OPERATIONS.attach),
+    load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/attachments/route'),
   },
 ] as const satisfies readonly AgentOperation[]

@@ -5,6 +5,7 @@ export const DECISION_OPERATIONS = {
   decide: 'project-decision-decide',
   replaces: 'project-decision-replaces-set',
   answer: 'project-decision-answer',
+  attach: 'project-decision-attachments-set',
 } as const
 export type DecisionOperation = (typeof DECISION_OPERATIONS)[keyof typeof DECISION_OPERATIONS]
 

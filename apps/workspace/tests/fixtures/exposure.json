@@ -5362,6 +5362,20 @@
     "project-decision-answer"
    ]
   },
+  "memory-change#decision-attach": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-decision-attachments-set"
+   ]
+  },
   "personal-memory-change#update": {
    "kind": "variant",
    "domain": "collaboration",

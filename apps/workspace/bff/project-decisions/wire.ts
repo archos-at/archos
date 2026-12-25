@@ -6,9 +6,13 @@ import {
   DECISION_ACTS,
   DECISION_ANSWERS,
   DECISION_BASES,
+  DECISION_DOCUMENT_KINDS,
+  DECISION_DOCUMENT_STATES,
   DECISION_SOURCES,
   DECISION_STANDINGS,
   MAX_ANSWERS_AT_ONCE,
+  MAX_ATTACHED_AT_ONCE,
+  MAX_DECISION_DOCUMENTS,
   MAX_DECIDER_NAME,
   MAX_DECISION_PART,
   MAX_DECISION_REASON,
@@ -27,6 +31,8 @@ export {
   type DecisionAct,
   type DecisionAnswer,
   type DecisionBasis,
+  type DecisionDocumentKind,
+  type DecisionDocumentState,
   type DecisionSource,
   type DecisionStanding,
   type DecisionStatus,
@@ -64,6 +70,12 @@ const decider = {
     .optional()
     .describe('For somebody without an account: `in_writing` when they wrote it themselves, `by_word` when somebody heard it.'),
 }
+
+const attachedDocuments = z
+  .array(z.guid())
+  .min(1)
+  .max(MAX_ATTACHED_AT_ONCE)
+  .describe('Documents of this project that lie with the decision, files or pages. They say what it rests on or spell it out; the sentence stands without them.')
 
 const oneDecider = (value: { decidedByUserId?: string | null; decidedByName?: string | null }) => !value.decidedByUserId || !value.decidedByName
 /** How it is known is asked only of somebody who cannot answer here themselves. */
@@ -115,6 +127,7 @@ export const recordDecisionSchema = z
       .describe('True: only the people it names read it, and whoever may open the restricted folder its source document lies in. Must be said, true or false, when the source document lies in a restricted folder.'),
     teamStatement: teamStatement.optional(),
     replaces: replaces.optional(),
+    documentIds: attachedDocuments.optional(),
   })
   .strict()
   .refine(oneDecider, ONE_DECIDER)
@@ -145,6 +158,21 @@ export type DecideQuestionRequest = z.infer<typeof decideQuestionSchema>
 
 export const setReplacedSchema = z.object({ revision, replaces }).strict()
 export type SetReplacedRequest = z.infer<typeof setReplacedSchema>
+
+export const setAttachedSchema = z
+  .object({
+    revision,
+    documentIds: attachedDocuments.optional(),
+    takeOff: z
+      .array(z.guid())
+      .min(1)
+      .max(MAX_DECISION_DOCUMENTS)
+      .optional()
+      .describe('Ids of the decision’s `sources` that no longer lie with it. The history goes on naming them; the document itself stays where it is.'),
+  })
+  .strict()
+  .refine((value) => value.documentIds !== undefined || value.takeOff !== undefined, 'Say what to attach or to take off.')
+export type SetAttachedRequest = z.infer<typeof setAttachedSchema>
 
 export const answerDecisionsSchema = z
   .object({
@@ -195,6 +223,29 @@ export const linkedDecisionSchema = z.object({
 })
 export type LinkedDecision = z.infer<typeof linkedDecisionSchema>
 
+export const decisionSourceSchema = z.object({
+  id: z.string(),
+  label: z.string().nullable(),
+  quote: z.string().nullable(),
+  /** The document’s name: as it is called now while it opens, else as it was when attached. */
+  documentName: z.string().nullable(),
+  /** Set only while this reader may open it. */
+  documentId: z.string().nullable(),
+  kind: z.enum(DECISION_DOCUMENT_KINDS).nullable(),
+  /** Null for words alone. `no-access` and, for whoever could not open it to the end, `deleted` carry no name. */
+  state: z.enum(DECISION_DOCUMENT_STATES).nullable(),
+  /** When the state that is there now came, for a document that changed since it was attached. */
+  changedAt: z.string().nullable(),
+  /** The kept version that was attached, once a newer one took its place. */
+  versionId: z.string().nullable(),
+  addedByName: z.string().nullable(),
+  addedAt: z.string(),
+  /** Added after the decision was confirmed: whoever confirmed it did not see this. */
+  later: z.boolean(),
+  mayTakeOff: z.boolean(),
+})
+export type DecisionSourceView = z.infer<typeof decisionSourceSchema>
+
 export const decisionViewSchema = z.object({
   id: z.string(),
   number: z.number(),
@@ -216,11 +267,12 @@ export const decisionViewSchema = z.object({
   teamStatement: z.string().nullable(),
   replaces: z.array(linkedDecisionSchema),
   replacedBy: z.array(linkedDecisionSchema),
+  sources: z.array(decisionSourceSchema),
   revision: z.number(),
   createdByName: z.string().nullable(),
   byAgent: z.boolean(),
   createdAt: z.string(),
-  may: z.object({ answer: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean() }),
+  may: z.object({ answer: z.boolean(), withdraw: z.boolean(), correct: z.boolean(), sort: z.boolean(), decide: z.boolean(), replace: z.boolean(), attach: z.boolean() }),
   waitsForMe: z.boolean(),
 })
 export type DecisionView = z.infer<typeof decisionViewSchema>
@@ -228,7 +280,7 @@ export type DecisionView = z.infer<typeof decisionViewSchema>
 /** A decision as the card of a change to it shows it. */
 export const namedDecisionSchema = decisionViewSchema.pick({
   id: true, number: true, statement: true, question: true, standing: true, topic: true, reason: true, decidedByName: true, decidedOn: true, basis: true,
-  teamStatement: true, replaces: true, revision: true,
+  teamStatement: true, replaces: true, sources: true, revision: true,
 })
 export type NamedDecision = z.infer<typeof namedDecisionSchema>
 
@@ -249,17 +301,6 @@ export type DecisionList = z.infer<typeof decisionListSchema>
 
 export const decisionDetailSchema = z.object({
   decision: decisionViewSchema,
-  sources: z.array(
-    z.object({
-      label: z.string().nullable(),
-      quote: z.string().nullable(),
-      documentName: z.string().nullable(),
-      /** Set only while this reader may open the document. */
-      documentId: z.string().nullable(),
-      /** Why the words are missing: the reader may not open the document, or it is gone. */
-      withheld: z.enum(['no-access', 'deleted']).nullable(),
-    })
-  ),
   history: z.array(
     z.object({
       act: z.enum(DECISION_ACTS),
@@ -271,6 +312,9 @@ export const decisionDetailSchema = z.object({
       before: z.record(z.string(), z.string().nullable()),
       /** For `replaces_set`: what it replaced until then. */
       replacedBefore: z.array(linkedDecisionSchema),
+      /** For `attachments_set`: the names, null where this reader may not open the document. */
+      attached: z.array(z.string().nullable()),
+      takenOff: z.array(z.string().nullable()),
     })
   ),
 })

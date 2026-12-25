@@ -1488,6 +1488,113 @@
         }
       }
     },
+    "/api/projects/{id}/decisions/{decisionId}/attachments": {
+      "post": {
+        "operationId": "project-decision-attachments-set",
+        "summary": "Attach files or pages to a decision, or take them off",
+        "description": "Lays documents of the project with a decision (`documentIds`), or takes some off (`takeOff`, ids of its `sources`). The sentence stands without them and nobody is asked to confirm again; the history says who attached what and when. A new file is uploaded first, a new page written first. Each keeps the state it was attached in, so a document that changed later says so.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "decisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The decision id, from project-get `view: decisions`."
+            },
+            "description": "The decision id, from project-get `view: decisions`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The `revision` last read. Another one now is refused with 409 decision-moved-on."
+                  },
+                  "documentIds": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Documents of this project that lie with the decision, files or pages. They say what it rests on or spell it out; the sentence stands without them."
+                  },
+                  "takeOff": {
+                    "description": "Ids of the decision’s `sources` that no longer lie with it. The history goes on naming them; the document itself stays where it is.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Attach files or pages to a decision, or take them off",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/decisions/{decisionId}": {
       "patch": {
         "operationId": "project-decision-correct",
@@ -2177,6 +2284,16 @@
                       "additionalProperties": false
                     },
                     "description": "Earlier decisions it takes the place of. Only where a person said so, never because two sentences look alike."
+                  },
+                  "documentIds": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Documents of this project that lie with the decision, files or pages. They say what it rests on or spell it out; the sentence stands without them."
                   }
                 },
                 "required": [
@@ -30401,7 +30518,7 @@
       "post": {
         "operationId": "memory-note-create",
         "summary": "Remember a note in project, personal or organization memory",
-        "description": "Writes one memory note; `scope` decides who reads it. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
+        "description": "Writes one memory note; `scope` decides who reads it. What was decided on a project is no note: it goes in its decision log, `act: decision-record`. Answers `{ item, created }`: a personal note saying what one already says returns that one (200, created false). 400 when the content holds a secret.",
         "tags": [
           "collaboration"
         ],
@@ -30436,7 +30553,7 @@
                       "preference",
                       "profile"
                     ],
-                    "description": "A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, responsibilities, recurring topics); a project or organization note is any kind but `profile`."
+                    "description": "A personal note is a `preference` (how the person wants the agent to work) or a `profile` (their role, responsibilities, recurring topics); a project or organization note is any kind but `profile`. Record a decision made on a project in its decision log instead, `act: decision-record`."
                   },
                   "content": {
                     "type": "string",

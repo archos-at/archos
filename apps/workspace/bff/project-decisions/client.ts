@@ -14,6 +14,7 @@ import {
   type DecisionView,
   type ListDecisionsQuery,
   type RecordDecisionRequest,
+  type SetAttachedRequest,
   type SetReplacedRequest,
 } from './wire'
 
@@ -46,6 +47,9 @@ export const decideQuestion = (projectId: string, decisionId: string, input: Dec
 
 export const setReplacedDecisions = (projectId: string, decisionId: string, input: SetReplacedRequest): Promise<DecisionView> =>
   request(run, `${decisionPath(projectId, decisionId)}/replaces`, sending('PUT', input), written)
+
+export const setDecisionAttachments = (projectId: string, decisionId: string, input: SetAttachedRequest): Promise<DecisionView> =>
+  request(run, `${decisionPath(projectId, decisionId)}/attachments`, sending('POST', input), written)
 
 export const answerDecisions = (projectId: string, input: AnswerDecisionsRequest): Promise<AnsweredDecisions> =>
   request(run, `${decisionsPath(projectId)}/answers`, sending('POST', input), (value) => answeredDecisionsSchema.parse(value))
