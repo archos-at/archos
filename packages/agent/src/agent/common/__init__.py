@@ -22,6 +22,7 @@ _LAZY: dict[str, str] = {
     "get_disabled_sources_from_context": ".data_sources",
     "parse_data_sources": ".data_sources",
     "apply_org_credential": ".llm_credentials",
+    "get_org_llm_credential_from_context": ".llm_credentials",
     "resolve_org_llm_credential": ".llm_credentials",
     "get_langchain_llm": ".llm_factory",
     "LLMProvider": ".llm_provider",
@@ -90,6 +91,7 @@ __all__ = [
     "render_prompt_template",
     "validate_tool_availability",
     "get_langchain_llm",
+    "get_org_llm_credential_from_context",
 ]
 
 
