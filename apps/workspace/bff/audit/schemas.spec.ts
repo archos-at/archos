@@ -8,9 +8,11 @@ import { describe, expect, it } from 'vitest'
 import { AUDIT_ACTIONS, AUDIT_SCHEMAS, AWAITING_EMITTER_AUDIT_ACTIONS, RETIRED_AUDIT_ACTIONS } from './schemas.mjs'
 import { AUTHORED_REF_KINDS } from '@/lib/documents/document-authors'
 import { DOCUMENT_VERSION_TRANSITIONS } from '@/lib/documents/lifecycle-types'
-import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const SOURCE_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+const RECORDS_AN_ACTION = 'recordAuditEvent'
 
 type ActionCarrier =
   | ts.PropertyAssignment
@@ -30,9 +32,9 @@ function carriesAction(node: ts.Node): node is ActionCarrier {
 }
 
 function emittedAuditActions(): string[] {
-  return productionSources(SOURCE_ROOT).flatMap((file) => {
+  return sourcesNaming([RECORDS_AN_ACTION], SOURCE_ROOT).flatMap((file) => {
     const source = parseSource(file, SOURCE_ROOT)
-    const writesAudit = nodesOf(source, ts.isIdentifier).some((id) => id.text.startsWith('recordAuditEvent'))
+    const writesAudit = nodesOf(source, ts.isIdentifier).some((id) => id.text.startsWith(RECORDS_AN_ACTION))
     if (!writesAudit) return []
     return nodesOf(source, carriesAction).flatMap((carrier) =>
       nodesOf(carrier, ts.isStringLiteralLike).map((literal) => literal.text),

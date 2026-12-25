@@ -4,33 +4,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import postcss, { type Rule, type Root } from 'postcss'
 import { describe, expect, it } from 'vitest'
-import { exportedNames, parseSource, ts, sourcesNaming } from '@/test-utils/source-ast'
+import { parseSourceOnce, sourcesDeclaring, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const CLASS_SEPARATORS = [' ', '\t', '\n', '\r']
 const inTree = (path: string): boolean => path.startsWith('app/') || path.startsWith('ui/')
 
-const parsed = new Map<string, ts.SourceFile>()
-
-function sourceOf(path: string): ts.SourceFile {
-  let file = parsed.get(path)
-  if (!file) {
-    file = parseSource(path)
-    parsed.set(path, file)
-  }
-  return file
-}
-
-function declaredExports(file: ts.SourceFile): string[] {
-  const values = file.statements.flatMap((statement) => {
-    if (ts.isVariableStatement(statement)) return statement.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []))
-    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) return [statement.name.text]
-    return []
-  })
-  return exportedNames(file).filter((name) => values.includes(name))
-}
-
 function moduleExporting(name: string): string {
-  const paths = sourcesNaming([name]).filter((path) => declaredExports(sourceOf(path)).includes(name))
+  const paths = sourcesDeclaring(name)
   expect(paths, `one module exports ${name}`).toHaveLength(1)
   return paths[0] ?? ''
 }
@@ -52,7 +32,7 @@ const splitBy = (text: string, separators: readonly string[]): string[] =>
 
 const classRunsOf = (text: string): string[] => splitBy(text, CLASS_SEPARATORS)
 
-const classRuns = (path: string): string[][] => textsOf(sourceOf(path)).map(classRunsOf)
+const classRuns = (path: string): string[][] => textsOf(parseSourceOnce(path)).map(classRunsOf)
 
 const classesOf = (path: string): string[] => classRuns(path).flat()
 

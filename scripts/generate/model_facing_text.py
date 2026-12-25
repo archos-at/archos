@@ -1,59 +1,24 @@
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import os
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from agent_testing.measured_child import measured_once
-from agent_testing.measured_child import run_python
-
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "configs" / "config_oib_openrouter.yml"
 SNAPSHOT = ROOT / "packages" / "agent" / "tests" / "fixtures" / "model_facing_text.json"
 
 AGENT_TYPES = frozenset({"data_source_registry", "research_agent", "project_intake_agent"})
 WEB_SEARCH_TYPE = "tavily_web_search"
-SCHEMA_ARGUMENT = {
-    "strict_json_response_format": 0,
-    "strict_response_format": 0,
-    "with_structured_output": 0,
-    "DeferredStructuredOutputMiddleware": 0,
-    "ProviderStrategy": 0,
-    "type_to_response_format_param": 0,
-    "invoke_structured": 1,
-    "structured_reply": 2,
-    "structured_response": 2,
-    "_ask": 3,
-}
-SOURCE_ROOTS = tuple(
-    ROOT / "packages" / package / "src" for package in ("agent", "ris-adapter", "tavily-web-search", "knowledge-layer")
-)
 
 
 def render(entries: dict[str, dict[str, Any]]) -> str:
     return json.dumps(entries, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-
-
-@measured_once
-def live(*, without_docstrings: bool = False) -> dict[str, dict[str, Any]]:
-    paths = [ROOT / "packages" / "agent" / "src", Path(__file__).resolve().parents[1], ROOT]
-    python_path = [*(str(path) for path in paths), *filter(None, [os.environ.get("PYTHONPATH")])]
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(python_path)}
-    optimize = ["-OO"] if without_docstrings else []
-    done = run_python(
-        [*optimize, "-m", "agent_testing.model_facing_text"],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert done.returncode == 0, done.stderr[-4000:]
-    line = next(row for row in done.stdout.splitlines() if row.startswith("@@"))
-    return json.loads(line[2:])
 
 
 def _entry(description: str | None, schema: Any = None) -> dict[str, Any]:
@@ -238,5 +203,16 @@ async def collect() -> dict[str, dict[str, Any]]:
     return out
 
 
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description=f"Regenerate {SNAPSHOT.relative_to(ROOT)}, every text the agent sends a model: the tools it "
+        "binds, their schemas, the structured replies it asks for, the prompts and the cards."
+    )
+    parser.parse_args(argv)
+    entries = asyncio.run(collect())
+    SNAPSHOT.write_text(render(entries), encoding="utf-8", newline="\n")
+    print(f"Wrote {len(entries)} texts to {SNAPSHOT}")
+
+
 if __name__ == "__main__":
-    print("@@" + json.dumps(asyncio.run(collect()), ensure_ascii=False))
+    main()
