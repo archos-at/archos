@@ -1602,6 +1602,16 @@ body {
   border-style: dashed;
 }
 
+.plan-evidence[data-small] {
+  border-width: 1.25px;
+  box-shadow: none;
+}
+
+.plan-evidence[data-small][data-unsure] {
+  border-style: solid;
+  background-color: color-mix(in oklch, var(--evidence-ink) 30%, transparent);
+}
+
 /* On a plan the region a source was read at is evidence too: its frame, its
    wash and its label's edge take the evidence ink instead of the passage's tint. */
 .evidence-plan .region-highlight,

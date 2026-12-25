@@ -118,10 +118,11 @@ interface PlaceCapsuleProps {
   onPress: (opener: HTMLElement) => void
   /** Escape lets go of the held place. */
   onLeave?: () => void
+  className?: string
   [data: `data-${string}`]: string | boolean | undefined
 }
 
-export const PlaceCapsule: FC<PlaceCapsuleProps> = ({ ref, mark, name, label, title, onPlan, lookedAt, pressed, onHover, onPress, onLeave, ...data }) => (
+export const PlaceCapsule: FC<PlaceCapsuleProps> = ({ ref, mark, name, label, title, onPlan, lookedAt, pressed, onHover, onPress, onLeave, className, ...data }) => (
   // eslint-disable-next-line grid/click-label -- `data` carries the name
   <button
     ref={ref}
@@ -153,7 +154,8 @@ export const PlaceCapsule: FC<PlaceCapsuleProps> = ({ ref, mark, name, label, ti
           : 'border-foreground/25 bg-foreground/6 text-foreground active:bg-foreground/15',
       PRESSABLE_SMALL,
       FOCUS_RING,
-      'rounded-[14px] [corner-shape:round] focus-visible:ring-offset-1'
+      'rounded-[14px] [corner-shape:round] focus-visible:ring-offset-1',
+      className
     )}
     {...data}
   >

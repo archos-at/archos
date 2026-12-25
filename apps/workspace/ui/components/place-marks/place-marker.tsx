@@ -59,7 +59,7 @@ export function PlaceMarker({
   const [glidedTo] = useState(arrives === 'after-the-glide')
   const toRight = opens === 'right'
   return (
-    <span aria-hidden data-slot="place-marker" data-keeps-its-size="" data-open={open || undefined} className={cn('absolute size-0 drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
+    <span aria-hidden data-slot="place-marker" data-keeps-its-size="" data-open={open || undefined} className={cn('absolute size-0 drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none', glidedTo && 'animate-arrive motion-reduce:animate-none')} style={glidedTo ? { ...style, animationDelay: AFTER_THE_GLIDE, animationFillMode: 'backwards' } : style}>
       {towards !== undefined && (
         <span className="absolute" style={{ rotate: `${towards}deg` }}>
           <span className="border-l-paper-ink absolute top-[-6px] left-[14px] border-y-[6px] border-l-[7px] border-y-transparent" />

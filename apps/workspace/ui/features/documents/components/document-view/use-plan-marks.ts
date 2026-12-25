@@ -20,6 +20,7 @@ export interface PlanFocus {
   fill?: boolean
   back?: 'home' | 'stay'
   alone?: boolean
+  whole?: boolean
 }
 
 export interface PlanMarks {

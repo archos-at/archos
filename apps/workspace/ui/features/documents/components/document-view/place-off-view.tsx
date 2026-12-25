@@ -5,7 +5,8 @@ import { edgeAt, edgeChoice, PlaceMarker, roomFor, useSettled, type EdgeChoice }
 import { pointAnswerPlace, tellOffView, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { drawnWordsOn, useOffView, type OffView, type PlaceOnPage } from '../../hooks/use-off-view'
-import { ringSign, useAnswerWords } from './plan-answer'
+import { ringSign } from './counted-places'
+import { useAnswerWords } from './plan-answer'
 
 const PRESS_HALF = 22
 

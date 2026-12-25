@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { answerCounts, nextToCheck, pointedAt, answerDocumentOf, answerLetters, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer } from './answer-places'
+import { answerCounts, nextToCheck, pointedAt, answerDocumentOf, answerLetters, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer, WHOLE_PAGE } from './answer-places'
 import { answerMessage, lookCard, lookItem } from './answer-places.fixtures'
 
 const DOC = 'doc-1'
@@ -56,9 +56,9 @@ describe('the places an answer names on a plan', () => {
 
     expect(count).toMatchObject({ what: 'Tür', total: 40, every: { page: 1, documentId: DOC } })
     expect(answer.rings.map(({ position, of }) => [position, of])).toEqual([[1, 40], [1, 2], [2, 2]])
-    expect(pointedAt(answer, count.every.letter)?.boxes).toHaveLength(3)
+    expect(pointedAt(answer, count.every.letter)?.box).toEqual(WHOLE_PAGE)
     const [first, second] = count.toCheck.map(({ letter }) => letter)
-    expect(pointedAt(answer, first)?.boxes).toEqual([[0.2, 0.1, 0.02, 0.02]])
+    expect(pointedAt(answer, first)?.box).toEqual([0.2, 0.1, 0.02, 0.02])
     expect(nextToCheck(answer, first)).toBe(second)
     expect(nextToCheck(answer, second)).toBeNull()
     expect(nextToCheck(answer, answer.rings[0].key)).toBeNull()

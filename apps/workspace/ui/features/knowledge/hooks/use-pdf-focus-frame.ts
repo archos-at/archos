@@ -64,10 +64,11 @@ export function usePdfFocusFrame(args: {
     if (!box) return
     const journey = { home: moved && !again ? here : (trip.current?.home ?? here), there: null as View | null }
     trip.current = journey
-    const zoom = regionZoom({
+    const room = Math.max(1, frameNode.clientHeight - foot())
+    const zoom = focus.whole ? Math.min(1, (room * zoomRef.current) / pageNode.offsetHeight) : regionZoom({
       box,
       page: { width: pageNode.offsetWidth, height: pageNode.offsetHeight },
-      frame: { width: frameNode.clientWidth, height: Math.max(1, frameNode.clientHeight - foot()) },
+      frame: { width: frameNode.clientWidth, height: room },
       zoom: zoomRef.current,
       maxZoom: maxZoomRef.current,
       shrinkToFit: true,

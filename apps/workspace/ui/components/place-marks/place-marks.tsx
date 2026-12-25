@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, MouseEvent } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { scrollTravel } from '@/components/motion/reduced-motion'
 import { cn } from '@/lib/utils'
@@ -22,7 +22,7 @@ export interface PlaceMark {
   /** Drawn only once it is looked at, by something that rings the place already: it opens as it arrives and brings no frame. */
   arrives?: 'at-once' | 'after-the-glide'
   preview?: (on: boolean) => void
-  press?: () => void
+  press?: (event: MouseEvent) => void
   data?: Record<`data-${string}`, string | number>
 }
 

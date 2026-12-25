@@ -42,6 +42,7 @@ export interface AnswerScope {
 }
 
 const POINT_SIDE = 0.02
+export const WHOLE_PAGE: PlanBox = [0, 0, 1, 1]
 
 type Entry = Record<string, unknown>
 
@@ -196,10 +197,11 @@ export function answerCounts(cards: unknown): AnswerCount[] {
   })
 }
 
-/** What a pointer in an answer means on the plan: one place, or every place of a count. */
-export function pointedAt(answer: AnswerOnPlan, key: string): { page: number; boxes: PlanBox[] } | null {
-  const met = [...answer.places.filter(({ letter }) => letter === key), ...answer.rings.filter((ring) => ring.key === key || ring.count === key)]
-  return met.length > 0 ? { page: met[0].page, boxes: met.map(({ box }) => box) } : null
+export function pointedAt(answer: AnswerOnPlan, key: string): { page: number; box: PlanBox } | null {
+  const counted = answer.rings.find((ring) => ring.count === key)
+  if (counted) return { page: counted.page, box: WHOLE_PAGE }
+  const { page, box } = answer.places.find(({ letter }) => letter === key) ?? answer.rings.find((ring) => ring.key === key) ?? {}
+  return page && box ? { page, box } : null
 }
 
 export const nextToCheck = (answer: AnswerOnPlan, key: string): string | null => {

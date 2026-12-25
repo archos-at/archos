@@ -8,7 +8,7 @@ import { typing } from '@/components/ui/typing-target'
 import { cn } from '@/lib/utils'
 import { useTranslations, type Translator } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { firstSpot, nextToCheck, pointedAt, shownAnswer, type AnswerOnPlan, type AnswerRing, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
+import { firstSpot, pointedAt, shownAnswer, WHOLE_PAGE, type AnswerOnPlan, type AnswerRing, type PlanBox, type PlanRevision } from '@/shared/cards/answer-places'
 import { placeWords } from '@/lib/text/place-words'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { PageRegion } from '@/shared/page-region'
@@ -16,7 +16,7 @@ import { shownDocument } from '../../lib/open-subject-file'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
 import { box } from '../../lib/review-overlay-geometry'
-import { CountedPlaces, ringedBox } from './counted-places'
+import { CountedPlaces } from './counted-places'
 import type { PlanFocus, PlanMarks } from './use-plan-marks'
 
 const PRESSES_ITSELF = 'button, a, input, textarea, [role="button"], [role="dialog"]'
@@ -153,7 +153,7 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     if (pointed.documentId !== null && pointed.documentId !== documentId) return
     const at = pointedAt(current, pointed.letter)
     if (!at) return
-    const focus = { ...fitOn(at.page, at.boxes, `letter:${pointed.key}`), alone: at.boxes.length === 1 }
+    const focus = { ...fitOn(at.page, [at.box], `letter:${pointed.key}`), alone: at.box !== WHOLE_PAGE, whole: at.box === WHOLE_PAGE }
     look(focus, focus.key)
   }, [onScreen, pointed, shownId, documentId, look])
   const left = useAnswerOnPlan((state) => state.left)
@@ -161,7 +161,7 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
     const { answer: current } = latest.current
     if (!left || current?.messageId !== left.messageId) return
     const at = pointedAt(current, left.letter)
-    if (at) look({ page: at.page, y: at.boxes[0][1], back: left.stays ? 'stay' : 'home' }, `back:${left.key}`)
+    if (at) look({ page: at.page, y: at.box[1], back: left.stays ? 'stay' : 'home' }, `back:${left.key}`)
   }, [left, look])
   const held = pointed !== null && pointed.messageId === shownId
   useEffect(() => {
@@ -175,12 +175,10 @@ export function usePlanAnswer(documentId: string, { enabled, look, revision, tar
 const NOTHING_SAID: ReadonlyMap<string, string> = new Map()
 
 const countedWords = (t: Translator, { unsure, what, position, of }: AnswerRing): string => {
-  if (unsure && of === 1) return what ? t('markdown.uncertainOne', { what }) : t('markdown.uncertainOneUnnamed')
-  if (what) return t(unsure ? 'markdown.uncertainPlace' : 'markdown.countedPlace', { what, position, of })
-  return t(unsure ? 'markdown.uncertainPlaceUnnamed' : 'markdown.countedPlaceUnnamed', { position, of })
+  if (unsure && of > 1) return t('markdown.uncertainPlace', { position, of })
+  if (unsure) return what ? t('markdown.uncertainOne', { what }) : t('markdown.uncertainOneUnnamed')
+  return what ? t('markdown.countedPlace', { what, position, of }) : t('markdown.countedPlaceUnnamed', { position, of })
 }
-
-export const ringSign = ({ unsure, position }: AnswerRing): string | number => (unsure ? '?' : position)
 
 export function useAnswerWords(answer: AnswerOnPlan | null): ReadonlyMap<string, string> {
   const said = useChatStore((state) =>
@@ -195,7 +193,7 @@ export function useAnswerWords(answer: AnswerOnPlan | null): ReadonlyMap<string,
   }, [said, rings, t])
 }
 
-const DOT_TAKES_THE_POINTER =
+export const DOT_TAKES_THE_POINTER =
   '[&>button]:pointer-events-none [&_[data-slot=place-marker]]:pointer-events-auto ' +
   'pointer-coarse:[&_[data-slot=place-marker]]:after:absolute pointer-coarse:[&_[data-slot=place-marker]]:after:-inset-[22px]'
 
@@ -242,33 +240,9 @@ export function AnswerPlacesLayer({
       data: { 'data-testid': 'plan-answer-letter', 'data-attr': 'plan-answer-letter', 'data-letter': letter },
     }
   })
-  const ring = rings.find(({ key }) => key === lit)
-  if (ring) {
-    const { key } = ring
-    const said = words.get(key)
-    const next = nextToCheck(answer, key)
-    marks.push({
-      key,
-      sign: ringSign(ring),
-      words: said,
-      name: said ?? key,
-      box: ringedBox(ring, size),
-      active: true,
-      arrives: held === key && pointed?.from === 'text' ? 'after-the-glide' : 'at-once',
-      pressed: held === key,
-      toldElsewhere: offView === key,
-      preview: (on) => (on ? hoverAnswerPlace : leaveAnswerPlace)(messageId, key),
-      press: () => {
-        if (held !== key) pointAnswerPlace(messageId, key, 'plan')
-        else if (next) pointAnswerPlace(messageId, next, 'text')
-        else returnFromAnswerPlace()
-      },
-      data: { 'data-testid': 'plan-answer-counted', 'data-attr': 'plan-answer-counted', 'data-letter': key },
-    })
-  }
   return (
     <div className="pointer-events-none absolute inset-0" data-testid={`plan-answer-${page}`}>
-      <CountedPlaces messageId={messageId} rings={rings} size={size} ready={ready} lit={lit} />
+      <CountedPlaces answer={answer} rings={rings} words={words} size={size} ink={ink} ready={ready} view={view} held={held} lit={lit} />
       {marks.length > 0 && size.width > 0 && (
         <div className={cn('absolute inset-0 z-30', DOT_TAKES_THE_POINTER)}>
           {places.map(({ letter, box: [x, y, w, h] }) => (

@@ -14,15 +14,17 @@ export function LookCounts({ document, counts }: Pick<LookCardData, 'document' |
   const found = useMemo(() => answerCounts([{ type: 'look', document, counts }]), [document, counts])
   if (found.length === 0) return null
   return (
-    <ul className="flex flex-col gap-2.5">
+    <ul className="flex flex-col gap-2.5 pointer-coarse:gap-5">
       {found.map((count) => (
-        <li key={count.every.letter} className="flex flex-wrap items-center gap-x-2 gap-y-2.5 text-sm">
+        <li key={count.every.letter} className="flex flex-wrap items-center gap-x-2 gap-y-2.5 text-sm pointer-coarse:gap-y-5">
           <CountCapsules {...count} />
         </li>
       ))}
     </ul>
   )
 }
+
+const FINGER_HIGH = 'relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-2'
 
 function CountCapsules({ what, total, every, toCheck }: AnswerCount): JSX.Element {
   const t = useTranslations(chatCopy)
@@ -50,6 +52,7 @@ function CountCapsules({ what, total, every, toCheck }: AnswerCount): JSX.Elemen
           onHover={(over) => hover?.(all, over)}
           onPress={press(held === all ? undefined : every)}
           onLeave={leave}
+          className={FINGER_HIGH}
           data-testid="answer-count"
           data-attr="answer-count"
         />
@@ -65,6 +68,7 @@ function CountCapsules({ what, total, every, toCheck }: AnswerCount): JSX.Elemen
           onHover={(over) => hover?.(toCheck[Math.max(checking, 0)].letter, over)}
           onPress={press(next)}
           onLeave={leave}
+          className={FINGER_HIGH}
           data-testid="answer-count-check"
           data-attr="answer-count-check"
         />
