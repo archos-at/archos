@@ -204,14 +204,11 @@ def _importers(helper: str, test_files: dict[str, str]) -> set[str] | None:
 SPAWNS_PYTHON = re.compile(r"\bsys\.executable\b")
 MEASURED_CHILD = "packages/agent/tests/testing/agent_testing/measured_child.py"
 MEASURES_CHILDREN = re.compile(r"\bagent_testing\.measured_child\b")
+READS_THE_TREE = run_time_inputs.LISTS_THE_TREE
 
 
 def _tree_readers(test_files: dict[str, str]) -> set[str]:
-    return {
-        file
-        for file, text in test_files.items()
-        if run_time_inputs.is_test(file) and run_time_inputs.LISTS_THE_TREE.search(text)
-    }
+    return {file for file, text in test_files.items() if run_time_inputs.is_test(file) and READS_THE_TREE.search(text)}
 
 
 def _spawners(test_files: dict[str, str]) -> tuple[set[str], set[str], str | None]:
