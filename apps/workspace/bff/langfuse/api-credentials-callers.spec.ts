@@ -35,9 +35,9 @@ function reachesForTheClient(source: ts.SourceFile): boolean {
 }
 
 function importersOf(path: string): string[] {
-  const module = moduleOf(path)
-  const mayImport = INDEX_FILE.test(path) ? productionSources() : sourcesNaming([basename(module)])
-  return mayImport.filter((importer) => importsOf(parseSource(importer)).some((edge) => target(importer, edge.specifier) === module))
+  const imported = moduleOf(path)
+  const mayImport = INDEX_FILE.test(path) ? productionSources() : sourcesNaming([basename(imported)])
+  return mayImport.filter((importer) => importsOf(parseSource(importer)).some((edge) => target(importer, edge.specifier) === imported))
 }
 
 describe("Langfuse's API credentials", () => {
