@@ -857,23 +857,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/AgentPrompt.tsx",
-    "to": "ui/features/cards/components/card-chrome.ts",
-    "unresolvedTo": "@/features/cards/components/card-chrome",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/AnswerAnatomy.tsx",
     "to": "ui/features/cards/components/CalloutCard.tsx",
     "unresolvedTo": "@/features/cards/components/CalloutCard",
