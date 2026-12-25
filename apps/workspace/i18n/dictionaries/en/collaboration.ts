@@ -531,9 +531,11 @@ export const collaboration = {
       baseKnowledgeNewEdition: {
         title: '{subject} is no longer the binding edition',
         body: 'Edition {related} is binding. Affects: {excerpt}',
+        bodyNoExcerpt: 'Edition {related} is binding.',
         variants: {
           via: {
             body: 'Edition {related} is binding, under {via}. Affects: {excerpt}',
+            bodyNoExcerpt: 'Edition {related} is binding, under {via}.',
           },
         },
       },

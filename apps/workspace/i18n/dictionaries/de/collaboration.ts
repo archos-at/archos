@@ -538,9 +538,11 @@ export const collaboration: typeof en.collaboration = {
       baseKnowledgeNewEdition: {
         title: '{subject} ist nicht mehr die verbindliche Ausgabe',
         body: 'Verbindlich ist die Ausgabe {related}. Betrifft: {excerpt}',
+        bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}.',
         variants: {
           via: {
             body: 'Verbindlich ist die Ausgabe {related}, laut {via}. Betrifft: {excerpt}',
+            bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}, laut {via}.',
           },
         },
       },
