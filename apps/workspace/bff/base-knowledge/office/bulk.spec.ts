@@ -30,7 +30,7 @@ const request = new Request('http://localhost/api/base-knowledge/bulk')
 
 const REMOVED: Awaited<ReturnType<typeof removeBaseKnowledge>> = {
   removed: true,
-  stores: { database: 'removed', search: 'removed', objects: 'removed', records: 'removed', caches: 'removed' },
+  stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed', caches: 'removed' },
 }
 
 const ENTRY = {
@@ -86,10 +86,10 @@ describe('bulk', () => {
   })
 
   it('reports a removal some store could not finish as failed, naming the store', async () => {
-    vi.mocked(removeBaseKnowledge).mockResolvedValue({ removed: false, stores: { ...REMOVED.stores, objects: 'partial' } })
+    vi.mocked(removeBaseKnowledge).mockResolvedValue({ removed: false, stores: { ...REMOVED.stores, caches: 'failed' } })
     const answer = await bulkBaseKnowledge(MANAGER, { entryIds: ['work_1'], action: { type: 'remove' } }, request)
     expect(answer.results[0]).toMatchObject({ entryId: 'work_1', ok: false })
-    expect(answer.results[0].error).toContain('objects')
+    expect(answer.results[0].error).toContain('caches')
   })
 })
 

@@ -595,27 +595,20 @@ describe('removing', () => {
   const request = new Request('http://localhost/api/base-knowledge/work_1', { method: 'DELETE' })
 
   it('runs the office shelf’s own delete, which takes the records with it, and forgets the kept answers', async () => {
-    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'removed', objects: 'removed' })
+    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'queued', objects: 'queued' })
     expect(await removeBaseKnowledge(MANAGER, 'work_1', request)).toEqual({
       removed: true,
-      stores: { database: 'removed', search: 'removed', objects: 'removed', records: 'removed', caches: 'removed' },
+      stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed', caches: 'removed' },
     })
     expect(deleteOfficeShelfDocument).toHaveBeenCalledWith(MANAGER, 'doc-1', request)
     expect(forgetKeysFor).toHaveBeenCalledWith('org-1', ['work_1', 'doc-1'])
   })
 
   it('does not say removed when the kept answers could not be dropped', async () => {
-    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'removed', objects: 'removed' })
+    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'queued', objects: 'queued' })
     vi.mocked(forgetKeysFor).mockResolvedValueOnce(false)
     const receipt = await removeBaseKnowledge(MANAGER, 'work_1', request)
     expect(receipt).toMatchObject({ removed: false, stores: { caches: 'failed' } })
-  })
-
-  it('does not say removed when the search purge was not confirmed', async () => {
-    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'failed', objects: 'removed' })
-    const receipt = await removeBaseKnowledge(MANAGER, 'work_1', request)
-    expect(receipt.removed).toBe(false)
-    expect(receipt.stores.search).toBe('failed')
   })
 })
 

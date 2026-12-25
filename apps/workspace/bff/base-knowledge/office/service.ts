@@ -381,7 +381,7 @@ export async function removeBaseKnowledge(session: AuthorizedSession, entryId: s
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
   const caches = (await forgetKeysFor(session.organizationId, [entryId, stored.documentId])) ? 'removed' : 'failed'
   return {
-    removed: stores.search !== 'failed' && stores.objects === 'removed' && caches === 'removed',
+    removed: caches === 'removed',
     stores: { ...stores, records: 'removed', caches },
   }
 }

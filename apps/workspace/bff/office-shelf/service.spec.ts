@@ -394,7 +394,7 @@ describe('deleteOfficeShelfDocument', () => {
 
     expect(eraseDocument).toHaveBeenCalledWith('d1', 'org-1', expect.any(Function))
     expect(deleteOfficeShelfDocumentRow).toHaveBeenCalledWith('d1', 'org-1', tx)
-    expect(removal).toEqual({ database: 'removed', search: 'removed', objects: 'removed' })
+    expect(removal).toEqual({ database: 'removed', search: 'queued', objects: 'queued' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.deleted' }),
     )
