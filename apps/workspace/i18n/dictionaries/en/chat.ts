@@ -1633,6 +1633,7 @@ export const chat = {
         projectPersonErase: { doing: 'Erases a person from the project record', done: 'Person erased', name: 'Erase a person from the project record' },
         projectSummary: { doing: 'Writes the project summary', done: 'Project summary written', name: 'Write the project summary' },
         consistencyCheck: { doing: 'Checks the answers for contradictions', done: 'Answers checked for contradictions', name: 'Check the answers for contradictions' },
+        requirementCheck: { doing: 'Judges measured values by the building law at the site', done: 'Measured values judged', name: 'Judge measured values' },
         intakeRead: { doing: 'Reads the project intake', done: 'Project intake read', name: 'Read the project intake' },
         intakeStart: { doing: 'Starts reading the documents for the intake', done: 'Reading of the documents started', name: 'Read the documents for the intake' },
         intakeRecord: { doing: 'Records values found for the intake', done: 'Values recorded', name: 'Record values for the intake' },

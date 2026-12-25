@@ -1642,6 +1642,7 @@ export const chat: typeof en.chat = {
         projectPersonErase: { doing: 'Entfernt eine Person aus dem Steckbrief', done: 'Person entfernt', name: 'Person aus dem Steckbrief entfernen' },
         projectSummary: { doing: 'Schreibt die Projektzusammenfassung', done: 'Projektzusammenfassung geschrieben', name: 'Projektzusammenfassung schreiben' },
         consistencyCheck: { doing: 'Prüft die Angaben auf Widersprüche', done: 'Angaben auf Widersprüche geprüft', name: 'Angaben auf Widersprüche prüfen' },
+        requirementCheck: { doing: 'Beurteilt gemessene Werte nach dem Baurecht am Standort', done: 'Gemessene Werte beurteilt', name: 'Gemessene Werte beurteilen' },
         intakeRead: { doing: 'Liest die Projekterfassung', done: 'Projekterfassung gelesen', name: 'Projekterfassung lesen' },
         intakeStart: { doing: 'Lässt die Unterlagen für die Projekterfassung lesen', done: 'Lesen der Unterlagen gestartet', name: 'Unterlagen für die Projekterfassung lesen lassen' },
         intakeRecord: { doing: 'Trägt gefundene Werte in die Projekterfassung ein', done: 'Werte eingetragen', name: 'Werte in die Projekterfassung eintragen' },

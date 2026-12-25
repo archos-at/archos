@@ -323,6 +323,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'project-cleanup-confirm': { step: 'documents', phrase: 'cleanupConfirm', card: 'operation_proposal', destructive: true },
   'project-cleanup-propose': { step: 'documents', phrase: 'cleanupPropose', card: null },
   'project-consistency-check': { step: 'project', phrase: 'consistencyCheck', card: null },
+  'project-requirement-check': { step: 'project', phrase: 'requirementCheck', card: null },
   'project-create': { step: 'project', phrase: 'projectCreate', card: 'operation_proposal' },
   'project-delete': { step: 'project', phrase: 'projectDelete', card: 'operation_proposal', destructive: true },
   'project-design-system-set': { step: 'designSystem', phrase: 'designAssign', card: 'operation_proposal', destructive: true },
