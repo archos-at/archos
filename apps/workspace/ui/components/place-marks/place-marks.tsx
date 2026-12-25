@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, MouseEvent } from 'react'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { scrollTravel } from '@/components/motion/reduced-motion'
 import { cn } from '@/lib/utils'
 import { placeDots, roomFor, seen, spotOf, widthFor, type MarkPlacement, type PixelBox, type SheetInk, type SheetSize, type SheetView } from './dot-places'
@@ -50,6 +50,19 @@ const boxOn = ({ x, y, w, h }: PlaceMark['box'], { width, height }: SheetSize): 
 const NO_WIDTHS: ReadonlyMap<string, number> = new Map()
 const NO_DOTS: readonly MarkPlacement[] = []
 
+/** True once what stood when `there` came has been painted, so a dot never travels from where it was not seen. */
+function usePainted(there: boolean): boolean {
+  const [painted, setPainted] = useState(false)
+  useEffect(() => {
+    if (!there) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setPainted(true))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [there])
+  return painted
+}
+
 /** Each place shows its dot. Its words and its frame appear only while someone looks at it, so the drawing stays readable. */
 export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeated = false }: PlaceMarksProps): JSX.Element {
   const [widths, setWidths] = useState(NO_WIDTHS)
@@ -74,12 +87,14 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
       settledView,
     )
   }, [shape, width, height, ink, widths, settledView])
+  const laidOut = ready && marks.every(({ words }) => !words || widths.has(words))
   useLayoutEffect(() => {
-    if (!ready || marks.some(({ words }) => words && !widths.has(words))) return
+    if (!laidOut) return
     if (stood.current.shape !== shape) stood.current = { shape, last: NO_DOTS, dots: new Map() }
     stood.current.last = dots
     stood.current.dots.set(Math.round(width), dots)
-  }, [shape, dots, width, ready, marks, widths])
+  }, [shape, dots, width, laidOut])
+  const stands = usePainted(laidOut)
   const spots = marks.map((mark, index) => spotOf(boxOn(mark.box, size), dots[index].spot))
   const held = marks.some((mark) => mark.pressed && !mark.active)
   return (
@@ -95,7 +110,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
           ...mark.data,
           'data-active': shown || undefined,
           'aria-label': mark.name,
-          className: cn(placeFrame(shown && !mark.arrives), !ready && 'opacity-0'),
+          className: cn(placeFrame(shown && !mark.arrives), !laidOut && 'opacity-0'),
           style: { left: box.left, top: box.top, width: box.width, height: box.height },
         }
         const marker = (
@@ -109,7 +124,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
             light={held && !mark.pressed}
             room={room}
             arrives={mark.arrives}
-            glides={width === size.width}
+            glides={stands && width === size.width}
             onMeasure={measured}
             style={{ left: x - box.left - FRAME_WIDTH, top: y - box.top - FRAME_WIDTH, opacity: mark.toldElsewhere ? 0 : undefined }}
           />

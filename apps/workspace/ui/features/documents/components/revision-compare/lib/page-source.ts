@@ -74,7 +74,7 @@ async function openPdf(file: CompareFile, isRendition: boolean): Promise<PageSou
   }
 }
 
-const loadImage = (url: string): Promise<HTMLImageElement> =>
+export const loadImage = (url: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
@@ -82,13 +82,7 @@ const loadImage = (url: string): Promise<HTMLImageElement> =>
     image.src = url
   })
 
-async function openImage(file: CompareFile): Promise<PageSource> {
-  const response = await fetch(`/api/documents/${encodeURIComponent(file.id)}/preview`)
-  if (!response.ok) throw new Error(`preview ${response.status}`)
-  const body: unknown = await response.json()
-  const url = typeof body === 'object' && body !== null ? (body as { url?: unknown }).url : null
-  if (typeof url !== 'string') throw new Error('preview carried no url')
-  const image = await loadImage(url)
+export function imageSource(image: HTMLImageElement): PageSource {
   const size: PageSize = {
     width: image.naturalWidth || image.width,
     height: image.naturalHeight || image.height,
@@ -112,6 +106,15 @@ async function openImage(file: CompareFile): Promise<PageSource> {
     },
     destroy: () => {},
   }
+}
+
+async function openImage(file: CompareFile): Promise<PageSource> {
+  const response = await fetch(`/api/documents/${encodeURIComponent(file.id)}/preview`)
+  if (!response.ok) throw new Error(`preview ${response.status}`)
+  const body: unknown = await response.json()
+  const url = typeof body === 'object' && body !== null ? (body as { url?: unknown }).url : null
+  if (typeof url !== 'string') throw new Error('preview carried no url')
+  return imageSource(await loadImage(url))
 }
 
 export async function openPageSource(file: CompareFile): Promise<PageSource> {
