@@ -184,6 +184,11 @@ const bimQueryObjectSchema = z
       .object({
         op: z.literal('element'),
         globalId: z.string().trim().min(1).max(64).describe('The element’s IFC GlobalId.'),
+        sets: z
+          .array(z.string().trim().min(1).max(200))
+          .max(50)
+          .optional()
+          .describe('Further property sets to print beside the standard Pset_ and Qto_ ones, named as the answer lists them.'),
       })
       .strict(),
     z
