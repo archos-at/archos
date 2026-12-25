@@ -652,6 +652,7 @@ export const files: typeof en.files = {
     createAndMove: 'Anlegen und verschieben',
     keep: 'Belassen',
     moved: 'In „{folder}“ verschoben.',
+    movedPartly: '{moved} von {total} in „{folder}“ verschoben. Nicht verschoben: {names}.',
     kept: 'Bleibt, wo es ist.',
     failed: 'Konnte nicht verschoben werden.',
     error: 'Das hat nicht geklappt. Bitte erneut versuchen.',
@@ -707,7 +708,6 @@ export const files: typeof en.files = {
       purgeDescription:
         'Der Ordner, seine Unterordner und {documents, plural, one {# Dokument} other {# Dokumente}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
     },
-    selectEntry: '„{name}“ auswählen',
     forDocument: {
       restoreError: 'Das Dokument konnte nicht wiederhergestellt werden. Bitte versuchen Sie es erneut.',
       purgeDescription: 'Das Dokument wird sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
@@ -717,6 +717,7 @@ export const files: typeof en.files = {
       held: 'Für dieses Dokument gilt eine Aufbewahrungspflicht. Es kann gerade nicht gelöscht werden.',
       purgeError: 'Das Dokument konnte nicht endgültig gelöscht werden. Bitte versuchen Sie es erneut.',
     },
+    selectEntry: '„{name}“ auswählen',
     selectAll: 'Alle auswählen',
     selected: '{count} ausgewählt',
     restoreSelected: 'Wiederherstellen',
@@ -1314,6 +1315,7 @@ export const files: typeof en.files = {
     nameTaken: 'Den Namen „{name}“ trägt schon ein anderes Dokument. Benennen Sie die Datei um und laden Sie sie erneut hoch.',
     nameConflict: 'In diesem Ordner heißt schon ein Dokument „{name}“. Benennen Sie die Datei um oder laden Sie sie in einen anderen Ordner.',
     uploadChangedMeanwhile: 'Während des Hochladens hat sich hier etwas geändert. Versuchen Sie es erneut.',
+    attachmentsNotLoaded: 'Die Anhänge dieses Chats konnten nicht geladen werden. Es wird erneut versucht.',
     cannotRetryServerFile:
       'Vom Server geladene Dateien können nicht erneut versucht werden. Bitte laden Sie die Datei erneut hoch.',
     imageVlmUnavailable:
@@ -1324,7 +1326,6 @@ export const files: typeof en.files = {
   brief: {
     scopeFolder: 'in diesem Ordner',
     scopeFolderTree: 'in diesem Ordner und seinen Unterordnern',
-    attachmentsNotLoaded: 'Die Anhänge dieses Chats konnten nicht geladen werden. Es wird erneut versucht.',
     scopeProject: 'in diesem Projekt',
     scopePersonal: 'in Meine Ablage',
     scopeOffice: 'in der Bürobibliothek',

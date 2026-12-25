@@ -645,6 +645,7 @@ export const files = {
     createAndMove: 'Create and move',
     keep: 'Leave it',
     moved: 'Moved to “{folder}”.',
+    movedPartly: '{moved} of {total} moved to “{folder}”. Not moved: {names}.',
     kept: 'Stays where it is.',
     failed: 'Could not be moved.',
     error: 'That did not work. Please try again.',
@@ -699,7 +700,6 @@ export const files = {
       purgeDescription:
         'The folder, its subfolders and {documents, plural, one {# document} other {# documents}} are deleted now, with every revision and preview. This cannot be undone.',
     },
-    selectEntry: 'Select “{name}”',
     forDocument: {
       restoreError: 'The document could not be restored. Please try again.',
       purgeDescription: 'The document is deleted now, with every revision and preview. This cannot be undone.',
@@ -709,6 +709,7 @@ export const files = {
       held: 'This document is under a retention obligation and cannot be deleted right now.',
       purgeError: 'The document could not be permanently deleted. Please try again.',
     },
+    selectEntry: 'Select “{name}”',
     selectAll: 'Select all',
     selected: '{count} selected',
     restoreSelected: 'Restore',
@@ -1298,6 +1299,7 @@ export const files = {
     nameTaken: 'Another document already has the name “{name}”. Rename the file and upload it again.',
     nameConflict: 'A document in this folder is already called “{name}”. Rename the file or upload it into another folder.',
     uploadChangedMeanwhile: 'Something changed here while the file was uploading. Please try again.',
+    attachmentsNotLoaded: 'The attachments of this chat could not be loaded. Trying again.',
     cannotRetryServerFile: 'Cannot retry server-loaded files. Please upload the file again.',
     imageVlmUnavailable:
       'Images cannot be uploaded here: this deployment has no image recognition set up.',
@@ -1308,7 +1310,6 @@ export const files = {
     scopeFolder: 'in this folder',
     scopeFolderTree: 'in this folder and its subfolders',
     scopeProject: 'in this project',
-    attachmentsNotLoaded: 'The attachments of this chat could not be loaded. Trying again.',
     scopePersonal: 'in My files',
     scopeOffice: 'in Office library',
     headlineAll: '{count, plural, one {The document is read} other {All # documents read}}',
