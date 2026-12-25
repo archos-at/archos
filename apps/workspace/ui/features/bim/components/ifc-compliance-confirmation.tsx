@@ -43,7 +43,7 @@ export function Confirmation({
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
 
   const needsHuman = hasOpenWork(rule)
-  if (!needsHuman && !rule.confirmation) return null
+  if (!rule.confirmation && !(needsHuman && onConfirm)) return null
 
   const submit = async (): Promise<void> => {
     if (!onConfirm) return
@@ -83,7 +83,7 @@ export function Confirmation({
     : ''
 
   return (
-    <div className="mt-2 space-y-1 border-t pt-2">
+    <div className="space-y-1 pt-1">
       {rule.confirmation && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-success">

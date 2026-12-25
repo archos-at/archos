@@ -96,7 +96,8 @@ describe('ModelAdvancedSheet — signed rules', () => {
 
     served.signOffs = () => answer({ confirmations: [SIGNED] })
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText(/Confirmed by Anna Muster/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /^Confirmed manually/ }))
+    expect(screen.getByText(/Confirmed by Anna Muster/)).toBeInTheDocument()
     expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
   })
 })

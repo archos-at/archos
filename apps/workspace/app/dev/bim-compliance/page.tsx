@@ -126,16 +126,6 @@ export default function BimCompliancePreviewPage(): JSX.Element {
       <div className="mx-auto max-w-[820px]">
         <IfcCompliancePanel
           rules={RULES}
-          summary={{
-            rulesApplicable: 5,
-            rulesNotApplicable: 1,
-            rulesFailing: 1,
-            rulesUndecidable: 1,
-            rulesPassing: 2,
-            rulesEmpty: 1,
-            elementsFailed: 2,
-            elementsUndecidable: 36,
-          }}
           shoppingList={[
             {
               path: 'Pset_WallCommon.FireRating',

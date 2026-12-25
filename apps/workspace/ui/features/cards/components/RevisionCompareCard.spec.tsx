@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
+import { numberRegions } from '@/lib/documents/revision-compare-types'
 import { revisionCompareCardSchema } from '@/shared/cards/generated'
-import { RevisionCompareCard, changeRegions, olderRegions, rankedChanges, sidePlace } from './RevisionCompareCard'
+import { RevisionCompareCard, changeRegions, compareOverlays, numberedChanges, olderRegions, sidePlace } from './RevisionCompareCard'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
@@ -43,8 +44,23 @@ describe('RevisionCompareCard', () => {
     const parsed = revisionCompareCardSchema.parse({ ...card, changes }).changes
     render(<RevisionCompareCard {...props} changes={parsed} />)
     const lines = within(screen.getByTestId('revision-compare-summary')).getAllByRole('listitem')
-    expect(lines.map((line) => line.textContent)).toEqual(['Neue Tür', 'Laufbreite 1,10 m statt 1,00 m'])
+    expect(lines.map((line) => line.textContent)).toEqual(['1Neue Tür', '2Laufbreite 1,10 m statt 1,00 m'])
     expect(screen.getByTestId('revision-compare-minor')).toHaveTextContent('and 1 minor change')
+  })
+
+  test('numbers a change as the comparison it opens does, and boxes no minor one', () => {
+    const changes = revisionCompareCardSchema.parse({
+      ...card,
+      changes: [
+        { region: [0.6, 0.1, 0.2, 0.1], label: 'Plankopf', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } },
+        { region: [0.1, 0.5, 0.3, 0.2], label: 'Laufbreite', triage: { kind: 'dimension', sure: 0.9, matters: 0.6 } },
+        { region: [0.1, 0.1, 0.1, 0.1], label: 'Neue Tür', triage: { kind: 'opening', sure: 0.9, matters: 0.9 } },
+      ],
+    }).changes
+    const inWindow = new Map(numberRegions(compareOverlays(changes, 2)).map(({ number, region }) => [region.label, number]))
+    const { shown } = numberedChanges(changes, 2)
+    expect(shown.map(({ region }) => region.label)).toEqual(['Neue Tür', 'Laufbreite'])
+    for (const { number, region } of shown) expect(number).toBe(inWindow.get(region.label))
   })
 
   test('lists minor changes rather than fold them all away', () => {
@@ -52,7 +68,9 @@ describe('RevisionCompareCard', () => {
       ...card,
       changes: [{ region: [0.6, 0.1, 0.2, 0.1], label: 'Plankopf', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } }],
     }).changes
-    expect(rankedChanges(minor)).toEqual({ shown: minor, folded: 0 })
+    const { shown, folded } = numberedChanges(minor, card.page)
+    expect(shown.map(({ number, region }) => [number, region.label])).toEqual([[1, 'Plankopf']])
+    expect(folded).toBe(0)
   })
 
   test('the whole card opens both Fassungen in the comparison, at its page, with its changes', async () => {
@@ -76,9 +94,9 @@ describe('RevisionCompareCard', () => {
   })
 
   test('a change is a corner pair for the viewer, and each side is an address of its own document', () => {
-    expect(changeRegions(card.changes)).toEqual([
-      { box: [0.6, 0.1, 0.8, 0.2] },
-      { box: [0.1, 0.5, 0.4, 0.7] },
+    expect(changeRegions(numberedChanges(card.changes, 2).shown)).toEqual([
+      { box: [0.6, 0.1, 0.8, 0.2], number: 1 },
+      { box: [0.1, 0.5, 0.4, 0.7], number: 2 },
     ])
     expect(sidePlace(OLDER, 'Older revision', 2)).toEqual({
       document: { id: OLDER, name: 'Older revision', shelf: 'stored' },

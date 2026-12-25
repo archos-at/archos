@@ -237,7 +237,6 @@ export function ModelAdvancedSheet({
             confirmationsFailed={compliance.confirmationsFailed}
             onRetryConfirmations={compliance.reloadConfirmations}
             rules={compliance.data?.rules ?? null}
-            summary={compliance.data?.summary ?? null}
             shoppingList={compliance.data?.shoppingList ?? null}
             isLoading={compliance.isLoading || !ruleFacts.ready}
             error={compliance.error}

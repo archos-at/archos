@@ -6,6 +6,7 @@ import { ArrowRight, PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-re
 import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
@@ -13,7 +14,6 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isMinor } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
-import { ChangeBadge } from './compare-atoms'
 import { Hinted } from './compare-toolbar'
 import type { ChangeGroup, ChangeRow } from './lib/regions'
 import type { ActiveRegion } from './use-active-region'
@@ -295,7 +295,7 @@ function ChangeRowButton({
           isActive && 'bg-selected hover:bg-selected',
         )}
       >
-        <ChangeBadge number={number} active={isActive} className="mt-px" />
+        <PlaceDot mark={number} active={isActive} className="mt-px" />
         <span className="min-w-0 flex-1">
           {region.triage && (
             <span className="text-muted-foreground block text-xs" data-testid="compare-change-kind">

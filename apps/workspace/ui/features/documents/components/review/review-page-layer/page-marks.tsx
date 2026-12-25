@@ -21,7 +21,7 @@ import { useAgentByline } from '../agent-attribution'
 import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
 import { ballOfCard, type Side } from '../thread-card/ball-line'
 import { ChangeBeforeOutline } from '../revision-changes/change-before-outline'
-import { ledAt, TagLeader } from './tag-leader'
+import { ledAt, TagLeader, tipTowards } from './tag-leader'
 import { markRef, pinFace } from '../../../lib/mark-ref'
 
 export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
@@ -164,7 +164,8 @@ export const PageMarks = memo(function PageMarks({
                 number={pinFace(annotation)}
                 color={ink}
                 onPlan
-                led={led !== null}
+                tip={led ? tipTowards(led.end) : undefined}
+                data-led={led ? true : undefined}
                 proposed={proposed}
                 found={found}
                 done={done}
@@ -235,7 +236,8 @@ function PinStack({
             stack={marks.length}
             color={ink}
             onPlan
-            led={led !== null}
+            tip={led ? tipTowards(led.end) : undefined}
+                data-led={led ? true : undefined}
             forYou={marks.some((annotation) => waitsOn(annotation, reader))}
             unread={marks.some((annotation) => unread.has(annotation.id))}
             aria-label={t('review.stack', { count: marks.length, numbers: marks.map(markRef).join(', ') })}

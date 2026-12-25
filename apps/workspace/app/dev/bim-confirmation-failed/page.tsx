@@ -75,7 +75,6 @@ function Driver(): JSX.Element {
     <div ref={rootRef}>
       <IfcCompliancePanel
         rules={[RULE]}
-        summary={null}
         shoppingList={[]}
         isLoading={false}
         error={null}

@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    A plan comparison in the chat numbers its changes, on both sheets and in
+    the list, with the same numbers as the full comparison. Minor changes are
+    counted but no longer boxed.
+  - >
+    Places ARCHOS points at on a plan carry one solid dark dot everywhere.
+    An annotation always stays a drop whose tip points at its spot.

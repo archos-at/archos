@@ -149,7 +149,7 @@ export const bim: typeof en.bim = {
   compliance: {
     title: 'Anforderungsprüfung',
     description:
-      'Prüft die im Modell hinterlegten Werte gegen den OIB-Regelkatalog. Orientierung, kein Nachweis: es wird keine Geometrie ausgewertet — Fluchtweglängen, Geländerhöhen und Brandabschnittsgrößen werden daher gar nicht geprüft.',
+      'Orientierung, kein Nachweis und keine Rechtsauskunft. Geprüft werden nur Werte, die im Modell stehen, nicht die Geometrie: Fluchtweglängen, Geländerhöhen und Brandabschnittsgrößen fehlen hier.',
     failed: 'Die Anforderungsprüfung konnte nicht durchgeführt werden.',
     truncatedModel:
       'Dieses Modell ist zu groß, um vollständig geprüft zu werden — der Katalog hat nur einen Teil gesehen. Alle Zahlen unten beziehen sich auf diesen Teil, nicht auf das Gebäude.',
@@ -158,8 +158,6 @@ export const bim: typeof en.bim = {
     counts: '{passed} erfüllt · {failed} nicht erfüllt · {undecidable} nicht entscheidbar',
     notApplicable: 'Nicht einschlägig',
     noElements: 'Keine betroffenen Bauteile in diesem Modell.',
-    failures: 'Nicht erfüllt:',
-    unknowns: 'Nicht entscheidbar:',
     showInModel: 'im Modell zeigen',
     more: '{count} weitere Bauteile',
     moreOne: 'Ein weiteres Bauteil',
@@ -173,13 +171,21 @@ export const bim: typeof en.bim = {
     },
     factsFailed:
       'Das Projekt-Briefing konnte nicht gelesen werden — die davon abhängigen Regeln wurden daher nicht angewendet. Über das Briefing selbst sagt das nichts aus.',
-    badge: {
-      passing: 'Erfüllt',
+    group: {
       failing: 'Nicht erfüllt',
       undecidable: 'Nicht entscheidbar',
-      notApplicable: 'Nicht einschlägig',
-      noElements: 'Keine Bauteile',
+      hint: 'Nur als Hinweis',
+      confirmed: 'Manuell bestätigt',
+      passing: 'Erfüllt',
+      notApplicable: 'Nicht angewendet',
+      noElements: 'Keine Bauteile im Modell',
     },
+    count: {
+      failed: '{count} nicht erfüllt',
+      undecidable: '{count} nicht entscheidbar',
+      passed: '{count} erfüllt',
+    },
+    undecidableMeans: 'Der Wert fehlt im Modell oder ist nicht lesbar. Das heißt nicht, dass das Gebäude die Anforderung verfehlt.',
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
       byUnknown: 'Bestätigt am {when}',
@@ -208,15 +214,12 @@ export const bim: typeof en.bim = {
       none: 'Keine der angeforderten Anforderungen ist im Katalog.',
     },
     shoppingList: {
-      title: 'Was dem Modell fehlt',
-      description:
-        'Ergänzen Sie diese Werte im CAD, dann werden die Anforderungen oben entscheidbar. Das ist die Liste, keine Note.',
+      title: 'Diese Werte im CAD ergänzen',
       count: 'an {count} Bauteilen',
       countOne: 'an einem Bauteil',
     },
     export: {
-      action: '{count} offene Punkte als BCF',
-      actionOne: 'Ein offener Punkt als BCF',
+      action: 'Als BCF exportieren',
       hint: 'BCF 2.1 — öffnet in ArchiCAD, Revit, Solibri oder BIMcollab als Aufgabenliste und markiert die betroffenen Bauteile im Modell. Bereits bestätigte Anforderungen sind darin als erledigt markiert.',
     },
   },

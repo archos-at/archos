@@ -3,16 +3,17 @@
 import type { FC } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { SectionLabel } from '@/components/ui/section-label'
 import { MARK_INK, rgbCss } from '@/features/documents/components/revision-compare/lib/tint'
 import { PagePlaceButton } from '@/features/knowledge/components/page-place-button'
-import { PageRegionThumbnail } from '@/features/knowledge'
+import { PageRegionThumbnail, type NumberedPageRegion } from '@/features/knowledge'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
 import type { PageRegion } from '@/shared/page-region'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { requestRevisionCompare } from '@/lib/documents/compare-request'
-import { byImportance, isMinor, type CompareRegion } from '@/lib/documents/revision-compare-types'
+import { isMinor, numberRegions, type CompareRegion, type NumberedRegion } from '@/lib/documents/revision-compare-types'
 import { sharedSheetName } from '@/lib/documents/sheet-name'
 import { cn } from '@/lib/utils'
 import type { AnswerCard } from '@/shared/cards/schemas'
@@ -36,11 +37,19 @@ const THUMBNAIL_MAX_HEIGHT = 260
 
 const MARK_COLOR = rgbCss(MARK_INK)
 
-export const changeRegions = (changes: RevisionCompareData['changes']): PageRegion[] =>
-  (changes ?? []).flatMap(({ region }) => {
-    const [x, y, w, h] = region
-    return [{ box: [x, y, Math.min(1, x + w), Math.min(1, y + h)] as PageRegion['box'] }]
-  })
+/** The changes worth a look, numbered as the comparison they open in numbers them. */
+export const numberedChanges = (
+  changes: RevisionCompareData['changes'],
+  page: number,
+): { shown: NumberedRegion[]; folded: number } => {
+  const numbered = numberRegions(compareOverlays(changes, page))
+  const worth = numbered.filter(({ region }) => !isMinor(region))
+  if (worth.length === 0) return { shown: numbered, folded: 0 }
+  return { shown: worth, folded: numbered.length - worth.length }
+}
+
+export const changeRegions = (changes: readonly NumberedRegion[]): NumberedPageRegion[] =>
+  changes.map(({ number, region: { x, y, w, h } }) => ({ box: [x, y, Math.min(1, x + w), Math.min(1, y + h)], number }))
 
 const BOX_CORNERS = [
   [0, 1],
@@ -49,7 +58,10 @@ const BOX_CORNERS = [
   [2, 3],
 ] as const
 
-export const olderRegions = (marks: PageRegion[], alignment: readonly number[] | null | undefined): PageRegion[] => {
+export const olderRegions = (
+  marks: NumberedPageRegion[],
+  alignment: readonly number[] | null | undefined,
+): NumberedPageRegion[] => {
   if (!alignment || alignment.length !== 6) return marks
   const [a, b, c, d, e, f] = alignment
   const determinant = a * d - b * c
@@ -58,11 +70,11 @@ export const olderRegions = (marks: PageRegion[], alignment: readonly number[] |
     (d * (x - e) - c * (y - f)) / determinant,
     (a * (y - f) - b * (x - e)) / determinant,
   ]
-  return marks.map(({ box }) => {
+  return marks.map(({ box, ...mark }) => {
     const corners = BOX_CORNERS.map(([ix, iy]) => back(box[ix], box[iy]))
     const xs = corners.map(([x]) => Math.min(1, Math.max(0, x)))
     const ys = corners.map(([, y]) => Math.min(1, Math.max(0, y)))
-    return { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as PageRegion['box'] }
+    return { ...mark, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as PageRegion['box'] }
   })
 }
 
@@ -72,15 +84,6 @@ export const sidePlace = (id: string, name: string, page: number): PagePlace => 
   frame: 'page',
   region: null,
 })
-
-export const rankedChanges = (
-  changes: RevisionCompareData['changes'],
-): { shown: NonNullable<RevisionCompareData['changes']>; folded: number } => {
-  const ranked = byImportance(changes ?? [])
-  const worth = ranked.filter((change) => !isMinor(change))
-  if (worth.length === 0) return { shown: ranked, folded: 0 }
-  return { shown: worth, folded: ranked.length - worth.length }
-}
 
 export const compareOverlays = (changes: RevisionCompareData['changes'], page: number): CompareRegion[] =>
   (changes ?? []).map(({ region: [x, y, w, h], label, triage }) => ({
@@ -105,7 +108,8 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
   eager,
 }) => {
   const t = useTranslations(chatCopy)
-  const marks = changeRegions(changes)
+  const { shown, folded } = numberedChanges(changes, page)
+  const marks = changeRegions(shown)
   const before = olderRegions(marks, alignment)
   const sides = [
     { key: 'older', id: olderId, name: olderName || t('cards.revisionCompare.older') },
@@ -113,7 +117,6 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
   ] as const
   const sheet = sharedSheetName(olderName, newerName)
   const title = sheet ? t('cards.revisionCompare.title', { sheet, page }) : t('cards.revisionCompare.page', { page })
-  const { shown, folded } = rankedChanges(changes)
   const comparable = Boolean(olderName && newerName)
   const openCompare = (): void => {
     if (!olderName || !newerName) return
@@ -174,15 +177,16 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
       </ul>
       {shown.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <ul data-testid="revision-compare-summary" className="card-caption text-foreground flex list-disc flex-col gap-0.5 pl-5">
-            {shown.map((change, index) => (
-              <li key={index} data-testid="revision-compare-change">
-                {change.label}
+          <ol data-testid="revision-compare-summary" className="card-caption text-foreground flex flex-col gap-1.5">
+            {shown.map(({ number, region }) => (
+              <li key={number} data-testid="revision-compare-change" className="flex items-start gap-2">
+                <PlaceDot mark={number} className="-mt-px" />
+                <span className="min-w-0">{region.label}</span>
               </li>
             ))}
-          </ul>
+          </ol>
           {folded > 0 && (
-            <p className="card-caption text-muted-foreground pl-5" data-testid="revision-compare-minor">
+            <p className="card-caption text-muted-foreground pl-7" data-testid="revision-compare-minor">
               {t('cards.revisionCompare.minor', { count: folded })}
             </p>
           )}

@@ -7,21 +7,6 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/utils'
 import { rgbCss, type Rgb } from './lib/tint'
 
-export function ChangeBadge({ number, active = false, className }: { number: number; active?: boolean; className?: string }): JSX.Element {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--compare-mark)] text-[11px] leading-none font-semibold text-[var(--compare-paper)] tabular-nums',
-        active && 'ring-2 ring-[var(--compare-mark)] ring-offset-1 ring-offset-background',
-        className,
-      )}
-    >
-      {number}
-    </span>
-  )
-}
-
 export function Swatch({ ink }: { ink: Rgb }): JSX.Element {
   return <span aria-hidden className="ring-border size-3 shrink-0 rounded-[3px] ring-1" style={{ background: rgbCss(ink) }} />
 }

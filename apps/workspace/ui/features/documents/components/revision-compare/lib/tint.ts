@@ -25,14 +25,17 @@ export const UNCHANGED_INK: Rgb = multiplyInks(OLDER_INK, NEWER_INK)
 
 export const PAPER: Rgb = [255, 255, 255]
 export const PAPER_INK: Rgb = [31, 32, 35]
-export const MARK_INK: Rgb = [150, 105, 14]
+export const MARK_INK: Rgb = PAPER_INK
+export const APART_INK: Rgb = [150, 105, 14]
 
 export function paperVariables(): Record<`--${string}`, string> {
   return {
     '--compare-paper': rgbCss(PAPER),
     '--compare-paper-ink': rgbCss(PAPER_INK),
     '--compare-mark': rgbCss(MARK_INK),
-    '--compare-mark-fill': `rgb(${MARK_INK.join(' ')} / 8%)`,
-    '--compare-mark-fill-active': `rgb(${MARK_INK.join(' ')} / 16%)`,
+    '--compare-apart': rgbCss(APART_INK),
+    '--compare-apart-fill': `rgb(${APART_INK.join(' ')} / 16%)`,
+    '--compare-mark-fill': `rgb(${MARK_INK.join(' ')} / 4%)`,
+    '--compare-mark-fill-active': `rgb(${MARK_INK.join(' ')} / 8%)`,
   }
 }

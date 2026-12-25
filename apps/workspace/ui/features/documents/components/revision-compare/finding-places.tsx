@@ -103,7 +103,7 @@ export function FindingPlaces({ findings, size }: { findings: StageFindings | nu
           className={cn(
             'pointer-events-none absolute z-[4] rounded-control border-2 border-[var(--compare-paper-ink)]',
             opening.apart
-              ? 'bg-[var(--compare-mark-fill-active)] shadow-[0_0_0_2px_var(--compare-paper),0_0_0_5px_var(--compare-mark)]'
+              ? 'bg-[var(--compare-apart-fill)] shadow-[0_0_0_2px_var(--compare-paper),0_0_0_5px_var(--compare-apart)]'
               : 'shadow-[0_0_0_2px_var(--compare-paper),0_0_0_5px_var(--compare-paper-ink)]',
           )}
           style={{ left: openingBox.left, top: openingBox.top, width: openingBox.width, height: openingBox.height }}

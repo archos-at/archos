@@ -1,13 +1,19 @@
 'use client'
 
 import type { CSSProperties, FC } from 'react'
+import { PlaceDot } from '@/components/ui/place-dot'
 import type { PageRegion } from '@/shared/page-region'
 
+/** A region with the number its line in a list carries. */
+export type NumberedPageRegion = PageRegion & { number?: number }
+
 export interface RegionMarksProps {
-  regions: readonly PageRegion[]
+  regions: readonly NumberedPageRegion[]
   color?: string
   ping?: number
 }
+
+const insideSheet = (share: number): string => `clamp(10px, ${share * 100}%, calc(100% - 10px))`
 
 export const RegionMarks: FC<RegionMarksProps> = ({ regions, color, ping = 0 }) => (
   <>
@@ -40,5 +46,16 @@ export const RegionMarks: FC<RegionMarksProps> = ({ regions, color, ping = 0 }) 
         </span>
       )
     })}
+    {regions.map(({ box: [x0, y0], number }) =>
+      number === undefined ? null : (
+        <PlaceDot
+          key={`number-${number}`}
+          mark={number}
+          onPlan
+          className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 text-[10px]"
+          style={{ left: insideSheet(x0), top: insideSheet(y0) }}
+        />
+      )
+    )}
   </>
 )
