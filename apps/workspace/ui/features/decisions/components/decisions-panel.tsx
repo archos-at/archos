@@ -18,11 +18,13 @@ import { DECISIONS_WAITING_PARAM } from '@/lib/project-decisions/href'
 import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/view'
 import type { DecisionFolder, DecisionList } from '@/lib/project-decisions/wire'
 import { useDecisions } from '../hooks/use-decisions'
+import { useFocusAfterMove } from '../hooks/use-focus-after-move'
 import { leadsTo, usePlace } from '../hooks/use-place'
 import { filterChoices, isFiltering, matchesFilters, NO_FILTERS, type DecisionFilters } from '../lib/filters'
 import { emptyFolder, holdsOnlyPast, sizeOf } from '../lib/folders'
 import { refusalOf } from '../lib/refusals'
-import { countRead, readLog, namesOutside, waitingForReader } from '../lib/log'
+import { countRead, holdingAgain, readLog, namesOutside, waitingForReader } from '../lib/log'
+import { useDecisionWords } from '../lib/use-decision-words'
 import { AnswerDialog } from './answer-dialog'
 import { AttachToDecision } from './attach-to-decision'
 import { CorrectDialog } from './correct-dialog'
@@ -55,6 +57,8 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
   const t = useTranslations(decisionsCopy)
   const phone = usePhoneLayout()
   const log = useDecisions(projectId, initial)
+  const keepFocus = useFocusAfterMove(log.decisions)
+  const words = useDecisionWords()
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
   const filtering = isFiltering(filters)
@@ -100,9 +104,14 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     }
     void log.refresh()
   }
+  const takeBack = async (decision: DecisionView): Promise<void> => {
+    const again = holdingAgain(log.decisions, decision).map(({ statement }) => t('quoted', { statement }))
+    keepFocus(decision)
+    await atOnce(() => takeBackConfirmation(projectId, decision), again.length > 0 ? t('takenBackAndHolds', { count: again.length, statements: words.listed(again) }) : t('takenBack'))
+  }
   const act = (action: DecisionAction, decision: DecisionView): void => {
     if (action === 'remind') void atOnce(() => remindOfDecision(decision.id), t('reminded', { name: decision.askedName ?? '' }))
-    else if (action === 'takeBack') void atOnce(() => takeBackConfirmation(projectId, decision), t('takenBack'))
+    else if (action === 'takeBack') void takeBack(decision)
     else setShowing(windowOf(action, decision))
   }
   const record = (): void => setShowing({ window: 'record', recording: { kind: 'new', folder: folder?.name ?? null } })
@@ -205,7 +214,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           const window = { open, projectId, readAgain: log.refresh, onClose: close }
           if (now.window === 'record') return <RecordDialog {...window} collectionName={collectionName} recording={now.recording} decisions={log.decisions} folders={names} parts={choices.part} leads={log.leads} onRecorded={written} />
           if (now.window === 'rename') return <RenameFolderDialog {...window} folder={now.folder} folders={log.folders} onRenamed={(name) => folder && openFolder(name)} />
-          if (now.window === 'answer') return <AnswerDialog {...window} ids={now.ids} decisions={log.decisions} names={namesOutside(log.decisions)} leads={log.leads} onOutdated={log.mayRecord ? (earlier) => setShowing({ window: 'record', recording: { kind: 'change', earlier } }) : null} />
+          if (now.window === 'answer') return <AnswerDialog {...window} ids={now.ids} decisions={log.decisions} names={namesOutside(log.decisions)} leads={log.leads} onOutdated={log.mayRecord ? (earlier) => setShowing({ window: 'record', recording: { kind: 'change', earlier } }) : null} onOutOfSight={({ id, folder: from }) => opened === id && show(null, from)} />
           if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} folders={names} parts={choices.part} onCorrected={written} />
           if (now.window === 'attach') return <AttachToDecision {...window} collectionName={collectionName} decision={asItStands(now.decision)} onAttached={written} />
           if (now.window === 'take-off') return <TakeOffDialog {...window} decision={asItStands(now.decision)} source={now.source} />

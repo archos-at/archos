@@ -479,6 +479,43 @@ it('takes a confirmation back and says that it waits again', async () => {
   expect(sent[0].body.answers).toEqual([{ decisionId: log[0].id, revision: 3, answer: 'take_back' }])
 })
 
+it('says what holds again, and keeps the focus on the sentence that moved', async () => {
+  const link = (one: DecisionView, confirmed: boolean) => ({ decisionId: one.id, number: one.number, statement: one.statement, confirmed })
+  const slate = decision(1, 'Schiefer', { folder: 'Dach' })
+  const zinc = decision(2, 'Zink', { folder: 'Dach', may: { takeBack: true } })
+  const other = decision(3, 'Attika', { folder: 'Dach' })
+  log = [{ ...zinc, replaces: [link(slate, true)] }, { ...slate, standing: 'replaced', replacedBy: [link(zinc, true)] }, other]
+  write = () => {
+    log = [slate, other, waits(2, 'Zink', { folder: 'Dach', revision: 2, replaces: [link(slate, true)] })]
+    return answered(log[2])
+  }
+  const user = show(zinc)
+  await choose(user, 'takeBack')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('The confirmation is taken back. “Schiefer” holds again.'))
+  await waitFor(() => expect(screen.getByTestId('decision-told')).toHaveTextContent('Waits for'))
+  await waitFor(() => expect(screen.getByTestId('decision-menu')).toHaveFocus())
+})
+
+it('says who reads an internal decision once it is passed on, and leaves it', async () => {
+  log = [waits(1, 'Nachlass 3 %', { folder: 'Honorar', internal: true, readByNames: ['Renate', 'Mia'], createdByName: 'Renate' }), decision(2, 'Pauschale', { folder: 'Honorar' })]
+  const passedOn = log[0]
+  write = () => {
+    log = [log[1]]
+    return ok({ answered: [{ decisionId: passedOn.id, decision: null, refused: null }] })
+  }
+  const user = show(passedOn)
+  await choose(user, 'answer')
+  await user.click(screen.getByTestId('decision-answer-wrong'))
+  await user.click(screen.getByTestId('decision-decider'))
+  await user.click(await screen.findByRole('option', { name: 'Ben' }))
+  expect(screen.getByTestId('decision-otherwise-holds')).toHaveTextContent('It holds once Ben agrees. After that only Renate and Ben read it. You no longer do.')
+  await user.click(screen.getByTestId('decision-otherwise-save'))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Passed on. You no longer read it.'))
+  await waitFor(() => expect(statements()).toEqual([expect.stringContaining('Pauschale')]))
+  expect(window.location.pathname).toMatch(/\/decisions\/Honorar$/)
+  expect(screen.queryByText(/does not exist any more/)).toBeNull()
+})
+
 describe('reminding', () => {
   it('asks the person again and says so', async () => {
     log = [waits(1, 'Blech', { waitsForMe: false, may: { remind: true } })]

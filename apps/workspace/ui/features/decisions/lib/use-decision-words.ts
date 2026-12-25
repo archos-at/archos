@@ -17,6 +17,7 @@ export interface DecisionWords {
   asked: (decision: DecisionView) => string[]
   readBy: (decision: DecisionView) => string[]
   replaces: (decision: DecisionView) => string[]
+  listed: (names: readonly string[]) => string
   standsNow: (source: DecisionSourceView) => string | null
 }
 
@@ -65,8 +66,9 @@ export function useDecisionWords(): DecisionWords {
       return label ? [t('told.saidIn', { place: label })] : []
     }
     const asked = (decision: DecisionView): string[] => [decided(decision), ...unproven(decision), ...(decision.reason ? [decision.reason] : []), ...decision.sources.flatMap(found), recorded(decision)]
+    const listed = (names: readonly string[]): string => new Intl.ListFormat(locale, { type: 'conjunction' }).format(names)
     const readBy = ({ readByNames: names }: DecisionView): string[] =>
-      names && names.length > 0 ? [t('told.internal', { count: names.length, names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) })] : []
+      names && names.length > 0 ? [t('told.internal', { count: names.length, names: listed(names) })] : []
     const standsNow = ({ state, changedAt, addedByName }: DecisionSourceView): string | null => {
       const askWhom = addedByName ? t('attach.addedBy', { name: addedByName }) : null
       if (state === 'changed' && changedAt) return t('attach.changed', { date: day(changedAt) })
@@ -74,6 +76,6 @@ export function useDecisionWords(): DecisionWords {
       if (state === 'no-access') return askWhom
       return state === 'deleted' ? [t('attach.deleted'), askWhom].filter((part) => part !== null).join(', ') : null
     }
-    return { day, calendarDay: (on) => formatCalendarDay(on, locale), told, asked, readBy, replaces, standsNow }
+    return { day, calendarDay: (on) => formatCalendarDay(on, locale), told, asked, readBy, replaces, listed, standsNow }
   }, [t, day, locale])
 }

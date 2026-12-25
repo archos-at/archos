@@ -1,5 +1,6 @@
 'use client'
 
+import { toast } from 'sonner'
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { useIssuePeople } from '@/components/project-issue/issue-fields'
@@ -16,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { useDecisionWrite, type DecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
 import { deciderFields, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
+import { LEAD, readersAfter, YOU } from '../lib/readers'
 import { useDecisionWords } from '../lib/use-decision-words'
 import { AlreadyHolds } from './already-holds'
 import { AttachedDocuments } from './attached-documents'
@@ -37,6 +39,7 @@ export function AnswerDialog({
   leads,
   readAgain,
   onOutdated,
+  onOutOfSight,
   onClose,
 }: {
   open: boolean
@@ -48,6 +51,7 @@ export function AnswerDialog({
   leads: boolean
   readAgain: () => Promise<void>
   onOutdated: ((decision: DecisionView) => void) | null
+  onOutOfSight: (decision: DecisionView) => void
   onClose: () => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
@@ -66,6 +70,10 @@ export function AnswerDialog({
     if (!decision) return
     const done = await write.run(() => answerDecisions(projectId, { answers: [{ decisionId: decision.id, ...given }] }))
     if (!done) return
+    if (done.answered.some((one) => one.decision === null && one.refused === null)) {
+      toast.success(t('answer.outOfSight'))
+      onOutOfSight(decision)
+    }
     setAnswered((was) => new Set(was).add(decision.id))
     next()
     void readAgain()
@@ -205,6 +213,11 @@ function Otherwise({
   const someoneElse = decider.kind !== 'unsaid'
   const replaced = stillBeside(seen, chosen)
   const holds = t(`record.${someoneElse ? holdsWhen(decider, leads) : 'holdsNow'}`, { name: decider.kind === 'member' ? decider.name : '' })
+  const me = people.people.find(({ you }) => you)
+  const asked = decider.kind === 'member' ? (decider.you ? YOU : decider.name) : leads ? YOU : LEAD
+  const readers = seen.internal && someoneElse && !deciderMissing(decider) ? readersAfter(seen, asked, me?.name) : []
+  const readBy = readers.map((one) => (one === YOU ? t('answer.you') : one === LEAD ? t('answer.lead') : one))
+  const thenRead = readBy.length > 0 ? [readers.includes(YOU) ? t('answer.thenRead', { names: said.listed(readBy) }) : t('answer.thenReadWithoutYou', { count: readBy.length, names: said.listed(readBy) })] : []
   const ready = statement.trim() !== '' && !deciderMissing(decider) && (someoneElse || Object.keys(words).length > 0)
   return (
     <form
@@ -226,7 +239,7 @@ function Otherwise({
         <DeciderRow people={people} names={names} value={decider} onChange={setDecider} unsaidLabel={seen.decidedByName ?? undefined} />
         <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />
         <p className="text-muted-foreground border-t pt-3 text-sm" data-testid="decision-otherwise-holds">
-          {[holds, ...said.replaces(seen), ...(replaced ? [someoneElse ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement })] : [])].join(' ')}
+          {[holds, ...said.replaces(seen), ...(replaced ? [someoneElse ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement })] : []), ...thenRead].join(' ')}
         </p>
         <Arrival>{refused && <FieldError className="pt-3">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       </div>

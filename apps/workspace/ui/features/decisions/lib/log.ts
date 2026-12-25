@@ -45,6 +45,12 @@ const byName = (a: LogFolder, b: LogFolder): number => {
 export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecision[] =>
   standing === 'replaced' ? replacedBy.filter(({ confirmed }) => confirmed) : []
 
+export const holdingAgain = (log: readonly DecisionView[], taken: DecisionView): DecisionView[] =>
+  log.filter((one) => {
+    const after = successors(one)
+    return after.length > 0 && after.every(({ decisionId }) => decisionId === taken.id)
+  })
+
 const spaced = (text: string): string => ` ${(text.toLocaleLowerCase('de').match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `
 
 /** The part a sentence holds for, unless its own words name it. */
