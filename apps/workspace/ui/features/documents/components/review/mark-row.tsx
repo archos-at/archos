@@ -154,11 +154,7 @@ export function MarkRowContent({
             })}
           </span>
         )}
-        {/* Items apart by „·“ as every meta line of the surface (the tile's, the mail row's), the dot after an item
-            so a wrapped line never starts with one; each item keeps to one line. 4px each side: a glyph clause's own
-            2px gap counts toward its dot's margin. In columns (Offene Punkte) the line does not wrap at all: who has
-            it and by when stand in their own column at desk width, and a phone has a line of its own (below), so a
-            line never ends on a dot (round 3: „Bernd Huber ·“ at a line's end, four-line rows). */}
+        {/* The dot follows its item, so a wrapped line never starts with one; in columns the line does not wrap, so it never ends on one. */}
         <span className={cn(META_LINE, columns ? 'flex-nowrap overflow-hidden max-sm:hidden' : 'flex-wrap gap-y-0.5')} data-testid="review-row-meta">
           {finding}
           {(measured || !reading) && kind}
