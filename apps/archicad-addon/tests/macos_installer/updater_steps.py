@@ -53,6 +53,9 @@ class UpdaterSteps:
             return []
         return [json.loads(line) for line in self.outcomes.read_text(encoding="utf-8").splitlines() if line.strip()]
 
+    def last_outcome(self) -> dict:
+        return (self.outcomes_now() or [{}])[-1]
+
     def said(self) -> str:
         return subprocess.run(["sudo", "cat", self.log], capture_output=True, text=True, check=False).stdout
 
@@ -61,7 +64,8 @@ class UpdaterSteps:
         context = ssl.create_default_context(cafile=certificate)
         for _ in range(50):
             try:
-                with urllib.request.urlopen(f"https://localhost:{PORT}/newer.pkg", context=context, timeout=5):
+                asked = urllib.request.Request(f"https://localhost:{PORT}/newer.pkg", method="HEAD")
+                with urllib.request.urlopen(asked, context=context, timeout=5):
                     return True
             except OSError:
                 time.sleep(0.2)
@@ -126,9 +130,7 @@ class UpdaterSteps:
         untrusted = f"{newer}.900"
         self.offer(untrusted)
         self.run_until(
-            lambda: (
-                self.outcomes_now()[-1:] == [{**self.outcomes_now()[-1], "version": untrusted, "reason": "download"}]
-            ),
+            lambda: (self.last_outcome().get("version"), self.last_outcome().get("reason")) == (untrusted, "download"),
             "an installer from a server this Mac does not trust is not taken",
         )
         self.scenario.check(self.scenario.receipt() == older, "none of them was installed")
@@ -138,7 +140,7 @@ class UpdaterSteps:
         self.scenario.machine.start(program)
         self.leave_downloaded(self.scratch / "served" / "newer.pkg")
         self.offer(newer)
-        last = lambda: self.outcomes_now()[-1] if self.outcomes_now() else {}  # noqa: E731
+        last = self.last_outcome
         self.run_until(
             lambda: (last().get("version"), last().get("outcome")) == (newer, "staged"),
             "with Archicad open the release waits",
