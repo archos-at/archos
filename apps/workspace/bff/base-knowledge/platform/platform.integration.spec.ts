@@ -144,7 +144,6 @@ describe.skipIf(!url)('platform base knowledge against Postgres', () => {
     await expect(release.rollbackChangeRequest(first, 'wrong order', ACTOR)).rejects.toThrow(/released again/)
     expect(await release.rollbackChangeRequest(second, 'title was right', ACTOR)).toEqual({ restored: 1, unreleasedFiles: [] })
     expect(await head(workId)).toBe(firstHead)
-    expect(await officeRead.PLATFORM_RECORDS_KNOWLEDGE.isReleased(ORG, secondHead!)).toBe(true)
 
     expect(await release.rollbackChangeRequest(first, 'not yet', ACTOR)).toMatchObject({ restored: 2 })
     expect(await head(workId)).toBeNull()

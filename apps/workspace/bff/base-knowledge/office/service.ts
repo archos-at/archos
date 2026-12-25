@@ -47,7 +47,8 @@ import { declareTextUse, withholdText } from './text-effects'
 import { termsAfter, textUseOf } from './text-use'
 import { renderBaseKnowledgeBlock, type TurnDay } from './turn-block'
 import { officeAnswerLabel, type OfficeAnswerLabel } from './answer-label'
-import { designationKey, platformKnowledge } from '../platform'
+import { designationKey } from '../platform'
+import { PLATFORM_RECORDS_KNOWLEDGE } from '../platform/office-read'
 import { knowledgeContextForTurn } from '../context/service'
 import type { KnowledgeContext } from '../context/wire'
 import { bindingNormsOf, bindingStanding, NO_BINDING_NORMS, type BindingNorms } from './binding-edition'
@@ -211,18 +212,6 @@ function editionValues(values: EntryValues): Pick<EntryValues, 'editionLabel' | 
 
 const FRESH_UPLOAD = { folderId: null, upload: true } as const
 
-async function proposeDocument(
-  session: AuthorizedSession,
-  body: ProposeEntryBody,
-  fileName: string,
-  proposedBy: KnowledgeProvenance['proposedBy'],
-  editionOf?: StoredEntry
-): Promise<BaseKnowledgeEntry> {
-  const entryId = await recordProposal(session, body, fileName, proposedBy, editionOf, { filedFrom: FRESH_UPLOAD })
-  await withholdText(session, body.documentId)
-  return (await findEntry(session, entryId)).entry
-}
-
 export async function recordProposal(
   session: AuthorizedSession,
   body: ProposeEntryBody,
@@ -256,16 +245,16 @@ export async function uploadBaseKnowledge(
     throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`, or omit it.')
   }
   const target = folderId ?? (await standardsRoot(session.organizationId)).id
-  let entryId: string | null = null
-  const uploaded = await uploadOfficeShelfDocument(session, file, request, {
+  const recorded: { entryId?: string } = {}
+  await uploadOfficeShelfDocument(session, file, request, {
     folderId: target,
     onConflict: 'keep_both',
     beforeDispatch: async (documentId) => {
-      entryId = await recordProposal(session, { ...given, documentId }, file.name, 'person', editionOf, { filedFrom: FRESH_UPLOAD })
+      recorded.entryId = await recordProposal(session, { ...given, documentId }, file.name, 'person', editionOf, { filedFrom: FRESH_UPLOAD })
     },
   })
-  if (entryId) return (await findEntry(session, entryId)).entry
-  return proposeDocument(session, { ...given, documentId: uploaded.documentId }, file.name, 'person', editionOf)
+  if (!recorded.entryId) throw new Error('base knowledge upload: the file was stored without its proposal')
+  return (await findEntry(session, recorded.entryId)).entry
 }
 
 function requireAttestation(values: EntryValues, body: ConfirmEntryBody): void {
@@ -449,14 +438,14 @@ export async function baseKnowledgeForTurn(
   const readable = all.filter((entry) => documents.has(entry.documentId))
   const held = readable.flatMap((entry) => (entry.confirmed && entry.values.designation ? [entry.values.designation] : []))
   const [listed, setupRecords, context] = await Promise.all([
-    platformKnowledge().listedNotHeld(organizationId, held),
+    PLATFORM_RECORDS_KNOWLEDGE.listedNotHeld(organizationId, held),
     readSetupRecords(organizationId),
     knowledge,
   ])
   const bindings = context ? bindingNormsOf(context.uses) : NO_BINDING_NORMS
   const stored = editionsForDay(readable, bindings, day.day)
   const territory = projectTerritory({ federalState: facts.federal_state?.value, country: facts.country?.value }, subdivisionTerritories(setupRecords))
-  const directives = await platformKnowledge().directivesFor(organizationId, territory.territoryId)
+  const directives = await PLATFORM_RECORDS_KNOWLEDGE.directivesFor(organizationId, territory.territoryId)
   const now = new Date()
   const works = editionsByWork(readable)
   const entries = stored.flatMap((entry) => {
