@@ -2452,7 +2452,6 @@
           "enum": [
             "answered",
             "refused",
-            "handed_off",
             "cancelled",
             "awaiting_input"
           ],
@@ -2501,27 +2500,6 @@
         "v"
       ],
       "title": "RunFinished",
-      "type": "object"
-    },
-    "RunHandoff": {
-      "additionalProperties": false,
-      "properties": {
-        "run_id": {
-          "minLength": 1,
-          "title": "Run Id",
-          "type": "string"
-        },
-        "run_message_id": {
-          "minLength": 1,
-          "title": "Run Message Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "run_id",
-        "run_message_id"
-      ],
-      "title": "RunHandoff",
       "type": "object"
     },
     "RunStarted": {
@@ -3994,27 +3972,10 @@
           "title": "Confidence Pending",
           "type": "boolean"
         },
-        "escalation_reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Escalation Reason"
-        },
         "interrupted": {
           "default": false,
           "description": "On cancelled: the platform ended the turn, nobody stopped it.",
           "title": "Interrupted",
-          "type": "boolean"
-        },
-        "job_admission_rejected": {
-          "default": false,
-          "title": "Job Admission Rejected",
           "type": "boolean"
         },
         "lookup_found_nothing": {
@@ -4118,17 +4079,6 @@
           ],
           "default": null,
           "title": "Routing Decision"
-        },
-        "run": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RunHandoff"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "skills_activated": {
           "items": {

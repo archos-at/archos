@@ -164,7 +164,7 @@ class _Provider:
     def with_zdr(self, zdr):
         return self._with(f"zdr:{zdr}")
 
-    def get(self, role):
+    def get(self):
         return ("llm", self.applied)
 
 

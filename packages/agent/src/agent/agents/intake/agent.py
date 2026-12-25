@@ -134,12 +134,10 @@ class ProjectIntakeAgent:
         self._job_id = job_id
 
     def _model(self) -> Any:
-        from agent.common import LLMRole
-
         if self.llm_provider is None:
             return None
         try:
-            return self.llm_provider.get(LLMRole.ORCHESTRATOR)
+            return self.llm_provider.get()
         except ValueError:
             return None
 

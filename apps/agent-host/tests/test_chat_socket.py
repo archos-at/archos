@@ -1771,16 +1771,8 @@ def test_the_quote_stamps_are_kept_on_the_row_in_wire_spelling():
     }
 
 
-@pytest.mark.parametrize(
-    "result",
-    [
-        _result(job_admission_rejected=True, retry_after_seconds=30),  # a transient notice, not an answer
-        _result(text="  "),  # nothing to show
-        _result(text="", run={"run_id": "r", "run_message_id": "rm"}),  # the run's block is the narration
-    ],
-)
-def test_a_turn_with_nothing_to_keep_writes_no_row(result):
-    assert turn_row_metadata(RunFinishedBody(outcome="answered", result=result)) is None
+def test_a_turn_with_nothing_to_keep_writes_no_row():
+    assert turn_row_metadata(RunFinishedBody(outcome="answered", result=_result(text="  "))) is None
 
 
 async def test_the_row_goes_to_the_internal_route_under_the_answer_s_id(persisted):
@@ -2856,29 +2848,23 @@ async def test_a_turn_that_took_no_step_hands_nothing_over(harness, monkeypatch)
     assert handed == []
 
 
-@pytest.mark.parametrize(
-    ("outcome", "text", "expected"),
-    [
-        (
-            "refused",
-            "Das Monatsbudget ist aufgebraucht.",
-            {"outcome": "refused", "reason": "Das Monatsbudget ist aufgebraucht."},
-        ),
-        ("handed_off", "", {"outcome": "handed_off"}),
-    ],
-)
-async def test_every_finished_terminal_is_reported_in_the_bff_s_words(
-    harness, bff, outcome_contract, outcome, text, expected
-):
-    async def ending(request):
-        yield _finished(request, text=text, outcome=outcome)
+async def test_a_refused_headless_turn_reports_its_reason(harness, bff, outcome_contract):
+    async def refused(request):
+        yield _finished(request, text="Das Monatsbudget ist aufgebraucht.", outcome="refused")
 
-    sock = harness(ending).connect(headers=HEADLESS)
+    sock = harness(refused).connect(headers=HEADLESS)
     sock.client(type="user_message", message_id=WAKE, text="?")
     await until(lambda: bff.outcomes)
     await _settle_background()
 
-    assert bff.outcomes == [{"conversationId": CONV, "turnId": WAKE, **expected}]
+    assert bff.outcomes == [
+        {
+            "conversationId": CONV,
+            "turnId": WAKE,
+            "outcome": "refused",
+            "reason": "Das Monatsbudget ist aufgebraucht.",
+        }
+    ]
     outcome_contract["TurnOutcomeRequest"].validate(bff.outcomes[0])
 
 

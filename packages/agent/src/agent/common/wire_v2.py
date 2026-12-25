@@ -67,11 +67,6 @@ class CitationsRemoved(_Model):
     reasons: list[str]
 
 
-class RunHandoff(_Model):
-    run_id: str = Field(min_length=1)
-    run_message_id: str = Field(min_length=1)
-
-
 class QuoteStamp(_Model):
     text: str = Field(description="The wording between the quote marks, as the final text writes it.")
     status: Literal["verbatim", "not_found", "unchecked"]
@@ -94,10 +89,8 @@ class TurnResult(_Model):
     answer_confidence_reason: str | None = Field(default=None, max_length=300)
     answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
     routing_decision: Literal["meta", "shallow", "deep", "error"] | None = None
-    escalation_reason: str | None = None
     citations_removed: CitationsRemoved | None = None
     research_truncated: bool = False
-    job_admission_rejected: bool = False
     retry_after_seconds: int | None = Field(default=None, ge=0)
     skills_activated: list[str] = Field(default_factory=list)
     skills_hidden: list[str] = Field(default_factory=list)
@@ -106,7 +99,6 @@ class TurnResult(_Model):
     confidence_check: ConfidenceCheck | None = None
     answer_confidence_version: Literal[1, 2] | None = None
     lookup_found_nothing: bool = False
-    run: RunHandoff | None = None
     confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
     pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
@@ -161,7 +153,7 @@ class StepFinishedBody(_Model):
 
 class RunFinishedBody(_Model):
     type: Literal["RUN_FINISHED"] = "RUN_FINISHED"
-    outcome: Literal["answered", "refused", "handed_off", "cancelled", "awaiting_input"]
+    outcome: Literal["answered", "refused", "cancelled", "awaiting_input"]
     result: TurnResult
 
 

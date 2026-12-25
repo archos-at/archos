@@ -436,8 +436,8 @@ describe('a turn that fails mid-answer', () => {
   })
 })
 
-describe('a question for the asker, then a run', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
+describe('a question for the asker, then the answer', () => {
+  const hitl = wireEvents('turn-hitl.jsonl')
 
   it('opens a prompt card and the pending question, and closes the question when it is resolved', async () => {
     const { turnId } = ask(hitl)
@@ -461,19 +461,18 @@ describe('a question for the asker, then a run', () => {
     expect(useChatStore.getState().isStreaming).toBe(true)
   })
 
-  it('draws the run’s block, not an answer, for a turn that handed off to a run', () => {
+  it('draws the answer once the turn ends', () => {
     ask(hitl)
     useChatStore.getState().applyTurnEvents(hitl)
     const responses = messages().filter((message) => message.messageType === 'agent_response')
     expect(responses).toHaveLength(1)
-    expect(responses[0]!.runLedger).toBeDefined()
-    expect(responses[0]!.content).toBe('')
+    expect(responses[0]!.content).toBeTruthy()
     expect(useChatStore.getState().isStreaming).toBe(false)
   })
 })
 
 describe('a turn in a chat the reader left', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
+  const hitl = wireEvents('turn-hitl.jsonl')
   const OTHER = 'conv-other'
 
   const leave = () => {

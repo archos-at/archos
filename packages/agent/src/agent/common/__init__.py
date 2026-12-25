@@ -25,7 +25,6 @@ _LAZY: dict[str, str] = {
     "resolve_org_llm_credential": ".llm_credentials",
     "get_langchain_llm": ".llm_factory",
     "LLMProvider": ".llm_provider",
-    "LLMRole": ".llm_provider",
     "content_to_text": ".message_utils",
     "AgentGroup": ".model_overrides",
     "apply_model_override": ".model_overrides",
@@ -70,7 +69,6 @@ def _pool_int_env(name: str, default: int) -> int:
 __all__ = [
     "AgentGroup",
     "LLMProvider",
-    "LLMRole",
     "VerboseTraceCallback",
     "content_to_text",
     "apply_model_override",

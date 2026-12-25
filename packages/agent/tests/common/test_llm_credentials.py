@@ -9,7 +9,6 @@ from agent.common.llm_credentials import apply_org_credential
 from agent.common.llm_credentials import reset_credential_cache
 from agent.common.llm_credentials import resolve_org_llm_credential
 from agent.common.llm_provider import LLMProvider
-from agent.common.llm_provider import LLMRole
 from nat.utils.exception_handlers.automatic_retries import patch_with_retry
 
 CREDENTIAL = OrgLLMCredential(
@@ -73,29 +72,15 @@ class TestApplyOrgCredential:
 
 
 class TestProviderWithCredential:
-    def test_applies_to_all_roles_and_default(self):
+    def test_the_model_answers_with_the_tenants_key(self):
         provider = LLMProvider()
-        default = FakeChatModel()
-        writer = FakeChatModel(model_name="vendor/writer")
-        provider.set_default(default)
-        provider.configure(LLMRole.REPORT_WRITER, writer)
+        provider.set_default(FakeChatModel())
 
         derived = provider.with_credential(CREDENTIAL)
         assert derived is not provider
-        assert derived.get(LLMRole.ROUTER).openai_api_key == "sk-tenant-key"
-        assert derived.get(LLMRole.REPORT_WRITER).openai_api_key == "sk-tenant-key"
-        assert derived.get(LLMRole.REPORT_WRITER).model_name == "vendor/writer"
-        assert provider.get(LLMRole.ROUTER).openai_api_key == "sk-platform"
-
-    def test_shared_llm_instances_stay_shared(self):
-        provider = LLMProvider()
-        shared = FakeChatModel()
-        provider.set_default(shared)
-        provider.configure(LLMRole.ROUTER, shared)
-        provider.configure(LLMRole.PLANNER, shared)
-
-        derived = provider.with_credential(CREDENTIAL)
-        assert derived.get(LLMRole.ROUTER) is derived.get(LLMRole.PLANNER)
+        assert derived.get().openai_api_key == "sk-tenant-key"
+        assert derived.get().model_name == "vendor/model"
+        assert provider.get().openai_api_key == "sk-platform"
 
 
 class TestResolveOrgLlmCredential:

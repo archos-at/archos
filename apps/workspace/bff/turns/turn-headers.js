@@ -36,9 +36,6 @@ const crypto = require('crypto')
  * @property {string | null | undefined} [accessToken]
  * @property {string | undefined} [projectId]
  * @property {string | undefined} [conversationId] the conversation the BFF AUTHORIZED, never a query param
- * @property {string | null | undefined} [projectContext]
- * @property {string | null | undefined} [projectMemory]
- * @property {string | null | undefined} [orgInstructions]
  * @property {boolean | undefined} [memoryReflectionEnabled]
  * @property {object | null | undefined} [modelOverrides]
  * @property {object | null | undefined} [budget]
@@ -166,10 +163,10 @@ const base64urlJson = (value) => Buffer.from(JSON.stringify(value), 'utf8').toSt
  * the DUAL-WRITE the backend reads beside the envelope) and the signed
  * envelope, built from the SAME values.
  *
- * An authenticated context (organization and user) sends its prompt blocks by
- * the per-turn `POST /api/internal/turn-context` instead (`contextTransport:
- * 'bff'`), because base64 alone can push them past the upstream header-line
- * limit; an anonymous one keeps them inline.
+ * The prompt blocks are not among them: for an authenticated context
+ * (organization and user, `contextTransport: 'bff'`) the agent reads them each
+ * turn from `POST /api/internal/turn-context`, because base64 alone can push
+ * them past the upstream header-line limit; an anonymous one has none.
  *
  * @param {TurnContextData} data
  * @param {{ issuedAt: number, secret: string | null | undefined }} options
@@ -202,9 +199,6 @@ function turnContextHeaders(data, { issuedAt, secret }) {
         userId: data.userId,
         projectId: data.projectId,
         collectionScope: data.scopedCollections ?? data.scope,
-        projectContext: data.projectContext,
-        projectMemory: data.projectMemory,
-        orgInstructions: data.orgInstructions,
         modelOverrides: data.modelOverrides,
         budget: data.budget,
         disabledSources: data.disabledSources,

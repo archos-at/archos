@@ -133,11 +133,12 @@ def _apply_org_llm_policy(llm):
         from agent.common import apply_model_override
         from agent.common import apply_org_credential
         from agent.common import apply_zdr_routing
+        from agent.common import get_org_llm_credential_from_context
         from agent.common.model_overrides import AgentGroup
     except ImportError:
         return llm
     try:
-        return apply_model_override(apply_org_credential(llm), AgentGroup.SMALL)
+        return apply_model_override(apply_org_credential(llm, get_org_llm_credential_from_context()), AgentGroup.SMALL)
     except Exception:
         logger.warning("ris_search: could not apply org LLM policy to the planner", exc_info=True)
         return apply_zdr_routing(llm)

@@ -77,6 +77,7 @@ SUBJECT_NOT_STORED = "not_stored"
 
 
 SUBJECT_ABSENT = "absent"
+SUBJECT_EDITED = "edited"
 
 
 def subject_document_step(

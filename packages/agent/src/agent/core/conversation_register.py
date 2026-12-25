@@ -185,9 +185,7 @@ def _turn_state(
         org_instructions=context.org_instructions,
         reference_projects=context.reference_projects,
         workspace_block=context.workspace,
-        tasks_allowed=context.tasks_allowed,
         licensed_text_allowed=context.licensed_text_allowed,
-        confined=context.confined,
     )
 
 
@@ -213,7 +211,6 @@ async def _finished(
         context.stage_facts,
         state=outcome.state,
         query_text=inputs.query_text,
-        cards=cards,
         remembered_this_turn=registries.memory_writes,
         noted_this_turn=registries.memory_notes,
         registry_collections=registries.source_collections,
@@ -464,4 +461,4 @@ async def chat_deepresearcher_agent(config: ChatDeepResearcherConfig, builder: B
     agent = await _build_agent(config, builder)
     register_context_appender(agent.append_context_message)
     run = _turn_runner(agent, stage_llms)
-    yield FunctionInfo.from_fn(run, description="Piloti: one answering agent, escalation to deep research.")
+    yield FunctionInfo.from_fn(run, description="Piloti: one answering agent.")

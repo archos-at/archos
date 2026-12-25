@@ -9,7 +9,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
 from agent.turn.context_parts import split_composite
@@ -54,7 +53,7 @@ class DeepChatJob:
         research_config: Any = None,
     ) -> None:
         graph, bound = compose_deep_chat(
-            model=llm_provider.get(LLMRole.RESEARCHER),
+            model=llm_provider.get(),
             tools=list(tools),
             store=InMemoryStore(),
             checkpointer=InMemorySaver(),

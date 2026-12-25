@@ -15,12 +15,10 @@ from agent.common.knowledge_context import KnowledgeContext
 from agent.common.platform_lessons import LessonsResolution
 from agent.common.platform_lessons import resolve_platform_lessons
 from agent.common.turn_decision import current_turn_decision
-from agent.common.turn_decision import decision_missing
 from agent.knowledge.project_memory import LiveMemory
 from agent.knowledge.project_memory import fetch_live_memory
 from agent.knowledge.restricted_use import current_cross_project_turn
 from agent.knowledge.restricted_use import current_restricted_use
-from agent.knowledge.restricted_use import drew_on_other_projects
 from agent.observability.base_knowledge_scores import missing_edition_count
 from agent.observability.base_knowledge_scores import overdue_count
 from agent.observability.langfuse_scores import RuntimeScore
@@ -62,17 +60,11 @@ class TurnContext:
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
     knowledge_context: KnowledgeContext = UNAVAILABLE
     project_models: frozenset[str] | None = None
-    tasks_allowed: bool = True
     licensed_text_allowed: bool = False
     restricted_scope: tuple[str, ...] = ()
-    recorded_restricted: bool = False
     phase_facts: dict[str, float | str] = field(default_factory=dict)
     personal_memory: str | None = None
     temporary: bool = False
-
-    @property
-    def confined(self) -> bool:
-        return bool(self.restricted_scope) or self.recorded_restricted
 
 
 def thread_id_for_turn(conversation_id: str | None) -> str:
@@ -126,27 +118,12 @@ def signed_restricted_collections(request: RequestContext) -> list[str]:
 
 
 def settle_restriction(context: TurnContext, request: RequestContext) -> TurnContext:
-    use = current_restricted_use()
-    drawable = tuple(signed_restricted_collections(request))
-    recorded = bool(use is not None and use.confined) or drew_on_other_projects()
-    if not drawable and not recorded:
-        return context
-    return replace(
-        context,
-        restricted_scope=drawable,
-        recorded_restricted=recorded,
-        tasks_allowed=False,
-    )
+    return replace(context, restricted_scope=tuple(signed_restricted_collections(request)))
 
 
-async def _live_memory_digest(
-    request: RequestContext,
-    query_text: str,
-    *,
-    fallback: LiveMemory | None = None,
-) -> LiveMemory | None:
+async def _live_memory_digest(request: RequestContext, query_text: str) -> LiveMemory | None:
     if not (request.project_id or request.organization_id):
-        return fallback
+        return None
     try:
         return await asyncio.to_thread(
             fetch_live_memory,
@@ -157,8 +134,8 @@ async def _live_memory_digest(
             restricted_collections=signed_restricted_collections(request),
         )
     except RuntimeError, OSError, ValueError:
-        logger.warning("Live memory digest fetch failed; using connection-time digest", exc_info=True)
-        return fallback
+        logger.warning("Live memory digest fetch failed; continuing without", exc_info=True)
+        return None
 
 
 async def _bff_context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
@@ -166,7 +143,7 @@ async def _bff_context_blocks(request: RequestContext, query_text: str) -> Conte
         return await asyncio.to_thread(fetch_turn_context, request, query=query_text)
     blocks, live_digest = await asyncio.gather(
         asyncio.to_thread(fetch_turn_context, request, query=query_text),
-        _live_memory_digest(request, query_text, fallback=None),
+        _live_memory_digest(request, query_text),
     )
     if live_digest is None:
         return blocks
@@ -177,53 +154,22 @@ async def _bff_context_blocks(request: RequestContext, query_text: str) -> Conte
 
 
 async def _context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
-    if request.context_transport == "bff":
-        return await _bff_context_blocks(request, query_text)
-    live = await _live_memory_digest(request, query_text, fallback=LiveMemory(request.project_memory))
-    memory = split_composite(live.digest if live is not None else None)
-    notes = memory.notes or memory.profile
-    return ContextBlocks(
-        request.project_context,
-        notes,
-        request.org_instructions,
-        recalled_memory=notes,
-        proposal_decisions=memory.proposal_decisions,
-        review_decisions=memory.review_decisions,
-        folder_descriptions=memory.folder_descriptions,
-        office_folder_descriptions=memory.office_folder_descriptions,
-    )
-
-
-def _flags_without_organization() -> TurnFlags:
-    decision = current_turn_decision()
-    if decision is not None:
-        return TurnFlags(enabled_stages=frozenset(), tasks_allowed=decision.tasks)
-    if decision_missing():
-        return TurnFlags(enabled_stages=frozenset(), tasks_allowed=False)
-    return TurnFlags(enabled_stages=frozenset())
+    if request.context_transport != "bff":
+        return ContextBlocks(None, None, None)
+    return await _bff_context_blocks(request, query_text)
 
 
 async def _turn_flags(request: RequestContext, resolve_stages: bool) -> TurnFlags:
     if not request.organization_id:
-        return _flags_without_organization()
+        return TurnFlags(enabled_stages=frozenset())
     flags = await resolve_turn_flags(
         organization_id=request.organization_id,
         memory_reflection_enabled=request.memory_reflection_enabled,
         project_id=request.project_id,
     )
-    decision = current_turn_decision()
-    if decision is not None:
-        flags = replace(
-            flags,
-            tasks_allowed=flags.tasks_allowed and decision.tasks,
-        )
     if resolve_stages:
         return flags
-    return TurnFlags(
-        enabled_stages=frozenset(),
-        tasks_allowed=flags.tasks_allowed,
-        licensed_text_allowed=flags.licensed_text_allowed,
-    )
+    return TurnFlags(enabled_stages=frozenset(), licensed_text_allowed=flags.licensed_text_allowed)
 
 
 async def _platform_lessons(conversation_id: str | None) -> LessonsResolution:
@@ -324,7 +270,6 @@ async def _load_turn_context(
         phase_facts=blocks.timing,
         personal_memory=blocks.personal_memory,
         temporary=blocks.temporary,
-        tasks_allowed=turn_flags.tasks_allowed,
         licensed_text_allowed=turn_flags.licensed_text_allowed,
         stage_facts=TurnFacts(
             conversation_id=conversation_id,

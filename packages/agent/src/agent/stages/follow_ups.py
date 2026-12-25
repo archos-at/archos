@@ -139,8 +139,6 @@ def _ends_in_a_question(answer: str) -> bool:
 
 
 def _gate(facts: TurnFacts) -> GateDecision:
-    if facts.run_id:
-        return GateDecision.skip("commissioned_run")
     if facts.routing_decision == "meta":
         return GateDecision.skip("routing_meta")
     if facts.routing_decision == "error":

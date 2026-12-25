@@ -7,6 +7,7 @@ import pytest
 from agent_testing.deep_rounds import DeepRounds
 from agent_testing.deep_turn import run_deep_turn
 from agent_testing.deep_turn import tool_call
+from agent_testing.grounding import grounding_hit
 from agent_testing.scripted_chat import ScriptedChatModel
 from agent_testing.scripted_chat import batch
 from agent_testing.scripted_chat import call
@@ -44,21 +45,12 @@ LICENSED = "4.3 Brüstungen. Die Höhe von Absturzsicherungen beträgt mindesten
 
 def _hit(key: str, body: str, *, licence: LicenceTerms | None = None) -> GroundingHit:
     work, locus = key.split(", ")
-    return GroundingHit(
+    return grounding_hit(
         citation_key=key,
         file_name=f"{work}.pdf",
-        page=1,
-        shelf="base",
         collection="ris/LrKons",
-        doc_class=None,
         display_title=work,
-        folder_path=None,
         clause=locus,
-        score=1.0,
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=None,
         body=body,
         licence=licence,
     )

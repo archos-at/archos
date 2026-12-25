@@ -117,7 +117,7 @@ async def judge_answer(deferred: DeferredCheck) -> dict[str, Any]:
 def _gate(facts: TurnFacts) -> GateDecision:
     if facts.confidence is None:
         return GateDecision.skip("not_graded")
-    if facts.run_id or facts.routing_decision in ("deep", "error"):
+    if facts.routing_decision in ("deep", "error"):
         return GateDecision.skip("no_answer")
     return GateDecision.proceed()
 

@@ -367,8 +367,7 @@ async def flush_after_answer(profiler: AgentProfiler | None, tracker: CostTracke
         try:
             from agent.observability.usage_rollup import record_usage_turn
 
-            turn_id = profiler.turn_id if profiler is not None else None
-            record_usage_turn(tracker=tracker, agent="chat", turn_id=turn_id)
+            record_usage_turn(tracker)
         except Exception:
             logger.warning("Failed to record the turn usage rollup after the answer", exc_info=True)
     if not futures:

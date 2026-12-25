@@ -194,10 +194,9 @@ class TestRunWithCancellation:
 
 class TestAsyncJobRunnerAgentFactory:
     @pytest.mark.asyncio
-    async def test_create_llm_provider_serves_every_role_from_the_configured_llm(self):
+    async def test_create_llm_provider_serves_the_configured_llm(self):
         from types import SimpleNamespace
 
-        from agent.common import LLMRole
         from agent_host.jobs.agent_construction import _create_llm_provider
 
         shared_llm = MagicMock(name="shared_llm")
@@ -213,7 +212,7 @@ class TestAsyncJobRunnerAgentFactory:
         provider, default_llm = await _create_llm_provider(builder, fn_config)
 
         assert default_llm is shared_llm
-        assert provider.get(LLMRole.RESEARCHER) is shared_llm
+        assert provider.get() is shared_llm
         builder.get_llm.assert_awaited_once()
 
 

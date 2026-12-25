@@ -21,7 +21,6 @@ from langgraph.store.base import BaseStore
 
 from agent.common import AgentGroup
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common import get_checkpointer
 from agent.common import get_langchain_llm
 from agent.common.fenced_checkpointer import FencedCheckpointer
@@ -148,7 +147,7 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
     if research_config.claim_judge_llm:
         models["claim_judge"] = await get_langchain_llm(builder, research_config.claim_judge_llm)
     graph, bound = compose_deep_chat(
-        model=provider.get(LLMRole.RESEARCHER),
+        model=provider.get(),
         models=models,
         tools=tools,
         store=await get_draft_store(),

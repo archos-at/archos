@@ -2280,11 +2280,8 @@ export const chat: typeof en.chat = {
     },
     researchQueueFull: {
       title: 'Recherche ausgelastet',
-      full: 'Die Recherche-Warteschlange ist gerade voll.',
       message:
         'Die Recherche-Warteschlange ist gerade voll. Bitte senden Sie Ihre Anfrage in einem Moment erneut.',
-      retryHint:
-        'Bitte in etwa {seconds, plural, one {# Sekunde} other {# Sekunden}} erneut senden.',
     },
   },
   budgetExhausted: {

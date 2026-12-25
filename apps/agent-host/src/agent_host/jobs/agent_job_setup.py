@@ -105,7 +105,6 @@ class RunContext:
 
 
 async def prepare_models(builder: Any, request: JobRequest) -> JobModels:
-    from agent.common import LLMRole
     from agent.common import get_reasoning_efforts
     from agent.common import resolve_org_llm_credential
     from agent.common import sanitize_model_overrides
@@ -125,7 +124,7 @@ async def prepare_models(builder: Any, request: JobRequest) -> JobModels:
     data_policy = await asyncio.to_thread(data_policy_for, request.organization_id)
     provider = provider.with_zdr(data_policy.zdr)
     if provider is not built and llm is not None:
-        llm = provider.get(LLMRole.ORCHESTRATOR)
+        llm = provider.get()
     return JobModels(
         fn_config=fn_config, provider=provider, llm=llm, org_credential=org_credential, zdr=data_policy.zdr
     )

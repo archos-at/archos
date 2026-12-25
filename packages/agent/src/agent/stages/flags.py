@@ -5,7 +5,6 @@ import logging
 from dataclasses import dataclass
 
 from agent.common import bff_http
-from agent.common.turn_decision import current_turn_decision
 from agent.stages.registry import iter_stages
 
 logger = logging.getLogger(__name__)
@@ -16,7 +15,6 @@ MEMORY_REFLECTION_FLAG_SLUG = "memory-reflection"
 @dataclass(frozen=True)
 class TurnFlags:
     enabled_stages: frozenset[str]
-    tasks_allowed: bool = True
     folder_cards_allowed: bool = False
     licensed_text_allowed: bool = False
 
@@ -47,7 +45,6 @@ def fetch_turn_flags(*, organization_id: str | None, project_id: str | None = No
     features = body.get("features") if isinstance(body.get("features"), dict) else {}
     return TurnFlags(
         enabled_stages=frozenset(item for item in enabled if isinstance(item, str) and item),
-        tasks_allowed=features.get("tasks") is not False,
         folder_cards_allowed=features.get("folderCards") is True,
         licensed_text_allowed=features.get("licensedSeam") is True,
     )
@@ -59,12 +56,8 @@ async def resolve_turn_flags(
     try:
         return await asyncio.to_thread(fetch_turn_flags, organization_id=organization_id, project_id=project_id)
     except Exception:
-        decision = current_turn_decision()
-        logger.warning("Live per-turn flags unavailable; features follow the turn decision", exc_info=True)
-        return TurnFlags(
-            enabled_stages=legacy_enabled_stages(memory_reflection_enabled=memory_reflection_enabled),
-            tasks_allowed=decision is not None and decision.tasks,
-        )
+        logger.warning("Live per-turn flags unavailable; stages follow the envelope", exc_info=True)
+        return TurnFlags(enabled_stages=legacy_enabled_stages(memory_reflection_enabled=memory_reflection_enabled))
 
 
 async def resolve_enabled_stages(*, organization_id: str | None, memory_reflection_enabled: bool) -> frozenset[str]:

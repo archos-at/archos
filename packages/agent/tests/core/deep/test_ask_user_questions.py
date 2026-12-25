@@ -9,7 +9,6 @@ from agent_testing.deep_outer import scripted
 from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 
-from agent.auth.request_identity import user_context
 from agent.core.ask_user import ALREADY_ASKED
 from agent.core.ask_user import ASK_USER
 from agent.core.ask_user import MAX_ASKS_PER_TURN
@@ -107,10 +106,3 @@ async def test_a_question_only_their_own_words_answer_has_no_options():
 
     assert person.prompts[0].questions[0].options == []
     assert "Die Pläne sind fertig." in _replies(values)[0]
-
-
-async def test_a_turn_nobody_watches_asks_nothing():
-    person = Person(REPLY)
-    with user_context({"type": "internal", "headless": True}):
-        await _turn(_asking(), ANSWER, person=person)
-    assert person.prompts == []

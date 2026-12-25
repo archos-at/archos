@@ -37,7 +37,7 @@
     "packages/agent/src/agent/common/citation_events.py::build_turn_events": 93,
     "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 107,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,
-    "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 91,
+    "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 88,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_approach.py::clear_approach": 66,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_balustrade.py::balustrade_check": 142,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_fall.py::_fall_through": 70,
