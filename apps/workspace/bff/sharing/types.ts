@@ -43,6 +43,7 @@ export const SHARING_ERROR_REASONS = {
   containerAccessRequired: 'container-access-required',
   organizationMembershipRequired: 'organization-membership-required',
   lastOwner: 'last-owner',
+  creatorStaysOwner: 'creator-stays-owner',
   rateLimited: 'rate-limited',
   rosterFull: 'roster-full',
   restrictedContent: 'restricted-content',
