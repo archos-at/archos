@@ -1,6 +1,6 @@
 import { countedArea, outdoor, printedArea, stampAgrees } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'
-import { boundsOf, inside, polygonArea } from './sheet-pointing'
+import { boundsOf, polygonArea, roomIndexAt } from './sheet-pointing'
 
 export type Place = readonly [number, number]
 
@@ -8,17 +8,8 @@ const STAMP_OFF = 0.005
 const STAMPS_TO_NAME = 3
 
 export function roomAt(rooms: readonly RoomView[], point: Place): RoomView | null {
-  let found: RoomView | null = null
-  let smallest = Infinity
-  for (const room of rooms) {
-    if (room.points.length < 3 || !inside(point, room.points)) continue
-    const area = polygonArea(room.points)
-    if (area < smallest) {
-      smallest = area
-      found = room
-    }
-  }
-  return found
+  const index = roomIndexAt(rooms, point)
+  return index === null ? null : (rooms[index] ?? null)
 }
 
 export function roomBox({ points, labelAt }: Pick<RoomView, 'points' | 'labelAt'>): { x: number; y: number; w: number; h: number } {

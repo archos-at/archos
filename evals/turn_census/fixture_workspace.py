@@ -1,15 +1,20 @@
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
 import threading
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from typing import NamedTuple
 
 from fixture_bff import ROOT
 from fixture_bff import _fold
+from phrase_likeness import PhraseLikeness
+from phrase_likeness import likeness_of
 
 from agent.common.merged_routes import SLOTS
 
@@ -22,6 +27,8 @@ MAX_SEARCH_QUERY_LENGTH = 200
 PREFIX_MATCH_MIN_LENGTH = 5
 COMPOUND_MIN_LENGTH = 10
 MIN_WORD_LENGTH = 2
+PHRASE_WEIGHT = 4
+LIKE_ENOUGH_TO_LIST = 0.3
 PROPOSED_TEXT = "Waits for the person: {summary} (proposal {proposal_id}). Nothing has changed yet."
 OFFICE_SHELF = "office_shelf"
 SHELF_ROUTE = {OFFICE_SHELF: "office", "personal": "personal"}
@@ -116,23 +123,27 @@ def _stem(word: str) -> str:
     return word
 
 
-def _words(text: str) -> list[str]:
-    return [word for word in _NOT_ALNUM.split(_fold(text)) if len(word) >= MIN_WORD_LENGTH]
+class Words(NamedTuple):
+    tokens: tuple[str, ...]
+    one_per_line: str
+    stems: frozenset[str]
+
+    @classmethod
+    def of(cls, tokens: tuple[str, ...]) -> Words:
+        return cls(tokens, "".join(f"\n{token}" for token in tokens), frozenset(map(_stem, tokens)))
+
+    def contain(self, word: str) -> bool:
+        if _stem(word) in self.stems:
+            return True
+        return len(word) >= WORD_PREFIX_MIN_LENGTH and f"\n{word}" in self.one_per_line
 
 
-def _matches(word: str, token: str) -> bool:
-    if token == word:
-        return True
-    if len(word) >= WORD_PREFIX_MIN_LENGTH and token.startswith(word):
-        return True
-    return _stem(token) == _stem(word)
+@functools.lru_cache(maxsize=2**12)
+def _words(text: str) -> Words:
+    return Words.of(tuple(word for word in _NOT_ALNUM.split(_fold(text)) if len(word) >= MIN_WORD_LENGTH))
 
 
-def _contains(words: list[str], word: str) -> bool:
-    return any(_matches(word, token) for token in words)
-
-
-def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
+def _index(op: dict[str, Any]) -> tuple[Words, Words, Words]:
     variants = list(op.get("variants", {}).values())
     routes = [name for variant in variants for name in variant["routes"].values()]
     name = " ".join([op["name"], *routes])
@@ -143,7 +154,29 @@ def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
     return _words(name), _words(summary), _words(description)
 
 
-def _variant_indexes(op: dict[str, Any]) -> list[tuple[list[str], list[str], list[str]]]:
+def _without_code_values(op: dict[str, Any]) -> dict[str, Any]:
+    described = json.loads(op["describe"])
+    code = op.get("variants", {}) if described.get("tier") == "code" else described.get("codeOnly", ())
+    if not code:
+        return op
+    return {**op, "variants": {value: variant for value, variant in op["variants"].items() if value not in code}}
+
+
+def _names(op: dict[str, Any]) -> list[str]:
+    return [op["name"], *(name for variant in op.get("variants", {}).values() for name in variant["routes"].values())]
+
+
+def _summaries(op: dict[str, Any]) -> dict[str, str]:
+    if "variants" not in op:
+        return {op["name"]: op["summary"]}
+    return {f"{op['name']}#{value}": variant["summary"] for value, variant in op["variants"].items()}
+
+
+def _values(op: dict[str, Any]) -> list[str]:
+    return list(_summaries(op))
+
+
+def _variant_indexes(op: dict[str, Any]) -> list[tuple[Words, Words, Words]]:
     return [
         (
             _words(" ".join([op["name"], value, *variant["routes"].values()])),
@@ -165,22 +198,22 @@ def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -
         if not indexed:
             return 1.0
         if word not in rarity:
-            df = sum(1 for fields in indexed if any(_contains(field, word) for field in fields))
+            df = sum(1 for fields in indexed if any(field.contain(word) for field in fields))
             rarity[word] = math.log(1 + len(indexed) / (1 + df))
         return rarity[word]
 
-    def fit(fields: tuple[list[str], list[str], list[str]]) -> float:
+    def fit(fields: tuple[Words, Words, Words]) -> float:
         if not groups:
             return 1 if lists_all else 0
         name, summary, description = fields
-        lead = summary[0] if summary else None
+        lead = Words.of(summary.tokens[:1])
 
         def place(word: str) -> int:
             return (
-                (3 if _contains(name, word) else 0)
-                + (2 if _contains(summary, word) else 0)
-                + (1 if _contains(description, word) else 0)
-                + (1 if lead is not None and _matches(word, lead) else 0)
+                (3 if name.contain(word) else 0)
+                + (2 if summary.contain(word) else 0)
+                + (1 if description.contain(word) else 0)
+                + (1 if lead.contain(word) else 0)
             )
 
         total = 0.0
@@ -264,12 +297,16 @@ class FixtureWorkspace:
         rendered = directory / "rendered.json"
         self.rendered: dict[str, Any] = json.loads(rendered.read_text(encoding="utf-8")) if rendered.exists() else {}
         self.vocabulary = Vocabulary()
+        self.searched = [_without_code_values(op) for op in self.operations]
+        offered = {value: summary for op in self.operations for value, summary in _summaries(op).items()}
+        self.likeness = PhraseLikeness({**catalog["notOffered"], **offered})
         self._filed: dict[str, list[tuple[str, str]]] = {}
         self._lock = threading.Lock()
 
     def rank(self, query: str, domain: str | None = None) -> list[dict[str, Any]]:
         query = query[:MAX_SEARCH_QUERY_LENGTH]
-        score = _scorer(query, self.vocabulary.groups(query), self.operations)
+        operations = self._ranked(query)
+        score = self._standing(query, operations)
         hits = [
             {
                 "name": op["name"],
@@ -280,17 +317,36 @@ class FixtureWorkspace:
                 **_destructive_when(op),
                 "score": score(op),
             }
-            for op in self.operations
-            if not domain or domain in _domains(op)
+            for op in operations
+            if (not domain or domain in _domains(op)) and _values(op)
         ]
         groups = self.vocabulary.groups(query)
         asked = [group for group in groups if group[0] not in STOPWORDS] or groups
 
         def coverage(hit: dict[str, Any]) -> int:
-            tokens = set(_words(hit["name"]))
+            tokens = _words(hit["name"]).tokens
             return sum(1 for group in asked if any(word in tokens for word in group))
 
         return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: (-hit["score"], -coverage(hit)))
+
+    def _ranked(self, query: str) -> list[dict[str, Any]]:
+        named = query.strip().lower()
+        return [
+            op if named in _names(op) else searched for op, searched in zip(self.operations, self.searched, strict=True)
+        ]
+
+    def _standing(self, query: str, operations: list[dict[str, Any]]) -> Callable[[dict[str, Any]], float]:
+        words = _scorer(query, self.vocabulary.groups(query), operations)
+        most = max(map(words, operations)) or 1
+        is_a_name = any(query.strip().lower() in _names(op) for op in self.operations)
+        similar = self.likeness.similar("" if is_a_name else query)
+
+        def score(op: dict[str, Any]) -> float:
+            said = words(op)
+            nearest, likeness = likeness_of(similar, _values(op))
+            return 0 if said == 0 and nearest < LIKE_ENOUGH_TO_LIST else said / most + PHRASE_WEIGHT * likeness
+
+        return score
 
     def search(self, arguments: dict[str, Any]) -> dict[str, Any]:
         query = str(arguments.get("query") or "")
@@ -438,7 +494,6 @@ class FixtureWorkspace:
                 "projectMemory": None,
                 "orgInstructions": None,
                 "drewOnOtherProjects": False,
-                "referenceProjects": None,
                 **({"workspace": block.replace("{conversation}", conversation or "none")} if block else {}),
             }
         }

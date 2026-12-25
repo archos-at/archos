@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { UserCheck } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -77,18 +78,19 @@ export function Confirmation({
     }
   }
 
+  const confirmedOn = rule.confirmation
+    ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(rule.confirmation.confirmedAt))
+    : ''
+
   return (
     <div className="mt-2 space-y-1 border-t pt-2">
       {rule.confirmation && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-success">
             <UserCheck className="size-3.5" aria-hidden="true" />
-            {t('compliance.confirmed.by', {
-              who: rule.confirmation.confirmedBy,
-              when: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-                new Date(rule.confirmation.confirmedAt)
-              ),
-            })}
+            {rule.confirmation.confirmedByName
+              ? t('compliance.confirmed.by', { who: rule.confirmation.confirmedByName, when: confirmedOn })
+              : t('compliance.confirmed.byUnknown', { when: confirmedOn })}
           </span>
           {rule.confirmationStale && (
             <Badge variant="warning">{t('compliance.confirmed.stale')}</Badge>
@@ -197,19 +199,23 @@ export function Confirmation({
         </div>
       )}
 
-      {failed && (
-        <p role="alert" data-testid="bim-confirmation-failed" className="text-xs text-destructive">
-          {t('compliance.confirmed.failed')}
-        </p>
-      )}
+      <Arrival>
+        {failed && (
+          <p role="alert" data-testid="bim-confirmation-failed" className="text-xs text-destructive">
+            {t('compliance.confirmed.failed')}
+          </p>
+        )}
+      </Arrival>
       {/* A refusal, not a failure: no retry, because there is nothing to
           retry. Stated once and the form stays open with the note in it, so
           nothing the reader typed is lost. */}
-      {denied && (
-        <p role="alert" className="text-warning text-xs">
-          {t('compliance.confirmed.denied')}
-        </p>
-      )}
+      <Arrival>
+        {denied && (
+          <p role="alert" className="text-warning text-xs">
+            {t('compliance.confirmed.denied')}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

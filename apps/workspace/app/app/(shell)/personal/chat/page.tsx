@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { bestEffort } from '@/lib/best-effort'
 import { firstStepsFor } from '@/lib/onboarding/first-steps'
 import { FirstSteps } from '@/features/onboarding/components/first-steps'
+import { LookOfferOnArrival } from '@/features/chat/look-offers'
 import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
@@ -24,12 +25,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       const elsewhere = await chatRouteElsewhere(session as AuthorizedSession, conversationId, null)
       if (elsewhere) redirect(elsewhere)
     }
-    let canCollaborate = false
-    try {
-      canCollaborate = session ? isCollaborationEnabled(session) : false
-    } catch {
-      // Fail open: a session-lookup problem must not hide the chat.
-    }
+    const canCollaborate = session ? isCollaborationEnabled(session) : false
     const steps =
       session?.organizationId && session.organizationMembershipId
         ? await bestEffort('first steps', () => firstStepsFor(session as AuthorizedSession))
@@ -37,7 +33,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
     const arrival = {
       resumes: await chatArrivalResumes(null, search),
       greetingName: session?.name ?? null,
-      standing: steps && <FirstSteps {...steps} />,
+      standing: steps ? <FirstSteps {...steps} /> : <LookOfferOnArrival />,
     }
     return <PersonalChatClient canCollaborate={canCollaborate} arrival={arrival} />
   })

@@ -2,6 +2,7 @@ import 'server-only'
 import { inArray, sql, type SQL } from 'drizzle-orm'
 import { inboxItems, type InboxItemType } from '@/lib/db/schema/inbox'
 import { MARKS_SET_GROUP_ANCHOR } from './registry'
+import type { InboxPlace } from './inbox-state'
 import { storedInboxTypesOf } from './types'
 
 export const EVERY_INBOX_TYPE = 'every-type' as const
@@ -14,10 +15,17 @@ export function typeFilter(types: InboxTypeScope | undefined) {
   return inArray(inboxItems.type, storedInboxTypesOf(types))
 }
 
-/** The one definition of what waits for a person; the news is what it leaves over. */
-export function waitingPredicate(): SQL {
-  return sql`(${inboxItems.inertAt} is null and ${inboxItems.actionable} and ${inboxItems.resolvedAt} is null)`
-}
+/** `placeOf` of inbox-state.ts, for the database. */
+const PLACE = sql`(case
+  when ${inboxItems.archivedAt} is not null or ${inboxItems.resolvedAt} is not null or ${inboxItems.inertAt} is not null then 'done'
+  when ${inboxItems.snoozedUntil} > now() then 'later'
+  when ${inboxItems.actionable} then 'todo'
+  else 'news' end)`
+
+export const isIn = (place: InboxPlace): SQL => sql`(${PLACE} = ${sql.raw(`'${place}'`)})`
+
+/** When the item was over: the last of what ended it. */
+export const doneAt = sql`greatest(${inboxItems.archivedAt}, ${inboxItems.resolvedAt}, ${inboxItems.inertAt})`
 
 export const foldedOnItsAnchor = () => sql`${inboxItems.groupKey} NOT LIKE ${groupAnchorPattern(MARKS_SET_GROUP_ANCHOR)}`
 

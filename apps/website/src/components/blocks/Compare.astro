@@ -3,12 +3,14 @@
  * Two states of the same drawing, one over the other, with a divider the reader moves. Without
  * script both stand one above the other, each with its name; the script lays them on top of
  * each other and hands the divider to a native range input, so arrow keys, Home/End, a
- * screen reader's slider and a pointer or a finger all move the same value.
+ * screen reader's slider and a pointer or a finger all move the same value. The two names above
+ * the drawing show their own state whole.
  * Contract: contracts.ts (`CompareBlock`). Rules: packages/brand/docs/components/Compare.md.
  */
 import '../../styles/brand/blocks.css';
 import type { Locale } from '../../i18n/paths';
 import { format, t } from '../../i18n/ui';
+import { SIZES } from '../../lib/media';
 import type { CompareBlock } from './contracts';
 
 interface Props extends CompareBlock {
@@ -30,7 +32,11 @@ const panes = [
   data-compare
   data-value-text={format(ui.blockCompareValue, { before: beforeLabel, after: afterLabel, position: '{position}' })}
 >
-  <div class="ui-compare-stage">
+  <div class="ui-compare-names">
+    <button class="ui-compare-name" type="button" data-to="100" aria-pressed="false">{beforeLabel}</button>
+    <button class="ui-compare-name" type="button" data-to="0" aria-pressed="false">{afterLabel}</button>
+  </div>
+  <div class="ui-compare-stage" style={`--at: ${position}%`}>
     {
       panes.map((pane) => (
         <div class="ui-compare-pane" data-side={pane.side}>
@@ -38,7 +44,7 @@ const panes = [
           <img
             src={pane.image.src}
             srcset={pane.image.srcset}
-            sizes={pane.image.sizes ?? '(min-width: 1280px) 1040px, (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)'}
+            sizes={pane.image.sizes ?? SIZES.wide}
             width={pane.image.width}
             height={pane.image.height}
             alt={pane.image.alt}
@@ -73,20 +79,43 @@ const panes = [
 
 <script>
   // Each compare block on the page: overlay the two states and let the range move the divider.
-  // State lives in the input's value; the panes and the handle only follow it.
+  // State lives in the input's value; the panes and the handle only follow it (`--at`).
+  const MOVE_MS = 700;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
   for (const root of document.querySelectorAll<HTMLElement>('[data-compare]')) {
     const stage = root.querySelector<HTMLElement>('.ui-compare-stage');
     const range = root.querySelector<HTMLInputElement>('.ui-compare-range');
-    const after = root.querySelector<HTMLElement>('.ui-compare-pane[data-side="after"]');
-    const handle = root.querySelector<HTMLElement>('.ui-compare-handle');
-    if (!stage || !range || !after || !handle) continue;
+    const names = [...root.querySelectorAll<HTMLButtonElement>('.ui-compare-name')];
+    if (!stage || !range) continue;
     const valueText = root.dataset.valueText ?? '';
+    let shown = Number(range.value);
+    let moving = 0;
 
+    const place = (position: number) => {
+      shown = position;
+      stage.style.setProperty('--at', `${position}%`);
+      for (const name of names) {
+        const own = Number(name.dataset.to);
+        name.toggleAttribute('data-shown', position !== 100 - own);
+        name.setAttribute('aria-pressed', String(position === own));
+      }
+    };
     const show = () => {
+      cancelAnimationFrame(moving);
       const position = Number(range.value);
-      after.style.clipPath = `inset(0 0 0 ${position}%)`;
-      handle.style.left = `${position}%`;
+      place(position);
       range.setAttribute('aria-valuetext', valueText.replace('{position}', String(position)));
+    };
+    const moveFrom = (from: number) => {
+      const to = Number(range.value);
+      const began = performance.now();
+      const step = (now: number) => {
+        const left = 1 - Math.min(1, (now - began) / MOVE_MS);
+        place(left > 0 ? to + (from - to) * left ** 4 : to);
+        if (left > 0) moving = requestAnimationFrame(step);
+      };
+      moving = requestAnimationFrame(step);
     };
     // A press anywhere on the drawing moves the divider there, and a drag carries it along:
     // a phone's range input moves only by its thumb, so the pointer is followed here.
@@ -103,9 +132,30 @@ const panes = [
       if (range.hasPointerCapture(event.pointerId)) follow(event);
     });
     range.addEventListener('input', show);
+    // A name glides the divider to its own end for a pointer; a key moves it at once.
+    for (const name of names) {
+      name.addEventListener('click', (event) => {
+        const from = shown;
+        range.value = name.dataset.to ?? '';
+        show();
+        if (event.detail > 0 && !still.matches) {
+          place(from);
+          moveFrom(from);
+        }
+      });
+    }
 
     range.hidden = false;
     root.dataset.ready = '';
     show();
+    // On arrival the divider slides in from the edge once, which shows that it moves.
+    if (still.matches || stage.getBoundingClientRect().top < innerHeight) continue;
+    const waiting = new IntersectionObserver((entries, observer) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (shown === 100) moveFrom(100);
+    }, { threshold: 0.45 });
+    place(100);
+    waiting.observe(stage);
   }
 </script>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { sinceSchema } from '@/lib/day-bound'
 import { DOCUMENT_LIST_CURSOR_MAX_LENGTH } from '@/lib/documents/list-cursor'
 import type { RunStatus } from '@/lib/runs/run-ledger-types'
 import {
@@ -36,6 +37,7 @@ export const taskRunListQuerySchema = z.object({
   kind: z.enum(TASK_KINDS).optional(),
   status: z.enum(TASK_RUN_STATUSES).optional(),
   review: z.enum(TASK_RUN_REVIEW_FILTERS).optional(),
+  since: sinceSchema('runs started'),
 })
 export type TaskRunListQuery = z.infer<typeof taskRunListQuerySchema>
 
@@ -112,4 +114,5 @@ export interface TaskPage {
 export interface TaskRunPage {
   runs: TaskRunView[]
   nextCursor: string | null
+  since?: string
 }

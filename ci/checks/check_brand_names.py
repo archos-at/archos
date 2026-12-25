@@ -4,16 +4,19 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 from pathlib import PurePosixPath
 
+import ratchet
+from repo_files import keys_of
+from repo_files import named_files
 from repo_files import repo_files
 
 BASELINE = Path("ci/brand_names_baseline.json")
+SHARED = (ratchet.SOURCE, BASELINE.as_posix(), "ci/checks/check_brand_names.py")
 BRANDS = ("aiq", "archos", "piloti", "grid")
 PROSE = {"Piloti", "Grid", "ARCHOS", "Archos"}
 CONTENT_SUFFIXES = (
@@ -30,6 +33,7 @@ EXCLUDED = re.compile(
             r"(^|/)migrations/|^apps/workspace/migrations/",  # Alembic and Drizzle history, written once
             r"(^|/)i18n/dictionaries/",  # copy, where the name belongs
             r"^apps/website/src/data/changelog\.json$",  # generated from releasenotes/, excluded above
+            r"^apps/cms/src/seed/blog-posts\.json$",  # generated from the website's posts, checked there
             r"^apps/workspace/bff/release-notes/release-notes\.generated\.json$",  # the same, the app's copy
             r"^packages/brand/signatures/",  # email signatures, generated from identity.json
             r"(^|/)public/",  # published assets: their URLs are public
@@ -44,7 +48,7 @@ EXCLUDED = re.compile(
             r"^packages/brand/identity\.json$|^apps/[^/]+/(.*/)?identity\.json$|^packages/agent/src/agent/common/identity\.json$",
             r"^deploy/postgres/rename-legacy-names\.sh$|^deploy/pulumi/src/data/postgres-rename\.ts$",
             r"^deploy/pulumi/index-postgres-rename\.spec\.ts$|^tests/test_postgres_rename_legacy_names\.py$",
-            r"^scripts/rls-test-db\.sh$",
+            r"^scripts/rls-test-db(\.sh$|/)",
             r"^apps/workspace/bff/turns/headless-mode\.ts$",
             r"^apps/website/redirects\.mjs$",
             r"document-design/default/build/print\.css$",  # fonts as base64 data: URLs, which spell anything
@@ -64,7 +68,10 @@ EXTERNAL_NAMES = re.compile(
     r"(?<![\w-])grid-oib(?![\w-])|(?<![\w-])grid-documents(?![\w-])|(?<![\w-])grid-org(?![\w])(?:-[\w-]*)?"
     r"|(?<![\w-])piloti_(?:corpus|office)(?!\w)"
 )
-VENDOR_API = re.compile(r"(?<![\w])parseGrid(?:Axes|Lines)(?![\w])")  # @ifc-lite/geometry's IfcGrid readers
+VENDOR_API = re.compile(
+    r"(?<![\w])parseGrid(?:Axes|Lines)(?![\w])"  # @ifc-lite/geometry's IfcGrid readers
+    r"|(?<![\w:])w:gridCol(?![\w])"  # a table's columns in a Word file
+)
 BRAND = re.compile("|".join(BRANDS), re.IGNORECASE)
 TOKEN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
@@ -116,7 +123,7 @@ def _without_exempt_names(text: str) -> str:
         text = REPOSITORY.sub(" ", text)
     if "grid-" in text or "piloti_" in text:
         text = EXTERNAL_NAMES.sub(" ", text)
-    if "parseGrid" in text:
+    if "parseGrid" in text or "w:gridCol" in text:
         text = VENDOR_API.sub(" ", text)
     if "aiq-a" in text:
         text = PENDING_INFRA_NAMES.sub(" ", text)
@@ -154,29 +161,8 @@ def measure(root: Path, paths: list[str]) -> dict[str, int]:
     return {key: count for key, count in counts.items() if count}
 
 
-def load_baseline(path: Path) -> dict[str, int]:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
-
-def write_baseline(path: Path, counts: dict[str, int]) -> None:
-    path.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
-
-
-def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
-    findings = []
-    for key, count in sorted(current.items()):
-        allowed = baseline.get(key, 0)
-        if count > allowed:
-            findings.append(f"{key}: {count} brand hit(s), baseline {allowed}. Name it for what it does.")
-    for key, allowed in sorted(baseline.items()):
-        count = current.get(key, 0)
-        if count < allowed:
-            findings.append(f"{key}: down from {allowed} to {count}, so lower its baseline entry (run --update).")
-    return findings
-
-
-def tightened(current: dict[str, int], baseline: dict[str, int]) -> dict[str, int]:
-    return {key: min(allowed, current[key]) for key, allowed in baseline.items() if key in current}
+def _too_many(key: str, count: int, allowed: int) -> str:
+    return f"{key}: {count} brand hit(s), baseline {allowed}. Name it for what it does."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -187,22 +173,25 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update", action="store_true", help="Lower and remove baseline entries; never raise one.")
     mode.add_argument("--rebaseline", action="store_true", help="Record the tree as it is, new hits included.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
 
     root = Path.cwd()
-    current = measure(root, tracked_files(root))
-    baseline = load_baseline(root / BASELINE)
+    named = None if args.update or args.rebaseline else named_files(root, args.paths, SHARED)
+    current = measure(root, tracked_files(root) if named is None else [p for p in named if not EXCLUDED.search(p)])
+    baseline = ratchet.load(root / BASELINE)
     if args.rebaseline:
-        write_baseline(root / BASELINE, current)
+        ratchet.write(root / BASELINE, current)
         print(f"Brand-name baseline rewritten: {sum(current.values())} hit(s) in {len(current)} path(s).")
         return 0
     if args.update:
-        baseline = tightened(current, baseline)
-        write_baseline(root / BASELINE, baseline)
+        baseline = ratchet.tightened(current, baseline)
+        ratchet.write(root / BASELINE, baseline)
 
-    findings = check(current, baseline)
-    slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
-    findings = [f for f in findings if f not in slack]
+    keys = None if named is None else keys_of(named)
+    findings, slack = ratchet.compare(
+        current, baseline if keys is None else {k: v for k, v in baseline.items() if k in keys}, _too_many
+    )
     if findings:
         print(f"Brand-name check FAILED ({len(findings)} finding(s)):", file=sys.stderr)
         for finding in findings:
@@ -211,10 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"Brand-name check passed: {sum(baseline.values())} hit(s) in {len(baseline)} path(s) held at baseline.")
-    if slack:
-        print(
-            f"  {len(slack)} baseline entr{'y' if len(slack) == 1 else 'ies'} can be lowered: `task baselines:tighten`."
-        )
+    ratchet.report_slack(slack)
     return 0
 
 

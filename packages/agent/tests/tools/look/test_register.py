@@ -14,6 +14,7 @@ from agent_testing.file_service import bound_stand_in
 from agent_testing.file_service import word
 from agent_testing.file_service import words
 from agent_testing.look import _pdf
+from agent_testing.tool_payloads import built_tools
 
 from agent import project_context
 from agent.common import image_view_budget
@@ -36,6 +37,12 @@ def _measured(what: str, service) -> None:
 
 def _glows(calls) -> list[dict]:
     return [payload for payload, _ in calls if payload["op"] == "look"]
+
+
+def test_every_argument_whose_name_does_not_say_it_says_what_it_takes() -> None:
+    _, schema = built_tools()["look"]
+
+    assert [name for name, field in schema["properties"].items() if not field.get("description")] == ["page"]
 
 
 class TestWhichFile:
@@ -75,7 +82,7 @@ class TestWhichFile:
 
         assert isinstance(result, list) and "Rendered page 1 of 'OIB-RL2.pdf'" in result[0]["text"]
         assert stored == [] and calls == []
-        assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+        assert {asked.organization for asked in service.asked} == {"platform"}
 
     async def test_an_inventory_name_in_a_chat_is_read_from_its_collection_and_glows_there(
         self, stored, calls, lookups

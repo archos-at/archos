@@ -29,7 +29,6 @@ export const turnContextResponseSchema = z.object({
   personalMemory: z.string().nullable(),
   temporary: z.boolean(),
   drewOnOtherProjects: z.boolean(),
-  referenceProjects: z.string().nullable(),
   workspace: z.string().nullable(),
   baseKnowledge: z.string().nullable(),
   baseKnowledgeLabels: z.array(z.record(z.string(), z.unknown())),
@@ -42,4 +41,3 @@ export const turnContextApiResponseSchema = z.object({ data: turnContextResponse
 
 export type TurnContextRequest = z.infer<typeof turnContextRequestSchema>
 export type TurnContextResponse = z.infer<typeof turnContextResponseSchema>
-export type TurnContextApiResponse = z.infer<typeof turnContextApiResponseSchema>

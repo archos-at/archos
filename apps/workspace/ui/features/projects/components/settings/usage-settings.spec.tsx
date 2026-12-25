@@ -1,16 +1,17 @@
 import { describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
-import { UsageSettings, type ProjectUsageView } from './usage-settings'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
+import { UsageSettings } from './usage-settings'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
-const usage = (overrides: Partial<ProjectUsageView> = {}): ProjectUsageView => ({
+const usage = (overrides: Partial<ProjectUsage> = {}): ProjectUsage => ({
   unit: 'credit',
   day: { amount: 10, events: 4 },
   month: { amount: 120, events: 40 },
   perModel: [{ model: 'anthropic/claude-sonnet-5-5', month: { amount: 120, events: 40 } }],
   projectLimit: null,
-  orgLimit: { dailyLimit: 100, monthlyLimit: 1000 },
+  orgLimit: { unit: 'credit', dailyLimit: 100, monthlyLimit: 1000 },
   blockedScope: null,
   ...overrides,
 })
@@ -30,7 +31,7 @@ describe('UsageSettings', () => {
     render(
       <UsageSettings
         projectId="p1"
-        usage={usage({ projectLimit: { dailyLimit: 5, monthlyLimit: null } })}
+        usage={usage({ projectLimit: { unit: 'credit', dailyLimit: 5, monthlyLimit: null } })}
         canEditLimit
       />
     )

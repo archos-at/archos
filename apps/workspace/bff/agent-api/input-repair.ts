@@ -1,6 +1,7 @@
 import { coerced, parsedJson } from './input-coerce'
 import type { Fault, Path } from './input-faults'
-import { type Field, type Fields, type Schema, accepts, elementOf, fieldsOf, isObject, schemasAt } from './input-fields'
+import { type Field, type Fields, type Schema, accepts, elementOf, fieldsOf, schemasAt } from './input-fields'
+import { isRecord } from './json-record'
 import { foldedName, nearName, wordsOf } from './near-name'
 import { describedWords, pathWords } from './input-words'
 
@@ -76,6 +77,18 @@ function sameMeaning(key: string, names: readonly string[]): string[] {
 
 const TURNS_THE_MEANING: ReadonlySet<string> = new Set(['source', 'from', 'exclude', 'excluded', 'excluding', 'not', 'without', 'before', 'after', 'old', 'previous'])
 
+const nounsOf = (name: string): string[] => wordsOf(name).filter((word) => word !== 'id')
+
+/** An id that does not say of what it is one: of the thing the operation is about, never of the project or person a list may be narrowed to. */
+function placesForABareId(free: ReadonlyMap<string, Field>, subject: string): string[] {
+  const about = wordsOf(subject)
+  const ofTheSubject = (name: string): boolean => nounsOf(name).length > 0 && nounsOf(name).every((noun) => about.includes(noun))
+  const ids = [...free].filter(([name]) => isIdName(name))
+  const others = [...free].filter(([name, field]) => !isIdName(name) && ofTheSubject(name) && wordsOf(describedWords(field.schemas)).includes('id'))
+  const rounds = [ids.filter(([name]) => ofTheSubject(name)), ids.filter(([, field]) => field.required), others]
+  return (rounds.find((round) => round.length > 0) ?? []).map(([name]) => name)
+}
+
 function sharedWords(key: string, names: readonly string[]): string[] {
   const given = wordsOf(key)
   return names.filter((name) => {
@@ -88,7 +101,7 @@ function sharedWords(key: string, names: readonly string[]): string[] {
 }
 
 function namesTheSubject(key: string, field: Field, subject: string): boolean {
-  const noun = wordsOf(key).filter((word) => word !== 'id')
+  const noun = nounsOf(key)
   const about = wordsOf(`${subject} ${describedWords(field.schemas)}`)
   return noun.length > 0 && noun.every((word) => about.includes(word))
 }
@@ -109,7 +122,7 @@ function targetFor(key: string, value: unknown, free: ReadonlyMap<string, Field>
     })
   const names = [...free.keys()]
   const near = nearName(key, names)
-  const rounds = [near === undefined ? [] : [near], sameMeaning(key, names), isIdName(key) && free.has('id') ? ['id'] : [], sharedWords(key, names), onlyOneLeft(key, free, unknowns)]
+  const rounds = [near === undefined ? [] : [near], sameMeaning(key, names), isIdName(key) && free.has('id') ? ['id'] : [], nounsOf(key).length === 0 ? placesForABareId(free, subject) : sharedWords(key, names), onlyOneLeft(key, free, unknowns)]
   for (const round of rounds) {
     const left = fits(round)
     if (left.length === 1) return left[0]
@@ -127,12 +140,12 @@ function containerOf(key: string, fields: Fields, holder: Flat): Path | undefine
     const held = holder[name]
     return field.schemas.flatMap((schema): Path[] => {
       const element = elementOf(schema)
-      const listed = Array.isArray(held) && held.length === 1 && isObject(held[0]) ? held[0] : undefined
+      const listed = Array.isArray(held) && held.length === 1 && isRecord(held[0]) ? held[0] : undefined
       if (element) {
         const inner = held === undefined || listed ? nearName(key, [...(fieldsOf(element)?.known.keys() ?? [])]) : undefined
         return inner !== undefined && listed?.[inner] === undefined ? [[name, 0, inner]] : []
       }
-      const inner = held === undefined || isObject(held) ? nearName(key, [...(fieldsOf(schema, held)?.known.keys() ?? [])]) : undefined
+      const inner = held === undefined || isRecord(held) ? nearName(key, [...(fieldsOf(schema, held)?.known.keys() ?? [])]) : undefined
       return inner !== undefined && (held as Flat | undefined)?.[inner] === undefined ? [[name, inner]] : []
     })
   })
@@ -147,7 +160,7 @@ function withValueAt(held: unknown, [step, ...rest]: Path, value: unknown): unkn
     list[index] = withValueAt(list[index], rest, value)
     return list
   }
-  const fields = isObject(held) ? held : {}
+  const fields = isRecord(held) ? held : {}
   return { ...fields, [step]: withValueAt(Object.hasOwn(fields, step) ? fields[step] : undefined, rest, value) }
 }
 
@@ -157,7 +170,7 @@ function setAt(flat: Flat, [name, ...rest]: Path, value: unknown): void {
 
 function dropAt(flat: Flat, path: Path): void {
   const holder = holderAt(flat, path.slice(0, -1))
-  if (isObject(holder)) delete holder[String(path.at(-1))]
+  if (isRecord(holder)) delete holder[String(path.at(-1))]
 }
 
 function saysNothingNew(key: string, value: unknown, scene: RepairScene, flat: Flat): boolean {
@@ -181,10 +194,10 @@ function repairUnknown(scene: RepairScene, flat: Flat, fault: Fault, unknowns: n
   const parent = fault.path.slice(0, -1)
   const holder = holderAt(flat, parent)
   const fields = fieldsAt(scene, flat, parent)
-  if (!fields || !isObject(holder)) return null
+  if (!fields || !isRecord(holder)) return null
   const value = holder[key]
   const written = parent.length === 0 && SLOT_NAMES.has(key) && typeof value === 'string' ? parsedJson(value) : undefined
-  if (isObject(written)) {
+  if (isRecord(written)) {
     dropAt(flat, fault.path)
     Object.assign(flat, { ...written, ...flat })
     return 'its fields go at the top of input, not as text'

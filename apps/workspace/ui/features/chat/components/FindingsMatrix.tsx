@@ -7,6 +7,8 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import type { Finding, Findings, FindingStatus } from '@/lib/conversations/message-findings'
 import { findingCounts, hasFindingStatuses } from '@/lib/conversations/message-findings'
 import { cn } from '@/lib/utils'
+import { pageForReader } from '@/lib/documents/text-file-name'
+import { CitationMarkers } from './CitationMarker'
 
 const STATUS_ICON: Record<FindingStatus, typeof CircleCheck> = {
   met: CircleCheck,
@@ -30,7 +32,8 @@ const referenceText = (
   if (!reference) return undefined
   const parts = [reference.document]
   if (reference.section) parts.push(reference.section)
-  if (reference.page) parts.push(t('findings.page', { page: reference.page }))
+  const page = pageForReader(reference.document, reference.page)
+  if (page) parts.push(t('findings.page', { page }))
   return parts.join(' · ')
 }
 
@@ -74,9 +77,8 @@ const RequirementText: FC<{ finding: Finding; change: FindingChange }> = ({ find
 
 const FindingRow: FC<{
   finding: Finding
-  anchorPrefix?: string
   change: FindingChange
-}> = ({ finding, anchorPrefix, change }) => {
+}> = ({ finding, change }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   const Icon = finding.status ? STATUS_ICON[finding.status] : null
@@ -128,18 +130,11 @@ const FindingRow: FC<{
         >
           <span className="min-w-0">
             {reference ?? '–'}
-            {anchorPrefix &&
-              finding.citations.map((number) => (
-                <a
-                  key={number}
-                  href={`#${anchorPrefix}${number}`}
-                  onClick={(event) => event.stopPropagation()}
-                  className="text-brand ml-1 inline-flex items-center justify-center underline decoration-dotted underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-8"
-                  aria-label={t('answerSources.sourceNumber', { number })}
-                >
-                  [{number}]
-                </a>
-              ))}
+            {finding.citations.length > 0 && (
+              <span className="ml-1" onClick={(event) => event.stopPropagation()}>
+                <CitationMarkers numbers={finding.citations} />
+              </span>
+            )}
           </span>
         </td>
         <td className={cn('py-2 text-xs', '@max-[30rem]/matrix:order-1 @max-[30rem]/matrix:p-0')}>
@@ -171,9 +166,8 @@ const FindingRow: FC<{
 
 export const FindingsMatrix: FC<{
   findings: Findings
-  anchorPrefix?: string
   previous?: Findings
-}> = ({ findings, anchorPrefix, previous }) => {
+}> = ({ findings, previous }) => {
   const t = useTranslations(chatCopy)
   const counts = findingCounts(findings)
   const dropped = droppedFrom(previous, findings)
@@ -211,7 +205,6 @@ export const FindingsMatrix: FC<{
               <FindingRow
                 key={`${index}-${finding.requirement}`}
                 finding={finding}
-                anchorPrefix={anchorPrefix}
                 change={changeOf(finding, previous)}
               />
             ))}

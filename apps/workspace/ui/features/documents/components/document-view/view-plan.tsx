@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
+import { PageDocument, type PageDiscussion } from '../../pages'
 import { EVIDENCE_INK } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
 import type { RoomView } from '@/lib/document-rooms/wire'
@@ -34,8 +35,10 @@ import { FileTextPage } from '../file-text-page'
 import { PassagePill } from './passage-pill'
 import { PassageMenu } from './passage-menu'
 import { PassageMarksLayer } from './passage-marks-layer'
+import { CitedWords } from './cited-words'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
+import { useReturnToPlace } from '../../hooks/use-page-trail'
 import { holds, looking } from '../../lib/file-view-machine'
 import type { ViewMeeting } from './view-round'
 
@@ -124,6 +127,7 @@ function PlanContent({
       </div>
     )
   }
+  if (state.opensAsPage) return <PlanPage state={state} well={well} />
   if (loading) {
     const converting = surface.kind === 'pages' && surface.converted
     return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
@@ -133,13 +137,24 @@ function PlanContent({
   return <PlanUnavailable state={state} />
 }
 
+function PlanPage({ state, well }: { state: DocumentViewState; well: HTMLElement | null }): JSX.Element {
+  const { askPassage, cited, file, markLinkBase, passageMarks } = state
+  useReturnToPlace(well, file.id)
+  const discussion = useMemo(
+    (): PageDiscussion => ({ marks: passageMarks, markLinkBase, onAsk: askPassage, cited }),
+    [askPassage, cited, markLinkBase, passageMarks]
+  )
+  return <PageDocument key={file.id} documentId={file.id} discussion={discussion} openDocument={state.openLinked} onAbsent={state.showAsText} />
+}
+
 function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: readonly ActionMenuEntry[] }): JSX.Element | null {
-  const { file, passageMarks, previewText, t } = state
+  const { cited, file, passageMarks, previewText, t } = state
   const sourceRef = useRef<HTMLDivElement | null>(null)
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   if (!previewText) return null
   return (
     <div ref={setFrame} className="relative h-fit w-full max-w-[720px]" data-testid="passage-frame">
+      {cited && <CitedWords cited={cited} sourceRef={sourceRef} />}
       <FileTextPage
         text={previewText.text}
         truncated={previewText.truncated}
@@ -148,7 +163,7 @@ function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: rea
         passageSource={file.id}
         sourceRef={sourceRef}
       />
-      {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} />}
+      {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} linkBase={state.markLinkBase} />}
       <PassagePill documentId={file.id} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} container={frame} />
       <PassageMenu container={frame} documentId={file.id} view={state.fileView.state} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} file={fileMenu} />
     </div>

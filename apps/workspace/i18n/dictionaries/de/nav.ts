@@ -45,6 +45,7 @@ export const nav: typeof en.nav = {
     officeShelf: 'Bürobibliothek',
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
+    connectors: 'Meine Konnektoren',
     settings: 'Projekteinstellungen',
     intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
@@ -58,7 +59,8 @@ export const nav: typeof en.nav = {
       'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
-    intake: 'Geführtes Briefing für dieses Projekt.',
+    intake:
+      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
     setup: 'Unterlagen ablegen, {productName} liest sie, Sie fragen. Angaben zum Projekt prüfen Sie, wann Sie wollen.',
   },
   subpages: {
@@ -80,12 +82,13 @@ export const nav: typeof en.nav = {
   projectTeam: 'Projektteam',
   backTo: 'Zurück zu {label}',
   returnTargets: {
-    project: 'zum Projekt',
-    members: 'zum Projektteam',
-    model: 'zum Modell',
-    organization: 'zur Organisation',
-    platform: 'zur Plattform',
-    profile: 'zum Profil',
+    project: 'dem Projekt',
+    members: 'dem Projektteam',
+    model: 'dem Modell',
+    organization: 'der Organisation',
+    platform: 'der Plattform',
+    profile: 'Ihrem Profil',
+    connectors: 'Ihren Konnektoren',
   },
   tabTitle: {
     intake: 'Projekt-Briefing',
@@ -111,6 +114,7 @@ export const nav: typeof en.nav = {
     title: 'Menü',
     news: 'Neues im Menü',
     place: '{place}, Menü öffnen',
+    levels: '{place}, übergeordnete Ordner zeigen',
   },
   search: {
     open: 'Suche',

@@ -137,7 +137,7 @@ describe('a code-mode value is the operation’s property, honoured on every doo
       expect(codeRunOf({ principal }, { [CODE_RUN_META_KEY]: 'yes' }).codeRun).toBeUndefined()
       expect(problemCode(await callOperationTool(marked, args))).toBeUndefined()
       expect(callOperation).toHaveBeenCalledTimes(1)
-      expect(problemCode(await callOperationTool({ principal }, { name: 'document-list', input: { view: 'documents', shelf: 'p1', query: {} } }))).toBeUndefined()
+      expect(problemCode(await callOperationTool({ principal }, { name: 'document-list', input: { view: 'documents', shelf: 'office_shelf', query: {} } }))).toBeUndefined()
     })
 
     it('the catalog and the capability list stay on the common values', () => {

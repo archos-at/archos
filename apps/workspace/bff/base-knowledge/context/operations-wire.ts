@@ -82,8 +82,6 @@ export type CoverageQuery = z.infer<typeof coverageQuerySchema>
 export type CoverageView = z.infer<typeof coverageViewSchema>
 export type BaseKnowledgeReportBody = z.infer<typeof baseKnowledgeReportBodySchema>
 export type BaseKnowledgeReportResult = z.infer<typeof baseKnowledgeReportResultSchema>
-export type ProjectBaseQuery = z.infer<typeof projectBaseQuerySchema>
 export type ProjectBaseView = z.infer<typeof projectBaseViewSchema>
-export type { ProjectLaw, ProjectLawUse } from '../wire/project-law'
 export type ProjectBaseConfirmBody = z.infer<typeof projectBaseConfirmBodySchema>
 export type ProjectBaseConfirmResult = z.infer<typeof projectBaseConfirmResultSchema>

@@ -37,10 +37,6 @@ export function SearchToolbar({ field, controls }: { field: ReactNode; controls:
   )
 }
 
-export function ToolbarLabel({ children }: { children: ReactNode }): JSX.Element {
-  return <span className="max-sm:sr-only">{children}</span>
-}
-
 export function FieldShortcut(): JSX.Element {
   return <ShortcutKeys segments={FOCUS_FIELD_KEYS} />
 }

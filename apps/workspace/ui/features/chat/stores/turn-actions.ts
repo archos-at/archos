@@ -8,7 +8,7 @@ import type { ShownAnswer } from '@/adapters/api/wire-v2'
 import type { ChatMessage } from '../types'
 import { groupByTurn } from '../lib/events-by-turn'
 import { runningTurnIn, turnStateFor, withUnseenAnswer } from '../lib/turn-selectors'
-import { withConversation } from '../lib/conversation-records'
+import { conversationById, withConversation } from '../lib/conversation-records'
 import { forgetAnswerPick } from '../answer-on-plan'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 
@@ -146,14 +146,11 @@ export const createTurnActions = (
     },
 
     dropTurn: (turnId) => {
-      const { turns, currentConversation, conversations } = get()
+      const { turns, currentConversation } = get()
       const view = turns[turnId]
       if (!view) return
       const { [turnId]: _dropped, ...rest } = turns
-      const owner =
-        currentConversation?.id === view.conversationId
-          ? currentConversation
-          : conversations.find((c) => c.id === view.conversationId)
+      const owner = conversationById(get(), view.conversationId)
       const fragment = owner?.messages.find((m) => m.id === view.messageId && m.isStreaming)
       set(
         {
@@ -193,14 +190,11 @@ export const createTurnActions = (
         )
         if (completion) reportAnswerCompleted(completion)
       }
-      const { turns, currentConversation, conversations } = get()
+      const { turns, currentConversation } = get()
       const view = turns[turnId]
       if (!view) return
       const { [turnId]: _failed, ...rest } = turns
-      const owner =
-        currentConversation?.id === view.conversationId
-          ? currentConversation
-          : conversations.find((c) => c.id === view.conversationId)
+      const owner = conversationById(get(), view.conversationId)
       const fragment = owner?.messages.find((m) => m.id === view.messageId && !m.failed)
       const kept: ChatMessage | undefined = fragment && { ...fragment, isStreaming: undefined, failed: true }
       set(

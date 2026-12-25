@@ -1,24 +1,20 @@
 'use client'
 
-import { Fragment, useId, useMemo, useState, type FC } from 'react'
+import { Fragment, useId, useMemo, useRef, useState, type FC } from 'react'
 import {
-  BookOpen,
-  Boxes,
   ChevronDown,
   Circle,
   CircleDashed,
-  FolderOpen,
-  FolderSearch,
-  Globe,
-  LayoutGrid,
-  Ruler,
-  Scale,
-  ScanSearch,
-  Search,
   TriangleAlert,
-  type LucideIcon,
 } from 'lucide-react'
+import { toast } from 'sonner'
+import { WhileOpen } from '@/components/ui/while-open'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useOpenDocument } from '@/features/documents/chat-card-parts'
 import {
   PagePlaceDialog,
   draftPreviewKind,
@@ -42,6 +38,7 @@ import {
   type WorkRow,
 } from '../../lib/work-list'
 import { draftLinkPath } from '../../lib/draft-links'
+import { pageOfStep } from '../../lib/workspace-operations'
 import { useChatStore } from '../../store'
 import {
   documentName,
@@ -52,19 +49,7 @@ import {
 } from '../../lib/work-sentence'
 import { LookStrip, STRIP_MAX_HEIGHT, STRIP_WIDTH } from './LookStrip'
 import { MeasuredOnPage, MeasureStepRow } from './MeasureStepRow'
-
-const VERB_ICONS: Record<ActionVerb, LucideIcon> = {
-  search: Search,
-  list: FolderOpen,
-  read: BookOpen,
-  look: ScanSearch,
-  lookup: FolderSearch,
-  law: Scale,
-  web: Globe,
-  model: Boxes,
-  workspace: LayoutGrid,
-  measure: Ruler,
-}
+import { StepIcon } from './StepIcon'
 
 const PLACED_VERBS: ReadonlySet<ActionVerb> = new Set(['read', 'look', 'search', 'measure'])
 
@@ -186,7 +171,6 @@ export const WorkRowView: FC<{
   const { action } = row
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const measured = useMemo(() => measureStepPlace(action), [action])
-  const Icon = VERB_ICONS[action.verb]
   const look = row.looks[0]
   const named = action.target ? linking?.nameOf?.(action.target) : undefined
   const parts = workParts(t, named ? { ...action, title: named } : action, {
@@ -201,6 +185,11 @@ export const WorkRowView: FC<{
     Boolean(linking) && row.callIds.some((id) => (linking?.carded ? linking.carded.has(id) : true))
   const place = linkable ? null : (measured?.place ?? placeOfAction(action, conversationId))
   const opening = useOpenPlace(place, { drawsOwn: Boolean(measured) })
+  const pageId = linkable || row.running ? null : pageOfStep(action)
+  const openPage = useOpenDocument({
+    onGone: () => toast.error(t('cards.page.gone')),
+    onUnread: () => toast.error(t('cards.page.unread')),
+  })
   const pressed = linkable && linking ? isLinked(linking.selection, row.callIds) : false
   const times = row.fold ? t('thinking.work.times', { count: row.fold.count }) : ''
 
@@ -225,11 +214,7 @@ export const WorkRowView: FC<{
   )
   const body = (
     <>
-      <Icon
-        aria-hidden
-        strokeWidth={1.8}
-        className={'text-muted-foreground mt-0.5 size-4 shrink-0'}
-      />
+      <StepIcon action={action} className="mt-0.5 size-4" />
       {text}
       {!compact && (
         <span className="justify-self-end text-right">
@@ -282,6 +267,16 @@ export const WorkRowView: FC<{
         >
           {body}
         </button>
+      ) : pageId ? (
+        <button data-attr="work-row-open"
+          type="button"
+          data-testid="work-row-open"
+          aria-label={t('thinking.work.open', { target: sentence })}
+          onClick={() => openPage(pageId)}
+          className={interactive}
+        >
+          {body}
+        </button>
       ) : place ? (
         <>
           <button data-attr="work-row-open"
@@ -293,19 +288,21 @@ export const WorkRowView: FC<{
           >
             {body}
           </button>
-          {opening.dialogOpen && (
-            <PagePlaceDialog
-              place={place}
-              open={opening.dialogOpen}
-              onOpenChange={opening.setDialogOpen}
-              zoomToRegion={Boolean(measured)}
-              overlay={
-                measured ? (
-                  <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
-                ) : undefined
-              }
-            />
-          )}
+          <WhileOpen value={opening.dialogOpen}>
+            {(_, open) => (
+              <PagePlaceDialog
+                place={place}
+                open={open}
+                onOpenChange={opening.setDialogOpen}
+                zoomToRegion={Boolean(measured)}
+                overlay={
+                  measured ? (
+                    <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
+                  ) : undefined
+                }
+              />
+            )}
+          </WhileOpen>
         </>
       ) : (
         <p className={lineClass}>{body}</p>
@@ -327,10 +324,10 @@ export const WorkRowView: FC<{
       {measured && !row.running && <MeasureStepRow measured={measured} eager={eager} />}
       {(action.verb === 'look' || action.verb === 'measure') && row.running && (
         <div className="mb-2 ml-[26px]">
-          <div
+          <Skeleton
             aria-hidden
             data-testid="work-row-look-skeleton"
-            className="border-border max-w-full animate-pulse rounded-control border motion-reduce:animate-none"
+            className="max-w-full"
             style={{ width: STRIP_WIDTH, height: STRIP_MAX_HEIGHT }}
           />
         </div>
@@ -366,9 +363,12 @@ export const RoundCalls: FC<{
   const opened = heldOpen ?? ownOpened
   const setOpened = onOpenedChange ?? setOwnOpened
   const listId = useId()
+  const rowsRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(rowsRef, showMore)
   const strays = useMemo(() => lookStepGroups(round.strayLooks), [round.strayLooks])
   const gist = useMemo(() => roundGist(round), [round])
   const foldable = folds && gist.calls > 1
+  useSwapFade(rowsRef, foldable)
   const top = !leads ? 'mt-1' : compact && !foldable ? LEADS_COMPACT : LEADS_LINE
   const others = gist.calls - (round.rows[0]?.fold?.count ?? 1)
   const linked = allRows(round).some((row) => isLinked(linking?.selection ?? null, row.callIds))
@@ -377,6 +377,7 @@ export const RoundCalls: FC<{
   const allFound = round.more.every((row) => !row.running && row.action.status === 'ok')
   const list = (
     <ul
+      ref={rowsRef}
       id={listId}
       data-testid="work-round"
       data-round={round.round}
@@ -430,7 +431,8 @@ export const RoundCalls: FC<{
   )
   if (!foldable) return list
   return (
-    <div
+    <Collapsible
+      open={open}
       className={cn(
         'relative z-20 flex flex-col',
         ruled ? 'border-base mt-2 border-t pt-1' : top
@@ -452,10 +454,9 @@ export const RoundCalls: FC<{
         )}
       >
         <span aria-hidden className="flex shrink-0 items-center gap-1">
-          {gist.verbs.slice(0, 3).map((verb) => {
-            const Icon = VERB_ICONS[verb]
-            return <Icon key={verb} strokeWidth={1.8} className="size-3.5" />
-          })}
+          {gist.marks.slice(0, 3).map((action) => (
+            <StepIcon key={`${action.verb}:${action.connectorId ?? action.target ?? ''}`} action={action} className="size-3.5" />
+          ))}
         </span>
         <span className="min-w-0">
           {leads && round.rows[0] ? (
@@ -487,7 +488,7 @@ export const RoundCalls: FC<{
           )}
         />
       </button>
-      {open && list}
-    </div>
+      <CollapsibleContent>{list}</CollapsibleContent>
+    </Collapsible>
   )
 }

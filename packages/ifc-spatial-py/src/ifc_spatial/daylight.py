@@ -14,40 +14,19 @@ from .envelope import Answer
 from .envelope import MissingFact
 from .envelope import computed
 from .envelope import undecidable
-from .geometry import triangle_normals_areas
+from .geometry import larger_plan_face
 from .model import SpatialModel
 
 CURTAIN_WALL_TYPES = ("IfcPlate", "IfcMember", "IfcCurtainWall")
 
 
 def _footprint_points(triangles: np.ndarray) -> np.ndarray | None:
-    import shapely
-    import shapely.ops
-
-    if triangles is None or len(triangles) == 0:
-        return None
-    normals, _ = triangle_normals_areas(triangles)
-    best_area = 0.0
-    best: Any = None
-    for sign in (1.0, -1.0):
-        facing = triangles[normals[:, 2] * sign > 0.01]
-        if len(facing) == 0:
-            continue
-        polygons = _valid_polygons(facing)
-        if not polygons:
-            continue
-        try:
-            merged = shapely.ops.unary_union(polygons)
-        except Exception:
-            continue
-        if merged.area > best_area:
-            best_area = merged.area
-            best = merged
-    if best is None or best.is_empty:
+    footprint = larger_plan_face(triangles)
+    if footprint is None or footprint.is_empty:
         return None
 
     coords: list[tuple[float, float]] = []
-    for part in getattr(best, "geoms", [best]):
+    for part in getattr(footprint, "geoms", [footprint]):
         exterior = getattr(part, "exterior", None)
         if exterior is None:
             continue
@@ -55,17 +34,6 @@ def _footprint_points(triangles: np.ndarray) -> np.ndarray | None:
         for ring in part.interiors:
             coords.extend((float(x), float(y)) for x, y in ring.coords)
     return np.array(coords) if coords else None
-
-
-def _valid_polygons(facing: np.ndarray) -> list[Any]:
-    import shapely
-
-    polygons = []
-    for tri in facing:
-        polygon = shapely.Polygon(tri[:, :2])
-        if polygon.is_valid and polygon.area > 0:
-            polygons.append(polygon)
-    return polygons
 
 
 def _extent_along(points: np.ndarray, direction: np.ndarray) -> float:

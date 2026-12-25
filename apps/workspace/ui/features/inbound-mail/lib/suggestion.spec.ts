@@ -2,26 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { mail, part } from '@/app/dev/inbound-mail/fixtures'
-import { mailStillSettling, missingSuggestionReason, readSuggestion, SUGGESTION_GRACE_MS } from './suggestion'
-
-describe('readSuggestion', () => {
-  it('keeps the root (`""`) as a folder and a uuid as its id', () => {
-    const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
-    expect(readSuggestion({ folder: '', folderId: id })).toMatchObject({ folder: '', folderId: id })
-    expect(readSuggestion({ folder: 'A', folderId: 'not-a-uuid' })?.folderId).toBeNull()
-  })
-
-  it('drops what it cannot trust', () => {
-    expect(readSuggestion({ folder: 42, documentType: 'Liebesbrief', name: 'x'.repeat(300) })).toBeNull()
-    expect(readSuggestion({ folder: 'A', documentType: 'Liebesbrief' })?.documentType).toBeNull()
-    expect(readSuggestion(null)).toBeNull()
-    expect(readSuggestion({})).toBeNull()
-  })
-
-  it('accepts the stored English token of Korrespondenz', () => {
-    expect(readSuggestion({ type: 'correspondence' })?.documentType).toBe('correspondence')
-  })
-})
+import { mailStillSettling, missingSuggestionReason, SUGGESTION_GRACE_MS } from './suggestion'
 
 describe('missingSuggestionReason', () => {
   const now = Date.parse('2026-10-22T10:00:00Z')

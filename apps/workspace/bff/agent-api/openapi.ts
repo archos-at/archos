@@ -223,8 +223,8 @@ export function buildOpenApiDocument(
         'processes in it, and ' + PRODUCT_NAME + ', the agent, works in that office as a colleague. This document ' +
         'describes what an agent or a script can do there, acting as a signed-in person: every ' +
         'operation is a route the ' + PRODUCT_NAME + ' app itself calls, under the same permissions. These paths ' +
-        'accept the app\u2019s signed-in session; an agent calls every operation as an MCP tool at ' +
-        `${MCP_PATH}, by the same name as its operationId, with an OAuth token.`,
+        'accept the app\u2019s signed-in session; an agent reaches them over MCP at ' +
+        `${MCP_PATH} with an OAuth token, finds them with search-operations and runs them with call-operation.`,
     },
     servers: [{ url: serverUrl }],
     security: [{ sessionCookie: [] }],

@@ -1,5 +1,5 @@
 import 'server-only'
-import { getCached, invalidateCached } from '@/lib/cache'
+import { getCached } from '@/lib/cache'
 import {
   AGENT_GROUPS,
   getAgentGroup,
@@ -78,11 +78,6 @@ export async function fetchModelCatalog(): Promise<OpenRouterModel[]> {
     }
     return models
   })
-}
-
-export async function _clearCatalogCache(): Promise<void> {
-  await invalidateCached(CATALOG_CACHE_KEY)
-  await invalidateCached(ZDR_CACHE_KEY)
 }
 
 export interface ZdrEndpoint {
@@ -244,10 +239,8 @@ export const REASONING_MANDATORY_PREFIXES: string[] = [
   'x-ai/grok-4',
   'deepseek/deepseek-r1',
 ]
-export const REASONING_MANDATORY_IDS: string[] = []
 
 export function isReasoningSafeForOff(model: OpenRouterModel): boolean {
-  if (REASONING_MANDATORY_IDS.includes(model.id)) return false
   return !REASONING_MANDATORY_PREFIXES.some((prefix) => model.id.startsWith(prefix))
 }
 

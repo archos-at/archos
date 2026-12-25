@@ -38,7 +38,6 @@ const repository = vi.hoisted(() => {
     takeStaleReceptionFile: vi.fn(async () => true),
     returnStaleReceptionFile: vi.fn(async () => undefined),
     deleteStaleReception: vi.fn(async () => true),
-    findMailRow: vi.fn(),
     settleEndedMail: vi.fn(async () => true),
     returnReleasedErasure: vi.fn(async () => undefined),
     takeStalledMoveRaw: vi.fn(async () => true),
@@ -59,7 +58,7 @@ vi.mock('./entry-attachments', () => ({ decideEndedAttachments: vi.fn(async () =
 vi.mock('./audit', () => ({ auditDecisions: vi.fn() }))
 vi.mock('./filing-repository', () => ({ projectIsHeld: vi.fn() }))
 vi.mock('./malware-scan', () => ({ scanForStorage: vi.fn() }))
-vi.mock('./repository', () => ({ queueReceiveJob: vi.fn() }))
+vi.mock('./repository', () => ({ findMailForReceive: vi.fn(), queueReceiveJob: vi.fn() }))
 vi.mock('./receive-reread', () => ({ rereadHeldText: vi.fn() }))
 vi.mock('./receive-sender', () => ({ queueSenderFiling: vi.fn(async () => undefined) }))
 vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(), readStagedObject: vi.fn() }))
@@ -78,6 +77,7 @@ import { findEntryOfMail } from '@/lib/mail-thread/write-repository'
 import { decideEndedAttachments } from './entry-attachments'
 import { scanForStorage } from './malware-scan'
 import { rereadHeldText } from './receive-reread'
+import { findMailForReceive } from './repository'
 import { queueSenderFiling } from './receive-sender'
 import { eraseStagedObjects } from './staging'
 import {
@@ -242,7 +242,7 @@ describe('what the Verlauf says of an attachment whose end is final (review E, f
 
     vi.mocked(decideEndedAttachments).mockClear()
     repository.findMailsToSettle.mockResolvedValueOnce([{ id: 'm1', organizationId: 'org_1', projectId: 'proj_1', held: true }] as never)
-    repository.findMailRow.mockResolvedValueOnce({ id: 'm1', status: 'waiting' } as never)
+    vi.mocked(findMailForReceive).mockResolvedValueOnce({ id: 'm1', status: 'waiting' } as never)
     await sweepEndedParts(now)
     expect(decideEndedAttachments).toHaveBeenCalledWith('proj_1', ['m1'], now)
   })
@@ -270,7 +270,7 @@ describe('a sweep that erases takes the row first, under its hold, and erases on
     startTracking()
     const pending = new Date('2026-11-18T10:00:00Z')
     repository.findStalledMoves.mockResolvedValue([{ id: 'm1', organizationId: ORG, projectId: 'p1' }] as never)
-    repository.findMailRow.mockResolvedValue({ id: 'm1', rawFileId: RAW, originalMovePendingAt: pending })
+    vi.mocked(findMailForReceive).mockResolvedValue({ id: 'm1', rawFileId: RAW, originalMovePendingAt: pending } as never)
     vi.mocked(findEntryOfMail).mockResolvedValue(null)
     repository.takeStalledMoveRaw.mockImplementationOnce(track('take', false))
     expect(await sweepStalledMoves(new Date())).toMatchObject({ held: 1, forgotten: 0 })

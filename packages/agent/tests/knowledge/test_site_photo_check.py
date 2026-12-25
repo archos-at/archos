@@ -152,7 +152,7 @@ def asked(monkeypatch):
 
 class TestTheCheck:
     async def test_more_marks_than_a_batch_are_asked_in_batches_of_24(self, asked):
-        await check.check(b"photo", [_shown(index) for index in range(50)])
+        await check.check(b"photo", [_shown(index) for index in range(50)], organization_id=None)
 
         assert [len(q["mark"]["criteria"]) for q, _ in asked["which"]] == [25, 25, 3]
         assert {slot for _, slot in asked["which"]} == {check.SLOT_WHICH}
@@ -161,7 +161,7 @@ class TestTheCheck:
         asked["picks"] = {0: _picked("m3", 0.8), 1: _picked("m0", 0.6)}
         asked["verdicts"] = [_said("fixed", {"fixed": 0.9}), _said("still", {"still": 0.7})]
 
-        said = await check.check(b"photo", [_shown(index) for index in range(30)])
+        said = await check.check(b"photo", [_shown(index) for index in range(30)], organization_id=None)
 
         assert said == {
             "marks": [
@@ -175,7 +175,7 @@ class TestTheCheck:
         assert slot == check.SLOT_VERDICT and len(states) == 2
 
     async def test_a_photo_that_shows_none_asks_no_verdict(self, asked):
-        said = await check.check(b"photo", [_shown(0)])
+        said = await check.check(b"photo", [_shown(0)], organization_id=None)
 
         assert said == {"marks": [], "asked": 1, "decided": True}
         assert asked["verdict"] == []
@@ -186,14 +186,14 @@ class TestTheCheck:
 
         monkeypatch.setattr(check.decisions, "decide", decide)
 
-        said = await check.check(b"photo", [_shown(0)])
+        said = await check.check(b"photo", [_shown(0)], organization_id=None)
 
         assert said == {"marks": [], "asked": 1, "decided": False}
 
     async def test_a_picked_mark_whose_verdict_did_not_run_is_check_it(self, asked):
         asked["picks"] = {0: _picked("m0", 0.9)}
 
-        said = await check.check(b"photo", [_shown(0)])
+        said = await check.check(b"photo", [_shown(0)], organization_id=None)
 
         assert said["marks"] == [{"id": "a0", "concerns": 0.9, "verdict": "unclear", "sure": None}]
 
@@ -221,7 +221,7 @@ class TestEveryCallIsTraced:
         monkeypatch.setattr(decisions, "_post", post)
         monkeypatch.setattr(decisions, "_record", lambda slot, detail: None)
 
-        said = await check.check(_png(400, 300), [_shown(0)])
+        said = await check.check(_png(400, 300), [_shown(0)], organization_id=None)
 
         assert said["marks"] == [{"id": "a0", "concerns": 0.9, "verdict": "fixed", "sure": 0.8}]
         assert [slot for slot, _, _ in spans] == [check.SLOT_WHICH, check.SLOT_VERDICT]

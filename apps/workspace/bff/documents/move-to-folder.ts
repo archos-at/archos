@@ -5,12 +5,15 @@ import { isUniqueViolation } from '@/lib/db/errors'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { getProjectFolderAccess, requireFolderWrite } from '@/lib/authz/folder-access'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { canManageOfficeShelf } from '@/lib/authz/organizations'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { placeProjectDocuments } from '@/lib/projects/collection-placement'
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
 import { findProjectInOrg } from '@/lib/projects/repository'
+import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import { findDocumentForSession } from './access'
 import { declareOrLeaveToReconcile } from './declare-changed'
-import { documentDisplayName } from './display-name'
+import { documentDisplayName, fileNameOf, storedUnder, type StoredName } from './display-name'
 import { nameConflictWith, ReplaceUnavailableError } from './name-conflict'
 import { WITHOUT_REPLACE, type NameConflict, type NameConflictResolution } from './name-conflict-wire'
 import { refuseUnseenHolder } from './name-holder'
@@ -20,7 +23,6 @@ import {
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './repository'
-import { storedFileOf } from './stored-copy'
 import { LIVE_NAME_INDEX } from './unique-conflicts'
 import { documentShelf, type DocumentShelf } from './shelf'
 import { requireShelfWrite } from './shelf-authz'
@@ -38,6 +40,8 @@ export interface MoveDocumentInput {
   folderId: string | null
   expectedFolderId?: string | null
   onConflict?: NameConflictResolution
+  /** Give back the name an earlier move took, unless the document was renamed since. */
+  renamed?: { from: StoredName; to: string }
 }
 
 export interface MoveDocumentResult {
@@ -60,6 +64,7 @@ export type MoveDocumentOutcomeResult =
       placementDue?: PlacementDue | null
       skipped?: true
       replacedInto?: string
+      renamedFrom?: StoredName
     }
   | { ok: false; error: string; conflict?: NameConflict; movedSince?: true }
 
@@ -76,10 +81,15 @@ function namePlaceIn(folderId: string | null, collectionName: string): DocumentN
   return folderId === null ? { folderId: null, collectionName } : { folderId }
 }
 
-async function holderOfName(organizationId: string, place: DocumentNamePlace, document: Document): Promise<LiveDocumentNameHolder | null> {
-  const names = [...new Set([documentDisplayName(document), document.filename])]
+async function holderOfName(
+  organizationId: string,
+  place: DocumentNamePlace,
+  documentId: string,
+  stored: StoredName
+): Promise<LiveDocumentNameHolder | null> {
+  const names = [...new Set([documentDisplayName(stored), stored.filename])]
   for (const name of names) {
-    const holder = await findLiveDocumentByFilename(organizationId, place, name, { excluding: document.id })
+    const holder = await findLiveDocumentByFilename(organizationId, place, name, { excluding: documentId })
     if (holder) return holder
   }
   return null
@@ -94,7 +104,8 @@ export async function moveDocumentToFolder(
   const document = await findDocumentForSession(session, input.documentId)
 
   if (!document) return { ok: false, error: 'Document not found.' }
-  if (input.expectedFolderId !== undefined && document.folderId !== input.expectedFolderId) {
+  const isWhereItGoes = document.folderId === input.folderId
+  if (input.expectedFolderId !== undefined && document.folderId !== input.expectedFolderId && !isWhereItGoes) {
     return { ok: false, error: MOVED_SINCE_MESSAGE, movedSince: true }
   }
   const shelf = documentShelf(document)
@@ -102,7 +113,7 @@ export async function moveDocumentToFolder(
     return { ok: false, error: 'Only project and Archiv documents live in folders.' }
   }
 
-  await requireShelfWrite(session, shelf)
+  await requireShelfWrite(session, shelf, () => areOfficePages([document, { ...document, folderId: input.folderId }]))
 
   let targetCollection = document.collectionName
   if (shelf.kind === 'project') {
@@ -120,7 +131,7 @@ export async function moveDocumentToFolder(
     return { ok: false, error: FOLDER_NOT_FOUND[shelf.kind] }
   }
 
-  if (document.folderId === input.folderId) {
+  if (isWhereItGoes) {
     return {
       ok: true,
       document: { id: document.id, folderId: document.folderId },
@@ -131,14 +142,18 @@ export async function moveDocumentToFolder(
   }
 
   const place = namePlaceIn(input.folderId, targetCollection)
-  const name = documentDisplayName(document)
+  const current: StoredName = { filename: document.filename, displayName: document.displayName ?? null }
+  const formerName = input.renamed && fileNameOf(documentDisplayName(current)) === input.renamed.to ? input.renamed.from : null
+  const stored = formerName ?? current
+  const name = documentDisplayName(stored)
   const conflictWith = async (holder: LiveDocumentNameHolder): Promise<MoveDocumentOutcomeResult> => {
     await refuseUnseenHolder(session, holder, name)
     const suggestedName = await findFreeDocumentName(session.organizationId, place, name)
-    const choices = shelf.kind === 'personal' ? WITHOUT_REPLACE : undefined
+    const keepsEveryFile = shelf.kind === 'personal' || (shelf.kind === 'office_shelf' && !canManageOfficeShelf(session))
+    const choices = keepsEveryFile ? WITHOUT_REPLACE : undefined
     return { ok: false, error: NAME_CONFLICT_MESSAGE, conflict: nameConflictWith(holder, name, input.folderId, suggestedName, choices) }
   }
-  const holder = await holderOfName(session.organizationId, place, document)
+  const holder = await holderOfName(session.organizationId, place, document.id, stored)
   let renameTo: string | null = null
   if (holder) {
     switch (input.onConflict) {
@@ -157,34 +172,35 @@ export async function moveDocumentToFolder(
 
   let updated: MoveDocumentResult
   try {
-    updated = await refileRow(document.id, input.folderId, renameTo)
+    updated = await refileRow(document.id, input.folderId, renameTo === null ? formerName : storedUnder(renameTo))
   } catch (error) {
-    const winner = isUniqueViolation(error, LIVE_NAME_INDEX) ? await holderOfName(session.organizationId, place, document) : null
+    const winner = isUniqueViolation(error, LIVE_NAME_INDEX) ? await holderOfName(session.organizationId, place, document.id, stored) : null
     if (!winner) throw error
     return conflictWith(winner)
   }
   publishShelfChanged(session.organizationId, shelf)
   const moved: MoveDocumentResult = renameTo === null ? { id: updated.id, folderId: updated.folderId } : updated
+  const renamed = renameTo === null ? {} : { renamedFrom: current }
 
   if (crossing) {
     const placementDue = { projectId: shelf.projectId, collectionName: targetCollection }
-    if (deferPlacement) return { ok: true, document: moved, pending: true, placementDue, changed: true }
+    if (deferPlacement) return { ok: true, document: moved, pending: true, placementDue, changed: true, ...renamed }
     await placeProjects(session.organizationId, [shelf.projectId])
     const placed = await isInCollection(session, document.id, targetCollection)
-    return { ok: true, document: moved, pending: !placed, placementDue: null, changed: true }
+    return { ok: true, document: moved, pending: !placed, placementDue: null, changed: true, ...renamed }
   }
 
   await declareOrLeaveToReconcile(session.organizationId, [document.id], 'move')
 
-  return { ok: true, document: moved, pending: false, placementDue: null, changed: true }
+  return { ok: true, document: moved, pending: false, placementDue: null, changed: true, ...renamed }
 }
 
-async function refileRow(documentId: string, folderId: string | null, renameTo: string | null): Promise<MoveDocumentResult> {
+async function refileRow(documentId: string, folderId: string | null, renameTo: StoredName | null): Promise<MoveDocumentResult> {
   const [updated] = await getDb()
     .update(documents)
     .set({
       folderId,
-      ...(renameTo === null ? {} : { filename: renameTo, displayName: null }),
+      ...renameTo,
       updatedAt: new Date(),
     })
     .where(eq(documents.id, documentId))
@@ -202,10 +218,17 @@ async function replaceWithMoved(
   if (shelf.kind === 'personal') throw new ReplaceUnavailableError(document.id)
   const { assertMayBinDocument, moveDocumentToBin } = await import('@/lib/projects/document-bin')
   await assertMayBinDocument(session, document.id)
-  const { uploadToShelf } = await import('./shelf-upload')
-  const file = await storedFileOf(document, holder.filename)
-  await uploadToShelf(session, shelf, { file, folderId: holder.folderId, onConflict: { replaces: holder.id } }, request)
-  await moveDocumentToBin(session, document.id, request)
+  const [{ uploadToShelf }, { withNewestBytes }, { bringHeldText }] = await Promise.all([
+    import('./shelf-upload'),
+    import('@/lib/pages/working-copy'),
+    import('@/lib/pages/service'),
+  ])
+  const file = { name: holder.filename, type: document.contentType ?? UNKNOWN_CONTENT_TYPE }
+  await withNewestBytes(document, (bytes) =>
+    uploadToShelf(session, shelf, { file: { ...file, ...bytes }, folderId: holder.folderId, onConflict: { replaces: holder.id } }, request),
+  )
+  await bringHeldText(session, document, holder.id, request)
+  await moveDocumentToBin(session, document.id, request, { leaveSubpages: { replacedBy: holder.id } })
   return {
     ok: true,
     document: { id: holder.id, folderId: holder.folderId, filename: holder.filename },

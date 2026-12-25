@@ -27,15 +27,6 @@ export async function findRunningFollow(threadId: string, userId: string): Promi
   return row ?? null
 }
 
-export async function findFollow(projectId: string, followId: string): Promise<MailThreadFollowRow | null> {
-  const [row] = await getDb()
-    .select()
-    .from(mailThreadFollows)
-    .where(and(eq(mailThreadFollows.projectId, projectId), eq(mailThreadFollows.id, followId)))
-    .limit(1)
-  return row ?? null
-}
-
 export async function startFollow(row: NewMailThreadFollowRow): Promise<MailThreadFollowRow | null> {
   const [inserted] = await getDb().insert(mailThreadFollows).values(row).onConflictDoNothing().returning()
   return inserted ?? null

@@ -6,10 +6,10 @@ entry point its file lists.
 
 ## Baseline
 
-- The local stack is up and the doctor in `SKILL.md` passes.
+- The local stack is up and the doctor in `SKILL.md` passes. `$APP` is its address and `$COOKIE` a session of anna (`SKILL.md`, Launch).
 - Signed in as anna (`admin` of Büro Testwerk), interface in English. An exploration may have switched it to German; match both languages then, or start a fresh stack.
 - A fresh office: no projects, notes or chats. Each journey makes its own data.
-- `agent-browser` carries anna's `wos-session` cookie for `http://localhost:3000`.
+- `agent-browser` is signed in as anna (`SKILL.md`, Drive).
 
 ## Proof
 
@@ -31,3 +31,4 @@ line.
 - [Memory](memory.md): add a personal note, see it after a reload, and not as bert.
 - [Personal chat](personal-chat.md): start a chat, send a message, see the answer or the failure.
 - [Office library](office-library.md): upload a document to the office's shelf.
+- [Pages](pages.md): start a page, write in it, link it, mark its words, and see the agent's edit.

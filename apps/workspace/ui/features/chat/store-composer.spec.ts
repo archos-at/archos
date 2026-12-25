@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useChatStore } from './store'
-import { readStoredChat } from './stores/chat-storage'
+import { readStoredChat } from '@/test-utils/stored-chat'
 import type { Conversation } from './types'
 import { STORAGE_KEY } from './store.fixtures'
 
@@ -30,7 +30,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
@@ -119,11 +118,14 @@ describe('useChatStore', () => {
       })
       useChatStore.getState().setComposerDraft('conv-1', 'draft to drop')
       useChatStore.getState().setComposerDraft('conv-2', 'keep me')
+      const anna = [{ targetId: 'u-anna', display: 'Anna Weber' }]
+      for (const id of ['conv-1', 'conv-2']) useChatStore.getState().setComposerMentions(id, anna)
 
       await useChatStore.getState().deleteConversation('conv-1')
 
       expect('conv-1' in useChatStore.getState().composerDrafts).toBe(false)
       expect(useChatStore.getState().getComposerDraft('conv-2')).toBe('keep me')
+      expect(useChatStore.getState().composerMentions).toEqual({ 'conv-2': anna })
     })
   })
 })

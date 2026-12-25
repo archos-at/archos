@@ -14,7 +14,7 @@ export interface CarriedPlace {
   h: number | null
 }
 
-const share = (value: number | null): number => Math.min(Math.max(Number.isFinite(value) ? (value ?? 0) : 0, 0), 1)
+export const share = (value: number | null): number => Math.min(Math.max(Number.isFinite(value) ? (value ?? 0) : 0, 0), 1)
 
 export function landingOf(mark: Pick<AnnotationRecord, 'w' | 'h'>, placed: { page: number; x: number; y: number; w: number; h: number }): CarriedPlace {
   if (mark.w === null || mark.h === null) {
@@ -34,6 +34,18 @@ export async function placeOnReplacement(
 
 type PlacedMark = Pick<AnnotationRecord, 'id' | 'page' | 'x' | 'y' | 'w' | 'h' | 'body'>
 
+type ComparedDocument = Pick<Document, 'id' | 'filename' | 'collectionName'>
+
+export function askWhereMarksLie(session: AuthorizedSession, older: ComparedDocument, newer: ComparedDocument, marks: readonly PlacedMark[]): Promise<Response> {
+  return postToBackend(session, `${getBackendUrl()}/v1/collections/${encodeURIComponent(newer.collectionName)}/revision-recheck`, {
+    older: older.filename,
+    newer: newer.filename,
+    older_id: older.id,
+    newer_id: newer.id,
+    marks: marks.map((mark) => ({ id: mark.id, page: mark.page, x: share(mark.x), y: share(mark.y), w: share(mark.w), h: share(mark.h), text: mark.body })),
+  })
+}
+
 /** Where marks of an older revision lie on a newer one, by the alignment the recheck uses; a mark it cannot place is left out. */
 export async function placeOnNewer(
   session: AuthorizedSession,
@@ -44,14 +56,7 @@ export async function placeOnNewer(
   const places = new Map<string, CarriedPlace>()
   if (marks.length === 0) return places
   try {
-    const url = `${getBackendUrl()}/v1/collections/${encodeURIComponent(newer.collectionName)}/revision-recheck`
-    const response = await postToBackend(session, url, {
-      older: older.filename,
-      newer: newer.filename,
-      older_id: older.id,
-      newer_id: newer.id,
-      marks: marks.map((mark) => ({ id: mark.id, page: mark.page, x: share(mark.x), y: share(mark.y), w: share(mark.w), h: share(mark.h), text: mark.body })),
-    })
+    const response = await askWhereMarksLie(session, older, newer, marks)
     if (!response.ok) return places
     const parsed = backendRecheckSchema.safeParse(await response.json().catch(() => null))
     if (!parsed.success) return places

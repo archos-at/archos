@@ -34,7 +34,16 @@ export const RUN_LEDGER_LIFECYCLE = defineLifecycle<
   id: 'run-ledger',
   initial: 'created',
   states: {
-    created: { on: { start: 'running', ask: 'waiting', finish: 'done', fail: 'failed', cancel: 'cancelled' } },
+    created: {
+      on: {
+        start: 'running',
+        ask: 'waiting',
+        finish: 'done',
+        fail: 'failed',
+        cancel: 'cancelled',
+        salvage: 'interrupted',
+      },
+    },
     running: {
       on: { ask: 'waiting', finish: 'done', fail: 'failed', cancel: 'cancelled', salvage: 'interrupted' },
     },
@@ -110,7 +119,6 @@ export const MAX_ERROR_REASON_CHARS = 400
 export const MAX_REFERENCE_ID_CHARS = 128
 export const MAX_BASIS_DOCS = 20
 export const MAX_RUN_TITLE_CHARS = 200
-export const MAX_TIMESTAMP_CHARS = 40
 
 const instantSchema = z.string().datetime({ offset: true })
 
@@ -218,8 +226,6 @@ export const runLedgerRequestSchema = z.discriminatedUnion('op', [
   runLedgerFinishRequestSchema,
 ])
 
-export type RunLedgerAppendRequest = z.infer<typeof runLedgerAppendRequestSchema>
-export type RunLedgerFinishRequest = z.infer<typeof runLedgerFinishRequestSchema>
 export type RunLedgerRequest = z.infer<typeof runLedgerRequestSchema>
 
 export const runLedgerResponseSchema = z

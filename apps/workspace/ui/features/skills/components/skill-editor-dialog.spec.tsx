@@ -16,7 +16,13 @@ vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+vi.mock('@/lib/analytics/posthog', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/analytics/posthog')>()),
+  capturePosthog: vi.fn(),
+}))
+
 import { toast } from 'sonner'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import * as client from '@/adapters/api/skills-client'
 import { SkillEditorDialog } from './skill-editor-dialog'
 
@@ -171,6 +177,28 @@ describe('SkillEditorDialog — create', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The skill could not be saved.'))
     expect(screen.getByText('The skill could not be saved.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save skill' })).toBeEnabled()
+  })
+
+  test.each([
+    [409, 'A skill named "oib-fire-check" already exists.', 'This name is already taken. Choose another one.'],
+    [403, 'You may not change skills here.', 'You may not change skills here.'],
+    [500, 'Internal server error', 'The skill could not be saved.'],
+  ])('a refusal with %i says why', async (status, serverMessage, shown) => {
+    createSkillMock.mockRejectedValue(new client.SkillApiError('refused', status, null, serverMessage))
+    render(<SkillEditorDialog {...dialogProps} skill={null} />)
+
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Checks fire-safety guidelines.' } })
+    goToStep(2)
+    fireEvent.change(screen.getByLabelText(/^Instruction/), { target: { value: 'Act as a fire-safety reviewer.' } })
+
+    await reachTheSave()
+    const saveButton = screen.getByRole('button', { name: 'Save skill' })
+    await waitFor(() => expect(saveButton).toBeEnabled())
+    fireEvent.click(saveButton)
+
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+    expect(toast.error).toHaveBeenCalledWith(shown)
   })
 })
 
@@ -337,7 +365,7 @@ describe('SkillEditorDialog — edit', () => {
   test('the delete flow removes the skill after confirmation', async () => {
     deleteSkillMock.mockResolvedValue()
     const onSaved = vi.fn()
-    render(<SkillEditorDialog {...dialogProps} skill={orgSkill} onSaved={onSaved} />)
+    render(<SkillEditorDialog {...dialogProps} skill={{ ...orgSkill, scope: 'user' }} onSaved={onSaved} />)
 
     goToStep(3)
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -345,6 +373,7 @@ describe('SkillEditorDialog — edit', () => {
 
     await waitFor(() => expect(deleteSkillMock).toHaveBeenCalledWith('skill-1'))
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(capturePosthog).toHaveBeenCalledWith('skill_deleted', { scope: 'user' })
   })
 })
 

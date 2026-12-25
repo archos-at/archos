@@ -1,8 +1,10 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Fragment } from 'react'
+import { Fragment, useRef } from 'react'
 import { Check, CircleAlert, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { useSwapFade } from '@/hooks/use-swap-fade'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import {
   MemoryNoteAction,
@@ -16,6 +18,8 @@ import { TopicFolders } from '@/components/memory/topic-folders'
 import { Badge } from '@/components/ui/badge'
 import { ItemContent, ItemList } from '@/components/ui/item'
 import { SectionLabel } from '@/components/ui/section-label'
+import { TimeAgo } from '@/components/ui/time-ago'
+import type { ProjectMemoryUpdate } from '@/adapters/api/project-memory-client'
 import { FolderAccessMark } from '@/features/documents'
 import { useLocale, useTranslations } from '@/i18n'
 import type { Translator } from '@/i18n'
@@ -61,21 +65,6 @@ function provenanceLabel(provenanceType: string, t: Translator): string {
   return provenanceType === 'user' ? t('memory.provenance.user') : t('memory.provenance.grid')
 }
 
-function formatWhen(isoDate: string, t: Translator, locale: string): string {
-  const date = new Date(isoDate)
-  if (Number.isNaN(date.getTime())) return ''
-  const seconds = Math.round((Date.now() - date.getTime()) / 1000)
-  if (seconds < 60) return t('memory.time.justNow')
-  if (seconds < 3600) return t('memory.time.minutesAgo', { count: Math.floor(seconds / 60) })
-  if (seconds < 86400) return t('memory.time.hoursAgo', { count: Math.floor(seconds / 3600) })
-  if (seconds < 86400 * 30) return t('memory.time.daysAgo', { count: Math.floor(seconds / 86400) })
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
-}
-
 export interface ProjectMemoryNoteControls {
   busyId: string | null
   editingId: string | null
@@ -84,7 +73,7 @@ export interface ProjectMemoryNoteControls {
   onStartEdit: (item: MemoryItem) => void
   onCancelEdit: () => void
   onSaveEdit: (item: MemoryItem) => void
-  onPatch: (item: MemoryItem, body: Record<string, unknown>) => void
+  onPatch: (item: MemoryItem, body: ProjectMemoryUpdate) => void
   onAskRemove: (id: string) => void
 }
 
@@ -224,9 +213,13 @@ function ProjectMemoryNote({
     ? t('memory.conflict.title', { note: conflicting.content })
     : t('memory.conflict.titleUnknown')
 
+  const content = useRef<HTMLDivElement>(null)
+  useHeightGlide(content, isEditing)
+  useSwapFade(content, isEditing)
+
   return (
     <MemoryNoteItem>
-      <ItemContent>
+      <ItemContent ref={content}>
         {isEditing ? (
           <MemoryNoteEditor
             id={`memory-edit-${item.id}`}
@@ -292,7 +285,7 @@ function ProjectMemoryNote({
               {' · '}
               {provenanceLabel(item.provenanceType, t)}
               {' · '}
-              {formatWhen(item.updatedAt, t, locale)}
+              <TimeAgo date={item.updatedAt} locale={locale} short />
             </p>
             {!readOnly && (
               <ProjectNoteTopicMove

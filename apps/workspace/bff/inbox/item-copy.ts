@@ -70,6 +70,8 @@ export function inboxItemCopy(item: InboxItemView, t: Translator, dictionary: un
     ]),
   ])
   const titleLeaf = pickKey(dictionary, presentation.i18nKey, titleCandidates) ?? 'title'
+  const wording = getByPath(dictionary, `${TYPES_PATH}.${presentation.i18nKey}.${titleLeaf}`)
+  if (redacted && item.subject === null && typeof wording === 'string' && wording.includes('{subject}')) return { title: t('inbox.inert'), body: null }
   const title = t(`inbox.types.${presentation.i18nKey}.${titleLeaf}`, vars)
   const bodyLeaf = pickKey(
     dictionary,

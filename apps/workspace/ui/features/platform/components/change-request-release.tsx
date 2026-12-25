@@ -11,7 +11,7 @@ import { usePlatformCan } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { MIN_OVERRIDE_REASON } from '@/lib/base-knowledge/platform/wire'
 import type { ChangeRequestView } from '@/lib/base-knowledge/platform/wire'
-import type { ApprovalRole, ChangeRequestStatus } from '@/lib/base-knowledge/wire/vocab'
+import { APPROVAL_ROLES, type ApprovalRole, type ChangeRequestStatus } from '@/lib/base-knowledge/wire/vocab'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { cn } from '@/lib/utils'
@@ -23,13 +23,13 @@ export type ReleaseStep = 'approve' | 'reject' | 'preview' | 'stable' | 'rollbac
 export const REVIEWED_AFTER_APPROVAL: readonly ChangeRequestStatus[] = ['approved', 'published', 'rolled_back']
 
 export async function refusal(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: string; detail?: string } | null
-  return body?.error ?? body?.detail ?? String(response.status)
+  const body = (await response.json().catch(() => null)) as { error?: string; detail?: string; details?: { hint?: string } } | null
+  return [body?.error ?? body?.detail ?? String(response.status), body?.details?.hint].filter(Boolean).join(' ')
 }
 
 export function stageOf(view: ChangeRequestView, open: number, wrong: number): { index: number; say: string } {
   const previewed = view.releases.some((move) => move.channel === 'preview' && move.action === 'publish')
-  if (view.status === 'submitted') return { index: open > 0 || wrong > 0 ? 0 : 1, say: wrong > 0 ? 'wrong' : open > 0 ? 'check' : 'approve' }
+  if (view.status === 'submitted') return { index: open > 0 || wrong > 0 ? 0 : 1, say: wrong > 0 ? 'wrong' : open > 0 ? 'check' : view.approvals.length > 0 ? 'awaiting' : 'approve' }
   if (view.status === 'approved') return { index: previewed ? 3 : 2, say: previewed ? 'stable' : 'preview' }
   if (view.status === 'published') return { index: 4, say: 'published' }
   return { index: -1, say: view.status }
@@ -63,8 +63,10 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   const dueRoles = (view.secondReviewRoles ?? []).filter((role) => role.state === 'due').map((role) => role.role)
   const reviewRole = dueRoles.find((role) => holds[role]) ?? null
   const canReview = canManage && secondReviewDue && !authored && reviewRole !== null
-  const approvedAsExpert = view.approvals.some((approval) => approval.role === 'domain_expert')
-  const offerAlone = canManage && canApproveAlone && authored && view.status === 'submitted' && wrong === 0 && !approvedAsExpert && !view.sourcesUnchecked
+  const approvalRole = view.awaiting.find((role) => holds[role]) ?? null
+  const rejectRole = APPROVAL_ROLES.find((role) => holds[role]) ?? 'domain_expert'
+  const offerAlone = canManage && canApproveAlone && authored && view.status === 'submitted' && wrong === 0 && approvalRole !== null && !view.sourcesUnchecked
+  const rolesText = (roles: readonly ApprovalRole[]): string => roles.map((role) => t(`countryKnowledge.roles.${role}`)).join(', ')
 
   const primary: { step: ReleaseStep; enabled: boolean; why?: string } | null = !canManage
     ? null
@@ -73,7 +75,7 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
       : view.status === 'submitted'
         ? {
             step: 'approve',
-            enabled: open === 0 && wrong === 0 && !authored,
+            enabled: open === 0 && wrong === 0 && !authored && approvalRole !== null,
             why:
               wrong > 0
                 ? t('countryKnowledge.why.wrong', { count: wrong })
@@ -81,7 +83,11 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
                   ? t(view.sourcesUnchecked ? 'countryKnowledge.why.ownUnchecked' : 'countryKnowledge.why.own')
                   : open > 0
                     ? t('countryKnowledge.why.open', { count: open })
-                    : undefined,
+                    : approvalRole === null
+                      ? t('countryKnowledge.why.otherRole', { roles: rolesText(view.awaiting) })
+                      : view.awaiting.length > 1 || approvalRole !== 'domain_expert'
+                        ? t('countryKnowledge.why.inRole', { roles: rolesText(view.awaiting), role: rolesText([approvalRole]) })
+                        : undefined,
           }
         : view.status === 'approved' && disputed
           ? { step: 'reject', enabled: true }
@@ -94,12 +100,13 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   const post = async (path: string, body: unknown, done: string): Promise<void> => {
     setBusy(true)
     try {
-      const response = await fetch(`${BASE}/${view.id}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      if (!response.ok) {
-        toast.error(t('countryKnowledge.failed', { reason: await refusal(response) }))
+      const response = await fetch(`${BASE}/${view.id}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+      if (!response?.ok) {
+        toast.error(response ? t('countryKnowledge.failed', { reason: await refusal(response) }) : t('countryKnowledge.noAnswer'))
         return
       }
-      toast.success(done)
+      const awaiting = ((await response.json().catch(() => null)) as { awaiting?: ApprovalRole[] } | null)?.awaiting ?? []
+      toast.success(awaiting.length > 0 ? t('countryKnowledge.done.awaiting', { roles: rolesText(awaiting) }) : done)
       onChanged()
     } finally {
       setBusy(false)
@@ -108,11 +115,11 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   }
 
   const run = (step: ReleaseStep): Promise<void> => {
-    if (step === 'alone') return post('decision', { decision: 'approve', role: 'domain_expert', override: { reason: reason.trim() } }, t('countryKnowledge.done.alone'))
+    if (step === 'alone') return post('decision', { decision: 'approve', role: approvalRole, override: { reason: reason.trim() } }, t('countryKnowledge.done.alone'))
     if (step === 'confirm') return post('decision', { decision: 'approve', role: reviewRole }, t('countryKnowledge.done.confirm'))
     if (step === 'dispute') return post('decision', { decision: 'reject', role: reviewRole }, t('countryKnowledge.done.dispute'))
-    if (step === 'approve') return post('decision', { decision: 'approve', role: 'domain_expert' }, t('countryKnowledge.done.approve'))
-    if (step === 'reject') return post('decision', { decision: 'reject', role: 'domain_expert' }, t('countryKnowledge.done.reject'))
+    if (step === 'approve') return post('decision', { decision: 'approve', role: approvalRole }, t('countryKnowledge.done.approve'))
+    if (step === 'reject') return post('decision', { decision: 'reject', role: rejectRole }, t('countryKnowledge.done.reject'))
     if (step === 'rollback') return post('rollback', { reason: t('countryKnowledge.rollbackReason') }, t('countryKnowledge.done.rollback'))
     return post('publish', { channel: step }, t(`countryKnowledge.done.${step}`))
   }

@@ -25,7 +25,7 @@ export const MCP_OPTIONS: MCPPluginConfig = {
     serverOptions: {
       serverInfo: { name: 'cms', version: '1.0.0' },
       instructions:
-        "The website's CMS. Blog posts hold German (locale de, the default) and English (locale en) in one document; read and write one locale at a time. Every write you make is a draft that a publisher reviews and publishes in the admin panel; you cannot publish, unpublish or delete. A post's body is Lexical rich text whose blocks are the website's components.",
+        "The website's CMS. Blog posts hold German (locale de, the default) and English (locale en) in one document; read and write one locale at a time. Posts and social posts you write are drafts that a publisher reviews and publishes in the admin panel; you cannot publish, unpublish or delete. Changes to authors and media have no draft: authors and media change the live site at once, without a review. A post's body is Lexical rich text whose blocks are the website's components.",
     },
   },
   overrideApiKeyCollection: (collection) => ({

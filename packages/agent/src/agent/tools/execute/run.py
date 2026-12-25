@@ -1,17 +1,16 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from collections.abc import Container
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from dataclasses import field
+from functools import partial
 from typing import Any
 
 from agent import project_context
-from agent.common import bff_http
 from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
@@ -43,7 +42,11 @@ from .runner_client import WORKSPACE
 from .runner_client import RunnerUnavailable
 from .runner_client import RunResult
 from .runner_client import run_code
+from .shown import shown_log
+from .shown import shown_value
+from .tool_data import INPUT_DIR
 from .tool_data import is_erased
+from .tool_data import keep_cut_text
 from .trace import KeptFile
 from .trace import RunFacts
 from .trace import record_run
@@ -58,8 +61,6 @@ from .workspace_files import size_text
 
 logger = logging.getLogger(__name__)
 
-INPUT_DIR = f"{WORKSPACE}in/"
-
 SKILLS_DIR = RUN_SKILLS_ROOT
 
 READ_ONLY_DIRS = (INPUT_DIR, SKILLS_DIR, DESIGN_DIR)
@@ -72,13 +73,9 @@ MAX_DOCUMENTS = 10
 
 UNNAMED_INPUT = "document"
 
-MAX_TEXT_BACK = 8_000
-
 DEFAULT_TIMEOUT_S = 60
 
-MAX_TIMEOUT_S = 180
-
-TOOL_RUN_TIMEOUT_S = MAX_TIMEOUT_S
+TOOL_RUN_TIMEOUT_S = 180
 
 
 @dataclass
@@ -94,6 +91,12 @@ NO_CONVERSATION = "execute runs only inside a conversation: there is no working 
 NO_RUNNER = "Code execution is not available in this deployment. Answer without running code."
 
 NO_ENVELOPE = "This run carries no signed request context, so no project file can be read for the script."
+
+
+LICENSED_COPY = (
+    "'{name}' is a copy of a standard that is licensed or not yet confirmed, so no script reads its file. "
+    "Search it with knowledge-search and name the document, page and clause."
+)
 
 
 class _Refusal(Exception):
@@ -124,10 +127,10 @@ def _to_drafts(path: str) -> str:
 
 
 def _headers() -> dict[str, str]:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not (header and signature):
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         raise _Refusal(NO_ENVELOPE, "no_envelope")
-    return bff_http.SignedEnvelope(header=header, signature=signature).headers()
+    return signed.headers()
 
 
 def _too_large(file_name: str, size: int | None, budget: int) -> _Refusal:
@@ -156,11 +159,14 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
             headers,
             document_id=resolved.document_id,
             version=resolved.version,
+            for_script=True,
         )
         data = await asyncio.to_thread(read_stored_file, stored, min(budget, MAX_FILE_BYTES))
     except StoredFileUnavailable as exc:
         if exc.reason == "too_large":
             raise _too_large(resolved.file_name, exc.size, budget) from exc
+        if exc.reason == "licensed_copy":
+            raise _Refusal(LICENSED_COPY.format(name=resolved.file_name), "licensed_copy") from exc
         if exc.reason == "ambiguous":
             raise _Refusal(ambiguous_name_message(resolved.file_name), "unresolved") from exc
         if exc.reason in VERSION_REFUSALS:
@@ -209,11 +215,10 @@ class _Sent:
 
 
 async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
-    drafts = {
-        _to_runner(path): data for path, data in await backend.afiles() if not _to_runner(path).startswith(MOUNTED_DIRS)
-    }
+    held = [entry for entry in await backend.afiles() if not _to_runner(entry[0]).startswith(MOUNTED_DIRS)]
+    drafts = {_to_runner(path): data for path, data, _ in held}
     sent = _Sent(dict(drafts), existing={path: len(data) for path, data in drafts.items()})
-    sent.versions = await backend.aversions([_to_drafts(path) for path in drafts])
+    sent.versions = {path: version for path, _, version in held}
     used = sum(len(data) for data in sent.files.values())
     read: set[tuple[str, str, str]] = set()
     sent.not_loaded = list(dict.fromkeys(documents[MAX_DOCUMENTS:]))
@@ -302,19 +307,41 @@ def _dropped_input(path: str, was_input: bool) -> str:
     return f"{path} was dropped: nothing written under {INPUT_DIR} is kept. Write it elsewhere under {WORKSPACE}."
 
 
-def _size(count: int) -> str:
-    return f"{count / 1024:.1f} KB" if count < 1024 * 1024 else f"{count / (1024 * 1024):.1f} MB"
+async def _value_lines(result: RunResult, tools: CodeTools) -> list[str]:
+    if result.value is None:
+        return []
+    keep = partial(keep_cut_text, tools.conversation_id)
+    return [f"value: {await shown_value(result.value, tools.readable(), keep)}"]
 
 
-def _clip(text: str) -> str:
-    return text if len(text) <= MAX_TEXT_BACK else text[:MAX_TEXT_BACK] + "\n… (cut)"
+async def _answers_before_it_broke_off(tools: CodeTools) -> list[str]:
+    if not tools.answers:
+        return []
+    answered = [{"call": answer.call, "text": answer.text} for answer in tools.answers]
+    keep = partial(keep_cut_text, tools.conversation_id)
+    return [
+        "answers the other calls gave before the run broke off; use them and call again only for what is missing: "
+        + await shown_value(answered, tools.answers, keep)
+    ]
+
+
+async def _shown_back(result: RunResult, tools: CodeTools) -> list[str]:
+    lines = await _value_lines(result, tools)
+    if result.status in FAILED_RUNS and tools.failures:
+        lines.extend(await _answers_before_it_broke_off(tools))
+    return lines
 
 
 def _report(
-    result: RunResult, sent: _Sent, kept: list[KeptFile], refused: dict[str, str], tools: CodeTools | None = None
+    result: RunResult,
+    sent: _Sent,
+    kept: list[KeptFile],
+    refused: dict[str, str],
+    tools: CodeTools,
+    shown_back: list[str],
 ) -> str:
     lines = [f"status: {result.status} ({result.duration_ms} ms)"]
-    if tools is not None and tools.calls:
+    if tools.calls:
         lines.append(tools.summary())
         lines.extend(tools.failed())
         lines.extend(tools.proposed())
@@ -328,15 +355,13 @@ def _report(
         lines.append("skills in the run: " + ", ".join(f"{name} at {SKILLS_DIR}{name}/" for name in sent.skills))
     lines.extend(f"skill not in the run: {name} ({reason})" for name, reason in sent.skills_left_out.items())
     lines.extend(design_lines(sent))
-    if result.value is not None:
-        lines.append("value: " + _clip(json.dumps(result.value, ensure_ascii=False, default=str)))
+    lines.extend(shown_back)
     if result.stdout:
-        lines.append("stdout:\n" + _clip(result.stdout))
+        lines.append("stdout:\n" + shown_log(result.stdout))
     if result.stderr:
-        lines.append("stderr:\n" + _clip(result.stderr))
-    if tools is not None:
-        lines.extend(tools.cited())
-    written = ", ".join(f"{file.path} ({_size(file.size)})" for file in kept)
+        lines.append("stderr:\n" + shown_log(result.stderr))
+    lines.extend(tools.cited())
+    written = ", ".join(f"{file.path} ({size_text(file.size)})" for file in kept)
     lines.append("files written: " + (written or "none"))
     lines.extend(f"not kept: {reason}" for reason in refused.values())
     lines.extend(f"not kept: {reason}" for reason in dropped_inputs(sent.files, result))
@@ -348,21 +373,6 @@ def _report(
             "when asked."
         )
     return "\n".join(lines)
-
-
-async def execute(
-    runner_url: str,
-    code: str,
-    *,
-    documents: list[str] | None = None,
-    data: list[str] | None = None,
-    timeout_seconds: int = 0,
-    tools: dict[str, Any] | None = None,
-) -> str:
-    report, _ = await execute_reported(
-        runner_url, code, documents=documents, data=data, timeout_seconds=timeout_seconds, tools=tools
-    )
-    return report
 
 
 FAILED_RUNS = frozenset({"error", "timeout"})
@@ -381,14 +391,11 @@ async def execute_reported(
     *,
     documents: list[str] | None = None,
     data: list[str] | None = None,
-    timeout_seconds: int = 0,
     tools: dict[str, Any] | None = None,
 ) -> tuple[str, bool]:
     facts = RunFacts.of(code, documents, data)
     try:
-        report = await _execute(
-            facts, runner_url, code, list(documents or []), list(data or []), timeout_seconds, dict(tools or {})
-        )
+        report = await _execute(facts, runner_url, code, list(documents or []), list(data or []), dict(tools or {}))
     finally:
         record_run(facts)
     return report, facts.status in FAILED_RUNS
@@ -476,7 +483,7 @@ def design_lines(sent: _Sent) -> list[str]:
     return []
 
 
-def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
+async def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
     if not tools.calls:
         return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
     return "\n".join(
@@ -486,6 +493,7 @@ def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
             tools.summary(),
             *tools.failed(),
             *tools.proposed(),
+            *await _answers_before_it_broke_off(tools),
             *tools.cited(),
         ]
     )
@@ -509,7 +517,6 @@ async def _execute(
     code: str,
     documents: list[str],
     data: list[str],
-    timeout_seconds: int,
     tools: dict[str, Any],
 ) -> str:
     if not runner_url:
@@ -520,7 +527,7 @@ async def _execute(
         facts.stop("refused", "no_conversation")
         return NO_CONVERSATION
     tools = in_turn_scope(tools) if tools else tools
-    timeout_s = min(max(timeout_seconds or (TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S), 1), MAX_TIMEOUT_S)
+    timeout_s = TOOL_RUN_TIMEOUT_S if tools else DEFAULT_TIMEOUT_S
     async with _lock(conversation_id):
         backend = await get_draft_backend(conversation_id)
         try:
@@ -541,7 +548,7 @@ async def _execute(
             logger.warning("execute: %s", exc)
             facts.stop("unavailable", exc.code)
             progress.finish("unavailable", kept=[], elapsed_ms=0)
-            return _unavailable(exc, callable_here)
+            return await _unavailable(exc, callable_here)
         facts.ran(result.status, result.duration_ms, result.stderr)
         facts.called(callable_here)
         if await is_erased(conversation_id):
@@ -554,9 +561,10 @@ async def _execute(
             facts.stop("refused", "erased")
             return NO_CONVERSATION
         facts.kept, facts.files_refused = kept, len(refused)
-        shown = await callable_here.after_the_run()
+        deferred = await callable_here.after_the_run()
+        shown_back = await _shown_back(result, callable_here)
         progress.finish(
             result.status, kept=kept, elapsed_ms=result.duration_ms, value=result.value, refused=tuple(refused)
         )
-    later = [*shown, *(f"removed from the working directory: {path}" for path in removed), *stale]
-    return "\n".join([_report(result, sent, kept, refused, callable_here), *later])
+    later = [*deferred, *(f"removed from the working directory: {path}" for path in removed), *stale]
+    return "\n".join([_report(result, sent, kept, refused, callable_here, shown_back), *later])

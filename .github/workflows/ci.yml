@@ -7,6 +7,9 @@ on:
     branches: [develop, "release/**", "claude/**"]
   merge_group:
     types: [checks_requested]
+  schedule:
+    - cron: "37 1 * * *" # every suite in full, on develop
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,26 +34,33 @@ jobs:
       pull-requests: read # the `ci:full` label as it is now, not when the event fired
     outputs:
       depth: ${{ steps.depth.outputs.depth || 'full' }}
-      reused: ${{ steps.reuse.outputs.hit || 'false' }}
-      backend: ${{ steps.filter.outputs.backend || 'false' }}
-      workspace: ${{ steps.filter.outputs.workspace || 'false' }}
-      site: ${{ steps.filter.outputs.site || 'false' }}
-      cms: ${{ steps.filter.outputs.cms || 'false' }}
-      infra: ${{ steps.filter.outputs.infra || 'false' }}
-      packages: ${{ steps.filter.outputs.packages || 'false' }}
-      files: ${{ steps.filter.outputs.files || 'false' }}
-      migrations: ${{ steps.filter.outputs.migrations || 'false' }}
-      sast: ${{ steps.filter.outputs.sast || 'false' }}
-      runner_e2e: ${{ steps.filter.outputs.runner_e2e || 'false' }}
-      skills: ${{ steps.filter.outputs.skills || 'false' }}
+      reused: ${{ steps.owed.outputs.reused }}
+      rls: ${{ steps.owed.outputs.rls }}
+      engine: ${{ steps.owed.outputs.engine }}
+      record: ${{ steps.owed.outputs.record }}
+      backend: ${{ steps.owed.outputs.backend }}
+      workspace: ${{ steps.owed.outputs.workspace }}
+      site: ${{ steps.owed.outputs.site }}
+      cms: ${{ steps.owed.outputs.cms }}
+      infra: ${{ steps.owed.outputs.infra }}
+      packages: ${{ steps.owed.outputs.packages }}
+      files: ${{ steps.owed.outputs.files }}
+      files_memory: ${{ steps.owed.outputs.files_memory }}
+      migrations: ${{ steps.owed.outputs.migrations }}
+      sast: ${{ steps.owed.outputs.sast }}
+      runner_e2e: ${{ steps.owed.outputs.runner_e2e }}
+      skills: ${{ steps.owed.outputs.skills }}
       build: ${{ steps.images.outputs.build }}
       images: ${{ steps.images.outputs.images }}
       pins: ${{ steps.pins.outputs.pins || '[]' }}
       backend_mode: ${{ steps.pysel.outputs.py_mode || 'full' }}
       py_reference: ${{ steps.pysel.outputs.reference || 'base' }}
       py_extra: ${{ steps.pysel.outputs.py_extra || '[]' }}
+      py_matrix: ${{ steps.pysel.outputs.py_matrix || '[]' }}
       ui_mode: ${{ steps.pysel.outputs.ui_mode || 'full' }}
-      ui_files: ${{ steps.pysel.outputs.ui_files || '[]' }}
+      ui_specs: ${{ steps.pysel.outputs.ui_specs || '[]' }}
+      ui_since: ${{ steps.pysel.outputs.ui_since || '' }}
+      rls_mode: ${{ steps.pysel.outputs.rls_mode || 'full' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,21 +87,25 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 ci/last_green.py
 
-      - name: Reuse the pull request's green result for this tree
-        id: reuse
-        if: steps.green.outputs.parent-is-green == 'true'
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 ci/reuse_green_run.py ci-green
-
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
-        if: steps.reuse.outputs.hit != 'true'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         with:
           filters: .github/filters.yml
           token: ''
           base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
+
+      - name: What of that has not passed yet
+        id: owed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+          EVENT: ${{ github.event_name }}
+          DEPTH: ${{ steps.depth.outputs.depth || 'full' }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TIERS: ${{ toJSON(steps.filter.outputs) }}
+        run: python3 ci/passed_tiers.py
 
       - name: Images this run must build
         id: images
@@ -108,17 +122,19 @@ jobs:
 
       - name: Tests this change reaches
         id: pysel
-        if: github.event_name == 'pull_request' && (steps.filter.outputs.backend == 'true' || steps.filter.outputs.workspace == 'true')
+        if: >-
+          (github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' && github.event_name == 'push')
+          && (steps.owed.outputs.backend == 'true' || steps.owed.outputs.workspace == 'true')
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_HEAD_REF: ${{ github.head_ref }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          TESTED: ${{ steps.owed.outputs.tested }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
         run: python3 ci/pr_selection.py "$BASE"
 
       - name: Image pins this change adds
         id: pins
-        if: steps.reuse.outputs.hit != 'true'
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && steps.owed.outputs.reused != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || startsWith(github.ref, 'refs/heads/release/') && 'origin/prod' || steps.green.outputs.sha }}
@@ -135,8 +151,9 @@ jobs:
           DEPTH_REASON: ${{ steps.depth.outputs.reason }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
           BASE_REASON: ${{ steps.green.outputs.reason }}
-          REUSED: ${{ steps.reuse.outputs.hit }}
-          TIERS: ${{ toJSON(steps.filter.outputs) }}
+          REUSED: ${{ steps.owed.outputs.reused }}
+          TOUCHED: ${{ toJSON(steps.filter.outputs) }}
+          TIERS: ${{ toJSON(steps.owed.outputs) }}
           BUILD: ${{ steps.images.outputs.build }}
           IMAGES: ${{ steps.images.outputs.images }}
           PINS: ${{ steps.pins.outputs.pins }}
@@ -323,7 +340,7 @@ jobs:
   backend:
     name: Backend core (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -348,9 +365,10 @@ jobs:
         if: ${{ vars.CI_RUNNER }}
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
-      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/setup-task
+      - name: The workspace's packages, for the tests that run its code
+        if: matrix.shard == 1
+        uses: ./.github/actions/setup-workspace
       - name: Core suite, shard ${{ matrix.shard }}/4
         run: task be:test:shard SHARD=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -363,7 +381,7 @@ jobs:
   backend-coverage:
     name: Backend coverage gate
     needs: [changes, backend]
-    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
@@ -389,7 +407,7 @@ jobs:
   backend-suites:
     name: Backend suites (${{ matrix.suite }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'full'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -414,13 +432,11 @@ jobs:
         if: ${{ vars.CI_RUNNER }}
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: ./.github/actions/setup-task
       - name: agent_host plugin suite
         if: matrix.suite == 'agent_host'
         run: task be:test:api
-      - name: Python package suites (packages/knowledge-layer, public-sources, ris-adapter, tavily-web-search)
+      - name: Python package suites (packages/knowledge-layer, public-sources, tavily-web-search)
         if: matrix.suite == 'sources'
         run: task be:test:sources
       - name: Claim queues on real Postgres
@@ -432,19 +448,13 @@ jobs:
   backend-affected:
     name: Backend affected tests (${{ matrix.suite }}${{ matrix.shard && format(' {0}/4', matrix.shard) || '' }})
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'select'
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'select'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { suite: core, shard: 1 }
-          - { suite: core, shard: 2 }
-          - { suite: core, shard: 3 }
-          - { suite: core, shard: 4 }
-          - { suite: api }
-          - { suite: sources }
+        include: ${{ fromJSON(needs.changes.outputs.py_matrix) }}
     services:
       qdrant:
         image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
@@ -463,26 +473,27 @@ jobs:
         if: ${{ vars.CI_RUNNER }}
         run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
-      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/setup-task
+      - name: The workspace's packages, for the tests that run its code
+        if: matrix.suite == 'core' && (matrix.shard || 1) == 1
+        uses: ./.github/actions/setup-workspace
       - name: Restore this pull request's test database
         id: own-db
         if: ${{ !matrix.shard && needs.changes.outputs.py_reference == 'green' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .testmondata-${{ matrix.suite }}
-          key: testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
+          key: testmon-measured-children-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
           restore-keys: |
-            testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-
+            testmon-measured-children-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-
       - name: Restore develop's test database
         if: steps.own-db.outputs.cache-matched-key == ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .testmondata-*
-          key: testmon-develop-${{ github.event.pull_request.base.sha }}
+          key: testmon-measured-children-develop-${{ github.event.pull_request.base.sha }}
           restore-keys: |
-            testmon-develop-
+            testmon-measured-children-develop-
       - name: The ${{ matrix.suite }} tests this change reaches
         id: affected
         env:
@@ -491,19 +502,19 @@ jobs:
           EXTRA_JSON: ${{ needs.changes.outputs.py_extra }}
         run: |
           # The named test files that belong to this suite, in its first shard.
-          case "$SUITE" in core) root='^(tests|evals|packages/agent/tests)/' ;; api) root='^apps/agent-host/tests/' ;; sources) root='^packages/(knowledge-layer|public-sources|ris-adapter|tavily-web-search)/' ;; esac
+          case "$SUITE" in core) root='^(tests|evals|packages/agent/tests)/' ;; api) root='^apps/agent-host/tests/' ;; sources) root='^packages/(knowledge-layer|public-sources|tavily-web-search)/' ;; esac
           extra=""
           if [ -z "$SHARD" ] || [ "${SHARD%%/*}" = 1 ]; then
             extra="$(jq -r --arg root "$root" '[.[] | select(test($root))] | join(" ")' <<<"$EXTRA_JSON")"
           fi
           task be:test:affected SUITE="$SUITE" SHARD="$SHARD" EXTRA="$extra"
       - name: Keep this pull request's database for its next push
-        if: always() && steps.affected.outcome != 'skipped' && !matrix.shard
+        if: always() && github.event_name == 'pull_request' && steps.affected.outcome != 'skipped' && !matrix.shard
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .testmondata-${{ matrix.suite }}
-          key: testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
+          key: testmon-measured-children-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
       - name: Claim queues on real Postgres
         if: matrix.suite == 'api'
         run: task be:test:postgres
@@ -532,7 +543,8 @@ jobs:
   workspace-rls:
     name: Tenant isolation (row-level security, real Postgres)
     needs: changes
-    if: needs.changes.outputs.workspace == 'true'
+    # Whole on every push that touches the workspace: a pull request ran the suites its change reaches.
+    if: needs.changes.outputs.rls == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -540,16 +552,26 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
+      - name: The commit the selection diffs from
+        if: github.event_name == 'pull_request' && needs.changes.outputs.rls_mode == 'select'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ needs.changes.outputs.ui_since }}
+        run: |
+          . ci/git_auth.sh
+          git fetch --no-tags --quiet --depth=1 origin "$SINCE"
       - name: Tenant isolation (row-level security, real Postgres)
         run: task db:test:rls
         env:
           RLS_SUITE_REQUIRED: "1"
           RLS_MIGRATION_CHECKS: ${{ needs.changes.outputs.migrations == 'true' && '1' || '0' }}
+          # A pull request runs the suites its change reaches; every push runs all of them.
+          RLS_SINCE: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rls_mode == 'select' && needs.changes.outputs.ui_since || '' }}
 
   workspace-test:
     name: Workspace tests (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.workspace == 'true' && (github.event_name == 'push' || needs.changes.outputs.ui_mode != 'none')
+    if: needs.changes.outputs.workspace == 'true' && needs.changes.outputs.ui_mode != 'none'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -562,14 +584,18 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
       - name: All specs, shard ${{ matrix.shard }}/4
-        if: github.event_name == 'push' || needs.changes.outputs.ui_mode == 'full'
+        if: needs.changes.outputs.ui_mode == 'full'
         run: task workspace:test:shard SHARD=${{ matrix.shard }}/4
       - name: The specs this change reaches, shard ${{ matrix.shard }}/4
-        if: github.event_name == 'pull_request' && needs.changes.outputs.ui_mode == 'select'
+        if: needs.changes.outputs.ui_mode == 'select'
         env:
+          GH_TOKEN: ${{ github.token }}
           SHARD: ${{ matrix.shard }}/4
-          FILES_JSON: ${{ needs.changes.outputs.ui_files }}
-        run: task workspace:test:related SHARD="$SHARD" FILES="$(jq -r 'join(" ")' <<<"$FILES_JSON")"
+          SINCE: ${{ needs.changes.outputs.ui_since }}
+          SPECS_JSON: ${{ needs.changes.outputs.ui_specs }}
+        run: |
+          (. ci/git_auth.sh && git fetch --no-tags --quiet --depth=1 origin "$SINCE")
+          task workspace:test:changed SHARD="$SHARD" BASE="$SINCE" SPECS="$(jq -r 'join(" ")' <<<"$SPECS_JSON")"
 
   workspace-e2e:
     name: Workspace browser tests (Playwright, Chromium)
@@ -582,37 +608,77 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-      - if: ${{ !vars.CI_RUNNER }}
-        run: >-
-          npx --yes playwright@1.63.0 install-deps chromium
-          || echo "::warning::playwright install-deps failed; workspace:e2e fails if Chromium cannot start"
       - run: task workspace:e2e
 
   chat-path:
-    name: Chat path (ask -> agent host -> answer, stub model)
+    name: Local stack, ${{ matrix.flags }} flags (${{ matrix.checks }})
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true'
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workspace == 'true' || needs.changes.outputs.files == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: read # what Turbopack compiled for the last push
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flags: usual
+            checks: browser, files, chat, every page
+          - flags: all
+            checks: every page, ask -> answer, stub model
     env:
       LOCAL_STACK_DIR: ${{ github.workspace }}/../local-stack
       LOCAL_STACK_LLM: fake
+      LOCAL_STACK_FILES: real
       LOCAL_STACK_BACKEND_AUTH: "true"
-      LOCAL_STACK_FLAGS: agent-requests
+      LOCAL_STACK_FILES_BUILD: ${{ github.workspace }}/apps/files/target
+      CHROME: /usr/bin/google-chrome
+      EMIT_SOURCE_MAPS: "1" # as the image build sets it, or its cache does not fit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-python-env
+      - name: Fetch Redis and Turbopack's cache beside the next steps
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          bash ci/beside.sh start redis bash -c 'command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }'
+          bash ci/beside.sh start turbopack-cache bash ci/pull_turbopack_cache.sh
+      - name: Restore the file service built from this code
+        id: file-service
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          python-version: "3.14"
+          path: ~/.cache/local-stack-files
+          key: local-stack-files-${{ runner.os }}-${{ hashFiles('apps/files/**') }}
+      - uses: ./.github/actions/setup-rust
+        if: steps.file-service.outputs.cache-hit != 'true'
+        with:
+          kept: tests
+      - name: Build the file service beside the next steps, when its code changed
+        if: steps.file-service.outputs.cache-hit != 'true'
+        run: bash ci/beside.sh start file-service bash scripts/local-stack/local-stack.sh files
+      - uses: ./.github/actions/setup-python-env
       - uses: ./.github/actions/setup-workspace
-      - name: Redis, which stands in for Dragonfly
-        run: command -v redis-server || { sudo apt-get update -qq && sudo apt-get install -y -qq redis-server; }
+      - name: The file service is built
+        if: steps.file-service.outputs.cache-hit != 'true'
+        run: bash ci/beside.sh wait file-service
+      - name: Keep the file service for the next run
+        if: matrix.flags == 'usual' && github.event_name == 'push' && steps.file-service.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/local-stack-files
+          key: ${{ steps.file-service.outputs.cache-primary-key }}
+      - name: Redis, which stands in for Dragonfly, is installed
+        run: bash ci/beside.sh wait redis
+      - name: Turbopack's cache is there; without it the build starts cold
+        continue-on-error: true
+        run: bash ci/beside.sh wait turbopack-cache
       - name: The whole stack, the backend verifying tokens and request contexts as staging does
         run: task local:up
-      - name: Ask as the office MCP does, and require an answer
-        run: task local:smoke:ask
+      - name: Open every page; the usual flags also read a file and chat, all flags also ask from another agent
+        run: task local:check -- ${{ matrix.flags }}
       - name: The stack's logs
         if: failure()
         run: for log in "$LOCAL_STACK_DIR"/logs/*.log; do echo "::group::$log"; tail -n 150 "$log"; echo "::endgroup::"; done
@@ -638,10 +704,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - if: ${{ !vars.CI_RUNNER }}
-        run: >-
-          npx --yes playwright@1.63.0 install-deps chromium
-          || echo "::warning::playwright install-deps failed; website:verify fails if Chromium cannot start"
       - run: task website:verify
 
   cms:
@@ -739,10 +801,10 @@ jobs:
           scripts/preview-pull-request.sh
 
   packages:
-    name: Standalone packages (packages/)
+    name: Building-model package (ifc-spatial-py)
     needs: changes
     if: needs.changes.outputs.packages == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -757,6 +819,24 @@ jobs:
         run: task pkg:install
       - name: ifc-spatial-py (pytest)
         run: task pkg:test:py
+
+  runners:
+    name: Runner packages (${{ matrix.packages }})
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - packages: browser-renderer
+          - packages: code-runner, document-design
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-task
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -764,14 +844,17 @@ jobs:
       - name: Install the code runner's own toolchain
         run: task runner:install
       - name: browser-renderer (allowlist and hardened container suites)
+        if: matrix.packages == 'browser-renderer'
         run: task browser:test
       - name: code-runner (workerd isolate suite)
+        if: matrix.packages != 'browser-renderer'
         run: task runner:test
       - name: document-design (the compiler against the runner's libraries and Typst)
+        if: matrix.packages != 'browser-renderer'
         run: task pkg:test:document-design
 
-  files:
-    name: Files (rustfmt, clippy, tests, index on real stores)
+  files-lint:
+    name: Files (rustfmt, clippy, cargo-deny)
     needs: changes
     if: needs.changes.outputs.files == 'true'
     runs-on: ubuntu-latest
@@ -787,21 +870,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-task
-      - name: Restore the crates and what they compiled to
-        id: crates
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/setup-rust
+        id: rust
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            apps/files/target
-          key: files-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-${{ hashFiles('apps/files/Cargo.lock') }}
-          restore-keys: |
-            files-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-
-      - name: Install the pinned toolchain and fetch the locked crates
-        run: task files:install
+          kept: lint
       - name: Install cargo-deny
         env:
           CARGO_DENY_VERSION: "0.22.1"
@@ -816,25 +888,11 @@ jobs:
         run: task files:deny
       - name: Format and lint (rustfmt, clippy with warnings as errors)
         run: task files:lint
-      - name: Tests that need no store
-        run: task files:test
-      - name: Keep the contract and fixture the service writes, when the committed ones differ
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: files-contract
-          path: apps/files/target/contract/
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Start the vector store and the cache
-        run: task files:stores:up
-      - name: The search index against the real stores
-        run: task files:test:index
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: The service's behaviour against its contract (Schemathesis on the real stores)
-        run: task files:test:contract
+      - name: Leave our own crates out of what is kept, for every run compiles them anew
+        if: steps.rust.outputs.save == 'true'
+        run: task files:clean:own
       - name: Keep the crates for the next run
-        if: github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'
+        if: steps.rust.outputs.save == 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -843,7 +901,86 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             apps/files/target
-          key: ${{ steps.crates.outputs.cache-primary-key }}
+          key: ${{ steps.rust.outputs.key }}
+
+  files:
+    name: Files (tests, index and contract on real stores)
+    needs: changes
+    if: needs.changes.outputs.files == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        id: rust
+        with:
+          kept: tests
+      - name: Start the vector store and the cache beside the next step
+        run: bash ci/beside.sh start stores task files:stores:up
+      - name: Tests that need no store
+        run: task files:test:code
+      - name: Keep the contract and fixture the service writes, when the committed ones differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-contract
+          path: apps/files/target/contract/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: The vector store and the cache are up
+        run: bash ci/beside.sh wait stores
+      - name: The search index against the real stores
+        run: task files:test:index
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: The service's behaviour against its contract (Schemathesis on the real stores)
+        run: task files:test:contract
+      - name: Leave our own crates out of what is kept, for every run compiles them anew
+        if: steps.rust.outputs.save == 'true'
+        run: task files:clean:own
+      - name: Keep the crates for the next run
+        if: steps.rust.outputs.save == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            apps/files/target
+          key: ${{ steps.rust.outputs.key }}
+
+  files-memory:
+    name: Files (a bulk read's memory and time)
+    needs: changes
+    if: needs.changes.outputs.files_memory == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        id: rust
+        with:
+          kept: tests
+      - name: What a bulk read holds and takes, against the pod's budget
+        run: task files:test:memory
 
   runner-e2e:
     name: Code runner end to end (execute tool)
@@ -856,8 +993,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.14"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -871,9 +1006,7 @@ jobs:
   agent-engine:
     name: Agent to engine tests
     needs: changes
-    if: >-
-      needs.changes.outputs.depth != 'light'
-      && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.packages == 'true')
+    if: needs.changes.outputs.depth != 'light' && needs.changes.outputs.engine == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -954,7 +1087,7 @@ jobs:
           enable-cache: false
       - name: Release notes, with the translations already cached
         if: matrix.name == 'frontend' || matrix.name == 'web'
-        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish --no-translate
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes/cli.py publish --no-translate
       - uses: ./.github/actions/build-image
         with:
           name: ${{ matrix.name }}
@@ -989,7 +1122,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           RELEASE_NOTES_TRANSLATION_MODEL: ${{ vars.RELEASE_NOTES_TRANSLATION_MODEL || 'openai/gpt-6-luna' }}
           REQUIRE: ${{ secrets.OPENROUTER_API_KEY != '' && '--require-translations' || '' }}
-        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish $REQUIRE
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes/cli.py publish $REQUIRE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
@@ -1042,7 +1175,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, files, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -1100,7 +1233,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, files, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1116,23 +1249,29 @@ jobs:
               sys.exit(f"Failing jobs: {failed}")
           print("All required jobs passed or were skipped.")
           PY
-      - name: Name the tree this run tested
-        id: tree
-        if: github.event_name != 'push' && needs.changes.outputs.depth == 'full'
+      - name: What passed on these files
+        id: passed
+        if: always() && github.event_name == 'pull_request' && needs.changes.outputs.record != ''
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          RECORD: ${{ needs.changes.outputs.record }}
         run: |
-          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
-          [[ "$tree" =~ ^[0-9a-f]{40}$ ]]
-          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/green-run.txt"
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-      - name: Record this tree as green
-        if: github.event_name != 'push' && steps.tree.outputs.tree != ''
+          python3 - <<'PY'
+          import json, os
+          needs = json.loads(os.environ["NEEDS"])
+          ok = {job for job, need in needs.items() if need["result"] in ("success", "skipped")}
+          keys = [key for key, jobs in json.loads(os.environ["RECORD"]).items() if ok.issuperset(jobs)]
+          open(os.path.join(os.environ["RUNNER_TEMP"], "passed.txt"), "w").write("\n".join(keys) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"keys={'-'.join(sorted(keys))}", file=out)
+          PY
+      - name: Remember it, so no later run repeats it
+        if: always() && steps.passed.outputs.keys != ''
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-green-${{ steps.tree.outputs.tree }}
-          path: ${{ runner.temp }}/green-run.txt
-          retention-days: 7
+          name: ci-passed-${{ github.sha }}-${{ steps.passed.outputs.keys }}
+          path: ${{ runner.temp }}/passed.txt
+          retention-days: 14
           overwrite: true

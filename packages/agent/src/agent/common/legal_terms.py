@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 _PARAGRAPH = "§"
 _OIB_GUIDELINE_TOKEN = "oib-richtlinie"
 _MIN_ALLCAPS_LEN = 3
@@ -10,18 +12,7 @@ _EDGE_PUNCT = ".,;:!?()[]{}<>«»\"'„“‚‘"
 
 
 def _iter_tokens(text: str) -> list[tuple[int, str]]:
-    tokens: list[tuple[int, str]] = []
-    index = 0
-    while index < len(text):
-        while index < len(text) and text[index].isspace():
-            index += 1
-        if index >= len(text):
-            break
-        start = index
-        while index < len(text) and not text[index].isspace():
-            index += 1
-        tokens.append((start, text[start:index]))
-    return tokens
+    return [(match.start(), match.group()) for match in re.finditer(r"\S+", text)]
 
 
 def _extract_quoted_spans(query: str) -> tuple[list[tuple[int, str]], str]:

@@ -9,6 +9,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { folderActionEntries } from './folder-action-entries'
 import { useZipDownloadContext } from '../hooks/use-zip-download'
+import { useNewPageInFolder } from '../hooks/use-new-page'
 import { useUploadInto } from '../hooks/use-upload-into'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { CopyPickerSheet } from './copy-picker-sheet'
@@ -72,6 +73,7 @@ export function FolderObjectMenu({
   }
   const zip = useZipDownloadContext()
   const uploadInto = useUploadInto()
+  const newPage = useNewPageInFolder()
   const pickerDestinations = useMemo(
     () =>
       moveOpen ? sortedFolderDestinations(folders).filter(({ folder: dest }) => dest.id !== folder.id) : [],
@@ -91,6 +93,7 @@ export function FolderObjectMenu({
       labels: {
         open: t('folders.open'),
         newInside: t('folders.newInside'),
+        newPageInside: t('folders.newPageInside'),
         rename: t('folders.rename'),
         move: t('folders.move'),
         delete: t('folders.delete'),
@@ -105,7 +108,9 @@ export function FolderObjectMenu({
         openNewTab: t('actions.openNewTab'),
       },
       folders,
+      isCreatingPage: newPage?.creating,
       onOpen,
+      onNewPageInside: newPage ? () => void newPage.create({ folderId: folder.id }) : undefined,
       onNewInside,
       onRename,
       onDescribe,
@@ -128,6 +133,7 @@ export function FolderObjectMenu({
   }, [
     zip,
     uploadInto,
+    newPage,
     readOnly,
     folder,
     folders,
@@ -149,6 +155,7 @@ export function FolderObjectMenu({
   const trigger = (
     <ActionMenu
       mode="dropdown"
+      subject={folder.name}
       entries={entries}
       trigger={
         <button
@@ -176,7 +183,7 @@ export function FolderObjectMenu({
 
   return (
     <TriggerContext.Provider value={trigger}>
-      <ActionMenu mode="context" entries={contextEntries} asChild={asChild}>
+      <ActionMenu mode="context" subject={folder.name} entries={contextEntries} asChild={asChild}>
         {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
       {onMove && (
@@ -201,6 +208,7 @@ export function FolderObjectMenu({
           title={t('copyRun.titleOne', { name: folder.name })}
           description={t('copyRun.description')}
           destinations={copyDestinations}
+          pagesOnly={false}
           onCloseAutoFocus={returnFocus}
           onPick={(parentId, parentName, place) => {
             setCopyOpen(false)

@@ -21,6 +21,7 @@ import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
 import { crossProjectOperations } from './cross-project'
+import { connectorOperations } from './connectors'
 import { conversationsOperations } from './conversations'
 import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
@@ -39,6 +40,7 @@ import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
+import { pageOperations } from './pages'
 import { versionDraftOperations } from './version-drafts'
 import { annotationPhotoOperations } from './annotation-photos'
 import { modelMarkOperations } from './model-marks'
@@ -52,48 +54,7 @@ import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
-export type OperationName = (
-  | typeof projectsOperations
-  | typeof projectIntakeReadingOperations
-  | typeof documentsOperations
-  | typeof savedSearchOperations
-  | typeof projectIssueOperations
-  | typeof foldersOperations
-  | typeof binOperations
-  | typeof personalShelfOperations
-  | typeof mailOperations
-  | typeof reviewOperations
-  | typeof versionDraftOperations
-  | typeof annotationPhotoOperations
-  | typeof reviewGuestOperations
-  | typeof sheetRevisionOperations
-  | typeof drawingReviewOperations
-  | typeof documentRoomOperations
-  | typeof reviewMeetingOperations
-  | typeof sitePhotoOperations
-  | typeof conversationsOperations
-  | typeof consultOperations
-  | typeof crossProjectOperations
-  | typeof collaborationOperations
-  | typeof tasksOperations
-  | typeof skillsOperations
-  | typeof knowledgeOperations
-  | typeof baseKnowledgeOperations
-  | typeof baseKnowledgeTimeOperations
-  | typeof knowledgeContextOperations
-  | typeof bimOperations
-  | typeof modelMarkOperations
-  | typeof organizationOperations
-  | typeof organizationInvitationOperations
-  | typeof designSystemOperations
-  | typeof releaseNotesOperations
-  | typeof platformOperations
-  | typeof platformKnowledgeOperations
-  | typeof platformSkillOperations
-  | typeof platformSourceOperations
-)[number]['name']
-
-const unordered: readonly AgentOperation[] = [
+const unordered = [
   ...projectsOperations,
   ...projectIntakeReadingOperations,
   ...documentsOperations,
@@ -105,6 +66,7 @@ const unordered: readonly AgentOperation[] = [
   ...mailOperations,
   ...reviewOperations,
   ...versionDraftOperations,
+  ...pageOperations,
   ...annotationPhotoOperations,
   ...reviewGuestOperations,
   ...sheetRevisionOperations,
@@ -113,6 +75,7 @@ const unordered: readonly AgentOperation[] = [
   ...reviewMeetingOperations,
   ...sitePhotoOperations,
   ...conversationsOperations,
+  ...connectorOperations,
   ...consultOperations,
   ...crossProjectOperations,
   ...collaborationOperations,
@@ -132,9 +95,11 @@ const unordered: readonly AgentOperation[] = [
   ...platformKnowledgeOperations,
   ...platformSkillOperations,
   ...platformSourceOperations,
-]
+] as const satisfies readonly AgentOperation[]
 
-export const AGENT_OPERATIONS: readonly AgentOperation[] = [...unordered].sort(
+export type OperationName = (typeof unordered)[number]['name']
+
+export const AGENT_OPERATIONS: readonly AgentOperation[] = [...(unordered as readonly AgentOperation[])].sort(
   (a, b) =>
     AGENT_DOMAINS.indexOf(a.domain) - AGENT_DOMAINS.indexOf(b.domain) || a.name.localeCompare(b.name),
 )
@@ -171,7 +136,7 @@ function documentSearchInput(given: OperationExample): OperationExample {
   }
 }
 
-// Remove after the December 2026 release (2026-12-31), with `RENAMED_BACKEND_OPERATIONS` in `policy.ts`.
+// Old names, with `RENAMED_BACKEND_OPERATIONS` in `policy.ts`: drop after release 2026-W53.
 export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInput>> = {
   'job-list': 'task-list',
   'job-get': 'task-get',
@@ -184,8 +149,6 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
   'task-review': 'task-run-review',
   'run-get': 'task-run-get',
   'run-cancel': 'task-run-cancel',
-  'run-document-add': 'task-run-document-add',
-  'run-write-now': 'task-run-write-now',
   'document-quarantine-release': 'document-quarantine-allow',
   'document-quarantine-release-request': 'document-quarantine-allow-request',
   'project-document-list': 'document-list',
@@ -212,11 +175,6 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
 export function renamedTo(name: string): string | undefined {
   const renamed = RENAMED_OPERATIONS[name]
   return typeof renamed === 'string' ? renamed : renamed?.to
-}
-
-export function renamedFromNotice(name: string): string | undefined {
-  const to = renamedTo(name)
-  return to && to !== name ? `"${name}" is now ${to}; call ${to} instead.` : undefined
 }
 
 export function findDoorOperation(name: string): DoorOperation | undefined {

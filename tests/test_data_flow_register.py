@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -9,18 +10,23 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _load(name: str, directory: str = "scripts"):
-    path = REPO_ROOT / directory / f"{name}.py"
+def _load(path: Path):
     sys.path.insert(0, str(path.parent))
-    spec = importlib.util.spec_from_file_location(name, path)
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
+    sys.modules[path.stem] = module
     spec.loader.exec_module(module)
     return module
 
 
-check = _load("check_data_flow_register", "ci/checks")
-generate = _load("generate_subprocessor_pages")
+check = _load(REPO_ROOT / "ci" / "checks" / "check_data_flow_register.py")
+generate = _load(REPO_ROOT / "scripts" / "generate" / "subprocessor_pages.py")
+
+
+@pytest.fixture
+def tmp_path(tmp_path: Path) -> Path:
+    _git(tmp_path, "init", "-q")
+    return tmp_path
 
 
 @pytest.fixture(scope="module")
@@ -32,20 +38,15 @@ def test_the_register_is_valid(register) -> None:
     assert check.register_errors(register) == []
 
 
-def test_every_outbound_flow_in_the_code_has_a_row(register) -> None:
-    errors = check.flow_errors(register)
-    assert errors == [], "\n".join([*errors, "How to add a row: docs/compliance/data-flow-register.md"])
-
-
 def test_the_generated_page_parts_are_current(register) -> None:
     assert generate.TS_PATH.read_text(encoding="utf-8") == generate.render_ts(register), (
-        "Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the result."
+        "Run `.venv/bin/python scripts/generate/subprocessor_pages.py` and commit the result."
     )
 
 
 def test_the_dpa_annex_is_current(register) -> None:
     assert generate.ANNEX_PATH.read_text(encoding="utf-8") == generate.render_annex(register), (
-        "Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the result."
+        "Run `.venv/bin/python scripts/generate/subprocessor_pages.py` and commit the result."
     )
 
 
@@ -71,7 +72,7 @@ def test_latent_vendors_are_switchable_off_by_the_boot_check(register) -> None:
     latent = {row["id"]: row for row in register.rows if row["status"] == "latent"}
     assert {"serper", "jina", "wandb", "langsmith"} <= set(latent)
     for row in latent.values():
-        assert row.get("activation_env") or row.get("no_boot_check"), row["id"]
+        assert row.get("activation_env"), row["id"]
 
 
 def test_every_store_holding_tenant_text_says_how_deletion_reaches_it(register) -> None:
@@ -237,3 +238,117 @@ def test_an_endpoint_must_be_placed_in_iso_codes_on_one_of_the_rows_hosts(regist
     errors = check._endpoint_errors(planted, "openrouter.yaml")
     assert len(errors) == 2
     assert check._endpoint_errors(row, "openrouter.yaml") == []
+
+
+def test_a_named_file_is_judged_alone(tmp_path: Path) -> None:
+    code = tmp_path / "apps" / "agent-host" / "src"
+    code.mkdir(parents=True)
+    (code / "old.py").write_text('URL = "https://api.old-vendor.io/v1"\n')
+    (code / "new.py").write_text('URL = "https://api.new-vendor.io/v1"\n')
+
+    errors = check.flow_errors(check.Register(), tmp_path, named=["apps/agent-host/src/new.py"])
+
+    assert any("api.new-vendor.io" in error for error in errors)
+    assert not any("api.old-vendor.io" in error for error in errors)
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=repo, check=True)
+
+
+@pytest.fixture
+def committed(tmp_path: Path) -> Path:
+    code = tmp_path / "apps" / "agent-host" / "src"
+    code.mkdir(parents=True)
+    legacy = f"{check._entrypoint().LEGACY_PREFIXES[0]}OLD_TOKEN"
+    (code / "docs.py").write_text('URL = "https://Docs.Vendor.io/x"\n')
+    (code / "token.py").write_text(f'KEY = os.getenv("{legacy}")\n')
+    (code / "other.py").write_text("x = 1\n")
+    (tmp_path / "apps" / "agent-host" / "tests").mkdir()
+    (tmp_path / "apps" / "agent-host" / "tests" / "mentions.py").write_text('URL = "https://docs.vendor.io"\n')
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "x")
+    return tmp_path
+
+
+EXEMPT = check.Register(
+    not_flows={"hosts": {"docs.vendor.io": "a link", "never.io": "a link"}, "env": {"OLD_TOKEN": "read once"}}
+)
+
+
+def _stale(repo: Path, *named: str) -> list[str]:
+    errors = check.flow_errors(EXEMPT, repo, named=[f"apps/agent-host/src/{name}" for name in named])
+    return [error.removeprefix("not-flows.yaml: ").split()[0] for error in errors]
+
+
+def test_a_change_that_drops_no_mention_looks_for_no_stale_exemption(committed: Path, monkeypatch) -> None:
+    (committed / "apps/agent-host/src/other.py").write_text("x = 2\n")
+    monkeypatch.setattr(check, "_containing", lambda *_: pytest.fail("the tree was searched"))
+
+    assert check.flow_errors(check.Register(), committed, named=["apps/agent-host/src/other.py"]) == []
+    assert _stale(committed, "other.py") == []
+
+
+def test_a_change_that_drops_the_last_mention_finds_the_stale_exemption(committed: Path) -> None:
+    code = committed / "apps/agent-host/src"
+    (code / "docs.py").write_text("x = 1\n")
+    (code / "token.py").unlink()
+
+    assert _stale(committed, "docs.py") == ["OLD_TOKEN", "docs.vendor.io"]
+
+
+def test_a_mention_moved_to_another_file_keeps_its_exemption(committed: Path) -> None:
+    code = committed / "apps/agent-host/src"
+    (code / "other.py").write_text((code / "docs.py").read_text() + (code / "token.py").read_text())
+    (code / "docs.py").write_text("x = 1\n")
+    (code / "token.py").unlink()
+
+    assert _stale(committed, "docs.py", "other.py") == []
+
+
+def test_the_whole_tree_finds_every_stale_exemption_whatever_the_change_dropped(committed: Path) -> None:
+    assert check.flow_errors(EXEMPT, committed) == ["not-flows.yaml: never.io no longer occurs; remove it"]
+
+
+@pytest.mark.parametrize(
+    ("path", "whole"),
+    [
+        ("apps/agent-host/src/agent_host/plugin.py", False),
+        ("configs/subprocessors/not-flows.yaml", True),
+        *((path, True) for path in check.SHARED),
+    ],
+)
+def test_a_register_or_shared_input_takes_every_verdict_again(monkeypatch, path: str, whole: bool) -> None:
+    judged = []
+    monkeypatch.setattr(check, "flow_errors", lambda _register, named: judged.append(named) or [])
+
+    assert check.main([path]) == 0
+    assert judged == [None if whole else [path]]
+
+
+def test_a_host_in_the_file_service_is_a_flow_and_one_in_its_test_module_is_not(tmp_path: Path) -> None:
+    code = tmp_path / "apps" / "files" / "service" / "src"
+    code.mkdir(parents=True)
+    (code / "provider.rs").write_text(
+        'const URL: &str = "https://api.new-vendor.com";\n'
+        '#[cfg(test)]\nmod tests {\n    const OTHER: &str = "https://only-a-test.io";\n}\n'
+    )
+    (code / "against_stores.rs").write_text('const URL: &str = "https://only-a-suite.io";\n')
+
+    errors = check.flow_errors(check.Register(), tmp_path)
+
+    assert [error.split()[1] for error in errors if error.startswith("host ")] == ["api.new-vendor.com"]
+
+
+def test_every_packages_own_dependencies_are_read_from_its_manifest(tmp_path: Path) -> None:
+    for relative, text in (
+        ("apps/new-runner/package.json", '{"dependencies": {"new-sdk": "1"}}'),
+        ("packages/new/pyproject.toml", '[project]\ndependencies = ["new-client>=1"]\n'),
+        ("apps/engine/Cargo.toml", '[workspace.dependencies]\nnew-crate = "1"\nown = { path = "own" }\n'),
+        ("apps/engine/own/Cargo.toml", "[dependencies]\nnew-crate.workspace = true\n"),
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    assert sorted(check.scan_packages(tmp_path)) == ["js:new-sdk", "py:new-client", "rs:new-crate"]

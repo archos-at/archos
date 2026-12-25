@@ -22,7 +22,6 @@ export const bim: typeof en.bim = {
     title: 'Noch kein IFC-Modell',
     description:
       'Laden Sie in der Ablage eine .ifc-Datei hoch. {productName} liest die Struktur ein, macht das Gebäude im Chat abfragbar und zeigt es hier in 3D.',
-    action: 'Dateien öffnen',
   },
   status: {
     pending: 'In Warteschlange',
@@ -52,6 +51,8 @@ export const bim: typeof en.bim = {
   health: {
     title: 'Modellprüfung',
     score: 'Modellqualität {score}/100',
+    scoreRule:
+      'Unter {errorFreeMinimum} Punkten ist mindestens ein Fehler offen. Je mehr Bauteile ein Befund betrifft, desto mehr Punkte kostet er.',
     clean:
       'In diesen Prüfpunkten wurden keine Auffälligkeiten gefunden. Bei den geprüften Bauteilen ist jedes verortet, eindeutig identifiziert und benannt.',
     showElements: 'Bauteile zeigen',
@@ -112,7 +113,6 @@ export const bim: typeof en.bim = {
     unnamed: '(ohne Namen)',
   },
   properties: {
-    none: 'Wählen Sie ein Bauteil, um seine Eigenschaften zu sehen.',
     identity: 'Identität',
     globalId: 'GlobalId',
     ifcType: 'IFC-Typ',
@@ -182,6 +182,7 @@ export const bim: typeof en.bim = {
     },
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
+      byUnknown: 'Bestätigt am {when}',
       stale: 'Ältere Fassung',
       staleHint:
         'Diese Bestätigung wurde gegen eine frühere Fassung des Modells abgegeben. Sie bleibt als Eintrag erhalten, gilt aber nicht für die aktuelle Fassung.',
@@ -233,8 +234,9 @@ export const bim: typeof en.bim = {
       '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} erfüllt/nicht erfüllt/nicht entscheidbar',
     trend: {
       broken: 'neu nicht erfüllt',
-      undecidable: 'nicht mehr entscheidbar (Wert im Modell entfallen)',
+      undecidable: 'jetzt nicht entscheidbar',
       moved: 'weiterhin nicht erfüllt, andere Anzahl',
+      gone: 'nichts mehr zu prüfen',
       decidable: 'jetzt entscheidbar und erfüllt',
       resolved: 'jetzt erfüllt',
     },
@@ -321,6 +323,7 @@ export const bim: typeof en.bim = {
     revision: 'Fassung {index}',
     latest: 'Aktuell',
     compare: 'Mit {previous} vergleichen',
+    openErrors: '{count} Fehler offen',
     noDelta: 'Für diese Fassung liegen keine vergleichbaren Kennzahlen vor.',
     delta: {
       elements: 'Bauteile',
@@ -675,6 +678,8 @@ export const bim: typeof en.bim = {
         'Es waren mehr Bauteile ausgewählt, als eine Anmerkung fasst; die ersten 500 bleiben.',
       visibilityDropped:
         'Zu viele Bauteile waren aus- oder eingeblendet; die Anmerkung zeigt das ganze Modell.',
+      boxDropped:
+        'Die Box wird mit der Anmerkung nicht gespeichert; später geöffnet zeigt sie auch das Modell rundherum.',
       noSnapshot:
         'Von dieser Ansicht ließ sich kein Bild machen; die Anmerkung ist ohne Bild gesetzt.',
       loadFailed: 'Die Anmerkungen konnten nicht geladen werden.',

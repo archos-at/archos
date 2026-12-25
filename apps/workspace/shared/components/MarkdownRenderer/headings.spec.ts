@@ -50,6 +50,10 @@ describe('markdownHeadings', () => {
     ])
   })
 
+  test('three backticks around a phrase are inline code, not a fence', () => {
+    expect(texts(['## A', '```max. 40 m``` gilt.', '## B'].join('\n'))).toEqual(['A', 'B'])
+  })
+
   test('a repeated heading gets its own id, and the first one keeps the id it had', () => {
     expect(ids(['## Bewertung', 'Text.', '## Bewertung', '## Bewertung'].join('\n'))).toEqual([
       'bewertung',
@@ -188,6 +192,10 @@ describe('heading extraction is linear in the length of the markdown', () => {
   test('a heading still loses its inline tags', () => {
     expect(texts('## <b>Kennwerte</b> der <em>Hülle</em>\n')).toEqual(['Kennwerte der Hülle'])
     expect(ids('## <b>Kennwerte</b>')).toEqual(['kennwerte'])
+  })
+
+  test('a person in a heading is named, without the id', () => {
+    expect(texts('## Fragen an :person[Anna Huber]{user="user_01"} um 10:30\n')).toEqual(['Fragen an @Anna Huber um 10:30'])
   })
 
   test('an autolink in a heading is not eaten as a tag', () => {

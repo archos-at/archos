@@ -16,6 +16,7 @@ import type {
 } from '@/lib/review-meetings/wire'
 import type { useDocumentRoom } from './use-document-room'
 import { useReadOnReturn } from './use-read-on-return'
+import { useReadAfterMarksChange } from './use-read-after-marks-change'
 
 type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId' | 'status'>
 
@@ -107,20 +108,8 @@ export function useReviewMeeting({
     if (these.documentId === documentId && these.answered > 0) these.answered = these.sent
   }, [documentId])
 
-  const { onAnnotationsChanged, peerId } = room
-  useEffect(() => {
-    if (!enabled) return
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const unsubscribe = onAnnotationsChanged((event) => {
-      if (event.actor.peerId && event.actor.peerId === peerId) return
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void read().catch(() => {}), 150)
-    })
-    return () => {
-      unsubscribe()
-      if (timer) clearTimeout(timer)
-    }
-  }, [enabled, onAnnotationsChanged, peerId, read])
+  const { peerId } = room
+  useReadAfterMarksChange(room, read, { enabled })
   useReadOnReturn(enabled, room.status, read)
 
   const current = held?.documentId === documentId ? held.response : null

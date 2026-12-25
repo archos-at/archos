@@ -92,7 +92,6 @@ function renderEntryOf(entry: MailThreadEntryView, index: number): MailThreadRen
 export const MAIL_THREAD_MARKDOWN = renderMailThread({
   title: VIEW.name,
   locale: 'de',
-  continues: null,
   entries: VIEW.entries.map(renderEntryOf),
 }).markdown
 

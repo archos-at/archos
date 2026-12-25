@@ -3,24 +3,32 @@
 
 from __future__ import annotations
 
+import argparse
 import functools
 import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
-import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
+from pathlib import PurePosixPath
 
 import yaml
+from declared_dependencies import SOURCE as DEPENDENCIES_SOURCE
+from declared_dependencies import scan_packages as scan_manifests
+from repo_files import named_files
+from repo_files import removed_lines
 from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTER_DIR = REPO_ROOT / "configs" / "subprocessors"
+ENTRYPOINT = "apps/agent-host/entrypoint.py"
+SHARED = ("ci/checks/check_data_flow_register.py", DEPENDENCIES_SOURCE, "packages/brand/identity.json", ENTRYPOINT)
 
-KINDS = frozenset({"processor"})
 STATUSES = frozenset({"active", "conditional", "latent"})
 TRANSFERS = frozenset({"eea", "eu_storage_us_access", "third_country"})
 CONTRACTS = frozenset({"dpa", "terms", "none", "unknown"})
@@ -62,7 +70,6 @@ PURPOSES = frozenset(
 OPEN_DELETION = frozenset({"partial", "gap", "unknown"})
 REQUIRED = (
     "id",
-    "kind",
     "status",
     "order",
     "name",
@@ -117,28 +124,23 @@ ENV_ONLY_SOURCES = (
     "deploy/.env.example",
     "deploy/compose/docker-compose.yaml",
 )
-SUFFIXES = frozenset({".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".py", ".hog", ".yml", ".yaml", ".json"})
+SUFFIXES = frozenset(
+    {".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".py", ".rs", ".hog", ".yml", ".yaml", ".json"}
+)
 SKIPPED_PARTS = (
     ".spec.",
     ".test.",
-    "/tests/",
-    "/test/",
-    "/testing/",
     "/test-support/",
     "fixture",
     "/app/dev/",
-    "node_modules",
-    "__pycache__",
-    ".egg-info",
-    "/dist/",
-    "/.astro/",
-    "/.next/",
-    "/public/",
     "configs/subprocessors/",
     "/migrations/",
     "apps/website/src/content/",
     "/payload-types.ts",
+    "/tests.rs",
+    "/against_stores.rs",
 )
+RUST_TEST_MODULE = re.compile(r"^#\[cfg\(test\)\]\nmod \w+ \{.*", re.M | re.S)
 
 
 @dataclass
@@ -150,13 +152,19 @@ class Register:
     not_flows: dict = field(default_factory=dict)
 
 
+YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _yaml(path: Path) -> dict:
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=YAML_LOADER) or {}
+
+
 def load(directory: Path = REGISTER_DIR) -> Register:
     register = Register()
     special = {"in-cluster.yaml", "public-sources.yaml", "build.yaml", "not-flows.yaml"}
     for path in sorted(directory.glob("*.yaml")):
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if path.name not in special:
-            register.rows.append({**data, "_file": path.name})
+            register.rows.append({**_yaml(path), "_file": path.name})
     register.in_cluster = _read(directory / "in-cluster.yaml")
     register.public_sources = _read(directory / "public-sources.yaml").get("sources", [])
     register.build = _read(directory / "build.yaml").get("services", [])
@@ -166,7 +174,7 @@ def load(directory: Path = REGISTER_DIR) -> Register:
 
 
 def _read(path: Path) -> dict:
-    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
+    return _yaml(path) if path.is_file() else {}
 
 
 def _bilingual(value: object) -> bool:
@@ -181,7 +189,6 @@ def row_errors(row: dict, repo_root: Path = REPO_ROOT) -> list[str]:
     if row["id"] + ".yaml" != row["_file"]:
         errors.append(f"{where}: `id` must be the file name without .yaml")
     checks = (
-        (row["kind"] in KINDS, f"`kind` {row['kind']!r} is not one of {sorted(KINDS)}"),
         (row["status"] in STATUSES, f"`status` {row['status']!r} is not one of {sorted(STATUSES)}"),
         (row["transfer"] in TRANSFERS, f"`transfer` {row['transfer']!r} is not one of {sorted(TRANSFERS)}"),
         (row["contract"] in CONTRACTS, f"`contract` {row['contract']!r} is not one of {sorted(CONTRACTS)}"),
@@ -217,8 +224,8 @@ def _status_errors(row: dict, where: str) -> list[str]:
             f"{where}: names nothing the scan can find ({', '.join(SIGNALS)}); add one, or `no_signal` with the reason"
         )
     if row["status"] == "latent":
-        if not row.get("activation_env") and not row.get("no_boot_check"):
-            errors.append(f"{where}: a latent row needs `activation_env` or `no_boot_check` with the reason")
+        if not row.get("activation_env"):
+            errors.append(f"{where}: a latent row needs `activation_env`")
     elif not all(_bilingual(row["copy"].get(name)) for name in LISTED_COPY_FIELDS):
         errors.append(f"{where}: a listed row needs de/en {LISTED_COPY_FIELDS} in `copy`")
     elif row["contract"] == "none" and row["transfer"] != "eea" and not _bilingual(row["copy"].get("transfer")):
@@ -293,37 +300,17 @@ PRUNED_DIRS = frozenset(
 )
 
 
-def _tracked(roots: tuple[str, ...], repo_root: Path) -> list[Path] | None:
-    if not (repo_root / ".git").exists():
-        return None
-    parts = [Path(name) for name in repo_files(repo_root, *roots)]
-    return [repo_root / p for p in parts if not PRUNED_DIRS.intersection(p.parts)]
-
-
 @functools.cache
-def _files_cached(roots: tuple[str, ...], repo_root: Path) -> tuple[Path, ...]:
-    tracked = _tracked(roots, repo_root)
-    if tracked is not None:
-        return tuple(p for p in tracked if p.suffix in SUFFIXES and not _skipped(p, repo_root))
-    found = []
-    for root in roots:
-        path = repo_root / root
-        if path.is_file():
-            found.append(path)
-            continue
-        for directory, subdirs, names in os.walk(path):
-            subdirs[:] = sorted(d for d in subdirs if d not in PRUNED_DIRS and not d.endswith(".egg-info"))
-            found += [Path(directory) / name for name in sorted(names)]
+def _files(roots: tuple[str, ...], repo_root: Path) -> tuple[Path, ...]:
+    listed = [Path(name) for name in repo_files(repo_root, *roots)]
+    found = [repo_root / p for p in listed if not PRUNED_DIRS.intersection(p.parts)]
     return tuple(p for p in found if p.suffix in SUFFIXES and not _skipped(p, repo_root))
-
-
-def _files(roots: tuple[str, ...], repo_root: Path) -> list[Path]:
-    return list(_files_cached(roots, repo_root))
 
 
 @functools.cache
 def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="ignore")
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    return RUST_TEST_MODULE.sub("", text) if path.suffix == ".rs" else text
 
 
 def _skipped(path: Path, repo_root: Path) -> bool:
@@ -331,10 +318,23 @@ def _skipped(path: Path, repo_root: Path) -> bool:
     return any(part in relative for part in SKIPPED_PARTS)
 
 
-def scan_env(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
+def _scanned(relative: str, repo_root: Path) -> bool:
+    parts = PurePosixPath(relative).parts
+    return (
+        parts[0] in RUNTIME_ROOTS
+        and PurePosixPath(relative).suffix in SUFFIXES
+        and not PRUNED_DIRS.intersection(parts)
+        and not _skipped(repo_root / relative, repo_root)
+    )
+
+
+def _env_sources(repo_root: Path) -> list[Path]:
+    return [repo_root / p for p in ENV_ONLY_SOURCES if (repo_root / p).is_file()]
+
+
+def scan_env(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    paths = _files(RUNTIME_ROOTS, repo_root) + [repo_root / p for p in ENV_ONLY_SOURCES if (repo_root / p).is_file()]
-    for path in paths:
+    for path in [*_files(RUNTIME_ROOTS, repo_root), *_env_sources(repo_root)] if paths is None else paths:
         text = _text(path)
         for pattern in ENV_PATTERNS:
             for name in pattern.findall(text):
@@ -342,11 +342,16 @@ def scan_env(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
     return found
 
 
-def _legacy_reader():
-    spec = importlib.util.spec_from_file_location("agent_host_entrypoint", REPO_ROOT / "apps/agent-host/entrypoint.py")
+@functools.cache
+def _entrypoint():
+    spec = importlib.util.spec_from_file_location("agent_host_entrypoint", REPO_ROOT / ENTRYPOINT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.current_name
+    return module
+
+
+def _legacy_reader():
+    return _entrypoint().current_name
 
 
 def canonical_env(found: dict[str, set[str]]) -> dict[str, set[str]]:
@@ -357,9 +362,9 @@ def canonical_env(found: dict[str, set[str]]) -> dict[str, set[str]]:
     return merged
 
 
-def scan_hosts(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
+def scan_hosts(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in _files(RUNTIME_ROOTS, repo_root):
+    for path in _files(RUNTIME_ROOTS, repo_root) if paths is None else paths:
         text = _text(path)
         hosts = [*HOST.findall(text), *TEMPLATED_HOST.findall(text), *BARE_HOST.findall(text)]
         hosts += [ip for ip in IP_LITERAL.findall(text) if not PRIVATE_IP.match(ip)]
@@ -370,9 +375,9 @@ def scan_hosts(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
     return found
 
 
-def scan_model_vendors(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
+def scan_model_vendors(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in _files(RUNTIME_ROOTS, repo_root):
+    for path in _files(RUNTIME_ROOTS, repo_root) if paths is None else paths:
         for vendor in MODEL_DEFAULT.findall(_text(path)):
             found.setdefault(vendor, set()).add(path.relative_to(repo_root).as_posix())
     return found
@@ -393,32 +398,8 @@ def scan_destinations(repo_root: Path = REPO_ROOT) -> set[str]:
     return found
 
 
-PY_MANIFESTS = (
-    "pyproject.toml",
-    "apps/agent-host/pyproject.toml",
-    "packages/agent/pyproject.toml",
-    "packages/knowledge-layer/pyproject.toml",
-    "packages/ris-adapter/pyproject.toml",
-    "packages/tavily-web-search/pyproject.toml",
-    "packages/ifc-spatial-py/pyproject.toml",
-)
-JS_MANIFESTS = ("apps/workspace/package.json", "apps/cms/package.json", "apps/website/package.json")
-
-
 def scan_packages(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
-    found: dict[str, set[str]] = {}
-    for manifest in PY_MANIFESTS:
-        path = repo_root / manifest
-        if path.is_file():
-            for spec in tomllib.loads(path.read_text(encoding="utf-8")).get("project", {}).get("dependencies", []):
-                name = re.split(r"[<>=\[;~! ]", spec, maxsplit=1)[0].lower().replace("_", "-")
-                found.setdefault(f"py:{name}", set()).add(manifest)
-    for manifest in JS_MANIFESTS:
-        path = repo_root / manifest
-        if path.is_file():
-            for name in json.loads(path.read_text(encoding="utf-8")).get("dependencies", {}):
-                found.setdefault(f"js:{name}", set()).add(manifest)
-    return found
+    return scan_manifests(repo_root, PRUNED_DIRS)
 
 
 def registered_packages(register: Register) -> set[str]:
@@ -456,8 +437,63 @@ def latent_config_errors(register: Register, repo_root: Path = REPO_ROOT) -> lis
     return errors
 
 
-def flow_errors(register: Register, repo_root: Path = REPO_ROOT) -> list[str]:
-    env, hosts = canonical_env(scan_env(repo_root)), scan_hosts(repo_root)
+def _containing(repo_root: Path, needles: set[str]) -> list[Path]:
+    untracked = () if "GIT_INDEX_FILE" in os.environ else ("--untracked",)
+    patterns = [arg for needle in sorted(needles) for arg in ("-e", needle)]
+    found = subprocess.run(
+        ["git", "grep", "-l", "-z", "-i", "-F", *untracked, *patterns, "--", *RUNTIME_ROOTS, *ENV_ONLY_SOURCES],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if found.returncode not in (0, 1):
+        raise RuntimeError(found.stderr)
+    return [repo_root / name for name in found.stdout.split("\0") if name]
+
+
+def _named_in(path: Path, relative: str, repo_root: Path) -> set[str]:
+    scanned = [path] if _scanned(relative, repo_root) else []
+    env_files = [path] if relative in ENV_ONLY_SOURCES else scanned
+    return set(scan_hosts(repo_root, scanned)) | set(canonical_env(scan_env(repo_root, env_files)))
+
+
+def _spellings(names: set[str]) -> dict[str, set[str]]:
+    sought = {name.lower(): {name} for name in names}
+    for old, new in _entrypoint().RENAMED.items():
+        if new in names:
+            sought.setdefault(old.lower(), set()).add(new)
+    return sought
+
+
+def _perhaps_gone(names: set[str], repo_root: Path) -> set[str]:
+    removed = removed_lines(repo_root, *RUNTIME_ROOTS, *ENV_ONLY_SOURCES) if names else ""
+    if removed is None:
+        return names
+    text = removed.lower()
+    return {name for spelling, spelled in _spellings(names).items() if spelling in text for name in spelled}
+
+
+def _occurring(names: set[str], repo_root: Path) -> set[str]:
+    sought = _spellings(names)
+    found: set[str] = set()
+    for path in _containing(repo_root, set(sought)) if sought else ():
+        relative = path.relative_to(repo_root).as_posix()
+        remaining = [needle for needle, wanted in sought.items() if not wanted <= found]
+        if not remaining:
+            break
+        if not (_scanned(relative, repo_root) or relative in ENV_ONLY_SOURCES):
+            continue
+        text = _text(path).lower()
+        if any(needle in text for needle in remaining):
+            found |= _named_in(path, relative, repo_root) & names
+    return found
+
+
+def flow_errors(register: Register, repo_root: Path = REPO_ROOT, named: list[str] | None = None) -> list[str]:
+    scanned = None if named is None else [repo_root / p for p in named if _scanned(p, repo_root)]
+    env_files = None if scanned is None else scanned + [repo_root / p for p in named or () if p in ENV_ONLY_SOURCES]
+    env, hosts = canonical_env(scan_env(repo_root, env_files)), scan_hosts(repo_root, scanned)
     known_env, known_hosts = registered_env(register), registered_hosts(register)
     errors = [
         f"env {name} ({', '.join(sorted(files)[:2])}) has no row"
@@ -490,7 +526,7 @@ def flow_errors(register: Register, repo_root: Path = REPO_ROOT) -> list[str]:
         for name in sorted(stale_packages)
     ]
     errors += latent_config_errors(register, repo_root)
-    vendors = scan_model_vendors(repo_root)
+    vendors = scan_model_vendors(repo_root, scanned)
     known_vendors = {v for row in register.rows for v in row.get("model_vendors", [])}
     known_vendors |= set((register.not_flows.get("model_vendors") or {}).keys())
     errors += [
@@ -498,15 +534,26 @@ def flow_errors(register: Register, repo_root: Path = REPO_ROOT) -> list[str]:
         for name, files in sorted(vendors.items())
         if name not in known_vendors
     ]
-    stale_hosts = set((register.not_flows.get("hosts") or {}).keys()) - set(hosts)
-    stale_env = set((register.not_flows.get("env") or {}).keys()) - set(env)
-    errors += [f"not-flows.yaml: {name} no longer occurs; remove it" for name in sorted(stale_hosts | stale_env)]
+    exempt_hosts = set((register.not_flows.get("hosts") or {}).keys())
+    exempt_env = set((register.not_flows.get("env") or {}).keys())
+    exempt = exempt_hosts | exempt_env
+    if named is None:
+        stale = exempt - {*hosts, *env}
+    else:
+        in_doubt = _perhaps_gone(exempt, repo_root)
+        stale = in_doubt - _occurring(in_doubt, repo_root)
+    errors += [f"not-flows.yaml: {name} no longer occurs; remove it" for name in sorted(stale)]
     return errors
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Every outbound flow has a row in the data-flow register.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
+    named = named_files(REPO_ROOT, parser.parse_args(argv).paths, SHARED)
+    if named is not None and any(path.startswith("configs/subprocessors/") for path in named):
+        named = None
     register = load()
-    errors = register_errors(register) + flow_errors(register)
+    errors = register_errors(register) + flow_errors(register, named=named)
     for error in errors:
         print(f"data-flow register: {error}", file=sys.stderr)
     if errors:

@@ -28,15 +28,6 @@ def citation_key_for_span(chunk) -> str | None:
         return None
 
 
-def current_span_round() -> int | None:
-    try:
-        from agent.common.turn_status import current_retrieval_round
-
-        return current_retrieval_round()
-    except Exception:
-        return None
-
-
 def emit(search: Any, merged: Any, coverage: Any) -> None:
     from agent.observability.retrieval_trace import build_retrieval_input
     from agent.observability.retrieval_trace import build_retrieval_output
@@ -48,7 +39,7 @@ def emit(search: Any, merged: Any, coverage: Any) -> None:
             retrieval_query=search.retrieval_query,
             collections=search.targets,
             candidate_k=search.candidate_k,
-            top_k=search.top_k,
+            top_k=search.answer_k,
             reranked=search.engine.reranks,
             dropped_by_floor=search.dropped_by_floor,
             requery_queries=search.requery_queries,

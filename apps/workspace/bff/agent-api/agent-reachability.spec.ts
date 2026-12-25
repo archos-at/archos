@@ -30,6 +30,14 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'PUT /api/documents/[id]/page': {
+    category: 'ui-state',
+    reason: 'the whole text the page editor saves while a person types; an agent changes the same page by exact edits through wiki-edit',
+  },
+  'POST /api/documents/[id]/page/decision': {
+    category: 'other',
+    reason: 'a person takes back what an agent wrote in a page, or brings it back; the agent changes the page again with wiki-edit instead',
+  },
   'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
     category: 'ui-state',
     reason: 'the picture the model viewer renders in the person’s browser as they set a view on a mark; an agent sets no view in a browser, and a BCF file brings its pictures through model-marks-bcf-import',
@@ -41,6 +49,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'GET /api/feedback/team-images/[mediaId]': {
     category: 'other',
     reason: 'the bytes of an image the team put in a PostHog reply, for an <img> in the thread; feedback-thread-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/connectors/[id]/icon': {
+    category: 'other',
+    reason: 'the bytes of a connected service’s own picture, for an <img>; connector-overview-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/connectors/directory/icon': {
+    category: 'other',
+    reason: 'the bytes of a listed service’s public picture, for an <img>; connector-directory-search names it by its path, and an agent reads no pixels through the API',
   },
   'GET /api/feedback/images/[mediaId]': {
     category: 'other',
@@ -69,6 +85,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/auth/callback': {
     category: 'other',
     reason: 'the AuthKit OAuth callback; it creates the browser session an agent does not have',
+  },
+  'GET /api/connectors/callback': {
+    category: 'other',
+    reason: 'where a connected service sends the person’s browser back after its consent page; an agent has no browser session to finish the sign-in with',
   },
   '* /api/auth/signin': {
     category: 'other',
@@ -166,10 +186,6 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'transport proxy to the backend; each path it forwards (PROXY_ROUTES) stands in PROXIED_BACKEND_PATHS with its own reason',
   },
-  '* /api/jobs/async/[...path]': {
-    category: 'other',
-    reason: 'transport proxy to the job API; starting and steering runs is catalogued at the task routes',
-  },
   '* /api/dictation': {
     category: 'model-compute',
     reason: 'speech-to-text for the person’s microphone; an agent sends text',
@@ -210,6 +226,7 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
   'POST /api/organization/invitations': 'access',
+  'POST /api/connectors': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',
   'DELETE /api/organization/roles/[slug]': 'access',
@@ -233,6 +250,9 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/organization/download-log/retention': 'control',
   'PUT /api/organization/deleted-folder-content': 'control',
   'PUT /api/organization/confidential-release': 'control',
+  'PUT /api/organization/connectors': 'control',
+  'PUT /api/connectors/[id]/settings': 'control',
+  'PUT /api/conversations/[id]/connectors': 'control',
   'PUT /api/organization/web-search': 'control',
   'POST /api/projects/[id]/mail-threads/[threadId]/follow': 'control',
 }
@@ -249,6 +269,7 @@ const CONFIG_PATH_PREFIXES = [
   '/api/projects/[id]/upload-screening',
   '/api/organization/deleted-folder-content',
   '/api/organization/confidential-release',
+  '/api/organization/connectors',
   '/api/organization/download-log/retention',
   '/api/organization/audit-portal',
   '/api/skills/curated',

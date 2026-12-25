@@ -1,0 +1,55 @@
+---
+# area: documents
+# date: 2026-12-23
+features:
+  - >
+    Start a page from anywhere: the button in the header or Ctrl+K and a name.
+    It opens at once, ready to type, blank or as minutes, a site visit, a
+    decision or a project overview.
+  - >
+    Give a page an icon. It shows wherever the page is named, in Files and in
+    the search too.
+  - >
+    A page shows the pages inside it and those beside it, so you can move
+    between them without going back to the files.
+  - >
+    Mark words and press Ctrl+K to link them to another page or an address.
+  - >
+    Everyone in the office writes and edits pages in the office library and in
+    Meine Ablage. Files and folders of the library stay with its managers.
+  - >
+    The agent can look at a page and sees it as you do, with its pictures,
+    tables and callouts.
+improvements:
+  - >
+    A page the agent brings from Notion arrives whole, with its callouts, icons,
+    code and foldable headings. A file that could not come along leaves a named
+    place on the page, where you drop it or choose it.
+  - >
+    Give a callout any emoji you like.
+  - >
+    A page the agent wrote for you says so once at the top and is no longer
+    marked from the first line to the last.
+  - >
+    You see who else is in a page while you write.
+fixes:
+  - >
+    The title of a page saves itself while you type, like its text. Before, it
+    was lost when you left the page straight from the title.
+  - >
+    A page may be called what another page in the folder is called already: it
+    becomes „Besprechung 2“. Before, the title was refused and the page stayed
+    unnamed.
+  - >
+    A slash in a page's title, as in „EG/OG“, becomes a dash instead of an
+    error.
+  - >
+    What you typed right before you close the tab arrives. In Chrome and Edge
+    the last words of a page could be lost that way.
+  - >
+    Undo in a page also gives back a title you changed.
+  - >
+    Lines and tables pasted into a page keep their shape.
+  - >
+    In a chat of your own the agent can look at the drawings and pages in Meine
+    Ablage. Before, it was told it may not.

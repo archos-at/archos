@@ -3,9 +3,10 @@ import { contrast, GRAPHIC_CONTRAST, mix, TEXT_CONTRAST } from './color.mjs'
 const HEX = /^#[0-9a-f]{6}$/i
 
 export function accentGround({ paper, text, accent }) {
+  const needed = contrast(accent, paper) >= GRAPHIC_CONTRAST ? GRAPHIC_CONTRAST : 0
   for (let share = 10; share > 0; share -= 1) {
     const ground = mix(paper, accent, share / 100)
-    if (contrast(text, ground) >= TEXT_CONTRAST && contrast(accent, ground) >= GRAPHIC_CONTRAST) return ground
+    if (contrast(text, ground) >= TEXT_CONTRAST && contrast(accent, ground) >= needed) return ground
   }
   return paper
 }

@@ -20,6 +20,7 @@ export class SliceAbortedError extends Error {
 
 export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
   bim_extract: 'rendition',
+  model_picture: 'rendition',
   search_facets_sync: 'search-projection',
   reading_settled: 'ingestion',
   revision_changes: 'document-notices',

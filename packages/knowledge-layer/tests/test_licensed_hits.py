@@ -1,9 +1,11 @@
 from types import SimpleNamespace
 
+import pytest
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import _chunk_hit
 from knowledge_layer.estate import _page_hit
 from knowledge_layer.estate import grep
+from knowledge_layer.estate.files import EstateFile
 from knowledge_layer.search import grounding_hits
 from knowledge_layer.stored_pages import Page
 
@@ -54,22 +56,41 @@ def test_an_office_or_project_hit_states_what_its_name_says_about_its_revision()
     assert named("guideline_2_2026-08-14.pdf", "base") is None
 
 
-def _file(**row) -> SimpleNamespace:
-    return SimpleNamespace(
-        row=FileRow(file_name="oenorm_b_1600.pdf", shelf="office_shelf", collection="office-org-a", **row),
-        path="/office/oenorm_b_1600.pdf",
+def _file(file_name: str) -> EstateFile:
+    return EstateFile(
+        row=FileRow(file_name=file_name, shelf="office_shelf", collection="office-org-a"),
+        mount="office",
+        path=f"/office/{file_name}",
     )
 
 
-def test_an_estate_page_and_chunk_carry_the_rows_licence():
-    licensed = _file(licence_class="licensed")
-    assert _page_hit(licensed, Page(number=12, text=NORM_LINE, source="text_layer"), budget=4000).licence.licensed
+LICENSED, ATTESTED, PUBLIC = (_file(name) for name in ("oenorm_b_1600.pdf", "oenorm_b_1601.pdf", "bescheid.pdf"))
+
+
+@pytest.fixture
+def licences(monkeypatch):
+    from knowledge_layer.estate import render
+
+    from agent.common.licensed_text import LicenceTerms
+
+    terms = {
+        LICENSED.row.file_name: LicenceTerms(licence_class="licensed"),
+        ATTESTED.row.file_name: LicenceTerms(licence_class="licensed", ai_processing=True),
+    }
+    monkeypatch.setattr(
+        render, "document_licence", lambda collection, file_name, document_id=None: terms.get(file_name)
+    )
+
+
+def test_an_estate_page_and_chunk_carry_the_documents_licence(licences):
+    page = Page(number=12, text=NORM_LINE, source="text_layer")
+    assert _page_hit(LICENSED, page, budget=4000).licence.licensed
     chunk = SimpleNamespace(page_number=12, content=NORM_LINE, metadata={}, content_type=ContentType.TEXT)
-    assert _chunk_hit(licensed, chunk).licence.licensed
-    assert _page_hit(_file(), Page(number=12, text=NORM_LINE, source="text_layer"), budget=4000).licence is None
+    assert _chunk_hit(LICENSED, chunk).licence.licensed
+    assert _page_hit(PUBLIC, page, budget=4000).licence is None
 
 
-def test_grep_shows_a_licensed_documents_lines_as_a_reference_and_any_others_as_they_are():
+def test_grep_shows_a_licensed_documents_lines_as_a_reference_and_any_others_as_they_are(licences):
     from agent.common.grounding_block import begin_grounding_capture
     from agent.common.grounding_block import end_grounding_capture
     from agent.common.licensed_text import UNATTESTED_NOTE
@@ -81,15 +102,13 @@ def test_grep_shows_a_licensed_documents_lines_as_a_reference_and_any_others_as_
 
     token = begin_grounding_capture(licensed_text=True)
     try:
-        unattested = grep._context_index([(doc(_file(licence_class="licensed")), 12)], query, 1)
-        attested = grep._context_index(
-            [(doc(_file(licence_class="licensed", ai_processing_attested=True)), 12)], query, 1
-        )
+        unattested = grep._context_index([(doc(LICENSED), 12)], query, 1)
+        attested = grep._context_index([(doc(ATTESTED), 12)], query, 1)
     finally:
         end_grounding_capture(token)
     assert UNATTESTED_NOTE in unattested and "Mindesthöhe 111 cm" not in unattested
     assert "⟦licensed:lp_" in attested and "Mindesthöhe 111 cm" not in attested
-    assert "Mindesthöhe 111 cm" in grep._context_index([(doc(_file()), 12)], query, 1)
+    assert "Mindesthöhe 111 cm" in grep._context_index([(doc(PUBLIC), 12)], query, 1)
 
 
 def test_a_judge_reads_a_licensed_excerpt_as_a_reference_and_an_unattested_one_not_at_all():
@@ -176,7 +195,7 @@ def test_a_search_hit_and_an_index_backed_read_name_the_version_the_indexer_read
     chunk = SimpleNamespace(
         page_number=12, content=NORM_LINE, metadata={"content_hash": indexed}, content_type=ContentType.TEXT
     )
-    assert _chunk_hit(_file(), chunk).version == SourceVersion(content_hash=indexed)
+    assert _chunk_hit(PUBLIC, chunk).version == SourceVersion(content_hash=indexed)
 
 
 def test_a_shared_corpus_hit_names_no_indexed_version_as_no_office_document_has_one():

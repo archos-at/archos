@@ -72,6 +72,17 @@ describe('reading_settled', () => {
     expect(linkChosenRevision).toHaveBeenCalledWith('org_1', row, ATTEMPT)
   })
 
+  it('projects the document again once its Fassung is linked, so the search names what changed', async () => {
+    vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', searchable())])
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-1', status: 'completed' }))
+    vi.mocked(linkChosenRevision).mockResolvedValueOnce(true)
+
+    await runReadingSettled('org_1', { documentId: 'doc-1' }, ATTEMPT)
+
+    expect(projectReadings).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(linkChosenRevision).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(projectReadings).mock.invocationCallOrder[1])
+  })
+
   it('tells the open pages of the shelf once what the file says is stored, and not before', async () => {
     vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', searchable())])
     vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-1', status: 'completed', scope: 'project', projectId: 'proj-1' }))

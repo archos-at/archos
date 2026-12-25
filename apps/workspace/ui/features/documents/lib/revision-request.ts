@@ -33,7 +33,3 @@ export async function requestRevisionLink(newerId: string, olderId: string, link
   const body = ((await res.json().catch(() => ({}))) ?? {}) as WireAnswer
   return { newer: body.revision ?? EMPTY_REVISION_LINKS, older: body.older?.revision ?? EMPTY_REVISION_LINKS }
 }
-
-export async function setRevisionLink(newerId: string, olderId: string, linked: boolean): Promise<RevisionLinks> {
-  return (await requestRevisionLink(newerId, olderId, linked)).newer
-}

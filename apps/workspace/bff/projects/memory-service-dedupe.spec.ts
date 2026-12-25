@@ -405,4 +405,61 @@ describe('createProjectMemoryItem paraphrase de-duplication', () => {
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ confidence: 'high' }))
     expect(set).not.toHaveBeenCalledWith(expect.objectContaining({ content: expect.anything() }))
   })
+
+  it('makes the agent’s note the person’s when a person writes the same, with their pin, confirmation and words', async () => {
+    const byAgent = makeMemoryItem({
+      id: 'dup-1',
+      kind: 'derived_fact',
+      content: 'Die Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,10 m hoch.',
+    })
+    const byPerson = {
+      scope: 'project' as const,
+      projectId: 'proj-1',
+      organizationId: 'org-1',
+      kind: 'derived_fact' as const,
+      pinned: true,
+      verification: 'user_confirmed' as const,
+      provenanceType: 'user' as const,
+      createdBy: 'user-1',
+    }
+    const taken = { pinned: true, verification: 'user_confirmed', provenanceType: 'user', createdBy: 'user-1' }
+
+    const exact = mockSupersedeChain([[byAgent]])
+    await createProjectMemoryItem({ ...byPerson, content: byAgent.content })
+    expect(exact.set).toHaveBeenCalledWith(expect.objectContaining(taken))
+    expect(exact.set).not.toHaveBeenCalledWith(expect.objectContaining({ content: expect.anything() }))
+
+    const near = mockSupersedeChain([[], [byAgent]])
+    const content = 'Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,1 m hoch'
+    await createProjectMemoryItem({ ...byPerson, content })
+    expect(near.set).toHaveBeenCalledWith(expect.objectContaining({ ...taken, content, embedding: null }))
+  })
+
+  it('never takes a person’s pin away, and keeps their words over a near repeat', async () => {
+    const curated = makeMemoryItem({
+      id: 'dup-1',
+      kind: 'derived_fact',
+      pinned: true,
+      verification: 'user_confirmed',
+      provenanceType: 'user',
+      content: 'Die Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,10 m hoch.',
+    })
+    const { set } = mockSupersedeChain([[], [curated]])
+
+    await createProjectMemoryItem({
+      scope: 'project',
+      projectId: 'proj-1',
+      organizationId: 'org-1',
+      kind: 'derived_fact',
+      content: 'Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,1 m hoch',
+      pinned: false,
+      verification: 'user_confirmed',
+      provenanceType: 'user',
+      createdBy: 'user-2',
+    })
+
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({ pinned: true }))
+    expect(set.mock.calls[0][0]).not.toHaveProperty('content')
+    expect(set.mock.calls[0][0]).not.toHaveProperty('createdBy')
+  })
 })

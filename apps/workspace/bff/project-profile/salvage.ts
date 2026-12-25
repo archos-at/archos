@@ -41,7 +41,7 @@ export function salvageProjectProfile(stored: unknown): SalvageResult {
     'assumptions',
     dropped
   )
-  const goals = salvageGoals(raw.goals, dropped)
+  const goals = salvageRecord<ProjectPrimitiveValue>(raw.goals, ProjectPrimitiveValueSchema, 'goals', dropped)
   const unknowns = salvageUnknowns(raw.unknowns, dropped)
 
   const anySalvaged =
@@ -99,24 +99,6 @@ function salvageRecord<T>(
       out[key] = parsed.data
     } else {
       dropped.push(`${section}.${key}`)
-    }
-  }
-  return out
-}
-
-function salvageGoals(raw: unknown, dropped: string[]): Record<string, ProjectPrimitiveValue> {
-  const out: Record<string, ProjectPrimitiveValue> = {}
-  if (raw === undefined || raw === null) return out
-  if (!isPlainObject(raw)) {
-    dropped.push('goals')
-    return out
-  }
-  for (const [key, value] of Object.entries(raw)) {
-    const parsed = ProjectPrimitiveValueSchema.safeParse(value)
-    if (parsed.success) {
-      out[key] = parsed.data
-    } else {
-      dropped.push(`goals.${key}`)
     }
   }
   return out

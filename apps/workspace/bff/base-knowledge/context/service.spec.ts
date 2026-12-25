@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-golden-cases.json
+// @disk-inputs: ../../configs/knowledge-packs/at-golden-cases.json, ../../configs/knowledge-packs/at-setup.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
 /**
  * @vitest-environment node
  *
@@ -8,8 +8,6 @@
  * built from nothing.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { EditionBindings } from './resolve'
@@ -47,7 +45,7 @@ vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import
 
 import { graphFromProposals } from '../chain/from-proposals'
 import { editionBindingsOf } from './resolve'
-import { proposedRecordSchema } from '../platform/wire'
+import { packRecords, readPack } from '../platform/testing/packs'
 import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForJurisdiction, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
 import { knowledgeContextSchema } from './wire'
 
@@ -78,6 +76,13 @@ describe('knowledgeContextForTurn', () => {
     expect(new Set(keys).size).toBe(2)
     expect(keys[0]).toBe(contextCacheKey('org_a', 'project_1', digests[0] as string))
     expect(loadGraph.mock.calls.map(([organizationId]) => organizationId)).toEqual(['org_a', 'org_b'])
+  })
+
+  it('carries the time zone of the office’s place, so the agent’s today is the day on the office’s wall', async () => {
+    officeTimeZone.mockResolvedValue('Europe/Lisbon')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Lisbon')
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Vienna')
   })
 
   it('names the context’s shape in its cache key, so a deploy that changes the shape reads no context the old code cached', () => {
@@ -144,10 +149,8 @@ describe('contextDigest', () => {
   })
 })
 
-const packs = join(process.cwd(), '..', '..', 'configs', 'knowledge-packs')
-const records = (name: string) => (JSON.parse(readFileSync(join(packs, name), 'utf8')) as { records: Record<string, unknown>[] }).records
-const AUSTRIA_PACKS = graphFromProposals(proposedRecordSchema.array().parse([...records('eu.json'), ...records('at.json')]))
-const A8 = records('at-golden-cases.json').find((record) => record.key === 'at-a8-edition-on-filing-day-with-interval') as {
+const AUSTRIA_PACKS = graphFromProposals([...packRecords('eu.json'), ...packRecords('at.json')])
+const A8 = readPack('at-golden-cases.json').records.find((record) => record.key === 'at-a8-edition-on-filing-day-with-interval') as {
   context: { territoryId: string; referenceDate: string }
   expected: { edition: { editionKey: string; role: string }; citations: { alsoKnownAs: string[] }[] }
 }

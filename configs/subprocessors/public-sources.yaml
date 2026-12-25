@@ -18,6 +18,22 @@ sources:
     copy:
       de: 'Bundesamt für Eich- und Vermessungswesen (Österreich): das öffentliche Adressregister wird zweimal im Jahr als Ganzes heruntergeladen und bei uns gespeichert; eine eingegebene Adresse wird nur in unserer Datenbank gesucht und nie an das BEV gesendet'
       en: 'Federal Office of Metrology and Surveying (Austria): the public address register is downloaded whole twice a year and stored with us; an address you type is looked up in our database only and never sent to the BEV'
+  - id: mcp-registry
+    name: Model Context Protocol (öffentliches Verzeichnis der MCP-Server)
+    country: US
+    hosts: [registry.modelcontextprotocol.io]
+    env: []
+    copy:
+      de: 'Öffentliches Verzeichnis der MCP-Server: wird als Ganzes heruntergeladen, stündlich ergänzt und bei uns gespeichert; was Sie im Verzeichnis der Konnektoren suchen, wird nur in unserer Datenbank gesucht. Das Bild eines Dienstes holt unser Server einmal für alle von der öffentlichen Seite des Dienstes, ohne Angaben über Sie'
+      en: 'Public registry of MCP servers: downloaded whole, updated every hour and stored with us; what you search for among the connectors is looked up in our database only. Our server fetches the picture of a service once for everybody from its public page, without anything about you'
+  - id: website-ranking
+    name: Majestic-12 Ltd (Majestic Million)
+    country: GB
+    hosts: [downloads.majestic.com]
+    env: []
+    copy:
+      de: 'Majestic Million (CC BY 3.0): die öffentliche Rangliste der bekanntesten Websites wird höchstens einmal in der Woche als Ganzes heruntergeladen, um das Verzeichnis der Konnektoren zu ordnen; übermittelt wird nichts von Ihnen'
+      en: 'Majestic Million (CC BY 3.0): the public ranking of the best-known websites is downloaded whole once a week at most, to order the directory of connectors; nothing of yours is sent'
   - id: fedlex
     name: Bundeskanzlei (Fedlex, Publikationsplattform des Bundesrechts)
     country: CH
@@ -26,5 +42,5 @@ sources:
     hosts: [fedlex.data.admin.ch, www.fedlex.admin.ch]
     env: []
     copy:
-      de: 'Fedlex (Schweizerische Bundeskanzlei): Kennungen von Bundeserlassen und Stichtage, die aus Ihren Fragen abgeleitet sind'
-      en: 'Fedlex (Swiss Federal Chancellery): identifiers of federal acts and dates derived from your questions'
+      de: 'Fedlex (Schweizerische Bundeskanzlei): Namen und Kennungen von Bundeserlassen und Stichtage, die aus Ihren Fragen abgeleitet sind'
+      en: 'Fedlex (Swiss Federal Chancellery): names and identifiers of federal acts and dates derived from your questions'

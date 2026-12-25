@@ -2,20 +2,10 @@ import { fireEvent, render, screen } from '@/test-utils'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 const listInvocableSkills = vi.fn()
 vi.mock('@/adapters/api/skills-client', () => ({
   listInvocableSkills: (...args: unknown[]) => listInvocableSkills(...args),
@@ -37,10 +27,10 @@ const copy = {
   truncatedEmpty: chatCopy.messages.en.answerSources.researchTruncatedWithoutSources,
 }
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('an answer cut short', () => {
   test('a turn that found nothing gets the sentence that is true of it', async () => {
     render(
-      <AgentResponse content="Dazu habe ich nichts gefunden." variant={variant} researchTruncated />
+      <AgentResponse content="Dazu habe ich nichts gefunden." researchTruncated />
     )
     expect(screen.getByTestId('answer-details-attention')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('answer-details-trigger'))

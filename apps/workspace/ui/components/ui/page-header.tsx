@@ -15,13 +15,17 @@ export interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>,
   actionInline?: boolean
   titleClassName?: string
   titleTooltip?: string
-  titleAside?: React.ReactNode
+  /** Under `[data-titled-above]`, whether a phone still shows this title: by default only one that says more than the page's name. */
+  titleOnPhone?: boolean
 }
 
 const TITLE_ROW_CLASS =
   'flex min-w-0 flex-col items-stretch gap-3 phone:gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4'
 
 const TITLE_COLUMN_CLASS = 'min-w-0 sm:min-w-56'
+
+/** Under `[data-titled-above]` a phone reads the title in the bar over the page or on the open tab. */
+const TITLED_ABOVE = 'in-[[data-titled-above]]:max-md:sr-only'
 
 export const PAGE_TITLE_CLASS = 'text-page-title font-medium phone:text-section'
 
@@ -37,18 +41,18 @@ export function PageHeader({
   actionInline = false,
   titleClassName,
   titleTooltip,
-  titleAside,
+  titleOnPhone = Boolean(crumb || titleStart),
   className,
   ...props
 }: PageHeaderProps): JSX.Element {
+  const onlyTitle = !titleOnPhone && !action && !titleEnd && !(subtitle && subtitleOnPhone)
   const heading = (
-    <h1 className={cn('min-w-0 flex-1 text-balance', PAGE_TITLE_CLASS, titleClassName)} title={titleTooltip}>
+    <h1 className={cn('min-w-0 flex-1 text-balance', PAGE_TITLE_CLASS, titleClassName, !titleOnPhone && TITLED_ABOVE)} title={titleTooltip}>
       {title}
-      {titleAside && <span className="ml-2 whitespace-nowrap align-baseline font-normal">{titleAside}</span>}
     </h1>
   )
   return (
-    <header className={cn('min-w-0', TITLE_ROW_CLASS, actionInline && 'flex-row items-center justify-between', className)} {...props}>
+    <header className={cn('min-w-0', TITLE_ROW_CLASS, actionInline && 'flex-row items-center justify-between', className, onlyTitle && TITLED_ABOVE)} {...props}>
       <div className={TITLE_COLUMN_CLASS}>
         {/* On a phone the title is one compact line and the description is
             gone: the tab bar and the page already say where this is, and the
@@ -69,7 +73,7 @@ export function PageHeader({
           heading
         )}
         {subtitle && (
-          <p className={cn('mt-1 text-pretty text-sm text-muted-foreground', !subtitleOnPhone && 'phone:hidden')}>{subtitle}</p>
+          <p className={cn('mt-1 max-w-2xl text-pretty text-sm text-muted-foreground', !subtitleOnPhone && 'phone:hidden')}>{subtitle}</p>
         )}
       </div>
       {/* Inline, a 44px ⋯ hangs into the title's line height (-8px each side), so it costs the header no height. */}

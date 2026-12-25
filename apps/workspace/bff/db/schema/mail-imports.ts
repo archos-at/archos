@@ -19,15 +19,17 @@ export const MAIL_IMPORT_LIFECYCLE = defineLifecycle<MailImportStatus, 'queue' |
   },
 })
 
-export type MailImportSkipReason =
-  | 'embedded_message'
-  | 'type'
-  | 'size'
-  | 'empty'
-  | 'unreadable'
-  | 'screened'
-  | 'access'
-  | 'name_taken'
+export const MAIL_IMPORT_SKIP_REASONS = [
+  'embedded_message',
+  'type',
+  'size',
+  'empty',
+  'unreadable',
+  'screened',
+  'access',
+  'name_taken',
+] as const
+export type MailImportSkipReason = (typeof MAIL_IMPORT_SKIP_REASONS)[number]
 
 export type MailImportErrorCode =
   | 'unreadable'

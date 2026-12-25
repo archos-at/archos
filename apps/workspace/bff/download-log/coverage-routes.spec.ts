@@ -1,4 +1,4 @@
-// @disk-inputs: app/**, bff/**, i18n.ts, i18n.tsx, i18n/**, shared/**, test-utils.ts, test-utils.tsx, tests/fixtures/backend-tools.schema.json.ts, tests/fixtures/backend-tools.schema.json.tsx, tests/fixtures/backend-tools.schema.json/index.ts, tests/fixtures/backend-tools.schema.json/index.tsx, tests/mocks/server.ts, tests/test-utils/index.ts, tests/test-utils/index.tsx, types/**, ui/**, utils/**, workers/app-database.js.ts, workers/app-database.js.tsx, workers/app-database.js/index.ts, workers/app-database.js/index.tsx, workers/database-unavailable.js.ts, workers/database-unavailable.js.tsx, workers/database-unavailable.js/index.ts, workers/database-unavailable.js/index.tsx, workers/job-queue.js.ts, workers/job-queue.js.tsx, workers/job-queue.js/index.ts, workers/job-queue.js/index.tsx, workers/langfuse-traces.js.ts, workers/langfuse-traces.js.tsx, workers/langfuse-traces.js/index.ts, workers/langfuse-traces.js/index.tsx, workers/maintenance-sql.js.ts, workers/maintenance-sql.js.tsx, workers/maintenance-sql.js/index.ts, workers/maintenance-sql.js/index.tsx
+// @disk-inputs: app/**, bff/**, i18n.ts, i18n.tsx, i18n/**, shared/**, test-utils.ts, test-utils.tsx, tests/fixtures/backend-tools.schema.json.ts, tests/fixtures/backend-tools.schema.json.tsx, tests/fixtures/backend-tools.schema.json/index.ts, tests/fixtures/backend-tools.schema.json/index.tsx, tests/mocks/server.ts, tests/test-utils/index.ts, tests/test-utils/index.tsx, types/**, ui/**, utils/**, workers/app-database.js.ts, workers/app-database.js.tsx, workers/app-database.js/index.ts, workers/app-database.js/index.tsx, workers/database-unavailable.js.ts, workers/database-unavailable.js.tsx, workers/database-unavailable.js/index.ts, workers/database-unavailable.js/index.tsx, workers/driver-values.js.ts, workers/driver-values.js.tsx, workers/driver-values.js/index.ts, workers/driver-values.js/index.tsx, workers/files-caller-token.ts, workers/files-caller-token.tsx, workers/files-caller-token/index.ts, workers/files-caller-token/index.tsx, workers/job-queue.js.ts, workers/job-queue.js.tsx, workers/job-queue.js/index.ts, workers/job-queue.js/index.tsx, workers/langfuse-traces.js.ts, workers/langfuse-traces.js.tsx, workers/langfuse-traces.js/index.ts, workers/langfuse-traces.js/index.tsx, workers/maintenance-sql.js.ts, workers/maintenance-sql.js.tsx, workers/maintenance-sql.js/index.ts, workers/maintenance-sql.js/index.tsx, workers/token-safe-destination.ts, workers/token-safe-destination.tsx, workers/token-safe-destination/index.ts, workers/token-safe-destination/index.tsx
 /**
  * @vitest-environment node
  */
@@ -23,6 +23,11 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/view/route.ts': { via: 'viewDocumentHtml' },
   'documents/[id]/versions/[versionId]/content/route.ts': { via: 'readVersionContent' },
   'documents/[id]/versions/diff/route.ts': { via: 'readVersionContent' },
+  'documents/[id]/page/route.ts': { via: 'readWikiPage' },
+  'documents/[id]/page/rendition/route.ts': { exempt: 'draws a page through renderWikiPage, whose readWikiPage or readVersionContent records the open, and storedPagePicture each picture in it.' },
+  'documents/[id]/page/arrangement/route.ts': { exempt: 'nests a page or marks it and answers it through arrangePage, whose readWikiPage records the open.' },
+  'documents/[id]/page/duplicate/route.ts': { exempt: 'copies a page and answers the copy through duplicatePage, whose readWikiPage records the open.' },
+  'pages/route.ts': { exempt: 'creates a page and answers it through createPage, whose readWikiPage records the open.' },
   'documents/[id]/pages/[page]/picture/route.ts': { via: 'storedPagePicture' },
   'documents/upload-links/[id]/route.ts': { exempt: 'receives a file an agent or the file-drop view PUTs, and answers a browser’s preflight with headers alone; it hands out nothing.' },
   'bim/models/[modelId]/source/route.ts': { via: 'getModelSource' },
@@ -37,7 +42,20 @@ const ROUTES: Record<string, RouteDisposition> = {
   'platform/citation-health/export/route.ts': { exempt: 'platform citation statistics export; no tenant document.' },
   'platform/skills/[skillId]/export/route.ts': { exempt: 'a platform skill folder as a zip for the platform owner; no tenant document.' },
   'design-systems/[id]/route.ts': {
-    exempt: 'a file of a design system (compiled styles, an embeddable face); the office’s look, never a stored document.',
+    exempt:
+      'a file of a design system (compiled styles, an embeddable face), never a stored document; a save takes a logo, face or template out of one through storedDocument, which asks getAccessibleDocument and records the download, and answers no bytes of it.',
+  },
+  'design-systems/route.ts': {
+    exempt:
+      'answers the saved system’s name and revision; a logo, face or template it takes out of a stored document goes through storedDocument, which asks getAccessibleDocument and records the download.',
+  },
+  'design-systems/check/route.ts': {
+    exempt:
+      'answers the compiler’s verdict; a logo, face or template it takes out of a stored document goes through storedDocument, which asks getAccessibleDocument and records the download.',
+  },
+  'design-systems/preview/route.ts': {
+    exempt:
+      'answers a sample with invented content in the proposed look; a logo, face or template it takes out of a stored document goes through storedDocument, which asks getAccessibleDocument and records the download.',
   },
   'design-systems/import/route.ts': {
     exempt:

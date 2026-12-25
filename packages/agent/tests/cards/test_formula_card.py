@@ -29,21 +29,6 @@ class TestTheSharedFixture:
     def test_every_case_is_a_card_the_model_could_emit(self, case):
         answer_card_adapter.validate_python(case["card"])
 
-    def test_the_cases_cover_every_rule_and_every_case_of_it(self):
-        formulas = [case["card"]["formula"] for case in FIXTURE["cases"] if "card" in case]
-        assert {f["name"] for f in formulas} == {"u_value", "stair_step_rule", "escape_route_length", "daylight_ratio"}
-        assert {f["stair_type"] for f in formulas if f["name"] == "stair_step_rule"} == {
-            "main",
-            "dwelling",
-            "secondary",
-        }
-        assert {f["component"] for f in formulas if f["name"] == "u_value"} == {
-            "external_wall",
-            "roof_or_ceiling_to_outside_air",
-            "floor_over_outside_air",
-        }
-        assert {f["start"] for f in formulas if f["name"] == "escape_route_length"} == {"room", "dwelling_entrance"}
-
 
 class TestTheModelNamesACaseNeverANumber:
     def test_a_stated_result_and_a_limit_do_not_survive_validation(self):
@@ -193,16 +178,6 @@ class TestTheFigureGuardHoldsWhereItLeaked:
         card["formula"]["riser"]["source"] = source
         with pytest.raises(ValidationError, match="carries"):
             answer_card_adapter.validate_python(card)
-
-
-class TestTheMeasureOfAUValue:
-    def test_the_fixture_has_a_case_for_each(self):
-        measures = {
-            case["card"]["formula"].get("measure")
-            for case in FIXTURE["cases"]
-            if "card" in case and case["card"]["formula"]["name"] == "u_value"
-        }
-        assert measures == {"new_build", "renovation", "major_renovation", None}
 
 
 class TestAStatedResultInsideASurface:

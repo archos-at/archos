@@ -53,10 +53,6 @@ export class Session {
     this.started = Date.now();
   }
 
-  get pid() {
-    return this.#child?.pid;
-  }
-
   async start() {
     this.profile = await mkdtemp(join(this.workRoot, "profile-"));
     const child = spawn(this.chrome, chromeArgs({ profile: this.profile, proxyPort: this.proxyPort }), {

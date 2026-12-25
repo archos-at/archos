@@ -1,0 +1,22 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A guest who opens a review link without an account now sees the plan
+    itself, not a message that the document could not be opened.
+  - >
+    In a review, two quick ticks under "Visible to" now both count, the minutes
+    name the same person as the plan for who has to act, a meeting no longer
+    starts from a list that failed to load, and guest links that cannot be read
+    are reported instead of shown as none. Guests are no longer offered
+    mentions, and close and response dates show the day where you are.
+  - >
+    Stepping quickly from one plan to the next no longer carries over the
+    previous plan's snap points, review or load error. A file opened in the
+    chat no longer keeps the shelf and rights of the file opened before it.
+  - >
+    Revision compare keeps statements about the whole page apart from single
+    changes and scrolls to the marked change. A page number past the end no
+    longer stays in the page box, and a link search that fails says so instead
+    of finding nothing.

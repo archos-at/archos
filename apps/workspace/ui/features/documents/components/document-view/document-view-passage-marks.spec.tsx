@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
 import { DocumentView } from './document-view'
-import { mockFile } from './document-view.fixtures'
+import { mockFile, openDetails } from './document-view.fixtures'
 import { json, mark } from './document-view-marks.fixtures'
 
 vi.mock('next/navigation', () => ({
@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-const NOTES = { ...mockFile, id: 'doc-md', filename: 'Baubeschreibung.md', displayName: null, contentType: 'text/markdown' }
+const NOTES = { ...mockFile, id: 'doc-md', filename: 'Baubeschreibung.md', displayName: null, contentType: 'text/markdown', authoredBy: 'agent' as const }
 const HEIGHT = 'Die Raumhöhe beträgt 2,50 m im Erdgeschoss.'
 const onWords = (exact: string, overrides: Partial<AnnotationView> = {}) =>
   mark({ documentId: 'doc-md', anchor: 'passage', passage: { exact, prefix: '', suffix: '' }, ...overrides })
@@ -101,5 +101,15 @@ describe('an Anmerkung on the words of a text file', () => {
 
     expect(screen.queryByTestId('passage-mark-8')).toBeNull()
     expect(await screen.findByText('Fluchtweg?')).toBeInTheDocument()
+  })
+  it('can be filed into the project as a protocol, as the marks on a drawing can', async () => {
+    serveNotes([onWords('2,50 m im Erdgeschoss', { id: 'ann-7', number: 7 })])
+    render(<DocumentView placement="page" file={NOTES} projectId="proj-1" />)
+    await screen.findByTestId('passage-mark-7')
+    openDetails()
+
+    await userEvent.setup().click(await screen.findByTestId('review-export'))
+
+    expect(await screen.findByTestId('review-export-file')).toBeInTheDocument()
   })
 })

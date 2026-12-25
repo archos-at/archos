@@ -60,6 +60,7 @@ import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { assertUploadTypeAllowed } from '@/lib/documents/upload-type'
 import { assertFileSizeAllowed } from '@/lib/storage/upload-limit'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
+import type { MailInFlight } from '@/lib/jobs-queue/types'
 import { createProjectFolder, ensureProjectFolderPaths } from '@/lib/projects/folder-service'
 import { ScreenedUploadError } from '@/lib/upload-screening/service'
 import { AttachmentUnreadableError, readArchiveAttachment, type ArchiveMail } from './archive-client'
@@ -74,7 +75,8 @@ import {
   type FilingContext,
 } from './filing'
 import { markInflight } from './repository'
-import { appendArchiveEntry, type ArchiveAttachmentOutcome } from '@/lib/mail-thread/archive'
+import { appendArchiveEntry } from '@/lib/mail-thread/archive'
+import type { ArchiveAttachmentOutcome } from '@/lib/mail-thread/archive-entry'
 import { openUploadBatch, recordJobUploadExclusions, sealJobUploadBatch } from '@/lib/upload-batches/service'
 import { importBatchId, type ImportBatch } from './upload-batch'
 
@@ -122,6 +124,7 @@ async function context(
   overrides: Partial<MailImport> = {},
   deadline?: number,
   uploadBatch: ImportBatch = batch(),
+  inFlight: MailInFlight | null = null,
 ): Promise<FilingContext> {
   return filingContext({
     session,
@@ -130,6 +133,7 @@ async function context(
     archiveFolderId: 'folder_archive',
     request: new Request('http://bff-jobs.internal'),
     deadline,
+    inFlight,
     uploadBatch,
     locale: 'de',
   })
@@ -531,6 +535,52 @@ describe('fileMail', () => {
     expect(markInflight).toHaveBeenCalledWith('org_1', 'imp_1', 7, 'folder_mail')
     expect(uploadDocument).not.toHaveBeenCalled()
     expect(appendArchiveEntry).not.toHaveBeenCalled()
+  })
+
+  it('goes on after the files an earlier slice settled, reading none of them again', async () => {
+    vi.mocked(resolveShelfFolderPath).mockResolvedValue(`E-Mail-Import/Büro/${LEAF}`)
+    const plan = { content_type: 'application/pdf', size: 3, inline: false, embedded_message: false }
+    const many: ArchiveMail = {
+      ...mail,
+      attachments: [
+        { index: 0, filename: 'defekt.pdf', ...plan },
+        { index: 1, filename: 'scan.pdf', ...plan },
+        { index: 2, filename: 'scan.pdf', ...plan },
+      ],
+    }
+    vi.mocked(readArchiveAttachment).mockRejectedValueOnce(new AttachmentUnreadableError())
+    vi.mocked(uploadDocument).mockImplementationOnce(async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(Number.MAX_SAFE_INTEGER)
+      return { documentId: 'doc_first', status: 'uploaded', filename: 'x' }
+    })
+    const first = await context({}, Date.now() + 120_000)
+    await expect(fileMail(first, many)).rejects.toBeInstanceOf(SliceBudgetSpentError)
+    vi.mocked(Date.now).mockRestore()
+    expect(uploadedNames()).toEqual([`${LEAF} – scan.pdf`])
+
+    vi.mocked(readArchiveAttachment).mockClear()
+    vi.mocked(uploadDocument).mockClear().mockResolvedValueOnce({ documentId: 'doc_second', status: 'uploaded', filename: 'x' })
+    const next = await context({ inflightPosition: 7, inflightFolderId: 'folder_mail' }, undefined, batch(), first.inFlight)
+    const result = await fileMail(next, many)
+
+    expect(vi.mocked(readArchiveAttachment).mock.calls.map(([, , index]) => index)).toEqual([2])
+    expect(uploadedNames()).toEqual([`${LEAF} – scan (2).pdf`])
+    expect(result).toMatchObject({ filesFiled: 2, filesSkipped: 1, skipped: [{ file: 'defekt.pdf', reason: 'unreadable' }] })
+    expect(entryOutcomes()).toMatchObject([
+      { index: 0, filed: false },
+      { index: 1, filed: true, documentId: 'doc_first', documentName: `${LEAF} – scan.pdf` },
+      { index: 2, filed: true, documentId: 'doc_second' },
+    ])
+    vi.mocked(resolveShelfFolderPath).mockReset()
+  })
+
+  it('files every attachment again when the folder of the earlier slice is gone', async () => {
+    vi.mocked(resolveShelfFolderPath).mockResolvedValueOnce(null)
+    const settled = { index: 0, filed: true as const, filename: 'x', documentId: 'doc_first', folderId: 'folder_earlier' }
+    const inFlight = { position: 7, folderId: 'folder_earlier', attachments: [settled] }
+
+    await fileMail(await context({ inflightPosition: 7, inflightFolderId: 'folder_earlier' }, undefined, batch(), inFlight), mail)
+    expect(uploadedNames()).toEqual([`${LEAF} – Plan.pdf`])
   })
 
   it('files nothing into a folder when the import moved on under the slice', async () => {

@@ -106,7 +106,7 @@ const Preview: FC = () => (
 
 export default function RevisionCompareCardPreviewPage() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

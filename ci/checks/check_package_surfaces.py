@@ -8,19 +8,34 @@ import ast
 import re
 import sys
 from pathlib import Path
+from pathlib import PurePosixPath
 
+from repo_files import named_files
 from repo_files import repo_files
 
 EXCLUDED = {"tests/test_check_package_surfaces.py"}
+SHARED = ("ci/checks/check_package_surfaces.py",)
 
 PACKAGES = {
     f"knowledge_layer.{name}": f"packages/knowledge-layer/src/knowledge_layer/{name}"
     for name in ("browse", "catalog", "estate", "read_passage", "search", "vector_store")
 }
+TOP_PACKAGES = {package.partition(".")[0] for package in PACKAGES}
 
 
 def tracked_python(root: Path) -> list[str]:
     return [path for path in repo_files(root, "*.py") if path not in EXCLUDED]
+
+
+def shapes_a_surface(path: str) -> bool:
+    return path.endswith(".py") and PurePosixPath(path).parent.as_posix() in PACKAGES.values()
+
+
+def judged(root: Path, given: list[str]) -> list[str]:
+    named = named_files(root, given, SHARED, "*.py")
+    if named is None or any(shapes_a_surface(path) for path in named):
+        return tracked_python(root)
+    return [path for path in named if path not in EXCLUDED]
 
 
 def surface(root: Path, package: str) -> tuple[set[str], set[str]]:
@@ -59,9 +74,9 @@ def _split(dotted: str) -> tuple[str, str] | None:
 STRING = re.compile(r"(?<![\w.])(" + "|".join(re.escape(p) for p in PACKAGES) + r")\.(\w+)")
 
 
-def missing(source: str, path: str, surfaces: dict[str, tuple[set[str], set[str]]]) -> list[str]:
+def missing(nodes: list[ast.AST], path: str, surfaces: dict[str, tuple[set[str], set[str]]]) -> list[str]:
     found = []
-    for node in ast.walk(ast.parse(source)):
+    for node in nodes:
         if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module in PACKAGES:
             if path.startswith(PACKAGES[node.module] + "/"):
                 continue
@@ -76,10 +91,11 @@ def missing(source: str, path: str, surfaces: dict[str, tuple[set[str], set[str]
     return found
 
 
-def references(source: str, path: str, submodules: dict[str, set[str]]) -> list[tuple[str, str, int, list[str]]]:
+def references(
+    nodes: list[ast.AST], path: str, submodules: dict[str, set[str]]
+) -> list[tuple[str, str, int, list[str]]]:
     owner = _owner(path)
     found = []
-    nodes = list(ast.walk(ast.parse(source)))
     prose = {id(node.value) for node in nodes if isinstance(node, ast.Expr)}
     for node in nodes:
         if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
@@ -118,7 +134,9 @@ def findings(refs: list[tuple[str, str, str, int, list[str]]], exported: dict[st
 
 
 def main(argv: list[str] | None = None) -> int:
-    argparse.ArgumentParser(description="Code outside a package imports its surface.").parse_args(argv)
+    parser = argparse.ArgumentParser(description="Code outside a package imports its surface.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
+    args = parser.parse_args(argv)
     if sys.version_info < (3, 14):
         print("check_package_surfaces.py needs Python 3.14: run .venv/bin/python", file=sys.stderr)
         return 2
@@ -127,13 +145,14 @@ def main(argv: list[str] | None = None) -> int:
     submodules = {package: subs for package, (_names, subs) in surfaces.items()}
     refs = []
     unexported = []
-    for path in tracked_python(root):
+    for path in judged(root, args.paths):
         try:
             source = (root / path).read_text(encoding="utf-8")
-            refs += [(path, *ref) for ref in references(source, path, submodules)]
-            unexported += missing(source, path, surfaces)
+            nodes = list(ast.walk(ast.parse(source))) if any(name in source for name in TOP_PACKAGES) else []
         except (SyntaxError, UnicodeDecodeError):
             continue
+        refs += [(path, *ref) for ref in references(nodes, path, submodules)]
+        unexported += missing(nodes, path, surfaces)
     found = findings(refs, {package: names for package, (names, _subs) in surfaces.items()}) + unexported
     if found:
         print(f"Package surface check FAILED ({len(found)} finding(s)):", file=sys.stderr)

@@ -145,7 +145,7 @@ import { getDb } from '@/lib/db'
 import type { InboxItem } from '@/lib/db/schema/inbox'
 import type { MentionRequest } from '@/lib/db/schema/mention-requests'
 import type { Message } from '@/lib/db/schema/messages'
-import { SHAREABLE_RESOURCE_TYPES, type ResourceRole, type ResourceVisibility, type ShareableResourceType } from '@/lib/db/schema/resource-shares'
+import type { ResourceRole, ResourceVisibility, ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { publishToUsers } from '@/lib/events/bus'
 import {
   archiveInboxItem,
@@ -168,7 +168,7 @@ import {
 } from '@/lib/mentions/service'
 import { resolveResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
-import { SHAREABLE_REGISTRY, describeResource } from '@/lib/sharing/registry'
+import { describeResource } from '@/lib/sharing/registry'
 import { MENTION_LIMIT, consumeLimit } from '@/lib/limits'
 import { allowedDecision } from '@/test-utils/limit-fixtures'
 import {
@@ -287,6 +287,9 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     anchorId: 'msg_1',
     actorUserId: 'user_other',
     groupKey: 'mention.requested:conversation:conv_1:msg_1',
+    matterKey: null,
+    askedBy: null,
+    askedAt: null,
     actionable: true,
     count: 1,
     payload: { subject: 'Brandschutz Halle 3', excerpt: 'Ist das Atrium OIB 2.3?' },
@@ -296,6 +299,7 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     resolvedAt: null,
     archivedAt: null,
     inertAt: null,
+    snoozedUntil: null,
     ...overrides,
   }
 }
@@ -545,10 +549,6 @@ describe('an unregistered resource type (matrix F37)', () => {
 
     expect(findConversationTenancy).not.toHaveBeenCalled()
     expect(listGrantsForResource).not.toHaveBeenCalled()
-  })
-
-  it('registers every declared shareable type, so the list cannot silently drift', async () => {
-    expect(Object.keys(SHAREABLE_REGISTRY).sort()).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
   })
 })
 

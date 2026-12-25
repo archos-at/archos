@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, Pencil } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -10,40 +11,19 @@ import { Item, ItemActions, ItemContent, ItemList, ItemTitle } from '@/component
 import { BudgetMeter } from '@/features/budgets/components/budget-meter'
 import { LimitEditor } from '@/features/budgets/components/limit-editor'
 import { useLocale, useTranslations } from '@/i18n'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatCredits, formatTokens } from '@/lib/format'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 
-type BudgetUnit = 'credit' | 'token'
-
-interface Limits {
-  dailyLimit: number | null
-  monthlyLimit: number | null
-}
-
-interface UsageWindow {
-  amount: number
-  events: number
-}
-
-export interface ProjectUsageView {
-  unit: BudgetUnit
-  day: UsageWindow
-  month: UsageWindow
-  perModel: Array<{ model: string; month: UsageWindow }>
-  projectLimit: Limits | null
-  orgLimit: Limits
-  blockedScope: 'organization' | 'member' | 'project' | null
-}
-
 export interface UsageSettingsProps {
   projectId: string
-  usage: ProjectUsageView
+  usage: ProjectUsage
   canEditLimit: boolean
 }
 
-function effectiveLimit(project: number | null, org: number | null): number | null {
+export function effectiveLimit(project: number | null, org: number | null): number | null {
   if (project === null) return org
   if (org === null) return project
   return Math.min(project, org)
@@ -61,7 +41,7 @@ export function UsageSettings({ projectId, usage, canEditLimit }: UsageSettingsP
       value: onOwnKey ? formatTokens(value, locale) : formatCredits(value, locale),
     })
   const unitWord = tOrg(onOwnKey ? 'budgets.unitTokens' : 'budgets.unitCredits')
-  const limitsLabel = (limits: Limits): string | null => {
+  const limitsLabel = (limits: ProjectUsage['orgLimit']): string | null => {
     const parts: string[] = []
     if (limits.dailyLimit !== null)
       parts.push(`${amountLabel(limits.dailyLimit)}/${tOrg('budgets.perDay')}`)
@@ -83,12 +63,14 @@ export function UsageSettings({ projectId, usage, canEditLimit }: UsageSettingsP
     <div className="flex flex-col gap-6">
       <SettingsPanel title={t('project.usage.title')} description={t('project.usage.description')}>
         <div className="flex flex-col gap-5">
-          {blocked && (
-            <Alert variant="destructive">
-              <AlertTriangle />
-              <AlertDescription>{blocked}</AlertDescription>
-            </Alert>
-          )}
+          <Arrival>
+            {blocked && (
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertDescription>{blocked}</AlertDescription>
+              </Alert>
+            )}
+          </Arrival>
 
           {/* `spend-viz` scopes the validated meter tokens (globals.css). */}
           <div className="spend-viz grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -54,6 +54,7 @@ export const fakePdfjsRuntime = (state: FakePdfState) => ({
           numPages: state.pages.length,
           getPage: (number: number) =>
             (state.pageGate ?? Promise.resolve()).then(() => ({
+              userUnit: 1,
               getViewport: ({ scale }: { scale: number }) => ({
                 width: FAKE_PAGE_WIDTH * scale,
                 height: FAKE_PAGE_HEIGHT * scale,

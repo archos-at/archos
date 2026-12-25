@@ -77,6 +77,21 @@ describe.skipIf(!url)('inbox paging against Postgres', () => {
     }
   })
 
+  it('finds who still holds an open notice among the people asked for, whoever else was told before them', async () => {
+    const groupKey = `base_knowledge.new_edition:organization:${ORG}:b1600`
+    const told = ['user_anna', ...Array.from({ length: 50 }, (_, index) => `user_former_${index}`), 'user_ben']
+    await asMe(async () => {
+      for (const [index, recipient] of told.entries()) {
+        await db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable, created_at)
+          values (${ORG}, ${recipient}, 'base_knowledge.new_edition', 'organization', ${ORG}, ${groupKey}, true,
+                  timestamptz '2026-10-01 10:00:00+00' + ${index}::bigint * interval '1 second')`)
+      }
+    })
+    expect(await asMe(() => repo.openRecipientsOfGroup(ORG, groupKey, ['user_ben', 'user_new']))).toEqual(['user_ben'])
+    expect(await asMe(() => repo.openRecipientsOfGroup(ORG, groupKey))).toEqual(told)
+  })
+
   it('orders by the stored microsecond, then by id', async () => {
     const all = await asMe(() => repo.listInboxItems(ORG, ME, { limit: 100, types: repo.EVERY_INBOX_TYPE }))
     const keys = all.map((row) => [BigInt(row.listedAtMicros ?? '0'), row.id] as const)
@@ -533,8 +548,7 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
   const keysOf = (rows: readonly { groupKey: string }[]) => rows.map((row) => row.groupKey.split('/').at(-1))
   const list = (filter: import('./repository').InboxListFilter) =>
     as(ME, () => repo.listInboxItems(COUNT_ORG, ME, { filter, limit: 100, types: repo.EVERY_INBOX_TYPE }))
-  /** A request somebody settled before it was opened is news. */
-  const UNREAD_NEWS = ['news', 'settled']
+  const UNREAD_NEWS = ['news']
   const WAITING = ['due-first', 'due-next-newer', 'due-next', 'due-later', 'undated-new', 'undated-old', 'due-nonsense']
 
   it('lists what waits by its due day, then the undated newest first', async () => {
@@ -542,11 +556,35 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     expect(keysOf(await list('pending'))).toEqual(WAITING)
   })
 
-  it('counts each list as long as it is, and the bell as what waits and the unread news, nothing in both', async () => {
+  /** No row here names who asked, so they all wait for the one the agent stands for. */
+  const ASKERS = 1
+
+  it('counts each list as long as it is, and the bell as who waits and the unread news', async () => {
     const counts = await as(ME, () => repo.countInboxFilters(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))
-    expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: UNREAD_NEWS.length })
+    expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: UNREAD_NEWS.length, later: 0 })
     expect(counts.requests + counts.news).toBe((await list('all')).length)
-    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: counts.requests, unread: counts.unread })
+    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: ASKERS, unread: counts.unread })
+  })
+
+  it('counts what waits by the kind of work, for this person in this office alone', async () => {
+    const waiting = (organizationId: string, userId: string) =>
+      as(userId, () => repo.countRequestsByWork(organizationId, userId, { types: repo.EVERY_INBOX_TYPE }))
+    expect(await waiting(COUNT_ORG, ME)).toEqual({ reviews: 0, taskRuns: 0, otherRequests: 0 })
+    await as(ME, () => db.execute(sql`update inbox_items set type = 'document.review_requested' where group_key = ${`${COUNT_ORG}/due-first`}`))
+    await as(ME, () => db.execute(sql`update inbox_items set type = 'task_run.waiting' where group_key in (${`${COUNT_ORG}/due-next`}, ${`${COUNT_ORG}/news`})`))
+    expect(await waiting(COUNT_ORG, ME)).toEqual({ reviews: 1, taskRuns: 1, otherRequests: 0 })
+    expect(await waiting(COUNT_ORG, OTHER)).toEqual({ reviews: 0, taskRuns: 0, otherRequests: 0 })
+    expect(await waiting(ORG, ME)).toEqual({ reviews: 0, taskRuns: 0, otherRequests: 0 })
+    await as(ME, () => db.execute(sql`update inbox_items set type = 'annotation.assigned_to_you' where organization_id = ${COUNT_ORG}`))
+  })
+
+  it('lists what came since a day, read in the office’s time zone', async () => {
+    const came = async (day: string, timeZone: string) =>
+      (await as(ME, () => repo.listInboxItems(COUNT_ORG, ME, { filter: 'all', limit: 100, types: repo.EVERY_INBOX_TYPE, since: { day, timeZone } }))).length
+    const all = (await list('all')).length
+    expect(await came('2026-12-20', 'Europe/Vienna')).toBe(all)
+    expect(await came('2026-12-21', 'Europe/Vienna')).toBe(0)
+    expect(await came('2026-12-21', 'Pacific/Kiritimati')).toBe(all)
   })
 
   it('pages through what waits without losing or repeating a row', async () => {
@@ -573,10 +611,10 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     const unopened = async (filter: 'news' | 'requests') => (await list(filter)).filter((row) => row.readAt === null && row.inertAt === null).length
     const waiting = await unopened('requests')
     expect(await readUpTo(newest!.updatedAt)).toBe(1)
-    expect(keysOf((await list('archived')).filter((row) => row.readAt === null))).toEqual(['put-away'])
+    expect(keysOf((await list('archived')).filter((row) => row.readAt === null)).sort()).toEqual(['gone', 'put-away', 'settled'])
     expect(await unopened('news')).toBe(0)
     expect(await unopened('requests')).toBe(waiting)
-    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: WAITING.length, unread: 0 })
+    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: ASKERS, unread: 0 })
     expect(await as(OTHER, () => repo.countInboxBadge(COUNT_ORG, OTHER, repo.EVERY_INBOX_TYPE))).toEqual({ pending: 1, unread: 0 })
   })
 })

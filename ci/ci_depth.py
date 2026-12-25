@@ -7,7 +7,7 @@ import os
 import sys
 from collections.abc import Callable
 
-from reuse_green_run import github_get
+from github_api import github_get
 
 FULL_LABEL = "ci:full"
 

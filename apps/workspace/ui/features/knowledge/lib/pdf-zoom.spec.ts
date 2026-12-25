@@ -12,6 +12,7 @@ import {
   stepZoom,
   twoFingerTapZoom,
   viewerKeyAction,
+  pageWidthWithin,
 } from './pdf-zoom'
 
 const key = (key: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean } = {}) => ({
@@ -169,5 +170,18 @@ describe('viewerKeyAction', () => {
 
   it('stays out of the way of Alt chords', () => {
     expect(viewerKeyAction(key('PageDown', { altKey: true }), outside)).toBeNull()
+  })
+})
+
+describe('pageWidthWithin', () => {
+  it('fills the column with a full page and leaves a tiny one readable instead of huge', () => {
+    expect(pageWidthWithin({ targetWidth: 800, pageWidth: 595, zoom: 1 })).toBe(800)
+    const tiny = pageWidthWithin({ targetWidth: 800, pageWidth: 60, zoom: 1 })
+    expect(tiny).toBeLessThan(200)
+    expect(pageWidthWithin({ targetWidth: 1600, pageWidth: 60, zoom: 2 })).toBe(tiny * 2)
+  })
+
+  it('takes the column until the page is known', () => {
+    expect(pageWidthWithin({ targetWidth: 800, pageWidth: null, zoom: 1 })).toBe(800)
   })
 })

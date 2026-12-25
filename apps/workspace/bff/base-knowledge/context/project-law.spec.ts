@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -37,6 +38,7 @@ import { lawOf, projectLawFor } from './project-law'
 import { knowledgeContextForTurn } from './service'
 import { AT_SETUP_RECORDS } from '@/lib/project-intake/at-setup.fixtures'
 import { knowledgeContextSchema } from './wire'
+import { contextUse } from './wire.fixtures'
 import { BINDING_HEADER } from '../chain/text'
 
 const PRODUCTION_ONLY = {
@@ -81,14 +83,14 @@ const graphAt = (coverageLevel: 'open' | 'core') => {
   return { ...graph, editions }
 }
 
-describe('projectLawFor', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    officeTimeZone.mockResolvedValue('Europe/Vienna')
-    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
-    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
-  })
+beforeEach(() => {
+  vi.clearAllMocks()
+  officeTimeZone.mockResolvedValue('Europe/Vienna')
+  readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
+  findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
+})
 
+describe('projectLawFor', () => {
   it('names in core coverage the law the turn reads, binding, with its title, designation and edition', async () => {
     loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
     const law = await projectLawFor('org_at', 'project_wien')
@@ -147,7 +149,19 @@ describe('projectLawFor', () => {
     findProjectProfileInOrg.mockResolvedValue(placedWith([]))
     const turn = await knowledgeContextForTurn('org_at', 'project_offen')
     expect(turn.uses.find((use) => use.workId === 'work:oib-rl-2-1')?.applicability).toMatchObject({ verdict: 'check', open: ['uses'] })
-    expect(turn.text).toContain("applies only if the building's uses put it in scope, which the project does not state yet")
+    expect(turn.text).toContain("applies only if the building's uses put it in scope, which nobody has confirmed for the project yet")
+  })
+
+  it('keeps a guideline open while its deciding fact is only an estimate, whichever way the estimate points', async () => {
+    loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
+    const placed = placedWith([]).profile
+    const { 'uses@bldg1': _uses, ...site } = placed.facts
+    for (const estimate of ['residential', 'production']) {
+      const guess = { value: [estimate], confidence: 'assumption', source: 'onboarding_default', updatedAt: '2026-11-10T00:00:00.000Z' }
+      findProjectProfileInOrg.mockResolvedValue({ profile: { ...placed, facts: site, assumptions: { 'uses@bldg1': guess } } })
+      const law = await projectLawFor('org_at', 'project_schaetzung')
+      expect(law.uses.find((use) => use.workId === 'work:oib-rl-2-1')?.applicability, estimate).toMatchObject({ verdict: 'check', open: ['uses'] })
+    }
   })
 
   it('names nothing where the office is not entitled to the site’s country, and reads no graph', async () => {
@@ -167,13 +181,6 @@ describe('projectLawFor', () => {
 })
 
 describe('the one payload a turn reads (ADR-0175)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    officeTimeZone.mockResolvedValue('Europe/Vienna')
-    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
-    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
-  })
-
   it('names each use and carries its work’s identifiers at its source, by scheme', async () => {
     loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
     const context = await knowledgeContextForTurn('org_at', 'project_wien')
@@ -217,15 +224,13 @@ describe('lawOf', () => {
   it.each(['organization_unplaced', 'site_unknown', 'not_entitled', 'knowledge_unavailable', 'none'] as const)(
     'names nothing where the gate is %s, whatever the context holds',
     (state) => {
-      const use = { workId: 'work:x', editionId: null, role: 'binding' as const, qualifier: null, via: 'territory' as const, date: '2026-11-10', freshness: 'current' as const, lastCheckedAt: null, connectsBy: ['site' as const], labels: [], corpusFiles: [], title: 'X', designation: null, editionLabel: null, issuer: null, sourceRefs: [], sourceUrl: null, route: null, roleSince: null, language: null, textStatus: null, applicability: null, relatedEditionId: null, scopeTerms: [] }
-      const context = { gate: { state, reason: null, leaves: [] }, packs: [], chains: {}, date: '2026-11-10', procedures: [], uses: [use], text: null, retrieval: { countries: [] } }
+      const context = { gate: { state, reason: null, leaves: [] }, packs: [], chains: {}, date: '2026-11-10', procedures: [], uses: [contextUse('X', 'one')], text: null, retrieval: { countries: [] } }
       expect(lawOf(context, AT_SETUP_RECORDS)).toEqual({ gate: state, uses: [], factLabels: {} })
     },
   )
 
   it('shows the first uses the page holds where a site has more, binding first, and the page still parses', () => {
-    const use = (index: number) => ({ workId: `work:std-${index}`, editionId: `edition:std-${index}`, role: 'binding' as const, qualifier: null, via: 'relation' as const, date: '2026-11-10', freshness: 'current' as const, lastCheckedAt: null, connectsBy: ['site' as const], labels: [], corpusFiles: [], title: 'X', designation: null, editionLabel: null, issuer: null, sourceRefs: [], sourceUrl: null, route: null, roleSince: null, language: null, textStatus: null, applicability: null, relatedEditionId: null, scopeTerms: [] })
-    const uses = Array.from({ length: MAX_PROJECT_LAW_USES + 5 }, (_, index) => use(index))
+    const uses = Array.from({ length: MAX_PROJECT_LAW_USES + 5 }, (_, index) => contextUse('X', 'one', { workId: `work:std-${index}` }))
     const context = { gate: { state: 'core' as const, reason: null, leaves: [] }, packs: [], chains: {}, date: '2026-11-10', procedures: [], uses, text: null, retrieval: { countries: [] } }
     const law = projectLawSchema.parse(lawOf(context, AT_SETUP_RECORDS))
     expect(law.uses.map((entry) => entry.workId)).toEqual(uses.slice(0, MAX_PROJECT_LAW_USES).map((entry) => entry.workId))

@@ -2,11 +2,12 @@ import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { answerPoint } from '@/lib/annotations/answer-point'
-import type { DueRange } from '@/lib/annotations/project-repository'
 import { ApiError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { withAssigneeNamed } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
+import { userHoldsAnyProjectPermission } from '@/lib/authz/any-project-permission'
 import { PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { assertMayWidenConversation } from '@/lib/conversations/audience-widening'
@@ -27,11 +28,12 @@ import {
   insertProjectIssue,
   listIssueReplies,
   listIssuesOfConversation,
-  listOpenProjectIssues,
+  listProjectIssues,
   TooManyOpenIssuesError,
   TooManyRepliesError,
   updateProjectIssue,
   type ProjectIssueChanges,
+  type ProjectIssueFilter,
 } from './repository'
 import { ISSUE_REFUSAL, MAX_OPEN_PROJECT_ISSUES, MAX_REPLIES_PER_ISSUE } from './vocabulary'
 import type {
@@ -45,11 +47,9 @@ import type {
   ProjectIssueView,
   UpdateProjectIssueRequest,
 } from './wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 type Directory = ReadonlyMap<string, DirectoryPerson>
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const nameOf = (directory: Directory, userId: string | null): string | null =>
   userId ? (directory.get(userId)?.name ?? null) : null
@@ -93,12 +93,8 @@ async function refusedAsNo<T>(read: Promise<T>): Promise<T | null> {
   }
 }
 
-async function maySettle(organizationId: string, projectId: string, userId: string): Promise<boolean> {
-  for (const permission of DOCUMENT_WRITE_PERMISSIONS) {
-    if (await userHoldsProjectPermission({ organizationId }, projectId, userId, permission)) return true
-  }
-  return false
-}
+const maySettle = (organizationId: string, projectId: string, userId: string): Promise<boolean> =>
+  userHoldsAnyProjectPermission({ organizationId }, projectId, userId, DOCUMENT_WRITE_PERMISSIONS)
 
 async function requireAssignee(session: AuthorizedSession, projectId: string, userId: string): Promise<void> {
   if (await maySettle(session.organizationId, projectId, userId)) return
@@ -144,8 +140,9 @@ function handedAnswer(message: { content: string; metadata: unknown; createdAt: 
 export async function handOverAnswer(
   session: AuthorizedSession,
   projectId: string,
-  input: CreateProjectIssueRequest
+  request: CreateProjectIssueRequest
 ): Promise<{ issue: ProjectIssueView }> {
+  const input = withAssigneeNamed(request, session)
   await requireIssueWrite(session, projectId)
   const access = await requireResourceAccess(session, 'conversation', input.conversationId, 'viewer')
   if (!roleSatisfies(access.role, 'collaborator')) {
@@ -242,8 +239,9 @@ export async function changeProjectIssue(
   session: AuthorizedSession,
   projectId: string,
   issueId: string,
-  input: UpdateProjectIssueRequest
+  request: UpdateProjectIssueRequest
 ): Promise<{ issue: ProjectIssueView }> {
+  const input = withAssigneeNamed(request, session)
   await requireIssueWrite(session, projectId)
   const existing = await findProjectIssue(session.organizationId, projectId, issueId)
   if (!existing) throw new NotFoundError()
@@ -324,13 +322,12 @@ export async function listIssuesOfChat(session: AuthorizedSession, projectId: st
   return rows.flatMap((row) => (row.answerMessageId ? [{ ...toView(row, directory), messageId: row.answerMessageId }] : []))
 }
 
-/** For a caller that has already checked `project:view`. */
-export async function openIssuesOf(
+export async function issuesOfViewableProjects(
   session: AuthorizedSession,
-  projectId: string,
-  filter: { assigneeUserId: string | null; due: DueRange | null }
+  projectIds: readonly string[],
+  filter: ProjectIssueFilter
 ): Promise<ProjectIssueView[]> {
-  const rows = await listOpenProjectIssues(session.organizationId, projectId, filter)
+  const rows = await listProjectIssues(session.organizationId, projectIds, filter)
   if (rows.length === 0) return []
   const directory = await loadOrganizationDirectory(session.organizationId)
   return rows.map((row) => toView(row, directory))

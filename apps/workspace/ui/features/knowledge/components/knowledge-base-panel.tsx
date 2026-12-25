@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { AlertCircle, Eye, FileSearch, FileText, FolderOpen, Layers, RotateCcw } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,7 +22,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatCard } from '@/components/ui/stat-card'
 import { getKnowledgeBase } from '@/adapters/api/knowledge-client'
-import { DocumentStatusBadge, documentStatusVariant, fileTypeIcon } from '@/features/documents/components/document-status'
+import { DocumentStatusBadge, fileTypeIcon, isCitable } from '@/features/documents/components/document-status'
 import { useLocale, useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import type { KnowledgeBaseStatus, KnowledgeFile, KnowledgeFileState } from '@/lib/knowledge/service'
@@ -183,9 +185,7 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
     const corpusRequest = getKnowledgeBase()
     const documentsRequest = fetchListingPages<ProjectDocument>(
       `/api/documents?projectId=${encodeURIComponent(projectId)}`
-    )
-      .then(({ documents }) => documents)
-      .catch(() => [] as ProjectDocument[])
+    ).then(({ documents }) => documents)
 
     return Promise.all([corpusRequest, documentsRequest])
       .then(([corpus, docs]) => {
@@ -210,26 +210,28 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
         status.summary.removed +
         status.summary.inconsistent
     : 0
-  const readyProjectDocs = documents.filter((doc) => documentStatusVariant(doc.status) === 'success').length
+  const readyProjectDocs = documents.filter(isCitable).length
   const indexed = status ? status.summary.ingested + readyProjectDocs : 0
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6 md:px-8">
       {isLoading && <LoadingSkeleton />}
 
-      {!isLoading && hasError && (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" aria-hidden />
-          <AlertTitle>{t('error.title')}</AlertTitle>
-          <AlertDescription className="flex flex-col items-start gap-3">
-            {t('error.description')}
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              <RotateCcw className="size-3.5" aria-hidden />
-              {t('error.retry')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {!isLoading && hasError && (
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" aria-hidden />
+            <AlertTitle>{t('error.title')}</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+              {t('error.description')}
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                <RotateCcw className="size-3.5" aria-hidden />
+                {t('error.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       {!isLoading && !hasError && status && (
         <>
@@ -306,9 +308,11 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
         </>
       )}
 
-      {viewerFile && (
-        <PdfViewerDialog open onOpenChange={(open) => !open && setViewerFile(null)} fileName={viewerFile} />
-      )}
+      <WhileOpen value={viewerFile}>
+        {(fileName, stands) => (
+          <PdfViewerDialog open={stands} onOpenChange={(open) => !open && setViewerFile(null)} fileName={fileName} />
+        )}
+      </WhileOpen>
     </div>
   )
 }

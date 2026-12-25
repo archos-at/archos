@@ -28,6 +28,7 @@ import {
   findFolderCandidates,
   insertDocumentBinRun,
   updateDocumentBinRun,
+  type BinCandidate,
 } from './repository'
 import { getDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from './service'
 
@@ -76,7 +77,17 @@ function runRow(patch: Partial<DocumentBinRun> = {}): DocumentBinRun {
   }
 }
 
-const projectDoc = (id: string) => ({ id, scope: 'project', projectId: PROJECT, ownerUserId: null })
+const projectDoc = (id: string): BinCandidate => ({
+  id,
+  organizationId: 'org_1',
+  scope: 'project',
+  projectId: PROJECT,
+  ownerUserId: null,
+  folderId: null,
+  filename: `${id}.pdf`,
+  contentType: 'application/pdf',
+  authoredBy: 'user',
+})
 
 describe('startDocumentBinRun', () => {
   beforeEach(() => {
@@ -94,6 +105,7 @@ describe('startDocumentBinRun', () => {
     ])
     const view = await startDocumentBinRun(session, { documentIds: [A], folderIds: [FOLDER, GONE] })
     expect(findFolderCandidates).toHaveBeenCalledWith('org_1', [FOLDER, GONE])
+    expect(assertMayDelete, 'a folder is never a page').toHaveBeenCalledWith(session, [])
     expect(insertDocumentBinRun).toHaveBeenCalledWith(
       expect.objectContaining({ documentIds: [A], folderIds: [FOLDER], folderRefusals: [{ folderId: GONE, reason: 'gone' }] })
     )
@@ -114,7 +126,7 @@ describe('startDocumentBinRun', () => {
 
     expect(findBinCandidates).toHaveBeenCalledWith('org_1', 'user_1', [A, B, HIDDEN])
     expect(binPolicyOf).toHaveBeenCalledWith({ kind: 'project', projectId: PROJECT })
-    expect(assertMayDelete).toHaveBeenCalledWith(session)
+    expect(assertMayDelete).toHaveBeenCalledWith(session, [projectDoc(A), projectDoc(B)])
     expect(insertDocumentBinRun).toHaveBeenCalledWith(
       expect.objectContaining({ scope: 'project', projectId: PROJECT, documentIds: [A, B], refusals: [{ documentId: HIDDEN, reason: 'gone' }] })
     )
@@ -123,7 +135,7 @@ describe('startDocumentBinRun', () => {
   })
 
   it('refuses files from two shelves', async () => {
-    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A), { id: B, scope: 'office_shelf', projectId: null, ownerUserId: null }])
+    vi.mocked(findBinCandidates).mockResolvedValue([projectDoc(A), { ...projectDoc(B), scope: 'office_shelf', projectId: null }])
     await expect(startDocumentBinRun(session, { documentIds: [A, B] })).rejects.toMatchObject({ status: 400 })
     expect(insertDocumentBinRun).not.toHaveBeenCalled()
   })
@@ -136,10 +148,11 @@ describe('startDocumentBinRun', () => {
   })
 
   it('bins on the requester’s own shelf too, through its policy, which checks the personal shelf door', async () => {
-    vi.mocked(findBinCandidates).mockResolvedValue([{ id: A, scope: 'personal', projectId: null, ownerUserId: 'user_1' }])
+    const own: BinCandidate = { ...projectDoc(A), scope: 'personal', projectId: null, ownerUserId: 'user_1' }
+    vi.mocked(findBinCandidates).mockResolvedValue([own])
     await startDocumentBinRun(session, { documentIds: [A] })
     expect(binPolicyOf).toHaveBeenCalledWith({ kind: 'personal', userId: 'user_1' })
-    expect(assertMayDelete).toHaveBeenCalledWith(session)
+    expect(assertMayDelete).toHaveBeenCalledWith(session, [own])
     expect(insertDocumentBinRun).toHaveBeenCalledWith(expect.objectContaining({ scope: 'personal', projectId: null }))
   })
 

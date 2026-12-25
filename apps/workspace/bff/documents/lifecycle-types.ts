@@ -2,26 +2,18 @@ import { z } from 'zod'
 import { DOCUMENT_LIFECYCLES, DOCUMENT_VERSION_ORIGINS, DOCUMENT_VERSION_STANDINGS } from './lifecycle-vocabulary'
 import { mailOriginViewSchema } from './mail-origin-schema'
 
-export { mailOriginViewSchema } from './mail-origin-schema'
-
 export const NOT_AGENT_OWN = 'not-agent-own'
 export {
-  REVIEW_QUEUE_ROLES,
   reviewQueueQuerySchema,
   type ReviewQueueQuery,
   type ReviewQueueResponse,
 } from './review-queue-types'
 
 export {
-  DOCUMENT_LIFECYCLES,
-  DOCUMENT_SUBMIT_ACTORS,
-  DOCUMENT_VERSION_ORIGINS,
   DOCUMENT_VERSION_STANDINGS,
   DOCUMENT_VERSION_STATES,
-  OPEN_DOCUMENT_VERSION_STATES,
   WRITTEN_DOCUMENT_VERSION_STATES,
   type DocumentLifecycle,
-  type DocumentSubmitActor,
   type DocumentVersionOrigin,
   type DocumentVersionStanding,
   type DocumentVersionState,
@@ -34,13 +26,10 @@ export {
   DOCUMENT_VERSION_TRANSITIONS,
   findDocumentVersionTransition,
   transitionsForOp,
-  type DocumentLifecycleAuditAction,
   type DocumentLifecyclePermission,
   type DocumentVersionEffect,
   type DocumentVersionOp,
   type DocumentVersionTransition,
-  type RoundPosition,
-  type TransitionActor,
 } from './lifecycle-transitions'
 
 export const MAX_REVIEW_COMMENT_LENGTH = 4000
@@ -235,11 +224,3 @@ export const documentArchiveResponseSchema = z.object({
 })
 
 export type DocumentArchiveResponse = z.infer<typeof documentArchiveResponseSchema>
-
-export const DOCUMENT_LIFECYCLE_WIRE_SCHEMAS = {
-  replaceContentRequest: replaceContentRequestSchema,
-  submitRequest: submitRequestSchema,
-  documentVersionView: documentVersionViewSchema,
-  documentVersionListResponse: documentVersionListResponseSchema,
-  documentVersionResponse: documentVersionResponseSchema,
-} as const

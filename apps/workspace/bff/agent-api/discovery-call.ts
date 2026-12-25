@@ -1,11 +1,12 @@
 import 'server-only'
 
 import { withConversationOrigin } from './operation-origin'
-import { ownShelfReadable } from './own-shelf'
+import { ownShelfReadable, reachOf } from './own-shelf'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { ApiError } from '@/lib/api/errors'
 import { type BackendOperation, callBackendOperation } from './backend-operations'
 import { actingDoorOf } from './call-origin'
+import { needsPersonDetailsSchema } from '@/lib/connectors/wire'
 import { kindOf } from '@/lib/conversation-context/types'
 import { NOT_AGENT_OWN } from '@/lib/documents/lifecycle-types'
 import { doorCallTrace, traceparentOf } from '@/lib/langfuse/tool-call-trace'
@@ -18,11 +19,12 @@ import {
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
-import { FAILED_HERE, NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
+import { NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
 import { inputRefusal, notRun, routingRefusal } from './input-refusal'
 import { versionConflict } from './version-conflict'
 import { changedOnFailure, nextStepAfter } from './after-refusal'
 import { correctedCall, shownTo, unknownOperation } from './unknown-operation'
+import { READ_REFUSALS } from './conversation-audience'
 import { backendInputRefusal } from './backend-input'
 import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
@@ -30,14 +32,14 @@ import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { fromBackendResult, fromOperationResult, said, withRecords } from './discovery-results'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
-import { type AgentOperation, annotationsOf } from './operation'
+import { type AgentOperation, PERSONAL_SHELF, annotationsOf } from './operation'
 import { doorNameOf, findMergedOperation, renamedTo } from './catalog'
 import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
 import { valuesBefore } from './read-before'
 import { type ProposalBudget, RUN_PROPOSALS_SPENT, returnProposal, takeProposal } from './proposal-budget'
-import { shelfWordOfSearch } from './shelf-word'
+import { SHELF_WORD, shelfWordOfSearch } from './shelf-word'
 import type { ActingTurn } from './acting-session'
 import {
   callDecision,
@@ -63,6 +65,7 @@ function turnOf(principal: AgentPrincipal): ActingTurn | undefined {
     conversationId: principal.conversationId,
     answerMessageId: principal.answerMessageId ?? null,
     focus: principal.decision?.focus ?? null,
+    kind: principal.decision?.kind ?? null,
   }
 }
 
@@ -100,6 +103,7 @@ export async function runBackendOperation(
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
+    const ownShelf = !turn && ownShelfReadable(ctx) && (projectId === undefined || input[SHELF_WORD] === PERSONAL_SHELF)
     if (op.countsLooks) look = await takeLook(principal, Date.now())
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
@@ -107,6 +111,7 @@ export async function runBackendOperation(
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
       ...(look ? { looks: look.before } : {}),
+      ...(ownShelf ? { ownShelf: true as const } : {}),
       ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
     if (result.ok) shown = result.body
@@ -168,39 +173,13 @@ export async function readOperationBody(
   if ('refusal' in routed) return { refusal: routingRefusal(found, { ...given }, routed, shownTo(ctx.principal, found)), status: 400 }
   const { op, input } = routed
   if (!annotationsOf(op).readOnlyHint || callDecision(ctx.principal, op) !== 'run') return notARead
-  const startedAt = Date.now()
-  const record = (status: number) =>
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
-  try {
-    const refused = await readGateFor(ctx.principal).beforeRead(op, input)
-    if (refused) {
-      record(403)
-      return { refusal: refused, status: 403 }
-    }
-    const turn = turnOf(ctx.principal)
-    const result = await callOperation(op, withConversationOrigin(op, input, ctx.principal.conversationId), ctx.principal.session, 'agent', {
-      ownShelfReadable: ownShelfReadable(ctx),
-      ...(turn ? { turn } : {}),
-    })
-    const late = result.ok ? await readGateFor(ctx.principal).afterRead(op, input) : null
-    record(late ? 403 : result.status)
-    if (!result.ok) return { refusal: withFirstWords(result.status, problemOf(result.status, result.body).detail), status: result.status }
-    if (late) return { refusal: late, status: 403 }
-    return { body: result.body }
-  } catch (error) {
-    if (error instanceof OperationInputError) {
-      record(400)
-      return { refusal: inputRefusal(op, error), status: 400 }
-    }
-    if (error instanceof ApiError) {
-      record(error.status)
-      return { refusal: withFirstWords(error.status, error.message), status: error.status }
-    }
-    console.error('[mcp] operation read failed', op.name, error)
-    record(500)
-    return { refusal: `${FAILED_HERE} ${name} did not answer. ${NOTHING_CHANGED}`, status: 500 }
-  }
+  const outcome = await executeOperation(ctx, op, input)
+  if ('refusal' in outcome) return { refusal: textOf(outcome.refusal), status: outcome.status }
+  const { ok, status, body } = outcome.result
+  return ok ? { body } : { refusal: withFirstWords(status, problemOf(status, body).detail), status }
 }
+
+const textOf = (result: CallToolResult): string => result.content.map((block) => (block.type === 'text' ? block.text : '')).join('')
 
 export async function runOperation(ctx: McpCallContext, name: string, given: OperationInput, page?: number): Promise<CallToolResult> {
   const startedAt = Date.now()
@@ -255,13 +234,15 @@ export async function runRoute(
   const before = faultsOf(op, checkedInput(op, input)).length === 0 ? await valuesBefore(ctx, op, input) : undefined
   const outcome = await executeOperation(ctx, op, input, startedAt)
   if ('refusal' in outcome) return outcome.refusal
-  if (isOthersWorkRefusal(ctx.principal, outcome.result)) {
+  const waiting = waitsForPerson(ctx.principal, outcome.result)
+  if (waiting) {
     return proposeCall(
       ctx,
       op,
       input,
       (status) => recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'propose', status, startedAt }),
       calledAs,
+      waiting.summary,
     )
   }
   if (!outcome.result.ok) {
@@ -270,8 +251,9 @@ export async function runRoute(
   }
   const task = ctx.answersRunsAsTasks ? startedRunTask(op.name, input.params?.id, outcome.result.body) : null
   if (task) return task
+  const printing = { page, before: outcome.result.replayed ? undefined : before, mayCall: (next: AgentOperation) => canSee(ctx.principal, next) }
   return withRenamedNotice(
-    fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) }),
+    fromOperationResult(op, outcome.result, input, undefined, printing),
     requested
   )
 }
@@ -301,10 +283,12 @@ export function codeRunOf(ctx: McpCallContext, meta: Readonly<Record<string, unk
   return meta?.[CODE_RUN_META_KEY] === true ? { ...ctx, codeRun: true } : ctx
 }
 
-function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult): boolean {
-  if (principal.credential !== 'turn' || result.status !== 403 || !isRecord(result.body)) return false
-  const details = result.body.details
-  return isRecord(details) && details.reason === NOT_AGENT_OWN
+function waitsForPerson(principal: AgentPrincipal, result: OperationResult): { summary?: string } | null {
+  if (principal.credential !== 'turn' || result.status !== 403 || !isRecord(result.body)) return null
+  const { details } = result.body
+  if (isRecord(details) && details.reason === NOT_AGENT_OWN) return {}
+  const asked = needsPersonDetailsSchema.safeParse(details)
+  return asked.success ? { summary: asked.data.summary } : null
 }
 
 async function filedWithinBudget(budget: ProposalBudget | undefined, file: () => ReturnType<typeof proposeOperation>): Promise<OperationResult> {
@@ -323,13 +307,14 @@ async function proposeCall(
   input: OperationInput,
   record: (status: number) => void,
   called: string,
+  given?: string,
 ): Promise<CallToolResult> {
   const { principal } = ctx
   const budget = ctx.proposals ?? principal.runProposals
   try {
     const parsed = validateOperationInput(op, input)
-    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed }))
-    const filed = await oncePerKey(op, parsed, principal.session, false, file, principal.conversationId ?? '')
+    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed, summary: given }))
+    const filed = await oncePerKey(op, parsed, principal.session, false, file, `proposal:${principal.conversationId ?? ''}`)
     record(filed.status)
     if (!filed.ok) {
       const { error, code } = filed.body as { error: string; code: string }
@@ -340,7 +325,7 @@ async function proposeCall(
       ? `Proposed before under this key: ${oneLine(summary)} (proposal ${proposalId}). It was not proposed again. The person may have decided it since: proposal-get tells.`
       : `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
-    return withRecords(answer, { proposal: { id: proposalId, operation: called, summary } })
+    return withRecords(answer, { proposal: { id: proposalId, operation: op.name, summary, awaited: op.outsideAnswer !== undefined } })
   } catch (error) {
     return operationFailure(op, error, record)
   }
@@ -382,6 +367,7 @@ export async function executeOperation(
     const gate = readGateFor(ctx.principal)
     const agentWrite = ctx.principal.credential === 'turn' && !annotationsOf(op).readOnlyHint
     const refused = agentWrite ? await directWriteRefusal(ctx.principal, op, input) : await gate.beforeRead(op, input)
+    if (refused === READ_REFUSALS.unknown) validateOperationInput(op, input)
     if (refused) {
       record(403, 'FORBIDDEN')
       return { refusal: problemFailure(refused, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }
@@ -390,8 +376,7 @@ export async function executeOperation(
     const result = await callOperation(op, withConversationOrigin(op, input, ctx.principal.conversationId), ctx.principal.session, 'agent', {
       decisionSource: ctx.decisionSource,
       clientId: ctx.principal.clientId ?? undefined,
-      ...actingDoorOf(ctx),
-      ownShelfReadable: ownShelfReadable(ctx),
+      ...reachOf(ctx),
       ...(turn ? { turn } : {}),
     })
     const late = annotationsOf(op).readOnlyHint ? await gate.afterRead(op, input) : null

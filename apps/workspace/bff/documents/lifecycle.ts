@@ -1,8 +1,8 @@
 import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
+import { publishStandingChanged } from '@/lib/documents/standing-live'
 import 'server-only'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
-import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import {
@@ -12,13 +12,10 @@ import {
   type ConversationOrigin,
 } from '@/lib/conversations/restricted-egress'
 import { getAccessibleDocument } from './access'
-import { hasPassedScreening, internalRead, type BytesSupplier } from '@/lib/documents/document-reader'
-import { findDocumentInOrg } from './repository'
-import { DocumentDeletedError } from './unique-conflicts'
-import { files } from '../files/client'
+import { hasPassedScreening, type BytesSupplier } from '@/lib/documents/document-reader'
 import { renderVersionBytes, writeVersionContent, type RenderedVersionBytes } from './version-content'
 import type { Document } from '@/lib/db/schema/documents'
-import { DOCUMENT_VERSION_TRANSITIONS, findDocumentVersionTransition, type DocumentVersionOp } from './lifecycle-types'
+import { findDocumentVersionTransition, type DocumentVersionOp } from './lifecycle-types'
 import { assertDraftMayBecomeCurrent } from './stale-draft'
 import { transitionPosition } from './version-standing'
 import { runEffects, type TransitionInput } from './version-effects'
@@ -36,14 +33,10 @@ import {
   compareAndSwapVersionState,
   findDocumentVersion,
   latestRoundOf,
-  nextVersionNumber,
   promoteVersionToPublished,
-  type DocumentVersionSummary,
 } from './version-repository'
 
 export { toDocumentVersionView } from './version-view'
-export type { CreateVersionInput } from './version-creation'
-export { redispatchPublishedVersion } from './version-ingest'
 export {
   getDocumentVersionView,
   listDocumentVersionViews,
@@ -107,7 +100,7 @@ export async function transitionDocumentVersion(
     ...(currentness.baseVersionId !== undefined ? { baseVersionId: currentness.baseVersionId } : {}),
   }
   const round = reviewRoundFor(transition, session, effectInput)
-  const expected = { state: version.state, round: position.round }
+  const expected = { state: version.state, round: position.round, contentHash: version.contentHash ?? undefined }
   const promoted = transition.promotes
     ? await promoteVersionToPublished(
         versionId,
@@ -126,6 +119,7 @@ export async function transitionDocumentVersion(
     throw new ConflictError('The version changed while you were deciding', { op })
   }
   publishShelfChanged(session.organizationId, documentShelf(document))
+  publishStandingChanged(documentId)
 
   await runEffects({
     session,
@@ -212,51 +206,4 @@ export async function replaceVersionFile(
   return swapped
 }
 
-export async function recordUploadedVersion(
-  session: AuthorizedSession,
-  documentId: string,
-  request?: Request,
-  stored?: UploadedBytes,
-): Promise<DocumentVersion | null> {
-  const document = await findDocumentInOrg(documentId, session.organizationId, internalRead('just-written'))
-  if (!document) return null
-  const bytes = stored ?? document
-  try {
-    return await createDocumentVersion(session, {
-      document,
-      op: 'upload',
-      fileId: fileOf(bytes),
-      contentType: bytes.contentType,
-      fileSize: bytes.fileSize,
-      contentHash: bytes.contentHash,
-      originConversationId: stored?.originConversationId ?? null,
-      request,
-    })
-  } catch (error) {
-    if (error instanceof DocumentDeletedError) return null
-    throw error
-  }
-}
-
-type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | 'contentHash'> & {
-  fileId: string
-  originConversationId?: string | null
-}
-
-export async function recordUploadedVersionOrDiscard(
-  session: AuthorizedSession,
-  documentId: string,
-  request: Request | undefined,
-  stored: UploadedBytes,
-): Promise<DocumentVersion> {
-  const version = await recordUploadedVersion(session, documentId, request, stored)
-  if (version) return version
-  await files.forgetFile(session.organizationId, stored.fileId)
-  throw new DocumentDeletedError(documentId)
-}
-
-export { nextVersionNumber }
 export { createDocumentVersion, forkDraftVersion }
-export type { TransitionInput }
-export { DOCUMENT_VERSION_TRANSITIONS }
-export type { DocumentVersionSummary }

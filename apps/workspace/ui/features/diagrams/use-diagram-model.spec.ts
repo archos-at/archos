@@ -81,7 +81,7 @@ describe('useDiagramModel', () => {
 async function readOthers(count: number, from = 0): Promise<void> {
   for (let i = from; i < from + count; i++) {
     const other = renderHook(() => useDiagramModel(`graph TD\n  N${i} --> M${i}`))
-    await waitFor(() => expect(other.result.current).toBe(MODEL))
+    await waitFor(() => expect(other.result.current).toBe(MODEL), { interval: 1 })
     other.unmount()
   }
 }

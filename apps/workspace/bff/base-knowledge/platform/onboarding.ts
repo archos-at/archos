@@ -64,7 +64,7 @@ async function takenNames(tx: Tx, records: readonly ProposedRecord[]): Promise<P
         record,
         '/corpusFile',
         `names ${record.corpusFile}, which is the text of ${other} (NAME_TAKEN): a file is one record's text.`,
-        'Attach this manifestation its own text under another file name with platform-knowledge-text-import (fileName) or platform-knowledge-text-upload.',
+        'Propose it with corpusFile null, then attach its own text with platform-knowledge-text-import or platform-knowledge-text-upload, which name the file.',
       ),
       index,
     })

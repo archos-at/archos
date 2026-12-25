@@ -37,7 +37,7 @@ function Block({
 function FilesFilterMenuPreview(): JSX.Element {
   const only = useSearchParams()?.get('section') ?? null
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="bg-background min-h-dvh p-10" data-testid="files-filter-menu-dev">
         <p className="text-muted-foreground mb-6 font-mono text-xs">
           /dev/files-filter-menu — Filter + Sortierung

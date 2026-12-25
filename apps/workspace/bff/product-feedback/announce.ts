@@ -19,10 +19,7 @@ export async function findFeedbackRecipients(platformOrganizationId: string): Pr
   const members = await listOrganizationMembersWithRoles(platformOrganizationId)
   return members
     .filter((member) => member.status === 'active')
-    .filter((member) => {
-      const spec = member.roleSlug ? findRoleSpec(member.roleSlug) : null
-      return spec ? spec.permissions.includes(FEEDBACK_TRIAGE_PERMISSION) : false
-    })
+    .filter((member) => member.roles.some((role) => findRoleSpec(role)?.permissions.includes(FEEDBACK_TRIAGE_PERMISSION)))
     .map((member) => member.id)
 }
 

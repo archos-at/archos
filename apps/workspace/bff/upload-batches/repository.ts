@@ -1,9 +1,10 @@
 import 'server-only'
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, max, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, max, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents, type Document } from '@/lib/db/schema/documents'
-import { atInstant } from '@/lib/db/predicates'
+import type { DayInZone } from '@/lib/day-bound'
+import { atInstant, fromDayOn } from '@/lib/db/predicates'
 import {
   uploadBatches,
   type NewUploadBatch,
@@ -15,9 +16,10 @@ import { IN_FLIGHT_DOCUMENT_STATUSES, columnStatuses } from '@/lib/documents/doc
 import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
+import { UPLOAD_BATCH_MAX_FILES } from './batch-wire'
 
 export const UPLOAD_HISTORY_LIMIT = 50
-export const UPLOAD_SUMMARY_DOCUMENT_LIMIT = 500
+const IN_FLIGHT_PER_SWEEP = 500
 
 export async function insertUploadBatch(values: NewUploadBatch): Promise<void> {
   const db = getDb()
@@ -207,7 +209,7 @@ export async function listBatchDocuments(
         and(eq(documents.organizationId, organizationId), eq(documents.uploadBatchId, batchId), documentVisibleTo(reader))
       )
       .orderBy(documents.filename)
-      .limit(UPLOAD_SUMMARY_DOCUMENT_LIMIT)
+      .limit(UPLOAD_BATCH_MAX_FILES)
   )
 }
 
@@ -237,6 +239,46 @@ export async function countBatchDocumentsByStatus(
     .map((row) => ({ batchId: row.batchId, status: row.status, count: Number(row.count) }))
 }
 
+export interface BatchFile {
+  batchId: string
+  id: string
+  name: string
+  folderId: string | null
+}
+
+export async function listFirstBatchFiles(
+  organizationId: string,
+  batchIds: readonly string[],
+  { hiddenFolderIds, reader, perBatch }: { hiddenFolderIds?: readonly string[]; reader: DocumentReader; perBatch: number }
+): Promise<BatchFile[]> {
+  if (batchIds.length === 0) return []
+  return withTenant({ organizationId }, async () => {
+    const ranked = getDb()
+      .select({
+        batchId: sql<string>`${documents.uploadBatchId}`.as('batch_id'),
+        id: documents.id,
+        name: sql<string>`coalesce(${documents.displayName}, ${documents.filename})`.as('name'),
+        folderId: documents.folderId,
+        place: sql<number>`row_number() over (partition by ${documents.uploadBatchId} order by ${documents.createdAt}, ${documents.id})`.as('place'),
+      })
+      .from(documents)
+      .where(
+        and(
+          eq(documents.organizationId, organizationId),
+          inArray(documents.uploadBatchId, [...batchIds]),
+          ...outsideHiddenFolders(hiddenFolderIds),
+          documentVisibleTo(reader)
+        )
+      )
+      .as('ranked')
+    return getDb()
+      .select({ batchId: ranked.batchId, id: ranked.id, name: ranked.name, folderId: ranked.folderId })
+      .from(ranked)
+      .where(lte(ranked.place, perBatch))
+      .orderBy(asc(ranked.batchId), asc(ranked.place))
+  })
+}
+
 export interface UploadBatchPage {
   batches: UploadBatch[]
   nextCursor: DocumentListCursor | null
@@ -245,7 +287,7 @@ export interface UploadBatchPage {
 export async function listProjectUploadBatchPage(
   organizationId: string,
   projectId: string,
-  { cursor }: { cursor?: DocumentListCursor } = {}
+  { cursor, since }: { cursor?: DocumentListCursor; since?: DayInZone | null } = {}
 ): Promise<UploadBatchPage> {
   const db = getDb()
   const at = cursor ? sql`(${cursor.createdAt}::timestamp AT TIME ZONE 'UTC')` : null
@@ -260,6 +302,7 @@ export async function listProjectUploadBatchPage(
         and(
           eq(uploadBatches.organizationId, organizationId),
           eq(uploadBatches.projectId, projectId),
+          ...(since ? [fromDayOn(uploadBatches.createdAt, since)] : []),
           ...(cursor && at
             ? [
                 sql`(${uploadBatches.createdAt} < ${at} OR (${uploadBatches.createdAt} = ${at} AND ${uploadBatches.id} > ${cursor.id}::uuid))`,
@@ -298,11 +341,29 @@ export async function listOpenBatchesBetween(
     .limit(limit)
 }
 
+export async function listOwnOpenBatches(organizationId: string, createdBy: string, createdAfter: Date, limit: number): Promise<UploadBatch[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select()
+      .from(uploadBatches)
+      .where(
+        and(
+          eq(uploadBatches.organizationId, organizationId),
+          eq(uploadBatches.createdBy, createdBy),
+          isNull(uploadBatches.completedAt),
+          gt(uploadBatches.createdAt, createdAfter)
+        )
+      )
+      .orderBy(desc(uploadBatches.createdAt))
+      .limit(limit)
+  )
+}
+
 export async function latestBatchDocumentAt(organizationId: string, batchId: string): Promise<Date | null> {
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
     db
-      .select({ at: max(documents.createdAt) })
+      .select({ at: max(documents.updatedAt) })
       .from(documents)
       .where(and(eq(documents.organizationId, organizationId), eq(documents.uploadBatchId, batchId)))
   )
@@ -338,6 +399,6 @@ export async function listInFlightBatchDocuments(organizationId: string, batchId
           inArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))
         )
       )
-      .limit(UPLOAD_SUMMARY_DOCUMENT_LIMIT)
+      .limit(IN_FLIGHT_PER_SWEEP)
   )
 }

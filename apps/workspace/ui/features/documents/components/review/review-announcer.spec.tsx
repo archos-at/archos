@@ -2,6 +2,7 @@ import { act, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { NOBODY } from '@/lib/annotations/nobodys-doing'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { CanvasAsk } from '../../hooks/use-canvas-ask'
 import type { DocumentReview } from '../../hooks/use-document-review'
@@ -25,8 +26,8 @@ function reviewWith(annotations: Array<Pick<AnnotationView, 'id' | 'number'>>, a
       },
     },
     annotations,
-    piloti: { asks },
-  } as unknown as Pick<DocumentReview, 'room' | 'annotations' | 'piloti'>
+    agent: { asks },
+  } as unknown as Pick<DocumentReview, 'room' | 'annotations' | 'agent'>
   const hint = (event: Omit<Changed, 'kind'>) => act(() => listeners.forEach((listener) => listener({ kind: 'annotations.changed', ...event })))
   return { review, hint }
 }
@@ -72,6 +73,16 @@ describe('ReviewAnnouncer', () => {
 
     act(() => vi.advanceTimersByTime(ANNOUNCE_AFTER_MS))
     expect(region.textContent?.replace('\u200b', '')).toBe(`Anna Berger: new annotation 7. ${PRODUCT_NAME} set 3 proposals`)
+  })
+
+  it('says nothing when marks only moved along with the text they stand on', () => {
+    const { review, hint } = reviewWith([{ id: 'a7', number: 7 }])
+    render(<ReviewAnnouncer review={review} />)
+
+    hint({ annotationIds: ['a7'], change: 'updated', actor: { ...NOBODY } })
+    act(() => vi.advanceTimersByTime(ANNOUNCE_AFTER_MS))
+
+    expect(screen.getByTestId('review-announcer')).toHaveTextContent('')
   })
 
   it('says the same line again when the same thing happens again', () => {

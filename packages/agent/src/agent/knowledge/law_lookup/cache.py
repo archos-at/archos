@@ -5,7 +5,7 @@ import hashlib
 import logging
 from typing import Any
 
-from agent.knowledge.law_lookup.client import Document
+from public_sources.client import Document
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +21,9 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
 
 
-def doc_cache_key(namespace: str, url: str) -> str:
-    return f"{namespace}:doc:v{DOC_TEXT_VERSION}:{_digest(url)}"
+def doc_cache_key(namespace: str, url: str, read_on: str = "") -> str:
+    key = f"{namespace}:doc:v{DOC_TEXT_VERSION}:{_digest(url)}"
+    return f"{key}:{read_on}" if read_on else key
 
 
 def ingested_marker_key(namespace: str, collection: str, url: str) -> str:
@@ -48,8 +49,8 @@ async def cache_set_json(key: str, value: Any, ttl: int) -> None:
         logger.debug("law_lookup cache write failed for %s", key, exc_info=True)
 
 
-async def fetch_document_cached(client, url: str, ttl: int) -> Document:
-    key = doc_cache_key(client.law.namespace, url)
+async def fetch_document_cached(client, url: str, ttl: int, read_on: str = "") -> Document:
+    key = doc_cache_key(client.source.namespace, url, read_on)
     cached = await cache_get_json(key)
     if isinstance(cached, dict) and cached.get("text"):
         return Document(url=cached.get("url", url), title=cached.get("title", ""), text=cached["text"])

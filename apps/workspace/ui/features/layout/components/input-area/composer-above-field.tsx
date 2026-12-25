@@ -1,3 +1,4 @@
+import { Arrival } from '@/components/motion/height-arrival'
 import { Chip } from '@/components/ui/chip'
 import { AnimatePresence, motion } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
@@ -5,6 +6,9 @@ import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerFrameChip } from '@/features/documents/composer-frame-chip'
+import { ConnectorApprovalPanel } from '@/features/chat/open-approval'
+import { QuestionPanel } from '@/features/chat/agent-questions'
+import { faceFamily, useOfficeLook } from '@/features/design-systems/drawing'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
 import { toast } from 'sonner'
 import { openSubjectFile } from '@/features/documents/chat-card-parts'
@@ -19,9 +23,26 @@ function showSubjectFile(controller: InputAreaController): void {
   })
 }
 
+export function ComposerApproval({ controller }: { controller: InputAreaController }) {
+  if (!controller.approvalPanel) return null
+  const { id, ...panel } = controller.approvalPanel
+  return <ConnectorApprovalPanel key={id} {...panel} />
+}
+
 export function ComposerAboveField({ controller }: { controller: InputAreaController }) {
+  const { officeName } = useOfficeLook()
   return (
     <>
+      <Arrival>
+        {controller.questionPanel && !controller.cannotContribute && (
+          <QuestionPanel
+            {...controller.questionPanel}
+            acceptedFiles={controller.fileUploadConfig.acceptedTypes}
+            office={{ name: officeName, familyOf: faceFamily }}
+            onFiles={(files) => void controller.handleFilesSelected(files)}
+          />
+        )}
+      </Arrival>
       <ComposerSubjectBar
         subject={controller.composerSubject}
         projectId={controller.projectId}
@@ -83,12 +104,6 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
           </HeightArrival>
         )}
       </AnimatePresence>
-
-      {/* The destination of the chips above — the composer attaches to the
-                PRIVATE SESSION and cannot be told otherwise, unlike the sources
-                panel, which offers the project corpus as well. Stated in the same
-                words the panel uses (shared primitive), so a user who has seen both
-                surfaces reads one vocabulary rather than two. */}
 
       {/* The narrow card's way to the manage-files sheet: below `@sm` the file
                 count leaves the action row. Not for a viewer, for whom the count is

@@ -53,7 +53,7 @@ export default function SkillComposerPreviewPage(): JSX.Element {
   const [invoked, setInvoked] = useState<SlashCommandSkill>(SKILLS[0])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="skill-composer-preview"
         className="text-foreground mx-auto flex w-full max-w-[680px] flex-col gap-8 p-6"

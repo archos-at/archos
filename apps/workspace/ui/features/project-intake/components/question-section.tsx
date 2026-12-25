@@ -14,58 +14,18 @@ import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import type { IntakeDecision, Need } from '@/lib/project-intake/types'
 import { usePressed } from '../hooks/use-pressed'
 import { questionOfNeed } from '../lib/display'
-import { DocumentHandIn } from './document-hand-in'
-import { IntakeSection } from './intake-atoms'
-import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
-
-export function QuestionSection({
-  questions,
-  canDecide,
-  busy,
-  onDecide,
-  onFiles,
-}: {
-  questions: readonly Need[]
-  canDecide: boolean
-  busy: boolean
-  onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  onFiles: (files: File[], info?: DropInfo) => void
-}): JSX.Element | null {
-  const t = useTranslations(projectIntakeCopy)
-  if (questions.length === 0) return null
-  return (
-    <IntakeSection
-      label={t('questions.heading')}
-      count={questions.length}
-      description={t('questions.description')}
-      testId="intake-questions"
-    >
-      <ul className="space-y-3">
-        {questions.map((need) => (
-          <li key={need.key}>
-            <QuestionCard need={need} canDecide={canDecide} busy={busy} onDecide={onDecide} onFiles={onFiles} />
-          </li>
-        ))}
-      </ul>
-    </IntakeSection>
-  )
-}
 
 export function NeedAnswer({
   need,
   canDecide,
   busy,
   onDecide,
-  withUnknown = true,
-  showFoundIn = true,
   trailing,
 }: {
   need: Need
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  withUnknown?: boolean
-  showFoundIn?: boolean
   trailing?: ReactNode
 }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
@@ -84,7 +44,7 @@ export function NeedAnswer({
         onSetAnswer={(_key, value) => setDraft(value)}
         onSetMode={() => undefined}
       />
-      {showFoundIn && need.foundIn.length > 0 && (
+      {need.foundIn.length > 0 && (
         <p className="text-muted-foreground text-xs">
           {t('questions.foundIn', { documents: need.foundIn.join(', ') })}
         </p>
@@ -102,33 +62,30 @@ export function NeedAnswer({
         >
           {t('questions.answer')}
         </BusyButton>
-        {withUnknown && (
-          <BusyButton
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={!canDecide}
-            busy={markingUnknown}
-            blocked={busy}
-            busyLabel={t('busy.unknown')}
-            aria-label={t('questions.unknownAria', { label: need.label })}
-            onClick={() => markUnknown(() => onDecide([{ key: need.key, action: 'unknown' }]))}
-          >
-            {t('questions.unknown')}
-          </BusyButton>
-        )}
+        <BusyButton
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={!canDecide}
+          busy={markingUnknown}
+          blocked={busy}
+          busyLabel={t('busy.unknown')}
+          aria-label={t('questions.unknownAria', { label: need.label })}
+          onClick={() => markUnknown(() => onDecide([{ key: need.key, action: 'unknown' }]))}
+        >
+          {t('questions.unknown')}
+        </BusyButton>
         {trailing}
       </div>
     </div>
   )
 }
 
-export function QuestionCard({
+function QuestionCard({
   need,
   canDecide,
   busy,
   onDecide,
-  onFiles,
   onSkip,
   position,
 }: {
@@ -136,7 +93,6 @@ export function QuestionCard({
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  onFiles?: (files: File[], info?: DropInfo) => void
   onSkip?: () => void
   position?: string
 }): JSX.Element {
@@ -161,11 +117,6 @@ export function QuestionCard({
             }
           />
         </div>
-        {onFiles && (
-          <div className="px-2 py-1.5">
-            <DocumentHandIn label={need.label} onFiles={onFiles} disabled={!canDecide} />
-          </div>
-        )}
       </RaisedCardBody>
     </RaisedCard>
   )
@@ -176,13 +127,11 @@ export function InterviewSection({
   canDecide,
   busy,
   onDecide,
-  bare = false,
 }: {
   needs: readonly Need[]
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  bare?: boolean
 }): JSX.Element | null {
   const t = useTranslations(projectIntakeCopy)
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => new Set())
@@ -190,8 +139,8 @@ export function InterviewSection({
   if (needs.length === 0) return null
   const current = waiting[0]
   const answered = needs.length - waiting.length
-  const body = (
-    <>
+  return (
+    <div data-testid="intake-interview">
       {current ? (
         <QuestionCard
           key={current.key}
@@ -210,17 +159,6 @@ export function InterviewSection({
           </Button>
         </p>
       )}
-    </>
-  )
-  if (bare) return <div data-testid="intake-interview">{body}</div>
-  return (
-    <IntakeSection
-      label={t('interview.heading')}
-      count={needs.length}
-      description={t('interview.description')}
-      testId="intake-interview"
-    >
-      {body}
-    </IntakeSection>
+    </div>
   )
 }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Check, MapPin } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
@@ -48,11 +49,13 @@ export function ChangeActions({ app, change, number, documentId, page, name }: C
     return (
       <div className="flex flex-col gap-2 p-2">
         <Textarea autoFocus rows={2} value={body} onChange={(event) => setBody(event.target.value)} aria-label={t('planCompare.keepLabel')} maxLength={2000} data-testid="plan-compare-point-body" />
-        {step === 'failed' && (
-          <p role="alert" className="text-error text-sm">
-            {t('planCompare.keepFailed')}
-          </p>
-        )}
+        <Arrival>
+          {step === 'failed' && (
+            <p role="alert" className="text-error text-sm">
+              {t('planCompare.keepFailed')}
+            </p>
+          )}
+        </Arrival>
         <div className="flex gap-2">
           <Button type="button" size="sm" data-testid="plan-compare-point-save" disabled={step === 'saving' || body.trim() === ''} onClick={() => void keep()}>
             {t('planCompare.keepSave')}

@@ -4,14 +4,12 @@ import type { JSX, ReactNode } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 
-const escape = (word: string): string => word.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
-
 function queryWords(query: string): { words: string[]; stems: string[] } {
   const words = query
     .split(/\s+/)
     .map((word) => word.replace(/[^\p{L}\p{N}-]/gu, ''))
     .filter((word) => word.length >= 3)
-  return { words: words.map(escape), stems: words.filter((word) => word.length >= 10).map((word) => escape(word.slice(0, 6))) }
+  return { words, stems: words.filter((word) => word.length >= 10).map((word) => word.slice(0, 6)) }
 }
 
 export function MarkedSnippet({ text, query }: { text: string; query?: string | null }): JSX.Element {

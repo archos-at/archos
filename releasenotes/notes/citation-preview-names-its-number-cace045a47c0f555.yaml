@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-23
+improvements:
+  - >
+    Tap a source number in an answer, or point at it on the computer, and the
+    preview now shows that number behind the document's name. You see at once
+    whether you caught the right one.

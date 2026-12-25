@@ -1,32 +1,9 @@
 import { authorityTag, kindForLane, KIND_TO_SIGNAL, type SourceSignal } from '@/lib/source-kinds'
+import { DEFAULT_DOC_CLASS, DOCUMENT_CLASSES, LEGACY_DOC_CLASSES } from '@/shared/vocabularies.generated'
 
-export const DOC_CLASSES = [
-  'oib_guideline',
-  'oib_guide',
-  'oib_explanatory_note',
-  'oib_definitions',
-  'oib_reference',
-  'oib_amendment',
-  'external_standard',
-  'law',
-  'other',
-] as const
+export const DOC_CLASSES = DOCUMENT_CLASSES
 
 export type DocClass = (typeof DOC_CLASSES)[number]
-
-export const DOC_CLASS_LABELS: Record<DocClass, string> = {
-  oib_guideline: 'OIB-Richtlinie',
-  oib_guide: 'OIB-Leitfaden',
-  oib_explanatory_note: 'OIB-Erläuterung',
-  oib_definitions: 'OIB-Begriffsbestimmungen',
-  oib_reference: 'OIB-Referenzdokument',
-  oib_amendment: 'OIB-Änderungsdokument',
-  external_standard: 'Norm (ÖNORM u.a.)',
-  law: 'Gesetz / Bauordnung',
-  other: 'Sonstiges Basisdokument',
-}
-
-export const DEFAULT_DOC_CLASS: DocClass = 'other'
 
 const DOC_CLASS_LANES: Record<DocClass, string> = {
   oib_guideline: 'building_law_oib',
@@ -40,21 +17,13 @@ const DOC_CLASS_LANES: Record<DocClass, string> = {
   other: 'building_law_base',
 }
 
-export const LEGACY_DOC_CLASSES: Readonly<Record<string, DocClass>> = {
-  oib_richtlinie: 'oib_guideline',
-  oib_leitfaden: 'oib_guide',
-  oib_erlaeuterung: 'oib_explanatory_note',
-  oib_begriffe: 'oib_definitions',
-  oib_referenz: 'oib_reference',
-  oib_aenderung: 'oib_amendment',
-  norm_extern: 'external_standard',
-  gesetz: 'law',
-  sonstiges: 'other',
-}
+const CLASS_OF_LEGACY_KEY: Readonly<Record<string, DocClass>> = LEGACY_DOC_CLASSES
+
+const BINDING_OIB_CLASSES: ReadonlySet<DocClass> = new Set(['oib_guideline', 'oib_definitions'])
 
 export const asDocClass = (value: string | null | undefined): DocClass | undefined => {
   if (!value) return undefined
-  const current = LEGACY_DOC_CLASSES[value] ?? value
+  const current = CLASS_OF_LEGACY_KEY[value] ?? value
   return (DOC_CLASSES as readonly string[]).includes(current) ? (current as DocClass) : undefined
 }
 
@@ -80,4 +49,4 @@ export const docClassAuthority = (
 }
 
 export const isOibBinding = (docClass: string | null | undefined): boolean =>
-  resolveDocClass(docClass).startsWith('oib_')
+  BINDING_OIB_CLASSES.has(resolveDocClass(docClass))

@@ -18,7 +18,7 @@ import { formatAbsoluteTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { basisScope } from '../../lib/basis-scope'
-import { scheduleSummary, type Cadence } from '../../lib/schedule'
+import { browserTimezone, scheduleSummary, type Cadence } from '../../lib/schedule'
 import type { WizardValues } from '../../lib/wizard-state'
 
 export function ReviewStep({
@@ -56,14 +56,15 @@ export function ReviewStep({
   const compiled = values.prompt.trim()
 
   const rhythm = scheduleSummary(t, effectiveCron, timezone, locale, { withTimezone: false })
-  const dueAtText = effectiveDueAt ? formatAbsoluteTime(effectiveDueAt.toISOString(), locale) : ''
+  const dueAtText = effectiveDueAt ? formatAbsoluteTime(effectiveDueAt.toISOString(), locale, timezone) : ''
+  const dueAtSentence = timezone === browserTimezone() ? dueAtText : `${dueAtText} (${timezone})`
 
   const hasBasis = grounding.documents.length + grounding.guidelines.length + hiddenDocuments > 0
   const summary = [
     cadence === 'recurring'
       ? t('builder.reviewSentence', { cadence: rhythm })
       : cadence === 'once'
-        ? t('builder.reviewSentenceOnce', { dueAt: dueAtText })
+        ? t('builder.reviewSentenceOnce', { dueAt: dueAtSentence })
         : t('builder.reviewSentenceManual'),
     hasBasis ? tTasks(`grounding.scope.${basisScope({ ...grounding, hiddenDocuments })}`) : null,
     skillName ? t('builder.reviewSentenceSkill', { skill: skillDisplayName(skillName) }) : null,

@@ -1,9 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
-import type { DbExecutor } from '@/lib/db/executor'
-import type { Document } from '@/lib/db/schema/documents'
 import type { ConversationAudienceRow } from '@/lib/conversations/restricted-use-repository'
-import { conversationRecord, sourceFoldersOf } from '@/lib/conversations/restricted-use'
+import { conversationRecord } from '@/lib/conversations/restricted-use'
 import { buildCollectionScopeFromRequest } from '@/lib/retrieval-scope/collection-scope-request'
 import { personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import { featureEntitlement } from '@/lib/turns/feature-entitlement'
@@ -23,11 +21,11 @@ export interface ContextRequest {
   conversationId?: string
   projectId?: string
   kind: ContextKind
-  document?: Pick<Document, 'collectionName'>
+  /** A call the person’s own client makes from outside, in no conversation, reads their shelf as well. */
+  ownShelf?: boolean
 }
 
 export interface AudienceRead {
-  tx?: DbExecutor
   row: ConversationAudienceRow
 }
 
@@ -45,7 +43,7 @@ const NO_ROW: ConversationAudienceRow = {
   version: null,
 }
 
-const NOTHING_RECORDED: ContextRecorded = { folders: [], projects: [], personalShelf: false }
+const NOTHING_RECORDED: ContextRecorded = { folders: [], projects: [], personalShelf: false, connectors: false }
 
 function isAuthorized(session: UserSession | null): session is AuthorizedSession {
   return Boolean(session?.organizationId && session.userId)
@@ -70,7 +68,6 @@ export interface ConversationScope {
   conversationId: string | null
   audience: ConversationContext['audience']
   projectId: string | null
-  projectCollectionName: string | null
   shelves: ConversationContext['may']['shelves']
   restrictedCollections: string[]
   verifiedConversationId: string | null
@@ -100,14 +97,13 @@ export async function resolveConversationScope(
       ? scope.scopedCollections.filter((entry) => entry.shelf === 'project' && !scope.restrictedCollections.includes(entry.collection))
       : scope.scopedCollections
   const own = isAuthorized(session) ? personalShelfCollectionName(session.organizationId, session.userId) : null
-  const ownFile = !options.withoutShelves && conversationId === null && own !== null && request.document?.collectionName === own
+  const readsOwn = !options.withoutShelves && conversationId === null && request.ownShelf === true
   return {
     kind,
     conversationId,
     audience,
     projectId: scope.projectId ?? null,
-    projectCollectionName: scope.projectCollectionName ?? null,
-    shelves: ownFile ? [...shelves, { collection: own, shelf: 'personal' }] : shelves,
+    shelves: readsOwn && own !== null ? [...shelves, { collection: own, shelf: 'personal' }] : shelves,
     restrictedCollections,
     verifiedConversationId: scope.verifiedConversationId ?? null,
     projectReadOnly: scope.projectReadOnly ?? false,
@@ -119,20 +115,20 @@ export async function resolveConversationContext(
   request: ContextRequest,
   options: ContextOptions = {},
 ): Promise<ConversationContext> {
-  const { kind, conversationId, audience, projectId, projectCollectionName, shelves, restrictedCollections } =
-    await resolveConversationScope(session, request, options)
+  const { kind, conversationId, audience, projectId, shelves, restrictedCollections } = await resolveConversationScope(
+    session,
+    request,
+    options,
+  )
   const organizationId = session?.organizationId ?? undefined
-  const [record, entitlement, readableFolderIds] = await Promise.all([
+  const [record, entitlement] = await Promise.all([
     conversationId && audience.row.exists && organizationId
       ? conversationRecord(organizationId, conversationId, projectId)
       : Promise.resolve(null),
     featureEntitlement(organizationId, projectId),
-    projectId && organizationId && projectCollectionName
-      ? sourceFoldersOf(organizationId, { projectId, projectCollection: projectCollectionName }, restrictedCollections)
-      : Promise.resolve([]),
   ])
   const recorded: ContextRecorded = record
-    ? { folders: record.folders, projects: record.otherProjects, personalShelf: record.personalShelf }
+    ? { folders: record.folders, projects: record.otherProjects, personalShelf: record.personalShelf, connectors: record.connectors }
     : NOTHING_RECORDED
   const confined = isConfined({ restrictedCollections }, recorded)
   const personalMemory = isAuthorized(session) && mayPersonalMemory(kind, conversationId, audience.solo)
@@ -152,7 +148,6 @@ export async function resolveConversationContext(
       otherProjects: otherProjectsOf(kind, conversationId, audience.solo),
       personalMemory,
       personalShelf,
-      projectMemory: { readableFolderIds },
       workspaceRead: workspaceReadOf(kind, conversationId, audience.solo),
       features: {
         deepResearch: false,

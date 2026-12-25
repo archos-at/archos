@@ -54,6 +54,8 @@ export type AgentActivityState = (typeof AGENT_ACTIVITY_STATES)[number]
 export const ANNOTATION_CHANGES = ['created', 'updated', 'deleted', 'replied'] as const
 export type AnnotationChange = (typeof ANNOTATION_CHANGES)[number]
 
+const roomActorSchema = roomPeerSchema.omit({ peerId: true }).extend({ peerId: z.string().nullable() })
+
 export const roomEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('presence'),
@@ -94,7 +96,20 @@ export const roomEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('annotations.changed'),
     annotationIds: z.array(z.string()),
     change: z.enum(ANNOTATION_CHANGES),
-    actor: roomPeerSchema.omit({ peerId: true }).extend({ peerId: z.string().nullable() }),
+    actor: roomActorSchema,
+  }),
+  z.object({ kind: z.literal('standing.changed') }),
+  z.object({ kind: z.literal('name.changed') }),
+  z.object({
+    kind: z.literal('bin.changed'),
+    state: z.enum(['binned', 'restored']),
+    documentId: z.string().nullable(),
+    actor: roomActorSchema,
+  }),
+  z.object({
+    kind: z.literal('content.changed'),
+    contentHash: z.string(),
+    actor: roomActorSchema,
   }),
 ])
 export type RoomEvent = z.infer<typeof roomEventSchema>

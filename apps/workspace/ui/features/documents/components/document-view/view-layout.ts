@@ -1,5 +1,3 @@
-import { DOCUMENT_WIDE_MIN_PX, isWideFrame } from '@/components/ui/document-frame'
-
 export type ViewPlacement = 'page' | 'beside'
 
 export type ViewWidth = 'narrow' | 'wide'
@@ -11,10 +9,6 @@ export interface ViewLayout {
   width: ViewWidth
   device: ViewDevice
 }
-
-export const WIDE_VIEW_MIN_PX = DOCUMENT_WIDE_MIN_PX
-
-export const viewWidthOf = (px: number): ViewWidth => (isWideFrame(px) ? 'wide' : 'narrow')
 
 export const viewDeviceOf = ({ phone, coarse }: { phone: boolean; coarse: boolean }): ViewDevice =>
   phone ? 'phone' : coarse ? 'touch' : 'pointer'

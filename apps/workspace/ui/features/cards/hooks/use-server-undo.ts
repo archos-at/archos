@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { ChangeRequestError, undoChange } from '@/lib/changes/client'
+import { RequestError } from '@/lib/api/json-client'
+import { undoChange } from '@/lib/changes/client'
 import type { AgentChangeView } from '@/lib/changes/types'
 import type { LiveMarks } from './use-canvas-document'
 import type { TurnChanges } from './use-turn-changes'
@@ -24,15 +25,15 @@ export function useServerUndo(change: AgentChangeView | undefined, live: LiveMar
       changes.adopt(done.change)
       await live.refresh()
     } catch (failure) {
-      if (failure instanceof ChangeRequestError && failure.status === 409 && failure.code === 'already-undone') {
+      if (failure instanceof RequestError && failure.status === 409 && failure.body.error === 'already-undone') {
         const fresh = await changes.refetch()
         if (!fresh?.some((row) => row.id === change.id && row.undoneAt !== null)) {
           setNotice(t('cards.canvasActivity.alreadyUndone'))
         }
-      } else if (failure instanceof ChangeRequestError && failure.status === 409) {
+      } else if (failure instanceof RequestError && failure.status === 409) {
         setNotice(t('cards.canvasActivity.movedOn'))
         await Promise.all([changes.refetch(), live.refresh()])
-      } else if (failure instanceof ChangeRequestError && failure.status === 403) {
+      } else if (failure instanceof RequestError && failure.status === 403) {
         setError(t('cards.canvasActivity.forbidden'))
       } else {
         setError(t('cards.canvasActivity.error'))

@@ -1,10 +1,10 @@
-// @disk-inputs: ../../scripts/rls-test-db-suites.txt, ../../taskfiles/**, app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
+// @disk-inputs: ../../scripts/rls-test-db/suites.txt, ../../taskfiles/**, app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 /**
  * @vitest-environment node
  *
  * Every Postgres integration spec runs somewhere. A spec that reads
  * `TEST_DATABASE_URL` skips itself everywhere except under `task db:test:rls`,
- * which runs the suites `scripts/rls-test-db-suites.txt` marks `run`.
+ * which runs the suites `scripts/rls-test-db/suites.txt` marks `run`.
  * A spec missing from that list is green in every gate and proves nothing.
  */
 
@@ -12,12 +12,12 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { nodesOf, parseSource, ts } from '@/test-utils/source-ast'
+import { fileNames, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { SOURCE_DIRS } from '@/test-utils/source-tree'
 
 const UI = process.cwd()
 const REPO = join(UI, '..', '..')
-const SUITES = join(REPO, 'scripts', 'rls-test-db-suites.txt')
+const SUITES = join(REPO, 'scripts', 'rls-test-db', 'suites.txt')
 const TASKFILES = join(REPO, 'taskfiles')
 const DATABASE_URL = 'TEST_DATABASE_URL'
 const RUN = 'run'
@@ -63,6 +63,7 @@ function named(name: ts.Expression | ts.MemberName): boolean {
 }
 
 function readsDatabaseUrl(path: string): boolean {
+  if (!fileNames(join(UI, path), [DATABASE_URL])) return false
   const source = parseSource(path, UI)
   return (
     nodesOf(source, ts.isPropertyAccessExpression).some((access) => named(access.name)) ||
@@ -87,7 +88,7 @@ describe('the Postgres integration suite', () => {
 
   it('runs every spec that needs Postgres', () => {
     const missing = needingPostgres.filter((path) => !run.has(path) && !notYetRun.includes(path) && !byATask.has(path))
-    expect(missing, 'Add these as `run <path>` to scripts/rls-test-db-suites.txt (or a task running rls-test-db with --only), or nothing ever runs them').toEqual([])
+    expect(missing, 'Add these as `run <path>` to scripts/rls-test-db/suites.txt (or a task running rls-test-db with --only), or nothing ever runs them').toEqual([])
   })
 
   it('keeps the exemptions honest', () => {

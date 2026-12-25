@@ -12,7 +12,6 @@ from agent.common.source_kinds import canonical_shelf_value
 from agent.common.status_keys import KEY_CITATIONS
 from agent.common.status_keys import KEY_DOCUMENTS_PREFIX
 from agent.common.status_keys import KEY_DOCUMENTS_WAITING
-from agent.common.status_keys import KEY_ESCALATION
 from agent.common.status_keys import KEY_REPAIR
 from agent.common.status_keys import KEY_RETRIEVAL_PLAIN
 from agent.common.status_keys import KEY_RETRIEVAL_REQUERY
@@ -78,6 +77,7 @@ SUBJECT_NOT_STORED = "not_stored"
 
 
 SUBJECT_ABSENT = "absent"
+SUBJECT_EDITED = "edited"
 
 
 def subject_document_step(
@@ -277,11 +277,6 @@ def emit_citation_check(*, source_count: int | None = None) -> None:
 
 def emit_answer_repair(*, quotes: int) -> None:
     turn_status.emit_status("repair", KEY_REPAIR, quotesFailed=quotes)
-
-
-def emit_escalation(reason: str | None = None) -> None:
-    reason_text = " ".join(str(reason).split()) if reason else ""
-    turn_status.emit_status("escalation", KEY_ESCALATION, reason=clip(reason_text, MAX_REASON_CHARS) or None)
 
 
 def emit_synthesis() -> None:

@@ -2,6 +2,7 @@
 
 import { AlertTriangle } from 'lucide-react'
 
+import { InsetStage } from '@/components/ui/inset-stage'
 import { FloatingNote } from '@/components/ui/floating-toolbar'
 
 import { Spinner } from '@/components/ui/spinner'
@@ -26,12 +27,12 @@ import type { PdfDocumentViewController } from './use-pdf-document-view-controll
 const FOOT_CLEAR_PX = 16
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarLeadFirst, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
       <div className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}>
-        <Ground className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-4">
+        <InsetStage className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-4">
           {loadState === 'failed' ? (
             <PdfFailure
               href={page ? `${src}#page=${page}` : src}
@@ -46,7 +47,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               }}
             />
           )}
-        </Ground>
+        </InsetStage>
       </div>
     )
   }
@@ -56,12 +57,13 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
       className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}
       onKeyDown={onKeyDown}
     >
-      <Ground className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
+      <InsetStage className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
         {/* A rail of one thumbnail is a 150px column that says „1". */}
         {doc && railOpen && doc.numPages > 1 && controls !== 'compact' && (
           <PdfThumbnailRail
             doc={doc}
             pages={pages}
+            names={namedPages?.names ?? null}
             currentPage={currentPage}
             defaultAspect={defaultAspect}
             onSelect={goToPage}
@@ -144,7 +146,10 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                     doc={doc}
                     pageNumber={number}
                     label={t('viewer.pageLabel', { page: number })}
+                    name={namedPages?.names[number - 1]}
+                    size={namedPages?.sizes[number - 1]}
                     targetWidth={targetWidth}
+                    zoom={zoom}
                     defaultAspect={defaultAspect}
                     highlight={passagePage && Math.abs(number - passagePage) <= radius ? highlight : null}
                     highlightColor={highlightColor}
@@ -227,7 +232,6 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               hasRail={doc ? doc.numPages > 1 : false}
               onToggleRail={() => setRailOpen((open) => !open)}
               lead={toolbarLead}
-              leadFirst={toolbarLeadFirst}
               note={toolbarNote}
               mode={controls}
               zoomLead={toolbarZoomLead}
@@ -235,7 +239,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
             />
           </div>
         </div>
-      </Ground>
+      </InsetStage>
       <span className="sr-only" role="status" aria-live="polite" data-testid="pdf-page-announcement">
         {announced}
       </span>

@@ -25,6 +25,7 @@ export const FIGURE_BLOCKS = {
   ScopeFigure: 'scopeFigure',
   HybridFigure: 'hybridFigure',
   LessonLoopFigure: 'lessonLoopFigure',
+  CustomFigure: 'customFigure',
 };
 const FIGURES_IMPORT = /^import\s+(\w+)\s+from\s+['"][./]+\/components\/figures\/(\w+)\.astro['"];?$/;
 

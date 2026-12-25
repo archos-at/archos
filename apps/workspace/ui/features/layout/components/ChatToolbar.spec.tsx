@@ -40,21 +40,6 @@ vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
   useShareCandidates: () => ({ candidates: [], loading: false, error: false, reload: vi.fn() }),
 }))
 
-const mockToggleSessionsPanel = vi.fn()
-
-function getLayoutState() {
-  return {
-    toggleSessionsPanel: mockToggleSessionsPanel,
-  }
-}
-
-vi.mock('../store', () => ({
-  useLayoutStore: vi.fn((selector?: (s: ReturnType<typeof getLayoutState>) => unknown) => {
-    const state = getLayoutState()
-    return selector ? selector(state) : state
-  }),
-}))
-
 const mockIsMobile = false
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mockIsMobile }))
 vi.mock('@/shared/hooks/use-connection-presence', () => ({
@@ -186,6 +171,50 @@ describe('ChatToolbar', () => {
       expect(screen.getByText('My Session')).toBeInTheDocument()
     })
 
+    test('the field stands in the title’s own box, so „more actions“ stays where it is, and takes more room only as the name outgrows the title', async () => {
+      const user = userEvent.setup()
+      render(<ChatToolbar sessionTitle="My Session" />)
+      const title = screen.getByRole('button', { name: /My Session/ })
+      const box = title.parentElement!
+
+      await user.click(title)
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: /session title/i })
+      expect(input).toHaveFocus()
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'My Session'.length])
+      expect(title).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /My Session/ })).toBeNull()
+      expect(input.parentElement).toBe(box)
+      expect(input).toHaveClass('absolute', 'inset-0')
+      expect(box.querySelector('[data-slot="chat-title-room"]')).toBeNull()
+
+      await user.type(input, '{End} on the first floor')
+      expect(box.querySelector('[data-slot="chat-title-room"]')).toHaveTextContent('My Session on the first floor')
+    })
+
+    test.each(['{Escape}', '{Enter}'])('%s gives the focus back to the title, which is the same button as before', async (key) => {
+      const user = userEvent.setup()
+      render(<ChatToolbar sessionTitle="My Session" />)
+      const title = screen.getByRole('button', { name: /My Session/ })
+
+      await user.click(title)
+      await user.keyboard(key)
+
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(screen.getByRole('button', { name: /My Session/ })).toBe(title)
+      expect(title).toHaveFocus()
+    })
+
+    test('leaving the field for another control does not pull the focus back', async () => {
+      const user = userEvent.setup()
+      render(<ChatToolbar sessionTitle="My Session" />)
+
+      await user.click(screen.getByRole('button', { name: /My Session/ }))
+      await user.tab()
+
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(screen.getByTestId('thread-menu')).toHaveFocus()
+    })
+
     test('blur commits the edit', async () => {
       const user = userEvent.setup()
       render(<ChatToolbar sessionTitle="My Session" />)
@@ -208,6 +237,17 @@ describe('ChatToolbar', () => {
       await selectMenuItem(user, 'rename-session')
       await screen.findByRole('textbox', { name: /session title/i }, { timeout: 5000 })
       await user.keyboard('{Enter}')
+
+      expect(mockUpdateConversationTitle).not.toHaveBeenCalled()
+    })
+
+    test('a name that arrives while the field stands untouched is kept when the field is left', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<ChatToolbar sessionTitle="Wie hoch darf" />)
+
+      await user.click(screen.getByRole('button', { name: /Wie hoch darf/ }))
+      rerender(<ChatToolbar sessionTitle="Gebäudehöhe im Bauland" />)
+      await user.tab()
 
       expect(mockUpdateConversationTitle).not.toHaveBeenCalled()
     })

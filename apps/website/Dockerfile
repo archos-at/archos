@@ -20,7 +20,7 @@
 FROM node:22-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.5.0-slim /usr/local/bin/bun /usr/local/bin/bun
 
 FROM base AS deps
 WORKDIR /app
@@ -45,6 +45,8 @@ RUN bun run build
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+ARG PUBLIC_SITE_URL
+ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL
 ENV ASTRO_TELEMETRY_DISABLED=1
 ENV HOST=0.0.0.0
 ENV PORT=4321

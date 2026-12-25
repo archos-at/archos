@@ -33,6 +33,17 @@ describe('an Anmerkung opened while another answer waits for its spot', () => {
   })
 })
 
+describe('an answer to a question about words of a text', () => {
+  it('waits on those words instead of for a click', async () => {
+    const askedAbout = { exact: 'Die Tür ist breit', prefix: '', suffix: '.' }
+    const opening = { conversationId: 'conv-1', messageId: 'msg-1', projectId: 'proj-1', askedAbout }
+
+    await draftAnswerAsAnnotation(opening, DRAFT, async () => true)
+
+    expect(useHeldAnswerDraft.getState().held?.place).toEqual({ page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null, passage: askedAbout })
+  })
+})
+
 describe('a press given up while its document opens', () => {
   it('leaves no draft behind for the next time that document opens', async () => {
     const { opening, open } = pressGivenUpWhileOpening()

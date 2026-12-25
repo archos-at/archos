@@ -8,10 +8,10 @@ from agent.common.merged_routes import merged_call
 from agent.drawings.sheet_scale import FigureCheck
 from agent.drawings.sheet_scale import Hint
 from agent.drawings.sheet_scale import ScaleReading
-from agent.drawings.sheet_scale import contains
 from agent.drawings.sheet_scale import corroborate
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
 from agent.drawings.sheet_types import inert
 
 SET_OPERATION = "drawing-calibration-set"

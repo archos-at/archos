@@ -1,6 +1,6 @@
 lockfile_version: '4'
-generated_at: '2026-12-22T06:32:25.863374+00:00'
-apm_version: 1.0.0
+generated_at: '2026-12-24T08:20:34.142168+00:00'
+apm_version: 0.40.0
 manifest_targets:
 - agent-skills
 - claude
@@ -45,6 +45,7 @@ dependencies:
   - .agents/skills/verify-locally/features/README.md
   - .agents/skills/verify-locally/features/memory.md
   - .agents/skills/verify-locally/features/office-library.md
+  - .agents/skills/verify-locally/features/pages.md
   - .agents/skills/verify-locally/features/personal-chat.md
   - .agents/skills/verify-locally/features/projects.md
   - .claude/skills/verify-locally
@@ -52,24 +53,27 @@ dependencies:
   - .claude/skills/verify-locally/features/README.md
   - .claude/skills/verify-locally/features/memory.md
   - .claude/skills/verify-locally/features/office-library.md
+  - .claude/skills/verify-locally/features/pages.md
   - .claude/skills/verify-locally/features/personal-chat.md
   - .claude/skills/verify-locally/features/projects.md
   deployed_file_hashes:
-    .agents/skills/verify-locally/SKILL.md: sha256:b00b4a2e468e04279ec67e49f250a2ee304c10d2881ccdc051f5edc2b5fba109
-    .agents/skills/verify-locally/features/README.md: sha256:a9e1e43c377e55d1385dcadc555dc0d64431e6f1046bbd67dddfebbbb7409aab
-    .agents/skills/verify-locally/features/memory.md: sha256:6b6127fb8a51c1014096a4f733718388ddc23880a8330ec9ba6dd7abf1ed7e7b
-    .agents/skills/verify-locally/features/office-library.md: sha256:7dc329bcd13f7f243ec544776a3dd7afd3ebda2a9ffb134328e5df1e0c844fdd
-    .agents/skills/verify-locally/features/personal-chat.md: sha256:588e7c072c341f28f299d3dbd3247f032bd7cb13d8ab91654efce5812fed9c75
-    .agents/skills/verify-locally/features/projects.md: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
-    .claude/skills/verify-locally/SKILL.md: sha256:b00b4a2e468e04279ec67e49f250a2ee304c10d2881ccdc051f5edc2b5fba109
-    .claude/skills/verify-locally/features/README.md: sha256:a9e1e43c377e55d1385dcadc555dc0d64431e6f1046bbd67dddfebbbb7409aab
-    .claude/skills/verify-locally/features/memory.md: sha256:6b6127fb8a51c1014096a4f733718388ddc23880a8330ec9ba6dd7abf1ed7e7b
-    .claude/skills/verify-locally/features/office-library.md: sha256:7dc329bcd13f7f243ec544776a3dd7afd3ebda2a9ffb134328e5df1e0c844fdd
-    .claude/skills/verify-locally/features/personal-chat.md: sha256:588e7c072c341f28f299d3dbd3247f032bd7cb13d8ab91654efce5812fed9c75
-    .claude/skills/verify-locally/features/projects.md: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
+    .agents/skills/verify-locally/SKILL.md: sha256:82d3a8de6baa4ac2d5fad730caff4f866523d354bbe8b41ed88d3decf458fb85
+    .agents/skills/verify-locally/features/README.md: sha256:cf19a9289676b8c49494f267d1dbd5e5e49eeb7ef287683a0767b3ef33638019
+    .agents/skills/verify-locally/features/memory.md: sha256:5b336409cd1242de48fe54e92e50ee8d8db0286182e3a615f5c0fcc192ebc64f
+    .agents/skills/verify-locally/features/office-library.md: sha256:c44d9ee832d9d1e45cc76ddffbddb917174255f24f4dc6f44e10de11740e3b91
+    .agents/skills/verify-locally/features/pages.md: sha256:2f9fb65430b6537c35df63286b7f0ecad7afe4913f251d5392c6f513ade6069a
+    .agents/skills/verify-locally/features/personal-chat.md: sha256:54fa365ea66db6615cdbd646b62ee064ce8c310560bd7fb0bfbb0bfa2af2511d
+    .agents/skills/verify-locally/features/projects.md: sha256:4c24aa6dbac735c6efbc1f344247ba900b14e69474b58ef07b41d10671fb68cd
+    .claude/skills/verify-locally/SKILL.md: sha256:82d3a8de6baa4ac2d5fad730caff4f866523d354bbe8b41ed88d3decf458fb85
+    .claude/skills/verify-locally/features/README.md: sha256:cf19a9289676b8c49494f267d1dbd5e5e49eeb7ef287683a0767b3ef33638019
+    .claude/skills/verify-locally/features/memory.md: sha256:5b336409cd1242de48fe54e92e50ee8d8db0286182e3a615f5c0fcc192ebc64f
+    .claude/skills/verify-locally/features/office-library.md: sha256:c44d9ee832d9d1e45cc76ddffbddb917174255f24f4dc6f44e10de11740e3b91
+    .claude/skills/verify-locally/features/pages.md: sha256:2f9fb65430b6537c35df63286b7f0ecad7afe4913f251d5392c6f513ade6069a
+    .claude/skills/verify-locally/features/personal-chat.md: sha256:54fa365ea66db6615cdbd646b62ee064ce8c310560bd7fb0bfbb0bfa2af2511d
+    .claude/skills/verify-locally/features/projects.md: sha256:4c24aa6dbac735c6efbc1f344247ba900b14e69474b58ef07b41d10671fb68cd
   source: local
   local_path: ./skills/verify-locally
-  content_hash: sha256:0482711bdbf98ca75b2c04162a91fa789234a62408bc5e7d9ebb68dd5c1f494a
+  content_hash: sha256:c66cfcb26270c5ff69f8cfb948070b7d9d78037e80043e35622ebf787f23d24e
 - repo_url: _local/verify-on-dev
   name: verify-on-dev
   version: unknown
@@ -80,11 +84,11 @@ dependencies:
   - .claude/skills/verify-on-dev
   - .claude/skills/verify-on-dev/SKILL.md
   deployed_file_hashes:
-    .agents/skills/verify-on-dev/SKILL.md: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
-    .claude/skills/verify-on-dev/SKILL.md: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
+    .agents/skills/verify-on-dev/SKILL.md: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
+    .claude/skills/verify-on-dev/SKILL.md: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
   source: local
   local_path: ./skills/verify-on-dev
-  content_hash: sha256:cc3c74018f9a5a27e5ee8521a244e7813ace91744a5e1156ed90c80247390fb4
+  content_hash: sha256:7d405b5791032ed184de6a8ee7e3ece69c277656f52d79784af75f50186d1120
 deployments:
 - kind: project-relative
   target: agent-skills
@@ -139,7 +143,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:b00b4a2e468e04279ec67e49f250a2ee304c10d2881ccdc051f5edc2b5fba109
+  content_hash: sha256:82d3a8de6baa4ac2d5fad730caff4f866523d354bbe8b41ed88d3decf458fb85
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-locally/features/README.md
@@ -148,7 +152,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:a9e1e43c377e55d1385dcadc555dc0d64431e6f1046bbd67dddfebbbb7409aab
+  content_hash: sha256:cf19a9289676b8c49494f267d1dbd5e5e49eeb7ef287683a0767b3ef33638019
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-locally/features/memory.md
@@ -157,7 +161,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:6b6127fb8a51c1014096a4f733718388ddc23880a8330ec9ba6dd7abf1ed7e7b
+  content_hash: sha256:5b336409cd1242de48fe54e92e50ee8d8db0286182e3a615f5c0fcc192ebc64f
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-locally/features/office-library.md
@@ -166,7 +170,16 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:7dc329bcd13f7f243ec544776a3dd7afd3ebda2a9ffb134328e5df1e0c844fdd
+  content_hash: sha256:c44d9ee832d9d1e45cc76ddffbddb917174255f24f4dc6f44e10de11740e3b91
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-locally/features/pages.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:2f9fb65430b6537c35df63286b7f0ecad7afe4913f251d5392c6f513ade6069a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-locally/features/personal-chat.md
@@ -175,7 +188,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:588e7c072c341f28f299d3dbd3247f032bd7cb13d8ab91654efce5812fed9c75
+  content_hash: sha256:54fa365ea66db6615cdbd646b62ee064ce8c310560bd7fb0bfbb0bfa2af2511d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-locally/features/projects.md
@@ -184,7 +197,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
+  content_hash: sha256:4c24aa6dbac735c6efbc1f344247ba900b14e69474b58ef07b41d10671fb68cd
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-on-dev
@@ -202,7 +215,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
+  content_hash: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
 - kind: project-relative
   target: claude
   value: .claude/skills/querying-product-analytics
@@ -256,7 +269,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:b00b4a2e468e04279ec67e49f250a2ee304c10d2881ccdc051f5edc2b5fba109
+  content_hash: sha256:82d3a8de6baa4ac2d5fad730caff4f866523d354bbe8b41ed88d3decf458fb85
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-locally/features/README.md
@@ -265,7 +278,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:a9e1e43c377e55d1385dcadc555dc0d64431e6f1046bbd67dddfebbbb7409aab
+  content_hash: sha256:cf19a9289676b8c49494f267d1dbd5e5e49eeb7ef287683a0767b3ef33638019
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-locally/features/memory.md
@@ -274,7 +287,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:6b6127fb8a51c1014096a4f733718388ddc23880a8330ec9ba6dd7abf1ed7e7b
+  content_hash: sha256:5b336409cd1242de48fe54e92e50ee8d8db0286182e3a615f5c0fcc192ebc64f
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-locally/features/office-library.md
@@ -283,7 +296,16 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:7dc329bcd13f7f243ec544776a3dd7afd3ebda2a9ffb134328e5df1e0c844fdd
+  content_hash: sha256:c44d9ee832d9d1e45cc76ddffbddb917174255f24f4dc6f44e10de11740e3b91
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-locally/features/pages.md
+  runtime: null
+  scope: project
+  owners:
+  - ./skills/verify-locally
+  active_owner: ./skills/verify-locally
+  content_hash: sha256:2f9fb65430b6537c35df63286b7f0ecad7afe4913f251d5392c6f513ade6069a
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-locally/features/personal-chat.md
@@ -292,7 +314,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:588e7c072c341f28f299d3dbd3247f032bd7cb13d8ab91654efce5812fed9c75
+  content_hash: sha256:54fa365ea66db6615cdbd646b62ee064ce8c310560bd7fb0bfbb0bfa2af2511d
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-locally/features/projects.md
@@ -301,7 +323,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
+  content_hash: sha256:4c24aa6dbac735c6efbc1f344247ba900b14e69474b58ef07b41d10671fb68cd
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-on-dev
@@ -319,7 +341,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
+  content_hash: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
 - kind: uri
   target: mcp
   value: slack

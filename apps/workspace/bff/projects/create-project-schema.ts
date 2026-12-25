@@ -19,7 +19,7 @@ export const isAgentSetup = (setup: ProjectSetup | undefined): boolean =>
 
 export const createProjectFieldsSchema = z
   .object({
-    name: z.string().min(1).max(255).trim(),
+    name: z.string().trim().min(1).max(255),
     closing: z
       .object({
         outcome: z.enum(PROJECT_OUTCOMES),

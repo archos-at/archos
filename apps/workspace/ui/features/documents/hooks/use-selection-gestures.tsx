@@ -1,5 +1,6 @@
 'use client'
 
+import { typing } from '@/components/ui/typing-target'
 import {
   useCallback,
   useEffect,
@@ -63,10 +64,6 @@ export function rangeBetween<T extends string>(ordered: readonly T[], from: T, t
   const b = ordered.indexOf(to)
   if (a === -1 || b === -1) return [to]
   return ordered.slice(Math.min(a, b), Math.max(a, b) + 1)
-}
-
-export function typingInto(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 
 function union(base: ReadonlySet<SelectionKey>, more: readonly SelectionKey[]): SelectionKey[] {
@@ -225,7 +222,7 @@ export function useSelectionGestures(selection: GestureSelection | undefined, op
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       const root = ref.current
-      if (!selection || !root || typingInto(event.target)) return
+      if (!selection || !root || typing(event.target)) return
       if (!(event.target instanceof Node) || !root.contains(event.target)) return
       if (!event.shiftKey) keyRange.current = null
       if (event.shiftKey && event.key.startsWith('Arrow') && !event.ctrlKey && !event.metaKey && !event.altKey) {

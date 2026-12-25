@@ -116,6 +116,9 @@ export const knowledge: typeof en.knowledge = {
     foundWithOfficeShelf:
       '{count, plural, one {In # Projekt und der Bürobibliothek gefunden} other {In # Projekten und der Bürobibliothek gefunden}}',
     foundOnlyOfficeShelf: 'In der Bürobibliothek gefunden',
+    foundWithOwnShelf:
+      '{count, plural, one {In Meine Ablage und an # weiteren Ort gefunden} other {In Meine Ablage und an # weiteren Orten gefunden}}',
+    foundOnlyOwnShelf: 'In Meine Ablage gefunden',
     loading: '{productName} sieht in Ihren Projekten nach…',
     emptyTitle: 'Im Büro noch nicht behandelt',
     emptyBody:
@@ -127,6 +130,7 @@ export const knowledge: typeof en.knowledge = {
     retry: 'Erneut versuchen',
     groupCurrent: 'Dieses Projekt',
     groupOfficeShelf: 'Bürobibliothek',
+    groupOwnShelf: 'Meine Ablage',
     groupClosed: 'abgeschlossen',
     datedOn: 'Stand {date}',
     page: 'S. {page}',

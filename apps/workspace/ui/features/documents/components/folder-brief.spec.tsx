@@ -1,8 +1,9 @@
 import type { ComponentProps } from 'react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { withSomethingOpening } from '@/components/motion/once-still.fixtures'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { ShelfSummary } from '@/lib/documents/shelf-summary-types'
 import type { FileItem, FolderItem } from '../file-types'
@@ -200,6 +201,21 @@ describe('FolderBrief — what it found', () => {
     renderBrief(READ, { missing: null, collapsed: true, onCollapsedChange, findings })
     expect(onCollapsedChange).toHaveBeenCalledWith(false)
     window.history.replaceState(null, '', '#')
+  })
+
+  it('goes to the findings once the brief has opened as far as it will, not while it grows', async () => {
+    window.history.replaceState(null, '', '#document-findings')
+    const opening = withSomethingOpening()
+    try {
+      renderBrief(READ, { missing: null, findings })
+      await waitFor(() => expect(opening.lookedAt).toHaveBeenCalled())
+      expect(opening.goTo).not.toHaveBeenCalled()
+      opening.finish()
+      await waitFor(() => expect(opening.goTo).toHaveBeenCalledWith({ block: 'start' }))
+    } finally {
+      opening.restore()
+      window.history.replaceState(null, '', '#')
+    }
   })
 
   it('speaks for a folder without the project’s findings, and names how far it reaches, not the folder the title names', () => {

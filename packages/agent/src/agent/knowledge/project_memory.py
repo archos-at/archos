@@ -168,25 +168,6 @@ class LiveMemory:
     recalled_sent: bool = False
 
 
-def fetch_memory_digest(
-    *,
-    project_id: str | None,
-    organization_id: str | None,
-    query: str | None = None,
-    conversation_id: str | None = None,
-    restricted_collections: Sequence[str] = (),
-    user_id: str | None = None,
-) -> str | None:
-    return fetch_live_memory(
-        project_id=project_id,
-        organization_id=organization_id,
-        query=query,
-        conversation_id=conversation_id,
-        restricted_collections=restricted_collections,
-        user_id=user_id,
-    ).digest
-
-
 def fetch_live_memory(
     *,
     project_id: str | None,

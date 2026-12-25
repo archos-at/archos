@@ -52,8 +52,8 @@ vi.mock('next/link', () => ({
   }),
 }))
 
-const { AutomationPanel } = await import('./components/automation-panel')
 const { RecommendedPanel } = await import('./components/recommended-panel')
+const { TasksPanel } = await import('@/features/tasks/components/tasks-panel')
 const { ProjectSectionFrame } = await import('@/components/shell/project-section-frame')
 
 function AutomationRoutes(): JSX.Element {
@@ -63,7 +63,7 @@ function AutomationRoutes(): JSX.Element {
       {pathname === PLACES.recommended ? (
         <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
       ) : (
-        <AutomationPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+        <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
       )}
     </ProjectSectionFrame>
   )

@@ -1,15 +1,12 @@
 import type { Block, Field } from 'payload';
-import { CTA_TARGETS, options } from '../fields/choices';
+import { CTA_TARGETS, CUSTOM_FIGURES, options } from '../fields/choices';
 import { CONTENT_BLOCKS } from './content-blocks';
 
 const FRAME: Field[] = [
   { name: 'alt', type: 'textarea', required: true, admin: { description: 'What the drawing shows, for screen readers. Required: the text in a drawing is not enough.' } },
-  { name: 'kicker', type: 'text', admin: { description: 'Short tag above the figure, e.g. ABB. 01.' } },
   { name: 'title', type: 'text' },
   { name: 'caption', type: 'textarea', admin: { description: 'The sentence under the figure.' } },
 ];
-
-const SIDES = options(['left', 'right']);
 
 export const IsoStackFigureBlock: Block = {
   slug: 'isoStackFigure',
@@ -23,9 +20,8 @@ export const IsoStackFigureBlock: Block = {
       minRows: 1,
       admin: { description: 'Top layer first.' },
       fields: [
-        { name: 'label', type: 'text', required: true, admin: { description: 'Upper-case label, e.g. SOURCES.' } },
+        { name: 'label', type: 'text', required: true, admin: { description: 'One or two words, e.g. Sources.' } },
         { name: 'sublabel', type: 'text' },
-        { name: 'side', type: 'select', options: SIDES, admin: { description: 'Where the label sits. Empty: alternating.' } },
         { name: 'accent', type: 'checkbox', admin: { description: 'Emphasise this slab: tinted top face.' } },
         { name: 'glyph', type: 'select', options: options(['tiles', 'funnel', 'disc', 'lines', 'doc', 'check']) },
       ],
@@ -33,12 +29,11 @@ export const IsoStackFigureBlock: Block = {
     {
       name: 'satellites',
       type: 'array',
-      admin: { description: 'Side systems that feed a layer: dashed boxes below the stack.' },
+      admin: { description: 'What joins a layer from outside: dashed boxes beside the stack.' },
       fields: [
         { name: 'label', type: 'text', required: true },
         { name: 'sub', type: 'text' },
         { name: 'layer', type: 'number', required: true, min: 0, admin: { description: 'The layer it feeds, 0 = top.' } },
-        { name: 'side', type: 'select', required: true, options: SIDES },
       ],
     },
     ...FRAME,
@@ -98,7 +93,7 @@ export const LessonLoopFigureBlock: Block = {
           required: true,
           minRows: 6,
           maxRows: 6,
-          admin: { description: 'Exactly six, clockwise from top left.' },
+          admin: { description: 'Exactly six, in their order.' },
           fields: [
             { name: 'label', type: 'text', required: true },
             { name: 'sub', type: 'text', required: true },
@@ -109,6 +104,23 @@ export const LessonLoopFigureBlock: Block = {
       ],
     },
     ...FRAME,
+  ],
+};
+
+export const CustomFigureBlock: Block = {
+  slug: 'customFigure',
+  interfaceName: 'CustomFigureBlock',
+  labels: { singular: 'Custom figure', plural: 'Custom figures' },
+  fields: [
+    {
+      name: 'figure',
+      type: 'select',
+      required: true,
+      options: options(CUSTOM_FIGURES),
+      admin: { description: 'A figure built for one post, in the language of this text. A new one is made in the code of the website.' },
+    },
+    { name: 'title', type: 'text' },
+    { name: 'caption', type: 'textarea', admin: { description: 'The sentence under the figure.' } },
   ],
 };
 
@@ -136,7 +148,7 @@ export const GalleryBlock: Block = {
   slug: 'gallery',
   interfaceName: 'GalleryBlock',
   fields: [
-    { name: 'label', type: 'text', required: true, admin: { description: 'The carousel\'s accessible name.' } },
+    { name: 'label', type: 'text', required: true, admin: { description: 'What the gallery shows, for people who cannot see it.' } },
     {
       name: 'items',
       type: 'array',
@@ -181,7 +193,7 @@ export const CtaBlock: Block = {
   fields: [
     { name: 'title', type: 'text', required: true },
     { name: 'text', type: 'textarea' },
-    { name: 'primary', type: 'select', options: options(CTA_TARGETS), admin: { description: 'A page of the site, by its route key.' } },
+    { name: 'primary', type: 'select', options: options(CTA_TARGETS), admin: { description: 'The page the button opens.' } },
     { name: 'secondary', type: 'select', options: options(CTA_TARGETS) },
   ],
 };
@@ -206,7 +218,10 @@ export const AbbreviationInlineBlock: Block = {
   ],
 };
 
-export const FIGURE_BLOCKS = [IsoStackFigureBlock, ScopeFigureBlock, HybridFigureBlock, LessonLoopFigureBlock];
+export const FIGURE_BLOCKS = [IsoStackFigureBlock, ScopeFigureBlock, HybridFigureBlock, LessonLoopFigureBlock, CustomFigureBlock];
+
+const unnamed = (block: Block): Block => ({ ...block, admin: { ...block.admin, disableBlockName: true } });
+
 export const POST_BLOCKS: Block[] = [
   ...FIGURE_BLOCKS,
   ImageBlock,
@@ -217,5 +232,5 @@ export const POST_BLOCKS: Block[] = [
   CtaBlock,
   CodeBlock,
   ...CONTENT_BLOCKS,
-];
+].map(unnamed);
 export const POST_INLINE_BLOCKS: Block[] = [AbbreviationInlineBlock];

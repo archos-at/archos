@@ -19,6 +19,9 @@ export interface SharedThreadArrival {
   authorName: string | null
 }
 
+/** Somebody writing; the name is null where the member list does not hold them. */
+export type Typist = Omit<DirectoryPerson, 'name' | 'email'> & { name: string | null }
+
 export interface UseSharedThreadOptions {
   conversationId: string | null
   enabled?: boolean
@@ -35,7 +38,7 @@ export interface UseSharedThreadResult {
   turnInFlight: SharedThreadTurn | null
   clearTurnInFlight: () => void
   noteTurnActivity: () => void
-  typists: DirectoryPerson[]
+  typists: Typist[]
   participants: DirectoryPerson[]
   authorOf: (userId: string | null | undefined) => DirectoryPerson | null
   unreadAfterMessageId: string | null

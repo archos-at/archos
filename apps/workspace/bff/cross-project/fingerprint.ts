@@ -106,12 +106,3 @@ export function fingerprintOf(profile: ProjectProfile | null | undefined): Finge
     }
   })
 }
-
-export function fingerprintLabels(profile: ProjectProfile | null | undefined): string[] {
-  return fingerprintOf(profile).flatMap((fact) => {
-    if (fact.value === null) return []
-    return [fact.suggested ? `${fact.value} (${SUGGESTED_MARK})` : fact.value]
-  })
-}
-
-export const SUGGESTED_MARK = 'aus den Unterlagen, unbestätigt'

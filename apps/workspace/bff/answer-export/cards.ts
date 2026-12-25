@@ -39,6 +39,7 @@ export const CARD_EXPORT: Record<AnswerCard['type'], ExportKind> = {
   memory_proposal: 'chrome',
   project_profile_patch: 'chrome',
   document_draft: 'chrome',
+  page: 'chrome',
   file_operation_proposal: 'chrome',
   operation_proposal: 'chrome',
   canvas_activity: 'chrome',
@@ -497,7 +498,7 @@ function surfaceBlocks(card: Record<string, unknown>, t: Translator, options: Ca
     }
     if (name === 'Text') {
       if (typeof component.text === 'string') {
-        blocks.push(...markdownToBlocks(component.text, { ...markdownOptions, headingFloor: level }))
+        blocks.push(...markdownToBlocks(component.text, t, { ...markdownOptions, headingFloor: level }))
       }
       return
     }

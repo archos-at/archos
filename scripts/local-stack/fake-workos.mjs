@@ -1,7 +1,12 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { flagsMoved, signInPage } from './sign-in-page.mjs'
+import {
+  officeFlags, ORG, ORG_PERMISSIONS, PLATFORM, RESOURCE_PERMISSIONS, ROLE_PERMISSIONS, USERS, userWith,
+} from './workos-office.mjs'
 
 if (process.env.NODE_ENV === 'production') {
   console.error('fake-workos: refusing to run with NODE_ENV=production. This is a test double.')
@@ -22,30 +27,8 @@ const stackDir = env('LOCAL_STACK_DIR')
 const require = createRequire(path.join(uiDir, 'package.json'))
 const jose = require('jose')
 
-const workosId = (prefix, tag) => `${prefix}_${`01${tag}`.padEnd(26, '0')}`
-const ORG = { id: workosId('org', 'LOCALOFFICE'), name: 'Büro Testwerk' }
-const PLATFORM = { id: workosId('org', 'LOCALPLATFORM'), name: 'Platform' }
 const hasPlatform = process.env.LOCAL_STACK_PLATFORM_OFFICE === 'true'
-const USERS = {
-  anna: { id: workosId('user', 'LOCALANNA'), email: 'anna@testwerk.example', firstName: 'Anna', lastName: 'Erste' },
-  bert: { id: workosId('user', 'LOCALBERT'), email: 'bert@testwerk.example', firstName: 'Bert', lastName: 'Zweiter' },
-}
-const ORG_PERMISSIONS = [
-  'org:archiv:manage', 'org:audit:view', 'org:budgets:manage', 'org:compliance:manage', 'org:downloads:view',
-  'org:design-systems:manage', 'org:members:manage', 'org:models:manage', 'org:office_shelf:manage', 'org:projects:administer',
-  'org:projects:create', 'org:settings:manage', 'org:skills:manage',
-]
-const RESOURCE_PERMISSIONS = [
-  'project:chat', 'project:documents:generate', 'project:documents:write', 'project:edit', 'project:manage',
-  'project:members:manage', 'project:memory:write', 'project:skills:manage', 'project:view', 'folder:read', 'folder:write',
-]
-
-function featureFlags() {
-  const registry = fs.readFileSync(path.join(uiDir, 'bff/authz/feature-flags.ts'), 'utf8')
-  const rollout = [...registry.matchAll(/^\s*'([a-z0-9-]+)': 'rollout',$/gm)].map((match) => match[1])
-  const extra = (process.env.LOCAL_STACK_FLAGS ?? '').split(',').map((flag) => flag.trim()).filter(Boolean)
-  return [...new Set([...rollout, 'runtime-model-config', ...extra])]
-}
+const flags = officeFlags({ uiDir, stackDir })
 
 async function signingKey() {
   const file = path.join(stackDir, 'workos-signing-key.json')
@@ -62,11 +45,13 @@ const userBody = (u) => ({
   object: 'user', id: u.id, email: u.email, email_verified: true, first_name: u.firstName, last_name: u.lastName,
   profile_picture_url: null, created_at: now(), updated_at: now(),
 })
-const membership = (userId) => ({
-  object: 'organization_membership', id: `om_${userId}`, user_id: userId, organization_id: ORG.id,
-  organization_name: ORG.name, status: 'active', role: { slug: 'admin' }, roles: [{ slug: 'admin' }],
-  created_at: now(), updated_at: now(),
-})
+const membership = (userId) => {
+  const slug = userWith('id', userId)?.role ?? 'admin'
+  return {
+    object: 'organization_membership', id: `om_${userId}`, user_id: userId, organization_id: ORG.id,
+    organization_name: ORG.name, status: 'active', role: { slug }, roles: [{ slug }], created_at: now(), updated_at: now(),
+  }
+}
 const organization = (org = ORG) => ({
   object: 'organization', id: org.id, name: org.name, domains: [], metadata: { home_country: 'at' }, external_id: null,
   created_at: now(), updated_at: now(),
@@ -95,7 +80,7 @@ function invite({ email, role_slug: role }) {
 }
 
 /** The answer to one request, or null for a 404. */
-function answer(method, url, publicKey, flags, sent) {
+function answer(method, url, publicKey, sent) {
   const p = url.pathname
   const userId = url.searchParams.get('user_id')
   if (p.startsWith('/sso/jwks/')) return { keys: [publicKey] }
@@ -109,11 +94,11 @@ function answer(method, url, publicKey, flags, sent) {
   if (p === '/user_management/invitations') return method === 'POST' ? invite(sent) : withEmail(invitations)
   if (p === '/user_management/users') return withEmail(Object.values(USERS).map(userBody))
   if (p.startsWith('/user_management/users/')) {
-    const user = Object.values(USERS).find((u) => u.id === p.split('/').pop())
+    const user = userWith('id', p.split('/').pop())
     return user ? userBody(user) : null
   }
   if (/feature[-_]flags/.test(p)) {
-    return list(flags.map((slug) => ({
+    return list(flags.on().map((slug) => ({
       object: 'feature_flag', id: `flag_${slug}`, slug, name: slug, description: '', enabled: true,
       default_value: true, tags: [], created_at: now(), updated_at: now(),
     })))
@@ -121,7 +106,7 @@ function answer(method, url, publicKey, flags, sent) {
   if (/\/roles$/.test(p)) {
     return list([{
       object: 'role', id: 'role_member', slug: 'member', name: 'Member', description: '', type: 'EnvironmentRole',
-      permissions: ['org:projects:create'], created_at: now(), updated_at: now(),
+      permissions: ROLE_PERMISSIONS.member, created_at: now(), updated_at: now(),
     }, {
       object: 'role', id: 'role_admin', slug: 'admin', name: 'Admin', description: '', type: 'EnvironmentRole',
       permissions: ORG_PERMISSIONS, created_at: now(), updated_at: now(),
@@ -135,64 +120,126 @@ function answer(method, url, publicKey, flags, sent) {
   return list([])
 }
 
+const BROWSER_SESSION = '5m'
+const SCRIPT_SESSION = '30d'
+
+async function accessToken(user, lifetime) {
+  const jwk = await signingKey()
+  const claims = {
+    sid: `session_${user.id}`, auth_time: Math.floor(Date.now() / 1000), org_id: ORG.id, organization_name: ORG.name, role: user.role, roles: [user.role],
+    permissions: ROLE_PERMISSIONS[user.role], feature_flags: flags.on(), entitlements: [],
+  }
+  return new jose.SignJWT(claims)
+    .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
+    .setSubject(user.id)
+    .setIssuer(`https://api.workos.com/user_management/${env('WORKOS_CLIENT_ID')}`)
+    .setIssuedAt()
+    .setExpirationTime(lifetime)
+    .sign(await jose.importJWK(jwk, 'RS256'))
+}
+const refreshToken = (user) => `local-refresh-${user.id}`
+
+/** What a browser asks for: the sign-in page, the way back into the app with a code, and signing out. */
+function browserAnswer(url, codes) {
+  const app = env('LOCAL_STACK_UI_ORIGIN')
+  const ofTheApp = (address) => address && URL.canParse(address) && new URL(address).origin === app
+  if (url.pathname === '/user_management/sessions/logout') {
+    const back = url.searchParams.get('return_to')
+    return { status: 302, headers: { location: ofTheApp(back) ? back : app } }
+  }
+  if (url.pathname !== '/user_management/authorize') return null
+  const asked = url.searchParams
+  if (!ofTheApp(asked.get('redirect_uri'))) return { status: 400, body: `fake-workos signs in to ${app} only, not to ${asked.get('redirect_uri')}` }
+  const moved = asked.has('flags_shown') ? flagsMoved(asked) : []
+  if (moved.length > 0) flags.change(moved)
+  const user = userWith('email', asked.get('login_hint'))
+  if (!user) return { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: signInPage(asked, flags) }
+  const code = crypto.randomUUID()
+  codes.set(code, { user, challenge: asked.get('code_challenge') })
+  const back = new URL(asked.get('redirect_uri'))
+  back.searchParams.set('code', code)
+  if (asked.has('state')) back.searchParams.set('state', asked.get('state'))
+  return { status: 302, headers: { location: back.href } }
+}
+
+/** A session for a code of `browserAnswer`, once, or for a refresh token, with the flags as they are now. */
+async function authenticate(sent, codes) {
+  const { user, challenge } = codes.get(sent.code) ?? { user: Object.values(USERS).find((person) => refreshToken(person) === sent.refresh_token) }
+  codes.delete(sent.code)
+  const proves = !challenge || crypto.createHash('sha256').update(sent.code_verifier ?? '').digest('base64url') === challenge
+  if (!user || !proves) return { status: 400, body: { error: 'invalid_grant', error_description: 'fake-workos knows no such code or refresh token' } }
+  const body = {
+    user: userBody(user), organization_id: ORG.id, access_token: await accessToken(user, BROWSER_SESSION), refresh_token: refreshToken(user),
+    authentication_method: 'Password',
+  }
+  return { status: 200, body }
+}
+
 async function serve() {
   const port = Number(env('LOCAL_STACK_WORKOS_PORT'))
   const jwk = await signingKey()
   const publicKey = { kty: jwk.kty, n: jwk.n, e: jwk.e, kid: jwk.kid, alg: 'RS256', use: 'sig' }
-  const flags = featureFlags()
+  const codes = new Map()
+  const answerTo = async (req, url) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const sent = req.headers['content-type']?.includes('json') && chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
+    const page = browserAnswer(url, codes)
+    if (page) return page
+    if (url.pathname === '/user_management/authenticate') return authenticate(sent, codes)
+    const body = answer(req.method ?? 'GET', url, publicKey, sent)
+    return body === null ? { status: 404, body: { message: 'not found' } } : { status: 200, body }
+  }
   http
     .createServer(async (req, res) => {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-      const chunks = []
-      for await (const chunk of req) chunks.push(chunk)
-      const sent = req.headers['content-type']?.includes('json') && chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
-      const body = answer(req.method ?? 'GET', url, publicKey, flags, sent)
-      const status = body === null ? 404 : 200
-      console.log(`${now()} ${req.method} ${req.url} -> ${status}`)
-      res.writeHead(status, { 'content-type': 'application/json' })
-      res.end(JSON.stringify(body ?? { message: 'not found' }))
+      const refused = (error) => ({ status: 400, body: { message: `fake-workos: ${error.message}` } })
+      const { status, headers = { 'content-type': 'application/json' }, body } = await answerTo(req, url).catch(refused)
+      console.log(`${now()} ${req.method} ${url.pathname} -> ${status}`)
+      res.writeHead(status, headers)
+      res.end(typeof body === 'object' ? JSON.stringify(body) : body)
     })
     .listen(port, '127.0.0.1', () => {
       console.log(`fake-workos: TEST DOUBLE of the WorkOS API on http://127.0.0.1:${port} (not WorkOS; local stack only)`)
-      console.log(`fake-workos: users ${Object.keys(USERS).join(', ')} in "${ORG.name}"; flags ${flags.join(', ')}`)
+      console.log(`fake-workos: users ${Object.keys(USERS).join(', ')} in "${ORG.name}"; flags ${flags.on().join(', ')}`)
     })
 }
 
 async function mint(name) {
   const user = USERS[name]
-  if (!user) {
-    console.error(`fake-workos: unknown user "${name}"; known: ${Object.keys(USERS).join(', ')}`)
-    process.exit(1)
-  }
+  if (!user) throw new Error(`unknown user "${name}"; known: ${Object.keys(USERS).join(', ')}`)
   const ironSession = require('iron-session')
-  const jwk = await signingKey()
-  const key = await jose.importJWK(jwk, 'RS256')
-  const accessToken = await new jose.SignJWT({
-    sid: `session_${user.id}`, auth_time: Math.floor(Date.now() / 1000), org_id: ORG.id, organization_name: ORG.name, role: 'admin', roles: ['admin'],
-    permissions: ORG_PERMISSIONS, feature_flags: featureFlags(), entitlements: [],
-  })
-    .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
-    .setSubject(user.id)
-    .setIssuer(`https://api.workos.com/user_management/${env('WORKOS_CLIENT_ID')}`)
-    .setIssuedAt()
-    .setExpirationTime('30d')
-    .sign(key)
   const sessionUser = {
     object: 'user', id: user.id, email: user.email, emailVerified: true, firstName: user.firstName,
     lastName: user.lastName, profilePictureUrl: null, lastSignInAt: now(), createdAt: now(), updatedAt: now(),
     externalId: null, metadata: {},
   }
   const sealed = await ironSession.sealData(
-    { accessToken, refreshToken: `local-refresh-${user.id}`, user: sessionUser },
+    { accessToken: await accessToken(user, SCRIPT_SESSION), refreshToken: refreshToken(user), user: sessionUser },
     { password: env('WORKOS_COOKIE_PASSWORD'), ttl: 0 }
   )
   process.stdout.write(`${sealed}\n`)
 }
 
-const [command, argument] = process.argv.slice(2)
-if (command === 'serve') await serve()
-else if (command === 'mint') await mint(argument ?? 'anna')
-else {
-  console.error('usage: node fake-workos.mjs serve | mint <user>')
+function changeFlags(words) {
+  if (words.length > 0) flags.change(words)
+  const on = new Set(flags.on())
+  for (const [slug, kind] of flags.kinds) console.log(`${on.has(slug) ? 'on ' : 'off'}  ${slug.padEnd(28)} ${kind}`)
+}
+
+const [command, ...words] = process.argv.slice(2)
+const commands = {
+  serve,
+  mint: () => mint(words[0] ?? 'anna'),
+  flags: () => changeFlags(words.flatMap((word) => word.split(',')).filter(Boolean)),
+}
+if (!Object.hasOwn(commands, command)) {
+  console.error('usage: node fake-workos.mjs serve | mint <user> | flags [all|default|none|+flag|-flag ...]')
   process.exit(2)
+}
+try {
+  await commands[command]()
+} catch (error) {
+  console.error(`fake-workos: ${error.message}`)
+  process.exit(1)
 }

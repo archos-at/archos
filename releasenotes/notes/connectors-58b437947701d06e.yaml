@@ -1,0 +1,15 @@
+---
+# area: agents
+# date: 2026-12-23
+features:
+  - >
+    Where your office has connectors switched on, you can connect Notion, Canva and other programs under your own
+    account and work with them in your chats. Pick one from a searchable list or enter its address yourself.
+  - >
+    You choose for each tool whether the agent may use it at once, asks you first or never uses it. When it asks, the
+    work pauses at the message field and goes on after your answer.
+operators:
+  - >
+    Connectors need the feature flag "connectors" in WorkOS (off until it exists and an organization holds it),
+    migrations 0363 and 0364 and the new audit actions for connectors. The list of services comes from an hourly job
+    that needs outbound access to registry.modelcontextprotocol.io and downloads.majestic.com.

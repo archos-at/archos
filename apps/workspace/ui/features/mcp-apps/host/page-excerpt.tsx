@@ -80,7 +80,7 @@ export function PageExcerpt({ src, box, label, frame, alignment, marks = [], cla
               rx={0.002}
               strokeWidth={view.h * 0.008}
               className={cn(
-                'animate-in fade-in fill-(--passage-tint) mix-blend-multiply delay-150 duration-slow motion-reduce:animate-none',
+                'animate-in fade-in fill-(--passage-tint) mix-blend-multiply delay-150 fill-mode-backwards duration-deliberate motion-reduce:animate-none',
                 mark.h > A_LINE ? 'stroke-(--passage-tint) [fill-opacity:0.12]' : '[fill-opacity:0.4]',
               )}
             />

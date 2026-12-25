@@ -12,7 +12,7 @@ export interface ScopedCollection {
 
 const SESSION_PREFIX = 's_'
 
-export const isSessionCollectionName = (name: string): boolean => name.startsWith(SESSION_PREFIX)
+const isSessionCollectionName = (name: string): boolean => name.startsWith(SESSION_PREFIX)
 
 export function sessionCollectionName(conversationId: string): string {
   return isSessionCollectionName(conversationId) ? conversationId : `${SESSION_PREFIX}${conversationId}`
@@ -29,12 +29,6 @@ export interface ScopeContext {
 }
 
 export const BASE_CORPUS_COLLECTION = 'base_corpus'
-// drop after release 2027-W02
-export const LEGACY_BASE_CORPUS_COLLECTION = 'oib_knowledge'
-
-export function isBaseCorpusCollection(name: string): boolean {
-  return name === BASE_CORPUS_COLLECTION || name === LEGACY_BASE_CORPUS_COLLECTION
-}
 
 export function resolveBaseCollectionName(): string {
   return BASE_CORPUS_COLLECTION
@@ -65,10 +59,6 @@ export function computeCollectionScope(
   }
 
   return [...new Set(scope)]
-}
-
-export function buildCollectionScopeHeader(scope: string[]): string {
-  return Buffer.from(JSON.stringify(scope)).toString('base64url')
 }
 
 export function encodeCollectionScopeHeader(collections: ScopedCollection[]): string {

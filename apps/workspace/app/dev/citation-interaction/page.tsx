@@ -3,8 +3,9 @@
 import { useEffect, useLayoutEffect, useState, type FC, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
-import { CitationSheet } from '@/features/chat/components/CitationMarker'
+import { CitationSheet } from '@/features/chat/components/cited-marker'
 import { CitationPeek } from '@/features/chat/components/CitationPeek'
+import { CitationTitle } from '@/features/chat/components/CitationTitle'
 import { buildCitationModel, type CitationRef } from '@/features/chat/lib/citations'
 import { useChatStore } from '@/features/chat/store'
 import type { CitationSource } from '@/features/chat/types'
@@ -199,6 +200,7 @@ const StatePeek: FC<{ state: PeekState }> = ({ state }) =>
       <div className="rounded-lg border bg-popover p-3">
         <CitationPeek
           citation={state.citation}
+          pressedNumber={state.citation.locus?.number}
           snippet={state.snippet}
           supersededBy={state.supersededBy}
           onOpen={() => {}}
@@ -214,7 +216,12 @@ const SheetOnLoad: FC = () => {
   const state = PEEK_STATES.find((each) => each.key === params?.get('sheet'))
   if (!state?.citation) return null
   return (
-    <CitationSheet open={open} onOpenChange={setOpen} title={state.citation.document.title} onReturnFocus={() => {}}>
+    <CitationSheet
+      open={open}
+      onOpenChange={setOpen}
+      title={<CitationTitle pressedNumber={state.citation.locus?.number} document={state.citation.document} />}
+      onReturnFocus={() => {}}
+    >
       <CitationPeek
         citation={state.citation}
         snippet={state.snippet}
@@ -318,7 +325,7 @@ export default function CitationInteractionPreview() {
       <SheetOnLoad />
       <Block
         title="Inline markers are citations"
-        note="Each [N] is tinted by the provenance family of the source it names — three OIB passages and one binding legal source, distinguishable mid-sentence. Clicking one previews the document, its authority, its page and the passage itself, and marks the chip it belongs to. A claim carried by two sources is written [2][3] and renders as two pills, not as text."
+        note="Each [N] is tinted by the provenance family of the source it names — three OIB passages and one binding legal source, distinguishable mid-sentence. Pressing one previews the source under the same number: the document, its authority, its page and the passage itself, and marks the chip it belongs to. A claim carried by two sources is written [2][3] and renders as two pills, not as text."
       >
         <AgentResponse
           content={answer}
@@ -339,19 +346,6 @@ export default function CitationInteractionPreview() {
             <StatePeek key={state.key} state={state} />
           ))}
         </div>
-      </Block>
-
-      <Block
-        title="The same answer, inline variant"
-        note="The compact bubble used inside a running thread. Same markers, same chips, same behaviour — a citation must not depend on which shell renders it."
-      >
-        <AgentResponse
-          content={answer}
-          messageId="preview-2"
-          citations={citations}
-          routingDecision="deep"
-          variant="inline"
-        />
       </Block>
     </div>
   )

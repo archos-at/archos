@@ -113,7 +113,7 @@ describe('the answer of every read', () => {
       expect(first.length, route.name).toBeLessThanOrEqual(PAGE_CHARS)
       const count = Number(/^Page 1 of (\d+) of this answer\.$/m.exec(first)?.[1] ?? 1)
       const pages = [first, ...Array.from({ length: count - 1 }, (_, at) => printed(route, body, {}, at + 2))]
-      expect(pages.flatMap(ids).filter((id, at, all) => all.indexOf(id) === at).length, route.name).toBe(900)
+      expect(new Set(pages.flatMap(ids)).size, route.name).toBe(900)
       expect(pages.flatMap(ids).length, route.name).toBe(900)
       expect(pages.slice(0, -1).every((page) => /^More: call-operation \{.*"answerPage":\d+\}\}$/m.test(page)), route.name).toBe(true)
       expect(pages.at(-1), route.name).not.toMatch(/^More:/m)
@@ -150,7 +150,7 @@ describe('a page', () => {
 
   it('pages a search one kind at a time', () => {
     const text = printed(op('workspace-search'), { sections: { document: { hits: [row(1)], total: 9, nextCursor: 'c-2' } } }, { body: { text: 'door' } })
-    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"text":"door","kinds":["document"],"cursor":"c-2"}}')
+    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"query":"door","kinds":["document"],"cursor":"c-2"}}')
     expect(text).toMatch(/^1 of 9 hits/)
   })
 })
@@ -161,9 +161,21 @@ describe('the receipt of every write', () => {
       const text = printed(route, row(1))
       expect(text, route.name).toMatch(/^(?:Done|Started): .+\.\n/)
       expect(nestedCalls(text), route.name).toEqual([])
-      expect(text, route.name).toMatch(/^(?:Undo: call-operation \{|To undo it, use |This cannot be undone\.$|The old value is not known here)/m)
+      expect(text, route.name).toMatch(/^(?:Undo: call-operation \{|To undo it, use |The person can undo it |This cannot be undone\.$|The old value is not known here)/m)
       expect(text, route.name).not.toMatch(/\bnull\b|\bundefined\b/)
     }
+  })
+
+  it('calls a dry run one, with nothing to take back', () => {
+    const answer = fromOperationResult(
+      op('platform-knowledge-records-propose'),
+      { status: 200, ok: true, body: { dryRun: true, valid: true, records: [] } },
+      { body: { changeRequestId: 'cr-1', records: [], dryRun: true } },
+      null,
+    )
+    const text = answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+    expect(text).toMatch(/^Dry run, nothing was written: /)
+    expect(text).not.toMatch(/undo|undone|Done/i)
   })
 
   const renamed = (from: string, to: string): string => {
@@ -179,6 +191,31 @@ describe('the receipt of every write', () => {
       'Done: Rename a document: "New.pdf".\n\ndisplayName: "Old.pdf" → "New.pdf"\nid: doc-1\n\n' +
         'Undo: call-operation {"name":"document-update","input":{"act":"rename","id":"doc-1","displayName":"Old.pdf"}}',
     )
+  })
+
+  const PROJECT = '11111111-1111-4111-8111-111111111111'
+  const changedBy = (name: string, params: Record<string, string>, body: object, before: Record<string, unknown>): string => {
+    const answer = fromOperationResult(op(name), { status: 200, ok: true, body: {} }, { params, body }, null, { before })
+    return answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+  }
+
+  it('sends every field back where the route replaces the whole entry', () => {
+    const person = { name: 'Anna Amt', function: 'ÖBA', company: null, startedOn: null, endedOn: null, userId: null }
+    const text = changedBy('project-person-update', { id: PROJECT, personId: PROJECT }, { ...person, name: 'Berta Bau' }, { id: PROJECT, ...person })
+    expect(text).toContain('Undo: call-operation {')
+    expect(text).toContain('"name":"Anna Amt"')
+  })
+
+  it('never says the old value is unknown below the old value it prints', () => {
+    const text = changedBy('annotation-update', { id: 'doc-1', annotationId: PROJECT }, { status: 'resolved', note: 'Erledigt' }, { id: PROJECT, status: 'open' })
+    expect(text).toContain('Undo: the same call with the old values shown here.')
+  })
+
+  it('does not call a repeated change unchanged because it reads its own result as the value before', () => {
+    const input = { params: { id: 'doc-1' }, body: { displayName: 'New.pdf' } }
+    const answer = fromOperationResult(op('document-rename'), { status: 200, ok: true, replayed: true, body: { id: 'doc-1', displayName: 'New.pdf' } }, input, null)
+    const text = answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+    expect(text).toMatch(/^Done before under this key, not run again: /)
   })
 
   it('says so when nothing changed', () => {
@@ -209,7 +246,7 @@ describe('chosen columns', () => {
     }
   })
 
-  const MOST_WITHOUT = 208
+  const MOST_WITHOUT = 200
 
   it('are missing only where the baseline says so; choose them in print/columns.ts and take the name off the list', () => {
     const missing = reads.map(({ name }) => name).filter((name) => !(name in CHOSEN_COLUMNS))

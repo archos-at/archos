@@ -43,6 +43,12 @@ def test_a_legacy_hit_reads_under_the_english_names():
     }
 
 
+def test_the_dates_and_the_folder_an_older_point_carries_stay_with_the_store():
+    old = {"file_name": "a.pdf", "document_date": "2026-03-05T00:00:00Z", "added_at": "2026-04-01T00:00:00Z"}
+
+    assert chunk_metadata({**old, "folder_path": "Einreichung", "project_id": "p1"}) == {"file_name": "a.pdf"}
+
+
 def test_the_english_key_wins_when_a_point_carries_both():
     assert chunk_metadata({"punkt_id": "old", "clause_id": "new"}) == {"clause_id": "new"}
 

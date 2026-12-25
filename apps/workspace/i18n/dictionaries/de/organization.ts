@@ -11,6 +11,7 @@ export const organization: typeof en.organization = {
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
     models: 'Modelle',
+    connectors: 'Konnektoren',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
@@ -24,7 +25,7 @@ export const organization: typeof en.organization = {
     overview: {
       title: 'Übersicht',
       subtitle:
-        'Ihre Organisation auf einen Blick — Name, Domains, Mitglieder und die {productName}-Einstellungen, die für alle darin gelten.',
+        'Die Angaben zu Ihrem Büro und die {productName}-Einstellungen, die für alle darin gelten.',
     },
     access: {
       title: 'Personen & Zugriff',
@@ -34,17 +35,21 @@ export const organization: typeof en.organization = {
     models: {
       title: 'Modelle',
       subtitle:
-        'Mit welchem Modell jeder Teil des Agenten arbeitet — und ob dafür der Plattformschlüssel oder Ihr eigener verwendet wird.',
+        'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
+    },
+    connectors: {
+      title: 'Konnektoren',
+      subtitle: 'Mit welchen Diensten {productName} für alle im Büro arbeiten darf, und ob Mitglieder eigene hinzufügen dürfen.',
     },
     budgets: {
       title: 'Nutzung & Budgets',
       subtitle:
-        'LLM-Ausgaben im Verhältnis zu den Limits, gegen die sie geprüft werden. Administratoren sehen die gesamte Organisation, alle anderen ihren eigenen Verbrauch.',
+        'Was Ihr Büro je Modell verbraucht hat und welche Limits vor jeder Anfrage geprüft werden.',
     },
     storage: {
       title: 'Speicher',
       subtitle:
-        'Wie viel Dokumentenspeicher diese Organisation belegt und welches Kontingent ihn begrenzt.',
+        'Wie viel Platz Ihre Dokumente belegen und wie viel Ihr Büro belegen darf.',
     },
     screening: {
       title: 'Sensible Daten',
@@ -58,22 +63,22 @@ export const organization: typeof en.organization = {
     downloads: {
       title: 'Download-Protokoll',
       subtitle:
-        'Wer welches Dokument heruntergeladen hat und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat. Befristet aufbewahrt, nur für Sicherheit und Nachvollziehbarkeit.',
+        'Wer welches Dokument heruntergeladen und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat.',
     },
     compliance: {
       title: 'Compliance',
       subtitle:
-        'Der Audit-Trail jeder privilegierten Änderung, dazu Legal Holds und Löschungen, mit denen Sie für Ihre Daten geradestehen.',
+        'Wer was an Einstellungen, Budgets und Aufbewahrungssperren Ihres Büros geändert hat.',
     },
     enterprise: {
       title: 'Enterprise',
       subtitle:
-        'SSO, Directory Sync, Domain-Verifizierung und Audit-Log-Streaming — die WorkOS-Steuerung, die nur Administratoren berühren dürfen.',
+        'Single Sign-on, Verzeichnisabgleich, Domains und Audit-Log-Streaming. Nur Administratoren können das ändern.',
     },
   },
   downloadLog: {
     purpose:
-      'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit: Es zeigt, wer ein Dokument heruntergeladen oder in einem Ordner mit eigener Zugriffsliste geöffnet hat. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
+      'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
     retention: 'Einträge werden {days} Tage aufbewahrt und danach automatisch gelöscht.',
     readRecorded: 'Jedes Lesen dieser Seite wird im Audit-Log festgehalten: wer nachgesehen hat und mit welchen Filtern.',
     filters: {
@@ -250,7 +255,7 @@ export const organization: typeof en.organization = {
       },
       office_shelf_manage: {
         name: 'Bürobibliothek verwalten',
-        hint: 'Dokumente in der Bürobibliothek hochladen, löschen und neu einlesen. Lesen dürfen alle.',
+        hint: 'Dateien und Ordner in der Bürobibliothek hochladen, löschen und neu einlesen. Lesen und Seiten schreiben dürfen alle.',
       },
       skills_manage: {
         name: 'Skills verwalten',
@@ -272,8 +277,6 @@ export const organization: typeof en.organization = {
     },
   },
   overview: {
-    title: 'Übersicht',
-    description: 'Ihre Organisation auf einen Blick.',
     name: 'Name',
     id: 'Organisations-ID',
     domains: 'Domains',
@@ -294,7 +297,7 @@ export const organization: typeof en.organization = {
   },
   settings: {
     title: 'Organisationseinstellungen',
-    description: '{productName}-spezifische Einstellungen für Ihre Organisation.',
+    description: 'Gelten für alle in Ihrem Büro.',
     displayName: 'Anzeigename',
     displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den WorkOS-Organisationsnamen zu verwenden.',
     displayNamePlaceholder: 'z. B. Acme Architektur GmbH',
@@ -378,13 +381,13 @@ export const organization: typeof en.organization = {
     auditLogs: 'Audit-Log-Streaming',
     auditLogsDescription: 'Streamen Sie Audit-Ereignisse an Ihr SIEM oder Ihren Logging-Anbieter.',
     reingestFailed: {
-      title: 'Fehlgeschlagene Erfassungen erneut lesen',
+      title: 'Nicht gelesene Dateien erneut lesen',
       description:
-        'Liest jede Datei erneut, die nicht gelesen werden konnte. Was bereits funktioniert, bleibt unangetastet.',
-      action: 'Fehlgeschlagene Erfassungen erneut lesen',
-      busy: 'Wird erneut gelesen.',
-      started: 'Die erneute Lesung läuft im Hintergrund und setzt sich nach einem Neustart fort.',
-      failed: 'Die erneute Lesung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
+        '{productName} versucht jede Datei erneut, die nicht gelesen werden konnte. Gelesene Dateien bleiben, wie sie sind.',
+      action: 'Nicht gelesene Dateien erneut lesen',
+      busy: 'Wird gestartet…',
+      started: '{productName} liest die Dateien im Hintergrund erneut.',
+      failed: 'Die Dateien konnten nicht erneut gelesen werden. Bitte versuchen Sie es noch einmal.',
     },
   },
   notAdmin: {
@@ -393,9 +396,9 @@ export const organization: typeof en.organization = {
       'Nur Organisations-Administratoren können die Organisation verwalten. Wenden Sie sich an einen Administrator, wenn Sie Zugriff benötigen.',
   },
   models: {
-    title: 'KI-Modellkonfiguration',
+    title: 'Verwendete Modelle',
     description:
-      'Wählen Sie, mit welchem OpenRouter-Modell jede Agentengruppe arbeitet. Änderungen gelten sofort für neue Chats; jeder Speichervorgang erzeugt eine neue Version, zu der Sie zurückkehren können.',
+      'Eine Änderung gilt sofort für neue Chats. Jedes Speichern ergibt eine Version, zu der Sie zurückkehren können.',
     defaultModel: 'Plattform-Standard',
     defaultBadge: 'Standard',
     overrideBadge: 'Override',
@@ -429,46 +432,38 @@ export const organization: typeof en.organization = {
     byokCatalogHint:
       'Ihr Organisationsschlüssel ({provider}) ist aktiv: Die Auswahl zeigt die Modelle, die IHR Provider-Konto anbietet, und der gesamte Traffic wird darüber abgerechnet. Wird der Schlüssel entfernt, gilt wieder der Plattformkatalog.',
     pickerLoadError: 'Die Modellliste konnte nicht geladen werden.',
-    saveErrorZdrUnavailable:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert – bitte versuchen Sie es gleich noch einmal.',
-    zdrTitle: 'Zero Data Retention',
-    zdrHintMore: 'Mehr anzeigen',
-    zdrHintLess: 'Weniger anzeigen',
-    zdrHint:
-      'Standardmäßig aktiv. Jede Anfrage, die {productName} für Ihre Organisation über OpenRouter an ein KI-Modell sendet, geht ausschließlich an Endpunkte, die weder Prompts noch Antworten speichern: Chat- und Rechercheantworten, Rückfragen, das Lesen von Dokumenten beim Hochladen (Beschreibungen von Zeichnungen, Texterkennung, Embeddings, Zusammenfassungen, Klassifizierung), das Reranking von Suchergebnissen, Titel und Zusammenfassungen von Chats, Konsistenzprüfungen und Skill-Prüfungen. Kann die Einstellung nicht gelesen werden, gilt die Beschränkung trotzdem, und nur Modelle mit einem solchen Endpunkt sind auswählbar. Wo ein Modell in der EU betrieben wird, wird dieser Standort bevorzugt. Nicht erfasst: Websuchanfragen gehen an den Websuche-Anbieter (Tavily), der kein Modellanbieter ist.',
+    saveErrorZdrUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert. Bitte versuchen Sie es gleich noch einmal.',
+    zdrTitle: 'KI-Anbieter speichern nichts',
+    zdrHint: 'Fragen, Dokumente und Antworten Ihres Büros gehen nur an Anbieter, die nichts davon speichern oder zum Trainieren verwenden. Standardmäßig an.',
+    zdrDetails: 'Was genau?',
+    zdrDetailsTitle: 'Was „KI-Anbieter speichern nichts“ genau heißt',
+    zdrDetailsWho: 'Jede Anfrage, die {productName} für Ihr Büro über OpenRouter an ein KI-Modell schickt, geht nur an Anbieter, die weder die Anfrage noch die Antwort speichern (Zero Data Retention).',
+    zdrDetailsWhat: 'Das gilt für alles: Antworten im Chat und bei Recherchen, Rückfragen, das Lesen hochgeladener Dokumente (Zeichnungen beschreiben, Text erkennen, Suchindex, Zusammenfassungen, Einordnen), das Sortieren von Suchergebnissen, Titel und Zusammenfassungen von Chats, Prüfungen auf Widersprüche und von Skills.',
+    zdrDetailsFallback: 'Lässt sich die Einstellung nicht lesen, gilt sie trotzdem, und auswählbar sind nur Modelle bei solchen Anbietern. Wird ein Modell in der EU betrieben, geht die Anfrage bevorzugt dorthin.',
+    zdrDetailsExcept: 'Nicht erfasst: Suchanfragen im Web gehen an den Suchanbieter Tavily, der kein KI-Modell betreibt.',
     zdrNotApplicable:
       'Der eigene {provider}-Schlüssel Ihrer Organisation ist aktiv; Anfragen gehen daher direkt an diesen Anbieter und nicht über OpenRouter. Ob dort Daten gespeichert werden, regelt Ihr Vertrag mit {provider}; {productName} kann das nicht durchsetzen. Ihre gespeicherte Einstellung bleibt erhalten und gilt wieder, sobald Sie zum Plattformschlüssel oder zu einem OpenRouter-Schlüssel wechseln.',
-    zdrError: 'Zero Data Retention konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
-    zdrErrorForbidden:
-      'Sie können Zero Data Retention nicht ändern: Dafür brauchen Sie die Berechtigung „KI-Modelle verwalten“, und die Modellkonfiguration muss für Ihre Organisation freigeschaltet sein.',
-    zdrDisableTitle: 'Zero Data Retention deaktivieren?',
-    zdrDisableDescription:
-      'Ohne Zero Data Retention dürfen die Modellanbieter hinter OpenRouter die Prompts, hochgeladenen Dokumente, Zeichnungen und Antworten Ihrer Organisation speichern und – je nach Anbieter – zum Training ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle Mitglieder Ihrer Organisation.',
-    zdrDisableAcknowledge:
-      'Mir ist bewusst, dass Prompts, Dokumente, Zeichnungen und Antworten dieser Organisation dann von Modellanbietern gespeichert und zum Training verwendet werden können.',
-    zdrDisableConfirm: 'Zero Data Retention deaktivieren',
-    zdrOffTitle: 'Zero Data Retention ist deaktiviert',
-    zdrOffBody:
-      'Die Modellanbieter hinter OpenRouter dürfen Prompts, Dokumente, Zeichnungen und Antworten Ihrer Organisation speichern und – je nach Anbieter – zum Training verwenden. Sie können die Einstellung oben jederzeit ohne Bestätigung wieder aktivieren.',
-    zdrBlockedSummary:
-      '{count, plural, one {# Funktion kann} other {# Funktionen können}} mit dem aktuellen Modell nicht unter Zero Data Retention laufen. Siehe die markierten Zeilen unten.',
-    zdrBlockedNotZdr:
-      '{model} ({source}) hat keinen Zero-Data-Retention-Endpunkt. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein ZDR-fähiges Modell wählen.',
-    zdrBlockedCapability:
-      '{model} ({source}) hat zwar Zero-Data-Retention-Endpunkte, aber keiner unterstützt, was diese Funktion benötigt. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
+    zdrError: 'Die Einstellung ließ sich nicht ändern. Bitte versuchen Sie es erneut.',
+    zdrErrorForbidden: 'Sie können das nicht ändern: Dafür brauchen Sie die Berechtigung „KI-Modelle verwalten“, und die Modellkonfiguration muss für Ihre Organisation freigeschaltet sein.',
+    zdrDisableTitle: 'Speichern bei KI-Anbietern erlauben?',
+    zdrDisableDescription: 'Dann dürfen die Anbieter hinter OpenRouter die Fragen, hochgeladenen Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle in Ihrem Büro.',
+    zdrDisableAcknowledge: 'Mir ist bewusst, dass Fragen, Dokumente, Zeichnungen und Antworten dieses Büros dann von KI-Anbietern gespeichert und zum Trainieren verwendet werden können.',
+    zdrDisableConfirm: 'Speichern erlauben',
+    zdrOffTitle: 'KI-Anbieter dürfen speichern',
+    zdrOffBody: 'Die Anbieter hinter OpenRouter dürfen Fragen, Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren verwenden. Oben lässt es sich jederzeit ohne Rückfrage wieder einschalten.',
+    zdrBlockedSummary: '{count, plural, one {# Funktion läuft} other {# Funktionen laufen}} mit dem gewählten Modell bei keinem Anbieter, der nichts speichert. Siehe die markierten Zeilen unten.',
+    zdrBlockedNotZdr: '{model} ({source}) gibt es bei keinem Anbieter, der nichts speichert. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
+    zdrBlockedCapability: '{model} ({source}) gibt es zwar bei Anbietern, die nichts speichern, aber keiner kann, was diese Funktion braucht. Anfragen dafür werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
     zdrSource: {
       org: 'Ihre Auswahl',
       platform: 'Plattform-Standard',
       workflow: 'Workflow-Konfiguration',
     },
-    zdrCoverageUnknown:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; ob das Modell jeder Funktion einen ZDR-Endpunkt hat, ist daher unbekannt. Anfragen bleiben auf ZDR-Endpunkte beschränkt; Anfragen ohne passenden Endpunkt werden abgelehnt.',
-    zdrUnresolved:
-      'Das Standardmodell dieser Funktion konnte nicht ermittelt werden; ob es einen Zero-Data-Retention-Endpunkt hat, ist unbekannt.',
-    zdrListUnavailable:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
-    noZdrResults: 'Kein Modell mit Zero-Data-Retention-Endpunkt passt zu Ihrer Suche.',
-    noZdrMark: 'Kein Zero-Data-Retention-Endpunkt',
+    zdrCoverageUnknown: 'Gerade lässt sich nicht prüfen, ob es jedes Modell unten bei einem Anbieter gibt, der nichts speichert. Geschützt sind Ihre Daten trotzdem: Gibt es keinen solchen, wird die Anfrage abgelehnt.',
+    zdrUnresolved: 'Das Standardmodell dieser Funktion ließ sich nicht ermitteln; ob es bei einem Anbieter läuft, der nichts speichert, ist unbekannt.',
+    zdrListUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
+    noZdrResults: 'Kein Modell bei einem Anbieter, der nichts speichert, passt zu Ihrer Suche.',
+    noZdrMark: 'Bei keinem Anbieter, der nichts speichert',
     rejection: {
       unknown_group: 'Diese Funktion gibt es nicht mehr.',
       not_in_catalog: '{model} ist nicht im Modellkatalog.',
@@ -543,9 +538,6 @@ export const organization: typeof en.organization = {
     revokedOn: 'erstellt {date}',
   },
   storage: {
-    title: 'Dokumentenspeicher',
-    description:
-      'Jedes hochgeladene Dokument wird aufbewahrt, damit es erneut gelesen, neu eingebettet und geprüft werden kann. Das Kontingent verhindert, dass eine Organisation den gemeinsamen Speicher füllt.',
     used: 'Belegt',
     ofQuota: '{used} von {quota}',
     noQuota: '{used} belegt (kein Kontingent)',
@@ -560,10 +552,6 @@ export const organization: typeof en.organization = {
     loadError: 'Speichernutzung konnte nicht geladen werden.',
   },
   budgets: {
-    title: 'Verbrauch & Budgets',
-    description:
-      'Verbrauch pro Modell im Verhältnis zu Ihren Organisationslimits. Jede Anfrage wird während der Ausführung erfasst; Limits werden vor jeder Anfrage durchgesetzt.',
-    memberTitle: 'Ihr Verbrauch',
     memberDescription:
       'Ihr eigener Verbrauch im Verhältnis zu Ihren Organisationslimits. Ist ein Budget aufgebraucht, wird der Chat pausiert, bis eine Administratorin oder ein Administrator das Limit erhöht.',
     today: 'Heute',
@@ -585,7 +573,7 @@ export const organization: typeof en.organization = {
       'Das Einlesen hochgeladener Unterlagen zählt nicht gegen Tages- und Monatslimit. Es hat ein eigenes Kontingent pro Monat, das für das ganze Büro gilt und für Ihr Büro eigens festgelegt ist.',
     ingestOverLimit: 'Kontingent ausgeschöpft — neue Unterlagen werden gespeichert, aber erst nach einer Erhöhung gelesen',
     legendTitle: 'Verbrauch nach Modell',
-    legendEmpty: 'In diesem Zeitraum wurde noch keine LLM-Nutzung erfasst.',
+    legendEmpty: 'In diesem Zeitraum wurde nichts verbraucht.',
     trendTitle: 'Letzte 30 Tage',
     trendEmpty: 'In den letzten 30 Tagen wurde keine Nutzung erfasst.',
     otherModels: 'Weitere Modelle',
@@ -598,7 +586,7 @@ export const organization: typeof en.organization = {
     dailyLimit: 'Tageslimit ({unit})',
     monthlyLimit: 'Monatslimit ({unit})',
     noLimitPlaceholder: 'Kein Limit',
-    limitInvalid: 'Eine Zahl ab 0 eingeben oder leer lassen für kein Limit.',
+    limitInvalid: 'Eine Zahl von 0 bis 99.999.999 eingeben oder leer lassen für kein Limit.',
     saveLimits: 'Limits speichern',
     limitsSaved: 'Budgetlimits gespeichert',
     limitsRejected: 'Die Limits wurden nicht gespeichert: Ein Betrag liegt außerhalb dessen, was erlaubt ist.',
@@ -635,7 +623,7 @@ export const organization: typeof en.organization = {
   audit: {
     title: 'Audit-Logs',
     description:
-      'Jede privilegierte Änderung — Budgets, Modellkonfiguration, Einstellungen, Legal Holds — wird im WorkOS-Audit-Trail Ihrer Organisation erfasst. Der Viewer öffnet sich in einem neuen Tab und kann Ereignisse exportieren.',
+      'Änderungen an Budgets, Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
     open: 'Audit-Logs ansehen',
     error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
   },
@@ -647,7 +635,16 @@ export const organization: typeof en.organization = {
     hint: 'Eingeschaltet bleibt so ein Entwurf dort, wo seine Quellen es erlauben, und niemand kann ihn freigeben.',
     saved: 'Gespeichert.',
     saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    loadError: 'Die Einstellung konnte nicht geladen werden.',
+    readOnly: 'Nur Organisations-Admins können das ändern.',
+  },
+  memberConnectors: {
+    title: 'Eigene Konnektoren der Mitglieder',
+    description:
+      'Mitglieder können Dienste mit einem MCP-Server selbst verbinden. {productName} verwendet sie nur für die Person, die den Konnektor hinzugefügt hat. Sie bestätigt, dass sie dafür verantwortlich ist.',
+    label: 'Mitglieder dürfen eigene Konnektoren hinzufügen',
+    hint: 'Wenn das ausgeschaltet ist, sind schon hinzugefügte Konnektoren pausiert. Konnektoren, die das Büro für alle hinzufügt, bleiben.',
+    saved: 'Gespeichert.',
+    saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     readOnly: 'Nur Organisations-Admins können das ändern.',
   },
   deletedFolderContent: {
@@ -670,7 +667,6 @@ export const organization: typeof en.organization = {
       'Wie lange abgeleitete Inhalte bleiben, nachdem ihre Quelle gelöscht ist, entscheidet Ihre Organisation hier.',
     saved: 'Gespeichert.',
     saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    loadError: 'Die Einstellung konnte nicht geladen werden.',
     readOnly: 'Nur Organisations-Admins können das ändern.',
   },
   screening: {
@@ -722,6 +718,7 @@ export const organization: typeof en.organization = {
     empty: 'Nichts wartet auf Prüfung',
     emptyHint:
       'Hält die Inhaltsprüfung eine Datei zurück, erscheint sie hier. Sie sehen die Dateien, die Sie prüfen dürfen.',
+    more: 'Es sind mehr Dateien zurückgehalten, als diese Liste zeigt. Die nächsten rücken nach, sobald Sie entscheiden.',
     whereProject: 'Projekt {name}',
     whereProjectUnknown: 'Ein Projekt',
     whereOfficeShelf: 'Bürobibliothek',

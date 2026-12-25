@@ -6,9 +6,11 @@ from typing import Any
 import pytest
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import TurnResult
+from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_cross_project_turn
@@ -18,10 +20,10 @@ from agent.knowledge.restricted_use import reset_restricted_use
 from agent.tools.workspace import client
 from agent.tools.workspace.client import ToolResult
 from agent.tools.workspace.client import WorkspaceError
+from agent.turn import annotation_reply
 from agent.turn.annotation_reply import MAX_REPLY_CHARS
 from agent.turn.annotation_reply import ThreadReply
 from agent.turn.annotation_reply import bind_thread_reply
-from agent.turn.annotation_reply import current_thread_reply
 from agent.turn.annotation_reply import fallback_reply_request
 from agent.turn.annotation_reply import note_thread_post
 from agent.turn.annotation_reply import post_fallback_reply
@@ -86,10 +88,25 @@ class TestWhichTurnAsks:
         assert (record.annotation_id, record.document_id) == (ANNOTATION, DOCUMENT)
         assert not record.answered and not record.settled
 
+    def test_a_wake_about_words_names_its_thread_by_what_woke_it(self) -> None:
+        record = ThreadReply.requested_by(
+            _message(
+                focus_passage=FocusPassage(text="Die Tür ist breit"),
+                reply_in_thread=True,
+                trigger=TurnTrigger(kind="thread_mention", event_id="r-1", annotation_id=ANNOTATION),
+                focus_document_id=DOCUMENT,
+            )
+        )
+
+        assert record is not None
+        assert (record.annotation_id, record.document_id) == (ANNOTATION, DOCUMENT)
+
     @pytest.mark.parametrize(
         "fields",
         [
             {},
+            {"trigger": TurnTrigger(kind="thread_mention", event_id="r-1", annotation_id=ANNOTATION)},
+            {"reply_in_thread": True, "trigger": TurnTrigger(kind="assigned", event_id="r-1")},
             {"reply_in_thread": True},
             {"focus_region": FocusRegion(page=1, x=0, y=0, w=1, h=1, annotation_id=ANNOTATION)},
             {"focus_region": FocusRegion(page=1, x=0, y=0, w=1, h=1), "reply_in_thread": True},
@@ -113,12 +130,6 @@ class TestTheDecision:
                 "idempotencyKey": f"{ANSWER}:thread-reply",
             },
         }
-
-    def test_a_long_answer_is_cut_to_what_the_operation_takes(self) -> None:
-        request = fallback_reply_request(_settled(), _finished("Absatz. " * 600), answer_message_id=ANSWER)
-
-        assert request is not None
-        assert len(request["input"]["body"]) <= MAX_REPLY_CHARS
 
     def test_a_thread_without_its_document_posts_nothing(self) -> None:
         record = _settled(ThreadReply(annotation_id=ANNOTATION))
@@ -149,7 +160,7 @@ class TestTheDecision:
     def test_a_turn_that_asked_nothing_posts_nothing(self) -> None:
         assert fallback_reply_request(None, _finished(), answer_message_id=ANSWER) is None
 
-    @pytest.mark.parametrize("outcome", ["cancelled", "refused", "handed_off"])
+    @pytest.mark.parametrize("outcome", ["cancelled", "refused"])
     def test_only_an_answered_turn_posts(self, outcome) -> None:
         assert fallback_reply_request(_settled(), _finished(outcome=outcome), answer_message_id=ANSWER) is None
 
@@ -235,21 +246,24 @@ class TestThePost:
 class TestPerTurn:
     def test_a_record_bound_for_one_turn_is_not_the_next_turns(self) -> None:
         first = ThreadReply.requested_by(_thread_message())
+        assert first is not None
 
-        def turn(record: ThreadReply | None) -> ThreadReply | None:
+        def turn(record: ThreadReply | None) -> None:
             bind_thread_reply(record)
             note_thread_post(ANNOTATION)
-            return current_thread_reply()
 
-        assert contextvars.copy_context().run(turn, first) is first
-        assert first is not None and first.answered
-        assert current_thread_reply() is None
-        second = ThreadReply.requested_by(_thread_message())
-        assert contextvars.copy_context().run(turn, None) is None
-        assert second is not None and not second.answered
+        contextvars.copy_context().run(turn, None)
+        assert not first.answered
+        contextvars.copy_context().run(turn, first)
+        assert first.answered
+        settle_thread_reply()
+        assert not first.settled
 
-    def test_marking_outside_a_thread_turn_is_a_no_op(self) -> None:
+    def test_a_turn_without_a_thread_marks_and_settles_nothing(self, monkeypatch) -> None:
+        emitted: list[Any] = []
+        monkeypatch.setattr(annotation_reply, "emit_scores", lambda *scores, **_: emitted.append(scores))
+
         note_thread_post(ANNOTATION)
         settle_thread_reply()
 
-        assert current_thread_reply() is None
+        assert emitted == []

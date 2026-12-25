@@ -8,7 +8,7 @@ vi.mock('@/lib/documents/revision-compare-service', () => ({ postToBackend: vi.f
 vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn(async () => true) }))
 vi.mock('./annotation-access', () => ({ PERSON: { kind: 'person' }, isAssignable: vi.fn(async () => true) }))
 vi.mock('./annotation-events', () => ({ announce: vi.fn(), markEvent: vi.fn() }))
-vi.mock('./annotation-notifications', () => ({ traceSettled: vi.fn() }))
+vi.mock('./annotation-notifications', () => ({ traceCarried: vi.fn() }))
 vi.mock('./carry', () => ({ replacingDocumentOf: vi.fn(async () => null) }))
 vi.mock('./carry-repository', () => ({ carryInPlace: vi.fn(async () => true), markCarryPlace: vi.fn() }))
 vi.mock('./mentions', () => ({ keepMentions: vi.fn(async () => []) }))
@@ -19,14 +19,18 @@ vi.mock('./repository', () => ({
   listDocumentAnnotations: vi.fn(),
 }))
 
+vi.mock('./standing-quotes', () => ({ quotesStandingIn: vi.fn(async () => (passage: { exact: string }) => passage.exact === 'Die Tür ist breit') }))
+
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { markEvent } from './annotation-events'
+import { traceCarried } from './annotation-notifications'
 import { replacingDocumentOf } from './carry'
 import { arrivalPlace, carriedOnArrival, carryOnArrival, type Arrival, type ComparedPage } from './carry-on-arrival'
 import { carryInPlace, markCarryPlace } from './carry-repository'
 import { carryAnnotationToDocument, listDocumentAnnotations, type AnnotationRecord } from './repository'
+import { quotesStandingIn } from './standing-quotes'
 
 const SESSION = { userId: 'anna', organizationId: 'org-1' } as AuthorizedSession
 const doc = (id: string, publishedVersionId: string) => ({ id, publishedVersionId }) as Document
@@ -50,6 +54,9 @@ const MARK = {
 } as unknown as AnnotationRecord
 const placed = { page: 3, x: 0.3, y: 0.4, w: 0.06, h: 0.06 }
 const aligned: ComparedPage = { page: 3, olderPage: 2, state: 'aligned', answers: [{ annotationId: 'ann_7', state: 'changed_here', placed }] }
+
+const onWords = (id: string, passageExact: string, change: object = {}) =>
+  ({ ...MARK, id, page: 1, x: 0.5, y: 0.5, w: null, h: null, shape: 'point', anchor: 'passage', passageExact, passagePrefix: null, passageSuffix: null, ...change }) as unknown as AnnotationRecord
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -113,10 +120,47 @@ describe('carrying on arrival', () => {
     expect(markCarryPlace).toHaveBeenCalledWith('org-1', 'ann_on_d', 'unchecked')
   })
 
+  it('asks the people of the carried Anmerkung again on the newer document, as a carry by hand does', async () => {
+    const C = doc('doc_c', 'v1')
+    const copy = { id: 'ann_on_c', assigneeUserId: 'jakob' } as unknown as AnnotationRecord
+    vi.mocked(carryAnnotationToDocument).mockResolvedValueOnce(copy)
+
+    await carryOnArrival(SESSION, { ...ARRIVAL, newer: C, newerVersionId: 'v1' }, [aligned])
+
+    expect(traceCarried).toHaveBeenCalledExactlyOnceWith(SESSION, 'ann_7', C, copy, { kind: 'person' })
+  })
+
   it('carries nothing for a person who may not write the newer document', async () => {
     vi.mocked(canWriteDocument).mockResolvedValueOnce(false)
 
     expect(await carryOnArrival(SESSION, ARRIVAL, [aligned])).toEqual([])
     expect(carryInPlace).not.toHaveBeenCalled()
+  })
+
+  it('moves a mark on words along when its words stand in the newer text, and leaves the others where they are', async () => {
+    const standing = onWords('ann_8', 'Die Tür ist breit')
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([standing, onWords('ann_9', 'Die Tür ist schmal'), onWords('ann_10', 'Die Tür ist breit', { status: 'resolved' })])
+
+    expect(await carryOnArrival(SESSION, ARRIVAL, null)).toEqual(['ann_8'])
+
+    expect(quotesStandingIn).toHaveBeenCalledWith(B, 'v4')
+    expect(carryInPlace).toHaveBeenCalledTimes(1)
+    expect(carryInPlace).toHaveBeenCalledWith(standing, 'v4', { page: 1, x: 0.5, y: 0.5, w: null, h: null }, 'placed')
+  })
+
+  it('takes a mark on words to the text that replaces its document, its place sure', async () => {
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([onWords('ann_8', 'Die Tür ist breit')])
+    const C = doc('doc_c', 'v1')
+
+    expect(await carryOnArrival(SESSION, { ...ARRIVAL, newer: C, newerVersionId: 'v1' }, null)).toEqual(['ann_on_d'])
+
+    expect(quotesStandingIn).toHaveBeenCalledWith(C, 'v1')
+    expect(markCarryPlace).toHaveBeenCalledWith('org-1', 'ann_on_d', 'placed')
+  })
+
+  it('does not read the newer file when no mark stands on words', async () => {
+    await carryOnArrival(SESSION, ARRIVAL, [aligned])
+
+    expect(quotesStandingIn).not.toHaveBeenCalled()
   })
 })

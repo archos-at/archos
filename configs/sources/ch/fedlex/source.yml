@@ -22,6 +22,8 @@ access:
     work: eli_path
     as_of: date
     language: language
+    title: '[^"\\{}<>\r\n]{0,300}'
+    date_from: date
   defaults:
     language: de
   tables:
@@ -49,12 +51,67 @@ access:
         ?manif jolux:userFormat <https://fedlex.data.admin.ch/vocabulary/user-format/xml> ;
                jolux:isExemplifiedBy ?file .
       } ORDER BY DESC(?date) LIMIT 1
+  search:
+    endpoint: https://fedlex.data.admin.ch/sparqlendpoint
+    query: |
+      PREFIX jolux: <http://data.legilux.public.lu/resource/ontology/jolux#>
+      PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+      SELECT DISTINCT ?title ?citation_url ?document_number ?fetch_url ?in_force_from ?in_force_until WHERE {
+        { ?act jolux:titleShort "{title}" } UNION { ?act jolux:titleAlternative "{title}" } UNION { ?act jolux:title "{title}" }
+        UNION { ?act jolux:title ?named . FILTER (STRSTARTS(?named, "{title} ") || CONTAINS(REPLACE(?named, "[(),]", " "), " {title} ")) }
+        FILTER (STRLEN("{title}") > 1)
+        ?act jolux:language <{language_uri[language]}> ;
+             jolux:title ?title .
+        ?citation_url jolux:isRealizedBy ?act .
+        ?cons jolux:isMemberOf ?citation_url ;
+              jolux:dateApplicability ?in_force_from ;
+              jolux:isRealizedBy ?expr .
+        FILTER (?in_force_from <= "{date_from}"^^xsd:date)
+        OPTIONAL { ?cons jolux:dateEndApplicability ?in_force_until }
+        OPTIONAL { ?citation_url jolux:dateNoLongerInForce ?ended }
+        FILTER (!BOUND(?ended) || ?ended > "{date_from}"^^xsd:date)
+        ?expr jolux:language <{language_uri[language]}> ;
+              jolux:isEmbodiedBy ?manif .
+        ?manif jolux:userFormat <https://fedlex.data.admin.ch/vocabulary/user-format/xml> ;
+               jolux:isExemplifiedBy ?fetch_url .
+        BIND (REPLACE(STRAFTER(STR(?expr), "/eli/"), "/", "-") AS ?document_number)
+      } ORDER BY DESC(?in_force_from) LIMIT 100
 
 engine:
   unit: article
   drop: [authorialNote]
   language: de
   version_date_name: jolux:dateApplicability
+
+lookup:
+  language: de
+  search: search
+  document: expression
+  locus:
+    units:
+      - {sign: Art, forms: [Artikel, Art], dot: true}
+    inserted_suffixes: [bis, ter, quater, quinquies, sexies, septies, octies, novies, decies]
+    subsection: [Abs, Absatz]
+    subsection_mark: "{number} "
+    item: [Ziff, Ziffer]
+    letter: [Bst, Buchstabe, lit]
+    sentence: Satz
+    conjunctions: [und, sowie, u.]
+    range_words: [bis]
+    see_also: [siehe, vgl., s.]
+    gazettes: [AS, BBl]
+    as_amended: [i.d.F.]
+  collections:
+    - {id: cc, kind: statute, level: national, consolidated: true}
+  consolidated_urls: [/eli/cc/]
+  wording:
+    source: Fedlex
+    subdivision: Kanton
+    consolidated_note: "Legal status: konsolidierte Fassung der Systematischen Rechtssammlung (SR), informational. The binding text is the one published in the Amtliche Sammlung (AS)."
+    example_work: Raumplanungsgesetz
+    untitled: Fedlex-Dokument
+    title_prefix: Fedlex
+    language: German
 
 fixtures:
   - name: Raumplanungsgesetz (SR 700) in force on 2026-11-06, German (recorded 2026-11-06)
@@ -76,3 +133,16 @@ fixtures:
         - "Benutzungsverbot und Beseitigung"
       excludes:
         - "Fassung gemäss Ziff. I des BG vom 15. Juni 2012"
+  - name: The Raumplanungsgesetz by its abbreviation, every version up to 2026-12-23 (recorded 2026-12-23)
+    operation: search
+    args: {title: RPG, date_from: "2026-12-23"}
+    responses:
+      ? "https://fedlex.data.admin.ch/sparqlendpoint?query=PREFIX+jolux%3A+%3Chttp%3A%2F%2Fdata.legilux.public.lu%2Fresource%2Fontology%2Fjolux%23%3E%0APREFIX+xsd%3A+%3Chttp%3A%2F%2Fwww.w3.org%2F2001%2FXMLSchema%23%3E%0ASELECT+DISTINCT+%3Ftitle+%3Fcitation_url+%3Fdocument_number+%3Ffetch_url+%3Fin_force_from+%3Fin_force_until+WHERE+%7B%0A++%7B+%3Fact+jolux%3AtitleShort+%22RPG%22+%7D+UNION+%7B+%3Fact+jolux%3AtitleAlternative+%22RPG%22+%7D+UNION+%7B+%3Fact+jolux%3Atitle+%22RPG%22+%7D%0A++UNION+%7B+%3Fact+jolux%3Atitle+%3Fnamed+.+FILTER+%28STRSTARTS%28%3Fnamed%2C+%22RPG+%22%29+%7C%7C+CONTAINS%28REPLACE%28%3Fnamed%2C+%22%5B%28%29%2C%5D%22%2C+%22+%22%29%2C+%22+RPG+%22%29%29+%7D%0A++FILTER+%28STRLEN%28%22RPG%22%29+%3E+1%29%0A++%3Fact+jolux%3Alanguage+%3Chttp%3A%2F%2Fpublications.europa.eu%2Fresource%2Fauthority%2Flanguage%2FDEU%3E+%3B%0A+++++++jolux%3Atitle+%3Ftitle+.%0A++%3Fcitation_url+jolux%3AisRealizedBy+%3Fact+.%0A++%3Fcons+jolux%3AisMemberOf+%3Fcitation_url+%3B%0A++++++++jolux%3AdateApplicability+%3Fin_force_from+%3B%0A++++++++jolux%3AisRealizedBy+%3Fexpr+.%0A++FILTER+%28%3Fin_force_from+%3C%3D+%222026-12-23%22%5E%5Exsd%3Adate%29%0A++OPTIONAL+%7B+%3Fcons+jolux%3AdateEndApplicability+%3Fin_force_until+%7D%0A++OPTIONAL+%7B+%3Fcitation_url+jolux%3AdateNoLongerInForce+%3Fended+%7D%0A++FILTER+%28%21BOUND%28%3Fended%29+%7C%7C+%3Fended+%3E+%222026-12-23%22%5E%5Exsd%3Adate%29%0A++%3Fexpr+jolux%3Alanguage+%3Chttp%3A%2F%2Fpublications.europa.eu%2Fresource%2Fauthority%2Flanguage%2FDEU%3E+%3B%0A++++++++jolux%3AisEmbodiedBy+%3Fmanif+.%0A++%3Fmanif+jolux%3AuserFormat+%3Chttps%3A%2F%2Ffedlex.data.admin.ch%2Fvocabulary%2Fuser-format%2Fxml%3E+%3B%0A+++++++++jolux%3AisExemplifiedBy+%3Ffetch_url+.%0A++BIND+%28REPLACE%28STRAFTER%28STR%28%3Fexpr%29%2C+%22%2Feli%2F%22%29%2C+%22%2F%22%2C+%22-%22%29+AS+%3Fdocument_number%29%0A%7D+ORDER+BY+DESC%28%3Fin_force_from%29+LIMIT+100%0A"
+      : search_rpg_20261223.json
+    expect:
+      kind: search
+      min_hits: 4
+      first:
+        title: Bundesgesetz vom 22. Juni 1979 über die Raumplanung (Raumplanungsgesetz, RPG)
+        citation_url: https://fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573
+        document_number: cc-1979-1573_1573_1573-20260701-de

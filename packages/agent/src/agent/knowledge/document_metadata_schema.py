@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from agent.common.db_utils import ensure_schema
 from agent.common.db_utils import lock_schema
 from agent.common.db_utils import present_columns
@@ -10,11 +8,6 @@ from agent.common.db_utils import redact_db_url
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import LEGACY_BASE_CORPUS_COLLECTION
 from agent.knowledge.document_classification import LEGACY_DOC_CLASSES
-
-if TYPE_CHECKING:
-    pass
-
-from agent.knowledge import document_metadata_store as facade
 from agent.knowledge.document_metadata_constants import _INDEX_NAME
 from agent.knowledge.document_metadata_constants import _LEGACY_INDEX_NAME
 from agent.knowledge.document_metadata_constants import _LEGACY_RETAINED_COLUMNS
@@ -34,8 +27,8 @@ def _is_postgres(store) -> bool:
 
 
 def _ensure_table_sync(store):
-    with facade.DocumentMetadataStore._cache_lock:
-        if store.db_url in facade.DocumentMetadataStore._tables_initialized:
+    with store._cache_lock:
+        if store.db_url in store._tables_initialized:
             return
 
         try:
@@ -43,7 +36,7 @@ def _ensure_table_sync(store):
         except Exception as e:
             logger.warning("Failed to ensure document_metadata schema (sync): %s", e)
             return
-        facade.DocumentMetadataStore._tables_initialized.add(store.db_url)
+        store._tables_initialized.add(store.db_url)
 
 
 async def _ensure_table_async(cls, db_url: str):

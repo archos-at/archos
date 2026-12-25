@@ -1,14 +1,17 @@
 import 'server-only'
 import { ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { contentDisposition } from '@/lib/documents/content-disposition'
 import {
   findPlatformSkillRowByName,
   listPlatformSkillFiles,
 } from '@/lib/skills/platform-repository'
 import type { DesignPreviewFormat } from '@/shared/design-systems/preview'
-import type { DesignSystemPreviewInput } from './design-system-wire'
-import { served } from './folder'
-import { makeDesignSample } from './preview-client'
+import { linkRunFile } from '@/lib/agent-api/script-run-link'
+import type { DesignSystemDraftPreviewInput, DesignSystemPreviewInput } from './design-system-wire'
+import { served, type LocalisedDesignSystem } from './folder'
+import { draftDesignSystem } from './manage'
+import { makeDesignSample, type DesignSample } from './preview-client'
 import { readableDesignSystem } from './service'
 
 type WireFile = { path: string; base64: string }
@@ -53,6 +56,32 @@ async function formatSkill(
   return { skill, imports }
 }
 
+async function sampleIn(system: LocalisedDesignSystem, format: DesignPreviewFormat): Promise<DesignSample> {
+  return makeDesignSample({ format, design: served(system), ...(await formatSkill(format)) })
+}
+
+export interface DraftSample {
+  readonly format: DesignPreviewFormat
+  readonly name: string
+  readonly mediaType: string
+  readonly bytes: number
+  readonly stagedFileId: string
+  readonly url: string
+  readonly expiresAt: string
+}
+
+/** A sample in a look nobody has saved, kept an hour so its pages can be looked at before the look is proposed. */
+export async function previewDraftDesignSystem(
+  session: AuthorizedSession,
+  { format, ...draft }: DesignSystemDraftPreviewInput
+): Promise<{ sample: DraftSample }> {
+  const { name, mediaType, base64 } = await sampleIn(await draftDesignSystem(session, draft), format)
+  const bytes = Buffer.from(base64, 'base64')
+  const kept = await linkRunFile({ session }, { name, bytes, mimeType: mediaType })
+  if ('refused' in kept) throw new ServiceUnavailableError(`The sample was made but cannot be shown: ${kept.refused}`)
+  return { sample: { format, name, mediaType, bytes: bytes.byteLength, ...kept.linked } }
+}
+
 /** The system as a run mounts it (faces only where they may be embedded), set by the format skill's own script. */
 export async function previewDesignSystem(
   session: AuthorizedSession,
@@ -60,17 +89,13 @@ export async function previewDesignSystem(
   input: DesignSystemPreviewInput
 ): Promise<Response> {
   const system = await readableDesignSystem(session, id)
-  const sample = await makeDesignSample({
-    format: input.format,
-    design: served(system),
-    ...(await formatSkill(input.format)),
-  })
+  const sample = await sampleIn(system, input.format)
   const bytes = Buffer.from(sample.base64, 'base64')
   return new Response(bytes, {
     headers: {
       'Content-Type': sample.mediaType,
       'Content-Length': String(bytes.byteLength),
-      'Content-Disposition': `attachment; filename="${sample.name.replace(/["\\\r\n]/g, '')}"`,
+      'Content-Disposition': contentDisposition('attachment', sample.name),
       'Cache-Control': 'no-store',
       ETag: `"${system.revision}-${input.format}"`,
     },

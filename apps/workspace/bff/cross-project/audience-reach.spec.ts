@@ -55,7 +55,7 @@ describe('audienceReach', () => {
     const reach = await audienceReach(session, 's_conv')
 
     expect(ids(reach.projects)).toEqual(['own', 'running', 'foreign', 'archive'])
-    expect(reach).toMatchObject({ restrictedFolders: true, version: 7, ownProjectId: 'own' })
+    expect(reach).toMatchObject({ restrictedFolders: true, version: 7 })
     expect(state.checks).toBe(0)
   })
 
@@ -113,7 +113,7 @@ describe('personReach', () => {
     const reach = await personReach(session)
 
     expect(ids(reach.projects)).toEqual(['own', 'running', 'foreign', 'archive'])
-    expect(reach).toEqual(expect.objectContaining({ restrictedFolders: true, version: null, ownProjectId: null }))
+    expect(reach).toEqual(expect.objectContaining({ restrictedFolders: true, version: null }))
     expect(state.checks).toBe(0)
   })
 })

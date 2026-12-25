@@ -7,9 +7,7 @@ import { useChatStore } from '../store'
 import { isPrecedent } from '../lib/precedent'
 import {
   citationNumbers,
-  citedFileName,
   locusNumbers,
-  resolveCitationTarget,
   type CitationRef,
   type CitationTarget,
 } from '../lib/citations'
@@ -23,9 +21,9 @@ import {
   type CitationDetail,
   type CitationVariant,
 } from './source-preview/citation-face'
-import { citationLabel, documentProjectId } from './source-preview/citation-label'
+import { citationLabel } from './source-preview/citation-label'
 import { asDownloadTarget } from './source-preview/document-target'
-import { useConversationId, useSourcePreviewIndex } from './source-preview/use-source-preview-index'
+import { useCitationTarget } from './source-preview/use-citation-target'
 import { DocumentPreviewChip } from './source-preview/document-preview-chip'
 import { DownloadPreviewChip } from './source-preview/download-preview-chip'
 import { InfoPreviewChip } from './source-preview/info-preview-chip'
@@ -55,23 +53,10 @@ export const SourcePreviewChip: FC<SourcePreviewChipProps> = ({
 }) => {
   const chatProjectId = useChatStore((s) => s.projectId)
   const projectId = projectIdOverride === undefined ? chatProjectId : projectIdOverride
-  const conversationId = useConversationId()
   const { document: doc, locus } = citation
-  const needsIndex = !doc.url && !!doc.fileName
-  const previewIndex = useSourcePreviewIndex(
-    documentProjectId(doc, projectId),
-    conversationId,
-    needsIndex,
-    citedFileName(doc),
-    doc.storedDocumentId ?? null
-  )
+  const { target: resolved, previewIndex } = useCitationTarget(citation, projectId)
   const [unrenderableId, setUnrenderableId] = useState<string | null>(null)
 
-  const resolved = resolveCitationTarget(doc, {
-    locus,
-    storedDocuments: previewIndex?.storedDocuments,
-    baseCorpusFiles: previewIndex?.baseCorpusFiles,
-  })
   const target: CitationTarget =
     resolved.kind === 'document' &&
     resolved.document.type === 'stored' &&
@@ -128,7 +113,7 @@ export const SourcePreviewChip: FC<SourcePreviewChipProps> = ({
       <SourceSignalChipLink
         signal={doc.tint}
         href={target.url}
-        className={cn('max-w-full rounded-control', className)}
+        className={cn('touch-target max-w-full rounded-control pointer-coarse:h-8 pointer-coarse:overflow-visible pointer-coarse:px-2.5', className)}
       >
         <CitationIndex index={index} />
         <AuthorityTag authority={doc.authority} label={label} />
@@ -154,17 +139,11 @@ export const SourcePreviewChip: FC<SourcePreviewChipProps> = ({
 
   if (target.kind === 'download') {
     return (
-      <DownloadPreviewChip
-        {...shared}
-        target={target}
-        tier={doc.laneLabel}
-        bindingNote={doc.bindingNote}
-        meta={meta}
-      />
+      <DownloadPreviewChip {...shared} target={target} />
     )
   }
 
-  const resolving = needsIndex && !previewIndex
+  const resolving = !doc.url && !!(doc.fileName || doc.storedDocumentId) && !previewIndex
 
   const canCite = !!doc.fileName || !!doc.url || doc.loci.length > 0
   const hasPopoverContent =
@@ -191,7 +170,7 @@ export const SourcePreviewChip: FC<SourcePreviewChipProps> = ({
   }
 
   return (
-    <SourceSignalChip signal={doc.tint} className={cn('max-w-full', className)}>
+    <SourceSignalChip signal={doc.tint} className={cn('max-w-full rounded-control pointer-coarse:h-8', className)}>
       <CitationIndex index={index} />
       <AuthorityTag authority={doc.authority} label={label} />
       {label}

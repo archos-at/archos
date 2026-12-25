@@ -17,10 +17,12 @@ vi.mock('@/lib/authz/projects', () => ({
 const setProjectStatusInOrg = vi.fn()
 const findProjectInOrg = vi.fn()
 const restoreProjectIfPending = vi.fn()
+vi.mock('@/lib/projects/deletion-repository', () => ({
+  restoreProjectIfPending: (...args: unknown[]) => restoreProjectIfPending(...args),
+}))
 vi.mock('./repository', () => ({
   setProjectStatusInOrg: (...args: unknown[]) => setProjectStatusInOrg(...args),
   findProjectInOrg: (...args: unknown[]) => findProjectInOrg(...args),
-  restoreProjectIfPending: (...args: unknown[]) => restoreProjectIfPending(...args),
 }))
 
 const rearmOneShotsSkippedWhileParked = vi.fn(async () => 0)
@@ -49,7 +51,6 @@ vi.mock('@/lib/conversations/repository', () => ({
   lastProjectActivityByUser: vi.fn(),
   listConversationIdsForProject: vi.fn(),
 }))
-vi.mock('@/lib/documents/repository', () => ({ countDocumentsByProject: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({}))
 vi.mock('./overview-query', () => ({ getProjectOverviewData: vi.fn() }))
 vi.mock('./memory-service', () => ({}))

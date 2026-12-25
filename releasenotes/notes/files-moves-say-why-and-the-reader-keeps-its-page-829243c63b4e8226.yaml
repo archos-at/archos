@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    When a file cannot be moved because the name is taken or because of a legal hold, you now read that reason. The
+    question about a taken name also shows the path of the folder you chose.
+  - >
+    An open document stays on the page you are reading when you make the window or the side panel wider or narrower.
+    Until now it could jump back to the place you had opened it at.
+  - >
+    The protocol of your notes on a text file or a written page can now be filed in the project like that of a PDF.
+  - >
+    When you take a mail out of its thread, every thread of the project is offered as its new place, not only the first
+    ones. The date on an open point is now the date where you are.

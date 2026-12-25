@@ -214,6 +214,26 @@ export const filesLinkWantedSchema = z.object({
     seconds: filesLinkSecondsSchema
 });
 
+export const filesMailOriginSchema = z.object({
+    forwarded_at: z.string().nullish(),
+    forwarded_by_domain: z.string().nullish(),
+    forwarded_by_name: z.string().nullish(),
+    from_domain: z.string().nullish(),
+    from_name: z.string().nullish(),
+    locale: z.string().nullish(),
+    received_at: z.string().nullish(),
+    sender_trust: z.string(),
+    sent_at: z.string(),
+    signer_domain: z.string().nullish(),
+    thread_document_id: z.string().nullish()
+});
+
+export const filesMailThreadSchema = z.object({
+    latest_sent_at: z.string(),
+    locale: z.string().nullish(),
+    message_count: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish()
+});
+
 export const filesNotInTheFileSchema = z.object({
     dates: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     facts: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -292,6 +312,17 @@ export const filesPolicySchema = z.object({
     detectors: z.array(filesDetectorSchema)
 });
 
+export const filesPositionSchema = z.object({
+    latitude: z.number(),
+    longitude: z.number()
+});
+
+export const filesCaptureSchema = z.object({
+    camera: z.string().nullish(),
+    captured_at: z.string().nullish(),
+    position: filesPositionSchema.nullish()
+});
+
 export const filesPrioritySchema = z.enum(['normal', 'bulk']);
 
 export const filesProgressSchema = z.object({
@@ -320,12 +351,15 @@ export const filesProjectSchema = z.object({
 });
 
 export const filesFactsSchema = z.object({
+    added: z.iso.datetime({ offset: true }).nullish().default(null),
     ai_processing_attested: z.boolean().nullish().default(null),
     country: filesCountrySchema.nullish().default(null),
     doc_class: z.string().nullish().default(null),
     edition: z.string().nullish().default(null),
     filed_mail: z.boolean().optional().default(false),
     licence: filesLicenceSchema.nullish().default(null),
+    mail_origin: filesMailOriginSchema.nullish().default(null),
+    mail_thread: filesMailThreadSchema.nullish().default(null),
     project: filesProjectSchema.nullish().default(null),
     quote_limit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish().default(null),
     released: z.boolean().nullish().default(null),
@@ -357,6 +391,20 @@ export const filesReasonSchema = z.object({
     pages_truncated: z.boolean(),
     sample: z.string().nullish(),
     term: z.string().nullish()
+});
+
+export const filesReferenceKindSchema = z.enum([
+    'norm',
+    'law',
+    'plan',
+    'document'
+]);
+
+export const filesReferenceSchema = z.object({
+    key: z.string(),
+    kind: filesReferenceKindSchema,
+    label: z.string(),
+    pages: z.array(z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
 
 export const filesRefusalCodeSchema = z.enum([
@@ -564,9 +612,11 @@ export const filesUnderstoodSchema = z.object({
 });
 
 export const filesLearnedSchema = z.object({
+    capture: filesCaptureSchema.nullish(),
     coverage: filesCoverageSchema,
     document: filesUnderstoodSchema.nullish(),
     permit: filesPermitRecordSchema.nullish(),
+    references: z.array(filesReferenceSchema).optional(),
     sheet: filesSheetFactsSchema.nullish()
 });
 

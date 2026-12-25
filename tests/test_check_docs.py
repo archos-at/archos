@@ -106,7 +106,7 @@ def test_a_guide_without_its_bridge_is_refused(docs, tmp_path, monkeypatch):
 def test_code_that_names_a_deleted_page_is_refused(docs, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "-q"], check=True)
-    Path("a.py").write_text("# docs/decisions.md\n# see docs/howto/gone.md\n")
+    Path("a.py").write_text("# docs/decisions.md, docs/howto/gone.md\n# https://x.io/docs/page.md my-docs/page.md\n")
     subprocess.run(["git", "add", "a.py"], check=True)
     assert [e.split(" ")[1] for e in docs.check_named_pages({"docs/decisions.md"})] == ["docs/howto/gone.md"]
 

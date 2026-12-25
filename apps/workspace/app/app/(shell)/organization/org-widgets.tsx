@@ -3,7 +3,6 @@
 import { useMemo } from 'react'
 import {
   WorkOsWidgets,
-  UsersManagement,
   AdminPortalSsoConnection,
   DirectorySync,
   AdminPortalDomainVerification,
@@ -18,7 +17,6 @@ import { useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 
 export interface OrgWidgetsProps {
-  canManageUsers: boolean
   canManageSso: boolean
   canManageDirectory: boolean
   canManageDomains: boolean
@@ -26,7 +24,6 @@ export interface OrgWidgetsProps {
 }
 
 export const OrgWidgets = ({
-  canManageUsers,
   canManageSso,
   canManageDirectory,
   canManageDomains,
@@ -35,7 +32,6 @@ export const OrgWidgets = ({
   const t = useTranslations(organizationCopy)
   const appearance = useResolvedAppearance()
 
-  const usersToken = useMemo(() => makeWidgetTokenFetcher(['widgets:users-table:manage']), [])
   const ssoToken = useMemo(() => makeWidgetTokenFetcher(['widgets:sso:manage']), [])
   const directoryToken = useMemo(() => makeWidgetTokenFetcher(['widgets:dsync:manage']), [])
   const domainsToken = useMemo(
@@ -51,21 +47,6 @@ export const OrgWidgets = ({
 
   return (
     <WorkOsWidgets theme={widgetTheme(appearance)}>
-      {/* The provider renders a single wrapper element, so give its cards their
-          own gap to match the page's card rhythm. */}
-      <div className="flex flex-col gap-6">
-      {canManageUsers && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('members.title')}</CardTitle>
-            <CardDescription>{t('members.description')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <UsersManagement authToken={usersToken} />
-          </CardContent>
-        </Card>
-      )}
-
       {hasAdvanced && (
         <section className="flex flex-col gap-6">
           <div className="space-y-1">
@@ -122,7 +103,6 @@ export const OrgWidgets = ({
           )}
         </section>
       )}
-      </div>
     </WorkOsWidgets>
   )
 }

@@ -8,6 +8,7 @@ import pytest
 from agent.common import files_grant
 from agent.common.bff_http import BffNotConfiguredError
 from agent.common.bff_http import BffRefusedError
+from agent.common.bff_http import BffUnreachableError
 
 ORGANISATION = "org_granted"
 
@@ -112,6 +113,15 @@ def test_a_refusal_is_remembered_and_logged_without_naming_a_credential(
     (logged,) = caplog.records
     assert ORGANISATION in logged.getMessage()
     assert "token" not in logged.getMessage()
+
+
+def test_a_bff_that_gave_no_answer_is_asked_again_for_the_next_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = _granting(monkeypatch, BffUnreachableError("no answer"))
+
+    assert files_grant.granted(ORGANISATION) is None
+    assert files_grant.granted(ORGANISATION) is None
+
+    assert len(asked) == 2
 
 
 @pytest.mark.parametrize(

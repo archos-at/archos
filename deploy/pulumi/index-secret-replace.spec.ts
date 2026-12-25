@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
-import { mockDevStack, planDevStack } from "./src/test-support/dev-stack";
+import { planDevStack } from "./src/test-support/dev-stack";
+import { captureResources } from "./src/test-support/render-stack";
 
-const RESOURCES = mockDevStack();
+const RESOURCES = captureResources("dev");
 let graph: DependencyGraph;
 
 describe("a changed Secret in the deployed topology", () => {

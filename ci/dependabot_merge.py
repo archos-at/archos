@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 
 USAGE = (
-    "usage: python3 ci/dependabot_merge.py <update-type> <directory>\n"
+    "usage: python3 ci/dependabot_merge.py <update-type> <directory> [<dependency-names>]\n"
     "       gh api repos/OWNER/REPO/rules/branches/BASE | python3 ci/dependabot_merge.py rules"
 )
 
@@ -14,8 +14,13 @@ MERGES = frozenset({"version-update:semver-minor", "version-update:semver-patch"
 
 HELD_DIRECTORIES = ("/deploy/pulumi",)
 
+HELD_DEPENDENCIES = frozenset({"deepagents"})
 
-def decide(update_type: str, directory: str) -> tuple[bool, str]:
+
+def decide(update_type: str, directory: str, dependencies: str = "") -> tuple[bool, str]:
+    held_names = sorted(HELD_DEPENDENCIES.intersection(name.strip() for name in dependencies.split(",")))
+    if held_names:
+        return False, f"{', '.join(held_names)} is pinned exactly; a person reads every release"
     for held in HELD_DIRECTORIES:
         if directory == held or directory.startswith(held + "/"):
             return False, f"{directory} changes what only a deploy proves; a person merges it"
@@ -53,10 +58,10 @@ def main(argv: list[str]) -> int:
         print(f"ci_ok_required={'true' if ci_ok_required(rules) else 'false'}")
         print(f"reviews={required_reviews(rules)}")
         return 0
-    if len(argv) != 3:
+    if len(argv) not in (3, 4):
         print(USAGE, file=sys.stderr)
         return 2
-    merge, reason = decide(argv[1], argv[2])
+    merge, reason = decide(*argv[1:])
     print(f"merge={'true' if merge else 'false'}")
     print(f"reason={reason}")
     return 0

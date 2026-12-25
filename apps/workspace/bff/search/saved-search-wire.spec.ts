@@ -35,6 +35,19 @@ describe('createSavedSearchSchema', () => {
     expect(createSavedSearchSchema.safeParse({ name: 'x', scope: {}, query: huge }).success).toBe(true)
   })
 
+  it('refuses a day that moves with today, and says how to send it', () => {
+    const kept = (from: string) => createSavedSearchSchema.safeParse({ name: 'x', scope: {}, query: { filters: { uploaded: { from } } } })
+    expect(kept('2026-10-01').success).toBe(true)
+    expect(kept('-7d').error?.issues[0]?.message).toContain('YYYY-MM-DD')
+  })
+
+  it('keeps how the page showed it, in the columns the plan list has', () => {
+    const shown = (display: unknown) => createSavedSearchSchema.safeParse({ name: 'x', scope: {}, query: {}, display })
+    expect(shown({ view: 'register', columns: ['title', 'folder'] }).data?.display).toEqual({ view: 'register', columns: ['title', 'folder'] })
+    expect(shown({ view: 'register', columns: ['colour'] }).success).toBe(false)
+    expect(shown({ view: 'grid' }).success).toBe(false)
+  })
+
   it('describes the question to an agent as an object, not a second copy of the search body', () => {
     const schema = toJsonSchema(createSavedSearchSchema) as { properties: Record<string, { type?: string; properties?: unknown }> }
     expect(schema.properties.query?.type).toBe('object')

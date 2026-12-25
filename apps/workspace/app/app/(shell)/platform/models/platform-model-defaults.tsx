@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Check, ChevronDown, Lock, RotateCcw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -32,6 +33,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { usePlatformCan } from '@/features/platform/platform-access'
+import { useModelSearch } from '@/hooks/use-model-search'
 import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -110,62 +112,10 @@ const ModelPicker: FC<{
 }> = ({ groupId, current, onPick }) => {
   const t = useTranslations(platformCopy)
   const { locale } = useLocale()
-  const [query, setQuery] = useState('')
-  const [models, setModels] = useState<ModelDto[] | null>(null)
-  const [zdrUnavailable, setZdrUnavailable] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-
-  const requestId = useRef(0)
-
-  const search = useCallback(
-    (q: string) => {
-      setLoading(true)
-      const id = ++requestId.current
-      fetch(
-        `/api/platform/model-defaults/models?group=${encodeURIComponent(groupId)}&q=${encodeURIComponent(q)}`
-      )
-        .then(async (res) => {
-          if (!res.ok) {
-            const zdrDown = await isZdrListUnavailableResponse(res)
-            if (id !== requestId.current) return
-            setModels(null)
-            setZdrUnavailable(zdrDown)
-            return
-          }
-          const body = (await res.json()) as { models: ModelDto[] }
-          if (id === requestId.current) setModels(body.models)
-        })
-        .catch(() => {
-          if (id !== requestId.current) return
-          setModels(null)
-          setZdrUnavailable(false)
-        })
-        .finally(() => {
-          if (id === requestId.current) setLoading(false)
-        })
-    },
-    [groupId]
+  const { query, onQueryChange, models, failure, loading, inputRef } = useModelSearch<ModelDto>(
+    '/api/platform/model-defaults/models',
+    groupId
   )
-
-  useEffect(() => {
-    search('')
-    searchInputRef.current?.focus()
-  }, [search])
-
-  useEffect(
-    () => () => {
-      if (debounce.current) clearTimeout(debounce.current)
-    },
-    []
-  )
-
-  const onQueryChange = (value: string): void => {
-    setQuery(value)
-    if (debounce.current) clearTimeout(debounce.current)
-    debounce.current = setTimeout(() => search(value), 300)
-  }
 
   const perMillion = (perToken: number): string => formatUsd(perToken * 1_000_000, locale)
 
@@ -177,13 +127,13 @@ const ModelPicker: FC<{
         placeholder={t('models.searchPlaceholder')}
         label={t('models.searchPlaceholder')}
         type="text"
-        inputRef={searchInputRef}
+        inputRef={inputRef}
       />
       <ScrollArea className="max-h-64">
         {loading && <Spinner className="mx-auto my-6" label={t('models.searching')} />}
         {!loading && models === null && (
-          <p className="text-destructive px-2 py-4 text-sm" role="alert">
-            {zdrUnavailable ? t('models.zdrListUnavailable') : t('models.loadError')}
+          <p className="arrives text-destructive px-2 py-4 text-sm" role="alert">
+            {failure === 'zdr_list_unavailable' ? t('models.zdrListUnavailable') : t('models.loadError')}
           </p>
         )}
         {/* The server lists only models with a ZDR endpoint for this group. */}
@@ -394,12 +344,14 @@ export const PlatformModelDefaults: FC = () => {
         onConfirm={handleSave}
       />
 
-      {!canManage ? (
-        <Alert className="mb-4">
-          <Lock aria-hidden />
-          <AlertDescription>{t('models.readOnly')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {!canManage ? (
+          <Alert className="mb-4">
+            <Lock aria-hidden />
+            <AlertDescription>{t('models.readOnly')}</AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
       {/* Column labels only where the columns exist; below `md` each control
           carries its own label instead. */}

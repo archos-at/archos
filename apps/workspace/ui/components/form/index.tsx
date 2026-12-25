@@ -3,12 +3,11 @@
 import * as React from 'react'
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -18,7 +17,6 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
@@ -48,7 +46,9 @@ function FieldShell({ label, description, required, className, htmlFor, errors, 
       )}
       {children}
       {description && messages.length === 0 && <FieldDescription>{description}</FieldDescription>}
-      {messages.length > 0 && <FieldError>{messages[0]}</FieldError>}
+      <Arrival>
+        {messages.length > 0 && <FieldError>{messages[0]}</FieldError>}
+      </Arrival>
     </Field>
   )
 }
@@ -183,72 +183,6 @@ function SelectField({
   )
 }
 
-interface CheckboxFieldProps {
-  label: string
-  description?: string
-  containerClassName?: string
-  disabled?: boolean
-}
-
-function CheckboxField({ label, description, containerClassName, disabled }: CheckboxFieldProps) {
-  const field = useFieldContext<boolean>()
-  const errors = useFieldErrors(field)
-  const id = field.name
-
-  return (
-    <FieldShell errors={errors} className={containerClassName}>
-      <div className="flex items-start gap-2">
-        <Checkbox
-          id={id}
-          checked={field.state.value ?? false}
-          onCheckedChange={(checked) => field.handleChange(checked === true)}
-          onBlur={field.handleBlur}
-          disabled={disabled}
-        />
-        <div className="flex flex-col gap-0.5">
-          <Label htmlFor={id} className="text-sm font-normal">
-            {label}
-          </Label>
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        </div>
-      </div>
-    </FieldShell>
-  )
-}
-
-interface SwitchFieldProps {
-  label: string
-  description?: string
-  containerClassName?: string
-  disabled?: boolean
-}
-
-function SwitchField({ label, description, containerClassName, disabled }: SwitchFieldProps) {
-  const field = useFieldContext<boolean>()
-  const errors = useFieldErrors(field)
-  const id = field.name
-
-  return (
-    <FieldShell errors={errors} className={containerClassName}>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex flex-col gap-0.5">
-          <Label htmlFor={id} className="text-sm font-medium">
-            {label}
-          </Label>
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        </div>
-        <Switch
-          id={id}
-          checked={field.state.value ?? false}
-          onCheckedChange={(checked) => field.handleChange(checked)}
-          onBlur={field.handleBlur}
-          disabled={disabled}
-        />
-      </div>
-    </FieldShell>
-  )
-}
-
 interface SubmitButtonProps extends React.ComponentProps<typeof Button> {
   children: React.ReactNode
 }
@@ -307,19 +241,17 @@ function SubmitButtonFace({
   )
 }
 
-export const { useAppForm, withForm } = createFormHook({
+export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: {
     TextField,
     TextAreaField,
     SelectField,
-    CheckboxField,
-    SwitchField,
   },
   formComponents: {
     SubmitButton,
   },
 })
 
-export { useFieldContext, useFormContext, FieldShell }
+export { useFieldContext, FieldShell }

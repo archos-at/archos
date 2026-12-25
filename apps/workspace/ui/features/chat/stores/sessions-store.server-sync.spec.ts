@@ -9,6 +9,9 @@ vi.mock('@/features/layout/store', () => ({
   useLayoutStore: { getState: () => mockLayoutState },
 }))
 
+const mockToast = vi.hoisted(() => ({ error: vi.fn() }))
+vi.mock('sonner', () => ({ toast: mockToast }))
+
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
 }))
@@ -25,7 +28,6 @@ const mockConversationsClient = vi.hoisted(() => ({
     return { messages: await this.listMessages(id) }
   }),
   createMessage: vi.fn(),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
@@ -40,6 +42,7 @@ import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-sto
 import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../conversation-on-server'
 import type { ChatMessage, Conversation } from '../types'
 import { readThreadPosition, rememberThreadPosition } from '@/features/layout/lib/thread-positions'
+import { replyTurnId } from '@/lib/turns/reply-turn'
 
 let uniqueCounter = 0
 const uniqueId = (prefix: string) => `${prefix}_${++uniqueCounter}`
@@ -271,7 +274,7 @@ describe('server row lifecycle sync', () => {
     mockConversationsClient.delete.mockReturnValueOnce(new Promise<void>((resolve) => (confirm = resolve)))
 
     const deleting = useChatStore.getState().deleteConversation(conv.id)
-    await vi.waitFor(() => expect(mockConversationsClient.delete).toHaveBeenCalledWith(conv.id))
+    await vi.waitFor(() => expect(mockConversationsClient.delete).toHaveBeenCalledWith(conv.id, undefined))
     expect(useChatStore.getState().conversations).toHaveLength(1)
 
     confirm()
@@ -383,6 +386,39 @@ describe('server row lifecycle sync', () => {
     await useChatStore.getState().loadServerConversations(undefined, 'personal')
 
     expect(useChatStore.getState().conversations).toHaveLength(0)
+  })
+})
+
+describe('renaming a chat', () => {
+  it('puts the old title back and says so when the server refuses', async () => {
+    const conv = makeConversation({ title: 'Old title' })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.updateTitle.mockRejectedValue(new Error('Failed to update conversation'))
+
+    useChatStore.getState().updateConversationTitle(conv.id, 'New title')
+
+    await vi.waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1))
+    expect(useChatStore.getState().currentConversation?.title).toBe('Old title')
+    expect(useChatStore.getState().conversations[0].title).toBe('Old title')
+  })
+
+  it('shows the title another tab gave the open chat after the list reload', async () => {
+    const conv = makeConversation({ title: 'Old title' })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: conv.id,
+        title: 'Renamed elsewhere',
+        createdBy: 'user-1',
+        projectId: null,
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    expect(useChatStore.getState().currentConversation?.title).toBe('Renamed elsewhere')
   })
 })
 
@@ -705,6 +741,27 @@ describe('a turn a reload cut off', () => {
     useChatStore.getState().restoreSessionState(conv)
 
     expect(useChatStore.getState().resumableTurn).toEqual({ conversationId: conv.id, turnId: 'u1' })
+  })
+
+  it('resumes the turn an answered question set going, and none while the question is open', () => {
+    const asked: ChatMessage = {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Welche Richtlinie?',
+      timestamp: new Date('2026-07-01T10:01:00.000Z'),
+      messageType: 'prompt',
+      promptId: 'i1',
+    }
+    const resumedFrom = (prompt: ChatMessage) => {
+      const conv = makeConversation({ messages: [question(), prompt] })
+      useChatStore.setState({ conversations: [conv], currentConversation: conv, resumableTurn: null, turns: {} })
+      useChatStore.getState().restoreSessionState(conv)
+      return { conv, resumable: useChatStore.getState().resumableTurn }
+    }
+
+    const { conv, resumable } = resumedFrom({ ...asked, isPromptResponded: true, promptResponse: 'OIB 2' })
+    expect(resumable).toEqual({ conversationId: conv.id, turnId: replyTurnId(conv.id, { turnId: 'a1', interactionId: 'i1' }) })
+    expect(resumedFrom(asked).resumable).toBeNull()
   })
 
   it("leaves a colleague's open question to its asker", () => {

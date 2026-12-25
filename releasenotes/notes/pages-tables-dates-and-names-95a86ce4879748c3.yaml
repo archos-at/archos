@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    In a table on a page you drag a column to its width and add rows and
+    columns with the "+" at its edges. The width stays when you open the page
+    again.
+  - >
+    Type "@monday", "@15 January" or "@yesterday" on a page, or choose "Date"
+    after "/", and the date is written out for you.
+  - >
+    You can name yourself on a page, as present or for a task. Lists of pages
+    now show the end of a long name, so meeting 7 and meeting 8 are easy to
+    tell apart.

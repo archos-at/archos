@@ -18,7 +18,7 @@ function selectedText(text: string): HTMLElement {
   document.getSelection()!.removeAllRanges()
   document.getSelection()!.addRange(range)
   render(
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <PassageMenu container={source} documentId="doc-1" view={IDLE} onAsk={null} onMark={null} file={[]} />
     </I18nProvider>
   )

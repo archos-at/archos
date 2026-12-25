@@ -11,6 +11,7 @@ from itertools import combinations
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import SegmentTable
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import distance_to_segment
 
 SNAP_RADIUS_PT = 6.0
 ON_POINT_PT = 0.05
@@ -137,10 +138,6 @@ class Span:
     askew_degrees: float
 
     @property
-    def length_pt(self) -> float:
-        return math.dist(*self.points)
-
-    @property
     def widest_stroke_pt(self) -> float:
         return max(self.start.width, self.end.width)
 
@@ -250,19 +247,13 @@ def _intersection(first: tuple[float, float, float, float], second: tuple[float,
     return ax + t * (bx - ax), ay + t * (by - ay)
 
 
-def _distance_to(ends: tuple[float, float, float, float], point: Point) -> float:
-    ax, ay, bx, by = ends
-    length_squared = (bx - ax) ** 2 + (by - ay) ** 2
-    share = 0.0 if length_squared == 0 else ((point[0] - ax) * (bx - ax) + (point[1] - ay) * (by - ay)) / length_squared
-    share = min(max(share, 0.0), 1.0)
-    return math.dist((ax + share * (bx - ax), ay + share * (by - ay)), point)
-
-
 def _in_reach(sheet: Sheet, point: Point) -> list[int]:
     table = sheet.segments
     reach = SNAP_RADIUS_PT
     near = index_of(sheet).near_box(point[0] - reach, point[1] - reach, point[0] + reach, point[1] + reach)
-    return sorted(index for index in near if _distance_to(table.ends(index), point) <= reach)
+    return sorted(
+        index for index in near if distance_to_segment(point, table.ends(index)[:2], table.ends(index)[2:]) <= reach
+    )
 
 
 def _candidates(sheet: Sheet, near: Sequence[int], point: Point) -> list[tuple[Point, float]]:

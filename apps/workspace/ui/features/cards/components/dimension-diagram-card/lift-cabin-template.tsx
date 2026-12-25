@@ -2,7 +2,7 @@ import type { Translator } from '@/i18n'
 import type { DimensionCheckData } from '@/shared/cards/schemas'
 import { DimensionArrow, ExtensionLine, fitScale } from '../../schematics/kit'
 import { sketchLine, sketchPath, sketchRect } from '../../schematics/rough'
-import { label, pick } from '../../lib/diagram-dimensions'
+import { label, pick, toCentimetres } from '../../lib/diagram-dimensions'
 import type { Template } from './template'
 
 export const liftCabinTemplate = (dims: DimensionCheckData[], t: Translator): Template => {
@@ -10,9 +10,9 @@ export const liftCabinTemplate = (dims: DimensionCheckData[], t: Translator): Te
   const rest = dims.filter((d) => d !== doorDim)
   const widthDim = pick(rest, ['breite', 'width'])
   const depthDim = pick(rest.filter((d) => d !== widthDim), ['tiefe', 'länge', 'laenge', 'depth', 'length'])
-  const w = widthDim?.value ?? 110
-  const d = depthDim?.value ?? 140
-  const door = Math.min(doorDim?.value ?? 90, w)
+  const w = toCentimetres(widthDim) ?? 110
+  const d = toCentimetres(depthDim) ?? 140
+  const door = Math.min(toCentimetres(doorDim) ?? 90, w)
   const k = fitScale(w, d, 200, 190)
   const x0 = 34
   const y0 = 30

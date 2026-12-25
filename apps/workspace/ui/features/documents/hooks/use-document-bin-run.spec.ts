@@ -11,8 +11,8 @@ vi.mock('@/lib/projects/document-bin-runs/client', () => ({
 }))
 
 import { toast } from 'sonner'
-import { fetchDocumentBinRun, restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
-import { followBinRun, useDocumentBinRun } from './use-document-bin-run'
+import { restoreDocumentBinRun, startDocumentBinRun } from '@/lib/projects/document-bin-runs/client'
+import { useDocumentBinRun } from './use-document-bin-run'
 
 const file = (id: string): FileItem => ({
   id,
@@ -44,6 +44,7 @@ const view = (patch: Partial<DocumentBinRunView>): DocumentBinRunView => ({
   restoreFailed: [],
   folders: { binned: [], refused: [], restored: [], restoreFailed: [] },
   restorableUntil: '2026-12-16T09:00:00.000Z',
+  subpages: 0,
   ...patch,
 })
 
@@ -93,6 +94,15 @@ describe('useDocumentBinRun', () => {
     expect(vi.mocked(toast.success).mock.calls[1][0]).toContain('2 files restored')
   })
 
+  it('says how many pages went along with the pages they lie in', async () => {
+    vi.mocked(startDocumentBinRun).mockResolvedValueOnce(view({ total: 1, done: 1, binned: ['a'], subpages: 2 })).mockResolvedValueOnce(view({ total: 1, done: 1, binned: ['b'] }))
+    const { hook } = harness([file('a'), file('b')])
+    await act(() => hook.result.current.binMany(['document:a']))
+    await act(() => hook.result.current.binMany(['document:b']))
+    const below = vi.mocked(toast.success).mock.calls.map(([, options]) => (options as { description?: string }).description)
+    expect(below).toEqual(['2 subpages went along.', undefined])
+  })
+
   it('puts back and reports the files the reader may not delete', async () => {
     vi.mocked(startDocumentBinRun).mockResolvedValue(
       view({ total: 3, done: 3, binned: ['a'], refused: [{ documentId: 'b', reason: 'forbidden' }, { documentId: 'c', reason: 'failed' }] })
@@ -131,18 +141,5 @@ describe('useDocumentBinRun', () => {
     await act(() => hook.result.current.binMany(['document:a', 'document:b']))
     expect(rows().sort()).toEqual(['a', 'b'])
     expect(toast.error).toHaveBeenCalled()
-  })
-})
-
-describe('followBinRun', () => {
-  it('reads the run until it stops working, riding out a failed read', async () => {
-    vi.mocked(fetchDocumentBinRun)
-      .mockRejectedValueOnce(new Error('blip'))
-      .mockResolvedValueOnce(view({ status: 'binning', done: 1 }))
-      .mockResolvedValueOnce(view({ status: 'binned', done: 2 }))
-    const wait = vi.fn(async () => undefined)
-    const done = await followBinRun(view({ status: 'binning' }), wait)
-    expect(done.status).toBe('binned')
-    expect(fetchDocumentBinRun).toHaveBeenCalledTimes(3)
   })
 })

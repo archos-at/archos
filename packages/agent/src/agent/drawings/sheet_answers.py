@@ -3,12 +3,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
+from typing import get_args
 
 from agent.drawings.sheet_scale import ScaleReading
 from agent.drawings.sheet_types import inert
 
 Provenance = Literal["printed_figure", "vector_verified", "vector_estimated"]
-PROVENANCES: tuple[Provenance, ...] = ("printed_figure", "vector_verified", "vector_estimated")
+PROVENANCES: tuple[Provenance, ...] = get_args(Provenance)
 Verdict = Literal["met", "not_met", "undecidable"]
 Quantity = Literal["clearance", "distance", "path", "area"]
 Cause = Literal[
@@ -24,19 +25,6 @@ Cause = Literal[
     "no_symbol",
     "other",
 ]
-CAUSES: tuple[Cause, ...] = (
-    "uncalibrated",
-    "several_in_reach",
-    "none_in_reach",
-    "too_dense",
-    "too_flat",
-    "two_regions",
-    "scan",
-    "not_an_area",
-    "no_room",
-    "no_symbol",
-    "other",
-)
 CAUSE_OF_UNSNAPPED: dict[str, Cause] = {"none": "none_in_reach", "several": "several_in_reach", "dense": "too_dense"}
 
 VERDICT_FLOOR_M = 0.02
@@ -60,7 +48,6 @@ class PrintedOnSpan:
 
 
 JudgementKind = Literal["annexes", "piers", "wide_openings"]
-JUDGEMENT_KINDS: tuple[JudgementKind, ...] = ("annexes", "piers", "wide_openings")
 
 
 @dataclass(frozen=True)

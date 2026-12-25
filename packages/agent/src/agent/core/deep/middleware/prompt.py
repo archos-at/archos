@@ -5,7 +5,6 @@ import functools
 from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Sequence
-from datetime import datetime
 from typing import Any
 
 from langchain.agents.middleware.types import AgentMiddleware
@@ -18,6 +17,7 @@ from langchain_core.messages import SystemMessage
 from agent.common import load_prompt
 from agent.common import render_prompt_template
 from agent.common.law_gate import law_base_update
+from agent.common.office_day import office_today
 from agent.common.prompt_caching import cached_system_message
 from agent.common.prompt_store import ResolvedPrompt
 from agent.common.prompt_store import git_blob_version
@@ -27,6 +27,7 @@ from agent.common.question_language import question_language
 from agent.common.question_language import trace_metadata as question_language_metadata
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
+from agent.common.source_kinds import shelf_qualifier
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
@@ -40,7 +41,6 @@ from agent.core.prompt import focus_file_path
 from agent.core.prompt import focus_passage_block
 from agent.core.prompt import focus_region_block
 from agent.core.prompt import record_static_prompt_metadata
-from agent.core.prompt import shelf_label
 from agent.core.prompt import trigger_block
 from agent.knowledge.inventory_notes import attached_files_paragraph
 from agent.knowledge.inventory_notes import in_flight_paragraph
@@ -74,29 +74,6 @@ OFFICE_REMOVED = (
 )
 TURN_NOTE_TAG = "turn_note"
 
-SYSTEM_VALUES = frozenset({"org_instructions"})
-
-NOTE_VALUES = frozenset(
-    {
-        "current_datetime",
-        "user_info",
-        "focus_file_name",
-        "focus_shelf_label",
-        "focus_file_path",
-        "attached_files",
-        "focus_region_block",
-        "focus_element_block",
-        "focus_passage_block",
-        "trigger_block",
-        "answer_excerpt_block",
-        "workspace_block",
-        "in_flight_documents",
-        "still_reading_documents",
-        "recalled_memory",
-        "law_base_update",
-    }
-)
-
 
 def sentinel_system_message() -> SystemMessage:
     return SystemMessage(content=[{"type": "text", "text": SENTINEL}])
@@ -117,7 +94,7 @@ def bundled_static_block() -> ResolvedPrompt:
 def render_static_block(static_text: str) -> str:
     from agent.cards.catalog import render_card_index
 
-    return render_prompt_template(static_text, card_index=render_card_index(), document_inventory="").rstrip("\n")
+    return render_prompt_template(static_text, card_index=render_card_index()).rstrip("\n")
 
 
 def resolve_static_block() -> ResolvedPrompt:
@@ -209,14 +186,16 @@ def _user_line(user: dict[str, Any] | None) -> str | None:
 
 
 _OUTSIDE_MEINE_ABLAGE = frozenset({Shelf.SESSION, Shelf.OFFICE_SHELF})
-_IN_MEINE_ABLAGE = '\nIt is in Meine Ablage: `knowledge_search(shelf="personal")` reads it; it has no path to read.'
+_IN_MEINE_ABLAGE = (
+    "\nIt is in Meine Ablage: `knowledge-search` with `shelf: personal` reads it; it has no path to read."
+)
 
 
 def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
     if not turn.focus_file_name:
         return None
     personal = personal_shelf_drawable() and parse_shelf(turn.focus_shelf) not in _OUTSIDE_MEINE_ABLAGE
-    label = shelf_label(Shelf.PERSONAL if personal else turn.focus_shelf)
+    label = shelf_qualifier(Shelf.PERSONAL if personal else turn.focus_shelf)
     path = None if personal else focus_file_path(turn, tool_names)
     head = (
         f"## Open file: **{turn.focus_file_name}**" + (f" ({label})" if label else "") + (f", `{path}`" if path else "")
@@ -252,9 +231,7 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     workspace = (
         f"## Workspace\n<workspace_state>\n{turn.workspace_block}\n</workspace_state>" if turn.workspace_block else None
     )
-    head = "\n".join(
-        part for part in (f"Date: {datetime.now().strftime('%Y-%m-%d')}", _user_line(turn.user_info)) if part
-    )
+    head = "\n".join(part for part in (f"Date: {office_today().isoformat()}", _user_line(turn.user_info)) if part)
     sections = (
         head,
         _focus(turn, tool_names),

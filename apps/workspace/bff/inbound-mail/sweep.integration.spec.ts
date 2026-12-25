@@ -1201,5 +1201,26 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
       })
       expect((await inboxRows('inbound_mail.cap_reached'))[0]?.resolved_at).not.toBeNull()
     })
+
+    it('tells every project of an office near its cap, however many addresses it has', async () => {
+      await rows(sql`
+        WITH more AS (
+          INSERT INTO projects (organization_id, name, created_by, collection_name)
+          SELECT ${ORG}, 'Projekt ' || n, ${MANAGER}, ${`coll_sweep_${STAMP}_cap_`} || n FROM generate_series(1, ${sweep.SWEEP_BATCH + 5}) AS n
+          RETURNING id)
+        INSERT INTO inbound_mail_addresses (organization_id, project_id, token, created_by)
+        SELECT ${ORG}, id, 'aa' || translate(substr(md5(id::text), 1, 10), '01689', 'ghijk'), ${MANAGER} FROM more`)
+      await rows(sql`
+        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, raw_size_bytes, raw_file_id, received_at, expires_at)
+        SELECT gen_random_uuid(), ${ORG}, ${project}::uuid, ${address}::uuid, 'receiving', 27262976, gen_random_uuid(), now(), now() + interval '30 days'
+          FROM generate_series(1, 160)`)
+      const untold = () =>
+        one<{ n: number }>(sql`SELECT count(*)::int AS n FROM inbound_mail_addresses WHERE organization_id = ${ORG} AND revoked_at IS NULL AND cap_notice IS NULL`)
+      expect((await untold()).n).toBeGreaterThan(sweep.SWEEP_BATCH)
+
+      await sweep.sweepCaps(now())
+
+      expect(await untold()).toEqual({ n: 0 })
+    })
   })
 })

@@ -1,158 +1,78 @@
 ---
 /**
- * The failure-learning loop: a report travels through scrubbing, distillation,
- * audit and deduplication, becomes an active lesson, and rides back into every
- * answer, which is where the next report comes from. The holdout group sits
- * outside the loop on purpose.
+ * Six steps in a row and the way back: what comes out of the last goes into the first again.
+ * The control group stands outside the loop on purpose.
  */
-import FigureFrame from './FigureFrame.astro'
+import PostFigure from './PostFigure.astro';
 
-interface Step {
-  label: string
-  sub: string
-}
 interface Props {
   labels: {
-    /** Exactly six steps, walked clockwise from top-left. */
-    steps: Step[]
-    /** Label on the closing edge, e.g. "EVERY ANSWER CARRIES IT". */
-    loop: string
-    holdout: string
-    holdoutSub: string
-  }
-  kicker?: string
-  title?: string
-  caption?: string
-  alt: string
+    /** Exactly six steps, in their order. */
+    steps: { label: string; sub: string }[];
+    /** What the way back from the last step to the first means. */
+    loop: string;
+    holdout: string;
+    holdoutSub: string;
+  };
+  title?: string;
+  caption?: string;
+  alt: string;
 }
-const { labels, kicker, title, caption, alt } = Astro.props
-
-const BW = 240
-const BH = 76
-const COLS = [80, 360, 640]
-const ROWS = [78, 320]
-const boxes = [
-  { x: COLS[0], y: ROWS[0] },
-  { x: COLS[1], y: ROWS[0] },
-  { x: COLS[2], y: ROWS[0] },
-  { x: COLS[2], y: ROWS[1] },
-  { x: COLS[1], y: ROWS[1] },
-  { x: COLS[0], y: ROWS[1] },
-]
+const { labels, title, caption, alt } = Astro.props;
 ---
 
-<FigureFrame kicker={kicker} title={title} caption={caption} alt={alt}>
-  <svg viewBox="0 0 960 560" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <marker
-        id="loop-arrow"
-        viewBox="0 0 8 8"
-        refX="7"
-        refY="4"
-        markerWidth="7"
-        markerHeight="7"
-        orient="auto-start-reverse"
-      >
-        <path d="M0 0 L8 4 L0 8 z" fill="var(--ink)"></path>
-      </marker>
-    </defs>
-
-    {
-      labels.steps.map((step, i) => (
-        <g>
-          <rect
-            class={`fp-stroke ${i === 5 ? 'fp-fill--tint' : 'fp-fill'}`}
-            x={boxes[i].x}
-            y={boxes[i].y}
-            width={BW}
-            height={BH}
-          />
-          <text class="fp-label--muted" x={boxes[i].x + 16} y={boxes[i].y + 24}>
-            {`0${i + 1}`}
-          </text>
-          <text class="fp-label" x={boxes[i].x + 16} y={boxes[i].y + 44}>
-            {step.label}
-          </text>
-          <text class="fp-label--muted" x={boxes[i].x + 16} y={boxes[i].y + 62}>
-            {step.sub}
-          </text>
-        </g>
-      ))
-    }
-
-    {/* Clockwise edges: across the top, down, back across the bottom, and up. */}
-    <line
-      class="fp-stroke"
-      marker-end="url(#loop-arrow)"
-      x1={COLS[0] + BW}
-      y1={ROWS[0] + BH / 2}
-      x2={COLS[1] - 10}
-      y2={ROWS[0] + BH / 2}></line>
-    <line
-      class="fp-stroke"
-      marker-end="url(#loop-arrow)"
-      x1={COLS[1] + BW}
-      y1={ROWS[0] + BH / 2}
-      x2={COLS[2] - 10}
-      y2={ROWS[0] + BH / 2}></line>
-    <line
-      class="fp-stroke"
-      marker-end="url(#loop-arrow)"
-      x1={COLS[2] + BW / 2}
-      y1={ROWS[0] + BH}
-      x2={COLS[2] + BW / 2}
-      y2={ROWS[1] - 10}></line>
-    <line
-      class="fp-stroke"
-      marker-end="url(#loop-arrow)"
-      x1={COLS[2]}
-      y1={ROWS[1] + BH / 2}
-      x2={COLS[1] + BW + 10}
-      y2={ROWS[1] + BH / 2}></line>
-    <line
-      class="fp-stroke"
-      marker-end="url(#loop-arrow)"
-      x1={COLS[1]}
-      y1={ROWS[1] + BH / 2}
-      x2={COLS[0] + BW + 10}
-      y2={ROWS[1] + BH / 2}></line>
-    <line
-      class="fp-stroke"
-      marker-end="url(#loop-arrow)"
-      x1={COLS[0] + BW / 2}
-      y1={ROWS[1]}
-      x2={COLS[0] + BW / 2}
-      y2={ROWS[0] + BH + 10}></line>
-    <text
-      class="fp-label--accent"
-      x={COLS[0] + BW / 2 + 14}
-      y={(ROWS[0] + BH + ROWS[1]) / 2 + 4}>{labels.loop}</text>
-
-    <rect class="fp-stroke fp-dash fp-fill" x="330" y="466" width="300" height="64"></rect>
-    <text class="fp-label" x="346" y="492">{labels.holdout}</text>
-    <text class="fp-label--muted" x="346" y="512">{labels.holdoutSub}</text>
-  </svg>
-
-  {/* Below xl: the loop unrolled into a numbered column that returns to the top. */}
-  <div slot="mobile" class="fpm-flow">
-    {
-      labels.steps.map((step, i) => (
-        <>
-          {i > 0 && <div class="fpm-arrow" />}
-          <div class:list={['fpm-box', i === labels.steps.length - 1 ? 'fpm-box--tint' : 'fpm-box--soft']}>
-            <span class="fpm-label">
-              <span class="fpm-no">{String(i + 1).padStart(2, '0')}</span>
-              {step.label}
-            </span>
-            <span class="fpm-sub">{step.sub}</span>
-          </div>
-        </>
-      ))
-    }
-    <p class="fpm-accent fpm-note">↺ {labels.loop} → 01</p>
-    <div class="fpm-box fpm-box--dash" style="margin-top: 22px">
-      <span class="fpm-label">{labels.holdout}</span>
-      <span class="fpm-sub">{labels.holdoutSub}</span>
+<PostFigure title={title} caption={caption} alt={alt}>
+  <div class="loop-room">
+    <div class="loop">
+      <ol class="loop-steps" role="list">
+        {
+          labels.steps.map((step) => (
+            <li class="loop-step">
+              <p class="loop-label">{step.label}</p>
+              <p class="loop-note">{step.sub}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="loop-back">{labels.loop}</p>
+    </div>
+    <div class="loop-outside">
+      <p class="loop-label">{labels.holdout}</p>
+      <p class="loop-note">{labels.holdoutSub}</p>
     </div>
   </div>
-</FigureFrame>
+</PostFigure>
+
+<style>
+  .loop-room { container-type: inline-size; }
+  .loop-room p { margin: 0; }
+  .loop-label { font: var(--text-body); color: var(--ink); overflow-wrap: break-word; hyphens: auto; }
+  .loop-note { font: var(--text-small); color: var(--ink-muted); text-wrap: pretty; }
+
+  /* A column: the steps on a line, and the way back runs up beside it. */
+  .loop { position: relative; padding: 0 0 var(--space-12) var(--space-6); }
+  .loop-steps { margin: 0; padding: 0; list-style: none; }
+  .loop-step { position: relative; margin: 0; padding: 0 0 var(--space-6) var(--space-8); }
+  .loop-step::before { content: ''; position: absolute; top: 7px; left: 0; box-sizing: border-box; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); }
+  .loop-step:not(:last-child)::after { content: ''; position: absolute; top: 12px; bottom: -12px; left: 5px; border-left: var(--stroke-hairline) solid var(--ink); }
+  .loop-step:last-child { padding-bottom: 0; }
+  .loop-back { position: absolute; bottom: 0; left: 0; padding-left: calc(var(--space-6) + var(--space-8)); font: var(--text-body); color: var(--ink); }
+  .loop::before { content: ''; position: absolute; top: 12px; bottom: 12px; left: 0; box-sizing: border-box; width: calc(var(--space-6) + var(--space-4)); border: var(--stroke-hairline) dashed var(--ink); border-right: 0; border-top-color: transparent; }
+  .loop::after { content: ''; position: absolute; top: 12px; left: 0; width: calc(var(--space-6) - var(--space-1)); border-top: var(--stroke-hairline) dashed var(--ink); }
+  .loop-steps::before { content: ''; position: absolute; top: 9px; left: calc(var(--space-6) - var(--space-3)); width: 7px; height: 7px; border: solid var(--ink); border-width: var(--stroke-hairline) var(--stroke-hairline) 0 0; transform: rotate(45deg); }
+  .loop-outside { margin-top: var(--space-8); padding-top: var(--space-4); border-top: var(--stroke-hairline) solid var(--line); }
+
+  /* A row: the way back runs below it. */
+  @container (min-width: 820px) {
+    .loop { padding: 0 0 var(--space-12); }
+    .loop-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .loop-step, .loop-step:last-child { padding: var(--space-8) var(--space-6) var(--space-6) 0; }
+    .loop-step::before { top: 0; }
+    .loop-step:not(:last-child)::after { top: 5px; right: 0; bottom: auto; left: 11px; border-left: 0; border-top: var(--stroke-hairline) solid var(--ink); }
+    .loop-back { left: calc(100% / 12 * 5 + 5px); padding: 0 var(--space-3); background: var(--surface); transform: translateX(-50%); }
+    .loop::before { top: auto; bottom: 12px; left: 5px; width: calc(100% / 6 * 5); height: var(--space-8); border: var(--stroke-hairline) dashed var(--ink); border-top: 0; }
+    .loop::after { content: none; }
+    .loop-steps::before { top: auto; bottom: calc(12px + var(--space-8) - 7px); left: 2px; transform: rotate(-45deg); }
+    .loop-outside { display: flex; gap: var(--space-4); align-items: baseline; }
+  }
+</style>

@@ -1,6 +1,10 @@
+'use client'
+
 import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 
+import { useTranslations } from '@/i18n'
+import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 
 const spinnerSizeMap = {
@@ -16,14 +20,16 @@ export interface SpinnerProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const Spinner = React.forwardRef<HTMLSpanElement, SpinnerProps>(
-  ({ className, size = 'default', label = 'Loading', ...props }, ref) => {
+  ({ className, size = 'default', label, ...props }, ref) => {
+    const t = useTranslations(commonCopy)
+    const name = label ?? t('states.loadingName')
     const decorative = props['aria-hidden'] === true || props['aria-hidden'] === 'true'
     return (
       <span
         ref={ref}
         data-slot="spinner"
         role={decorative ? undefined : 'status'}
-        aria-label={decorative ? undefined : label}
+        aria-label={decorative ? undefined : name}
         className={cn('inline-flex', className)}
         {...props}
       >
@@ -31,7 +37,7 @@ const Spinner = React.forwardRef<HTMLSpanElement, SpinnerProps>(
           className={cn('animate-spin motion-reduce:animate-none', spinnerSizeMap[size])}
           aria-hidden="true"
         />
-        {decorative ? null : <span className="sr-only">{label}</span>}
+        {decorative ? null : <span className="sr-only">{name}</span>}
       </span>
     )
   }

@@ -19,8 +19,6 @@ config:
   grid-oib:seaweedfsGrowVolume: "true"
   grid-oib:seaweedfsBucket: grid-documents
   grid-oib:seaweedfsAccessKey: grid
-  grid-oib:seaweedfsBackendReadSecretKey:
-    secure: AAABAMgLCSPRIGVbS+2Qqu/PaTFNt6j3hrxVVJ5q4noYPVAHqbOErFG7vBMa8KN/e+wmVSy5uybmUvk0FgSeE0TNvRELoEnJLMf+Az7WREs=
   grid-oib:seaweedfsFilerStore: postgres
   grid-oib:seaweedfsFilerStorageSize: 10Gi
   grid-oib:seaweedfsPerOrgBuckets: "true"
@@ -67,6 +65,7 @@ config:
   grid-oib:err2issueEnabled: "true"
   grid-oib:err2issueGithubRepo: GRID-check/grid-oib-agent
   grid-oib:cmsEnabled: "true"
+  grid-oib:cmsWriteAt: https://cms.archos.tech
   grid-oib:cmsAdminEmail: biglmatthias@gmail.com
   grid-oib:mcpGatewayEnabled: "true"
   grid-oib:mcpGatewayPlatformOrgId: org_01KX06QQJN3KA25R9G2PNFBGXV

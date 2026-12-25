@@ -13,6 +13,8 @@ export interface ComparedPage {
   alignment: CompareAlignment | null
   changes: CompareRegion[]
   minor: CompareRegion[]
+  /** Places that changed beyond the ones the comparison marks. */
+  unmarked: number
   summary: string[]
 }
 
@@ -36,7 +38,7 @@ export function comparedPageOf(result: Pick<CallToolResult, 'structuredContent' 
   const olderName = textOf(raw.older_name)
   const newerName = textOf(raw.newer_name)
   if (result.isError || !olderName || !newerName) return null
-  const { regions, summary, alignment } = parseRevisionVisualChanges(raw)
+  const { regions, summary, alignment, facts } = parseRevisionVisualChanges(raw)
   const ranked = byImportance(regions)
   const changes = ranked.filter((region) => !isMinor(region))
   return {
@@ -45,6 +47,7 @@ export function comparedPageOf(result: Pick<CallToolResult, 'structuredContent' 
     alignment: alignment ?? null,
     changes: changes.length > 0 ? changes : ranked,
     minor: changes.length > 0 ? ranked.filter(isMinor) : [],
+    unmarked: facts?.unmarked ?? 0,
     summary,
   }
 }

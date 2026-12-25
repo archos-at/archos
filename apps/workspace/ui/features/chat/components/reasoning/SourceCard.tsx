@@ -18,7 +18,8 @@ import { SourcePreviewChip } from '../SourcePreview'
 import { CitationMarkers } from '../CitationMarker'
 import { documentEdition, documentShortName } from '../../lib/document-names'
 import { documentLocation, documentLocationDetail, locusLabel } from '../../lib/derivation-basis'
-import { operationWording } from '../../lib/workspace-operations'
+import { isConnectorStep, operationPhrase } from '../../lib/workspace-operations'
+import { StepIcon } from './StepIcon'
 
 const SHOWN_MARKERS = 3
 
@@ -30,14 +31,15 @@ const SIGNAL_ICON: Record<SourceSignal, LucideIcon> = {
   model: Ruler,
 }
 
-const RoundLoci: FC<{ loci: RoundLocus[]; marked: boolean; repeatLabel: string }> = ({
+const RoundLoci: FC<{ loci: RoundLocus[]; fileName: string; marked: boolean; repeatLabel: string }> = ({
   loci,
+  fileName,
   marked,
   repeatLabel,
 }) => {
   const t = useTranslations(chatCopy)
   const named = loci.flatMap((locus) => {
-    const label = locus.detail ? locusLabel(t, locus.detail) : ''
+    const label = locus.detail ? locusLabel(t, locus.detail, fileName) : ''
     return label ? [{ label, repeat: locus.repeat }] : []
   })
   if (named.length === 0) return null
@@ -59,6 +61,10 @@ const RoundLoci: FC<{ loci: RoundLocus[]; marked: boolean; repeatLabel: string }
 export type CardLink = 'selected' | 'linked' | 'receded'
 
 export const RECEDED = 'opacity-60'
+
+const ON_PHONE_A_ROW = 'phone:-mx-2 phone:rounded-control phone:border-0 phone:bg-transparent phone:px-2 phone:shadow-none'
+
+const ON_PHONE_MARKERS_AT_THE_END = 'phone:grid phone:grid-cols-[minmax(0,1fr)_auto] phone:gap-x-3 phone:[&>*]:col-start-1'
 
 export const UNCITED_DIM = 'opacity-75'
 
@@ -82,7 +88,7 @@ export const SourceCard: FC<{
   const edition = documentEdition(fileName, doc.title)
   const named = edition ? { ...doc, title: documentShortName(fileName, doc.title) } : doc
   const location = loci
-    ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail)] : [])).filter(Boolean).join(', ')
+    ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail, fileName)] : [])).filter(Boolean).join(', ')
     : (documentLocation(t, doc) ?? '')
   const locationDetail = loci ? location : documentLocationDetail(t, doc)
   const kind = showAuthority ? (
@@ -107,7 +113,7 @@ export const SourceCard: FC<{
       data-source-card-markers=""
       className={cn(
         'text-foreground relative z-10 inline-flex shrink-0 items-center text-[15px] font-medium tabular-nums',
-        brief ? '-my-0.5 ml-auto' : 'mt-1.5 -ml-0.5'
+        brief ? '-my-0.5 ml-auto' : 'phone:col-start-2! phone:row-span-4 phone:row-start-1 phone:mt-0 phone:self-center mt-1.5 -ml-0.5'
       )}
       onClick={(event) => event.stopPropagation()}
     >
@@ -121,7 +127,8 @@ export const SourceCard: FC<{
     'bg-card relative min-w-0 flex-1 rounded-surface px-3 shadow-xs',
     !used && !live && 'border-base border bg-transparent shadow-none',
     !used && !live && link !== 'receded' && UNCITED_DIM,
-    link === 'selected' && 'ring-foreground ring-1'
+    ON_PHONE_A_ROW,
+    link === 'selected' && 'ring-foreground phone:bg-muted ring-1 phone:ring-0'
   )
 
   return (
@@ -148,7 +155,7 @@ export const SourceCard: FC<{
           sheet,
           brief
             ? 'flex items-center gap-2 py-2'
-            : 'py-2.5 hyphens-auto [overflow-wrap:break-word] [hyphenate-limit-chars:10_4_4]'
+            : cn(ON_PHONE_MARKERS_AT_THE_END, 'py-2.5 hyphens-auto [overflow-wrap:break-word] [hyphenate-limit-chars:10_4_4]')
         )}
       >
         {brief ? (
@@ -188,7 +195,7 @@ export const SourceCard: FC<{
 
         {!brief && location && (
           <p className="text-muted-foreground mt-1.5 line-clamp-1 text-[13px] leading-[19px] tabular-nums" title={locationDetail}>
-            {loci ? <RoundLoci loci={loci} marked repeatLabel={t('thinking.node.roundDocRepeat')} /> : location}
+            {loci ? <RoundLoci loci={loci} fileName={fileName} marked repeatLabel={t('thinking.node.roundDocRepeat')} /> : location}
           </p>
         )}
         {/* A re-read says THAT, with its places on hover: the turn aggregate is
@@ -206,23 +213,28 @@ export const SourceCard: FC<{
         {!brief && markers}
         {brief && !allRepeat && markers}
         {/* "abgerufen, nicht zitiert" is a claim about the FINISHED answer, so
-            it waits for the turn to land. Said to a screen reader; the dashed
-            hairline says it to the eye. */}
+            it waits for the turn to land. Said to a screen reader; the plain
+            outline and the dimming say it to the eye. */}
         {!used && !live && <span className="sr-only">{t('thinking.readNotUsed')}</span>}
       </div>
     </div>
   )
 }
 
-const WorkspaceRead: FC<{ operation: string; title?: string }> = ({ operation, title }) => {
+const WorkspaceRead: FC<{ operation: string; title?: string; connectorId?: string }> = ({ operation, title, connectorId }) => {
   const t = useTranslations(chatCopy)
-  const wording = operationWording({ verb: 'workspace', target: operation })
+  const read = { verb: 'workspace', status: 'ok', target: operation, title, connectorId } as const
+  if (isConnectorStep(read))
+    return (
+      <p className="text-foreground flex items-start gap-2 text-sm leading-snug">
+        <StepIcon action={read} className="mt-0.5 size-4" />
+        <span className="line-clamp-2 min-w-0">{operationPhrase(t, read, 'done')}</span>
+      </p>
+    )
   return (
     <>
       <p className="text-foreground line-clamp-2 text-sm leading-snug">
-        {wording
-          ? t(`thinking.work.operation.${wording.phrase}.done`)
-          : t('thinking.node.workspaceRead')}
+        {operationPhrase(t, { verb: 'workspace', target: operation }, 'done') ?? t('thinking.node.workspaceRead')}
       </p>
       {title && <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{title}</p>}
     </>
@@ -234,7 +246,8 @@ export const BareSourceCard: FC<{
   title?: string
   loci?: RoundLocus[]
   workspace?: boolean
-}> = ({ name, title, loci, workspace }) => {
+  connectorId?: string
+}> = ({ name, title, loci, workspace, connectorId }) => {
   const t = useTranslations(chatCopy)
   const allRepeat = !!loci && loci.length > 0 && loci.every((locus) => locus.repeat)
   return (
@@ -246,11 +259,11 @@ export const BareSourceCard: FC<{
         )}
       >
         {workspace ? (
-          <WorkspaceRead operation={name} {...(title ? { title } : {})} />
+          <WorkspaceRead operation={name} title={title} connectorId={connectorId} />
         ) : (
           <p className="text-foreground line-clamp-2 text-sm leading-snug">{name}</p>
         )}
-        {loci && loci.length > 0 && (
+        {loci && (allRepeat || loci.some((locus) => locus.detail)) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {/* No hit tally to stand in for: a bare slot has no card, so the
                 pill appears only when there is a repeat to declare. */}
@@ -261,6 +274,7 @@ export const BareSourceCard: FC<{
             )}
             <RoundLoci
               loci={loci}
+              fileName={name}
               marked={!allRepeat}
               repeatLabel={t('thinking.node.roundDocRepeat')}
             />

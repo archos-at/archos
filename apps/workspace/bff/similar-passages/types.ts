@@ -46,7 +46,7 @@ export interface SimilarDocument {
   passages: SimilarPassage[]
 }
 
-export type SimilarGroupKind = 'current' | 'project' | 'office_shelf'
+export type SimilarGroupKind = 'current' | 'project' | 'office_shelf' | 'personal'
 
 export interface SimilarGroup {
   kind: SimilarGroupKind

@@ -7,17 +7,16 @@ export {
   deleteItemsForResource,
   deleteOrphanedInboxItems,
   pruneInboxItemsOlderThan,
-  upsertInboxItem,
   upsertInboxItems,
 } from './inbox-item-writes'
 
 export {
   countInboxFilters,
   countInboxBadge,
+  countRequestsByWork,
   findInboxItemForRecipient,
   findLiveInboxGroupKeys,
   listInboxItems,
-  listInboxTypesForRecipient,
   listTouchedOfType,
   listUnreadAnchors,
   openRecipientsOfGroup,
@@ -25,7 +24,7 @@ export {
   recipientsHoldingGroup,
   UNREAD_ANCHORS_LIMIT,
 } from './inbox-item-queries'
-export type { InboxCursor, ListedInboxItem, ListInboxOptions } from './inbox-item-queries'
+export type { InboxCursor, ListedInboxItem, ListInboxOptions, RequestsByWork } from './inbox-item-queries'
 
 export { EVERY_INBOX_TYPE } from './inbox-item-predicates'
 export type { InboxTypeScope } from './inbox-item-predicates'
@@ -40,6 +39,9 @@ export {
   markInboxItemsUnread,
   markInboxNewsRead,
   markResourceItemsRead,
+  returnSnoozedItem,
+  snoozeInboxItem,
+  unsnoozeInboxItem,
   unarchiveInboxItem,
   unarchiveInboxItemsArchivedAt,
 } from './inbox-item-state-changes'
@@ -50,6 +52,7 @@ export {
   markItemsInertForSubjectInProject,
   markItemsInertForSubjectRow,
   resolveInboxItemsForTargets,
+  resolveItemsOfMatter,
   reopenItemsAnchoredOn,
   resolveOpenItemsAnchoredOn,
   resolveOpenItemsOfType,

@@ -19,7 +19,7 @@ def _load(name: str, relative: str):
     return module
 
 
-pull = _load("scripts.prompts_pull", "scripts/prompts_pull.py")
+pull = _load("prompts_pull", "scripts/langfuse-sync/prompts_pull.py")
 
 BUNDLED = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
 
@@ -98,7 +98,9 @@ class TestMain:
         target = tmp_path / "chat_static.md"
         target.write_text("BUNDLED\n")
         monkeypatch.setattr(pull, "FALLBACK_FILE", target)
-        monkeypatch.setattr(pull, "build_client", lambda: FakeClient(raises=NotFoundError(body="nope")))
+        monkeypatch.setattr(
+            pull, "build_langfuse_client", lambda timeout: FakeClient(raises=NotFoundError(body="nope"))
+        )
 
         assert pull.main(["--label", "experiment-a"]) == 1
         assert target.read_text() == "BUNDLED\n"
@@ -109,7 +111,9 @@ class TestMain:
         target.write_text("OLD\n")
         monkeypatch.setattr(pull, "FALLBACK_FILE", target)
         monkeypatch.setattr(pull, "REPO_ROOT", tmp_path)
-        monkeypatch.setattr(pull, "build_client", lambda: FakeClient(answer=FakePrompt("NEW LIVE TEXT")))
+        monkeypatch.setattr(
+            pull, "build_langfuse_client", lambda timeout: FakeClient(answer=FakePrompt("NEW LIVE TEXT"))
+        )
 
         assert pull.main([]) == 0
         assert target.read_text() == "NEW LIVE TEXT\n"
@@ -118,10 +122,10 @@ class TestMain:
 
 class TestThePullOnlyReads:
     def test_there_is_one_push_path(self):
-        assert _scripts_calling("create_prompt(", "update_prompt(") == {"scripts/prompts_push.py"}
+        assert _scripts_calling("create_prompt(", "update_prompt(") == {"scripts/langfuse-sync/prompts_push.py"}
 
     def test_there_is_one_read_of_a_version(self):
-        assert _scripts_calling("get_prompt(") == {"scripts/prompts_pull.py"}
+        assert _scripts_calling("get_prompt(") == {"scripts/langfuse-sync/prompts_pull.py"}
 
 
 def _scripts_calling(*needles: str) -> set[str]:

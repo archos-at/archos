@@ -8,3 +8,4 @@ Abschlussfeld einer Unterseite: Frage und kurzer Satz links, Handlungen rechts, 
 - Primär „Demo anfragen“, Sekundär „Kontakt“. Höchstens einmal pro Seite, nur am Ende.
 - **Smartphone (unter 768px):** Innenabstand `space-8`/`space-6`; die beiden Buttons teilen sich die Breite (je mindestens 140px) und stehen nebeneinander, solange beide in eine Zeile passen (ab etwa 400px Bildschirmbreite); auf 390px und 360px steht der zweite unter dem ersten, beide über die volle Breite. Genau so verhält sich die Referenz (`datensicherheit.html`).
 - Beispiel Datensicherheit: „Noch Fragen zur Datensicherheit?“ – „Wir gehen sie gern mit Ihnen durch, auch mit Ihrer IT.“
+- **In einem Beitrag** (`ui-block`): in der Lesespalte, Innenabstand `space-8`, Titel in `heading-2`, die Buttons unter dem Text.

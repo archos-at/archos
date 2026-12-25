@@ -88,6 +88,11 @@ export const loadSourcePreviewIndex = async (
   }
 }
 
+const readList = (response: Response) => {
+  if (!response.ok) throw new Error(`shelf list ${response.status}`)
+  return response.json()
+}
+
 const loadShelfLists = (
   projectId: string | null,
   conversationId: string | null
@@ -99,12 +104,11 @@ const loadShelfLists = (
   const promise = (async (): Promise<ShelfLists> => {
     const [sessionResult, corpusResult] = await Promise.allSettled([
       conversationId
-        ? fetch(`/api/session/documents?conversationId=${encodeURIComponent(conversationId)}`).then(
-            (r) => (r.ok ? r.json() : null)
-          )
+        ? fetch(`/api/session/documents?conversationId=${encodeURIComponent(conversationId)}`).then(readList)
         : Promise.resolve(null),
-      fetch('/api/knowledge-base').then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/knowledge-base').then(readList),
     ])
+    if (sessionResult.status === 'rejected' || corpusResult.status === 'rejected') indexCache.delete(key)
     const sessionDocs = sessionResult.status === 'fulfilled' ? sessionResult.value?.documents : null
     const files = corpusResult.status === 'fulfilled' ? corpusResult.value?.files : null
 

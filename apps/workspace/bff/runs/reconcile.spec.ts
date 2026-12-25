@@ -81,7 +81,7 @@ function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
 }
 
 function outcome(overrides: Partial<BackendJobOutcome> = {}): BackendJobOutcome {
-  return { status: 'success', error: null, report: '# Bericht', cards: null, message: null, ...overrides }
+  return { status: 'success', error: null, report: '# Bericht', message: null, ...overrides }
 }
 
 const found = (o: Partial<BackendJobOutcome> = {}): JobProbe => ({ kind: 'found', outcome: outcome(o) })
@@ -91,10 +91,10 @@ describe('decideReconciliation', () => {
 
   it('closes a finished job exactly as its outcome says', () => {
     const message = { content: '# Bericht', metadata: { job_id: 'job-1' } }
-    const decision = decideReconciliation(run, found({ cards: [{ type: 'x' }], message }), NOW, CONFIG)
+    const decision = decideReconciliation(run, found({ message }), NOW, CONFIG)
     expect(decision).toEqual({
       kind: 'close',
-      outcome: { status: 'success', error: null, report: '# Bericht', cards: [{ type: 'x' }] },
+      outcome: { status: 'success', error: null, report: '# Bericht' },
       message,
     })
   })
@@ -215,7 +215,7 @@ describe('reconcileRun', () => {
     expect(settleRunLedger).not.toHaveBeenCalled()
     expect(recordRunOutcome).toHaveBeenCalledWith(
       run,
-      { status: 'success', error: null, report: '# Bericht', cards: null },
+      { status: 'success', error: null, report: '# Bericht' },
       { onlyIfActive: true },
     )
     expect(order).toEqual(['message', 'row'])

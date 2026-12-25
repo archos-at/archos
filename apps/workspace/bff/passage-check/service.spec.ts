@@ -35,6 +35,16 @@ describe('checkPassages', () => {
     expect(source?.url).toContain(DOC)
   })
 
+  it.each([
+    [{ projectId: 'p-1' }, '/app/projects/p-1/files?doc='],
+    [{ projectId: null, scope: 'personal', collectionName: 'personal_org_1__user_1' }, '/app/personal-shelf?doc='],
+    [{ projectId: null, scope: 'office_shelf', collectionName: 'archiv_org_1' }, '/app/office-shelf?doc='],
+  ])('opens the document where it lies (%j)', async (place, path) => {
+    const document = await getAccessibleDocument({} as never, DOC, 'read')
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...document, ...place } as never)
+    expect((await check())?.url).toContain(path)
+  })
+
   it('corrects a page that was named wrongly', async () => {
     vi.mocked(files.pageWords).mockResolvedValue(null)
     expect(await check({ page: 1 })).toMatchObject({ verdict: 'verbatim', page: 3 })
@@ -44,6 +54,16 @@ describe('checkPassages', () => {
     expect(await check({ quote: 'höchstens 40 m' })).toMatchObject({ verdict: 'absent' })
     vi.mocked(files.pages).mockResolvedValue([page(1, ' ')])
     expect(await check()).toMatchObject({ verdict: 'unread' })
+  })
+
+  it('looks on to the last page of a long document', async () => {
+    const LAST = 1_200
+    const text = (number: number) => (number === 1_150 ? QUOTE : 'Deckblatt')
+    vi.mocked(files.page).mockImplementation(async (_org, _id, number) => page(number, text(number)))
+    vi.mocked(files.pages).mockImplementation(async (_org, _id, { from = 1, limit = LAST } = {}) =>
+      Array.from({ length: Math.max(0, Math.min(limit, LAST + 1 - from)) }, (_, index) => page(from + index, text(from + index))))
+    expect(await check()).toMatchObject({ verdict: 'verbatim', page: 1_150 })
+    expect(await check({ quote: 'höchstens 40 m' })).toMatchObject({ verdict: 'absent' })
   })
 
   it('reads no text of a licensed copy', async () => {

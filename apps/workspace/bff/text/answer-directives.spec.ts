@@ -3,16 +3,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import {
-  PROJECT_KEYS,
-  casesBy,
-  directiveDepths,
-  energyClass,
-  isDirectiveBlock,
-  normalizeDirectiveFences,
-  projectKeysIn,
-  stripDirectives,
-} from './answer-directives'
+import { PROJECT_KEYS, casesBy, energyClass, isDirectiveBlock, projectKeysIn, stripDirectives } from './answer-directives'
+import { directiveDepths, normalizeDirectiveFences } from './directive-fences'
 
 describe('stripDirectives: the answer as plain Markdown, for copy and export', () => {
   it('keeps a check as the table it wraps', () => {
@@ -29,6 +21,12 @@ describe('stripDirectives: the answer as plain Markdown, for copy and export', (
       'Die Tür (A) ist T30; (A) auch.'
     )
     expect(stripDirectives('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')).toBe('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')
+  })
+
+  it('prints the source of a sentence by its name, also in a table', () => {
+    const cite = ':cite[Plan A | S. 3]{document="a.pdf" quote="mind. {1,20} m"}'
+    expect(stripDirectives(`Breite 1,20 m${cite}.`)).toBe('Breite 1,20 m (Plan A \\| S. 3).')
+    expect(stripDirectives(`| a |\n| - |\n| 1 ${cite} |`)).toBe('| a |\n| - |\n| 1 (Plan A \\| S. 3) |')
   })
 
   it('leaves text that only looks like a directive, and code, exactly as written', () => {

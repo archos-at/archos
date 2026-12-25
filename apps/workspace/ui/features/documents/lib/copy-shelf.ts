@@ -30,6 +30,8 @@ export function shelfFilesPath(target: CopyTarget): string {
   return target.scope === 'office_shelf' ? '/app/office-shelf' : PERSONAL_SHELF_PATH
 }
 
+export const hrefOnShelf = (target: CopyTarget, documentId: string): string => `${shelfFilesPath(target)}?doc=${encodeURIComponent(documentId)}`
+
 export function copyPlaceHref(target: CopyTarget, folderId: string | null): string {
   const path = shelfFilesPath(target)
   return folderId ? `${path}?folder=${encodeURIComponent(folderId)}` : path

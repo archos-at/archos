@@ -5,7 +5,6 @@ import { useId, useRef, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion, motionEntrance, motionQuick, useMotionToken } from '@/components/motion'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
 import { useSlashCommand } from '../hooks/use-slash-command'
 import { InvokedSkillChip } from './InvokedSkillChip'
 import { SlashCommandPicker } from './SlashCommandPicker'
@@ -13,28 +12,22 @@ import { SlashCommandPicker } from './SlashCommandPicker'
 export interface SkillPromptFieldProps {
   value: string
   onChange: (value: string) => void
-  enabled?: boolean
+  projectId: string
   rows?: number
   placeholder?: string
   id?: string
-  'aria-label'?: string
-  'aria-describedby'?: string
   onBlur?: () => void
-  className?: string
   'data-testid'?: string
 }
 
 export function SkillPromptField({
   value,
   onChange,
-  enabled = true,
+  projectId,
   rows = 8,
   placeholder,
   id,
-  'aria-label': ariaLabel,
-  'aria-describedby': describedBy,
   onBlur,
-  className,
   'data-testid': testId,
 }: SkillPromptFieldProps): JSX.Element {
   const fallbackId = useId()
@@ -46,7 +39,8 @@ export function SkillPromptField({
 
   const slash = useSlashCommand({
     text: value,
-    enabled,
+    enabled: true,
+    projectId,
     onReplaceText: (nextText, caret) => {
       onChange(nextText)
       requestAnimationFrame(() => {
@@ -63,7 +57,7 @@ export function SkillPromptField({
   }
 
   return (
-    <div className={cn('flex flex-col gap-2', className)} data-testid={testId}>
+    <div className="flex flex-col gap-2" data-testid={testId}>
       <Popover open={slash.open} onOpenChange={(next) => !next && slash.dismiss()}>
         <PopoverAnchor asChild>
           <div ref={anchorRef}>
@@ -73,8 +67,6 @@ export function SkillPromptField({
               rows={rows}
               value={value}
               placeholder={placeholder}
-              aria-label={ariaLabel}
-              aria-describedby={describedBy}
               onBlur={onBlur}
               onChange={(event) => {
                 onChange(event.target.value)
@@ -101,6 +93,7 @@ export function SkillPromptField({
           </div>
         </PopoverAnchor>
         <PopoverContent
+          anchoredOnPhone
           side="bottom"
           align="start"
           sideOffset={6}

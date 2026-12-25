@@ -750,20 +750,6 @@
    "withheld": null,
    "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant"
   },
-  "platform-norm-registry-update": {
-   "kind": "catalog",
-   "domain": "platform",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the norm registry takes no edits since ADR-0175 and answers 409: norms change through a change request (platform-knowledge-change-request-create)"
-   },
-   "reason": null
-  },
   "platform-norm-verify": {
    "kind": "catalog",
    "domain": "platform",
@@ -1655,6 +1641,20 @@
     "upload-batch-get"
    ]
   },
+  "document-list#arriving": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "upload-arriving-get"
+   ]
+  },
   "document-list#quarantine": {
    "kind": "variant",
    "domain": "documents",
@@ -1768,6 +1768,20 @@
     "document-page-picture-get"
    ]
   },
+  "document-get#page-rendition": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-rendition-get"
+   ]
+  },
   "document-get#thumbnail": {
    "kind": "variant",
    "domain": "documents",
@@ -1825,6 +1839,34 @@
    "reason": null,
    "routes": [
     "document-text-get"
+   ]
+  },
+  "document-read#page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-read"
+   ]
+  },
+  "document-read#page-sources": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-sources-get"
    ]
   },
   "document-read#visual": {
@@ -2024,6 +2066,34 @@
     "document-upload"
    ]
   },
+  "document-upload#page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "A new page is marked as written by the agent until a person edits it, and is deleted like any document; the route holds the agent to its filing confinement",
+   "routes": [
+    "wiki-add"
+   ]
+  },
+  "document-upload#page-copy": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The copy of a page a person wrote stays theirs; of any other page its text is marked as written by the agent; the route holds the agent to its filing confinement",
+   "routes": [
+    "wiki-duplicate"
+   ]
+  },
   "document-upload#conversation": {
    "kind": "variant",
    "domain": "documents",
@@ -2177,6 +2247,20 @@
    "reason": null,
    "routes": [
     "document-move"
+   ]
+  },
+  "document-update#arrange-page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-arrange"
    ]
   },
   "document-update#tags": {
@@ -2979,6 +3063,20 @@
    "reason": "A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review",
    "routes": [
     "document-version-content-replace"
+   ]
+  },
+  "document-version-change#edit-page": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "What an agent writes in a page is a version of its own, screened like a person’s and indexed as written by the agent, never as a source for a normative value, and a person undoes it with one click, also later; a proposal would show the person a card instead of the page they are both writing in",
+   "routes": [
+    "wiki-edit"
    ]
   },
   "document-version-change#submit": {
@@ -4834,6 +4932,20 @@
     "assignment-remove"
    ]
   },
+  "assignment-change#remind": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-remind"
+   ]
+  },
   "inbox-get#list": {
    "kind": "variant",
    "domain": "collaboration",
@@ -4860,6 +4972,20 @@
    "reason": null,
    "routes": [
     "inbox-summary-get"
+   ]
+  },
+  "inbox-get#waiting-on": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-get"
    ]
   },
   "inbox-change#archive": {
@@ -4894,6 +5020,40 @@
    "reason": null,
    "routes": [
     "inbox-item-restore"
+   ]
+  },
+  "inbox-change#snooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "takes a request out of the person's sight until a later time; the same reason archive is withheld"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-snooze"
+   ]
+  },
+  "inbox-change#unsnooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "the reverse of snooze, which an agent cannot do; what the person put off is theirs to bring back"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-unsnooze"
    ]
   },
   "inbox-change#archive-all": {
@@ -5340,34 +5500,6 @@
    "reason": null,
    "routes": [
     "task-run-cancel"
-   ]
-  },
-  "task-change#run-add-document": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-document-add"
-   ]
-  },
-  "task-change#run-write-now": {
-   "kind": "variant",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "task-run-write-now"
    ]
   },
   "task-change#run-review": {
@@ -6696,6 +6828,23 @@
     "organization-confidential-release-get"
    ]
   },
+  "organization-settings-get#member-connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may add connectors of their own; a policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-member-connectors-get"
+   ]
+  },
   "organization-settings-get#deleted-folder-content": {
    "kind": "variant",
    "domain": "organization",
@@ -6930,6 +7079,20 @@
     "design-system-preview"
    ]
   },
+  "design-system-get#draft-preview": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "design-system-draft-preview"
+   ]
+  },
   "design-system-get#import": {
    "kind": "variant",
    "domain": "organization",
@@ -7141,6 +7304,77 @@
     "release-summary-unseen-get"
    ]
   },
+  "preference-get#connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-overview-get"
+   ]
+  },
+  "preference-get#connector": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-get"
+   ]
+  },
+  "preference-get#connector-chat": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-chat-get"
+   ]
+  },
+  "preference-get#connector-tools": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person switched their connectors on for our agent in a chat only they read; an outside agent has connectors of its own, and through ours it would reach the person’s services past the consent they gave",
+   "routes": [
+    "connector-tool-find"
+   ]
+  },
+  "preference-get#connector-directory": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-directory-search"
+   ]
+  },
   "preference-change#saved-search-create": {
    "kind": "variant",
    "domain": "documents",
@@ -7266,6 +7500,132 @@
    "reason": null,
    "routes": [
     "release-summary-seen-mark"
+   ]
+  },
+  "preference-change#connector-call": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "Whether a tool runs or waits is the person’s own setting for it, which the route reads: one they want to be asked about is refused there and becomes a card, so a proposal for every call would ask again for what they allowed. An outside agent has connectors of its own",
+   "routes": [
+    "connector-call"
+   ]
+  },
+  "preference-change#connector-tools-refresh": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "It goes to the service with the person’s sign-in, which an outside agent never does. It only reads the service’s list of tools again; what the person set for a tool stays, and a new tool starts at its default, so there is nothing to decide",
+   "routes": [
+    "connector-tools-refresh"
+   ]
+  },
+  "preference-change#connector-sign-out": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-sign-out"
+   ]
+  },
+  "preference-change#connector-remove": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-remove"
+   ]
+  },
+  "connector-setup-change#add": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "connects a server outside the office for which the person takes responsibility; only they can confirm that, in the Connectors window"
+   },
+   "reason": null,
+   "routes": [
+    "connector-add"
+   ]
+  },
+  "connector-setup-change#sign-in": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "the service’s own consent page, or an API key: both belong in the person’s browser and never pass through an agent"
+   },
+   "reason": null,
+   "routes": [
+    "connector-sign-in"
+   ]
+  },
+  "connector-setup-change#tool-setting": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether the agent may use a tool and asks before it does; an agent that set it would loosen its own limits"
+   },
+   "reason": null,
+   "routes": [
+    "connector-setting-set"
+   ]
+  },
+  "connector-setup-change#chat-switch": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "which connectors the agent may use in a chat; an agent that turned one back on would loosen its own limits"
+   },
+   "reason": null,
+   "routes": [
+    "connector-chat-set"
    ]
   },
   "access-change#member-add": {
@@ -7572,6 +7932,23 @@
    "reason": null,
    "routes": [
     "organization-confidential-release-set"
+   ]
+  },
+  "control-change#member-connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may add connectors of their own; a policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-member-connectors-set"
    ]
   },
   "control-change#deleted-folder-content": {

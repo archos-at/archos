@@ -100,7 +100,7 @@ async def _move(document: str, target_folder: str, reason: str = "") -> str:
     resolved = _document(document)
     if isinstance(resolved, str):
         return resolved
-    folder = resolve_folder(target_folder, proposed=resolved.source == "project")
+    folder = resolve_folder(target_folder, resolved.source, proposed=resolved.source == "project")
     if isinstance(folder, Refusal):
         return folder.message
     if folder == resolved.folder_path:
@@ -119,7 +119,7 @@ async def _move(document: str, target_folder: str, reason: str = "") -> str:
     title = (
         f"Verschieben nach „{folder}“" if folder else "Auf die oberste Ebene verschieben"
     )  # card title: shown to the person
-    new_folder = folder if is_proposed(folder) else None
+    new_folder = folder if resolved.source == "project" and is_proposed(folder) else None
     if not await propose_file_operation(operation="move", title=title, item=item, new_folder=new_folder):
         return _NOT_PROPOSED
     made = " Accepting it also makes the proposed folder, if that card was not accepted first." if new_folder else ""
@@ -170,11 +170,11 @@ async def _create_folder(name: str, parent: str, reason: str = "") -> str:
     if len(folder_name) > _FOLDER_NAME_MAX:
         return f"Error: Folder names are limited to {_FOLDER_NAME_MAX} characters. Shorten it."
 
-    parent_path = resolve_folder(parent, proposed=False)
+    parent_path = resolve_folder(parent, "project", proposed=False)
     if isinstance(parent_path, Refusal):
         return parent_path.message
     full = f"{parent_path}/{folder_name}" if parent_path else folder_name
-    if full.casefold() in {folder.casefold() for folder in known_folders()}:
+    if full.casefold() in {folder.casefold() for folder in known_folders("project")}:
         return f"The folder „{full}“ already exists. No proposal needed; you can move files into it directly."
     if full.casefold() in {folder.casefold() for folder in proposed_folders()}:
         return f"The folder „{full}“ is already proposed in this turn. No second proposal; move files into it."

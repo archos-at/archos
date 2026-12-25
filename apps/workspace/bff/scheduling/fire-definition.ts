@@ -1,6 +1,6 @@
 import 'server-only'
 import { withTenant } from '@/lib/db/tenant-context'
-import { fireScheduledJob } from '@/lib/jobs/service'
+import { fireScheduledJob, requireFireableNow } from '@/lib/jobs/service'
 import { nextDue } from './next-due'
 import { report } from './log'
 import { advanceDueDefinition, findDefinitionsToRepair } from './repository'
@@ -10,6 +10,8 @@ export type FireDefinitionOutcome = Awaited<ReturnType<typeof fireScheduledJob>>
 
 export function fireTaskDefinition(input: FireTaskDefinitionInput, now: Date = new Date()): Promise<FireDefinitionOutcome> {
   return withTenant({ organizationId: input.organization_id }, async () => {
+    // Throws while WorkOS cannot be read: the definition stays due and the repair sweep fires it later.
+    await requireFireableNow(input.definition_id, input.organization_id)
     const taken = await advanceDueDefinition(input.definition_id, input.organization_id, new Date(input.due_at), (row) =>
       nextDue(row, now),
     )

@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { UnprocessableError } from '@/lib/api/errors'
+import { documentTitle } from '@/lib/documents/display-name'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import {
@@ -55,7 +56,7 @@ export async function readableDocuments(
       row.id,
       {
         documentId: row.id,
-        name: row.displayName ?? row.filename,
+        name: documentTitle(row),
         scope: row.scope,
         projectId: row.projectId,
         folderId: row.folderId,

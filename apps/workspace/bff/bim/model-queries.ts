@@ -6,6 +6,8 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import { bimModels } from '@/lib/db/schema/bim'
 import { documents } from '@/lib/db/schema/documents'
+import { documentVersions } from '@/lib/db/schema/document-versions'
+import { withCurrentHealthScore } from './health-score'
 import type { BimModelStatus, BimModelSummary } from './types'
 
 export interface BimModelHeader {
@@ -20,8 +22,17 @@ export interface BimModelHeader {
   errorMessage: string | null
   summary: BimModelSummary | null
   searchKeysIndexed: boolean
+  /** When the file shown came in: reading it again changes `updatedAt`, a new version changes this. */
+  arrivedAt: Date
   updatedAt: Date
 }
+
+const arrivedAt = sql`coalesce(
+  (select ${documentVersions.createdAt} from ${documentVersions}
+    where ${documentVersions.id} = ${documents.publishedVersionId}
+      and ${documentVersions.organizationId} = ${documents.organizationId}),
+  ${documents.createdAt}
+)`.mapWith(documents.createdAt)
 
 const MODEL_COLUMNS = {
   id: bimModels.id,
@@ -35,8 +46,13 @@ const MODEL_COLUMNS = {
   errorMessage: bimModels.errorMessage,
   summary: bimModels.summary,
   searchKeysIndexed: bimModels.searchKeysIndexed,
+  arrivedAt,
   updatedAt: bimModels.updatedAt,
 } as const
+
+function modelHeader(row: BimModelHeader): BimModelHeader {
+  return { ...row, summary: row.summary && withCurrentHealthScore(row.summary) }
+}
 
 export async function findBimModelById(
   modelId: string,
@@ -52,7 +68,7 @@ export async function findBimModelById(
       .where(and(eq(bimModels.id, modelId), eq(bimModels.organizationId, organizationId), documentVisibleTo(reader)))
       .limit(1)
   )
-  return rows[0] ?? null
+  return rows[0] ? modelHeader(rows[0]) : null
 }
 
 export async function findBimModelByDocument(
@@ -71,7 +87,7 @@ export async function findBimModelByDocument(
       )
       .limit(1)
   )
-  return rows[0] ?? null
+  return rows[0] ? modelHeader(rows[0]) : null
 }
 
 export async function listBimModels(
@@ -101,7 +117,7 @@ export async function listBimModels(
   const outsideHiddenFolders =
     hidden.length > 0 ? or(isNull(documents.folderId), notInArray(documents.folderId, [...hidden])) : undefined
 
-  return withTenant({ organizationId }, () =>
+  const rows = await withTenant({ organizationId }, () =>
     db
       .select(MODEL_COLUMNS)
       .from(bimModels)
@@ -114,8 +130,9 @@ export async function listBimModels(
           documentVisibleTo(options.reader)
         )
       )
-      .orderBy(desc(bimModels.updatedAt), desc(bimModels.id))
+      .orderBy(desc(arrivedAt), desc(bimModels.id))
       .limit(limit)
       .offset(offset)
   )
+  return rows.map(modelHeader)
 }

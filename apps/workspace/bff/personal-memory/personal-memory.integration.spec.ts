@@ -201,6 +201,19 @@ describe.skipIf(!url)('personal memory against live Postgres', () => {
     })
   })
 
+  it('protects from the agent what the person worded, or said again and pinned, over the agent’s note', async () => {
+    const D = { organizationId: ORG, userId: `user_d_${STAMP}` }
+    const keep = (content: string, provenanceType: 'user' | 'agent', pinned?: boolean) =>
+      as(D, () => service.createPersonalMemoryItem(D, { kind: 'preference', content, provenanceType, pinned }))
+
+    await keep('Prefers tables.', 'agent')
+    const restated = await keep('prefers TABLES', 'user', true)
+    expect(restated).toMatchObject({ created: false, item: { provenanceType: 'user', pinned: true } })
+    expect((await keep('Prefers tables.', 'agent')).item).toMatchObject({ provenanceType: 'user', pinned: true })
+    expect(await as(D, () => service.forgetPersonalMemoryItem(D, 'Prefers tables.'))).toEqual({ removedId: null, refused: 'curated' })
+    await as(D, () => service.clearPersonalMemory(D))
+  })
+
   it('keeps one row per person and normalized text, and lets a colleague hold the same sentence', async () => {
     const again = await as(A, () =>
       service.createPersonalMemoryItem(A, {

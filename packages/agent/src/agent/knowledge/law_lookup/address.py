@@ -12,7 +12,6 @@ from agent.knowledge.law_lookup.source import LawSource
 
 logger = logging.getLogger(__name__)
 
-_BARE = re.compile(r"\s*(\d{1,3})([a-z]?)\b", re.IGNORECASE)
 _ORDINAL_AHEAD = re.compile(r"\.\s*\w")
 
 MAX_ADDRESSED_SECTIONS = 6
@@ -52,6 +51,10 @@ class Address:
     provisions: tuple[Provision, ...] = ()
 
     @property
+    def national(self) -> bool:
+        return not self.territory and self.territory_source == TERRITORY_FROM_ARGUMENT
+
+    @property
     def has_section(self) -> bool:
         return bool(self.provisions or (self.kind and self.number))
 
@@ -61,17 +64,11 @@ class Address:
             return tuple(provision.number for provision in self.provisions)
         return (self.number,) if self.kind and self.number else ()
 
-    def for_section(self, kind: str, number: str) -> Provision | None:
-        for provision in self.provisions:
-            if provision.kind.casefold() == kind.casefold() and provision.number.casefold() == number.casefold():
-                return provision
-        if (
-            not self.provisions
-            and self.kind.casefold() == kind.casefold()
-            and self.number.casefold() == number.casefold()
-        ):
-            return Provision(self.kind, self.number, self.subsection)
-        return None
+    def asked_of(self, kind: str, number: str) -> list[str]:
+        section = (kind.casefold(), number.casefold())
+        return [
+            each.subsection for each in self.provisions if (each.kind.casefold(), each.number.casefold()) == section
+        ]
 
 
 def _first_section(text: str, grammar: Grammar) -> tuple[str, str, int]:
@@ -104,28 +101,31 @@ def _next_item(text: str, kind: str, join: re.Match[str], grammar: Grammar, *, q
     signed = grammar.signed[kind].match(text, join.end())
     if signed or qualified:
         return signed
-    bare = _BARE.match(text, join.end())
+    bare = grammar.bare.match(text, join.end())
     if bare and join.group(1) == "," and _ORDINAL_AHEAD.match(text, bare.end()):
         return None
     return bare
 
 
-def _extend(items: list[str], digits: str, letter: str, *, ranged: bool) -> None:
+def _extend(items: list[str], digits: str, tail: str, *, ranged: bool) -> None:
     if not ranged:
-        items.append(digits + letter)
+        items.append(digits + tail)
         return
-    previous = re.match(r"(\d+)([a-z]?)", items[-1])
-    start, start_letter, end = int(previous.group(1)), previous.group(2), int(digits)
-    if end == start and letter and letter > start_letter:
-        first = chr(ord(start_letter) + 1) if start_letter else "a"
-        items.extend(f"{end}{chr(code)}" for code in range(ord(first), ord(letter) + 1))
+    previous = re.match(r"(\d+)(.*)", items[-1])
+    start, start_tail, end = int(previous.group(1)), previous.group(2), int(digits)
+    if end == start and max(len(start_tail), len(tail)) > 1:
+        items.append(digits + tail)
+        return
+    if end == start and tail > start_tail:
+        first = chr(ord(start_tail) + 1) if start_tail else "a"
+        items.extend(f"{end}{chr(code)}" for code in range(ord(first), ord(tail) + 1))
         return
     if end <= start:
         return
     last = min(end, start + _MAX_RANGE_SPAN)
     items.extend(str(value) for value in range(start + 1, last + 1))
-    if letter and last == end:
-        items.append(f"{end}{letter}")
+    if tail and last == end:
+        items.append(f"{end}{tail}")
 
 
 def section_in(text: str, grammar: Grammar) -> tuple[str, str]:
@@ -142,8 +142,9 @@ def _parse_provision(raw: str, grammar: Grammar) -> tuple[list[Provision], str] 
     if not items or items[0] != number.lower() and items[0] != number:
         return None
     rest = text[end:].strip(" ,.;")
-    subsection = grammar.subsection.search(text)
-    resolved_subsection = subsection.group(1) if subsection and len(items) == 1 else ""
+    cited = grammar.subsection_list.findall(text)
+    subsection = grammar.subsection.fullmatch(cited[0]) if len(cited) == len(items) == 1 else None
+    resolved_subsection = subsection.group(1) if subsection else ""
     law_name = _law_name(rest, "", "", grammar) if rest else ""
     return [Provision(kind, item, resolved_subsection) for item in items], law_name
 
@@ -172,16 +173,23 @@ def _collected(entries: list[str], grammar: Grammar, law: LawSource) -> tuple[li
             continue
         reading = _parse_provision(entry, grammar)
         if reading is None:
-            expected = "/".join(unit.forms[0] for unit in law.lookup.locus.units)
+            forms = " or ".join(f"'{unit.forms[0]} 1'" for unit in law.lookup.locus.units)
             raise AddressRefusal(
-                f"provision {entry!r} is not a provision of {law.wording.source}; name it as a citation starting "
-                f"with its sign ({expected}) and number, e.g. '{expected} 1'."
+                f"provision {entry!r} is not a provision with a sign and a number, such as {forms}. "
+                "An annex is not read here."
             )
         found, trailing = reading
         trailing_law = trailing_law or trailing
         for provision in found:
             (parsed if len(parsed) < MAX_ADDRESSED_SECTIONS else unread).append(provision)
     return parsed, unread, trailing_law
+
+
+def _is_document_number(text: str, law: LawSource) -> bool:
+    try:
+        return bool(_DOCUMENT_NUMBER_RE.match(text) and law.document_url(text))
+    except Exception:  # noqa: BLE001 — a number the record cannot place is no address
+        return False
 
 
 def parse_address(
@@ -191,7 +199,7 @@ def parse_address(
     raw = (instrument or "").strip()
     public = law.public_host(raw) if raw else ""
     url = public if public and law.addressable(public) else ""
-    number = public if not url and _DOCUMENT_NUMBER_RE.match(public) else ""
+    number = public if not url and _is_document_number(public, law) else ""
     law_from_instrument = public if public and not url and not number else ""
     link = law.engine.provision_link(url) if url else None
     entries, law_from_instrument = _entries(provisions, law_from_instrument, grammar)
@@ -243,11 +251,13 @@ def resolve_territory(jurisdiction: str, law: LawSource) -> tuple[str, str]:
     territory = law.lookup.territory
     if not jurisdiction.strip():
         return _territory_from_context(law)
+    wanted = fold(jurisdiction)
+    if wanted == fold(law.source.territory):
+        return "", TERRITORY_FROM_ARGUMENT
     if territory is None:
         raise AddressRefusal(
             f"{law.wording.source} carries no {law.wording.subdivision} records, so jurisdiction cannot be resolved."
         )
-    wanted = fold(jurisdiction)
     matches: dict[str, str] = {}
     for territory_id, name in territory.names.items():
         if fold(territory_id) == wanted or fold(name) == wanted:
@@ -274,7 +284,7 @@ def resolve_territory(jurisdiction: str, law: LawSource) -> tuple[str, str]:
         )
     raise AddressRefusal(
         f"jurisdiction {jurisdiction!r} is not a {law.wording.subdivision} in the binding data. "
-        f"Valid: {', '.join(names)}."
+        f"Valid: {', '.join(names)}, or {law.source.territory} for national law."
     )
 
 
@@ -318,6 +328,8 @@ def _territory_from_context(law: LawSource) -> tuple[str, str]:
 
 def territory_sentence(address: Address, law: LawSource) -> str:
     word = law.wording.subdivision
+    if address.national:
+        return f"Read as national law of {law.source.territory}, with no {word} (from {address.territory_source})."
     if not address.territory:
         return (
             f"No {word} was resolved (pass `jurisdiction` or state the project's site), "

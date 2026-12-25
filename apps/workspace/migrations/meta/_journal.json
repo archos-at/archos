@@ -2507,6 +2507,76 @@
       "when": 1797576120000,
       "tag": "0357_code_mode_skill",
       "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1797576180000,
+      "tag": "0358_inbox_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1797576240000,
+      "tag": "0359_office_look_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1797576300000,
+      "tag": "0360_office_design_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1797576360000,
+      "tag": "0361_bim_model_picture",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1797576420000,
+      "tag": "0362_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1797940800000,
+      "tag": "0363_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1797944400000,
+      "tag": "0364_connector_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1797948000000,
+      "tag": "0365_page_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1797951600000,
+      "tag": "0366_connector_instructions",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1797955200000,
+      "tag": "0367_connector_directory_rules",
+      "breakpoints": true
     }
   ]
 }

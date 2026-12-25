@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from agent.common.wire_action import OPERATION_MAX_CHARS
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionFailure
 from agent.common.wire_action import ActionVerb
@@ -78,18 +79,19 @@ class ToolStep(_StepBase):
     kind: Literal["tool"] = "tool"
     tool: str = Field(min_length=1)
     status: Literal["running", "ok", "error"] = "running"
-    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate", "results", "history"] | None = (
-        Field(
-            default=None,
-            description=(
-                "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call "
-                "over every mount the person may see, `results` for a tool result the agent set aside to read "
-                "in parts, or `history` for the earlier conversation the agent summarized away. Absent on every "
-                "other tool, and on a file tool of a turn stored before the field existed, which only ever "
-                "reached the drafts."
-            ),
-            json_schema_extra=_UNKNOWN_AS_NULL,
-        )
+    mount: (
+        Literal["drafts", "skills", "project", "office", "personal", "chat", "law", "estate", "results", "history"]
+        | None
+    ) = Field(
+        default=None,
+        description=(
+            "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call "
+            "over every mount the person may see, `results` for a tool result the agent set aside to read "
+            "in parts, or `history` for the earlier conversation the agent summarized away. Absent on every "
+            "other tool, and on a file tool of a turn stored before the field existed, which only ever "
+            "reached the drafts."
+        ),
+        json_schema_extra=_UNKNOWN_AS_NULL,
     )
 
 
@@ -136,11 +138,26 @@ class ActionStep(_StepBase):
     target: str | None = Field(
         default=None, max_length=300, description="Folder path, document name, project or operation, in words."
     )
+    operation: str | None = Field(
+        default=None,
+        max_length=OPERATION_MAX_CHARS,
+        description="The workspace operation the call named, one name for all its variants; absent on other tools.",
+    )
     title: str | None = Field(default=None, max_length=300, description="Its title and edition; said, not `target`.")
     document_id: str | None = Field(default=None, description="The workspace document a read or look opened.")
+    connector_id: str | None = Field(
+        default=None,
+        max_length=36,
+        description="The connector a workspace call used or searched, for its icon; absent where it was several.",
+    )
+    connector_tool: str | None = Field(
+        default=None,
+        max_length=200,
+        description="The connector's tool a workspace call ran, in the service's own words.",
+    )
     pages: str | None = Field(default=None, max_length=40, description="Pages or Punkt served: '2-3', 'Pkt. 3.5'.")
     shelf: str | None = Field(default=None, max_length=40, description="Which shelf: project, office, base, web.")
-    mount: Literal["project", "office", "chat", "law", "estate"] | None = Field(
+    mount: Literal["project", "office", "personal", "chat", "law", "estate"] | None = Field(
         default=None,
         description=(
             "The place a path-based call reached (ADR-0133), `estate` for every place the person may see. "
@@ -168,7 +185,8 @@ class ActionStep(_StepBase):
         default=None,
         description=(
             "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may "
-            "not see (one word for both, ADR-0088), `unclear` a change that may have been made."
+            "not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call "
+            "refused before it ran because its input did not fit."
         ),
         json_schema_extra=_UNKNOWN_AS_NULL,
     )

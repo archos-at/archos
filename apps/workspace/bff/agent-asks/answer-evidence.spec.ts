@@ -81,6 +81,19 @@ describe('answerEvidence', () => {
     expect(evidence.doubts).toEqual([{ statement: 'Höchstens 40 m.', reason: 'Seite 3 nennt keinen Wert.' }])
   })
 
+  it('keeps the passages of a text file apart, though none of them has a page', () => {
+    const page = { ...stored.citations.sources[0], file_name: 'Baubesprechung.md', stored_document_id: STORED }
+    const sources = [
+      { ...page, page: 1, number: 1, snippet: 'Frist am 3. Mai' },
+      { ...page, page: 2, number: 2, snippet: 'Statik beauftragt' },
+    ]
+    const found = read({ ...stored, citations: { v: 1, sources } }).sources ?? []
+    expect(found.map(({ numbers, quote, page }) => ({ numbers, quote, page }))).toEqual([
+      { numbers: [1], quote: 'Frist am 3. Mai', page: undefined },
+      { numbers: [2], quote: 'Statik beauftragt', page: undefined },
+    ])
+  })
+
   it('lists the cited sources with a link that opens the cited page, and the stored confidence', () => {
     const evidence = answerEvidence(
       { metadata: stored, createdAt },
@@ -137,6 +150,22 @@ describe('answerEvidence', () => {
     expect(read(waiting)).toEqual({ confidencePending: true })
     expect(read(waiting, at(600))).toEqual({})
     expect(read({ ...waiting, stages: { confidence: { confidenceCheck: { status: 'unavailable', findings: [] } } } })).toEqual({})
+  })
+
+  it('names a condition the answer left out as that, never as a doubt or as the reason for the level', () => {
+    const left = { statement: 'At most 40 m.', problem: 'omitted', reason: 'Only if the room is not subdivided.', source: '[1] Guideline' }
+    const confidenceCheck = { status: 'judged', level: 'high', findings: [left], sourcesChecked: 1 }
+
+    expect(read({ stages: { confidence: { answerConfidence: 'high', confidenceCheck } } })).toEqual({
+      confidence: { level: 'high' },
+      conditionsNotMentioned: [{ statement: left.statement, reason: left.reason }],
+    })
+  })
+
+  it('states no confidence for an answer nothing was checked in, also when an old one was stored as high', () => {
+    const confidenceCheck = { status: 'judged', level: 'high', findings: [], sourcesChecked: 0 }
+
+    expect(read({ stages: { confidence: { answerConfidence: 'high', confidenceCheck } } })).toEqual({})
   })
 
   it('reads no level from the provenance, where no answer stores one', () => {

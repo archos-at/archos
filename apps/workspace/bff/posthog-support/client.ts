@@ -393,13 +393,13 @@ export async function listFeedbackTickets(
 export async function countFeedbackTicketsByStatus(
   config: PosthogSupportConfig,
   fetchImpl: typeof fetch = fetch,
-  filter: { assignee?: SupportTicketAssigneeFilter } = {}
+  filter: Pick<FeedbackTicketQuery, 'kind' | 'assignee'> = {}
 ): Promise<Record<SupportTicketStatus, number>> {
   const counts = await Promise.all(
     SUPPORT_TICKET_STATUSES.map(async (status) => {
       const page = await listFeedbackTickets(
         config,
-        { status, assignee: filter.assignee, limit: 1, offset: 0 },
+        { ...filter, status, limit: 1, offset: 0 },
         fetchImpl
       )
       return [status, page.count] as const

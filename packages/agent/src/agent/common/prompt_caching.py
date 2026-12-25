@@ -13,7 +13,6 @@ from contextvars import Token
 from dataclasses import dataclass
 from typing import Any
 
-from langchain_core.messages import HumanMessage
 from langchain_core.messages import SystemMessage
 
 logger = logging.getLogger(__name__)
@@ -134,10 +133,6 @@ def needs_cache_marker(model: str | None) -> bool:
 
 def cached_system_message(text: str) -> SystemMessage:
     return SystemMessage(content=[{"type": "text", "text": text, CACHE_CONTROL_FIELD: dict(_AUTOMATIC_CACHE)}])
-
-
-def cached_context_message(text: str) -> HumanMessage:
-    return HumanMessage(content=[{"type": "text", "text": text, CACHE_CONTROL_FIELD: dict(_AUTOMATIC_CACHE)}])
 
 
 def _without_breakpoint(content: Any) -> Any:

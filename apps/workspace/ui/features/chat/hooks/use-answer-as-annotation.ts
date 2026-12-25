@@ -13,6 +13,8 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { readAnswerAnnotationDraft } from '@/lib/annotations/answer-annotation-client'
 import type { AnswerAnnotationDraftView } from '@/lib/annotations/answer-annotation-wire'
 import { AnnotationRequestError } from '@/lib/annotations/client'
+import { MAX_PASSAGE_CHARS } from '@/lib/annotations/passage-wire'
+import { useAskedArea, wordsAnswered, type AskedWords } from '../asked-area'
 
 export interface AnswerAsAnnotation {
   offered: boolean
@@ -44,18 +46,27 @@ export async function readFreshAnswerDraft(
   return read(source, documentId)
 }
 
+export function useWordsAnswered(messageId: string | undefined): AskedWords | null {
+  const words = useAskedArea((state) => state.words)
+  return useChatStore((state) => (messageId ? wordsAnswered(state.currentConversation?.messages ?? [], messageId, words) : null))
+}
+
 export function useAnswerAsAnnotation({
   conversationId,
   messageId,
-  documentId,
+  documentId: documentShown,
   projectId,
+  words = null,
 }: {
   conversationId: string | null | undefined
   messageId: string | undefined
   documentId: string | null
   projectId: string | null
+  words?: AskedWords | null
 }): AnswerAsAnnotation {
   const t = useTranslations(chatCopy)
+  const documentId = documentShown ?? words?.documentId ?? null
+  const askedText = words && words.documentId === documentId ? words.text.slice(0, MAX_PASSAGE_CHARS) : null
   const [busy, setBusy] = useState(false)
   const alive = useRef(true)
   useEffect(() => {
@@ -68,7 +79,8 @@ export function useAnswerAsAnnotation({
   const open = useCallback(async (): Promise<void> => {
     if (!conversationId || !messageId || !documentId || busy) return
     const stillWanted = () => alive.current && useChatStore.getState().currentConversation?.id === conversationId
-    const opening = { conversationId, messageId, projectId, stillWanted }
+    const askedAbout = askedText ? { exact: askedText, prefix: '', suffix: '' } : null
+    const opening = { conversationId, messageId, projectId, askedAbout, stillWanted }
     setBusy(true)
     try {
       if (set) {
@@ -89,13 +101,13 @@ export function useAnswerAsAnnotation({
       const opened = await draftAnswerAsAnnotation(opening, draft)
       if (!stillWanted()) return
       if (!opened) toast.error(t('answerActions.asAnnotationNotOpened'))
-      else if (!draft.place) toast(t('answerActions.asAnnotationPickPlace'))
+      else if (!draft.place && !askedAbout) toast(t('answerActions.asAnnotationPickPlace'))
     } catch (error) {
       console.debug('[chat] could not read the answer as an annotation', error)
       if (stillWanted()) toast.error(t('answerActions.asAnnotationNotRead'))
     } finally {
       if (alive.current) setBusy(false)
     }
-  }, [conversationId, messageId, documentId, busy, set, projectId, t])
+  }, [conversationId, messageId, documentId, busy, set, projectId, askedText, t])
   return { offered: Boolean(conversationId && messageId && documentId), setAs: set?.number ?? null, busy, open }
 }

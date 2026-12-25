@@ -1,10 +1,17 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 const MARK_READ_DEBOUNCE_MS = 1_200
 const MARK_READ_RETRY_MS = 8_000
 const MARK_READ_MAX_ATTEMPTS = 3
+
+const subscribeToVisibility = (onChange: () => void): (() => void) => {
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+const pageIsVisible = (): boolean => document.visibilityState !== 'hidden'
 
 interface ThreadReadReceiptOptions {
   enabled: boolean
@@ -25,11 +32,11 @@ export function useThreadReadReceipt({
   reportedReadIdRef,
   markReadTimerRef,
 }: ThreadReadReceiptOptions): void {
+  const visible = useSyncExternalStore(subscribeToVisibility, pageIsVisible, () => true)
   useEffect(() => {
-    if (!enabled || !shared || !base || !active) return
+    if (!enabled || !shared || !base || !active || !visible) return
     const newest = newestMessageId
     if (!newest || newest === reportedReadIdRef.current) return
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
 
     let attempts = 0
     let left = false
@@ -56,5 +63,5 @@ export function useThreadReadReceipt({
       if (markReadTimerRef.current) clearTimeout(markReadTimerRef.current)
       markReadTimerRef.current = null
     }
-  }, [enabled, shared, base, active, newestMessageId, reportedReadIdRef, markReadTimerRef])
+  }, [enabled, shared, base, active, visible, newestMessageId, reportedReadIdRef, markReadTimerRef])
 }

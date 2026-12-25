@@ -1,0 +1,93 @@
+file_name: Plan.pdf
+page_label: 1
+content_type: text
+doc_class: None
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 1
+content_type: text
+doc_class: plan
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 2
+content_type: text
+clause_id: 2.1
+clause_path: 2 Brandschutz › 2.1 Wände
+clause_title: Wände
+doc_class: None
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 2
+content_type: text
+clause_id: 2.1, 2.2
+clause_path: 2 Brandschutz › 2.1 Wände
+clause_title: Wände
+doc_class: plan
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 2
+content_type: text
+clause_id: 2.1
+clause_path: 2 Brandschutz › 2.1 Wände
+doc_class: None
+
+Der Absatz.
+
+file_name: Plan.pdf
+clause_id: 2.1
+clause_title: Wände
+clause_path: 2 Brandschutz › 2.1 Wände
+page_label: 2
+content_type: text
+doc_class: plan
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 2
+content_type: text
+doc_class: None
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 2
+content_type: table
+clause_id: T1
+clause_title: Räume
+clause_path: T1: Räume
+doc_class: plan
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 1
+content_type: table
+doc_class: None
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 1
+content_type: table
+clause_id: 2.1
+clause_path: 2 Brandschutz › 2.1 Wände
+clause_title: Wände
+doc_class: plan
+
+Der Absatz.
+
+file_name: Plan.pdf
+page_label: 4
+content_type: drawing
+doc_class: None
+
+Der Absatz.

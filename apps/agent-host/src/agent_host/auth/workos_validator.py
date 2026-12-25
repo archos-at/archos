@@ -26,11 +26,8 @@ def _jwks_uri(client_id: str) -> str:
 def create_workos_validator() -> JWTValidator:
     client_id = os.environ["WORKOS_CLIENT_ID"]
     return JWTValidator(
-        issuer_url=f"https://api.workos.com/user_management/{client_id}",
+        issuer=f"https://api.workos.com/user_management/{client_id}",
         jwks_uri=_jwks_uri(client_id),
-        audience=None,
-        algorithms=["RS256"],
-        verify_iss=True,
     )
 
 

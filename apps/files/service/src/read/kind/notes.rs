@@ -1,64 +1,11 @@
-use quick_xml::events::{BytesRef, BytesStart, Event};
-use quick_xml::{Reader, XmlVersion};
+use super::package::{Packed, attribute, elements, part, relations, rels_of, resolved};
+use quick_xml::Reader;
+use quick_xml::events::{BytesRef, Event};
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 use zip::ZipArchive;
 
-const MOST_PART_BYTES: u64 = 16 * 1024 * 1024;
 const NOTES_RELATION: &str = "/notesSlide";
-
-type Packed<'a> = ZipArchive<Cursor<&'a [u8]>>;
-
-fn part(packed: &mut Packed<'_>, name: &str) -> Option<String> {
-    let mut text = String::new();
-    packed.by_name(name).ok()?.take(MOST_PART_BYTES).read_to_string(&mut text).ok()?;
-    Some(text)
-}
-
-fn attribute(element: &BytesStart<'_>, name: &str) -> Option<String> {
-    element
-        .attributes()
-        .flatten()
-        .find(|found| found.key.as_ref() == name)
-        .and_then(|found| found.normalized_value(XmlVersion::Implicit1_0).ok().map(|value| value.into_owned()))
-}
-
-fn elements(xml: &str, local: &str) -> Vec<BytesStart<'static>> {
-    let mut reader = Reader::from_str(xml);
-    let mut found = Vec::new();
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(element) | Event::Empty(element)) if element.local_name().as_ref() == local => found.push(element.into_owned()),
-            Ok(Event::Eof) | Err(_) => return found,
-            Ok(_) => {}
-        }
-    }
-}
-
-fn relations(xml: &str) -> Vec<(String, String, String)> {
-    let related =
-        elements(xml, "Relationship").into_iter().map(|element| (attribute(&element, "Id"), attribute(&element, "Type"), attribute(&element, "Target")));
-    related.filter_map(|(id, kind, target)| Some((id?, kind.unwrap_or_default(), target?))).collect()
-}
-
-fn resolved(folder: &str, target: &str) -> String {
-    let mut parts: Vec<&str> = if target.starts_with('/') { Vec::new() } else { folder.split('/').filter(|part| !part.is_empty()).collect() };
-    for step in target.split('/').filter(|part| !part.is_empty()) {
-        match step {
-            ".." => {
-                parts.pop();
-            }
-            "." => {}
-            step => parts.push(step),
-        }
-    }
-    parts.join("/")
-}
-
-fn rels_of(path: &str) -> String {
-    let (folder, file) = path.rsplit_once('/').unwrap_or(("", path));
-    format!("{folder}/_rels/{file}.rels")
-}
 
 fn entity(reference: &BytesRef<'_>) -> Option<char> {
     reference.resolve_char_ref().ok().flatten().or_else(|| match reference.xml10_content().as_ref() {
@@ -94,14 +41,20 @@ fn spoken(xml: &str) -> String {
     said.join("\n").lines().map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
+fn is_shown(packed: &mut Packed<'_>, slide: &str) -> bool {
+    let show = part(packed, slide).and_then(|xml| attribute(elements(&xml, "sld").first()?, "show"));
+    !matches!(show.as_deref(), Some("0" | "false"))
+}
+
 pub(crate) fn notes(bytes: &[u8]) -> Vec<(u32, String)> {
     let Ok(mut packed) = ZipArchive::new(Cursor::new(bytes)) else { return Vec::new() };
     let presentation = "ppt/presentation.xml";
     let (Some(listed), Some(related)) = (part(&mut packed, presentation), part(&mut packed, &rels_of(presentation))) else { return Vec::new() };
     let targets: HashMap<String, String> = relations(&related).into_iter().map(|(id, _, target)| (id, resolved("ppt", &target))).collect();
     let slides = elements(&listed, "sldId").into_iter().filter_map(|element| attribute(&element, "r:id")).filter_map(|id| targets.get(&id).cloned());
+    let pages: Vec<String> = slides.filter(|slide| is_shown(&mut packed, slide)).collect();
     let mut found = Vec::new();
-    for (slide, number) in slides.collect::<Vec<_>>().into_iter().zip(1u32..) {
+    for (slide, number) in pages.into_iter().zip(1u32..) {
         let Some(related) = part(&mut packed, &rels_of(&slide)) else { continue };
         let folder = slide.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
         let Some((_, _, target)) = relations(&related).into_iter().find(|(_, kind, _)| kind.ends_with(NOTES_RELATION)) else { continue };
@@ -121,7 +74,7 @@ mod tests {
 
     const RELATIONS: &str = r#"xmlns="http://schemas.openxmlformats.org/package/2006/relationships""#;
 
-    fn presentation(notes: &[(&str, Option<&str>)]) -> Vec<u8> {
+    fn presentation(notes: &[(&str, Option<&str>)], hidden: &[&str]) -> Vec<u8> {
         let mut packed = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let mut put = |name: &str, text: String| {
             packed.start_file(name, SimpleFileOptions::default()).ok();
@@ -132,7 +85,9 @@ mod tests {
         let slides: String =
             (1..=notes.len()).map(|at| format!(r#"<Relationship Id="rId{at}" Type="http://x/slide" Target="slides/slide{at}.xml"/>"#)).collect();
         put("ppt/_rels/presentation.xml.rels", format!("<Relationships {RELATIONS}>{slides}</Relationships>"));
-        for (at, (_, said)) in (1..).zip(notes) {
+        for (at, (name, said)) in (1..).zip(notes) {
+            let show = if hidden.contains(name) { r#" show="0""# } else { "" };
+            put(&format!("ppt/slides/slide{at}.xml"), format!(r#"<p:sld xmlns:p="p"{show}><p:cSld name="{name}"/></p:sld>"#));
             let Some(said) = said else { continue };
             put(
                 &format!("ppt/slides/_rels/slide{at}.xml.rels"),
@@ -154,9 +109,15 @@ mod tests {
 
     #[test]
     fn the_notes_of_each_slide_are_read_in_the_order_the_slides_are_shown() {
-        let bytes =
-            presentation(&[("eins", Some("Erst die Fassade &amp; das Dach.\nDann der Schnitt.")), ("zwei", None), ("drei", Some("Kosten &#8364; nennen"))]);
+        let said = [("eins", Some("Erst die Fassade &amp; das Dach.\nDann der Schnitt.")), ("zwei", None), ("drei", Some("Kosten &#8364; nennen"))];
+        let bytes = presentation(&said, &[]);
         assert_eq!(notes(&bytes), vec![(1, "Kosten € nennen".to_owned()), (3, "Erst die Fassade & das Dach.\nDann der Schnitt.".to_owned())]);
+    }
+
+    #[test]
+    fn a_hidden_slide_has_no_page_so_its_notes_are_left_out_and_the_ones_after_it_keep_their_page() {
+        let bytes = presentation(&[("letzte", Some("Danke sagen")), ("verborgen", Some("Nur für uns")), ("erste", Some("Begrüßen"))], &["verborgen"]);
+        assert_eq!(notes(&bytes), vec![(1, "Begrüßen".to_owned()), (2, "Danke sagen".to_owned())]);
     }
 
     #[test]

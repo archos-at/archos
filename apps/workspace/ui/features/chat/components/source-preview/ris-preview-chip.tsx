@@ -1,27 +1,14 @@
 'use client'
 
 import { useState, type FC, type ReactNode } from 'react'
-import { Link2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useTranslations } from '@/i18n'
-import { chatCopy } from '@/i18n/namespaces/chat'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import type { SourceTint } from '@/lib/source-kinds'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
 import type { CitationRef } from '../../lib/citations'
-import { RisDocumentDialog } from '@/features/knowledge/components/ris-document-dialog'
-import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 import { CitationPeek } from '../CitationPeek'
-import { CopySourceCitationButton } from '../CopyCitation'
-import { CopyCitationLinkButton } from '../CopyCitationLink'
-import {
-  CitationFace,
-  faceClasses,
-  faceStyle,
-  type CitationDetail,
-  type CitationVariant,
-} from './citation-face'
+import { ChipFaceButton, type CitationDetail, type CitationVariant } from './citation-face'
 import type { RisTarget } from './document-target'
+import { CitationLawTextDialog } from './citation-law-text-dialog'
 
 export const RisPreviewChip: FC<{
   target: RisTarget
@@ -46,7 +33,6 @@ export const RisPreviewChip: FC<{
   trailing,
   detail,
 }) => {
-  const t = useTranslations(chatCopy)
   const [isOpen, setIsOpen] = useState(false)
   const peek = useHoverPopover()
 
@@ -55,40 +41,9 @@ export const RisPreviewChip: FC<{
     setIsOpen(true)
   }
 
-  const dialog = (
-    <RisDocumentDialog
-      open={isOpen}
-      onOpenChange={setIsOpen}
-      url={target.url}
-      title={target.title}
-      highlight={target.snippet}
-      highlightColor={`var(--source-${signal})`}
-      headerChip={
-        <SourceSignalChip signal={signal}>{t('sourcePreview.risDocument')}</SourceSignalChip>
-      }
-      headerActions={
-        citation && (
-          <span className="flex shrink-0 items-center gap-2">
-            <CopyCitationLinkButton citation={citation} icon={<Link2 className="size-3" />} />
-            <CopySourceCitationButton citation={citation} />
-          </span>
-        )
-      }
-    />
-  )
-
-  const face = (
-    <button data-attr="chat-open"
-      type="button"
-      className={cn(faceClasses(variant), className)}
-      style={faceStyle(variant, signal)}
-      {...peek.triggerProps}
-      onClick={open}
-      aria-haspopup="dialog"
-      aria-label={t('sourcePreview.chipAria', { label })}
-      title={citation ? undefined : t('sourcePreview.chipAria', { label })}
-    >
-      <CitationFace
+  return (
+    <>
+      <ChipFaceButton
         variant={variant}
         signal={signal}
         label={label}
@@ -97,13 +52,10 @@ export const RisPreviewChip: FC<{
         citation={citation}
         trailing={trailing}
         detail={detail}
+        className={className}
+        peek={peek}
+        onOpen={open}
       />
-    </button>
-  )
-
-  return (
-    <>
-      {face}
       {citation && (
         <HoverPeekPanel peek={peek} className="w-80 p-3">
           <CitationPeek
@@ -114,7 +66,13 @@ export const RisPreviewChip: FC<{
           />
         </HoverPeekPanel>
       )}
-      {dialog}
+      <CitationLawTextDialog
+        target={target}
+        citation={citation}
+        signal={signal}
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      />
     </>
   )
 }

@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-url'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 import { AGENT_GROUPS } from './agent-groups'
@@ -37,7 +38,7 @@ async function fetchLlmDefaults(): Promise<LlmDefaults> {
     }
   }
 
-  const response = await fetch(`${base}/v1/config/llm-defaults`, {
+  const response = await agentHostFetch(`${base}/v1/config/llm-defaults`, {
     headers,
     cache: 'no-store',
     redirect: 'error',
@@ -65,25 +66,27 @@ export async function getWorkflowLlmBaseUrls(): Promise<LlmBaseUrls> {
   return baseUrls
 }
 
-export async function getWorkflowGroupReasoningEfforts(): Promise<GroupDefaults> {
-  const efforts: GroupDefaults = Object.fromEntries(AGENT_GROUPS.map((group) => [group.id, null]))
+async function workflowGroupValues(field: 'llms' | 'reasoningEfforts', what: string): Promise<GroupDefaults> {
+  const values: GroupDefaults = Object.fromEntries(AGENT_GROUPS.map((group) => [group.id, null]))
   try {
-    const { reasoningEfforts } = await fetchLlmDefaults()
+    const byRef = (await fetchLlmDefaults())[field]
     for (const group of AGENT_GROUPS) {
-      const values = [
-        ...new Set(
-          group.configLlmRefs
-            .map((ref) => reasoningEfforts[ref])
-            .filter((value): value is string => typeof value === 'string'),
-        ),
-      ]
-      efforts[group.id] = values.length > 0 ? values.join(', ') : null
+      const distinct = new Set(
+        group.configLlmRefs.map((ref) => byRef[ref]).filter((value): value is string => typeof value === 'string')
+      )
+      values[group.id] = distinct.size > 0 ? [...distinct].join(', ') : null
     }
   } catch (error) {
-    console.warn('[Model Config] Could not resolve workflow reasoning efforts from backend:', error)
+    console.warn(`[Model Config] Could not resolve ${what} from backend:`, error)
   }
-  return efforts
+  return values
 }
+
+export const getWorkflowGroupReasoningEfforts = (): Promise<GroupDefaults> =>
+  workflowGroupValues('reasoningEfforts', 'workflow reasoning efforts')
+
+export const getWorkflowGroupDefaults = (): Promise<GroupDefaults> =>
+  workflowGroupValues('llms', 'workflow-default models')
 
 export function splitGroupDefault(value: string | null | undefined): string[] {
   if (!value) return []
@@ -91,22 +94,6 @@ export function splitGroupDefault(value: string | null | undefined): string[] {
     .split(',')
     .map((id) => id.trim())
     .filter((id) => id.length > 0)
-}
-
-export async function getWorkflowGroupDefaults(): Promise<GroupDefaults> {
-  const defaults: GroupDefaults = Object.fromEntries(AGENT_GROUPS.map((group) => [group.id, null]))
-  try {
-    const { llms } = await fetchLlmDefaults()
-    for (const group of AGENT_GROUPS) {
-      const models = [
-        ...new Set(group.configLlmRefs.map((ref) => llms[ref]).filter((m): m is string => typeof m === 'string')),
-      ]
-      defaults[group.id] = models.length > 0 ? models.join(', ') : null
-    }
-  } catch (error) {
-    console.warn('[Model Config] Could not resolve workflow-default models from backend:', error)
-  }
-  return defaults
 }
 
 export type DefaultSource = 'platform' | 'workflow'

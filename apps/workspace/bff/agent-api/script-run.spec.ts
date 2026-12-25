@@ -34,9 +34,8 @@ const skillsForRun = vi.fn()
 vi.mock('./script-run-skills', () => ({ RUN_SKILLS_ROOT: '/workspace/skills/', skillsForRun: (...args: unknown[]) => skillsForRun(...args) }))
 
 const designForRun = vi.fn()
-vi.mock('./script-run-design', () => ({
-  RUN_DESIGN_ROOT: '/workspace/design/',
-  NO_DESIGN: { files: [], name: null, revision: null, leftOut: null },
+vi.mock('./script-run-design', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./script-run-design')>()),
   designForRun: (...args: unknown[]) => designForRun(...args),
 }))
 
@@ -151,6 +150,28 @@ describe('script-run, code mode for an outside agent', () => {
     expect(replies[0]).toMatchObject({ ok: false, error: expect.stringContaining('call-operation') })
     expect(replies[2]).toMatchObject({ ok: false, error: expect.stringContaining('call-operation') })
     expect(replies[1]).toMatchObject({ ok: false, error: 'project_list is called under a name built at run time: name it in operations.' })
+  })
+
+  it('hands over a tool the script picks by a quoted name, and nothing else it quotes', async () => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [] }))
+    const picks = 'export default async () => { const t = (n, i) => tools[n](i); return [await t("project_list", {}), await t("wien", {})] }'
+    await runScript(outside, { source: picks })
+    expect(received[0]).toMatchObject({ tools: ['project_list'] })
+
+    await runScript(outside, { source: 'export default async () => "project_list"' })
+    expect(received[1]).toMatchObject({ tools: [] })
+  })
+
+  it('says how to hand over a tool whose name the script builds', async () => {
+    const lost = ['ReferenceError: tools is not defined', 'Error: This run cannot call "project_get". It can call: project_list.']
+    for (const value of lost) {
+      script = callsThen([], () => ({ status: 'ok', value, files: [] }))
+      const result = await runScript(outside, { source: 'export default async () => tools["project" + "_get"]({})' })
+      expect((result.content[0] as { text: string }).text).toContain('list its operation in `operations`')
+    }
+    script = callsThen([], () => ({ status: 'ok', value: 'done', files: [] }))
+    const fine = await runScript(outside, { source: 'export default async () => "done"' })
+    expect((fine.content[0] as { text: string }).text).not.toContain('`operations`')
   })
 
   it('finds the operations a script calls in its source', async () => {

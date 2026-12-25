@@ -8,7 +8,6 @@ import {
   inboxGroupKey,
   inboxIsReachable,
   inboxItemIsActionable,
-  inboxRetentionCutoff,
   MARK_ANCHORED_INBOX_TYPES,
   PROPOSAL_ANCHORED_INBOX_TYPES,
   platformInboxTypes,
@@ -53,17 +52,6 @@ describe('the registry itself', () => {
     expect(inboxItemIsActionable('conversation.shared_with_you')).toBe(false)
     expect(inboxItemIsActionable('conversation.activity')).toBe(false)
   })
-
-  it('derives a retention cutoff in the past, per type', () => {
-    const now = new Date('2026-07-29T12:00:00.000Z')
-
-    expect(inboxRetentionCutoff('mention.requested', now).toISOString()).toBe(
-      '2026-01-30T12:00:00.000Z',
-    )
-    expect(inboxRetentionCutoff('conversation.activity', now).getTime()).toBeGreaterThan(
-      inboxRetentionCutoff('mention.requested', now).getTime(),
-    )
-  })
 })
 
 describe('visibleInboxTypes — the gate is registry-driven, not a hardcoded list', () => {
@@ -99,23 +87,6 @@ describe('platformInboxTypes — the platform lane is disjoint from every tenant
         expect(tenant.has(type), `${type} leaked into a tenant lane`).toBe(false)
       }
     }
-  })
-})
-
-describe('email defaults', () => {
-  it('gives every type an explicit email decision with a sane delay', () => {
-    for (const type of INBOX_ITEM_TYPES) {
-      const { email } = INBOX_TYPE_DEFINITIONS[type]
-      expect(['never', 'if-unread'], type).toContain(email.send)
-      if (email.send === 'if-unread') {
-        expect(email.afterMinutes, type).toBeGreaterThanOrEqual(0)
-        expect(email.afterMinutes, type).toBeLessThanOrEqual(7 * 24 * 60)
-      }
-    }
-  })
-
-  it('keeps ambient activity in-app only — the type that would make our mail noise', () => {
-    expect(INBOX_TYPE_DEFINITIONS['conversation.activity'].email).toEqual({ send: 'never' })
   })
 })
 
@@ -167,24 +138,22 @@ describe('the agent types', () => {
 })
 
 describe('the Anmerkung types', () => {
-  it('ask the Zuständige: actionable, one row per mark, mailed after two hours unread, pushed as a request', () => {
+  it('ask the Zuständige: actionable, one row per mark, pushed as a request', () => {
     const assigned = INBOX_TYPE_DEFINITIONS['annotation.assigned_to_you']
     expect(assigned).toMatchObject({
       actionable: true,
       grouping: 'per-anchor',
       gate: 'operational',
-      email: { send: 'if-unread', afterMinutes: 120 },
       push: { category: 'requests', urgency: 'normal' },
     })
   })
 
-  it('tell the thread: informational, one counted row per mark, never mailed, pushed only as activity', () => {
+  it('tell the thread: informational, one counted row per mark, pushed only as activity', () => {
     const activity = INBOX_TYPE_DEFINITIONS['annotation.activity']
     expect(activity).toMatchObject({
       actionable: false,
       grouping: 'per-anchor',
       gate: 'operational',
-      email: { send: 'never' },
       push: { category: 'activity' },
     })
     expect(inboxGroupKey('annotation.activity', 'document', 'doc_1', 'ann_1')).toBe(
@@ -192,16 +161,20 @@ describe('the Anmerkung types', () => {
     )
   })
 
-  it('ask whom a colleague mentioned as the chat’s mention does: actionable, one row per mark, mailed after an hour, pushed as a request', () => {
+  it('ask whom a colleague mentioned as the chat’s mention does: actionable, one row per mark, pushed as a request', () => {
     expect(INBOX_TYPE_DEFINITIONS['annotation.mentioned']).toMatchObject({
       actionable: true,
       grouping: 'per-anchor',
       gate: 'operational',
-      email: INBOX_TYPE_DEFINITIONS['mention.requested'].email,
       push: INBOX_TYPE_DEFINITIONS['mention.requested'].push,
     })
     expect(inboxGroupKey('annotation.mentioned', 'document', 'doc_1', 'ann_1')).toBe(
       'annotation.mentioned:document:doc_1:ann_1',
     )
+  })
+
+  it('ask whom a page names as they ask whom a mark names', () => {
+    expect(INBOX_TYPE_DEFINITIONS['document.mentioned']).toEqual(INBOX_TYPE_DEFINITIONS['annotation.mentioned'])
+    expect(MARK_ANCHORED_INBOX_TYPES).not.toContain('document.mentioned')
   })
 })

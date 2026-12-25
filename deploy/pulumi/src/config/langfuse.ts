@@ -20,13 +20,6 @@ function langfuseOrgRole(value: string | undefined): LangfuseOrgRole {
   );
 }
 
-export function refuseLangfuseV4WriteMode(value: string | undefined): void {
-  if (value === undefined) return;
-  throw new Error(
-    `langfuseV4WriteMode was removed: Langfuse writes v4 events only. Drop "${value}" with \`pulumi config rm grid-oib:langfuseV4WriteMode\`.`,
-  );
-}
-
 export interface LangfuseConfig {
   enabled: boolean;
   domain: string;
@@ -154,10 +147,6 @@ export function loadLangfuse(
     const langfuseS3SecretRaw = (cfg.get("langfuseS3SecretKey") ?? "").trim();
     const s3Collides = [
       ["seaweedfsSecretKey", cfg.get("seaweedfsSecretKey")],
-      [
-        "seaweedfsBackendReadSecretKey",
-        cfg.get("seaweedfsBackendReadSecretKey"),
-      ],
       [
         "seaweedfsTenantAdminSecretKey",
         cfg.get("seaweedfsTenantAdminSecretKey"),

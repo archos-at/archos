@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import {
   applyRootSortRun,
   cancelRootSortRun,
@@ -105,6 +107,7 @@ export function RootSortDialog({
       (next) => {
         if (id !== session.current) return
         setSummary(next)
+        if (next.run?.review) setReviewed(next.run.review)
         if (next.run && changedListing(next.run.status)) onAppliedRef.current?.()
       },
       () => {
@@ -150,7 +153,7 @@ export function RootSortDialog({
       review
         ? {
             folders: review.folders,
-            documents: review.documents,
+            documents: review.documents.map((document) => ({ ...document, name: nameWithoutMarkdownEnding(document.name) })),
             placements: review.placements,
             newFolders: review.newFolders,
           }
@@ -160,7 +163,7 @@ export function RootSortDialog({
   const kept = useMemo(() => (input ? keptMoves(input, choices) : null), [input, choices])
   const moveCount = kept?.moves.length ?? 0
   const names = useMemo(
-    () => new Map((reviewed?.documents ?? []).map((document) => [document.id, document.name])),
+    () => new Map((reviewed?.documents ?? []).map((document) => [document.id, nameWithoutMarkdownEnding(document.name)])),
     [reviewed]
   )
   const failedNames = (current?.moveFailures ?? []).flatMap((failure) => {
@@ -210,19 +213,23 @@ export function RootSortDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {actionError !== null && (
-            <Alert variant="destructive" className="mb-3">
-              {actionError === 'conflict' ? t('rootSort.errors.conflict') : t('rootSort.errors.generic')}
-            </Alert>
-          )}
+          <Arrival>
+            {actionError !== null && (
+              <Alert variant="destructive" className="mb-3">
+                {actionError === 'conflict' ? t('rootSort.errors.conflict') : t('rootSort.errors.generic')}
+              </Alert>
+            )}
+          </Arrival>
 
           {phase === 'loading' && (
             <p className="text-muted-foreground text-sm">{t('rootSort.intro.reading')}</p>
           )}
 
-          {phase === 'failed' && current === null && (
-            <Alert variant="destructive">{t('rootSort.intro.loadFailed')}</Alert>
-          )}
+          <Arrival>
+            {phase === 'failed' && current === null && (
+              <Alert variant="destructive">{t('rootSort.intro.loadFailed')}</Alert>
+            )}
+          </Arrival>
 
           {(phase === 'intro' || phase === 'working' || phase === 'review' || phase === 'done') && (
             <RootSortStages status={phase === 'intro' ? null : (current?.status ?? null)} />
@@ -270,9 +277,11 @@ export function RootSortDialog({
 
           {phase === 'review' && input && (
             <div className="mt-4 flex flex-col gap-3">
-              {current?.groupingError && (
-                <Alert>{t('rootSort.review.groupingFailed')}</Alert>
-              )}
+              <Arrival>
+                {current?.groupingError && (
+                  <Alert>{t('rootSort.review.groupingFailed')}</Alert>
+                )}
+              </Arrival>
               {review && review.failedDocumentIds.length > 0 && !judgedNothing && (
                 <p className="text-muted-foreground text-sm">
                   {t('rootSort.review.failed', { count: review.failedDocumentIds.length })}

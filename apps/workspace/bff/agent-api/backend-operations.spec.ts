@@ -146,9 +146,9 @@ describe('the operations', () => {
     expect(look?.countsLooks).toBe(true)
   })
 
-  it('are all reads, and only what measures in a project asks for one', () => {
+  it('are all reads, and only the building model, which a project holds, asks for a project', () => {
     const measures = BACKEND_OPERATIONS.filter((op) => op.reads === 'project').map((op) => op.name)
-    expect(measures).toEqual(['ifc-measure', 'drawing-measure', 'dxf-measure'])
+    expect(measures).toEqual(['ifc-measure'])
     for (const op of BACKEND_OPERATIONS) {
       expect(op.annotations).toMatchObject({
         readOnlyHint: true,
@@ -189,17 +189,7 @@ describe('the reads a base-corpus hit leads to take the shelf word', () => {
   })
 })
 
-describe('a backend operation named without what it requires', () => {
-  it('is refused by the door in plain words, before the backend is called', async () => {
-    backendAnswers(200, { tool: 'knowledge_search', result: 'x' })
-    const refused = await callBackendOperation('knowledge-search', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
-    expect(refused).toMatchObject({ status: 400, ok: false })
-    expect((refused.body as { error: string }).error).toBe(
-      'knowledge-search needs query. describe-operation with { name: "knowledge-search" } shows its input.'
-    )
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
+describe('what a backend operation requires', () => {
   it('does not ask passage-read for a document when it was given a citation', () => {
     const schema = BACKEND_OPERATIONS.find((op) => op.name === 'passage-read')?.inputSchema
     expect(schema?.required ?? []).not.toContain('document')
@@ -335,6 +325,7 @@ describe('callBackendOperation', () => {
   it.each([
     [{ query: 'x', excerpts: 2 }, 2],
     [{ query: 'x' }, DEFAULT_EXCERPTS],
+    [{ query: 'x', limit: 3 }, DEFAULT_EXCERPTS],
     [{ query: 'x', match: 'exact' }, undefined],
   ])('asks the printer for the texts of %j beside the tool’s own arguments', async (input, excerpts) => {
     const printed = '8 passages in 8 documents, best first.\n\ndocument "Doc"\n[1] 5.1, p.1\n> `read_passage` stays as written'
@@ -519,6 +510,14 @@ describe('callBackendOperation', () => {
     }
   )
 
+  it('signs the person’s own shelf for a call that reads it, and for no other', async () => {
+    backendAnswers(200, { tool: 'knowledge_search', result: 'hits' })
+    await callBackendOperation('knowledge-search', { query: 'Attika' }, session, { kind: 'external', ownShelf: true })
+    expect(resolveTurnContext).toHaveBeenLastCalledWith(session, { projectId: undefined, kind: 'external', ownShelf: true })
+    await callBackendOperation('knowledge-search', { query: 'Attika' }, session, { kind: 'external' })
+    expect(resolveTurnContext).toHaveBeenLastCalledWith(session, { projectId: undefined, kind: 'external' })
+  })
+
   it('reads the knowledge context only for an operation that needs it, a search among them so it can put the edition binding at the project first', async () => {
     await callBackendOperation('files-browse', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).not.toHaveBeenCalled()
@@ -633,7 +632,9 @@ describe('explicit jurisdiction on document and law operations', () => {
       expect(resolveJurisdiction).toHaveBeenCalledWith(RELEASED, KNOWLEDGE_CONTEXT, 'Steiermark')
       expect(knowledgeContextForJurisdiction).toHaveBeenCalledWith('org_1', PROJECT, 'AT-6')
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-      expect(JSON.parse(init.body as string).knowledge_context).toEqual(STYRIA_CONTEXT)
+      const sent = JSON.parse(init.body as string)
+      expect(sent.knowledge_context).toEqual(STYRIA_CONTEXT)
+      expect(sent.arguments.jurisdiction).toBe('AT-6')
     }
   )
 

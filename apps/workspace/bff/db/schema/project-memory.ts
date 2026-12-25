@@ -1,24 +1,15 @@
 import { boolean, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { relations } from 'drizzle-orm'
 import { projects } from './projects'
 import {
-  PROJECT_MEMORY_CONFIDENCES,
   PROJECT_MEMORY_KINDS,
-  PROJECT_MEMORY_STATUSES,
-  PROJECT_MEMORY_VERIFICATIONS,
   type ProjectMemoryConfidence,
   type ProjectMemoryKind,
   type ProjectMemoryStatus,
   type ProjectMemoryVerification,
 } from '@/lib/projects/memory-vocabulary'
 
-export { PROJECT_MEMORY_KINDS, type ProjectMemoryKind }
-
-export { PROJECT_MEMORY_STATUSES, type ProjectMemoryStatus }
-
-export { PROJECT_MEMORY_CONFIDENCES, type ProjectMemoryConfidence }
-
-export { PROJECT_MEMORY_VERIFICATIONS, type ProjectMemoryVerification }
+export { PROJECT_MEMORY_KINDS }
+export type { ProjectMemoryConfidence, ProjectMemoryKind, ProjectMemoryVerification }
 
 export const PROJECT_MEMORY_PROVENANCES = [
   'agent',
@@ -84,14 +75,6 @@ export const projectMemory = pgTable(
     projectTopicIdx: index('idx_project_memory_topic').on(table.organizationId, table.projectId, table.topic),
   })
 )
-
-export const projectMemoryRelations = relations(projectMemory, ({ one }) => ({
-  project: one(projects, { fields: [projectMemory.projectId], references: [projects.id] }),
-  supersedes: one(projectMemory, {
-    fields: [projectMemory.supersedesId],
-    references: [projectMemory.id],
-  }),
-}))
 
 export type ProjectMemoryItem = typeof projectMemory.$inferSelect
 export type NewProjectMemoryItem = typeof projectMemory.$inferInsert

@@ -1,0 +1,19 @@
+---
+# area: administration
+# date: 2026-12-25
+fixes:
+  - >
+    Whoever manages the budgets of your office without being an administrator now finds every member and every project
+    on the budgets page and can set their limits. Until now both lists stayed empty.
+  - >
+    Limits with decimals, such as 12,125, are shown the way you type them in your language, so you can save them again
+    unchanged. A limit you are still typing also stays when you save the one of a member beside it.
+  - >
+    A model you have picked but not saved yet stays picked when you turn „AI providers keep nothing“ on or off.
+    The search for a model always shows the results for what you typed last.
+  - >
+    „Try again“ on the error page loads the page anew. Until now it often showed the same error again.
+  - >
+    If you switch between light and dark right after opening ARCHOS, your choice stays and is saved.
+  - >
+    When you watch a colleague's answer being written, it no longer stops halfway because of a short disturbance.

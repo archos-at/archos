@@ -9,17 +9,19 @@ vi.mock('./operation-targets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./operation-targets')>()),
   requireTargetsReadable: vi.fn(),
 }))
+vi.mock('./own-shelf-write', () => ({ admitOwnShelfWrite: vi.fn(async () => null) }))
 vi.mock('./conversation-audience', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./conversation-audience')>()),
   proposalReachRefusal: vi.fn(),
 }))
 
-import { NotFoundError } from '@/lib/api/errors'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { LEGACY_AGENT_KIND } from '@/lib/legacy-agent-kind'
 import { conversationRecord } from '@/lib/conversations/restricted-use'
 import { READ_REFUSALS, proposalReachRefusal } from './conversation-audience'
 import type { AgentOperation } from './operation'
 import { MAX_FILE_TARGETS, requireTargetsReadable } from './operation-targets'
+import { admitOwnShelfWrite } from './own-shelf-write'
 import type { AgentPrincipal } from './principal'
 import { SHARED_WRITES, SHARED_WRITE_REFUSAL, directWriteRefusal } from './write-gate'
 
@@ -39,9 +41,10 @@ const agent: AgentPrincipal = { actor: LEGACY_AGENT_KIND, credential: 'turn', se
 
 const write = (name: string): Pick<AgentOperation, 'name' | 'path'> => ({ name, path: '/api/documents/[id]/annotations' })
 const onDocument = { params: { id: 'doc_1' }, body: { text: 'Fluchtweg zu schmal' } }
-const nothingRecorded = { folders: [], otherProjects: [], personalShelf: false }
+const nothingRecorded = { folders: [], otherProjects: [], personalShelf: false, connectors: false }
 
 beforeEach(() => {
+  vi.clearAllMocks()
   vi.mocked(requireTargetsReadable).mockResolvedValue(undefined)
   vi.mocked(proposalReachRefusal).mockResolvedValue(null)
   vi.mocked(conversationRecord).mockResolvedValue(nothingRecorded)
@@ -52,6 +55,19 @@ describe('a write the agent makes directly', () => {
     expect(await directWriteRefusal(agent, write('annotation-create'), onDocument)).toBeNull()
     expect(requireTargetsReadable).toHaveBeenCalledWith(session, [{ type: 'document', id: 'doc_1' }])
     expect(proposalReachRefusal).toHaveBeenCalledWith(agent, [{ type: 'document', id: 'doc_1' }])
+  })
+
+  it('reaches the person’s own shelf only where the turn may use it, which it asks before it reads a target there', async () => {
+    const op = write('wiki-edit')
+    vi.mocked(requireTargetsReadable).mockImplementation(async () => {
+      expect(admitOwnShelfWrite).toHaveBeenCalledWith(agent, op, onDocument, [{ type: 'document', id: 'doc_1' }])
+    })
+    expect(await directWriteRefusal(agent, op, onDocument)).toBeNull()
+    expect(requireTargetsReadable).toHaveBeenCalledTimes(1)
+
+    vi.mocked(admitOwnShelfWrite).mockRejectedValueOnce(new ForbiddenError(READ_REFUSALS.personalShelf))
+    await expect(directWriteRefusal(agent, op, onDocument)).rejects.toThrow(READ_REFUSALS.personalShelf)
+    expect(requireTargetsReadable).toHaveBeenCalledTimes(1)
   })
 
   it('refuses a target the person may not read, as the route would (the confused deputy)', async () => {
@@ -83,6 +99,7 @@ describe('a write the agent makes directly', () => {
       ['a restricted folder', { ...nothingRecorded, folders: ['folder_r'] }],
       ['another project', { ...nothingRecorded, otherProjects: ['proj_2'] }],
       ['the person’s own shelf', { ...nothingRecorded, personalShelf: true }],
+      ['a connector', { ...nothingRecorded, connectors: true }],
     ])('is refused once the conversation drew on %s', async (_what, record) => {
       vi.mocked(conversationRecord).mockResolvedValue(record)
 

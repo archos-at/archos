@@ -7,7 +7,6 @@ import type { FileWork } from '../../../lib/file-work'
 export interface ReasoningFlowProps {
   steps: StoredThinkingStep[]
   userQuestion: string
-  answerConfidence?: 'low' | 'medium' | 'high'
   citations?: CitationSource[]
   escalationReason?: string
   retrievalLedger?: RetrievalLedger

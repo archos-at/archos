@@ -2,10 +2,10 @@ import 'server-only'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentAnnotationReplyRow, AgentWakeRow } from '@/lib/db/schema/document-annotations'
-import type { Document } from '@/lib/db/schema/documents'
+import { modernizeDocumentScope, type Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { assignInks } from '@/lib/person-inks/repository'
 import type { PersonInks } from '@/lib/person-inks/wire'
@@ -127,6 +127,8 @@ export function toView(
   return {
     id: record.id,
     documentId: record.documentId,
+    projectId: doc.projectId,
+    shelf: modernizeDocumentScope(doc.scope),
     number: record.number,
     page: record.page,
     shape: record.shape,
@@ -224,7 +226,7 @@ function alsoInOf(record: AnnotationRecord, linked: LinkedDocuments): FindingLin
   })
 }
 
-export async function linkedDocuments(session: AuthorizedSession, records: readonly AnnotationRecord[]): Promise<LinkedDocuments> {
+async function linkedDocuments(session: AuthorizedSession, records: readonly AnnotationRecord[]): Promise<LinkedDocuments> {
   const groups = [...new Set(records.flatMap((record) => (record.findingGroupId ? [record.findingGroupId] : [])))]
   const found = groups.length > 0 ? await listFindingSiblings(session.organizationId, groups) : []
   const siblings = new Map<string, FindingSibling[]>()
@@ -237,7 +239,7 @@ export async function linkedDocuments(session: AuthorizedSession, records: reado
   const names = await Promise.all(
     [...ids].map(async (id) => {
       const doc = await getAccessibleDocument(session, id, 'read').catch(() => null)
-      return doc ? ([id, documentDisplayName(doc)] as const) : null
+      return doc ? ([id, documentTitle(doc)] as const) : null
     })
   )
   return { names: new Map(names.filter((entry): entry is readonly [string, string] => entry !== null)), siblings }
@@ -248,7 +250,7 @@ interface CarryWay {
   across: boolean
 }
 
-export async function carryWayOf(
+async function carryWayOf(
   session: AuthorizedSession,
   doc: Document,
   records: readonly Pick<AnnotationRecord, 'status' | 'shape' | 'kind'>[]
@@ -259,9 +261,9 @@ export async function carryWayOf(
     return undefined
   })
   if (replacing === undefined) return null
-  if (!replacing) return { to: { documentId: doc.id, documentName: documentDisplayName(doc) }, across: false }
+  if (!replacing) return { to: { documentId: doc.id, documentName: documentTitle(doc) }, across: false }
   if (!(await canWriteDocument(session, replacing.id))) return null
-  return { to: { documentId: replacing.id, documentName: documentDisplayName(replacing) }, across: true }
+  return { to: { documentId: replacing.id, documentName: documentTitle(replacing) }, across: true }
 }
 
 function carryTargetOf(record: AnnotationRecord, doc: Document, way: CarryWay | null): CarryTargetView | null {
@@ -270,7 +272,7 @@ function carryTargetOf(record: AnnotationRecord, doc: Document, way: CarryWay | 
   return (record.versionId ?? null) === (doc.publishedVersionId ?? null) ? null : way.to
 }
 
-export async function viewOf(session: AuthorizedSession, doc: Document, annotationId: string): Promise<AnnotationView> {
+export async function viewOf(session: AuthorizedSession, doc: Document, annotationId: string, writable = true): Promise<AnnotationView> {
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!record) throw new NotFoundError()
   const [names, wakes, work, linked, carryWay, photos] = await Promise.all([
@@ -278,10 +280,10 @@ export async function viewOf(session: AuthorizedSession, doc: Document, annotati
     wakeSpansFor(session.organizationId, doc.id, [record]),
     latestWakesFor(session.organizationId, doc.id, record.id),
     linkedDocuments(session, [record]),
-    carryWayOf(session, doc, [record]),
+    writable ? carryWayOf(session, doc, [record]) : null,
     sitePhotosOf(session, doc, [record]),
   ])
-  return withSitePhotos(toView(record, doc, session, true, names, wakes, work, linked, carryWay), photos)
+  return withSitePhotos(toView(record, doc, session, writable, names, wakes, work, linked, carryWay), photos)
 }
 
 export async function documentAnnotationViews(
@@ -318,10 +320,6 @@ const sitePhotosOf = (session: AuthorizedSession, doc: Document, records: readon
 const withSitePhotos = (view: AnnotationView, photos: SitePhotos): AnnotationView => {
   const shown = photos.get(view.id)
   return shown ? { ...view, sitePhotos: shown } : view
-}
-
-export async function withItsSitePhotos(session: AuthorizedSession, doc: Document, view: AnnotationView): Promise<AnnotationView> {
-  return withSitePhotos(view, await sitePhotosOfMarks(session, doc, [view.id]).catch(() => new Map()))
 }
 
 export const annotationDirectory = (organizationId: string): Promise<Names> => directoryNames(organizationId)

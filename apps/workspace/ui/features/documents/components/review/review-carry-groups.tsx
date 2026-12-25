@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, type JSX, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Clock, GitCompare, History, Sparkles, UserRound } from 'lucide-react'
+import { ChevronRight, Clock, GitCompare, History, Sparkles, UserRound } from 'lucide-react'
 import NextLink from 'next/link'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -13,7 +14,6 @@ import type { AnnotationView, CarryTargetView } from '@/lib/annotations/types'
 import type { RevisionRef } from '@/lib/documents/revision-links'
 import { formatShortDay } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { CanvasAskState } from '../../hooks/use-canvas-ask'
 import type { CarriedGroup, DocumentReview } from '../../hooks/use-document-review'
 import { compareFromReviewHref } from '../../lib/revision-links'
 import { markWordKey } from '../../lib/mark-word'
@@ -24,18 +24,17 @@ export type CheckFixed = (marks: readonly AnnotationView[], from: RevisionRef | 
 
 function CheckFixedButton({
   review,
-  agent,
   marks,
   from,
   onCheckFixed,
 }: {
   review: DocumentReview
-  agent: CanvasAskState
   marks: readonly AnnotationView[]
   from: RevisionRef | null
   onCheckFixed: CheckFixed
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const { agent } = review
   const target = from?.id ?? review.documentId
   const running = agent.asks.some((ask) => ask.status === 'thinking' && ask.checkFixed?.documentId === target)
   return (
@@ -86,7 +85,7 @@ function CarryLine({ title, actions }: { title: ReactNode; actions: ReactNode })
   )
 }
 
-export function EarlierBar({ review, agent, onCheckFixed }: { review: DocumentReview; agent: CanvasAskState; onCheckFixed?: CheckFixed }): JSX.Element | null {
+export function EarlierBar({ review, onCheckFixed }: { review: DocumentReview; onCheckFixed?: CheckFixed }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { busy, failed, carry } = useCarrying(review)
   const marks = review.annotations.filter((annotation) => !annotation.onCurrentRevision && annotation.carryTarget)
@@ -103,7 +102,7 @@ export function EarlierBar({ review, agent, onCheckFixed }: { review: DocumentRe
         actions={
           <>
             <CarryAllButton busy={busy} testId="review-carry-all-earlier" onCarry={() => void carry(marks)} />
-            {onCheckFixed && <CheckFixedButton review={review} agent={agent} marks={marks} from={null} onCheckFixed={onCheckFixed} />}
+            {onCheckFixed && <CheckFixedButton review={review} marks={marks} from={null} onCheckFixed={onCheckFixed} />}
           </>
         }
       />
@@ -129,12 +128,10 @@ function AgentVerdict({ annotation, viewerId }: { annotation: AnnotationView; vi
 
 export function CarriedFrom({
   review,
-  agent,
   group,
   onCheckFixed,
 }: {
   review: DocumentReview
-  agent: CanvasAskState
   group: CarriedGroup
   onCheckFixed?: CheckFixed
 }): JSX.Element {
@@ -157,45 +154,45 @@ export function CarriedFrom({
         }
   const compare = typeof window === 'undefined' ? null : compareFromReviewHref(window.location, review.documentId, group.from.id)
   return (
-    <section data-testid="review-carried-group" aria-label={t('review.carriedGroup', { name: group.from.filename })} className="pt-3 pb-1">
-      <div>
-        <CarryLine
-          title={
-            <button
-              type="button"
-              aria-expanded={unfolded}
-              data-testid="review-carried-toggle"
-              data-attr="review-carried-toggle"
-              onClick={() => setUnfolded((open) => !open)}
-              className={cn(
-                'text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium focus-visible:underline pointer-coarse:min-h-11',
-                unfolded && 'basis-full'
-              )}
-            >
-              <span className="min-w-0 flex-1">{t('review.carriedLine', { count: group.annotations.length, name: group.from.filename })}</span>
-              {unfolded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden />}
-            </button>
-          }
-          actions={
-            unfolded && (
-              <>
-                {carryable.length > 0 && <CarryAllButton busy={busy} testId="review-carry-all-from" onCarry={() => void carry(carryable)} />}
-                {onCheckFixed && carryable.length > 0 && <CheckFixedButton review={review} agent={agent} marks={carryable} from={group.from} onCheckFixed={onCheckFixed} />}
-              </>
-            )
-          }
-        />
-      </div>
-      {group.load === 'error' && (
-        <div className="space-y-2 px-2.5 pb-2" data-testid="review-carried-error">
-          <p className="text-muted-foreground text-[11px] leading-4">{t('review.carriedLoadError', { name: group.from.filename })}</p>
-          <Button type="button" variant="secondary" size="sm" className="h-7 text-xs" data-attr="review-carried-retry" onClick={review.retryCarried}>
-            {t('annotations.retry')}
-          </Button>
+    <Collapsible asChild open={unfolded}>
+      <section data-testid="review-carried-group" aria-label={t('review.carriedGroup', { name: group.from.filename })} className="pt-3 pb-1">
+        <div>
+          <CarryLine
+            title={
+              <button
+                type="button"
+                aria-expanded={unfolded}
+                data-testid="review-carried-toggle"
+                data-attr="review-carried-toggle"
+                onClick={() => setUnfolded((open) => !open)}
+                className={cn(
+                  'text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium focus-visible:underline pointer-coarse:min-h-11',
+                  unfolded && 'basis-full'
+                )}
+              >
+                <span className="min-w-0 flex-1">{t('review.carriedLine', { count: group.annotations.length, name: group.from.filename })}</span>
+                <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none', unfolded && 'rotate-90')} aria-hidden />
+              </button>
+            }
+            actions={
+              unfolded && (
+                <>
+                  {carryable.length > 0 && <CarryAllButton busy={busy} testId="review-carry-all-from" onCarry={() => void carry(carryable)} />}
+                  {onCheckFixed && carryable.length > 0 && <CheckFixedButton review={review} marks={carryable} from={group.from} onCheckFixed={onCheckFixed} />}
+                </>
+              )
+            }
+          />
         </div>
-      )}
-      {unfolded && (
-        <>
+        {group.load === 'error' && (
+          <div className="space-y-2 px-2.5 pb-2" data-testid="review-carried-error">
+            <p className="text-muted-foreground text-[11px] leading-4">{t('review.carriedLoadError', { name: group.from.filename })}</p>
+            <Button type="button" variant="secondary" size="sm" className="h-7 text-xs" data-attr="review-carried-retry" onClick={review.retryCarried}>
+              {t('annotations.retry')}
+            </Button>
+          </div>
+        )}
+        <CollapsibleContent>
           <div className="space-y-1 px-2.5 pb-1">
             <p className="text-muted-foreground text-[11px] leading-4">{t('review.carriedGroupHint')}</p>
             {compare && (
@@ -268,10 +265,10 @@ export function CarriedFrom({
               </li>
             ))}
           </ul>
-        </>
-      )}
-      {failed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.carryFailed')}</p>}
-      {resolveFailed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.checkFixed.resolveFailed')}</p>}
-    </section>
+        </CollapsibleContent>
+        {failed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.carryFailed')}</p>}
+        {resolveFailed && <p className="text-destructive px-2.5 pb-2 text-[11px] leading-4">{t('review.checkFixed.resolveFailed')}</p>}
+      </section>
+    </Collapsible>
   )
 }

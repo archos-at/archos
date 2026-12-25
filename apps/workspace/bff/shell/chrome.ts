@@ -2,11 +2,12 @@ import 'server-only'
 
 import { getUserSession } from '@/lib/auth/session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
-  isIfcModelsEnabled,
   isInboundMailEnabled,
   isAutomationEnabled,
+  isSkillsEnabled,
 } from '@/lib/authz/feature-flags'
 import { listProjects } from '@/lib/projects/service'
 import { overviewOrder } from '@/lib/projects/overview-order'
@@ -30,6 +31,7 @@ import type { PersonInks } from '@/lib/person-inks/wire'
 
 export interface ShellChrome {
   projects: OverviewProject[]
+  projectsFailed: boolean
   /** When the viewer last worked in each project, ISO; the overview orders and dates its rows by it. */
   projectActivity: Record<string, string>
   /** Projects whose setup is unfinished, with the step each was left on: the rail draws it with the first paint. */
@@ -40,17 +42,24 @@ export interface ShellChrome {
   organizations: SwitchableOrganization[]
   navFlags: NavFlags
   showAutomation: boolean
-  showModels: boolean
   inboundMail: boolean
   authRequired: boolean
   tours: TourEligibility
   whatsNew: WhatsNewNoticeState | null
   personInks: PersonInks
+  officeLook: OfficeLookRights
 }
+
+export interface OfficeLookRights {
+  canManage: boolean
+  designsInChat: boolean
+  holder: string | null
+}
+
+const NO_OFFICE_LOOK: OfficeLookRights = { canManage: false, designsInChat: false, holder: null }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
   canManageOrganization: false,
-  canViewOrganization: false,
   canManagePlatform: false,
   canAccessOfficeShelf: false,
   canAccessOfficeStandards: false,
@@ -62,6 +71,7 @@ const EMPTY_NAV_FLAGS: NavFlags = {
 function emptyChrome(): ShellChrome {
   return {
     projects: [],
+    projectsFailed: false,
     projectActivity: {},
     openSetups: {},
     user: undefined,
@@ -70,40 +80,41 @@ function emptyChrome(): ShellChrome {
     organizations: [],
     navFlags: EMPTY_NAV_FLAGS,
     showAutomation: false,
-    showModels: false,
     inboundMail: false,
     authRequired: isAuthRequired(),
     tours: NO_TOURS,
     whatsNew: null,
     personInks: {},
+    officeLook: NO_OFFICE_LOOK,
   }
 }
 
 interface ShellProjects {
   projects: OverviewProject[]
+  failed: boolean
   activity: Record<string, string>
   openSetups: Record<string, SetupStep | null>
   createdProject: boolean
 }
 
+const NO_PROJECTS: ShellProjects = { projects: [], failed: false, activity: {}, openSetups: {}, createdProject: false }
+
 async function loadShellProjects(session: AuthorizedSession): Promise<ShellProjects> {
-  try {
-    const visible = await listProjects(session)
-    const ids = visible.map((project) => project.id)
-    const [activity, intakes] = await Promise.all([
-      bestEffort('shell project activity', () =>
-        lastProjectActivityByUser(session.organizationId, session.userId, ids)
-      ),
-      bestEffort('shell open setups', () => listOpenIntakes(session.organizationId, ids)),
-    ])
-    return {
-      projects: overviewOrder(visible, activity ?? {}).map(toOverviewProject),
-      activity: activity ?? {},
-      openSetups: Object.fromEntries((intakes ?? []).map((intake) => [intake.projectId, intake.setupStep])),
-      createdProject: visible.some((project) => project.createdBy === session.userId),
-    }
-  } catch {
-    return { projects: [], activity: {}, openSetups: {}, createdProject: false }
+  const visible = await bestEffort('shell projects', () => listProjects(session))
+  if (!visible) return { ...NO_PROJECTS, failed: true }
+  const ids = visible.map((project) => project.id)
+  const [activity, intakes] = await Promise.all([
+    bestEffort('shell project activity', () =>
+      lastProjectActivityByUser(session.organizationId, session.userId, ids)
+    ),
+    bestEffort('shell open setups', () => listOpenIntakes(session.organizationId, ids)),
+  ])
+  return {
+    projects: overviewOrder(visible, activity ?? {}).map(toOverviewProject),
+    failed: false,
+    activity: activity ?? {},
+    openSetups: Object.fromEntries((intakes ?? []).map((intake) => [intake.projectId, intake.setupStep])),
+    createdProject: visible.some((project) => project.createdBy === session.userId),
   }
 }
 
@@ -126,7 +137,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
 
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
-    : Promise.resolve<ShellProjects>({ projects: [], activity: {}, openSetups: {}, createdProject: false })
+    : Promise.resolve(NO_PROJECTS)
 
   const office = organizationId ? bestEffort('shell office', () => findOrganization(organizationId)) : null
 
@@ -134,10 +145,10 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
   try {
     navFlags = await getNavFlags(session)
   } catch {
-    // page that 500s because a capability lookup was slow or down.
+    navFlags = EMPTY_NAV_FLAGS
   }
 
-  const { projects, activity: projectActivity, openSetups, createdProject } = await shellProjects
+  const { projects, failed: projectsFailed, activity: projectActivity, openSetups, createdProject } = await shellProjects
 
   let organizationName: string | null = null
   try {
@@ -157,6 +168,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
 
   return {
     projects,
+    projectsFailed,
     projectActivity,
     openSetups,
     user: { name: session.name, email: session.email },
@@ -165,11 +177,17 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     organizations: await switchable,
     navFlags,
     showAutomation: isAutomationEnabled(session),
-    showModels: isIfcModelsEnabled(session),
     inboundMail: isInboundMailEnabled(session),
     authRequired,
     tours,
     whatsNew,
     personInks: (await personInks) ?? {},
+    officeLook: organizationId
+      ? {
+          canManage: hasPermission(session, ORG_PERMISSIONS.designSystemsManage),
+          designsInChat: isSkillsEnabled(session),
+          holder: `${organizationId}:${userId}`,
+        }
+      : NO_OFFICE_LOOK,
   }
 }

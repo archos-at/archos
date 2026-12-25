@@ -52,7 +52,7 @@ describe.skipIf(!url)('norms in office shelf folders against Postgres', () => {
     return String(row.id)
   }
 
-  const read = (options: { folderId: string; limit?: number }) => repo.listUndecidedFolderFiles(ORG, SCREENED_ONLY, { limit: 100, ...options })
+  const read = (options: { folderId: string; limit?: number; after?: string }) => repo.listUndecidedFolderFiles(ORG, SCREENED_ONLY, { limit: 100, ...options })
 
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
@@ -91,11 +91,12 @@ describe.skipIf(!url)('norms in office shelf folders against Postgres', () => {
     expect(await read({ folderId: folders.standards })).toEqual([])
   })
 
-  it('reads at most the limit, in id order', async () => {
+  it('reads at most the limit, in id order, and goes on after a file', async () => {
     await file('DIN_4109-2.pdf', folders.normen)
     const all = await read({ folderId: folders.normen })
     expect(all.length).toBeGreaterThan(1)
     expect(await read({ folderId: folders.normen, limit: 1 })).toEqual([all[0]])
+    expect(await read({ folderId: folders.normen, after: all[0].id })).toEqual(all.slice(1))
   })
 
   it('leaves out a file already recorded as base knowledge', async () => {

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen, within } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
@@ -5,9 +6,12 @@ import { useLayoutStore } from '@/features/layout/store'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import {
+  correctedCallScene,
+  correctingLiveScene,
   failedCallCitations,
   failedCallScene,
   foldScene,
+  givenUpCallScene,
   mockupCitations,
   mockupScene,
   retriedCallScene,
@@ -70,6 +74,23 @@ describe('ChatThinking', () => {
         />
       )
       expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
+    })
+
+    test('a refused call the agent corrected leaves nothing that failed, a given-up one still warns', () => {
+      const { rerender } = render(
+        <ChatThinking steps={foldScene(correctedCallScene())} isThinking={false} defaultOpen />
+      )
+      expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
+
+      rerender(<ChatThinking steps={foldScene(givenUpCallScene())} isThinking={false} defaultOpen />)
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 calls failed')
+    })
+
+    test('a call just refused shows no failure while the turn works', () => {
+      render(<ChatThinking steps={foldScene(correctingLiveScene())} isThinking defaultOpen />)
+      expect(screen.getAllByTestId('work-row')).toHaveLength(2)
+      expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
     })
 
     test('no warning while the turn works', () => {
@@ -138,6 +159,14 @@ describe('ChatThinking', () => {
         `${tEn('thinking.noResearch')} · ${plain(tEn('thinking.derivationWarning.contradicted', { count: 2 }))}`
       )
       expect(line.querySelector('.text-warning')).not.toBeNull()
+    })
+
+    test('beside an approval, only a warning is worth the „without research“ line', () => {
+      const answer = { steps: [], answerText: 'Der Plan ist geteilt.', isThinking: false, userQuestion: 'Teile den Plan', besidePrompt: true }
+      const { rerender } = render(<ChatThinking {...answer} />)
+      expect(screen.queryByTestId('derivation-no-research')).toBeNull()
+      rerender(<ChatThinking {...answer} confidenceCheck={contradicted()} />)
+      expect(screen.getByTestId('derivation-no-research')).toBeInTheDocument()
     })
 
     const ledger: RetrievalLedger = [

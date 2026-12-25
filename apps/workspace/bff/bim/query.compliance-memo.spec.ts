@@ -21,7 +21,8 @@ const repository = vi.hoisted(() => ({
 vi.mock('./repository', () => repository)
 
 vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { contextAt, contextUse } = await import('./rule-basis.fixtures')
+  const { contextUse } = await import('@/lib/base-knowledge/context/wire.fixtures')
+  const { contextAt } = await import('./rule-basis.fixtures')
   return { contextForPage: vi.fn(async () => contextAt('AT-9', 'core', [contextUse('OIB-Richtlinie 2', 'Ausgabe Mai 2023')])) }
 })
 
@@ -70,6 +71,7 @@ const header = (updatedAt: string): BimModelHeader => ({
   errorMessage: null,
   summary: SUMMARY,
   searchKeysIndexed: true,
+  arrivedAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date(updatedAt),
 })
 

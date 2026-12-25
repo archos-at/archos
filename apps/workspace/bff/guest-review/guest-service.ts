@@ -1,5 +1,9 @@
 import 'server-only'
+import { onRoundAnswered } from '@/lib/drawing-reviews/review-notices'
 import { z } from 'zod'
+import { attachOwnDraftPhotos, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
+import { addGuestAnnotationPhoto, guestAnnotationPhotoResponse, removeGuestAnnotationPhoto, type PhotoGuest } from '@/lib/annotation-photos/service'
+import type { AnnotationPhotoView, PhotoSize } from '@/lib/annotation-photos/wire'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { directoryNames } from '@/lib/annotations/annotation-views'
 import { isMeasureShape } from '@/lib/annotations/measure-shapes'
@@ -26,7 +30,7 @@ import {
   type ReplyResponse,
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { isPagePicture } from '@/lib/documents/preview-types'
 import { streamPagesOf } from '@/lib/documents/document-delivery'
 import { holderOf, raiserOf } from '@/lib/drawing-reviews/holder'
@@ -91,7 +95,7 @@ async function viewOf(guest: GuestContext, annotationId: string) {
 export function guestSession(guest: GuestContext): GuestSessionView {
   return {
     guest: { id: guest.guestId, name: guest.name, label: guest.label },
-    document: { id: guest.document.id, name: documentDisplayName(guest.document), picture: isPagePicture(guest.document.contentType) },
+    document: { id: guest.document.id, name: documentTitle(guest.document), picture: isPagePicture(guest.document.contentType) },
     reviewOpen: guest.review.closedAt === null,
     expiresAt: guest.link.expiresAt.toISOString(),
   }
@@ -99,11 +103,33 @@ export function guestSession(guest: GuestContext): GuestSessionView {
 
 export async function listGuestItems(guest: GuestContext): Promise<z.input<typeof annotationListResponseSchema>> {
   const [records, context] = await Promise.all([listOf(guest), viewContext(guest)])
-  return { annotations: guestItems(records, context), canAnnotate: guest.review.closedAt === null, canMeasure: false }
+  return { annotations: guestItems(records, context), canAnnotate: guest.review.closedAt === null, canMeasure: false, canMention: false }
 }
 
 export async function readGuestItem(guest: GuestContext, annotationId: string): Promise<AnnotationResponse> {
   return { annotation: await viewOf(guest, annotationId) }
+}
+
+const photosOf = (guest: GuestContext): PhotoGuest => ({ doc: guest.document, guestId: guest.guestId })
+
+const draftsOf = (guest: GuestContext) => ({
+  organizationId: guest.organizationId,
+  documentId: guest.document.id,
+  addedBy: guest.guestId,
+})
+
+export function addGuestPhoto(guest: GuestContext, form: FormData): Promise<{ photo: AnnotationPhotoView }> {
+  return addGuestAnnotationPhoto(photosOf(guest), form)
+}
+
+export function guestPhoto(guest: GuestContext, photoId: string, size: PhotoSize): Promise<Response> {
+  return guestAnnotationPhotoResponse(photosOf(guest), photoId, size)
+}
+
+export async function removeGuestPhoto(guest: GuestContext, photoId: string): Promise<null> {
+  const { annotationId } = await removeGuestAnnotationPhoto(photosOf(guest), photoId)
+  if (annotationId) announce(guest, [annotationId], 'updated')
+  return null
 }
 
 /** A guest's question or correction goes to whoever reviews for the office, else to who started the round. */
@@ -117,11 +143,12 @@ export async function raiseGuestItem(guest: GuestContext, input: CreateAnnotatio
   const othersShared = (input.sharedWith ?? []).some((id) => id !== guest.guestId)
   const officeOnly = Boolean(input.assigneeUserId || input.dueOn || input.mentions?.length) || othersShared
   if (officeOnly) throw new ForbiddenError('A guest’s item goes to the office and is shared with them; nothing else.')
-  const [row] = await insertDocumentAnnotations({
+  const photoIds = await requireOwnDraftPhotos(draftsOf(guest), input.photoIds)
+  const values = {
     organizationId: guest.organizationId,
     documentId: guest.document.id,
     versionId: guest.document.publishedVersionId ?? null,
-    authorKind: 'person',
+    authorKind: 'person' as const,
     createdBy: guest.guestId,
     marks: [
       {
@@ -140,7 +167,10 @@ export async function raiseGuestItem(guest: GuestContext, input: CreateAnnotatio
         sharedWith: [guest.guestId],
       },
     ],
-  }).catch((error: unknown) => {
+  }
+  const [row] = await insertDocumentAnnotations(values, (tx, [created]) =>
+    attachOwnDraftPhotos(tx, { ...draftsOf(guest), photoIds, annotationId: created.id, replyId: null })
+  ).catch((error: unknown) => {
     if (error instanceof AnnotationLimitReachedError) {
       throw new UnprocessableError(`A document carries at most ${MAX_ANNOTATIONS_PER_DOCUMENT} items.`)
     }
@@ -203,21 +233,27 @@ export async function updateGuestItem(guest: GuestContext, annotationId: string,
   return { annotation: await viewOf(guest, record.id) }
 }
 
-const inWordsOnly = (input: CreateReplyRequest): boolean =>
-  Object.entries(input).every(([key, value]) => key === 'body' || !value || (Array.isArray(value) && value.length === 0))
+const REPLY_FIELDS: ReadonlySet<string> = new Set(['body', 'photoIds'] satisfies (keyof CreateReplyRequest)[])
+
+const wordsAndPhotosOnly = (input: CreateReplyRequest): boolean =>
+  Object.entries(input).every(([key, value]) => REPLY_FIELDS.has(key) || !value || (Array.isArray(value) && value.length === 0))
 
 export async function replyAsGuest(guest: GuestContext, annotationId: string, input: CreateReplyRequest): Promise<ReplyResponse> {
   requireOpenRound(guest)
-  if (!inWordsOnly(input)) throw new ForbiddenError('A guest replies in words only.')
+  if (!wordsAndPhotosOnly(input)) throw new ForbiddenError('A guest replies in words and photos only.')
   const record = await seenRecord(guest, annotationId)
   if (guestSight(record, guest.guestId) !== 'item') throw new ForbiddenError('A guest replies on what is shared with them.')
-  const reply = await insertAnnotationReply({
+  const photoIds = await requireOwnDraftPhotos(draftsOf(guest), input.photoIds)
+  const values = {
     organizationId: guest.organizationId,
     annotationId: record.id,
-    authorKind: 'person',
+    authorKind: 'person' as const,
     body: input.body,
     createdBy: guest.guestId,
-  }).catch((error: unknown) => {
+  }
+  const reply = await insertAnnotationReply(values, (tx, written) =>
+    attachOwnDraftPhotos(tx, { ...draftsOf(guest), photoIds, annotationId: record.id, replyId: written.id })
+  ).catch((error: unknown) => {
     if (error instanceof ReplyLimitReachedError) {
       throw new UnprocessableError(`A thread carries at most ${MAX_REPLIES_PER_ANNOTATION} replies.`)
     }
@@ -268,6 +304,8 @@ export async function respondAsGuest(guest: GuestContext, input: ReviewResponseR
   })
   if (!ok) throw new ForbiddenError('Only who owes a response to this revision gives one.')
   announce(guest, [], 'updated')
+  const round = await findReview(guest.organizationId, guest.document.id)
+  if (round) await onRoundAnswered(guest.document, round, guest.guestId)
   return { review: await roundView(guest) }
 }
 

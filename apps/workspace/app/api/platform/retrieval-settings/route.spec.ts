@@ -56,13 +56,13 @@ describe('/api/platform/retrieval-settings', () => {
 
   it('saves validated pins and audits the fleet-wide change', async () => {
     const response = await put({
-      settings: { 'knowledge.top_k': 12, 'ris.max_results': 20 },
+      settings: { 'knowledge.top_k': 12, 'surface.max_files': 2 },
       note: 'mehr Kontext',
     })
     expect(response.status).toBe(200)
     expect(savePlatformRetrievalSettings).toHaveBeenCalledWith(
       expect.objectContaining({
-        settings: { 'knowledge.top_k': 12, 'ris.max_results': 20 },
+        settings: { 'knowledge.top_k': 12, 'surface.max_files': 2 },
         note: 'mehr Kontext',
         actorUserId: session.userId,
         actorEmail: session.email,

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Check, MapPin } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
@@ -60,11 +61,13 @@ export function KeepMeasured({ app, tool, args, label, kept }: KeepProps) {
         <MapPin aria-hidden />
         {label}
       </Button>
-      {refused && (
-        <p role="alert" className="text-destructive text-sm">
-          {t(`planMeasure.refused.${refused}`)}
-        </p>
-      )}
+      <Arrival>
+        {refused && (
+          <p role="alert" className="text-destructive text-sm">
+            {t(`planMeasure.refused.${refused}`)}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

@@ -83,7 +83,7 @@ export default function ProposalReceiptsPreview() {
   const ready = useFakeProposalClient()
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div data-testid="proposal-receipts-preview" className="flex min-h-screen flex-col items-center gap-10 bg-background p-10">
         {ready && (
           <>

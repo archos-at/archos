@@ -15,7 +15,7 @@ import { formatShortDay, localCalendarDay } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { runJob, JobApiError, type RunJobOptions } from '@/adapters/api/jobs-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
+import { latestGrounded, newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
 import { runProblem } from '../lib/run-problem'
 import { isActiveTask } from '../lib/task-view'
 import { RunLedger } from './run-ledger'
@@ -28,6 +28,7 @@ interface TaskPageProps {
   projectId: string
   task: TaskView
   lastRun: TaskRunView | null
+  lastGroundedRun: TaskRunView | null
   pickedRunId: string | null
   pickedRun: TaskRunView | null
   canManage: boolean
@@ -43,6 +44,7 @@ export function TaskPage({
   projectId,
   task,
   lastRun: lastProjectRun,
+  lastGroundedRun,
   pickedRunId,
   pickedRun,
   canManage,
@@ -65,7 +67,8 @@ export function TaskPage({
   const latestResult = lastRun && isActiveTask(lastRun) && lastSettled ? lastSettled : lastRun
   const shownRun = picked ?? latestResult
   const runningAside = lastRun && latestResult && lastRun.id !== latestResult.id && shownRun?.id !== lastRun.id ? lastRun : null
-  const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null)
+  const basedOn = latestGrounded(ledgerRuns ?? []) ?? lastGroundedRun
+  const newer = newerSinceRun(task.grounding, basedOn?.grounding ?? null)
 
   const resultRef = useRef<HTMLDivElement>(null)
   const resultKey = shownRun?.id ?? 'none'
@@ -129,6 +132,7 @@ export function TaskPage({
         projectId={projectId}
         task={task}
         lastRun={lastRun}
+        exactFrom={basedOn}
         newerCount={newer.length}
         running={running}
         canManage={canManage}
@@ -136,7 +140,7 @@ export function TaskPage({
         onDeleted={onDeleted}
         onEdit={onEdit}
         onRunLatest={() => void run({ mode: 'latest' })}
-        onRunExact={() => lastRun && repeat(lastRun)}
+        onRunExact={() => basedOn && repeat(basedOn)}
       />
 
       <div ref={resultRef} className="flex scroll-mt-4 flex-col gap-3">
@@ -182,6 +186,7 @@ export function TaskPage({
           onRepeat={repeat}
           onOpen={showRun}
           onLoaded={onLedgerLoaded}
+          latestKnown={lastProjectRun}
         />
         {ledgerRuns && ledgerRuns.length > 0 && (
           <p className="text-meta text-muted-foreground" data-testid="task-page-runs-hint">{t('pane.runsHint')}</p>

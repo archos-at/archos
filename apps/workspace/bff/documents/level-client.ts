@@ -104,11 +104,8 @@ export async function fetchLevelPage(
   }
 }
 
-export async function fetchShelfSummary(
-  url: string,
-  { signal, fetcher = fetch }: { signal?: AbortSignal; fetcher?: Fetcher } = {},
-): Promise<ShelfSummary> {
-  const body = await getJson(url, signal, fetcher)
+export async function fetchShelfSummary(url: string, { signal }: { signal?: AbortSignal } = {}): Promise<ShelfSummary> {
+  const body = await getJson(url, signal, fetch)
   if (!isRecord(body) || !Array.isArray(body.folders) || !Array.isArray(body.failed)) throw new LevelFetchError(0)
   return {
     folders: body.folders as ShelfSummary['folders'],
@@ -119,13 +116,15 @@ export async function fetchShelfSummary(
 
 export const documentRowPath = (documentId: string): string => `/api/documents/${encodeURIComponent(documentId)}`
 
+export type LocatedDocumentRow = DocumentWireRow & { projectId?: string | null; collectionName?: string }
+
 export async function fetchDocumentRow(
   documentId: string,
   { signal, fetcher = fetch }: { signal?: AbortSignal; fetcher?: Fetcher } = {},
-): Promise<DocumentWireRow | null> {
+): Promise<LocatedDocumentRow | null> {
   try {
     const body = await getJson(documentRowPath(documentId), signal, fetcher)
-    return isRecord(body) && isRecord(body.document) ? (body.document as DocumentWireRow) : null
+    return isRecord(body) && isRecord(body.document) ? (body.document as LocatedDocumentRow) : null
   } catch (error) {
     if (error instanceof LevelFetchError && (error.status === 403 || error.status === 404)) return null
     throw error

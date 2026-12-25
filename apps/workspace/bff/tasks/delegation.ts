@@ -4,16 +4,15 @@ import { ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/err
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { NewTaskDefinition, TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { DelegatableTaskKind, TaskPlan } from '@/lib/db/schema/task-model'
-import { DELEGATABLE_TASK_KINDS } from '@/lib/db/schema/task-model'
 import { createTaskThread, submitAgentRun } from '@/lib/jobs/service'
 import { JobSubmitError, JobSubmitSkippedError } from '@/lib/jobs/backend-client'
 import { minIntervalMinutesFromEnv, nextOccurrence, validateCron } from '@/lib/jobs/schedule'
 import { syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { AGENT_RUN_INPUT_MAX_CHARS, emptySkillSnapshot } from '@/lib/jobs/types'
 import { formatCount } from '@/lib/format'
+import { fencedBlock } from '@/lib/text/code-fence'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import {
   AGENT_REFUSAL_LOCALE,
@@ -23,10 +22,7 @@ import type { Locale } from '@/i18n/config'
 import * as repository from './repository'
 import { recordSubmission } from './run-moves'
 import { submittedRunStatus } from './task-vocabulary'
-import { TASK_GOAL_MAX_CHARS } from './wire'
 import { PRODUCT_NAME } from '@/lib/brand'
-
-export { TASK_GOAL_MAX_CHARS }
 
 export const COMMISSION_PERMISSIONS = ['project:edit', 'project:documents:write'] as const
 
@@ -89,10 +85,6 @@ const TASK_ENGINES: Record<DelegatableTaskKind, TaskEngine> = {
   },
 }
 
-export function isDelegatableTaskKind(value: string): value is DelegatableTaskKind {
-  return (DELEGATABLE_TASK_KINDS as readonly string[]).includes(value)
-}
-
 export interface DelegateTaskCadence {
   cron: string
   timezone?: string
@@ -132,9 +124,6 @@ export async function delegateTask(
 
   const goal = input.goal.trim()
   if (!goal) throw new UnprocessableError('A task needs a goal')
-  if (goal.length > TASK_GOAL_MAX_CHARS) {
-    throw new UnprocessableError(`A goal is at most ${TASK_GOAL_MAX_CHARS} characters`)
-  }
   if (input.kind === 'revision' && !input.subject) {
     throw new UnprocessableError('A revision task needs the version it is revising')
   }
@@ -157,7 +146,7 @@ export async function delegateTask(
 
   const engine = TASK_ENGINES[input.kind]
   const instruction = engine.instruction(goal)
-  const source = quoteSource(instruction, input.sourceText)
+  const source = quoteSource(input.kind, instruction, input.sourceText)
   const prompt = source.block ? `${instruction}${PROMPT_SEPARATOR}${source.block}` : instruction
   if (source.refusal && input.cadence) throw new UnprocessableError(source.refusal)
   const requester = input.requester ?? { userId: session.userId, email: session.email }
@@ -244,21 +233,9 @@ async function dispatchRun(
   run: TaskRun,
   originConversationId: string | null,
 ): Promise<TaskRun> {
-  return submitQueuedRun(run, {
-    thread: () => (originConversationId ? Promise.resolve(originConversationId) : createTaskThread(definition)),
-    output: 'chat',
-  })
-}
-
-interface DispatchTarget {
-  thread: () => Promise<string | null>
-  output: JobOutput
-}
-
-async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<TaskRun> {
   let submitted: Awaited<ReturnType<typeof submitAgentRun>>
   try {
-    const conversation = await target.thread()
+    const conversation = originConversationId || (await createTaskThread(definition))
     submitted = await submitAgentRun({
       organizationId: run.organizationId,
       projectId: run.projectId,
@@ -267,11 +244,10 @@ async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<Ta
       title: run.title,
       prompt: run.plan.prompt,
       skillSnapshot: run.skillSnapshot.name ? run.skillSnapshot : null,
-      output: target.output,
+      output: 'chat',
       dataSources: run.plan.dataSources,
       runId: run.id,
       conversationId: conversation,
-      clarifierResult: run.plan.context ?? null,
       documents: run.plan.documents ?? null,
     })
   } catch (error) {
@@ -311,20 +287,25 @@ interface QuotedSource {
   refusal: string | null
 }
 
-function quoteSource(instruction: string, text: string | null | undefined): QuotedSource {
+function quoteSource(kind: DelegatableTaskKind, instruction: string, text: string | null | undefined): QuotedSource {
   const body = (text ?? '').trim()
-  if (!body) return { block: '', refusal: null }
-  const block = ['Die bisherige Fassung, wörtlich:', '', '```markdown', body, '```'].join('\n')
+  if (!body) return { block: '', refusal: kind === 'revision' ? NOTHING_TO_REVISE : null }
+  const block = ['Die bisherige Fassung, wörtlich:', '', fencedBlock(body, 'markdown')].join('\n')
   const room = AGENT_RUN_INPUT_MAX_CHARS - instruction.length - PROMPT_SEPARATOR.length
   if (block.length <= room) return { block, refusal: null }
   const budget = Math.max(0, room - (block.length - body.length))
   return { block: '', refusal: tooLongToRevise(body.length, budget) }
 }
 
+const NOTHING_TO_REVISE = [
+  'Der Text der zurückgegebenen Fassung ließ sich nicht lesen, deshalb wurde sie nicht überarbeitet. Sie bleibt unverändert;',
+  'über „Mit ' + PRODUCT_NAME + ' besprechen“ am Dokument lässt sie sich überarbeiten.',
+].join(' ')
+
 function tooLongToRevise(length: number, budget: number): string {
   return [
     `Das Dokument ist mit ${formatCount(length, 'de-AT')} Zeichen zu lang für einen Überarbeitungsauftrag`,
     `(höchstens ${formatCount(budget, 'de-AT')} Zeichen). Die zurückgegebene Fassung bleibt unverändert;`,
-    'über „Mit ' + PRODUCT_NAME + ' besprechen“ am Dokument lässt sie sich abschnittsweise überarbeiten.',
+    'über „' + PRODUCT_NAME + ' fragen“ am Dokument lässt sie sich abschnittsweise überarbeiten.',
   ].join(' ')
 }

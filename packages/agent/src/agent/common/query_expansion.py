@@ -97,14 +97,14 @@ def expansion_terms(query: str | None) -> list[str]:
     return terms
 
 
-def augmented_query(query: str | None, *, log_miss: bool = True) -> str:
+def augmented_query(query: str | None) -> str:
     if not query or not query.strip():
         return query or ""
     if detect_language(query) == "de":
         return query
     terms = expansion_terms(query)
     if not terms:
-        if log_miss and detect_language(query) == "en":
+        if detect_language(query) == "en":
             logger.info("Query expansion found no glossary concept for English query: %r", query[:120])
         return query
     return f"{' '.join(terms)} {query}"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -61,8 +62,8 @@ def test_the_runner_image_toolchains_are_the_ones_the_setup_steps_pin():
     assert runner_arg("TASK_VERSION") == action_default("setup-task")
     python = one(r'^\s+default: "(3\.\d+)"$', ".github/actions/setup-python-env/action.yml")
     assert runner_arg("PYTHON_VERSION").startswith(f"{python}.")
-    playwright = set(re.findall(r"playwright@([0-9.]+) install-deps", read(".github/workflows/ci.yml")))
-    assert {runner_arg("PLAYWRIGHT_VERSION")} == playwright
+    playwright = json.loads(read("apps/website/package.json"))["devDependencies"]["playwright"]
+    assert runner_arg("PLAYWRIGHT_VERSION") == playwright
 
 
 def test_every_base_image_in_the_runner_image_is_pinned_by_digest():
@@ -100,3 +101,13 @@ def test_the_file_service_index_is_tested_against_productions_vector_store_and_c
 
     assert one(r"^    image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
     assert one(r"^    image: (\S+dragonfly\S+)$", stores) == dragonfly
+
+
+def test_a_fresh_checkout_names_the_toolchains_ci_installs():
+    pins = dict(line.split() for line in read(".tool-versions").splitlines() if line.strip())
+
+    assert pins == {
+        "bun": action_default("setup-bun"),
+        "nodejs": read(".node-version").strip(),
+        "task": action_default("setup-task"),
+    }, "mise and asdf read .tool-versions in every checkout: bump it with the setup action or .node-version"

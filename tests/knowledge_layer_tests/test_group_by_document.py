@@ -12,6 +12,7 @@ from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import document_key
 from knowledge_layer.search import group_by_document
 from knowledge_layer.search import render_document_groups
+from pydantic import ValidationError
 
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
@@ -190,11 +191,44 @@ class TestThroughTheTool:
 
         assert max(retriever.top_k) >= 2 * 4
 
+    async def test_a_limit_caps_the_documents(self, retriever):
+        out = await _search(query="Aufzug", group_by="document", limit=1)
+
+        assert _cited(out) == ["Baubeschreibung.pdf, p.4"]
+
+    async def test_a_limit_over_the_configured_number_brings_every_document(self, retriever):
+        out = await _search(query="Aufzug", group_by="document", limit=9)
+
+        assert len(_cited(out)) == 3
+
     async def test_without_grouping_the_search_is_as_it_was(self, retriever):
         out = await _search(query="Aufzug")
 
         assert "grouped from" not in out
         assert _cited(out) == ["Baubeschreibung.pdf, p.4", "Baubeschreibung.pdf, p.7"]
+
+    @pytest.mark.parametrize(("limit", "pages"), [(1, [4]), (2, [4, 7]), (6, [4, 7, 8, 1, 12, 2])])
+    async def test_a_limit_is_the_most_passages_the_answer_holds(self, retriever, limit, pages):
+        out = await _search(query="Aufzug", limit=limit)
+
+        assert [int(key.rsplit("p.", 1)[1]) for key in _cited(out)] == pages
+
+    async def test_a_small_limit_cuts_the_answer_and_never_the_candidates(self, retriever):
+        await _search(query="Aufzug")
+        [as_configured, *_] = retriever.top_k
+        retriever.top_k.clear()
+        await _search(query="Aufzug", limit=1)
+        assert set(retriever.top_k) == {as_configured}
+
+    async def test_a_large_limit_widens_the_candidates_to_fill_it(self, retriever):
+        await _search(query="Aufzug", limit=50)
+        assert min(retriever.top_k) >= 50
+
+    @pytest.mark.parametrize("limit", [0, 51, 2.5, "many"])
+    async def test_a_limit_out_of_range_is_refused_and_nothing_is_searched(self, retriever, limit):
+        with pytest.raises(ValidationError):
+            await _search(query="Aufzug", limit=limit)
+        assert retriever.top_k == []
 
     async def test_an_exact_search_is_told_it_already_counts_per_file(self, retriever):
         out = await _search(query="Aufzug", match="exact", group_by="document")

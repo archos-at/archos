@@ -67,4 +67,12 @@ describe('runErrorCard', () => {
     const general = 'The assistant hit an unexpected error while handling your request. Please try again.'
     expect(runErrorCard({ code: 'workflow_error', message: general })).toEqual({ code: 'agent.workflow_error' })
   })
+
+  it.each([
+    ['The answer took too long and was stopped. Please ask again, perhaps more narrowly.', 'agent.answer_timed_out'],
+    ['The AI provider is temporarily at capacity, so no answer could be produced. Please ask again in a minute.', 'agent.provider_busy'],
+    ['The turn ended without a result.', 'agent.response_interrupted'],
+  ])('says %s from the dictionary', (message, code) => {
+    expect(runErrorCard({ code: 'workflow_error', message })).toEqual({ code })
+  })
 })

@@ -10,7 +10,7 @@ import {
 } from './action-entries'
 import {
   useDocumentActionMenu,
-  type DocumentActionsMenuProps,
+  type DocumentActionMenuProps,
 } from './document-actions-menu'
 import { MoreHorizontal } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
@@ -25,10 +25,7 @@ export function DocumentActionsTrigger(): ReactNode {
   return useContext(TriggerContext)
 }
 
-export interface DocumentObjectMenuProps extends Omit<
-  DocumentActionsMenuProps,
-  'trigger' | 'align' | 'side' | 'actions'
-> {
+export interface DocumentObjectMenuProps extends Omit<DocumentActionMenuProps, 'actions' | 'live' | 'returnsFocusToObject' | 'downloads'> {
   actions?: readonly DocumentActionKind[]
   children: ReactNode
   asChild?: boolean
@@ -82,6 +79,7 @@ export function DocumentObjectMenu({
   const trigger = live ? (
     <ActionMenu
       mode="dropdown"
+      subject={name}
       entries={entries}
       open={dropdownOpen}
       onOpenChange={setDropdownOpen}
@@ -113,7 +111,7 @@ export function DocumentObjectMenu({
 
   return (
     <TriggerContext.Provider value={trigger}>
-      <ActionMenu mode="context" entries={contextEntries} asChild={asChild} keepHost onOpenChange={onContextOpenChange}>
+      <ActionMenu mode="context" subject={selectionMenu.entries ? undefined : name} entries={contextEntries} asChild={asChild} keepHost onOpenChange={onContextOpenChange}>
         {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
       {dialogs}

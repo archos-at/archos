@@ -8,8 +8,6 @@ from fastapi import HTTPException
 from agent.knowledge.base import BaseIngestor
 from agent.knowledge.schema import CollectionInfo
 
-from ..models.requests import CreateCollectionRequest
-
 logger = logging.getLogger(__name__)
 
 
@@ -34,28 +32,6 @@ async def require_collection(ingestor: BaseIngestor, name: str) -> CollectionInf
 
 
 def add_collection_routes(router: APIRouter):
-
-    @router.post(
-        "/v1/collections",
-        response_model=CollectionInfo,
-        status_code=201,
-        tags=["collections"],
-        summary="Create a new collection",
-    )
-    async def create_collection(
-        request: CreateCollectionRequest,
-        ingestor: BaseIngestor = Depends(_require_ingestor),
-    ) -> CollectionInfo:
-        try:
-            return await asyncio.to_thread(
-                ingestor.create_collection,
-                name=request.name,
-                description=request.description,
-                metadata=request.metadata,
-            )
-        except Exception as e:
-            logger.error(f"Failed to create collection '{request.name}': {e}")
-            raise HTTPException(status_code=500, detail=str(e))
 
     @router.get(
         "/v1/collections/{name}",

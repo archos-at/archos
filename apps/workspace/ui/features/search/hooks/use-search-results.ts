@@ -43,7 +43,8 @@ export function appendUnique<T extends { id: string }>(earlier: readonly T[], la
 
 export function useSearchResults(scope: SearchScopeQuery, body: SearchBody, onAnswered?: (answer: AnsweredSearch) => void): SearchResults {
   const key = JSON.stringify([scope, body])
-  const [response, setResponse] = useState<SearchResponse | null>(null)
+  const [answered, setAnswered] = useState<{ key: string; response: SearchResponse } | null>(null)
+  const response = answered?.response ?? null
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -69,7 +70,7 @@ export function useSearchResults(scope: SearchScopeQuery, body: SearchBody, onAn
     })
       .then((answer) => {
         answeredRef.current?.({ scope: askedScope, body: askedBody, response: answer, durationMs: performance.now() - started, serverTiming })
-        setResponse(answer)
+        setAnswered({ key, response: answer })
         setMore({})
         setLoading(false)
       })
@@ -83,6 +84,7 @@ export function useSearchResults(scope: SearchScopeQuery, body: SearchBody, onAn
 
   const loadMore = useCallback(
     (kind: SearchKind) => {
+      if (loading || answered?.key !== key) return
       const section = response?.sections[kind]
       const page = more[kind]
       const cursor = page ? page.nextCursor : section?.nextCursor
@@ -109,7 +111,7 @@ export function useSearchResults(scope: SearchScopeQuery, body: SearchBody, onAn
           setMore((pages) => ({ ...pages, [kind]: { hits: pages[kind]?.hits ?? [], nextCursor: cursor, loading: false, failed: true } }))
         })
     },
-    [body, key, more, response, scope]
+    [answered, body, key, loading, more, response, scope]
   )
 
   const sections = useMemo(() => {

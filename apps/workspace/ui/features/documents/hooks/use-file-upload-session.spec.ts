@@ -61,7 +61,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -113,7 +112,6 @@ vi.mock('../validation', () => ({
     validFiles: files,
     batchErrors: [],
     fileErrors: [],
-    summary: '',
   })),
 }))
 
@@ -243,20 +241,16 @@ describe('useFileUpload', () => {
       const { validateFileUpload } = await import('../validation')
       const pngFile = new File(['x'], 'photo.png', { type: 'image/png' })
       vi.mocked(validateFileUpload).mockReturnValueOnce({
-        valid: false,
-        canUpload: false,
         validFiles: [],
         batchErrors: [],
         fileErrors: [
           {
             file: pngFile,
             code: 'INVALID_TYPE',
-            message: 'blocked',
             reason: 'image-vlm-unavailable',
             params: { name: 'photo.png', accepted: '.pdf' },
           },
         ],
-        summary: 'blocked',
       })
 
       const { result } = renderHook(() => useFileUpload({ collectionName: 'session-1' }))

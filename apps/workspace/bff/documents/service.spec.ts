@@ -23,7 +23,6 @@ vi.mock('./version-repository', () => ({
   findPublishedVersion: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn().mockResolvedValue(null),
   listDocumentVersionSummaries: vi.fn().mockResolvedValue([]),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn().mockResolvedValue(null),
   promoteVersionToPublished: vi.fn().mockResolvedValue(null),
   setDocumentLifecycle: vi.fn(),
@@ -170,6 +169,8 @@ import { mayReadDocument } from './document-reader'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { filesDocument } from '@/lib/files/files-document.fixtures'
 import { NAME_TAKEN_REASON } from '@/lib/documents/name-taken'
+import { documentRoomTopic } from '@/lib/realtime/document-topic'
+import { subscribe } from '@/lib/realtime/hub'
 
 const session: AuthorizedSession = {
   userId: 'user-1',
@@ -662,6 +663,7 @@ describe('deleteDocument', () => {
       expect.objectContaining({
         action: 'document.deleted',
         organizationId: 'org-1',
+        targetId: 'doc-1',
         filedIn: { projectId: projectDoc.projectId, folderId: projectDoc.folderId },
       })
     )
@@ -698,6 +700,15 @@ describe('renameDocument', () => {
     expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith('org-1', expect.anything(), 'doc-1', 'Einreichplan.pdf', expect.any(String))
     expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('tells whoever has the document open', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
+    const heard = vi.fn()
+    const leave = subscribe(documentRoomTopic('doc-1'), heard)
+    await renameDocument(session, 'doc-1', 'Einreichplan.pdf', request())
+    leave()
+    expect(heard.mock.calls).toEqual([[{ kind: 'name.changed' }]])
   })
 
   it('treats a rename back to the file name as a clear, not a stored duplicate', async () => {
@@ -751,6 +762,18 @@ describe('renameDocument', () => {
     ])
     expect(declareDocuments).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
+  })
+
+  it('takes the next free name when asked to keep both, its own name not counted as taken', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, folderId: 'folder-plans' })
+    vi.mocked(setDocumentDisplayNameInFolder)
+      .mockResolvedValueOnce(makeLiveDocumentMatch({ id: 'doc-other', filename: 'Einreichplan.pdf', folderId: 'folder-plans' }))
+      .mockResolvedValueOnce(makeLiveDocumentMatch({ id: 'doc-faster', filename: 'Einreichplan 2.pdf', folderId: 'folder-plans' }))
+    vi.mocked(findFreeDocumentName).mockResolvedValueOnce('Einreichplan 2.pdf').mockResolvedValueOnce('Einreichplan 3.pdf')
+
+    await expect(renameDocument(session, 'doc-1', 'Einreichplan.pdf', request(), 'keep_both')).resolves.toMatchObject({ displayName: 'Einreichplan 3.pdf' })
+    expect(findFreeDocumentName).toHaveBeenLastCalledWith('org-1', { folderId: 'folder-plans' }, 'Einreichplan.pdf', { excluding: 'doc-1' })
+    expect(vi.mocked(setDocumentDisplayNameInFolder).mock.calls.at(-1)).toEqual(['org-1', { folderId: 'folder-plans' }, 'doc-1', 'Einreichplan 3.pdf', 'Einreichplan 3.pdf'])
   })
 
   it('tells nothing about a held document of somebody else that has the name: it is taken, and that is all', async () => {
@@ -1039,6 +1062,17 @@ describe('the authorship gate on the (collection, filename) join', () => {
       expect(String(documentCalls()[0]?.[0])).toBe(
         'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-1/visual-details'
       )
+    })
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['cannot be reached', async () => { throw new Error('connect ECONNREFUSED') }],
+      ['refuses', async () => ({ ok: false, status: 500, json: async () => ({ detail: 'boom' }) })],
+      ['answers something unreadable', async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('no JSON') } })],
+    ])('says so when the service %s, instead of showing a file without described pages', async (_label, answer) => {
+      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
+      mockFetch.mockImplementation(answer)
+
+      await expect(getDocumentVisualDetails(session, 'doc-1')).rejects.toBeInstanceOf(UpstreamError)
     })
   })
 

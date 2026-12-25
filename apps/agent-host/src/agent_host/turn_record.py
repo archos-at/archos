@@ -10,11 +10,9 @@ from agent.observability.turn_trace import TRACE_ID_METADATA_KEY
 from agent.observability.turn_trace import trace_id_for_message
 from agent.observability.turn_trace import trace_id_hex
 
-_NOT_METADATA = {"message_id", "text", "cards", "job_admission_rejected", "retry_after_seconds", "run"}
+_NOT_METADATA = {"message_id", "text", "cards", "retry_after_seconds"}
 
-STEP_FRAME_TYPES = frozenset(
-    {"STEP_STARTED", "STEP_FINISHED", "SUBAGENT_STARTED", "SUBAGENT_FINISHED", "SUBAGENT_ERROR"}
-)
+STEP_FRAME_TYPES = frozenset({"STEP_STARTED", "STEP_FINISHED"})
 STEP_CUSTOM_NAMES = frozenset({"steer_received", "steer_applied"})
 
 MAX_STEP_ROWS = 2400
@@ -23,7 +21,7 @@ MAX_STEP_FRAMES = 7200
 
 def turn_row_metadata(finished: RunFinishedBody) -> dict[str, Any] | None:
     result = finished.result
-    if result.job_admission_rejected or not (result.text.strip() or result.cards):
+    if not (result.text.strip() or result.cards):
         return None
     metadata = result.model_dump(mode="json", exclude_defaults=True, exclude=_NOT_METADATA)
     if result.cards:
@@ -44,14 +42,11 @@ def touches_steps(frame: Mapping[str, Any]) -> bool:
 def row_id(frame: Mapping[str, Any]) -> str | None:
     if not touches_steps(frame):
         return None
-    kind = frame.get("type")
-    if kind in ("STEP_STARTED", "STEP_FINISHED"):
-        step = frame.get("step")
-        return str(step.get("id")) if isinstance(step, Mapping) else None
-    if kind == "CUSTOM":
+    if frame.get("type") == "CUSTOM":
         value = frame.get("value")
         return f"steer:{value.get('steer_id')}" if isinstance(value, Mapping) else None
-    return f"subagent:{frame.get('subagent_run_id')}"
+    step = frame.get("step")
+    return str(step.get("id")) if isinstance(step, Mapping) else None
 
 
 def _titled(frame: Mapping[str, Any]) -> bool:
@@ -59,26 +54,18 @@ def _titled(frame: Mapping[str, Any]) -> bool:
     return isinstance(step, Mapping) and step.get("kind") == "skill" and bool(step.get("title"))
 
 
-def _ends_subagent(frame: Mapping[str, Any]) -> bool:
-    return frame.get("type") in ("SUBAGENT_FINISHED", "SUBAGENT_ERROR")
-
-
 class _Row:
-    __slots__ = ("closed", "first", "last", "titled")
+    __slots__ = ("first", "last", "titled")
 
     def __init__(self, frame: dict[str, Any]) -> None:
         self.first = frame
         self.titled: dict[str, Any] | None = frame if _titled(frame) else None
         self.last: dict[str, Any] | None = None
-        self.closed = _ends_subagent(frame)
 
     def take(self, frame: dict[str, Any]) -> None:
-        if self.closed:
-            return
         self.last = frame
         if _titled(frame):
             self.titled = frame
-        self.closed = _ends_subagent(frame)
 
     def frames(self) -> list[dict[str, Any]]:
         kept = [self.first, self.titled, self.last]

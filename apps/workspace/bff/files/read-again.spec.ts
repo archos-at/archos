@@ -38,6 +38,7 @@ function rowsOf(ids: readonly string[], facts: Partial<Document>): DeclarableDoc
     inTheBin: false,
     publishedFileId: null,
     publishedContentHash: null,
+    publishedByAgent: false,
     digestFileId: null,
   }))
 }

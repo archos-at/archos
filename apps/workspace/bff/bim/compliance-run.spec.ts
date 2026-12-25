@@ -9,7 +9,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import type { BimModelHeader } from './repository'
-import { contextAt, contextUse } from './rule-basis.fixtures'
+import { contextUse } from '@/lib/base-knowledge/context/wire.fixtures'
+import { contextAt } from './rule-basis.fixtures'
 import type { BimElement } from './types'
 
 const contextForPage = vi.fn<(organizationId: string, projectId: string) => Promise<KnowledgeContext>>()

@@ -40,6 +40,8 @@ export const bimModels = pgTable(
     sourceFileId: uuid('source_file_id'),
     digestFileId: uuid('digest_file_id'),
     shapeFileId: uuid('shape_file_id'),
+    pictureFileId: uuid('picture_file_id'),
+    pictureDrawn: boolean('picture_drawn').notNull().default(false),
     summary: jsonb('summary').$type<BimModelSummary>(),
     elementCount: integer('element_count').notNull().default(0),
     ruleInputs: jsonb('rule_inputs').$type<StoredRuleInputs>(),
@@ -108,9 +110,7 @@ export const bimElements = pgTable(
 )
 
 export type BimModelRow = typeof bimModels.$inferSelect
-export type NewBimModelRow = typeof bimModels.$inferInsert
 export type BimElementRow = typeof bimElements.$inferSelect
-export type NewBimElementRow = typeof bimElements.$inferInsert
 
 export const bimCheckConfirmations = pgTable(
   'bim_check_confirmations',

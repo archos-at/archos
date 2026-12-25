@@ -232,7 +232,7 @@ async def run_once(fixture: Fixture, model: str) -> dict[str, Any]:
         with fixture_world(fixture, bff), recorder.recording():
             async with WorkflowBuilder() as builder:
                 provider = LLMProvider()
-                provider.set_default(await _model(builder, llm_config, model), group=AgentGroup.RESEARCH)
+                provider.set_default(await _model(builder, llm_config, model), group=AgentGroup.AGENT)
                 agent = ProjectIntakeAgent(
                     provider,
                     tools=shared_tools(fixture),

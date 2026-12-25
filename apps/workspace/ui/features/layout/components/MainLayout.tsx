@@ -17,7 +17,7 @@ import { NoSourcesBanner, ChatUsageNotice, useCatchUpOnReturn } from '@/features
 import { ConversationPrivacyLine } from '@/features/chat/conversation-privacy'
 import { NewChatMailLine } from './new-chat-mail-line'
 import { useSessionUrl } from '@/hooks/use-session-url'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -143,12 +143,10 @@ export const MainLayout: FC<MainLayoutProps> = ({
   }, [deleteAllConversations, chatSide, clearSessionUrl, deleteFeedback])
 
   const content = (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden">
-      {/* Main Content Area - using explicit widths instead of flex for smoother animation */}
+    <div className="arrives flex h-full min-w-0 flex-col overflow-hidden">
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Center Content: Chat + Input - Responsive to research panel. The
-            whole column is the drop target for attachments, toolbar and
-            transcript included, not only the composer card (`ChatDropZone`). */}
+        {/* The whole column is the drop target for attachments, toolbar and
+            transcript included, not only the composer card. */}
         <ChatDropZone
           className={cn('flex min-w-0 flex-col overflow-hidden', CHAT_COLUMN_FULL_HEIGHT, COMPOSER_ON_PHONE_FLOOR)}
           style={{
@@ -157,21 +155,14 @@ export const MainLayout: FC<MainLayoutProps> = ({
             ...toolbarVars,
           }}
         >
-          {/* Top fade scrim: the soft lower edge of the thread header. The header
-              is opaque now (ticket #38, R1), so this is solid to the header's
-              bottom (`--chat-toolbar-clear` is its height plus an 8px breath) and
-              fades over the next 1rem, so text scrolling up dissolves into the
-              band instead of meeting a hard line. Its solid stop used to be the
-              clearance less 4rem, which on a phone's two-row header left the
-              whole pill row over the fade, with the thread readable behind it. */}
+          {/* The soft lower edge of the thread header: solid down to the header's
+              bottom (`--chat-toolbar-clear` less its 8px breath), so nothing of the
+              thread reads behind the header, then fading over 1rem. */}
           <div
             aria-hidden="true"
             className="from-background pointer-events-none absolute inset-x-0 top-0 z-10 h-[calc(var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+4.125rem))+0.5rem)] sm:h-[calc(var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+3.625rem))+0.5rem)] bg-gradient-to-b from-[length:calc(var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+4.125rem))-0.5rem)] sm:from-[length:calc(var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+3.625rem))-0.5rem)] to-transparent"
           />
 
-          {/* The thread header: an opaque band in the page's tone over the top of
-              the chat plane. Sits inside the center column so it spans only the
-              chat, not the research panel (which has its own header). */}
           <ChatToolbar
             sessionTitle={currentConversationTitle}
             onNewSession={handleNewSession}
@@ -191,7 +182,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
                 className="bg-card/70 supports-[backdrop-filter]:bg-card/60 absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+4.125rem))] sm:top-[var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+3.625rem))] z-20 flex min-h-11 items-center gap-2 rounded-surface px-3 py-1.5 text-left backdrop-blur shadow-xs"
               >
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                  {documentDisplayName(peekedFile)}
+                  {documentTitle(peekedFile)}
                 </span>
                 <span className="text-muted-foreground shrink-0 text-xs">
                   {previewHidden ? tFiles('assignment.showFile') : tFiles('assignment.expandFile')}
@@ -226,26 +217,19 @@ export const MainLayout: FC<MainLayoutProps> = ({
               {/* What the agent's viewer actions move, for this page only (ADR-0144). */}
               <ViewerActionHost />
 
-              {/* Floating composer stack: overlays the bottom of the chat scroll
-              area instead of docking below it, so messages scroll behind the
-              translucent input. ChatArea pads its bottom to keep the last
-              message readable above it. The SAME column as the answer above it
-              (`thread-column.ts`): it used to be narrower, to read as a separate
-              object, and its edges then stood inside the answer's (ticket #38);
-              its glass surface is what sets it apart. */}
+              {/* The composer floats over the bottom of the chat scroll area, so messages
+              scroll behind it; ChatArea pads its bottom to keep the last one readable. */}
               <motion.div
                 ref={composerRef}
                 className="absolute inset-x-0 z-10 flex flex-col"
                 style={composerStyle}
                 {...composerMotion}
               >
-                {/* No sources warning - shown when no data sources or files available */}
                 <NoSourcesBanner isAuthenticated={isAuthenticated} />
 
                 {/* The budget, before it stops this person (lib/budgets/usage-notice.ts) */}
                 <ChatUsageNotice isAuthenticated={isAuthenticated} />
 
-                {/* Input Area - Using WebSocket mode for full HITL (human-in-the-loop) support */}
                 <InputArea
                   isAuthenticated={isAuthenticated}
                   connectionMode="websocket"
@@ -277,9 +261,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
         </ChatDropZone>
       </div>
 
-      {/* Overlay Panels - These slide over the content */}
-
-      {/* Sessions Panel (Left) - Only functional when authenticated */}
       <SessionsPanel
         sessions={sessions}
         selectedSessionId={currentConversationId}
@@ -288,7 +269,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
         onDeleteSession={handleDeleteSession}
         onDeleteAllSessions={handleDeleteAllSessions}
         onRenameSession={updateConversationTitle}
-        projectId={projectId ?? undefined}
         side={chatSide ? 'project' : 'personal'}
       />
     </div>

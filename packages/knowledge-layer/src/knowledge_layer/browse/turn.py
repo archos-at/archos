@@ -53,17 +53,24 @@ async def _readable_rows(search_config: Any) -> list[FileRow]:
     return await listed_rows(without_restricted(_scope_entries(search_config)))
 
 
-async def personal_shelf_rows(search_config: Any) -> list[FileRow] | None:
+def own_shelf_entries(search_config: Any) -> list[Any]:
     from agent.knowledge.restricted_collections import is_personal_shelf_collection
     from agent.knowledge.restricted_use import current_restricted_use
-    from agent.knowledge.restricted_use import note_collections_read
+    from agent.knowledge.restricted_use import reads_without_a_chat
 
     use = current_restricted_use()
-    entries = [
+    return [
         entry
         for entry in _scope_entries(search_config)
-        if is_personal_shelf_collection(entry.collection) and use is not None and use.allows(entry.collection)
+        if is_personal_shelf_collection(entry.collection)
+        and (use.allows(entry.collection) if use is not None else reads_without_a_chat(entry.collection))
     ]
+
+
+async def personal_shelf_rows(search_config: Any) -> list[FileRow] | None:
+    from agent.knowledge.restricted_use import note_collections_read
+
+    entries = own_shelf_entries(search_config)
     if not entries:
         return None
     note_collections_read(entry.collection for entry in entries)
@@ -97,24 +104,21 @@ class TurnRows:
 
 
 def turn_shelves() -> frozenset[str] | None:
-    try:
-        from agent.common.focus_file import get_turn_shelves
+    from agent.common.focus_file import get_turn_shelves
 
-        allowed = get_turn_shelves()
-    except Exception:  # noqa: BLE001 — no turn intent is a valid standalone run
-        return None
-    return frozenset(allowed) if allowed else None
+    return get_turn_shelves() or None
 
 
 def restrict_rows_to_turn(rows: Sequence[FileRow]) -> TurnRows:
     allowed = turn_shelves()
+    listed = (*USER_SHELVES, "personal") if any(row.shelf == "personal" for row in rows) else USER_SHELVES
     if not allowed:
-        return TurnRows(list(rows), USER_SHELVES)
+        return TurnRows(list(rows), listed)
     kept = [row for row in rows if row.shelf is None or row.shelf in allowed]
     if not kept:
-        return TurnRows(list(rows), USER_SHELVES)
-    own = tuple(shelf for shelf in USER_SHELVES if shelf in allowed)
-    own = own or tuple(shelf for shelf in KNOWN_SHELVES if shelf in allowed) or USER_SHELVES
+        return TurnRows(list(rows), listed)
+    own = tuple(shelf for shelf in listed if shelf in allowed)
+    own = own or tuple(shelf for shelf in KNOWN_SHELVES if shelf in allowed) or listed
     return TurnRows(kept, own, frozenset(allowed))
 
 

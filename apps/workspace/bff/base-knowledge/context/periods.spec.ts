@@ -49,9 +49,10 @@ describe('the periods an edition binds in', () => {
   })
 
   it('carries no periods when every binding holds on the day', () => {
-    expect(edition('edition:code-2-2019', '2021-01-01')?.periods).toHaveLength(1)
-    expect(edition('edition:code-2-2023', '2027-06-01')?.periods).toHaveLength(1)
-    expect(edition('edition:code-2-2023', '2027-06-01')?.bindings[0]).not.toHaveProperty('until')
+    const open = { editionId: 'edition:code-2-2023', law: law('§ 43'), territoryIds: ['XA-7'], validFrom: '2026-07-16', validTo: null }
+    const [, latest] = editionsOn({ ...held, bindings: [open] }, '2026-08-01')
+    expect(latest.bindings).toHaveLength(1)
+    expect(latest).not.toHaveProperty('periods')
   })
 
   it('carries what the relation that started an edition says of pending procedures, on every later day of its run', () => {

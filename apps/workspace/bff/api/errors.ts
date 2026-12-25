@@ -41,18 +41,14 @@ export class TemporaryConversationError extends ApiError {
 
 export class ConversationConfinedError extends ApiError {
   constructor(
-    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'taskBasis' | 'personalShelf',
+    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'taskBasis' | 'personalShelf' | 'connector',
     message: string
   ) {
     super(403, 'CONVERSATION_CONFINED', message, { action })
   }
 }
 
-export interface ConfidentialSource {
-  kind: 'folder' | 'project'
-  name: string
-  project?: string
-}
+export type ConfidentialSource = { kind: 'folder' | 'project'; name: string; project?: string } | { kind: 'connector' }
 
 export class ConfidentialReleaseRequiredError extends ApiError {
   constructor(message: string, readonly sources: ConfidentialSource[]) {
@@ -84,8 +80,8 @@ export class ResourceRightsLostError extends ApiError {
 }
 
 export class NotFoundError extends ApiError {
-  constructor(message = 'Not found') {
-    super(404, 'NOT_FOUND', message)
+  constructor(message = 'Not found', details?: unknown) {
+    super(404, 'NOT_FOUND', message, details)
   }
 }
 

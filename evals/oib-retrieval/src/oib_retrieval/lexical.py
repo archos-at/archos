@@ -5,12 +5,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from dataclasses import field
 
+from agent.common.german_text import DEFAULT_DF_CEILING_RATIO
 from oib_retrieval.corpus import Chunk
-
-try:
-    from agent.common.german_text import DEFAULT_DF_CEILING_RATIO
-except ImportError:  # pragma: no cover - the harness can run without the backend package
-    DEFAULT_DF_CEILING_RATIO = 0.25
 
 
 @dataclass

@@ -2,11 +2,12 @@
 
 import type { ExtraProps } from 'react-markdown'
 import { scrollToAnchor, useInPageAnchorRenderer } from './anchor-context'
-import { isInternalHref, useInternalLinkRenderer } from './internal-link-context'
+import { inAppPath, isInternalHref, useAppOrigin, useInternalLinkRenderer } from './internal-link-context'
 
 export function MarkdownLink({ href, children, node: _node, ...rest }: React.ComponentPropsWithoutRef<'a'> & ExtraProps) {
   const renderInPageAnchor = useInPageAnchorRenderer()
   const renderInternalLink = useInternalLinkRenderer()
+  const appOrigin = useAppOrigin()
   const extra = rest as Record<string, unknown>
   const footnoteRef = extra['data-footnote-ref'] as boolean | undefined
   const footnoteBackref = extra['data-footnote-backref'] as boolean | undefined
@@ -31,10 +32,11 @@ export function MarkdownLink({ href, children, node: _node, ...rest }: React.Com
       </a>
     )
   }
+  const inApp = renderInternalLink && inAppPath(href, appOrigin)
+  if (renderInternalLink && inApp) {
+    return <>{renderInternalLink({ href: inApp, children })}</>
+  }
   if (isInternalHref(href)) {
-    if (renderInternalLink) {
-      return <>{renderInternalLink({ href, children })}</>
-    }
     return (
       <a href={href} className="text-brand underline underline-offset-2 hover:opacity-80">
         {children}

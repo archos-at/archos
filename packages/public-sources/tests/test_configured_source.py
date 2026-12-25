@@ -51,6 +51,25 @@ def test_a_source_says_how_a_work_s_identifier_is_read_from_an_address_on_its_ho
         parse_inline_source(synthetic_source(identifiers={"xa_law_number": {"path": 2}}))
 
 
+def test_a_stored_configuration_carrying_retired_lookup_keys_is_still_read():
+    lookup = {
+        "language": "en",
+        "locus": {"units": [{"sign": "§", "forms": ["§"], "word": False}], "subsection": ["para"]},
+        "collections": [{"id": "code", "kind": "statute"}],
+        "wording": {"source": "Gazette", "subdivision": "province"},
+    }
+    old = {
+        **lookup,
+        "search_guidance": "Search terms.",
+        "collections": [{**lookup["collections"][0], "guide": "the code", "plannable": False}],
+    }
+
+    assert (
+        parse_inline_source(synthetic_source(lookup=old)).lookup
+        == parse_inline_source(synthetic_source(lookup=lookup)).lookup
+    )
+
+
 async def test_a_configured_source_passes_its_inline_fixtures():
     source = parse_inline_source(synthetic_source())
 
@@ -102,6 +121,49 @@ async def test_the_monitor_takes_a_baseline_then_reports_a_change_and_the_terms(
     assert moved.changed and moved.terms_changed
     assert "every building" in (moved.text or "")
     assert moved.anchors == ("para_1",)
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        synthetic_source(
+            monitor={"kind": "etag", "probe": {"operation": "document", "args": {"id": "code"}}},
+        ),
+        synthetic_source(
+            protocol="http_eli",
+            access={"eli": "https://gazette.xa.example/{work}", "args": {"work": "[a-z-]+"}},
+            monitor={"kind": "etag", "probe": {"operation": "expression", "args": {"work": "building-code"}}},
+            fixtures=[
+                {
+                    "name": "code",
+                    "operation": "expression",
+                    "args": {"work": "building-code"},
+                    "responses": {SYNTHETIC_URL: {"content_type": "text/html", "text": SYNTHETIC_PAGE}},
+                    "expect": {"title": "Building Code of Xanadu"},
+                }
+            ],
+        ),
+    ],
+    ids=["web_document", "http_eli"],
+)
+async def test_an_etag_monitor_asks_only_for_a_newer_page_and_keeps_what_it_saw(record):
+    etags = {"now": '"v1"'}
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.headers.get("if-none-match") == etags["now"]:
+            return httpx.Response(304)
+        return httpx.Response(
+            200, headers={"content-type": "text/html", "etag": etags["now"]}, content=SYNTHETIC_PAGE.encode()
+        )
+
+    source = parse_inline_source(record)
+    first = await probe(source, Seen(), inner=httpx.MockTransport(site))
+    same = await probe(source, first.current, inner=httpx.MockTransport(site))
+    assert first.current.etag == '"v1"'
+    assert (same.changed, same.current) == (False, first.current)
+
+    etags["now"] = '"v2"'
+    assert (await probe(source, same.current, inner=httpx.MockTransport(site))).changed
 
 
 async def test_a_terms_page_off_the_hosts_is_not_fetched():

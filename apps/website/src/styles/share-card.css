@@ -1,0 +1,7 @@
+.card-paper { fill: var(--surface); }
+.card-ink { fill: var(--ink); }
+
+.flow-kept, .flow-stopped, .flow-gate { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.flow-stopped { stroke: var(--markup); stroke-width: 2; }
+.flow-gate { stroke-width: 3; }
+.flow-end { fill: var(--markup); }
