@@ -1,7 +1,0 @@
----
-# area: administration
-# date: 2026-12-23
-fixes:
-  - >
-    On a long page of your office's settings, the menu on the left now stays in view while you scroll, instead of
-    scrolling away and leaving an empty strip.
