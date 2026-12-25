@@ -1522,7 +1522,6 @@
   "bff/upload-screening/service.spec.ts": 34,
   "bff/user-preferences/locale.spec.ts": 15,
   "bff/user-preferences/person-locale.spec.ts": 11,
-  "bff/user-preferences/use-show-reasoning-skills.spec.ts": 217,
   "bff/utils.spec.ts": 35,
   "bff/utils/in-pool.spec.ts": 26,
   "bff/utils/redirect-signal.spec.ts": 10,

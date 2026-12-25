@@ -248,7 +248,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           }
                           onErrorDismiss={controller.dismissErrorCard}
                           onErrorRetry={controller.handleErrorRetry}
-                          showReasoning={controller.showReasoningSkills}
                           author={messageAuthorship?.author}
                           grouped={messageAuthorship?.grouped}
                           currentUserId={controller.currentUserId}

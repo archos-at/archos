@@ -21,7 +21,6 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { useShowReasoningSkills } from '@/lib/user-preferences/use-show-reasoning-skills'
 import {
   isDisplayableMessage,
   isTransientConnectionError,
@@ -81,7 +80,6 @@ export function useChatAreaController({
   const tChat = useTranslations(chatCopy)
   const { user } = useAuth()
   const currentUserId = user?.id ?? null
-  const { showReasoningSkills } = useShowReasoningSkills()
 
   const {
     shared,
@@ -389,7 +387,6 @@ export function useChatAreaController({
     t,
     tCollaboration,
     currentUserId,
-    showReasoningSkills,
     shared,
     myRole,
     accessLost,

@@ -18,7 +18,6 @@ interface MessageRendererProps {
   projectId?: string | null
   onErrorDismiss?: (messageId: string) => void
   onErrorRetry?: (messageId: string) => void
-  showReasoning?: boolean
   author?: UserMessageAuthor
   grouped?: boolean
   currentUserId?: string | null
@@ -33,7 +32,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   projectId,
   onErrorDismiss,
   onErrorRetry,
-  showReasoning = false,
   author,
   grouped,
   currentUserId,
@@ -123,7 +121,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             degradedReasons={message.degradedReasons}
             skillsActivated={message.skillsActivated}
             skillsHidden={message.skillsHidden}
-            showReasoning={showReasoning}
             messageId={message.id}
             isStreaming={message.isStreaming}
             stopped={message.stopped === true}
@@ -216,7 +213,6 @@ const areMessageRendererPropsEqual = (
   prev.projectId === next.projectId &&
   prev.previousFindings === next.previousFindings &&
   sameFiles(prev.files, next.files) &&
-  prev.showReasoning === next.showReasoning &&
   prev.grouped === next.grouped &&
   prev.currentUserId === next.currentUserId &&
   prev.promptAddresseeName === next.promptAddresseeName &&
