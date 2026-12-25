@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { maxBuildingNumber } from '../components/project-intake-buildings'
 import { draftShouldWinInEditMode, type Answers, type IntakeDraft } from '../components/project-intake-helpers'
-import { pendingBindsFromDraft, type PendingRoleBind } from '../lib/pending-role-binds'
+import { pendingBindsFromDraft, withMovedBuildings, type PendingRoleBind } from '../lib/pending-role-binds'
 import { rebaseIntakeAnswers } from '../lib/rebase-intake-answers'
 
 interface UseProjectIntakeDraftOptions {
@@ -154,9 +154,10 @@ export function useProjectIntakeDraft({
     buildingCounter.current = Math.max(buildingCounter.current, maxBuildingNumber(rebased.buildings))
     setBuildings(rebased.buildings)
     setAnswers(pruneStaleConditionalAnswers(rebased.answers, definition))
+    updatePendingBinds((binds) => withMovedBuildings(binds, rebased.newIdOf))
     setBase({ profile: initialProfile, version: initialProfileVersion })
     toast.info(t('intake.conflictMerged'))
-  }, [loading, definition, initialProfile, initialProfileVersion, base, answers, buildings, t])
+  }, [loading, definition, initialProfile, initialProfileVersion, base, answers, buildings, updatePendingBinds, t])
 
   useEffect(() => {
     if (loading || !definition) return
