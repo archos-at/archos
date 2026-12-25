@@ -217,7 +217,7 @@ def _terminators(sheet: Sheet, index: int, reach: float) -> list[tuple[float, fr
     unit = ((bx - ax) / length, (by - ay) / length)
     found: list[tuple[float, float]] = []
     near = index_of(sheet).near_line((ax, ay), (bx, by)) - {index}
-    for other in index_of(sheet).touching(near, (ax, ay), unit, length, _ON_LINE_PT):
+    for other in index_of(sheet).touching(near, (ax, ay), unit, length, 2 * _ON_LINE_PT):
         ends = table.ends(other)
         along = _meeting(ends, bool(table.flags[other] & 2), (ax, ay), unit, length, reach)
         if along is not None:

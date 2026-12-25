@@ -3,5 +3,4 @@
 # date: 2026-12-25
 improvements:
   - >
-    Measuring rooms and walls on a plan with dense hatching or many dimensions is now several times faster.
-    The measurements themselves are unchanged.
+    Measuring rooms and walls on a plan with very dense hatching or thousands of dimensions is now several times faster.

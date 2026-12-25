@@ -39,7 +39,7 @@ LAYER_COVER = 0.7
 PATTERN_BEAT = 0.15
 HATCH_DEGREES = 10.0
 WIDE_BOUNDS = 0.3
-FACES_AT_ONCE = 256
+PAIRS_AT_ONCE = 300_000
 
 Side = tuple[int, int, tuple[float, float]]
 
@@ -116,10 +116,11 @@ class _Stretches:
 
     def pieces(self, mark: float, thin: bool, lo: float, hi: float) -> list[tuple[float, float]]:
         nearest = self.above if mark > 0 else self.below
+        beside = [at for at in range(bisect_left(self.breaks, lo), bisect_left(self.breaks, hi)) if nearest[at] == mark]
+        if not beside or (self.breaks[beside[-1] + 1] - self.breaks[beside[0]]) * self.metres < MIN_OVERLAP:
+            return []
         pieces: list[tuple[float, float]] = []
-        for at in range(bisect_left(self.breaks, lo), bisect_left(self.breaks, hi)):
-            if nearest[at] != mark:
-                continue
+        for at in beside:
             wall = self._wall_at(at, mark)
             if not (wall.thin if thin else wall.wide):
                 continue
@@ -173,8 +174,9 @@ def _bands_of(work: Linework, faces: _Faces, i: int, beside: _ParallelFaces) -> 
 
 def _parallels(faces: _Faces, reach: float) -> Iterator[tuple[int, _ParallelFaces]]:
     lines = np.array(faces.lines)
-    for start in range(0, len(lines), FACES_AT_ONCE):
-        strips = shapely.buffer(lines[start : start + FACES_AT_ONCE], reach, cap_style="flat")
+    faces_at_once = max(1, PAIRS_AT_ONCE // len(lines))
+    for start in range(0, len(lines), faces_at_once):
+        strips = shapely.buffer(lines[start : start + faces_at_once], reach, cap_style="flat")
         of, near = faces.tree.query(strips)
         of = of + start
         apart = np.abs(faces.angles[of] - faces.angles[near]) % 180
@@ -184,7 +186,8 @@ def _parallels(faces: _Faces, reach: float) -> Iterator[tuple[int, _ParallelFace
         first, last = np.vecdot(faces.p0[near] - origin, along), np.vecdot(faces.p1[near] - origin, along)
         middles = (faces.p0[near] + faces.p1[near]) / 2 - origin
         offsets = np.vecdot(middles, np.stack([-along[:, 1], along[:, 0]], axis=1))
-        beside = _ParallelFaces(offsets, np.round(offsets, 6), np.minimum(first, last), np.maximum(first, last), near)
+        rounded = np.array([round(offset, 6) for offset in offsets.tolist()])
+        beside = _ParallelFaces(offsets, rounded, np.minimum(first, last), np.maximum(first, last), near)
         bounds = np.searchsorted(of, np.arange(start, start + len(strips) + 1)).tolist()
         for at, (begin, end) in enumerate(pairwise(bounds), start):
             yield at, beside.where(slice(begin, end))
