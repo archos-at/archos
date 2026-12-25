@@ -1,6 +1,8 @@
+import assistants from '../i18n/pages/assistants'
 import buildingModel from '../i18n/pages/building-model'
 import type { Locale } from '../i18n/paths'
 import { curve, GATES, HEIGHT, strands, WIDTH } from './check-flow'
+import * as fan from './fan'
 import identity from './identity'
 import type { SharePage } from './share-card-path'
 import { outlined, wrapped } from './text-outline'
@@ -9,8 +11,8 @@ export const SHARE_CARD = { width: 1200, height: 630 } as const
 const LEFT = 64
 const HEADLINE = 68
 
-const headline = (text: string, width: number): string =>
-  wrapped(text, HEADLINE, width).map((line, i) => outlined(line, HEADLINE, LEFT, 164 + i * 76, 'card-ink')).join('')
+const headline = (text: string): string =>
+  wrapped(text, HEADLINE, SHARE_CARD.width - 2 * LEFT).map((line, i) => outlined(line, HEADLINE, LEFT, 164 + i * 76, 'card-ink')).join('')
 
 const flowDrawing = (): string => {
   const [across, down, top] = [SHARE_CARD.width / WIDTH, 0.78, 300]
@@ -27,8 +29,20 @@ const flowDrawing = (): string => {
   ].join('')
 }
 
+const fanDrawing = (): string => {
+  const [across, down, top] = [1.04, 0.62, 270]
+  const at = (y: number): number => top + y * down
+  const lines = fan.lines().map(({ kind, d }) => `<path class="fan-${kind}" d="${d}"/>`).join('')
+  return [
+    `<g transform="translate(${LEFT} ${top}) scale(${across} ${down})">${lines}</g>`,
+    `<circle class="card-ink" cx="${LEFT + 14}" cy="${at(fan.HEIGHT / 2)}" r="16"/>`,
+    `<circle class="fan-end" cx="${LEFT + fan.WIDTH * across}" cy="${at(fan.heightOf(fan.FOUND))}" r="12"/>`,
+  ].join('')
+}
+
 const CARDS: Record<SharePage, (locale: Locale) => string> = {
-  buildingModel: (locale) => flowDrawing() + headline(buildingModel[locale].hero.title, 1000),
+  assistants: (locale) => fanDrawing() + headline(assistants[locale].hero.title),
+  buildingModel: (locale) => flowDrawing() + headline(buildingModel[locale].hero.title),
 }
 
 export function shareCard(page: SharePage, locale: Locale): string {

@@ -4,7 +4,6 @@ import { profileAsTheLawShows } from '@/lib/project-intake/derivation-view'
 import { withoutSettledSpellings } from '@/lib/project-intake/same-statement'
 import { findProjectProfile, findProjectProfileInOrg, findProjectPromptView } from '@/lib/projects/repository'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { normalizeLegacyProfile, normalizeLegacyPromptView } from './legacy-names'
 import { buildProjectPromptView, cachedProjectPromptView } from './prompt-view'
 import type { ProjectProfile } from './types'
 import { loadUnreadableDocumentsSection } from './unreadable-section'
@@ -26,7 +25,7 @@ export async function loadProjectPromptView(
 async function viewWithDocuments(projectId: string, organizationId: string | null | undefined): Promise<string | null> {
   const profileView = async () => {
     const stored = await storedViewAsShown(projectId, organizationId)
-    return stored ? normalizeLegacyPromptView(stored).trim() : null
+    return stored ? stored.trim() : null
   }
   try {
     return await cachedProjectPromptView(projectId, organizationId, async () => {
@@ -53,7 +52,7 @@ async function storedViewAsShown(projectId: string, organizationId: string | nul
   if (!view) return view
   const { stored, gate } = await profileAndGate(projectId, organizationId)
   if (!stored) return view
-  const profile = normalizeLegacyProfile(stored) as ProjectProfile
+  const profile = stored as ProjectProfile
   const lawful = gate === null ? profile : profileAsTheLawShows(profile, projectIntakeDefinitionV1, gate)
   const shown = withoutSettledSpellings(lawful)
   return shown === profile ? view : buildProjectPromptView(shown)

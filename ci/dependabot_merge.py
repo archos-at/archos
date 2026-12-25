@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 
 USAGE = (
-    "usage: python3 ci/dependabot_merge.py <update-type> <directory> [<dependency-names>]\n"
+    "usage: python3 ci/dependabot_merge.py <update-type> <directory> [<dependency-names> [<group or branch>]]\n"
     "       gh api repos/OWNER/REPO/rules/branches/BASE | python3 ci/dependabot_merge.py rules"
 )
 
@@ -27,6 +27,11 @@ def decide(update_type: str, directory: str, dependencies: str = "") -> tuple[bo
     if update_type not in MERGES:
         return False, f"update type {update_type or 'unknown'} needs a person to read it"
     return True, f"{update_type.removeprefix('version-update:semver-')} update; merges when CI OK passes"
+
+
+def asks(merges: bool, group: str) -> bool:
+    """A held update waits in the next promotion's list; only a held security fix is worth a message."""
+    return not merges and "-security" in group
 
 
 GITHUB_ACTIONS_APP_ID = 15368
@@ -58,11 +63,12 @@ def main(argv: list[str]) -> int:
         print(f"ci_ok_required={'true' if ci_ok_required(rules) else 'false'}")
         print(f"reviews={required_reviews(rules)}")
         return 0
-    if len(argv) not in (3, 4):
+    if len(argv) not in (3, 4, 5):
         print(USAGE, file=sys.stderr)
         return 2
-    merge, reason = decide(*argv[1:])
+    merge, reason = decide(*argv[1:4])
     print(f"merge={'true' if merge else 'false'}")
+    print(f"ask={'true' if asks(merge, ''.join(argv[4:])) else 'false'}")
     print(f"reason={reason}")
     return 0
 

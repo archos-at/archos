@@ -1,5 +1,6 @@
 import 'server-only'
 import type { FetchLike } from '@modelcontextprotocol/client'
+import * as undici from 'undici'
 import { publicOnlyAgent } from '@/lib/llm-credentials/base-url'
 
 const MAX_ANSWER_BYTES = 8 * 1024 * 1024
@@ -33,7 +34,9 @@ export function openOutbound({ maxAnswerBytes = MAX_ANSWER_BYTES }: { maxAnswerB
       const reads = (init?.method ?? 'GET').toUpperCase() === 'GET'
       const headers = new Headers(init?.headers)
       headers.set('accept-encoding', 'identity')
-      return uncompressed(await fetch(url, { redirect: reads ? 'follow' : 'error', ...init, headers, dispatcher } as RequestInit))
+      // Node's own fetch speaks the dispatcher protocol of the undici inside it, not this package's. Bun's undici has no wrapper.
+      const through = 'Dispatcher1Wrapper' in undici ? new undici.Dispatcher1Wrapper(dispatcher) : dispatcher
+      return uncompressed(await fetch(url, { redirect: reads ? 'follow' : 'error', ...init, headers, dispatcher: through } as RequestInit))
     },
     close: () => dispatcher.destroy(),
   }

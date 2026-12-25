@@ -37,6 +37,17 @@ beforeEach(() => {
 })
 
 describe('the Persönlich | Projekt switch moves at once (the rail’s transition)', () => {
+  test('the person’s own side is ink and a project is paper, open and folded', () => {
+    const { unmount } = show('project')
+    expect(thumb()).toHaveClass('bg-sheet')
+    fireEvent.click(screen.getByTestId('rail-mode-personal'))
+    expect(thumb()).toHaveClass('bg-primary')
+    expect(screen.getByTestId('rail-mode-personal')).toHaveClass('text-primary-foreground')
+    unmount()
+    show('personal', ['p1'], true)
+    expect(screen.getByTestId('rail-mode-project')).toHaveClass('bg-primary')
+  })
+
   test('a click slides the thumb before the route lands, and navigates once', async () => {
     const user = userEvent.setup()
     show()

@@ -28,9 +28,9 @@ export const BACKFILL_JOB: Record<BackfillPhase, string> = {
 };
 export const BACKFILL_SESSION = "-c statement_timeout=0 -c lock_timeout=30s";
 export const BACKFILL_DEADLINE_MINUTES = 60;
-export const BACKFILL_DATABASES = ["app", "jobs"] as const;
+export const BACKFILL_DATABASES = ["app", "jobs", "files"] as const;
 export type BackfillDatabase = (typeof BACKFILL_DATABASES)[number];
-export const COUNT_DATABASES = [...BACKFILL_DATABASES, "checkpoints", "files"] as const;
+export const COUNT_DATABASES = [...BACKFILL_DATABASES, "checkpoints"] as const;
 export type CountDatabase = (typeof COUNT_DATABASES)[number];
 
 const PSQL_IMAGE = "postgres:17-alpine";
@@ -77,7 +77,6 @@ export const BACKEND_BACKFILL_ENV = [
   "FRONTEND_INTERNAL_URL",
   "INTERNAL_API_TOKEN",
   "FILES_URL",
-  "FILES_TOKEN",
   "FILES_GRANT_TOKEN",
   "FILES_ACTOR",
 ] as const;

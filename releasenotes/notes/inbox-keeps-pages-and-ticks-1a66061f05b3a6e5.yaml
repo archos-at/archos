@@ -1,0 +1,6 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    In a project's mail inbox, the mails you loaded with "Load more" and the ones you ticked stay when you open another mail.

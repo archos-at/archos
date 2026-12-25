@@ -16,13 +16,6 @@ const MAX_REFERENCE_CHARS = 120
 export const CALLOUT_KINDS = ['note', 'warning', 'deadline', 'tip'] as const
 export type AnswerCalloutKind = (typeof CALLOUT_KINDS)[number]
 
-export const LEGACY_CALLOUT_KIND: Readonly<Record<string, AnswerCalloutKind>> = {
-  hinweis: 'note',
-  achtung: 'warning',
-  frist: 'deadline',
-  tipp: 'tip',
-}
-
 export const ANSWER_KINDS = ['direct', 'walkthrough', 'ruling', 'handoff', 'work'] as const
 export type AnswerKind = (typeof ANSWER_KINDS)[number]
 
@@ -161,8 +154,7 @@ function sanitizeKind(input: unknown): AnswerKind | undefined {
 
 function sanitizeCallout(input: unknown): AnswerMetaCallout | undefined {
   if (!isRecord(input)) return undefined
-  const raw = typeof input.kind === 'string' ? input.kind : ''
-  const kind = Object.hasOwn(LEGACY_CALLOUT_KIND, raw) ? LEGACY_CALLOUT_KIND[raw]! : raw
+  const kind = typeof input.kind === 'string' ? input.kind : ''
   if (!(CALLOUT_KINDS as readonly string[]).includes(kind)) return undefined
   const text = trimmedText(input.text, MAX_TEXT_CHARS)
   if (!text) return undefined

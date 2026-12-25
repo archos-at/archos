@@ -368,7 +368,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_source_credentials.set_by', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_credentials.decision_source', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_credentials.set_at', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
-  { element: 'knowledge_source_credentials.replaced_at', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_monitor_states.record_id', consumer: PLATFORM_MONITOR, test: SOURCE_MONITOR },
   { element: 'knowledge_source_monitor_states.checked_at', consumer: PLATFORM_MONITOR, test: SOURCE_MONITOR },
   { element: 'knowledge_source_monitor_states.ok_at', consumer: PLATFORM_MONITOR, test: SOURCE_MONITOR },

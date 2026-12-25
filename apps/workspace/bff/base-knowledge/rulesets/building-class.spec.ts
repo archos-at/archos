@@ -11,7 +11,7 @@
  * Buildings: every input on a threshold, either side of it, or missing.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   BUILDING_CLASS_CASES,
@@ -89,7 +89,7 @@ describe('the OIB 2023 building class ruleset', () => {
     expect(buildingClassFromRuleset(open)).toEqual(deriveBuildingClass(open))
   })
 
-  it('agrees with the coded derivation on generated Buildings, missing inputs included', () => {
+  it('agrees with the coded derivation on generated Buildings, missing inputs included', async () => {
     const maybe = <T>(arbitrary: fc.Arbitrary<T>) =>
       fc.option(arbitrary, { nil: undefined, freq: 3 })
     const building = fc.record({
@@ -107,7 +107,7 @@ describe('the OIB 2023 building class ruleset', () => {
         fc.constantFrom<string[]>(['residential'], ['residential', 'garage'], ['office'], [])
       ),
     })
-    fc.assert(
+    await fc.assert(
       fc.property(building, (inputs) => {
         expect(buildingClassFromRuleset(inputs), JSON.stringify(inputs)).toEqual(
           deriveBuildingClass(inputs)

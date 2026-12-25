@@ -38,6 +38,9 @@ class DocumentSearchResponse(BaseModel):
     hits: list[DocumentSearchHit] = Field(
         default_factory=list, description="Matched documents (one per file), sorted by score descending"
     )
+    passage_limit_reached: bool = Field(
+        False, description="Passages were left unread, so documents that match may be missing from `hits`"
+    )
 
 
 _DocumentId = Annotated[

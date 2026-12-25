@@ -1,6 +1,0 @@
-{"expires": "drop after release 2027-W02",
-  "kind": "count",
-  "phase": "after-switch",
-  "database": "files",
-  "count": "count.sql"
-}

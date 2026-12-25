@@ -336,10 +336,9 @@ describe('a stopped answer says so after a reload', () => {
 })
 
 describe('a step stored before the English names', () => {
-  it('reads its lanes, its locator event and its degraded reason in English', () => {
+  it('reads its lanes and its locator event in English', () => {
     const formerAgentLane = 'office_piloti'
     const result = sanitizeProvenance({
-      degradedReasons: ['grundlage_unread'],
       thinkingSteps: [
         step({
           kind: 'sources',
@@ -369,7 +368,6 @@ describe('a step stored before the English names', () => {
         }),
       ],
     })
-    expect(result!.degradedReasons).toEqual(['basis_unread'])
     expect(result!.thinkingSteps![0].traceLanes!.map((lane) => [lane.key, lane.kind])).toEqual([
       ['building_law_ris', 'building_law'],
       [formerAgentLane, 'office'],

@@ -32,6 +32,7 @@ video {
 
   .ui-header {
     view-transition-name: ui-header;
+    transition: background-color var(--duration-base) var(--ease-settle);
   }
 
   .ui-nav .ui-nav-link[aria-current="page"]::after {

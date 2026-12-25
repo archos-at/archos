@@ -14,6 +14,9 @@ from starlette.types import Send
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import RequestContext
+from agent_host.health import HEALTH_PATH
+from agent_host.routes.documents_learned import LEARNED_PATH
+from agent_host.routes.drawing_renditions import DXF_RENDITION_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +34,9 @@ _WS_POLICY_VIOLATION = 1008
 
 _INTERNAL_TOKEN_HEADER_NAMES: tuple[bytes, ...] = (b"x-internal-token",)
 
+OPEN_HTTP_PATH_PREFIXES: tuple[str, ...] = (HEALTH_PATH,)
+FILES_CALLBACK_HTTP_PATHS: tuple[str, ...] = (LEARNED_PATH, DXF_RENDITION_PATH)
+
 
 def _path_matches(path: str, prefixes: tuple[str, ...]) -> bool:
     for prefix in prefixes:
@@ -46,8 +52,8 @@ def _header(headers: dict[bytes, bytes], name: str) -> str | None:
     return raw.decode("utf-8", errors="replace")
 
 
-def _is_internal_token_call(headers: dict[bytes, bytes]) -> bool:
-    secret = os.environ.get("INTERNAL_API_TOKEN")
+def _is_internal_token_call(headers: dict[bytes, bytes], token_env: str = "INTERNAL_API_TOKEN") -> bool:
+    secret = os.environ.get(token_env)
     if not secret:
         return False
     for name in _INTERNAL_TOKEN_HEADER_NAMES:
@@ -57,11 +63,32 @@ def _is_internal_token_call(headers: dict[bytes, bytes]) -> bool:
     return False
 
 
+def _user_type(scope: Scope) -> str | None:
+    user: dict[str, Any] = (scope.get("state") or {}).get("user") or {}
+    return user.get("type")
+
+
+def _carries_proof(scope: Scope, path: str, headers: dict[bytes, bytes]) -> bool:
+    return (
+        _user_type(scope) == "jwt"
+        or _is_internal_token_call(headers)
+        or _has_valid_envelope(headers)
+        or (path in FILES_CALLBACK_HTTP_PATHS and _is_internal_token_call(headers, "FILES_CALLBACK_TOKEN"))
+    )
+
+
 def _has_valid_envelope(headers: dict[bytes, bytes]) -> bool:
     envelope = _header(headers, REQUEST_CONTEXT_ENVELOPE_HEADER)
     sig = _header(headers, REQUEST_CONTEXT_ENVELOPE_SIG_HEADER)
     secret = os.environ.get("INTERNAL_API_TOKEN")
     return RequestContext.from_envelope(envelope, sig, secret) is not None
+
+
+async def _send_json(send: Send, status: int, body: dict[str, str]) -> None:
+    payload = json.dumps(body).encode()
+    headers = [[b"content-type", b"application/json"], [b"content-length", str(len(payload)).encode()]]
+    await send({"type": "http.response.start", "status": status, "headers": headers})
+    await send({"type": "http.response.body", "body": payload})
 
 
 class RequestContextEnvelopeMiddleware:
@@ -95,14 +122,21 @@ class RequestContextEnvelopeMiddleware:
             return
 
         path: str = scope.get("path", "")
-        exempt = self._exempt_http if scope_type == "http" else self._exempt_websocket
-        if _path_matches(path, exempt):
-            await self.app(scope, receive, send)
-            return
-
         headers: dict[bytes, bytes] = dict(scope.get("headers") or [])
 
-        if not self._needs_proof(scope) or _is_internal_token_call(headers) or _has_valid_envelope(headers):
+        if scope_type == "http" and not _path_matches(path, OPEN_HTTP_PATH_PREFIXES):
+            if not _carries_proof(scope, path, headers):
+                logger.warning("Rejecting http %s: no valid token, signed envelope or internal token", path)
+                await _send_json(send, 401, {"detail": "authentication required", "error": "authentication_required"})
+                return
+
+        exempt = self._exempt_http if scope_type == "http" else self._exempt_websocket
+        if (
+            _path_matches(path, exempt)
+            or not self._needs_envelope(scope)
+            or _is_internal_token_call(headers)
+            or _has_valid_envelope(headers)
+        ):
             await self.app(scope, receive, send)
             return
 
@@ -114,32 +148,14 @@ class RequestContextEnvelopeMiddleware:
         await self._reject(scope_type, receive, send)
 
     @staticmethod
-    def _needs_proof(scope: Scope) -> bool:
-        if scope["type"] == "websocket":
-            return True
-        user: dict[str, Any] = (scope.get("state") or {}).get("user") or {}
-        return user.get("type") == "jwt"
+    def _needs_envelope(scope: Scope) -> bool:
+        return scope["type"] == "websocket" or _user_type(scope) == "jwt"
 
     @staticmethod
     async def _reject(scope_type: str, receive: Receive, send: Send) -> None:
         if scope_type == "http":
-            payload = json.dumps(
-                {
-                    "detail": "missing or invalid X-Request-Context envelope",
-                    "error": "context_envelope_required",
-                }
-            ).encode()
-            await send(
-                {
-                    "type": "http.response.start",
-                    "status": 403,
-                    "headers": [
-                        [b"content-type", b"application/json"],
-                        [b"content-length", str(len(payload)).encode()],
-                    ],
-                }
-            )
-            await send({"type": "http.response.body", "body": payload})
+            body = {"detail": "missing or invalid X-Request-Context envelope", "error": "context_envelope_required"}
+            await _send_json(send, 403, body)
             return
 
         message = await receive()

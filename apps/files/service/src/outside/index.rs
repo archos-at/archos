@@ -76,14 +76,13 @@ const STEMMED_FIELD: &str = "text_stem";
 const CONTENT_HASH_FIELD: &str = "content_hash";
 const READ_FROM_A_DIGEST: [&str; 1] = ["ifc"];
 const STEMMER_LANGUAGE: &str = "german";
-const KEYWORD_FIELDS: [&str; 46] = [
+const KEYWORD_FIELDS: [&str; 35] = [
     "approved_by",
     "authored_by",
     "chunk_id",
     "chunking",
     "clause_id",
     "clause_ids",
-    "clause_parent_id",
     "clause_path",
     "clause_title",
     "content_type",
@@ -96,7 +95,6 @@ const KEYWORD_FIELDS: [&str; 46] = [
     "file_name",
     "folder_ancestors",
     "grid_document_id",
-    "guideline",
     "kind",
     "knowledge_edition_id",
     "licence_class",
@@ -105,32 +103,21 @@ const KEYWORD_FIELDS: [&str; 46] = [
     "page_label",
     "paragraph_refs",
     "producer",
-    "project_facts.bauweise",
-    "project_facts.bundesland",
     "project_facts.construction_method",
     "project_facts.federal_state",
-    "project_facts.nutzungen",
     "project_facts.uses",
-    "project_facts.vorhabensart",
     "project_facts.work_type",
     "project_status",
-    "punkt_id",
-    "punkt_parent_id",
-    "punkt_path",
-    "punkt_title",
     "references",
-    "richtlinie",
     "source_format",
     "tags",
     "topics",
 ];
-const INTEGER_FIELDS: [&str; 12] = [
+const INTEGER_FIELDS: [&str; 10] = [
     "chunk_ordinal",
     "clause_depth",
     "indexed_at",
     "project_facts.building_class",
-    "project_facts.gebaeudeklasse",
-    "punkt_depth",
     "reading_order",
     "section_order",
     "section_part",
@@ -880,8 +867,8 @@ mod index_rules {
     #[test]
     fn every_payload_index_is_named_once() {
         let names: BTreeSet<&str> = wanted_fields().into_iter().map(|(field, _, _)| field).collect();
-        assert_eq!(names.len(), 63);
-        assert_eq!(wanted_fields().len(), 63);
+        assert_eq!(names.len(), 50);
+        assert_eq!(wanted_fields().len(), 50);
     }
 
     #[test]
