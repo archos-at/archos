@@ -17,7 +17,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
-    fileUpload: { acceptedTypes: '.pdf', acceptedMimeTypes: ['application/pdf'], maxTotalSizeMB: 1, maxFileSize: 1, maxTotalSize: 1, maxFileCount: 1 },
+    fileUpload: { acceptedTypes: '.pdf', acceptedMimeTypes: ['application/pdf'], maxFileSize: 1, maxTotalSize: 1, maxFileCount: 1 },
   }),
 }))
 

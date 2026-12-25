@@ -241,6 +241,17 @@ describe('ChatToolbar', () => {
       expect(mockUpdateConversationTitle).not.toHaveBeenCalled()
     })
 
+    test('a name that arrives while the field stands untouched is kept when the field is left', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<ChatToolbar sessionTitle="Wie hoch darf" />)
+
+      await user.click(screen.getByRole('button', { name: /Wie hoch darf/ }))
+      rerender(<ChatToolbar sessionTitle="Gebäudehöhe im Bauland" />)
+      await user.tab()
+
+      expect(mockUpdateConversationTitle).not.toHaveBeenCalled()
+    })
+
     test('rename is not offered without an active session', async () => {
       mockCurrentSessionId = null
       mockSharingState = SHARED_STATE // keep the menu itself around

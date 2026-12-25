@@ -90,15 +90,6 @@ export const research: typeof en.research = {
     },
   },
 
-
-
-
-
-  fileCard: {
-    lines: '{count, plural, one {# Zeile} other {# Zeilen}}',
-    content: 'Inhalt',
-  },
-
   fileSourceCard: {
     statusUploading: 'Wird hochgeladen...',
     statusIngesting: 'Wird gelesen',
@@ -106,11 +97,8 @@ export const research: typeof en.research = {
     statusError: 'Fehler',
     statusHeld: 'Zurückgehalten',
     statusStored: 'Abgelegt',
-    statusDeleting: 'Wird gelöscht...',
     statusCanceled: 'Abgebrochen',
     dismiss: '{title} ausblenden',
-    expiryPending: 'Löschung ausstehend – erneut hochladen',
-    expiresIn: 'Läuft in {minutes} Min. ab',
     deleteDisabled: '{title} löschen (deaktiviert)',
     delete: '{title} löschen',
     waitUpload: 'Warten Sie, bis der Upload abgeschlossen ist',

@@ -4,6 +4,7 @@ import type { OpenQuestions } from '@/features/chat/agent-questions'
 import type { useFileUpload } from '@/features/documents'
 import { photoIntake, prepareSitePhotos } from '@/features/documents/lib/site-photo'
 import { useAppConfig } from '@/shared/context'
+import { filesMeant } from '@/shared/utils/clipboard-files'
 import { useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
 import { researchCopy } from '@/i18n/namespaces/research'
@@ -121,7 +122,7 @@ export function useComposerAttachments({
 
   const handlePaste = useCallback(
     (e: ClipboardEvent<HTMLTextAreaElement>) => {
-      const files = Array.from(e.clipboardData?.files ?? [])
+      const files = filesMeant(e.clipboardData)
       if (files.length === 0) return
       e.preventDefault()
       void handleFilesSelected(files)

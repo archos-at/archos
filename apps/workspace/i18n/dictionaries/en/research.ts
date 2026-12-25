@@ -85,15 +85,6 @@ export const research = {
     },
   },
 
-
-
-
-
-  fileCard: {
-    lines: '{count, plural, one {# line} other {# lines}}',
-    content: 'Content',
-  },
-
   fileSourceCard: {
     statusUploading: 'Uploading...',
     statusIngesting: 'Reading',
@@ -101,11 +92,8 @@ export const research = {
     statusError: 'Error',
     statusHeld: 'Held back',
     statusStored: 'Filed',
-    statusDeleting: 'Deleting...',
     statusCanceled: 'Canceled',
     dismiss: 'Dismiss {title}',
-    expiryPending: 'Deletion Pending - Reupload',
-    expiresIn: 'Expires in {minutes} min',
     deleteDisabled: 'Delete {title} (disabled)',
     delete: 'Delete {title}',
     waitUpload: 'Wait for upload to complete',

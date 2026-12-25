@@ -1,7 +1,8 @@
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { ChatDropZone } from './chat-drop-zone'
 import { resetThreadSharing } from '@/shared/collaboration/thread-sharing'
@@ -22,6 +23,7 @@ const mockSetComposerSubject = vi.fn((next: ComposerSubject | null) => {
   mockComposerSubject = next
 })
 let mockDrafts: Record<string, string> = {}
+let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
@@ -57,6 +59,10 @@ function mockChatState() {
     composerSubject: mockComposerSubject,
     setComposerSubject: mockSetComposerSubject,
     composerDrafts: mockDrafts,
+    composerMentions: mockMentions,
+    setComposerMentions: (id: string, mentions: DraftMention[]) => {
+      mockMentions = { ...mockMentions, [id]: mentions }
+    },
     getComposerDraft: (id: string) => mockDrafts[id] ?? '',
     setComposerDraft: (id: string, text: string) => {
       if (text === '') {
@@ -67,6 +73,7 @@ function mockChatState() {
     },
     clearComposerDraft: (id: string) => {
       delete mockDrafts[id]
+      delete mockMentions[id]
     },
   }
 }
@@ -132,7 +139,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -207,6 +213,7 @@ describe('InputArea', () => {
     mockComposerPrefill = null
     mockComposerSubject = null
     mockDrafts = {}
+    mockMentions = {}
     mockKnowledgeLayerAvailable = true
     mockSourceCatalog = { phase: 'ready' }
     mockIsStreaming = false
@@ -363,6 +370,38 @@ describe('InputArea', () => {
       disabled: false,
       refusal: `${PRODUCT_NAME} is answering. Attach files once the answer is complete.`,
     })
+  })
+
+  const pasteInto = (field: HTMLElement, files: File[], html: string) =>
+    fireEvent.paste(field, {
+      clipboardData: { files, getData: (type: string) => (type === 'text/html' ? html : '') },
+    })
+
+  test('cells copied from a spreadsheet are pasted as text, not as the picture of them', async () => {
+    render(<InputArea isAuthenticated={true} />)
+
+    const leftToTheField = pasteInto(
+      screen.getByRole('textbox'),
+      [new File(['png'], 'image.png', { type: 'image/png' })],
+      '<table><tr><td>Raum</td><td>12 m²</td></tr></table>'
+    )
+
+    expect(leftToTheField).toBe(true)
+    await Promise.resolve()
+    expect(mockUploadFiles).not.toHaveBeenCalled()
+  })
+
+  test('a copied file is attached', async () => {
+    render(<InputArea isAuthenticated={true} />)
+
+    const leftToTheField = pasteInto(
+      screen.getByRole('textbox'),
+      [new File(['%PDF'], 'plan.pdf', { type: 'application/pdf' })],
+      ''
+    )
+
+    expect(leftToTheField).toBe(false)
+    await waitFor(() => expect(mockUploadFiles).toHaveBeenCalled())
   })
 
   test('is no drop target for a reader who is not signed in', () => {

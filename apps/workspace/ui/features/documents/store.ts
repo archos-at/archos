@@ -172,7 +172,7 @@ export const useDocumentsStore = create<DocumentsStore>()(
             const serverFileIds = new Set(files.map((f) => f.file_id))
             const serverFileNames = new Set(files.map((f) => f.file_name))
             const tombstoneIds = state.recentlyDeletedIds
-            const transientStatuses = new Set(['uploading', 'ingesting', 'deleting', 'canceled'])
+            const transientStatuses = new Set(['uploading', 'ingesting', 'canceled'])
             const preservedTransient = state.trackedFiles.filter(
               (f) =>
                 f.collectionName === collectionName &&

@@ -24,18 +24,11 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1e6,
       maxTotalSize: 100 * 1e6,
       maxFileCount: 10,
     },
   }),
-}))
-
-vi.mock('../constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../constants')>()),
-  ACCEPTED_FILE_TYPES: '.pdf,.docx,.txt',
-  MAX_FILE_SIZE: 10 * 1e6, // 10 MB, decimal like the server
 }))
 
 describe('FileUploadZone', () => {

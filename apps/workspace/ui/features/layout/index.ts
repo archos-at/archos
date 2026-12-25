@@ -1,34 +1,3 @@
-export {
-  MainLayout,
-  SessionsPanel,
-  ChatArea,
-  InputArea,
-} from './components'
-
-export {
-} from './components'
-
-export {
-} from './components'
-export type { FileInfo } from './components'
-
-export {
-  FileSourcesTab,
-  FileSourceCard,
-} from './components'
-
-export {
-  DeleteFileConfirmationModal,
-  DeleteSessionConfirmationModal,
-} from './components'
-
-export type { DataSource, DataSourceCategory } from './data-sources'
-
+export { MainLayout } from './components/MainLayout'
 export { useLayoutStore } from './store'
-
-export type {
-  LayoutState,
-  LayoutActions,
-  LayoutStore,
-  ThemeMode,
-} from './types'
+export type { ThemeMode } from './types'

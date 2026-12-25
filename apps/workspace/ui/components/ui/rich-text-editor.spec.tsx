@@ -41,6 +41,21 @@ describe('RichTextEditor', () => {
     expect(uploadImage).not.toHaveBeenCalled()
   })
 
+  test('takes cells copied from a spreadsheet as text, not as the picture of them', async () => {
+    const uploadImage = vi.fn(async () => ({ src: '/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d72' }))
+    setup({ uploadImage })
+    const files = [new File(['png'], 'image.png', { type: 'image/png' })]
+    const paste = (html: string) =>
+      fireEvent.paste(screen.getByTestId('editor'), { clipboardData: { files, types: ['text/html'], getData: (type: string) => (type === 'text/html' ? html : '') } })
+    await screen.findByTestId('editor')
+
+    paste('<table><tr><td>Raum</td><td>12 m²</td></tr></table>')
+    expect(uploadImage).not.toHaveBeenCalled()
+
+    paste('<img src="https://example.org/plan.png">')
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1))
+  })
+
   test('says while an image uploads, and drops one that lands after the text was cleared', async () => {
     let finish: (value: { src: string }) => void = () => undefined
     const uploadImage = vi.fn(() => new Promise<{ src: string }>((resolve) => (finish = resolve)))

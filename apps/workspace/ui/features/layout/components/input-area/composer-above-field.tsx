@@ -105,12 +105,6 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         )}
       </AnimatePresence>
 
-      {/* The destination of the chips above — the composer attaches to the
-                PRIVATE SESSION and cannot be told otherwise, unlike the sources
-                panel, which offers the project corpus as well. Stated in the same
-                words the panel uses (shared primitive), so a user who has seen both
-                surfaces reads one vocabulary rather than two. */}
-
       {/* The narrow card's way to the manage-files sheet: below `@sm` the file
                 count leaves the action row. Not for a viewer, for whom the count is
                 disabled too: what it opens is the write surface. */}

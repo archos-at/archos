@@ -3682,40 +3682,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/project-intake/components/document-hand-in.tsx",
-    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/components/document-hand-in.tsx",
-    "to": "ui/features/documents/lib/zip-types.ts",
-    "unresolvedTo": "@/features/documents/lib/zip-types",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/project-intake/components/evidence-chips.tsx",
     "to": "ui/features/chat/components/SourcePreview.tsx",
     "unresolvedTo": "@/features/chat/components/SourcePreview",
@@ -4136,24 +4102,6 @@
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/project-intake/components/question-section.tsx",
-    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
-    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {

@@ -151,16 +151,18 @@ function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailCh
 
 function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: string | null, by: 'keys' | 'leaving') => void }): JSX.Element {
   const t = useTranslations(navCopy)
-  const [title, setTitle] = useState(chat.title)
+  const [openedTitle] = useState(chat.title)
+  const [title, setTitle] = useState(openedTitle)
+  const typed = title === openedTitle ? null : title
   return (
     <input
       autoFocus
       value={title}
       onChange={(event) => setTitle(event.target.value)}
       onFocus={(event) => event.target.select()}
-      onBlur={() => onDone(title, 'leaving')}
+      onBlur={() => onDone(typed, 'leaving')}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') onDone(title, 'keys')
+        if (event.key === 'Enter') onDone(typed, 'keys')
         if (event.key === 'Escape') onDone(null, 'keys')
       }}
       aria-label={t('chatRenameInput')}
