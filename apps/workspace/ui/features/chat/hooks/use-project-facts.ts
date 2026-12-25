@@ -35,21 +35,18 @@ export function invalidateProjectFacts(projectId: string | null): void {
   void load(projectId)
 }
 
-export const resetProjectFactsCache = (): void => {
-  entries.clear()
-  notify()
-}
-
 export function useProjectFacts(projectId: string | null | undefined, profile?: unknown): ProjectFactResolver | null {
   const entry = useSyncExternalStore(
     subscribe,
     () => (projectId ? entries.get(projectId) : undefined),
     () => undefined
   )
-  const fetchNeeded = profile === undefined && Boolean(projectId) && entry === undefined
+  const wanted = profile === undefined
   useEffect(() => {
-    if (fetchNeeded && projectId && !entries.has(projectId)) void load(projectId)
-  }, [fetchNeeded, projectId])
+    if (!wanted || !projectId) return
+    const known = entries.get(projectId)
+    if (!known || known.state === 'failed') void load(projectId)
+  }, [wanted, projectId])
   if (profile !== undefined) return fixedResolver(profile)
   return entry?.state === 'ready' ? entry.resolve : null
 }

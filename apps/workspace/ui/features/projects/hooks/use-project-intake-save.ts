@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { projectTourUrl } from '@/lib/onboarding/product-tour'
 import { motionDeliberate, useMotionToken } from '@/components/motion'
+import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
 
 import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
@@ -90,6 +91,7 @@ export function useProjectIntakeSave({
         if (res.status === 409 || res.status === 403) throw await saveRefusal(res, t)
         throw new Error('Failed to save')
       }
+      invalidateProjectFacts(projectId)
 
       const refused = await sendPendingBinds(projectId, pendingBindsRef.current)
       if (refused.length > 0) {

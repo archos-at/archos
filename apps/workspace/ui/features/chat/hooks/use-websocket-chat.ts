@@ -409,13 +409,15 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
       }
-      afterTemporarySettled(conversationId, () =>
+      const isWanted = () => useChatStore.getState().turns[messageId]?.phase === 'running'
+      afterTemporarySettled(conversationId, () => {
+        if (!isWanted()) return
         afterConnectorChoicesSaved(conversationId, {
-          isWanted: () => useChatStore.getState().turns[messageId]?.phase === 'running',
+          isWanted,
           start: () => ensureDriver(conversationId).ask(question),
           hold: () => hooksRef.current.onConnectorsNotSaved(conversationId, messageId),
         })
-      )
+      })
       return true
     },
     [addErrorCard, ensureDriver]
