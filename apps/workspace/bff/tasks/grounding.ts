@@ -5,7 +5,6 @@ const MAX_GROUNDING_GUIDELINES = 10
 const MAX_LABEL_CHARS = 256
 
 export const GUIDELINE_KINDS = ['norm', 'document'] as const
-export type GuidelineKind = (typeof GUIDELINE_KINDS)[number]
 
 export const groundingDocumentSchema = z
   .object({
