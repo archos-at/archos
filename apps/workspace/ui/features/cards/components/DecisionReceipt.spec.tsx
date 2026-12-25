@@ -154,6 +154,19 @@ describe('a proposed change to the decision log, in the chat', () => {
     expect(container).not.toHaveTextContent('Replaces')
   })
 
+  it('says who is asked when somebody says that one is over, and what the answer settles', async () => {
+    const [{ decisionId, revision }] = (demo('answer').payload.input as { body: { answers: { decisionId: string; revision: number }[] } }).body.answers
+    const said = { byName: 'Timo Kern', askedName: 'Anna Berger', at: '2026-10-12T09:00:00.000Z', note: 'Zu teuer' }
+    const stored = (saidOver: typeof said | null) => demo('answer').decisions!.map((one) => (one.id === decisionId ? { ...one, standing: 'confirmed' as const, confirmedByName: 'Anna Berger', saidOver } : one))
+    const { container, unmount } = showBody('answer', { answers: [{ decisionId, revision, answer: 'says_over', note: 'Zu teuer' }] }, stored(null))
+    expect(await screen.findByText('This no longer holds')).toBeInTheDocument()
+    expect(container).toHaveTextContent('Reason givenZu teuerAnna Berger is asked. Until they answer, the decision goes on holding.')
+    unmount()
+    const answered = showBody('answer', { answers: [{ decisionId, revision, answer: 'still_holds' }] }, stored(said))
+    expect(await screen.findByText('This still holds')).toBeInTheDocument()
+    expect(answered.container).toHaveTextContent('Reason givenZu teuerTimo Kern says it no longer holds. This answer settles that.')
+  })
+
   it('names what is attached and what is taken off', async () => {
     show('attach')
     expect((await screen.findByText('Added')).parentElement).toHaveTextContent('Variantenvergleich Fassade')
@@ -174,11 +187,12 @@ describe('a proposed change to the decision log, in the chat', () => {
   })
 
   it('shows every field a new decision and a decided question store', async () => {
-    const [clinker, sheet] = [demo('correct').decisions![0]!, demo('record').targets!.find(({ type }) => type === 'document')!]
-    const whole = everyRecordedField({ document: sheet.id, attached: sheet.id, earlier: clinker.id })
-    const first = showBody('record', whole.body)
+    const [clinker, base] = [demo('correct').decisions![0]!, demo('answer').decisions!.find(({ number }) => number === 6)!]
+    const [sheet] = [demo('record').targets!.find(({ type }) => type === 'document')!]
+    const whole = everyRecordedField({ document: sheet.id, attached: sheet.id, earlier: clinker.id, beside: base.id })
+    const first = showBody('record', whole.body, [clinker, base])
     await screen.findByText('Fassade in Lärche')
-    for (const part of [...whole.read, 'Oct 12, 2026', 'Internal', 'Variantenvergleich Fassade', clinker.statement]) expect(first.container).toHaveTextContent(part)
+    for (const part of [...whole.read, 'Oct 12, 2026', 'Internal', 'Variantenvergleich Fassade', clinker.statement, `Goes on holding beside itNo. 6: ${base.statement}`]) expect(first.container).toHaveTextContent(part)
     first.unmount()
 
     const decided = everyDecidedField(1)

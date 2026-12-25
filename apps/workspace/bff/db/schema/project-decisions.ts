@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import {
+  ACTS_OF_A_PERSON,
   DECISION_ACTS,
   DECISION_SOURCES,
   DECISION_DOCUMENT_KINDS,
@@ -11,6 +12,7 @@ import {
   MAX_DECISION_REASON,
   MAX_DECISION_SOURCE,
   MAX_DECISION_STATEMENT,
+  MAX_OVER_NOTE,
   type DecisionAct,
   type DecisionSource,
   type DecisionDocumentKind,
@@ -44,6 +46,10 @@ export const projectDecisions = pgTable(
     returnedAt: timestamp('returned_at', { withTimezone: true }),
     confirmedBy: text('confirmed_by'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    overSaidBy: text('over_said_by'),
+    overSaidAt: timestamp('over_said_at', { withTimezone: true }),
+    overNote: text('over_note'),
+    overAskedUserId: text('over_asked_user_id'),
     internal: boolean('internal').notNull().default(false),
     revision: integer('revision').notNull().default(1),
     createdBy: text('created_by').notNull(),
@@ -69,6 +75,10 @@ export const projectDecisions = pgTable(
     ),
     onePersonAsked: check('project_decisions_one_person_asked', sql`${table.status} <> 'unconfirmed' OR ${table.askedUserId} IS NOT NULL`),
     returnedWhileAsked: check('project_decisions_returned_while_asked', sql`${table.returnedAt} IS NULL OR ${table.status} = 'unconfirmed'`),
+    overWhileConfirmed: check(
+      'project_decisions_over_while_confirmed',
+      sql`num_nonnulls(${table.overSaidBy}, ${table.overSaidAt}, ${table.overAskedUserId}) IN (0, 3) AND (${table.overSaidBy} IS NULL OR ${table.status} = 'confirmed') AND (${table.overNote} IS NULL OR (${table.overSaidBy} IS NOT NULL AND char_length(${table.overNote}) <= ${max(MAX_OVER_NOTE)}))`
+    ),
     oneDecider: check('project_decisions_one_decider', sql`${table.decidedByUserId} IS NULL OR ${table.decidedByName} IS NULL`),
     appliesToLength: check(
       'project_decisions_applies_to_length',
@@ -109,10 +119,38 @@ export const projectDecisionReplacements = pgTable(
 )
 export type ProjectDecisionReplacementRow = typeof projectDecisionReplacements.$inferSelect
 
+export const projectDecisionPairs = pgTable(
+  'project_decision_pairs',
+  {
+    organizationId: text('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    decisionId: uuid('decision_id').notNull(),
+    besideId: uuid('beside_id').notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: 'project_decision_pairs_pkey', columns: [table.decisionId, table.besideId] }),
+    decisionFk: foreignKey({
+      name: 'project_decision_pairs_decision_fk',
+      columns: [table.decisionId, table.projectId, table.organizationId],
+      foreignColumns: [projectDecisions.id, projectDecisions.projectId, projectDecisions.organizationId],
+    }).onDelete('cascade'),
+    besideFk: foreignKey({
+      name: 'project_decision_pairs_beside_fk',
+      columns: [table.besideId, table.projectId, table.organizationId],
+      foreignColumns: [projectDecisions.id, projectDecisions.projectId, projectDecisions.organizationId],
+    }).onDelete('cascade'),
+    besideIdx: index('idx_project_decision_pairs_beside').on(table.besideId),
+    organizationIdx: index('idx_project_decision_pairs_organization_id').on(table.organizationId),
+    storedOnce: check('project_decision_pairs_stored_once', sql`${table.decisionId} < ${table.besideId}`),
+  })
+)
+
 export interface DecisionBefore {
   readonly fields?: Record<string, string | null>
   readonly replaces?: readonly string[]
+  readonly beside?: readonly string[]
   readonly endedFor?: string
+  readonly note?: string
 }
 
 export const projectDecisionEvents = pgTable(
@@ -140,7 +178,7 @@ export const projectDecisionEvents = pgTable(
     sourceKnown: check('project_decision_events_source_known', sql`${table.decisionSource} IN (${list(DECISION_SOURCES)})`),
     agentNeverAnswers: check(
       'project_decision_events_agent_never_answers',
-      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN ('confirmed', 'passed_on', 'denied', 'outdated', 'returned', 'taken_back', 'held_again'))`
+      sql`NOT (${table.decisionSource} = 'agent' AND ${table.act} IN (${list(ACTS_OF_A_PERSON)}))`
     ),
   })
 )

@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { projectDecisions, type ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
-import { waitingFor, within, type DecisionScope } from './repository'
+import { waitingFor, within, type DecisionScope } from './reach'
 
 export type AwaitedDecision = Pick<ProjectDecisionRow, 'id' | 'projectId' | 'number' | 'folder' | 'statement' | 'createdAt' | 'remindedAt'> & { askedUserId: string }
 
@@ -68,6 +68,14 @@ export async function markReminded({ organizationId, projectId, id, askedUserId,
       .returning({ id: projectDecisions.id })
   )
   return marked.length > 0
+}
+
+/** Everybody who still has to say whether one that holds is over. */
+export async function askedWhetherOver(scope: DecisionScope): Promise<string[]> {
+  const rows = await withTenant({ organizationId: scope.organizationId }, () =>
+    getDb().selectDistinct({ userId: projectDecisions.overAskedUserId }).from(projectDecisions).where(and(within(scope), isNotNull(projectDecisions.overAskedUserId)))
+  )
+  return rows.flatMap(({ userId }) => userId ?? [])
 }
 
 export interface WaitingDecisions {

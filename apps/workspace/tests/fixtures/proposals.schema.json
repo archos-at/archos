@@ -1954,6 +1954,13 @@
                   "withoutProof": {
                     "type": "boolean"
                   },
+                  "confirmedByName": {
+                    "description": "Who stood behind it. On an `outdated` one: it held once and was ended; null there means that it was never confirmed.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "internal": {
                     "type": "boolean"
                   },
@@ -2028,6 +2035,47 @@
                       ]
                     }
                   },
+                  "beside": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "decisionId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "number": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "statement": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "confirmed": {
+                          "type": "boolean"
+                        },
+                        "holds": {
+                          "type": "boolean",
+                          "description": "Confirmed, and nothing confirmed takes its place."
+                        }
+                      },
+                      "required": [
+                        "decisionId",
+                        "number",
+                        "statement",
+                        "confirmed",
+                        "holds"
+                      ]
+                    },
+                    "description": "What holds beside it because a person said so, such as a rule and its exception. Both name each other. Only what holds."
+                  },
                   "alongside": {
                     "type": "array",
                     "items": {
@@ -2063,6 +2111,46 @@
                         "appliesTo"
                       ]
                     }
+                  },
+                  "saidOver": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "byName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "askedName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "byName",
+                          "askedName",
+                          "at",
+                          "note"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Somebody said that it is over, and `askedName` is asked. It goes on holding until that person ends it or says that it still holds."
                   },
                   "sources": {
                     "type": "array",
@@ -2184,13 +2272,16 @@
                   "decidedByName",
                   "decidedOn",
                   "withoutProof",
+                  "confirmedByName",
                   "internal",
                   "readByNames",
                   "createdByName",
                   "questionByName",
                   "askedName",
                   "replaces",
+                  "beside",
                   "alongside",
+                  "saidOver",
                   "sources",
                   "revision"
                 ]
@@ -3697,6 +3788,13 @@
                       "withoutProof": {
                         "type": "boolean"
                       },
+                      "confirmedByName": {
+                        "description": "Who stood behind it. On an `outdated` one: it held once and was ended; null there means that it was never confirmed.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "internal": {
                         "type": "boolean"
                       },
@@ -3771,6 +3869,47 @@
                           ]
                         }
                       },
+                      "beside": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "decisionId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "number": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "statement": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "confirmed": {
+                              "type": "boolean"
+                            },
+                            "holds": {
+                              "type": "boolean",
+                              "description": "Confirmed, and nothing confirmed takes its place."
+                            }
+                          },
+                          "required": [
+                            "decisionId",
+                            "number",
+                            "statement",
+                            "confirmed",
+                            "holds"
+                          ]
+                        },
+                        "description": "What holds beside it because a person said so, such as a rule and its exception. Both name each other. Only what holds."
+                      },
                       "alongside": {
                         "type": "array",
                         "items": {
@@ -3806,6 +3945,46 @@
                             "appliesTo"
                           ]
                         }
+                      },
+                      "saidOver": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "byName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "askedName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "byName",
+                              "askedName",
+                              "at",
+                              "note"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Somebody said that it is over, and `askedName` is asked. It goes on holding until that person ends it or says that it still holds."
                       },
                       "sources": {
                         "type": "array",
@@ -3927,13 +4106,16 @@
                       "decidedByName",
                       "decidedOn",
                       "withoutProof",
+                      "confirmedByName",
                       "internal",
                       "readByNames",
                       "createdByName",
                       "questionByName",
                       "askedName",
                       "replaces",
+                      "beside",
                       "alongside",
+                      "saidOver",
                       "sources",
                       "revision"
                     ]
