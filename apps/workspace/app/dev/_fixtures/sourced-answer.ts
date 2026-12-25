@@ -1,6 +1,6 @@
 import type { ChatMessage, CitationSource } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
-import { passageRegion, SAMPLE_SOURCES, type SampleSource } from './sourced-files'
+import { SAMPLE_SOURCES, type SampleSource } from './sourced-files'
 
 const ASKED_AT = new Date('2026-12-08T10:02:00+01:00')
 const ANSWERED_AT = new Date('2026-12-08T10:02:41+01:00')
@@ -89,7 +89,6 @@ const CITATIONS: CitationSource[] = READ.flatMap(({ number, signal, lane, laneLa
         page: passage.page,
         number,
         snippet: passage.words.join(' '),
-        regions: [passageRegion(passage)],
         isCited: true,
       })),
 )

@@ -255,7 +255,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           viewerTarget?.passage ?? (shownPage === null ? (linkedLocus.highlight ?? shownFinding?.highlight ?? null) : null)
         }
         regions={viewerTarget?.regions ?? null}
-        highlightColor={viewerTarget?.regions?.length ? CITED_PLACE_TINT : undefined}
+        highlightColor={viewerTarget?.regions?.length ? CITED_PLACE_TINT : viewerTarget?.tint && `var(--source-${viewerTarget.tint})`}
         focus={rooms.focus ?? plan.focus}
         onViewport={(viewport) => state.reportPage(viewport.page)}
         onPainted={(paint) => {

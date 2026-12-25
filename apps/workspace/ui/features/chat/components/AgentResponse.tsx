@@ -10,7 +10,7 @@ import { nearestCitationTapFrame } from '../hooks/use-nearest-citation-tap'
 import { AnswerCitations } from './AnswerCitations'
 import { DiagramFilingProvider } from '@/features/diagrams/diagram-filing-context'
 import { NestedMarkdownPluginsProvider } from '@/shared/components/MarkdownRenderer/nested-plugins-context'
-import { AnswerSourcesRow } from './AnswerSourcesRow'
+import { AnswerSourcesRow, evidenceOf, NoAnswerSourcesNote } from './AnswerSourcesRow'
 import { AnswerOutline } from './AnswerOutline'
 import { FindingsMatrix } from './FindingsMatrix'
 import { CardSlotLiveProvider } from './CardSlotArrival'
@@ -30,14 +30,14 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
 
   if (controller.hidden) return null
 
+  const showsEvidence = !controller.live && evidenceOf(controller.documents).length > 0
+
   const sources = (
     <div className="phone:min-w-0 phone:flex-none flex min-w-48 flex-1 empty:hidden">
-      <AnswerSourcesRow
+      <NoAnswerSourcesNote
         documents={controller.documents}
-        anchorPrefix={controller.anchorPrefix}
         routingDecision={controller.routingDecision}
         isStreaming={controller.live || controller.cutShort}
-        layout="strip"
       />
     </div>
   )
@@ -138,9 +138,18 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   open={!controller.live || controller.footerReserved}
                   instant={controller.live}
                 >
+                  {showsEvidence && (
+                    <AnswerSourcesRow
+                      documents={controller.documents}
+                      anchorPrefix={controller.anchorPrefix}
+                      arrives={controller.mountedLive}
+                      className="px-4 pt-1 pb-1.5 sm:px-[22px]"
+                    />
+                  )}
                   <div
                     className={cn(
-                      'duration-base flex flex-col gap-1.5 border-t px-4 py-1.5 phone:py-0.5 transition-opacity ease-out motion-reduce:transition-none sm:px-[22px]',
+                      'duration-base flex flex-col gap-1.5 px-4 py-1.5 phone:py-0.5 transition-opacity ease-out motion-reduce:transition-none sm:px-[22px]',
+                      !showsEvidence && 'border-t',
                       controller.live && controller.mountedLive && 'invisible opacity-0'
                     )}
                     data-testid="answer-footer"

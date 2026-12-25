@@ -67,7 +67,7 @@ export default function OtherProjectsDevPage() {
       </div>
       <Block title="1. The sources">
         <AnswerCitations documents={documents} anchorPrefix="dev-other-projects">
-          <AnswerSourcesRow documents={documents} anchorPrefix="dev-other-projects" routingDecision="shallow" />
+          <AnswerSourcesRow documents={documents} anchorPrefix="dev-other-projects" />
         </AnswerCitations>
       </Block>
       <Block title="2. The notice">

@@ -1,4 +1,3 @@
-import type { PageRegion } from '@/shared/page-region'
 import { buildPdf, type PdfLine } from './sample-pdf'
 
 interface Passage {
@@ -60,15 +59,6 @@ const pageLines = (source: SampleSource, page: number): PdfLine[] => {
   const heading: PdfLine = [passage?.heading ?? `Seite ${page}`, 18, true]
   const filler = FILLER.map((text): PdfLine => [text, BODY, false])
   return [heading, ['', BODY, false], ...filler, ['', BODY, false], ...(passage?.words ?? FILLER).map((text): PdfLine => [text, BODY, false]), ['', BODY, false], ...filler]
-}
-
-/** Where a passage stands on its page, in the lines `buildPdf` sets. */
-export function passageRegion({ words }: Passage): PageRegion {
-  const first = TOP + (18 + 8) + LINE * (2 + FILLER.length)
-  const longest = Math.max(...words.map((line) => line.length))
-  return {
-    box: [(LEFT - 6) / WIDTH, (first - BODY - 5) / HEIGHT, Math.min(1, (LEFT + longest * 6.1 + 6) / WIDTH), (first + (words.length - 1) * LINE + 8) / HEIGHT],
-  }
 }
 
 export const sampleSourcePdf = (source: SampleSource): Uint8Array<ArrayBuffer> =>

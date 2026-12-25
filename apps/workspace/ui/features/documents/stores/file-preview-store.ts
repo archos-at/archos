@@ -11,6 +11,7 @@ import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { MarkTally } from '@/lib/annotations/types'
 import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import type { PageRegion } from '@/shared/page-region'
+import type { SourceTint } from '@/lib/source-kinds'
 import type {
   DocumentLifecyclePermission,
   DocumentVersionState,
@@ -119,6 +120,8 @@ export interface ViewerTarget {
   page: number | null
   passage: string | null
   regions: readonly PageRegion[] | null
+  /** The source a cited passage stands for, whose colour marks it on the page. */
+  tint?: SourceTint
   key: string
 }
 

@@ -233,10 +233,9 @@ export const chat: typeof en.chat = {
   sourceTray: {
     previous: 'Frühere Quellen',
     next: 'Weitere Quellen',
-    unused: '{count, plural, other {# gelesen, nicht zitiert}}',
+    reading: 'Gerade gelesene Quellen',
   },
   answerSources: {
-    label: 'Belegt durch',
     ariaLabel: 'Quellen, auf die sich diese Antwort stützt',
     gapLabel: 'Ohne Quellenbeleg',
     gapLabelShort: 'Ohne Quelle',
@@ -246,10 +245,6 @@ export const chat: typeof en.chat = {
     pages: 'S. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
-    showAll: 'Alle {count} Quellen zeigen',
-    sheetDescription: 'Alle Quellen, die diese Antwort zitiert.',
-    count: '{count, plural, one {# Quelle} other {# Quellen}}',
-    less: 'Weniger anzeigen',
     clause: 'Pkt. {clause}',
     clausePage: 'Pkt. {clause} · S. {page}',
     copyCitation: 'Zitat kopieren',

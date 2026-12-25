@@ -46,7 +46,6 @@ import { isConnectorStep } from '../lib/workspace-operations'
 import { answerSourceAnchorPrefix } from '../lib/citations'
 import { CitationScope } from './CitationScope'
 import { SourceTray } from './SourceTray'
-import { useShowsSourceCards } from '../source-light'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
   JOIN,
@@ -182,9 +181,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
-  const singleLine = overview.single !== null && overview.single !== undefined
-  const hasTray = (isThinking || !singleLine) && (isThinking ? sourceCount > 0 : citedCount > 0)
-  useShowsSourceCards(anchorPrefix, hasTray)
+  const readsSources = isThinking && !answering && sourceCount > 0
 
   const liveActivity = liveLine(steps, t, userQuestion || null)
   const restoring = useConnectionRestoring(useChatStore((s) => s.currentConversation?.id)) && isThinking
@@ -348,7 +345,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       ref={panelRef}
       className={cn(
         '@container w-full rounded-surface transition-colors duration-quick ease-out motion-reduce:transition-none',
-        open || hasTray ? 'bg-desk' : 'bg-transparent'
+        open ? 'bg-desk' : 'bg-transparent'
       )}
     >
       <Collapsible open={open || opening} onOpenChange={handleOpenChange}>
@@ -487,10 +484,10 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
         </CollapsibleTrigger>
 
         <AnimatePresence initial={false}>
-          {hasTray && (
+          {readsSources && (
             <HeightArrival key="sources">
               <HeightExpand open={!open}>
-                <SourceTray documents={sourceCards} anchorPrefix={anchorPrefix} live={isThinking} />
+                <SourceTray documents={sourceCards} anchorPrefix={anchorPrefix} />
               </HeightExpand>
             </HeightArrival>
           )}

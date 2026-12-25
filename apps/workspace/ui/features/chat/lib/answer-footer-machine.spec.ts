@@ -20,6 +20,6 @@ describe('answer footer drawer', () => {
   })
 
   test('Escape shuts whatever is open', () => {
-    expect(run({ type: 'toggle', panel: 'sources' }, { type: 'escape' })).toBeNull()
+    expect(run({ type: 'toggle', panel: 'details' }, { type: 'escape' })).toBeNull()
   })
 })

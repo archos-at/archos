@@ -320,7 +320,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   usePassageLandingReport({ page, highlight, hit, passageMissing })
 
   const revealCited =
-    hit || regionsOnPage
+    (hit || regionsOnPage) && currentPage !== passagePage
       ? () => {
           if (hit) return revealPassage(hit)
           setPing((previous) => previous + 1)

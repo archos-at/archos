@@ -6,7 +6,6 @@ import { answerFooterMachine, openPanel } from '../../lib/answer-footer-machine'
 import { useAnswerFeedback } from '../../hooks/use-answer-feedback'
 import { useChatStore } from '../../store'
 import { AnswerFeedbackReasons, AnswerFeedbackThumbs } from '../AnswerFeedback'
-import { AnswerSourcesRow } from '../AnswerSourcesRow'
 import { CitationSheet } from '../cited-marker'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
@@ -75,10 +74,10 @@ export function AnswerFooter({
     () => ({ panel, send, drawerId, details: hasDetails ? { needsAttention } : undefined }),
     [panel, send, drawerId, hasDetails, needsAttention]
   )
-  const inSheet = phone && (panel === 'sources' || panel === 'details') ? panel : null
-  const returnFocus = (to: 'sources' | 'details'): void =>
+  const inSheet = phone && panel === 'details'
+  const returnFocus = (): void =>
     root.current
-      ?.querySelector<HTMLElement>(to === 'sources' ? '[data-testid="answer-sources-open"]' : '[data-testid="answer-more"], [data-testid="answer-details-trigger"]')
+      ?.querySelector<HTMLElement>('[data-testid="answer-more"], [data-testid="answer-details-trigger"]')
       ?.focus({ preventScroll: true })
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -133,9 +132,7 @@ export function AnswerFooter({
           <div className="min-w-0 @min-[44rem]/chat:flex-1">
             <FooterDrawer id={drawerId} panel={inSheet ? null : panel}>
               {(shown) =>
-                shown === 'sources' ? (
-                  <AnswerSourcesRow documents={controller.documents} layout="list" />
-                ) : shown === 'details' ? (
+                shown === 'details' ? (
                   <AnswerDetailsBody {...details} />
                 ) : (
                   <AnswerFeedbackReasons messageId={messageId} state={vote} setFeedback={setFeedback} />
@@ -144,24 +141,17 @@ export function AnswerFooter({
             </FooterDrawer>
           </div>
         </div>
-        {(['sources', 'details'] as const).map((held) => (
-          <CitationSheet
-            key={held}
-            open={inSheet === held}
-            onOpenChange={(open) => !open && send({ type: 'close', panel: held })}
-            title={t(held === 'sources' ? 'answerSources.label' : 'answerDetails.trigger')}
-            description={t(held === 'sources' ? 'answerSources.sheetDescription' : 'answerDetails.sheetDescription')}
-            onReturnFocus={() => returnFocus(held)}
-          >
-            <div className="min-h-0 overflow-y-auto overscroll-contain pb-2" data-testid={`answer-${held}-sheet`}>
-              {held === 'sources' ? (
-                <AnswerSourcesRow documents={controller.documents} layout="list" />
-              ) : (
-                <AnswerDetailsBody {...details} />
-              )}
-            </div>
-          </CitationSheet>
-        ))}
+        <CitationSheet
+          open={inSheet}
+          onOpenChange={(open) => !open && send({ type: 'close', panel: 'details' })}
+          title={t('answerDetails.trigger')}
+          description={t('answerDetails.sheetDescription')}
+          onReturnFocus={returnFocus}
+        >
+          <div className="min-h-0 overflow-y-auto overscroll-contain pb-2" data-testid="answer-details-sheet">
+            <AnswerDetailsBody {...details} />
+          </div>
+        </CitationSheet>
       </div>
     </AnswerFooterContext.Provider>
   )

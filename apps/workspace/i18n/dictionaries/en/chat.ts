@@ -229,10 +229,9 @@ export const chat = {
   sourceTray: {
     previous: 'Previous sources',
     next: 'More sources',
-    unused: '{count, plural, other {# read, not cited}}',
+    reading: 'Sources being read',
   },
   answerSources: {
-    label: 'Sources',
     ariaLabel: 'Sources this answer is backed by',
     gapLabel: 'Without source citation',
     gapLabelShort: 'No source',
@@ -242,10 +241,6 @@ export const chat = {
     pages: 'pp. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
-    showAll: 'Show all {count} sources',
-    sheetDescription: 'Every source this answer cites.',
-    count: '{count, plural, one {# source} other {# sources}}',
-    less: 'Show fewer',
     clause: 'Sec.\u00A0{clause}',
     clausePage: 'Sec.\u00A0{clause} · p.\u00A0{page}',
     copyCitation: 'Copy citation',

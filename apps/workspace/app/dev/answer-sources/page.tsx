@@ -1,7 +1,7 @@
 'use client'
 
 import type { FC, ReactNode } from 'react'
-import { AnswerSourcesRow } from '@/features/chat/components/AnswerSourcesRow'
+import { AnswerSourcesRow, NoAnswerSourcesNote } from '@/features/chat/components/AnswerSourcesRow'
 import { AnswerCitations } from '@/features/chat/components/AnswerCitations'
 import { buildCitationModel, type CitationInputs } from '@/features/chat/lib/citations'
 import type { CitationSource } from '@/features/chat/types'
@@ -111,18 +111,13 @@ const Block: FC<{ title: string; note: string; children: ReactNode }> = ({
   </section>
 )
 
-const Row: FC<{ inputs: CitationInputs; anchorPrefix: string; routing?: 'shallow' | 'deep' }> = ({
-  inputs,
-  anchorPrefix,
-  routing = 'deep',
-}) => {
+const Row: FC<{ inputs: CitationInputs; anchorPrefix: string }> = ({ inputs, anchorPrefix }) => {
   const documents = buildCitationModel(inputs)
   return (
     <AnswerCitations documents={documents} anchorPrefix={anchorPrefix}>
       <AnswerSourcesRow
         documents={documents}
         anchorPrefix={anchorPrefix}
-        routingDecision={routing}
       />
     </AnswerCitations>
   )
@@ -136,7 +131,7 @@ export default function AnswerSourcesPreview() {
     >
       <Block
         title="One document, four pages"
-        note="One chip for one Richtlinie, carrying every [N] the prose uses; the pages it was read at are one click away in its popover. This rendered as FOUR rows — one complete, three degraded to a raw filename with no badge and the wrong tint."
+        note="One card for one Richtlinie, carrying every [N] the prose uses; the pages it was read at are one click away in its popover. This rendered as FOUR rows — one complete, three degraded to a raw filename with no badge and the wrong tint."
       >
         <Row
           inputs={{
@@ -155,22 +150,12 @@ export default function AnswerSourcesPreview() {
       </Block>
 
       <Block
-        title="Every source, as the phone's sheet lists them"
-        note="Full-width rows on a phone, each keeping the tint of its family; a long title wraps instead of being cut."
-      >
-        <div data-testid="sources-as-list">
-          <AnswerSourcesRow documents={buildCitationModel({ citations: mixed })} layout="list" />
-        </div>
-      </Block>
-
-      <Block
         title="Written source list only — no structured wire"
         note="The answer's own ## Quellen section, with nothing from the citation wire. This is the case that produced raw filenames; it now resolves to the same title, tint and badge as the structured path."
       >
         <Row
           inputs={{ entries: [writtenEntry(9, 1), writtenEntry(14, 2)] }}
           anchorPrefix="answer-source-preview-c-"
-          routing="shallow"
         />
       </Block>
 
@@ -178,7 +163,7 @@ export default function AnswerSourcesPreview() {
         title="No sources — the honest gap"
         note="A substantive answer that cites nothing says so, in the neutral family. It never hides its lack of grounding."
       >
-        <AnswerSourcesRow documents={[]} routingDecision="shallow" />
+        <NoAnswerSourcesNote documents={[]} routingDecision="shallow" />
       </Block>
     </div>
   )
