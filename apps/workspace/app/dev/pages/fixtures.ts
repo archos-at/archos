@@ -105,6 +105,7 @@ const base: PageView = {
     { id: id('12'), title: 'EG Grundriss 1:100', href: href('12'), icon: null },
     { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13'), icon: null },
   ],
+  linksCut: false,
   linkedFrom: [
     { id: id('14'), title: 'Projekthandbuch', href: href('14'), icon: '📚' },
     { id: id('15'), title: 'Wochenplan KW 12', href: href('15'), icon: null },
@@ -118,10 +119,10 @@ const AGENT_EDIT = { versionId: id('51'), beforeVersionId: id('50') }
 
 export const PAGE_FIXTURES = {
   full: base,
-  new: { ...base, icon: null, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, siblings: [], children: [], links: [], linkedFrom: [], editedBy: null, editedAt: null },
-  agent: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, agentEdit: AGENT_EDIT, standing: 'agent_edit', links: [], linkedFrom: [] },
-  agentWritten: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, agentEdit: { ...AGENT_EDIT, beforeVersionId: null }, standing: 'agent_edit', links: [], linkedFrom: [] },
-  held: { ...base, title: 'Honorar', markdown: 'Das Honorar für die Leistungsphase 5 steht im Vertrag.\n', standing: 'draft', held: [{ kind: 'term', term: 'Honorar' }], links: [], linkedFrom: [] },
+  new: { ...base, icon: null, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, siblings: [], children: [], links: [], linksCut: false, linkedFrom: [], editedBy: null, editedAt: null },
+  agent: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, agentEdit: AGENT_EDIT, standing: 'agent_edit', links: [], linksCut: false, linkedFrom: [] },
+  agentWritten: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, agentEdit: { ...AGENT_EDIT, beforeVersionId: null }, standing: 'agent_edit', links: [], linksCut: false, linkedFrom: [] },
+  held: { ...base, title: 'Honorar', markdown: 'Das Honorar für die Leistungsphase 5 steht im Vertrag.\n', standing: 'draft', held: [{ kind: 'term', term: 'Honorar' }], links: [], linksCut: false, linkedFrom: [] },
   read: { ...base, mayEdit: false },
   citations: { ...base, title: 'Wand und Fassade', filename: 'Wand und Fassade.md', markdown: CITED_PAGE },
   citationsRead: { ...base, title: 'Wand und Fassade', filename: 'Wand und Fassade.md', markdown: CITED_PAGE, mayEdit: false },
@@ -156,7 +157,7 @@ const answers = (path: string, method: string, current: { page: PageView }, body
   if (method === 'PATCH') return { document: {} }
   if (path === '/api/pages') {
     const { title } = JSON.parse(body) as { title: string }
-    return { page: { ...base, id: id('30'), title, filename: `${title}.md`, markdown: '\n', links: [], linkedFrom: [] } }
+    return { page: { ...base, id: id('30'), title, filename: `${title}.md`, markdown: '\n', links: [], linksCut: false, linkedFrom: [] } }
   }
   return null
 }
@@ -166,6 +167,7 @@ const found = (tail: string, name: string, filename: string): DocumentHit => ({
   id: id(tail),
   name,
   filename,
+  isPage: filename.endsWith('.md'),
   shelf: 'project',
   projectId: PROJECT,
   projectName: 'Wohnbau Nord',

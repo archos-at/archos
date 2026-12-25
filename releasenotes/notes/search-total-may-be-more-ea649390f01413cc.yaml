@@ -1,0 +1,6 @@
+---
+# area: search
+# date: 2026-12-25
+fixes:
+  - >
+    A search through file contents now says "at least" when it could not read every matching passage, instead of showing a total that looked complete.

@@ -11,7 +11,6 @@ from typing import Any
 from agent.common.source_kinds import canonical_shelf_value
 from nat.plugin_api import Context
 
-from .rows import _SHELF_LABELS
 from .rows import KNOWN_SHELVES
 from .rows import USER_SHELVES
 from .rows import FileRow
@@ -100,26 +99,11 @@ async def listed_rows(entries: Sequence[Any]) -> list[FileRow]:
 class TurnRows:
     rows: list[FileRow]
     own_shelves: tuple[str, ...]
-    allowed: frozenset[str] | None = None
 
 
-def turn_shelves() -> frozenset[str] | None:
-    from agent.common.focus_file import get_turn_shelves
-
-    return get_turn_shelves() or None
-
-
-def restrict_rows_to_turn(rows: Sequence[FileRow]) -> TurnRows:
-    allowed = turn_shelves()
+def with_own_shelves(rows: Sequence[FileRow]) -> TurnRows:
     listed = (*USER_SHELVES, "personal") if any(row.shelf == "personal" for row in rows) else USER_SHELVES
-    if not allowed:
-        return TurnRows(list(rows), listed)
-    kept = [row for row in rows if row.shelf is None or row.shelf in allowed]
-    if not kept:
-        return TurnRows(list(rows), listed)
-    own = tuple(shelf for shelf in listed if shelf in allowed)
-    own = own or tuple(shelf for shelf in KNOWN_SHELVES if shelf in allowed) or listed
-    return TurnRows(kept, own, frozenset(allowed))
+    return TurnRows(list(rows), listed)
 
 
 def unread_here(
@@ -128,17 +112,7 @@ def unread_here(
     from agent.knowledge.unread_shelves import on_these_shelves
 
     asked = canonical_shelf_value(shelf.strip().lower()) if shelf else None
-    return on_these_shelves(unread, (asked,) if asked else turn_shelves() or default_shelves)
-
-
-def shelf_restricted_message(shelf: str, allowed: Iterable[str]) -> str:
-    allowed = set(allowed)
-    names = [_SHELF_LABELS[known] for known in KNOWN_SHELVES if known in allowed]
-    where = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-    return (
-        f"The user's current selection limits this question to {where}, so {_SHELF_LABELS.get(shelf, shelf)} "
-        "is not listed here. That says nothing about what lies there; only the user changes the selection."
-    )
+    return on_these_shelves(unread, (asked,) if asked else default_shelves)
 
 
 PERSONAL_SHELF_CLOSED = (

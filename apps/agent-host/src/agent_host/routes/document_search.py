@@ -9,6 +9,7 @@ from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 from agent.knowledge.base import FUSED_SCORE_KEY
 from agent.knowledge.base import LEXICAL_MATCH_KEY
+from agent.knowledge.base import RankedGroups
 from agent.knowledge.schema import Chunk
 from agent.knowledge.scoping import _normalize_collection_name
 from agent.knowledge.scoping import signed_scope_names
@@ -238,13 +239,13 @@ def _trace_picks(grouped: list[tuple[str, list[Chunk]]], hits: list[DocumentSear
 
 async def _search_grouped(
     request: GroupedDocumentSearchRequest, collections: list[str]
-) -> tuple[list[DocumentSearchHit], list[tuple[str, list[Chunk]]]]:
+) -> tuple[list[DocumentSearchHit], RankedGroups]:
     from agent.knowledge.factory import get_active_retriever
 
     try:
         filters = grouped_filters(request.filters)
     except MatchesNothing:
-        return [], []
+        return [], RankedGroups()
     try:
         grouped = await get_active_retriever().search_grouped(
             request.query,
@@ -266,7 +267,7 @@ async def _search_grouped(
     return _ranked_group_hits(grouped, request.files_per_group, request.snippet_max_chars), grouped
 
 
-async def _workspace_search(request: GroupedDocumentSearchRequest, collections: list[str]) -> list[DocumentSearchHit]:
+async def _workspace_search(request: GroupedDocumentSearchRequest, collections: list[str]) -> DocumentSearchResponse:
     mode = prefilter_mode(request.filters)
     with observed_retrieval(
         WORKSPACE_SEARCH_FEATURE,
@@ -279,7 +280,7 @@ async def _workspace_search(request: GroupedDocumentSearchRequest, collections: 
         picks = {**_trace_picks(grouped, hits), "below_meaning_floor": len(ranked) - len(hits)}
         summary = {key: picks[key] for key in ("candidates", "documents", "below_meaning_floor")}
         trace.finish(picks, {"prefilter": mode, **summary})
-    return hits
+    return DocumentSearchResponse(hits=hits, passage_limit_reached=grouped.passage_limit_reached)
 
 
 async def _search_across(
@@ -289,9 +290,9 @@ async def _search_across(
 
     with reading_as(office_id):
         if request.purpose != "workspace_search":
-            hits, _ = await _search_grouped(request, collections)
-            return DocumentSearchResponse(hits=hits)
-        return DocumentSearchResponse(hits=await _workspace_search(request, collections))
+            hits, grouped = await _search_grouped(request, collections)
+            return DocumentSearchResponse(hits=hits, passage_limit_reached=grouped.passage_limit_reached)
+        return await _workspace_search(request, collections)
 
 
 def add_document_search_routes(router: APIRouter):

@@ -97,15 +97,10 @@ class EstateBackend(BackendProtocol):
     def entries(self) -> list[Any]:
         from knowledge_layer.browse import _session_collection
         from knowledge_layer.search import resolve_base_collection
-        from knowledge_layer.search import restrict_scope_to_turn
         from knowledge_layer.search import scoped_collections_for_site
 
         config = self.search_config
-        return list(
-            restrict_scope_to_turn(
-                scoped_collections_for_site(config, _session_collection(), resolve_base_collection(config))
-            )
-        )
+        return list(scoped_collections_for_site(config, _session_collection(), resolve_base_collection(config)))
 
     def offers_own_shelf(self) -> bool:
         from knowledge_layer.browse import own_shelf_entries
@@ -137,9 +132,8 @@ class EstateBackend(BackendProtocol):
     async def _load_rows(self) -> list[FileRow]:
         from agent.knowledge.restricted_collections import is_restricted_collection
         from knowledge_layer.browse import _turn_rows
-        from knowledge_layer.browse import restrict_rows_to_turn
 
-        rows = restrict_rows_to_turn(await _turn_rows(self.search_config)).rows
+        rows = list(await _turn_rows(self.search_config))
         entries = self.entries()
         held = {row.collection for row in rows}
         missing = [

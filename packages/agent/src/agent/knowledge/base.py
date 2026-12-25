@@ -1,6 +1,7 @@
 from abc import ABC
 from abc import abstractmethod
 from collections.abc import Mapping
+from collections.abc import Sequence
 from typing import Any
 
 from .schema import Chunk
@@ -56,6 +57,14 @@ FUSED_SCORE_KEY = "fused_score"
 LEXICAL_MATCH_KEY = "lexical_match"
 
 
+class RankedGroups(list[tuple[str, list[Chunk]]]):
+    """``passage_limit_reached`` says passages were left unread, so documents may be missing."""
+
+    def __init__(self, groups: Sequence[tuple[str, list[Chunk]]] = (), *, passage_limit_reached: bool = False):
+        super().__init__(groups)
+        self.passage_limit_reached = passage_limit_reached
+
+
 class BaseRetriever(ABC):
     def __init__(self, config: dict[str, Any] | None = None):
         self.config = config or {}
@@ -77,7 +86,7 @@ class BaseRetriever(ABC):
         group_size: int,
         filters: dict[str, Any] | None = None,
         boost: dict[str, Any] | None = None,
-    ) -> list[tuple[str, list[Chunk]]]:
+    ) -> RankedGroups:
         raise NotImplementedError(f"{self.backend_name} cannot rank across collections in one query")
 
     def embed_query(self, text: str) -> list[float]:

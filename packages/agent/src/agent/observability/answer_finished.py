@@ -9,7 +9,6 @@ from typing import Final
 from typing import Literal
 
 from agent.common.wire_v2 import CardBody
-from agent.common.wire_v2 import InteractionRequestBody
 from agent.common.wire_v2 import MastheadBody
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import StepStartedBody
@@ -81,7 +80,6 @@ SIGNS_OF_WORK: Final = (
     MastheadBody,
     CardBody,
     ViewerActionBody,
-    InteractionRequestBody,
 )
 
 

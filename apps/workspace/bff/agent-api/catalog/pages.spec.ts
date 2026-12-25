@@ -63,6 +63,7 @@ const PAGE: ReadPage = {
   siblings: [],
   children: [ref('c', 'Kapitel')],
   links: [ref('t', 'Wand')],
+  linksCut: false,
   linkedFrom: [ref('l', 'Schule')],
 }
 

@@ -34,6 +34,7 @@ const payload = {
   runId: RUN,
   requester: { userId: 'anna', email: 'anna@example.test', organizationMembershipId: 'om-1', role: 'member', permissions: [] },
 }
+const READ = { runId: RUN, requester: { userId: 'anna', email: 'anna@example.test' } }
 const SESSION = { userId: 'anna', organizationId: 'org-1' } as Partial<AuthorizedSession> as AuthorizedSession
 
 beforeEach(() => vi.clearAllMocks())
@@ -41,9 +42,9 @@ beforeEach(() => vi.clearAllMocks())
 describe('JOB_HANDLERS.root_sort', () => {
   it('runs the slice as the requester, looked up strictly', async () => {
     vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(SESSION)
-    expect(await JOB_HANDLERS.root_sort({ organizationId: 'org-1', payload, attempts: 1 })).toEqual({ done: false, payload })
+    expect(await JOB_HANDLERS.root_sort({ organizationId: 'org-1', payload, attempts: 1 })).toEqual({ done: false, payload: READ })
     expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({ userId: 'anna', email: 'anna@example.test', organizationId: 'org-1' })
-    expect(runRootSortSlice).toHaveBeenCalledWith(SESSION, payload)
+    expect(runRootSortSlice).toHaveBeenCalledWith(SESSION, READ)
   })
 
   it('lets a lookup the identity provider did not answer fail the slice, for the queue to retry', async () => {
@@ -54,7 +55,7 @@ describe('JOB_HANDLERS.root_sort', () => {
 
   it('ends the run of a requester who left, so the shelf is not locked behind it', async () => {
     vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
-    expect(await JOB_HANDLERS.root_sort({ organizationId: 'org-1', payload, attempts: 1 })).toEqual({ done: true, payload })
+    expect(await JOB_HANDLERS.root_sort({ organizationId: 'org-1', payload, attempts: 1 })).toEqual({ done: true, payload: READ })
     expect(endRunOfDepartedRequester).toHaveBeenCalledWith('org-1', RUN)
     expect(runRootSortSlice).not.toHaveBeenCalled()
   })

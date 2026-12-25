@@ -1,4 +1,3 @@
-import { normalizeLegacyProfile } from './legacy-names'
 import {
   ProjectAssumptionSchema,
   ProjectFactSchema,
@@ -16,9 +15,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function salvageProjectProfile(stored: unknown): SalvageResult {
-  const raw = normalizeLegacyProfile(stored)
-
+export function salvageProjectProfile(raw: unknown): SalvageResult {
   const full = ProjectProfileSchema.safeParse(raw)
   if (full.success) {
     return { profile: full.data, dropped: [] }

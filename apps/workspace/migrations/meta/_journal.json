@@ -2581,8 +2581,36 @@
     {
       "idx": 368,
       "version": "7",
-      "when": 1798041600000,
-      "tag": "0368_code_mode_names_the_call_tools",
+      "when": 1797958800000,
+      "tag": "0368_drop_plan_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1797962400000,
+      "tag": "0369_drop_unread_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797966000000,
+      "tag": "0370_drop_unread_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797969600000,
+      "tag": "0371_upload_activity_and_told_reviewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797973200000,
+      "tag": "0372_code_mode_names_the_call_tools",
       "breakpoints": true
     }
   ]

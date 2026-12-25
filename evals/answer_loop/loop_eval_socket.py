@@ -9,9 +9,6 @@ from dataclasses import field
 DATA_SOURCES: tuple[str, ...] = ("knowledge_layer", "ris", "web_search")
 
 
-CLARIFICATION_ANSWER = "skip"
-
-
 HELLO_TIMEOUT_SECONDS = 10.0
 
 
@@ -34,13 +31,6 @@ def read_event(turn: SocketTurn, event: object) -> object | None:
         return None
     if isinstance(event, (wire_v2.StepStarted, wire_v2.StepFinished)):
         turn.steps[event.step.id] = event.step
-    elif isinstance(event, wire_v2.InteractionRequest):
-        return wire_v2.InteractionResponse(
-            conversation_id=event.conversation_id,
-            turn_id=turn.message_id,
-            interaction_id=event.value.interaction_id,
-            answer=interaction_answer(event.value),
-        )
     elif isinstance(event, wire_v2.Rejected):
         raise RuntimeError(f"the server refused the {event.value.of}: {event.value.code}")
     elif isinstance(event, wire_v2.RunError):
@@ -48,12 +38,6 @@ def read_event(turn: SocketTurn, event: object) -> object | None:
     elif isinstance(event, wire_v2.RunFinished):
         turn.result = event.result
     return None
-
-
-def interaction_answer(value: object) -> object:
-    from agent.common import wire_v2
-
-    return wire_v2.TextAnswer(text=CLARIFICATION_ANSWER)
 
 
 def step_records(turn: SocketTurn) -> list[dict]:

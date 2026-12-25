@@ -94,35 +94,3 @@ class TestNestedLogicalFilters:
         a = _filters_fingerprint({"$or": [{"doc_id": "a"}, {"doc_id": "b"}]})
         b = _filters_fingerprint({"$or": [{"doc_id": "b"}, {"doc_id": "a"}]})
         assert a != b
-
-
-class TestLegacySpellings:
-    def test_a_positive_condition_matches_either_key(self):
-        flt = translate({"clause_id": "3.5"})
-
-        assert len(flt.should) == 2
-        assert [c.key for c in _conditions(flt)] == ["clause_id", "punkt_id"]
-
-    def test_a_fact_filter_asks_the_old_key_with_the_german_token(self):
-        flt = translate({"project_facts.federal_state": {"$in": ["vienna"]}})
-
-        new, old = flt.should
-        assert (new.must[0].key, new.must[0].match.any) == ("project_facts.federal_state", ["vienna"])
-        assert (old.must[0].key, old.must[0].match.any) == ("project_facts.bundesland", ["wien"])
-
-    def test_chunking_accepts_both_values(self):
-        flt = translate({"chunking": "clause"})
-
-        assert sorted(c.match.value for c in _conditions(flt)) == ["clause", "punkt"]
-
-    def test_a_negative_condition_excludes_both_spellings(self):
-        flt = translate({"chunking": {"$ne": "clause"}})
-
-        assert not flt.should
-        assert sorted(c.match.value for part in flt.must for c in part.must_not) == ["clause", "punkt"]
-
-    def test_a_condition_without_another_spelling_is_unchanged(self):
-        flt = translate({"chunking": {"$ne": "page"}})
-
-        assert not flt.should
-        assert [c.match.value for c in _conditions(flt)] == ["page"]

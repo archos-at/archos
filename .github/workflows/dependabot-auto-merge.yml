@@ -3,12 +3,24 @@ name: Dependabot auto-merge
 on:
   pull_request:
     types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: ["dependabot/**"]
 
 permissions: {}
 
 concurrency:
-  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  group: dependabot-auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.id }}
   cancel-in-progress: true
+
+env:
+  # The first owner of everything in CODEOWNERS; a dependency update reaches a person only through this.
+  ASK_THE_OWNER: |
+    set -euo pipefail
+    owner="$(awk '$1 == "*" { sub("@", "", $2); print $2 }' .github/CODEOWNERS)"
+    gh pr comment "$PR_URL" --edit-last --create-if-none --body "This update needs you: $REASON"
+    gh api --method POST "repos/$GITHUB_REPOSITORY/pulls/${PR_URL##*/}/requested_reviewers" -f "reviewers[]=$owner" --silent
 
 jobs:
   enable:
@@ -18,11 +30,13 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read # the base branch's rules, and the policy script
-      pull-requests: write # turn auto-merge off on an update a person must read
+      pull-requests: write # turn auto-merge off on an update a person must read, and ask for that person
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: ci
+          sparse-checkout: |
+            ci
+            .github
           persist-credentials: false
 
       - name: Read the update
@@ -76,3 +90,47 @@ jobs:
             gh pr merge --disable-auto "$PR_URL"
             echo "::notice::auto-merge turned off: $REASON"
           fi
+          bash -c "$ASK_THE_OWNER"
+
+  broken:
+    name: Try a failed update again, then ask
+    if: >-
+      github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.run_attempt == 1
+      && github.event.workflow_run.actor.login == 'dependabot[bot]'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && github.event.workflow_run.pull_requests[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read # CODEOWNERS of the default branch
+      actions: write # run the failed jobs again
+      pull-requests: write # ask for a person
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Run the failed jobs again
+        id: again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
+          sleep 30
+          gh run watch "$RUN_ID" --interval 60 --repo "$GITHUB_REPOSITORY" > /dev/null
+          run="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,jobs)"
+          echo "conclusion=$(jq -r .conclusion <<<"$run")" >> "$GITHUB_OUTPUT"
+          echo "failed=$(jq -r '[.jobs[] | select(.conclusion == "failure" and .name != "CI OK") | .name] | join(", ")' <<<"$run")" >> "$GITHUB_OUTPUT"
+
+      - name: Ask the owner
+        if: always() && steps.again.outputs.conclusion != 'success' && steps.again.outputs.conclusion != 'cancelled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.workflow_run.pull_requests[0].number }}
+          REASON: it fails twice in ${{ steps.again.outputs.failed || 'CI' }}
+        run: bash -c "$ASK_THE_OWNER"

@@ -322,17 +322,13 @@ class TestTheThemeItNames:
 
 
 class TestTheLibrariesItNames:
-    def test_every_library_path_in_the_description_is_one_the_workspace_stages(self) -> None:
+    def test_every_library_path_in_the_description_is_one_the_workspace_serves(self) -> None:
         catalogue = json.loads(VIEW_LIBRARIES.read_text(encoding="utf-8"))
-        staged = {
-            f"{catalogue['root']}/{library['package']}@{library['version']}/{file}"
-            for library in catalogue["libraries"]
-            for file in library["files"]
-        }
-        named = set(re.findall(r"/view-libs/[^\s\"`;,]+", GUIDE))
+        libraries = {library["package"]: library for library in catalogue["libraries"]}
+        named = re.findall(rf"{catalogue['root']}/([^@\s]+)@(\d+)\.\d+\.\d+/([^\s\"`;,]*)", GUIDE)
 
-        for path in named:
-            assert path in staged or any(file.startswith(path) for file in staged), path
-        for library in catalogue["libraries"]:
-            base = f"{catalogue['root']}/{library['package']}@{library['version']}/"
-            assert any(path.startswith(base) for path in named), base
+        assert len(named) == len(re.findall(rf"{catalogue['root']}/", GUIDE))
+        for package, major, file in named:
+            assert int(major) == libraries[package]["major"], package
+            assert any(served.startswith(file) for served in libraries[package]["files"]), file
+        assert {package for package, _, _ in named} == set(libraries)

@@ -632,13 +632,6 @@ for five minutes, so restart the backend and the folder-cards worker after the s
 vectors the new collection does not expect. Gate it with the parity harness and
 the answer suite (`--set loop` and `--set files`) before and after.
 
-## Rename payload keys
-
-The knowledge layer's payload keys were renamed to English
-(`project_facts.federal_state`, `clause_id`, `guideline` ...). Reads accept
-both spellings until the points are rewritten:
-[`qdrant-payload-rename-runbook.md`](qdrant-payload-rename-runbook.md).
-
 ## OOM crash loop
 
 A peer killed by the kernel while loading its segments restarts, loads again
