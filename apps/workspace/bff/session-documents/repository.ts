@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents, type Document } from '@/lib/db/schema/documents'
-import { DOCUMENT_LIST_LIMIT, type DocumentListRow } from '@/lib/documents/repository'
+import { DOCUMENT_LIST_LIMIT, documentListColumns, type DocumentListRow } from '@/lib/documents/repository'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 
 export const SESSION_DOCUMENT_LIST_LIMIT = 100
@@ -19,32 +19,7 @@ export async function listSessionDocuments(
   const db = getDb()
   return withTenant({ organizationId }, () =>
     db
-      .select({
-        id: documents.id,
-        filename: documents.filename,
-        projectId: documents.projectId,
-        scope: documents.scope,
-        displayName: documents.displayName,
-        fileSize: documents.fileSize,
-        contentType: documents.contentType,
-        contentHash: documents.contentHash,
-        createdBy: documents.createdBy,
-        screeningOutcome: documents.screeningOutcome,
-        screenedHash: documents.screenedHash,
-        status: documents.status,
-        authoredBy: documents.authoredBy,
-        authoredByProducer: documents.authoredByProducer,
-        publishedVersionId: documents.publishedVersionId,
-      lifecycle: documents.lifecycle,
-        collectionName: documents.collectionName,
-        folderId: documents.folderId,
-        originPath: documents.originPath,
-        createdAt: documents.createdAt,
-        updatedAt: documents.updatedAt,
-        errorMessage: documents.errorMessage,
-        quarantine: documents.quarantine,
-        metadata: documents.metadata,
-      })
+      .select(documentListColumns)
       .from(documents)
       .where(
         and(
