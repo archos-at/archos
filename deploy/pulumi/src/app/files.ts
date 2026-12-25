@@ -11,6 +11,7 @@ import { BACKFILL_POD, JOB_DEFAULTS, LIGHT_WORKER_RESOURCES, PORT, QDRANT } from
 import { FILES_RUNTIME_ROLE } from "../data/postgres";
 import { commonLabels } from "../platform/namespaces";
 import { scrapeAnnotations } from "../platform/scrape";
+import { withLangfuseKeysChecksum } from "../platform/langfuse";
 import { type RolloutProfile, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
@@ -139,7 +140,7 @@ export function filesPodTemplate(
   const { port, uid } = FILES;
   const image = w.cfg.files.image;
   return {
-    metadata: { labels: pod.labels, annotations: { ...secretChecksumAnnotations(secrets.checksum), ...scrapeAnnotations(port, FILES_PROBES.metrics) } },
+    metadata: { labels: pod.labels, annotations: { ...secretChecksumAnnotations(withLangfuseKeysChecksum(w.cfg, secrets.checksum)), ...scrapeAnnotations(port, FILES_PROBES.metrics) } },
     spec: {
       enableServiceLinks: false,
       automountServiceAccountToken: false,
