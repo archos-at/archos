@@ -38,6 +38,7 @@ export const FEATURE_FLAGS = {
   reviewInvites: 'review-invites',
   reviewMeetings: 'review-meetings',
   connectors: 'connectors',
+  decisionLog: 'decision-log',
 } as const
 
 export type KnownFeatureFlag = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS]
@@ -77,6 +78,7 @@ export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'roll
   'agent-authored-documents': 'rollout',
   'memory-reflection': 'rollout',
   'post-answer-follow-ups': 'rollout',
+  'decision-log': 'rollout',
 }
 
 export const REGISTRY_FLAG_SLUGS: readonly KnownFeatureFlag[] = Object.values(FEATURE_FLAGS)
@@ -125,6 +127,10 @@ export function isReviewMeetingsEnabled(session: Pick<UserSession, 'featureFlags
 
 export function isConnectorsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.connectors)
+}
+
+export function isDecisionLogEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.decisionLog)
 }
 
 export function isModelSettingsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {

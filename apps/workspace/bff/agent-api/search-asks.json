@@ -2191,6 +2191,56 @@
         "Eintrag im Gedächtnis des Büros anlegen"
       ]
     },
+    "memory-change#decision-answer": {
+      "en": [
+        "confirm a decision I am asked about"
+      ],
+      "de": [
+        "Entscheidung bestätigen"
+      ]
+    },
+    "memory-change#decision-attach": {
+      "en": [
+        "attach a file to a decision"
+      ],
+      "de": [
+        "Datei zu einer Entscheidung legen"
+      ]
+    },
+    "memory-change#decision-correct": {
+      "en": [
+        "correct the wording of a decision"
+      ],
+      "de": [
+        "Wortlaut einer Entscheidung berichtigen"
+      ]
+    },
+    "memory-change#decision-decide": {
+      "en": [
+        "decide an open question"
+      ],
+      "de": [
+        "offene Frage entscheiden"
+      ]
+    },
+    "memory-change#decision-record": {
+      "en": [
+        "record a decision for the project",
+        "record an open question to be decided"
+      ],
+      "de": [
+        "Entscheidung im Projekt festhalten",
+        "offene Frage zur Entscheidung eintragen"
+      ]
+    },
+    "memory-change#decision-replaces": {
+      "en": [
+        "this decision replaces an earlier decision"
+      ],
+      "de": [
+        "diese Entscheidung ersetzt eine frühere Entscheidung"
+      ]
+    },
     "memory-change#extract-experience": {
       "en": [
         "extract experience from a closing project"
@@ -2237,6 +2287,14 @@
       ],
       "de": [
         "Eintrag im Projektgedächtnis ändern"
+      ]
+    },
+    "memory-get#decision-folders": {
+      "en": [
+        "folders used for decisions"
+      ],
+      "de": [
+        "Ordner der Entscheidungen"
       ]
     },
     "memory-get#organization": {
@@ -2600,6 +2658,24 @@
         "Eckdaten eines anderen Projekts"
       ]
     },
+    "project-get#decision": {
+      "en": [
+        "read one decision with its history"
+      ],
+      "de": [
+        "eine Entscheidung mit Verlauf und Quelle lesen"
+      ]
+    },
+    "project-get#decisions": {
+      "en": [
+        "what was decided in the project",
+        "list the decisions of the project"
+      ],
+      "de": [
+        "was wurde im Projekt entschieden",
+        "Entscheidungen des Projekts anzeigen"
+      ]
+    },
     "project-get#document-roles": {
       "en": [
         "document roles of the project"
@@ -2768,6 +2844,14 @@
       ],
       "de": [
         "Rechtsgrundlage bestätigen"
+      ]
+    },
+    "project-update#decision-folder": {
+      "en": [
+        "rename a folder of decisions"
+      ],
+      "de": [
+        "Ordner der Entscheidungen umbenennen"
       ]
     },
     "project-update#delete": {

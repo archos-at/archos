@@ -2,7 +2,7 @@ import 'server-only'
 import { bestEffortInBackground } from '@/lib/best-effort'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { defaultLocale, type Locale } from '@/i18n/config'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, isApiError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -12,6 +12,9 @@ import { actingDecision, actingTurn } from '@/lib/agent-api/acting-session'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { describeTargets, requireTargetsReadable, TooManyTargetsError, targetsOf } from '@/lib/agent-api/operation-targets'
+import { decisionIdsIn, isDecisionOperation } from '@/lib/project-decisions/operations'
+import { decisionsNamed } from '@/lib/project-decisions/service'
+import { namedDecisionSchema, type NamedDecision } from '@/lib/project-decisions/view'
 import { reachFor } from '@/lib/search/reach'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
@@ -52,6 +55,7 @@ import {
   proposalCursorOf,
   type ApplyProposalBody,
   type ListedProposal,
+  type OperationPayload,
   type ParsedProposalListQuery,
   type ProposalListResponse,
   type ProposalScope,
@@ -309,7 +313,18 @@ async function toView(
   if (typed.kind !== 'operation') return { ...base, ...typed, projectId }
   const op = findOperation(typed.payload.operation)
   const targets = op ? await describeTargets(session, op, typed.payload.input, directory) : []
-  return { ...base, ...typed, projectId, targets }
+  const decisions = isDecisionOperation(typed.payload.operation) ? await decisionsOf(session, typed.payload.input) : undefined
+  return { ...base, ...typed, projectId, targets, ...(decisions && { decisions }) }
+}
+
+async function decisionsOf(session: AuthorizedSession, input: OperationPayload['input']): Promise<NamedDecision[]> {
+  const projectId = input.params?.id
+  if (typeof projectId !== 'string') return []
+  const read = await decisionsNamed(session, projectId, decisionIdsIn(input)).catch((error: unknown) => {
+    if (isApiError(error)) return []
+    throw error
+  })
+  return read.map((decision) => namedDecisionSchema.parse(decision))
 }
 
 export async function getProposal(session: AuthorizedSession, id: string): Promise<ProposedChangeView> {

@@ -229,14 +229,6 @@ export async function buildProposalDecisionsBlock(
   return formatBoundedDigest(PROPOSAL_DECISIONS_HEADER, masked, DIGEST_BLOCK_MAX_CHARS)
 }
 
-export function composeMemoryContext(
-  digest: string | null,
-  decisions: string | null,
-  reviewDecisions: string | null = null,
-  folderDescriptions: string | null = null,
-): string | null {
-  const parts = [digest, decisions, reviewDecisions, folderDescriptions].filter((part): part is string =>
-    Boolean(part && part.trim()),
-  )
-  return parts.length > 0 ? parts.join('\n\n') : null
+export function composeMemoryContext(...blocks: readonly (string | null)[]): string | null {
+  return blocks.filter((block) => block?.trim()).join('\n\n') || null
 }

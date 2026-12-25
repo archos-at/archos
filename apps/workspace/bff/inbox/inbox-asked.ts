@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboxItems, type InboxItem } from '@/lib/db/schema/inbox'
 import { canonicalRows } from './canonical-rows'
@@ -41,6 +41,16 @@ export async function findOpenAskedBy(organizationId: string, askedByUserId: str
       .limit(1),
   )
   return row ?? null
+}
+
+/** Who put one of these requests off, and until when. */
+export async function postponedRequests(organizationId: string, groupKeys: readonly string[]): Promise<{ recipientUserId: string; groupKey: string; until: Date }[]> {
+  if (groupKeys.length === 0) return []
+  const rows = await getDb()
+    .select({ recipientUserId: inboxItems.recipientUserId, groupKey: inboxItems.groupKey, until: inboxItems.snoozedUntil })
+    .from(inboxItems)
+    .where(and(eq(inboxItems.organizationId, organizationId), inArray(inboxItems.groupKey, [...groupKeys]), stillOpen(), gt(inboxItems.snoozedUntil, sql`now()`)))
+  return rows.flatMap(({ until, ...row }) => (until ? [{ ...row, until }] : []))
 }
 
 /** Asks again: the request comes back as new to everyone who gave no day of their own, once a day. */
