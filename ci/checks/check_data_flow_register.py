@@ -127,19 +127,9 @@ SUFFIXES = frozenset({".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".
 SKIPPED_PARTS = (
     ".spec.",
     ".test.",
-    "/tests/",
-    "/test/",
-    "/testing/",
     "/test-support/",
     "fixture",
     "/app/dev/",
-    "node_modules",
-    "__pycache__",
-    ".egg-info",
-    "/dist/",
-    "/.astro/",
-    "/.next/",
-    "/public/",
     "configs/subprocessors/",
     "/migrations/",
     "apps/website/src/content/",
@@ -304,32 +294,11 @@ PRUNED_DIRS = frozenset(
 )
 
 
-def _tracked(roots: tuple[str, ...], repo_root: Path) -> list[Path] | None:
-    if not (repo_root / ".git").exists():
-        return None
-    parts = [Path(name) for name in repo_files(repo_root, *roots)]
-    return [repo_root / p for p in parts if not PRUNED_DIRS.intersection(p.parts)]
-
-
 @functools.cache
-def _files_cached(roots: tuple[str, ...], repo_root: Path) -> tuple[Path, ...]:
-    tracked = _tracked(roots, repo_root)
-    if tracked is not None:
-        return tuple(p for p in tracked if p.suffix in SUFFIXES and not _skipped(p, repo_root))
-    found = []
-    for root in roots:
-        path = repo_root / root
-        if path.is_file():
-            found.append(path)
-            continue
-        for directory, subdirs, names in os.walk(path):
-            subdirs[:] = sorted(d for d in subdirs if d not in PRUNED_DIRS and not d.endswith(".egg-info"))
-            found += [Path(directory) / name for name in sorted(names)]
+def _files(roots: tuple[str, ...], repo_root: Path) -> tuple[Path, ...]:
+    listed = [Path(name) for name in repo_files(repo_root, *roots)]
+    found = [repo_root / p for p in listed if not PRUNED_DIRS.intersection(p.parts)]
     return tuple(p for p in found if p.suffix in SUFFIXES and not _skipped(p, repo_root))
-
-
-def _files(roots: tuple[str, ...], repo_root: Path) -> list[Path]:
-    return list(_files_cached(roots, repo_root))
 
 
 @functools.cache
@@ -358,7 +327,7 @@ def _env_sources(repo_root: Path) -> list[Path]:
 
 def scan_env(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in _files(RUNTIME_ROOTS, repo_root) + _env_sources(repo_root) if paths is None else paths:
+    for path in [*_files(RUNTIME_ROOTS, repo_root), *_env_sources(repo_root)] if paths is None else paths:
         text = _text(path)
         for pattern in ENV_PATTERNS:
             for name in pattern.findall(text):
@@ -487,8 +456,6 @@ def latent_config_errors(register: Register, repo_root: Path = REPO_ROOT) -> lis
 
 
 def _containing(repo_root: Path, needles: set[str]) -> list[Path]:
-    if not (repo_root / ".git").exists():
-        return [*_files(RUNTIME_ROOTS, repo_root), *_env_sources(repo_root)]
     untracked = () if "GIT_INDEX_FILE" in os.environ else ("--untracked",)
     patterns = [arg for needle in sorted(needles) for arg in ("-e", needle)]
     found = subprocess.run(
