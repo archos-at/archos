@@ -150,7 +150,7 @@ async function hydrateShelfHits(
     (ids) => findDocumentsByIds(shelf, session.organizationId, ids, { reader }),
     (names) => findDocumentsByFilenames(shelf, session.organizationId, names, { reader })
   )
-  return joinHitsToFiles(hits, await toListedDocuments(session, rows, SCREENED_ONLY))
+  return joinHitsToFiles(hits, await toListedDocuments(session, rows, reader))
 }
 
 interface RankedDocument {
