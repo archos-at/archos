@@ -19,12 +19,12 @@ from deepagents.backends.utils import slice_read_response
 from langgraph.store.base import BaseStore
 
 from agent.common.door_operations import FILES_BROWSE
-from agent.common.estate_paths import AGENT_FILE_ROOTS
 from agent.common.estate_paths import OFFICE_ROOTS
-from agent.common.estate_paths import AgentFileMount
+from agent.skills import SKILLS_ROOT
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.filesystem import NO_DRAFTS
 from agent.tools.documents.filesystem import _DraftRoute
+from agent.tools.documents.scratch import SCRATCH_ROOTS
 from agent.tools.documents.scratch import scratch_backend
 
 from .context import ChatTurnContext
@@ -39,7 +39,7 @@ NO_SKILLS = "This turn offers no skills: /skills/ is empty."
 NO_CONVERSATION = "This turn has no conversation, so it keeps no offloaded results or history."
 READ_ONLY = "is read-only"
 
-OWN_ROOTS = tuple(AGENT_FILE_ROOTS.values())
+OWN_ROOTS = (DRAFT_ROOT, SKILLS_ROOT, CONTEXT_ROOT, *SCRATCH_ROOTS)
 
 
 def at_the_door(path: str | None) -> str:
@@ -173,14 +173,10 @@ class _AtTheDoor(BackendProtocol):
 
 
 def chat_backend(store: BaseStore) -> CompositeBackend:
-    own: dict[AgentFileMount, Callable[[ChatTurnContext | None], BackendProtocol]] = {
-        "drafts": _drafts,
-        "skills": _skills,
-        "context": _context,
-        "results": _scratch(store, AGENT_FILE_ROOTS["results"]),
-        "history": _scratch(store, AGENT_FILE_ROOTS["history"]),
-    }
     routes: dict[str, BackendProtocol] = {
-        AGENT_FILE_ROOTS[mount]: TurnRouted(resolve) for mount, resolve in own.items()
+        DRAFT_ROOT: TurnRouted(_drafts),
+        SKILLS_ROOT: TurnRouted(_skills),
+        CONTEXT_ROOT: TurnRouted(_context),
+        **{root: TurnRouted(_scratch(store, root)) for root in SCRATCH_ROOTS},
     }
     return CompositeBackend(default=_AtTheDoor(), routes=routes, artifacts_root="/")

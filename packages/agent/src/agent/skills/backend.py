@@ -21,8 +21,6 @@ from deepagents.backends.utils import _glob_search_files
 from deepagents.backends.utils import create_file_data
 from deepagents.backends.utils import slice_read_response
 
-from agent.common.estate_paths import AGENT_FILE_ROOTS
-
 from .files import SkillFilesUnavailable
 from .files import SkillFolders
 from .files import manifest
@@ -32,7 +30,7 @@ from .models import SKILL_MD
 from .models import Skill
 from .models import SkillFile
 
-SKILLS_ROOT = AGENT_FILE_ROOTS["skills"]
+SKILLS_ROOT = "/skills/"
 
 RUN_SKILLS_ROOT = "/workspace/skills/"
 

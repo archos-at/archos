@@ -15,7 +15,7 @@ from langchain_core.callbacks import AsyncCallbackHandler
 
 from agent.common import turn_status
 from agent.common.door_operations import as_handled
-from agent.common.estate_paths import UNSEEN_FILE_MOUNTS
+from agent.common.estate_paths import AGENT_FILE_ROOTS
 from agent.common.settled_row import SettledRow
 from agent.common.settled_row import note_settled
 from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
@@ -185,7 +185,7 @@ class ToolStepCallback(AsyncCallbackHandler):
     async def on_tool_start(self, serialized: dict[str, Any], input_str: str, *, run_id: UUID, **kwargs: Any) -> None:
         tool, inputs = _stepped_tool(str(serialized.get("name") or kwargs.get("name") or ""), kwargs.get("inputs"))
         mount = _tool_mount(tool, inputs)
-        if mount in UNSEEN_FILE_MOUNTS:
+        if mount in AGENT_FILE_ROOTS:
             return
         self._running[run_id] = (tool, mount)
         turn_status.emit_step(ToolStep(id=f"tool:{run_id}", tool=tool, mount=mount), started=True)

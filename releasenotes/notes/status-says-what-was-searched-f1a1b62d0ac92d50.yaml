@@ -1,8 +1,0 @@
----
-# area: answers
-# date: 2026-12-23
-fixes:
-  - >
-    While the agent rereads what it already knows about your project, the
-    status no longer says it is searching your documents. It names a search
-    only when one runs.

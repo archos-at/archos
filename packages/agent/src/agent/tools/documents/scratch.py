@@ -3,11 +3,9 @@ from __future__ import annotations
 from deepagents.backends import StoreBackend
 from langgraph.store.base import BaseStore
 
-from agent.common.estate_paths import SCRATCH_ROOTS as SCRATCH_MOUNT_ROOTS
-
-LARGE_RESULTS_ROOT = SCRATCH_MOUNT_ROOTS["results"]
-HISTORY_ROOT = SCRATCH_MOUNT_ROOTS["history"]
-SCRATCH_ROOTS = tuple(SCRATCH_MOUNT_ROOTS.values())
+LARGE_RESULTS_ROOT = "/large_tool_results/"
+HISTORY_ROOT = "/conversation_history/"
+SCRATCH_ROOTS = (LARGE_RESULTS_ROOT, HISTORY_ROOT)
 
 
 def scratch_namespace(conversation_id: str, root: str | None = None) -> tuple[str, ...]:
