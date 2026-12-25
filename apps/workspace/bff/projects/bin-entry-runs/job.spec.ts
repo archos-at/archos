@@ -9,7 +9,7 @@ vi.mock('./repository', () => ({ findBinEntryRun: vi.fn(), updateBinEntryRun: vi
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/projects/document-bin', () => ({ restoreDocumentFromBin: vi.fn() }))
 vi.mock('@/lib/projects/folder-bin', () => ({ purgeFolderFromBinNow: vi.fn(), restoreFolderFromBin: vi.fn() }))
-vi.mock('@/lib/projects/folder-bin-repository', () => ({ findActiveBinEntry: vi.fn() }))
+vi.mock('@/lib/projects/folder-bin-repository', () => ({ findActiveBinEntry: vi.fn(), findLatestBinEntry: vi.fn() }))
 vi.mock('@/lib/projects/document-bin-runs/job', async () => {
   const shelf = await import('@/lib/documents/shelf')
   return {
@@ -19,14 +19,14 @@ vi.mock('@/lib/projects/document-bin-runs/job', async () => {
 })
 vi.mock('@/lib/documents/personal-shelf-door', () => ({ admitPersonalShelfForTurn: vi.fn() }))
 
-import { ConflictError, ForbiddenError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { purgeFolderFromBinNow, restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
-import { findActiveBinEntry } from '@/lib/projects/folder-bin-repository'
+import { findActiveBinEntry, findLatestBinEntry } from '@/lib/projects/folder-bin-repository'
 import { RUN_SLICE_ITEMS } from '@/lib/projects/run-slice'
 import { runPurgeBinEntriesSlice, runRestoreBinEntriesSlice } from './job'
 import { findBinEntryRun, updateBinEntryRun } from './repository'
@@ -151,6 +151,38 @@ describe('restore_bin_entries', () => {
         { folderId: 'taken', reason: 'name_taken' },
         { folderId: 'locked', reason: 'forbidden' },
       ],
+    })
+  })
+})
+
+describe('a slice that runs again after it was interrupted', () => {
+  const LATEST: Record<string, object> = {
+    restored: { status: 'restored', payload: {} },
+    purged: { status: 'purged', payload: { purged: {} } },
+    handed: { status: 'pending', payload: { purged: {} } },
+  }
+
+  beforeEach(() => {
+    vi.mocked(findLatestBinEntry).mockImplementation(async (_db, _org, folderId) => (LATEST[folderId] as never) ?? null)
+    vi.mocked(purgeFolderFromBinNow).mockRejectedValue(new NotFoundError())
+    vi.mocked(restoreFolderFromBin).mockRejectedValue(new NotFoundError())
+  })
+
+  it('counts what the first attempt already purged', async () => {
+    vi.mocked(findBinEntryRun).mockResolvedValue(runRow({ entryIds: ['purged', 'handed', 'restored'] }))
+    await runPurgeBinEntriesSlice(session, payload)
+    expect(vi.mocked(updateBinEntryRun).mock.calls[0][3]).toMatchObject({
+      doneIds: ['purged', 'handed'],
+      refusals: [{ folderId: 'restored', reason: 'gone' }],
+    })
+  })
+
+  it('counts what the first attempt already restored', async () => {
+    vi.mocked(findBinEntryRun).mockResolvedValue(runRow({ kind: 'restore', entryIds: ['restored', 'purged'] }))
+    await runRestoreBinEntriesSlice(session, payload)
+    expect(vi.mocked(updateBinEntryRun).mock.calls[0][3]).toMatchObject({
+      doneIds: ['restored'],
+      refusals: [{ folderId: 'purged', reason: 'gone' }],
     })
   })
 })

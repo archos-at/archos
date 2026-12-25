@@ -2,6 +2,7 @@ import 'server-only'
 import { isApiError } from '@/lib/api/api-error'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
+import { findDocumentForSession } from '@/lib/documents/access'
 import { moveDocumentToFolder, type MoveDocumentInput, type MoveDocumentOutcomeResult } from '@/lib/documents/move-to-folder'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import type { DocumentMoveRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
@@ -36,6 +37,11 @@ export function folderRefusalOf(message: string): MoveRefusalReason {
   return 'failed'
 }
 
+async function liesIn(session: AuthorizedSession, documentId: string, folderId: string | null): Promise<boolean> {
+  const document = await findDocumentForSession(session, documentId)
+  return document !== null && (document.folderId ?? null) === folderId
+}
+
 async function moveDocument(
   session: AuthorizedSession,
   run: DocumentMoveRun,
@@ -53,7 +59,11 @@ async function moveDocument(
       session,
       { deferPlacement: true }
     )
-    if (!result.ok) return result.conflict ? { conflict: result.conflict } : { reason: documentRefusalOf(result.error) }
+    if (!result.ok) {
+      if (result.conflict) return { conflict: result.conflict }
+      const there = result.movedSince && (await liesIn(session, item.id, folderId))
+      return there ? { moved: { kind: 'document', id: item.id, from: item.from }, placeIn: null } : { reason: documentRefusalOf(result.error) }
+    }
     const renamed = item.choice === 'keep_both' && result.document.filename ? { filename: result.document.filename } : {}
     const renamedFrom = result.renamedFrom ? { renamedFrom: result.renamedFrom } : {}
     const replaced = result.replacedInto ? { replacedInto: result.replacedInto } : {}

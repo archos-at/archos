@@ -12,7 +12,7 @@ import { restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { shelfOfRun } from '@/lib/projects/document-bin-runs/job'
 import { purgeFolderFromBinNow, restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
-import { findActiveBinEntry, type FolderBinPayload } from '@/lib/projects/folder-bin-repository'
+import { findActiveBinEntry, findLatestBinEntry, type FolderBinPayload } from '@/lib/projects/folder-bin-repository'
 import { sliceOf } from '@/lib/projects/run-slice'
 import { findBinEntryRun, updateBinEntryRun } from './repository'
 import type { BinEntryRefusal, BinEntryRefusalReason, BinEntryRunKind } from './types'
@@ -36,6 +36,14 @@ async function restoreEntry(session: AuthorizedSession, shelf: DocumentShelf, fo
   else await restoreFolderFromBin(session, { shelf, folderId })
 }
 
+async function alreadyWorked(session: AuthorizedSession, kind: BinEntryRunKind, folderId: string): Promise<boolean> {
+  const entry = await withTenant({ organizationId: session.organizationId }, () =>
+    findLatestBinEntry(getDb(), session.organizationId, folderId)
+  )
+  if (kind === 'restore') return entry?.status === 'restored'
+  return entry?.status === 'purged' || Boolean((entry?.payload as Partial<FolderBinPayload> | null)?.purged)
+}
+
 async function workEntry(
   session: AuthorizedSession,
   shelf: DocumentShelf,
@@ -48,6 +56,7 @@ async function workEntry(
     return null
   } catch (error) {
     const reason = binEntryRefusalOf(error)
+    if (reason === 'gone' && (await alreadyWorked(session, kind, folderId))) return null
     if (reason === 'failed') console.warn(`[bin-entry-run] ${kind} of ${folderId} failed:`, error)
     return reason
   }

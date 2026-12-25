@@ -4,8 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
+import type { Document } from '@/lib/db/schema/documents'
 
 vi.mock('./repository', () => ({ findDocumentMoveRun: vi.fn(), updateDocumentMoveRun: vi.fn() }))
+vi.mock('@/lib/documents/access', () => ({ findDocumentForSession: vi.fn() }))
 vi.mock('@/lib/documents/move-to-folder', () => ({ moveDocumentToFolder: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ FOLDER_NAME_TAKEN: 'A folder with this name already exists here.' }))
 vi.mock('@/lib/projects/folder-service', () => ({ updateProjectFolder: vi.fn() }))
@@ -15,6 +17,7 @@ vi.mock('@/lib/personal-shelf/folder-service', () => ({ updatePersonalShelfFolde
 vi.mock('@/lib/projects/collection-placement', () => ({ placeProjectDocuments: vi.fn() }))
 
 import { ForbiddenError } from '@/lib/api/errors'
+import { findDocumentForSession } from '@/lib/documents/access'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { assertMoveKeepsOutOfStandards } from '@/lib/office-shelf/service'
 import { updateOfficeShelfFolder } from '@/lib/office-shelf/folder-service'
@@ -263,5 +266,19 @@ describe('runReturnMovedItemsSlice', () => {
       ['b', undefined],
     ])
     expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({ returned: moved, returnFailures: [] })
+  })
+
+  it('counts a file an interrupted slice already moved back as moved back, and one moved elsewhere as gone', async () => {
+    const moved = ['back', 'elsewhere'].map((id) => ({ kind: 'document' as const, id, from: 'old' }))
+    vi.mocked(findDocumentMoveRun).mockResolvedValue(runRow({ status: 'returning', moved }))
+    vi.mocked(moveDocumentToFolder).mockResolvedValue({ ok: false, error: 'The document was moved since; it was left where it is.', movedSince: true })
+    vi.mocked(findDocumentForSession).mockImplementation(async (_session, id) => ({ id, folderId: id === 'back' ? 'old' : 'colleague' }) as Document)
+
+    await runReturnMovedItemsSlice(session, payload)
+
+    expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({
+      returned: [moved[0]],
+      returnFailures: [{ kind: 'document', id: 'elsewhere', reason: 'gone' }],
+    })
   })
 })
