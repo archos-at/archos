@@ -6,7 +6,7 @@ import type { ActionMenuItemEntry } from '@/components/ui/action-menu'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { fetchDocumentBinTerms } from '@/lib/projects/document-bin-runs/client'
 import type { DocumentSelection } from '../hooks/use-document-selection'
 import { folderIdsOf, type SelectionKey } from '../lib/selection-key'
@@ -60,7 +60,7 @@ export function useSelectionDelete({ selection, binMany, mayWriteFolder }: Selec
   }, [selectedKeys, exit, binMany])
 
   const binCopy = until
-    ? t(`${copy}.binConfirm`, { count, date: formatCalendarDate(until, locale) })
+    ? t(`${copy}.binConfirm`, { count, date: formatDate(until, locale) })
     : t(`${copy}.binConfirmUndated`, { count })
   const description = readOnly > 0 ? `${binCopy} ${t('bulkDelete.readOnlyStay', { count: readOnly })}` : binCopy
 

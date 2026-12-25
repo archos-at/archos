@@ -32,7 +32,7 @@ import { documentFilesHref } from '@/features/documents'
 import { fileExtensionLabel } from '@/features/documents/document-kind'
 import { useLocale, useTranslations } from '@/i18n'
 import { tagLabel } from '@/lib/documents/tag-vocabulary'
-import { CLAUSE_JOIN, formatBytes, formatCalendarDate } from '@/lib/format'
+import { CLAUSE_JOIN, formatBytes, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import type { AttachmentCase, AttachmentNote } from '../lib/attachment-case'
@@ -439,7 +439,7 @@ export function AttachmentStatusLine({ projectId, entry }: { projectId: string; 
       return (
         <FactLine icon={Undo2} testId={`status-${status}`}>
           {t(`attachments.status.${status}`)}
-          {part.restorableUntil && `${CLAUSE_JOIN}${t('row.restorableUntil', { date: formatCalendarDate(part.restorableUntil, locale) })}`}
+          {part.restorableUntil && `${CLAUSE_JOIN}${t('row.restorableUntil', { date: formatDate(part.restorableUntil, locale) })}`}
         </FactLine>
       )
     case 'waiting':
