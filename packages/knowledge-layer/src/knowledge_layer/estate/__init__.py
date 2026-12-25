@@ -20,18 +20,4 @@ _LAZY: dict[str, str] = {
 
 __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
 
-__all__ = [
-    "EstateBackend",
-    "GrepRefused",
-    "PagesRefused",
-    "_chunk_hit",
-    "_page_hit",
-    "compile_query",
-    "document_licence",
-    "glob_files",
-    "licensed_passage_sources",
-    "no_such_file",
-    "pages_for_lines",
-    "parse_pages",
-    "render_glob",
-]
+__all__ = list(sorted(_LAZY))
