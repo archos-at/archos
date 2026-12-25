@@ -52,7 +52,6 @@ function Model({ app, answer, hostContext }: { app: HostApp; answer: ModelAnswer
   const marked = useMemo(() => markedIn(answer.groups), [answer.groups])
   const onUndrawn = useCallback(() => setUndrawn(true), [])
   const fullscreen = hostContext?.displayMode === 'fullscreen'
-  const mayEnlarge = hostContext?.availableDisplayModes?.includes('fullscreen') ?? false
 
   const pick = (element: NamedElement | null) => {
     setPicked(element)
@@ -78,7 +77,7 @@ function Model({ app, answer, hostContext }: { app: HostApp; answer: ModelAnswer
             app={app}
             modelId={answer.modelId}
             file={answer.file}
-            dark={hostContext?.theme === 'dark'}
+            hostContext={hostContext}
             marked={marked}
             picked={picked?.globalId ?? null}
             storey={storey}
@@ -88,8 +87,6 @@ function Model({ app, answer, hostContext }: { app: HostApp; answer: ModelAnswer
             }}
             onPick={pickShape}
             onUndrawn={onUndrawn}
-            fullscreen={fullscreen}
-            onEnlarge={mayEnlarge ? () => void app.requestDisplayMode({ mode: fullscreen ? 'inline' : 'fullscreen' }) : null}
           />
         )}
         <div className="flex min-w-0 flex-col gap-5">

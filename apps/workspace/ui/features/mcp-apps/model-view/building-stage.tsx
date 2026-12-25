@@ -1,14 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as Press } from 'react'
-import { Maximize2, Minimize2, Minus, Plus, Rotate3d } from 'lucide-react'
+import { Minus, Plus, Rotate3d } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import type { ShapeElement, ShapeHeader, ShapePart } from '@/lib/bim/model-shape-wire'
 import { cn } from '@/lib/utils'
-import { Notice, type HostApp } from '../host/host-app'
+import { EnlargeButton } from '../host/enlarge-button'
+import { Notice, type HostApp, type ViewProps } from '../host/host-app'
 import { buildingIn, type Building, type Cut, type Look } from './building'
 import { inkOf, readInks, type Inks } from './building-inks'
 import { FIRST_LOOK, INTO_A_FLOOR, framing, nearer, onTheWay, shifted, turned, type Box, type Camera } from './camera'
@@ -45,19 +46,19 @@ interface StageProps {
   app: HostApp
   modelId: string
   file: string
-  dark: boolean
+  hostContext: ViewProps['hostContext']
   marked: ReadonlyMap<string, NamedElement>
   picked: string | null
   storey: string | null
   onStorey: (name: string | null) => void
   onPick: (element: ShapeElement | null) => void
   onUndrawn: () => void
-  fullscreen: boolean
-  onEnlarge: (() => void) | null
 }
 
-export function BuildingStage({ app, modelId, file, dark, marked, picked, storey, onStorey, onPick, onUndrawn, fullscreen, onEnlarge }: StageProps) {
+export function BuildingStage({ app, modelId, file, hostContext, marked, picked, storey, onStorey, onPick, onUndrawn }: StageProps) {
   const t = useTranslations(mcpAppsCopy)
+  const dark = hostContext?.theme === 'dark'
+  const fullscreen = hostContext?.displayMode === 'fullscreen'
   const canvas = useRef<HTMLCanvasElement>(null)
   const building = useRef<Building | null>(null)
   const camera = useRef<Camera | null>(null)
@@ -268,11 +269,7 @@ export function BuildingStage({ app, modelId, file, dark, marked, picked, storey
         >
           <Rotate3d aria-hidden />
         </Button>
-        {onEnlarge && (
-          <Button variant="ghost" size="icon" data-testid="model-enlarge" aria-label={t(fullscreen ? 'modelView.smaller' : 'modelView.larger')} onClick={onEnlarge}>
-            {fullscreen ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
-          </Button>
-        )}
+        <EnlargeButton app={app} hostContext={hostContext} />
       </div>
       {leftOut > 0 && <p className="text-muted-foreground absolute bottom-4 left-3 text-xs">{t('modelView.leftOut', { count: leftOut })}</p>}
     </div>
