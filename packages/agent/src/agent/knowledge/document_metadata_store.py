@@ -490,9 +490,6 @@ class DocumentMetadataStore:
     def find_tmp_upload_names(self, collection: str, filenames: list[str]) -> list[str]:
         return fields_impl.find_tmp_upload_names(self, collection, filenames)
 
-    def list_collections(self) -> list[str]:
-        return fields_impl.list_collections(self)
-
     @staticmethod
     def _decode_tags(raw: Any) -> list[str] | None:
         return decode_impl._decode_tags(raw)

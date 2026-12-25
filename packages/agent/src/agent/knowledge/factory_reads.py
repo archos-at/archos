@@ -101,10 +101,6 @@ def get_document_provenance(collection: str, filename: str, *, document_id: str 
     return factory._get_document_metadata_store().get_provenance(collection, filename, document_id=document_id)
 
 
-def list_summary_collections() -> list[str]:
-    return factory._get_document_metadata_store().list_collections()
-
-
 def get_available_documents(collection: str) -> list[AvailableDocument]:
     return factory._get_document_metadata_store().get_all(collection)
 

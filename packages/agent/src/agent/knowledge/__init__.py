@@ -28,7 +28,6 @@ from .factory import get_superseded_files
 from .factory import get_superseded_ids
 from .factory import get_topic_vocabulary
 from .factory import link_document_revision
-from .factory import list_summary_collections
 from .factory import register_ingestor
 from .factory import register_retriever
 from .factory import register_summary
@@ -121,7 +120,6 @@ __all__ = [
     "get_document_provenance",
     "get_document_folder_paths",
     "rewrite_document_folder_paths",
-    "list_summary_collections",
     "get_available_documents",
     "get_available_documents_async",
     "get_documents",

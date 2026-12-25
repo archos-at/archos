@@ -617,13 +617,6 @@ class TestDocumentMetadataStore:
         assert store.set_tags_by_person("coll", "ghost.pdf", ["Grundriss"]) is False
         assert store.get_all("coll") == []
 
-    def test_list_collections(self, store):
-        store.register("coll_b", "doc1.pdf", "S1")
-        store.register("coll_a", "doc2.pdf", "S2")
-        store.register("coll_a", "doc3.pdf", "S3")
-
-        assert store.list_collections() == ["coll_a", "coll_b"]
-
 
 class TestReSummarisingKeepsTheHumanColumns:
     @pytest.fixture
