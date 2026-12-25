@@ -132,6 +132,25 @@ export function blogPosting(
   };
 }
 
+export function dataset(
+  site: URL,
+  data: { name: string; description: string; path: string; file: string; language: Locale; published: Date },
+): GraphNode {
+  const file = new URL(data.file, site).href;
+  return {
+    '@type': 'Dataset',
+    '@id': `${file}#dataset`,
+    name: data.name,
+    description: data.description,
+    url: new URL(data.path, site).href,
+    datePublished: data.published.toISOString(),
+    inLanguage: data.language,
+    isAccessibleForFree: true,
+    creator: { '@id': organizationId(site) },
+    distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/zip', contentUrl: file }],
+  };
+}
+
 export function jsonLd(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }

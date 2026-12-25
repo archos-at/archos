@@ -1,0 +1,103 @@
+---
+import { Image } from 'astro:assets';
+import drawing from '../data/footer-viaduct.json';
+import { footerViaduct } from '../lib/media';
+
+interface Props {
+  label: string;
+}
+
+const { label } = Astro.props;
+const { width, height, person, next, lines } = drawing;
+const layers = [
+  { look: 'viaduct-behind', paths: lines.behind },
+  { look: 'viaduct-front', paths: lines.front },
+];
+const COAT =
+  'M-1-100C5-100 7-96 7-91C7-87 5-84 4-82V-80C10-78 15-76 16-70L18-50L31-54L33-49L18-43L17-40L13-41L14-31L9-30L8-3L13 0H1L0-29H-2L-4 0H-15L-11-3V-30L-15-31L-14-46L-17-47C-18-56-18-66-15-72C-13-77-9-79-6-80V-83C-9-86-9-89-9-92C-9-97-6-100-1-100Z';
+---
+
+<div class="viaduct" role="img" aria-label={label}>
+  <Image
+    src={footerViaduct}
+    alt=""
+    widths={[960, 1440, 1920, 2880, 3840]}
+    sizes="(max-width: 767px) 800px, 100vw"
+    quality={70}
+    loading="lazy"
+  />
+  <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+    <g class="viaduct-drawn">
+      {layers.map(({ look, paths }) => (
+        <g class={look}>
+          <path class="viaduct-margin" d={paths.night} />
+          <path class="viaduct-night" d={paths.night} />
+          <path class="viaduct-sun" d={paths.sun} />
+        </g>
+      ))}
+    </g>
+    <g class="viaduct-next">
+      <path class="viaduct-margin" d={next.night} />
+      <path data-theme="light" class="viaduct-red" pathLength="1" d={next.line} />
+    </g>
+    <path class="viaduct-person" d={COAT} transform={`translate(${person.x} ${person.y}) scale(${person.height / 100})`} />
+  </svg>
+</div>
+
+<style>
+  .viaduct { position: relative; height: clamp(440px, 55.56vw, 1200px); overflow: clip; mask-image: linear-gradient(transparent, black 96px); }
+  .viaduct > :global(img), .viaduct svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+  .viaduct path { fill: none; }
+  .viaduct svg { --clear: 4px; }
+  .viaduct-behind { --weight: 0.75px; }
+  .viaduct-front { --weight: 1.5px; }
+  .viaduct-next { --weight: 3px; }
+  .viaduct .viaduct-margin { stroke: var(--surface); stroke-width: calc(var(--weight) + var(--clear)); }
+  .viaduct .viaduct-night { stroke: var(--ink); stroke-width: var(--weight); }
+  .viaduct .viaduct-sun { stroke: var(--surface); stroke-width: var(--weight); }
+  .viaduct .viaduct-red { stroke: var(--markup); stroke-width: var(--weight); }
+  .viaduct .viaduct-person { fill: var(--surface); }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .viaduct { --reach: 1200ms; --onward: 2600ms; }
+    .viaduct-drawn { clip-path: inset(-10% 0 -10% 0); transition: clip-path var(--onward) var(--ease-draft) calc(var(--reach) * 0.8); }
+    .viaduct-red { stroke-dasharray: 1; transition: stroke-dashoffset var(--reach) var(--ease-draft); }
+    .viaduct-next .viaduct-margin { transition: opacity var(--duration-base) var(--ease-settle) calc(var(--reach) * 0.7); }
+    .viaduct.is-waiting .viaduct-drawn { clip-path: inset(-10% 100% -10% 0); transition: none; }
+    .viaduct.is-waiting .viaduct-red { stroke-dashoffset: 1; transition: none; }
+    .viaduct.is-waiting .viaduct-next .viaduct-margin { opacity: 0; transition: none; }
+  }
+
+  @media (max-width: 1023px) {
+    .viaduct svg { --clear: 4.5px; }
+    .viaduct-behind { --weight: 1.2px; }
+    .viaduct-front { --weight: 2px; }
+    .viaduct-next { --weight: 4px; }
+  }
+
+  @media (max-width: 767px) {
+    .viaduct { mask-image: linear-gradient(transparent, black 48px); }
+  }
+
+  @media print {
+    .viaduct { display: none; }
+  }
+</style>
+
+<script>
+  const SHARE_IN_VIEW = 0.6;
+  const steps = Array.from({ length: 21 }, (_, i) => i / 20);
+
+  for (const viaduct of document.querySelectorAll<HTMLElement>('.viaduct')) {
+    if (viaduct.getBoundingClientRect().top < innerHeight) continue;
+    viaduct.classList.add('is-waiting');
+    const watch = new IntersectionObserver((entries) => {
+      const { intersectionRatio, intersectionRect, rootBounds } = entries[entries.length - 1];
+      const fillsTheScreen = rootBounds !== null && intersectionRect.height >= rootBounds.height * SHARE_IN_VIEW;
+      if (intersectionRatio < SHARE_IN_VIEW && !fillsTheScreen) return;
+      viaduct.classList.remove('is-waiting');
+      watch.disconnect();
+    }, { threshold: steps });
+    watch.observe(viaduct);
+  }
+</script>

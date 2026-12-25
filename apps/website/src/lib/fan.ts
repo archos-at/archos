@@ -1,17 +1,25 @@
 export const WIDTH = 1000
 export const HEIGHT = 520
-export const LINES = 82
 export const NAMED = [3, 18, 33, 48, 63, 78] as const
+export const FOUND = NAMED[2]
 
+const LINES = 82
 const MARGIN = 8
+
+export type LineKind = 'searched' | 'named' | 'found'
 
 export const heightOf = (line: number): number => Math.round((MARGIN + (line * (HEIGHT - 2 * MARGIN)) / (LINES - 1)) * 10) / 10
 
-const reach = (line: number): number =>
-  NAMED.some((named) => named === line) ? WIDTH : Math.round(660 + 240 * (0.5 + 0.5 * Math.sin(line * 1.7) * Math.cos(line * 0.61 + 1)))
+const kindOf = (line: number): LineKind => (line === FOUND ? 'found' : NAMED.some((named) => named === line) ? 'named' : 'searched')
 
-export const lines = (): { d: string; named: boolean }[] =>
-  Array.from({ length: LINES }, (_, line) => ({
-    d: `M0 ${HEIGHT / 2}C250 ${HEIGHT / 2} 230 ${heightOf(line)} 540 ${heightOf(line)}H${reach(line)}`,
-    named: NAMED.some((named) => named === line),
-  }))
+const reach = (line: number): number =>
+  kindOf(line) === 'searched' ? Math.round(660 + 240 * (0.5 + 0.5 * Math.sin(line * 1.7) * Math.cos(line * 0.61 + 1))) : WIDTH
+
+const drawn = (line: number): { line: number; kind: LineKind; d: string } => ({
+  line,
+  kind: kindOf(line),
+  d: `M0 ${HEIGHT / 2}C250 ${HEIGHT / 2} 230 ${heightOf(line)} 540 ${heightOf(line)}H${reach(line)}`,
+})
+
+export const lines = (): { line: number; kind: LineKind; d: string }[] =>
+  [...Array(LINES).keys()].filter((line) => line !== FOUND).concat(FOUND).map(drawn)

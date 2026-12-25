@@ -24,6 +24,11 @@ vi.mock('@/lib/conversations/repository', () => ({
   upsertConversationRead: vi.fn(),
 }))
 
+vi.mock('./attention-repository', () => ({
+  listLastSaid: vi.fn(async () => new Map()),
+  listFirstQuestions: vi.fn(async () => new Map()),
+}))
+
 vi.mock('@/lib/sharing/repository', () => ({
   findGrantForSubject: vi.fn(),
   countGrantsForResource: vi.fn(),
@@ -64,6 +69,7 @@ import { resolveRequestsOnReply } from '@/lib/mentions/service'
 import { countGrantsForResource, findGrantForSubject, resourceIdsWithGrants } from '@/lib/sharing/repository'
 import { resolveParticipants } from '@/lib/sharing/service'
 import { resolveEngagement, resolveEngagementFor } from './engagement'
+import { listFirstQuestions, listLastSaid } from './attention-repository'
 import { restrictingOtherProjects } from './cross-project-use'
 import { lockedConversationIds, peopleWhoMayRead } from './restricted-use'
 import { deleteConversationInOrg, findConversationInOrg, findConversationRead, findConversationTenancy, findMessageInConversation, insertConversation, insertMessages, listMessagePage, listVisibleConversations, updateConversationTitleInOrg } from './repository'
@@ -205,6 +211,45 @@ describe('which listed chats are shared, for the rail’s people mark (ADR-0193)
       ['granted', true],
       ['project', true],
     ])
+  })
+})
+
+describe('what each listed chat says about itself', () => {
+  const DAY_MS = 86_400_000
+  const row = (id: string, over: object = {}) => ({ id, projectId: null, visibility: 'private', title: id, tags: [], updatedAt: new Date(), ...over }) as never
+  const listed = async (...rows: never[]) => {
+    vi.mocked(listVisibleConversations).mockResolvedValue(rows)
+    return (await listConversations(session)).conversations
+  }
+
+  it('carries what waits in it, asked for the caller, for all recent chats at once and for none that went quiet', async () => {
+    vi.mocked(listLastSaid).mockResolvedValueOnce(
+      new Map([['asks', { messageId: 'm-1', saidAt: new Date(), role: 'assistant', messageType: 'prompt', openPrompt: true, promptFor: null, read: null }]])
+    )
+
+    const chats = await listed(row('asks'), row('still'), row('long-ago', { updatedAt: new Date(Date.now() - 30 * DAY_MS) }))
+
+    expect(vi.mocked(listLastSaid).mock.calls).toEqual([['org_1', 'user_me', ['asks', 'still']]])
+    expect(chats.map((chat) => chat.attention?.waits ?? null)).toEqual([true, null, null])
+  })
+
+  it('calls a chat nobody named by its first question', async () => {
+    vi.mocked(listFirstQuestions).mockResolvedValueOnce(new Map([['nameless', 'Wie viele Stellplätze?\nIch meine die Garage.']]))
+
+    const chats = await listed(row('named'), row('nameless', { title: null }))
+
+    expect(listFirstQuestions).toHaveBeenCalledWith('org_1', ['nameless'])
+    expect(chats.map((chat) => chat.title)).toEqual(['named', 'Wie viele Stellplätze?'])
+  })
+
+  it('asks neither about a chat the caller may no longer read', async () => {
+    vi.mocked(lockedConversationIds).mockResolvedValue(new Set(['locked']))
+
+    const [chat] = await listed(row('locked', { title: null }))
+
+    expect(vi.mocked(listLastSaid).mock.calls).toEqual([['org_1', 'user_me', []]])
+    expect(vi.mocked(listFirstQuestions).mock.calls).toEqual([['org_1', []]])
+    expect(chat).toMatchObject({ title: null, contentLocked: true, attention: null })
   })
 })
 

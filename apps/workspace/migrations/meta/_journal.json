@@ -2581,15 +2581,57 @@
     {
       "idx": 368,
       "version": "7",
-      "when": 1797955320000,
-      "tag": "0369_project_parties",
+      "when": 1797958800000,
+      "tag": "0368_drop_plan_checks",
       "breakpoints": true
     },
     {
       "idx": 369,
       "version": "7",
-      "when": 1797955380000,
-      "tag": "0370_project_topics",
+      "when": 1797962400000,
+      "tag": "0369_drop_unread_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797966000000,
+      "tag": "0370_drop_unread_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797969600000,
+      "tag": "0371_upload_activity_and_told_reviewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797973200000,
+      "tag": "0372_code_mode_names_the_call_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797976800000,
+      "tag": "0373_door_width_measures_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1797980400000,
+      "tag": "0374_project_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0375_project_topics",
       "breakpoints": true
     }
   ]

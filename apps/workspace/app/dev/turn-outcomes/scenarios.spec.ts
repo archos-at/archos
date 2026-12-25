@@ -26,7 +26,7 @@ const bodiesOf = (id: ScenarioId): TimedBody[] => {
       .join('')
     return [...sent, ...scenario.afterCancel(text)]
   }
-  return [...script, ...(scenario.afterAnswer ?? [])]
+  return [...script]
 }
 
 const eventsOf = (id: ScenarioId): WireEvent[] =>
@@ -118,13 +118,14 @@ describe('/dev/turn-outcomes scenarios', () => {
     expect(messages[1]!.content.length).toBeGreaterThan(0)
   })
 
-  it('hitl_choice: the prompt opens, and the answer follows its resolution', () => {
+  it('hitl_choice: the turn ends on the prompt, and the reply that goes on is a v2 turn', () => {
     const { view, messages } = play('hitl_choice')
-    expect(view.interaction).toBeUndefined()
-    expect(messages.some((m) => m.messageType === 'prompt' && m.promptInputType === 'choice')).toBe(
-      true
+    expect(view.outcome).toBe('awaiting_input')
+    expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID, messageType: 'prompt', promptInputType: 'choice' })
+    const reply = SCENARIOS.hitl_choice.goesOn!.map(({ body }, index) =>
+      parseWireEvent({ v: 2, conversation_id: 'c', turn_id: 'turn-reply', seq: index + 1, ts: 1, ...body })
     )
-    expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID })
+    expect(reply).not.toContain(null)
   })
 
 })

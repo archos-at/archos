@@ -53,7 +53,7 @@ export const conversationsOperations = [
     summary: 'List the conversations the person can see',
     description:
       'The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and ' +
-      'unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
+      'what calls the person there: a question that waits for them, or an answer they have not read. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
       'Its ids feed conversation-get `view: one` and `view: messages`.',
     method: 'GET',
     path: '/api/conversations',
@@ -376,7 +376,7 @@ export const conversationsOperations = [
     method: 'DELETE',
     path: '/api/feedback/answers',
     query: retractAnswerFeedbackQuerySchema,
-    destructive: false,
+    destructive: true,
     load: () => import('@/app/api/feedback/answers/route'),
   },
   {
@@ -425,7 +425,7 @@ export const conversationsOperations = [
     description:
       'The thread on one feedback report, oldest first: the report as written, the ' + PRODUCT_NAME + ' team’s replies (`author: team`) ' +
       'and the reporter’s answers (`author: reporter`). The person’s own report, or, with `org:settings:manage`, a ' +
-      'colleague’s (read-only, `report.mine: false`). Reading one’s own marks it as read. `live: false` means the ticket ' +
+      'colleague’s (read-only, `report.mine: false`). Reading it here does not mark it as read: opening it in the app does. `live: false` means the ticket ' +
       'could not be read and only the report is shown.',
     method: 'GET',
     path: '/api/feedback/reports/[reportId]/messages',
@@ -494,7 +494,9 @@ export const conversationsOperations = [
     summary: 'Check that quotes stand in the documents they are taken from, and show the answer with them',
     description:
       'Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), ' +
-      '`absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is ' +
+      '`absent`, `unread` (no text to compare yet, or a held copy), `no-document` or `not-checked` (a licensed copy’s daily checks are used up). Quotes from base knowledge found with knowledge-search ' +
+      'are checked by the same ids. Of a licensed copy of a standard an agent learns the verdict and page, never the place on it. ' +
+      'Without `page` the whole document is ' +
       'searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer ' +
       'drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support ' +
       'the answer. Stores nothing.',

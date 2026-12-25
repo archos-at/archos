@@ -497,13 +497,14 @@ export const documentsOperations = [
     summary: 'Read the file of a document or of one of its versions',
     description:
       'The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), ' +
-      'or with `versionId` that version’s ' +
+      'with `form: original` the stored file, or with `versionId` that version’s ' +
       'own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; ' +
-      '`view: download` gives a link.',
+      '`view: download` gives a link. A script-run script gets the stored file.',
     method: 'GET',
     path: '/api/documents/[id]/file',
     params: documentParams,
     query: documentFileQuerySchema,
+    scriptDefaults: { query: { form: 'original' } },
     binaryResponse: ['application/pdf', 'application/octet-stream', 'image/*'],
     load: () => import('@/app/api/documents/[id]/file/route'),
   },

@@ -217,15 +217,48 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     ).rejects.toThrow()
   })
 
+  it('keeps a hold untold until its reviewers are noted as told, once, and within the organization', async () => {
+    const id = await insertDocument('told.pdf', 'pending')
+    expect(await hold(id, 1)).toBe(true)
+    const untold = async () =>
+      (
+        await withPlatformAccess('test: the quarantine notice sweep', () =>
+          decisionsRepo.listUntoldQuarantineDecisions(new Date(Date.now() - 60_000), new Date(Date.now() + 60_000), 50)
+        )
+      ).filter((row) => row.documentId === id)
+    const [decision] = await untold()
+    expect(decision).toMatchObject({ toldAt: null })
+    await decisionsRepo.markQuarantineDecisionAudited(ORG, decision.id, new Date())
+
+    await decisionsRepo.markQuarantineReviewersTold(OTHER_ORG, [id], new Date())
+    expect(await untold()).toHaveLength(1)
+    await decisionsRepo.markQuarantineReviewersTold(ORG, [id], new Date())
+    expect(await untold()).toEqual([])
+
+    await expect(
+      inTenant(ORG, () => db.execute(sql`UPDATE document_quarantine_decisions SET told_at = NULL WHERE id = ${decision.id}::uuid`))
+    ).rejects.toThrow()
+  })
+
+  it('notes when a batch last took a file, within the organization', async () => {
+    const batch = '7c1f0f8e-0b6a-4f41-9d3b-5a0b2f9e1a04'
+    await repo.insertUploadBatch({ id: batch, organizationId: ORG, createdBy: USER, scope: 'project', projectId, expectedCount: 1 })
+    const at = new Date('2026-10-01T12:00:00Z')
+    await repo.markUploadBatchActive(OTHER_ORG, batch, at)
+    expect((await repo.findUploadBatch(ORG, batch))?.lastActivityAt).toBeNull()
+    await repo.markUploadBatchActive(ORG, batch, at)
+    expect((await repo.findUploadBatch(ORG, batch))?.lastActivityAt).toEqual(at)
+  })
+
   it('deletes the spent decisions, on the platform role only, and keeps what is still owed', async () => {
-    const decide = async (label: string, decidedAt: string, auditedAt: string | null): Promise<string> => {
+    const decide = async (label: string, decidedAt: string, auditedAt: string | null, toldAt = auditedAt): Promise<string> => {
       const rows = await inTenant(ORG, () =>
         db.execute<{ id: string }>(sql`
           INSERT INTO document_quarantine_decisions
-            (organization_id, document_id, job_id, decided_at, scope, project_id, filename, uploaded_by, audited_at)
+            (organization_id, document_id, job_id, decided_at, scope, project_id, filename, uploaded_by, audited_at, told_at)
           VALUES
             (${ORG}, gen_random_uuid(), ${label}, ${decidedAt}::timestamptz, 'project', ${projectId}::uuid,
-             ${`${label}.pdf`}, ${USER}, ${auditedAt}::timestamptz)
+             ${`${label}.pdf`}, ${USER}, ${auditedAt}::timestamptz, ${toldAt}::timestamptz)
           RETURNING id
         `)
       )
@@ -236,25 +269,26 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     const owed = await decide('owed', ago(1), null)
     const audited = await decide('audited', ago(0), ago(0))
     const expired = await decide('expired', ago(8), null)
+    const untold = await decide('untold', ago(0), ago(0), null)
     const window = new Date(now - 7 * 24 * 60 * 60_000)
     const remaining = async () =>
       Array.from(
         await inTenant(ORG, () =>
           db.execute<{ id: string }>(sql`
             SELECT id FROM document_quarantine_decisions
-            WHERE id IN (${sql.join([owed, audited, expired].map((id) => sql`${id}::uuid`), sql`, `)})
+            WHERE id IN (${sql.join([owed, audited, expired, untold].map((id) => sql`${id}::uuid`), sql`, `)})
           `)
         )
       ).map((row) => String(row.id))
 
     await expect(inTenant(ORG, () => decisionsRepo.deleteSpentQuarantineDecisions(window, 500))).rejects.toThrow()
-    expect((await remaining()).sort()).toEqual([owed, audited, expired].sort())
+    expect((await remaining()).sort()).toEqual([owed, audited, expired, untold].sort())
 
     const deleted = await withPlatformAccess('test: the quarantine decisions retention', () =>
       decisionsRepo.deleteSpentQuarantineDecisions(window, 500)
     )
     expect(deleted).toBeGreaterThanOrEqual(2)
-    expect(await remaining()).toEqual([owed])
+    expect((await remaining()).sort()).toEqual([owed, untold].sort())
   })
 
   it('reopens a completion its uploader was not told of, and only the one it wrote', async () => {

@@ -30,7 +30,7 @@ docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env up -
 The building-law corpus starts empty. Put the OIB PDFs in `data/oib`, then upload them to the running backend:
 
 ```bash
-ADMIN_TOKEN=... uv run python scripts/reference-data/upload_oib_corpus.py data/oib
+ADMIN_TOKEN=... INTERNAL_API_TOKEN=... uv run python scripts/reference-data/upload_oib_corpus.py data/oib
 ```
 
 There, auth needs the `WORKOS_*` values in `deploy/.env` (`deploy/.env.example`

@@ -41,6 +41,7 @@ const page: PageView = {
   siblings: [],
   children: [],
   links: [],
+  linksCut: false,
   linkedFrom: [],
 }
 const onWords = (exact: string, overrides: Partial<AnnotationView> = {}) => mark({ documentId: ID, anchor: 'passage', passage: { exact, prefix: '', suffix: '' }, ...overrides })

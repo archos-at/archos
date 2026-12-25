@@ -1,6 +1,7 @@
 /**
  * @vitest-environment node
  */
+import { getRewrittenUrl, unstable_getResponseFromNextConfig as responseOf } from 'next/experimental/testing/server'
 import { describe, expect, it } from 'vitest'
 import { VIEW_FONTS, viewLibraryUrl } from '@/lib/html-views/libraries'
 import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from '@/lib/html-views/routes'
@@ -56,6 +57,19 @@ describe('the view libraries, which a sandboxed view loads from our host', () =>
       { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
       { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
     ])
+  })
+
+  it.each([
+    [viewLibraryUrl('three', 'addons/controls/OrbitControls.js'), '/view-libs/three/addons/controls/OrbitControls.js'],
+    ['/view-libs/chart.js@4.0.1/chart.umd.min.js', '/view-libs/chart.js/chart.umd.min.js'],
+  ])('answers %s from the staged file, whatever version a saved view names', async (asked, staged) => {
+    const response = await responseOf({ url: `https://office.test${asked}`, nextConfig })
+    expect(new URL(getRewrittenUrl(response)!).pathname).toBe(staged)
+  })
+
+  it('leaves a font at its own path', async () => {
+    const response = await responseOf({ url: `https://office.test${VIEW_FONTS[0]!.url}`, nextConfig })
+    expect(getRewrittenUrl(response)).toBeNull()
   })
 
   it('covers every library file', () => {

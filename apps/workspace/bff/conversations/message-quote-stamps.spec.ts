@@ -45,9 +45,4 @@ describe('stampForQuote', () => {
     expect(stampForQuote(undefined, 'x')).toBeNull()
   })
 
-  it('reads the Punkt an older pod stored under its old name', () => {
-    expect(
-      sanitizeQuoteStamps([{ text: 'Wände sind in REI 90 auszuführen.', status: 'verbatim', punkt: '3.1' }])
-    ).toEqual([{ text: 'Wände sind in REI 90 auszuführen.', status: 'verbatim', clause: '3.1' }])
-  })
 })

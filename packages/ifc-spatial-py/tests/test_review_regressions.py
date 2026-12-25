@@ -200,7 +200,7 @@ class TestACallerMistakeIsNotAFindingAboutTheExport:
 
     def test_the_tool_layer_turns_it_into_a_readable_refusal(self, tools: list, handle: str) -> None:
         with pytest.raises(ToolError) as raised:
-            call(tools, "measure", {"model": handle, "globalId": CURTAIN_PANE, "measure": "clearWidth"})
+            call(tools, "measure", {"model": handle, "globalId": CURTAIN_PANE, "measure": "openingWidth"})
         assert "IfcPlate" in str(raised.value)
         assert "Fehler im Aufruf" in str(raised.value)
 

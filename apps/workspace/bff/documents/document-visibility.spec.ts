@@ -48,8 +48,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
     'Which pages lie inside a page, in the order they were made. Ids only, to `readWikiPage`, whose `refsFor` keeps the ones the reader may open.',
   'lib/pages/repository.ts#listUntimedAgentEdits':
     'Sweep: the pages whose agent edit no clock was started for, so they become current like the others. Ids to `settlePage`, which screens the text first; nothing to a person.',
-  'lib/annotations/view-backfill.ts#cameraLessPage':
-    "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/files/adopt-stored.ts#housingOf':
     'The switch to the file service moves the bytes of every row still under an old key into a file, held documents and their versions, photos and views too, filed under their document\'s home. Keys and file ids to the service, never to a person.',
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
@@ -100,7 +98,7 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
     'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
   'lib/bim/model-bounds.ts#boundsState|bimModels':
-    "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag and a file id, no fact.",
+    "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person. A flag and a file id, no fact.",
   'lib/bim/extraction-repository.ts#startBimModel|bimModels':
     'Inside the extraction job: the files the earlier run of this document left, locked so the new run replaces them. File ids to the job, nothing to a person.',
   'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
@@ -113,17 +111,9 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'Whether the picture of a model is drawn, and its file, for a document `getDocumentThumbnail` or `streamDocumentImage` read through `getAccessibleDocument` first, or for the job that draws it. Ids and a flag, no fact.',
   'lib/bim/model-shape-store.ts#shapedElements|bimElements': 'Elements of the same model, read through its reader first.',
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
-    'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
+    'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first. Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
     'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
-  'lib/annotations/view-backfill.ts#cameraLessPage|bimModels':
-    'Sweep: the model of each stored view without a camera, so the backfill frames it. Ids to a job, nothing to a person.',
-  'lib/annotations/narrowing-backfill.ts#writeFloors|documentAnnotations':
-    "Sweep: each document's highest Anmerkung number, kept as its floor before the narrowing removes any row, held documents too. Numbers to a table, nothing to a person.",
-  'lib/annotations/narrowing-backfill.ts#numberAsAnmerkung|documentAnnotations':
-    "Sweep: the highest Anmerkung number of the document whose discussed change row the narrowing keeps as an Anmerkung, held documents too, read to number that row. A number to the row, nothing to a person.",
-  'lib/annotations/narrowing-backfill.ts#candidatePage|documentAnnotations':
-    'Sweep: every change item and kept measurement the narrowing still moves, on held documents too, since each row moves where it already stands. Rows to a job, nothing to a person.',
   'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
     'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':

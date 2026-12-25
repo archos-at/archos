@@ -9,7 +9,7 @@ export interface SocketSink {
   onBody: (body: Record<string, unknown>) => void
 }
 
-export type PlayedTurn = Pick<Scenario, 'script' | 'afterAnswer' | 'goesOn' | 'afterCancel'>
+export type PlayedTurn = Pick<Scenario, 'script' | 'goesOn' | 'afterCancel'>
 
 export const installFakeSocket = (scenario: PlayedTurn, sink: SocketSink): (() => void) => {
   const RealWebSocket = window.WebSocket
@@ -107,8 +107,6 @@ export const installFakeSocket = (scenario: PlayedTurn, sink: SocketSink): (() =
         turn.seq = 0
         turn.sentText = ''
         play(scenario.goesOn)
-      } else if (message.type === 'interaction_response' && scenario.afterAnswer) {
-        play(scenario.afterAnswer)
       } else if (message.type === 'attach' && message.turn_id && scenario.goesOn) {
         turn.id = message.turn_id
         turn.conversationId = message.conversation_id ?? ''

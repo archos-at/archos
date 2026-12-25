@@ -3,7 +3,6 @@ import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { planDocumentLabel, sanitizePlanDocuments, type PlanDocument } from '@/lib/runs/plan-documents'
-import { modernizePlan } from '@/lib/runs/plan-vocabulary'
 
 const PLAN_GENRES = [
   'inspection_report',
@@ -32,7 +31,7 @@ export function parsePlanFence(content: string): PlanShape | null {
   const match = PLAN_FENCE_RE.exec(content)
   if (!match?.[1]) return null
   try {
-    const raw = modernizePlan(JSON.parse(match[1])) as Record<string, unknown>
+    const raw = JSON.parse(match[1]) as Record<string, unknown>
     const sections = Array.isArray(raw.sections)
       ? raw.sections.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
       : []
@@ -69,7 +68,7 @@ export function planFromReply(original: PlanShape, reply: string | undefined): P
   if (!match?.[1]) return original
   let edits: Record<string, unknown>
   try {
-    edits = modernizePlan(JSON.parse(match[1])) as Record<string, unknown>
+    edits = JSON.parse(match[1]) as Record<string, unknown>
   } catch {
     return original
   }

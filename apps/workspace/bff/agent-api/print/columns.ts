@@ -10,11 +10,18 @@ import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
 import { INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
 
+const whyItCalls = (attention: unknown): string | null => {
+  if (at(attention, 'waits') === true) return 'waits for their answer'
+  const unread = at(attention, 'unread')
+  return unread === 'answered' ? 'unread answer' : unread === 'failed' ? 'answer failed' : null
+}
+
 const CONVERSATION_COLUMNS = [
   column('id'),
   column('title'),
   column('projectId'),
   column('readable by', 'visibility'),
+  column('calls the person', 'attention', (row) => whyItCalls(row.attention)),
   dayColumn('last changed', 'updatedAt'),
 ]
 

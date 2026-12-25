@@ -45,9 +45,10 @@ import { inboundMailAddressClient, inboundMailClient, type InboundMailAddressCli
 import { asSuggested, fileableReason, type BulkDestination, type BulkPlan } from '../lib/completeness'
 import type { FolderOption } from '../lib/draft'
 import { readMailPages } from '../lib/mail-pages'
+import { recallList, rememberList } from '../lib/list-memory'
 import { hasLoudMail, listSections, visibleMails, waitingShownCount } from '../lib/list-sections'
 import { inboundMailPaths, type InboundMailPaths } from '@/lib/inbound-mail/paths'
-import { refusalOf, stoppedThreadOf } from '../lib/refusal'
+import { refusalOf, stoppedNameOf } from '../lib/refusal'
 import { primeInboundMailWaiting, refreshInboundMailWaiting, useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { useInboundMailAddress } from '../hooks/use-inbound-mail-address'
 import { useOpenFirstMail } from '../hooks/use-open-first-mail'
@@ -138,11 +139,15 @@ export function InboundMailWorkspace({
   const paths = useMemo(() => pathsProp ?? inboundMailPaths(projectId), [pathsProp, projectId])
   const [query, setQueryState] = useState(initialQuery)
   const filter = useMemo(() => ({ status, outcome, query }), [status, outcome, query])
+  const scope = `${status}:${outcome ?? ''}`
+  const [kept] = useState(() => recallList(projectId, scope))
+  const keptPages = kept && kept.wanted > INBOUND_MAIL_LIST_LIMIT ? kept.list : null
+  const startingList = keptPages ?? initialList
   const [list, setList] = useState<ListState>(
-    listLoading ? { kind: 'loading' } : initialList ? { kind: 'ready', ...initialList } : initialListFailed ? { kind: 'error' } : { kind: 'loading' }
+    listLoading ? { kind: 'loading' } : startingList ? { kind: 'ready', ...startingList } : initialListFailed ? { kind: 'error' } : { kind: 'loading' }
   )
   const [loadingMore, setLoadingMore] = useState(false)
-  const { checked, selecting, start: startSelection, end: endSelection, toggle } = useMailSelection(initialChecked)
+  const { checked, selecting, picking, start: startSelection, end: endSelection, toggle } = useMailSelection(kept?.checked ?? initialChecked, kept?.picking)
   const [focusedId, setFocusedId] = useState<string | null>(mailId)
   const [quietToggled, setQuietToggled] = useState<boolean | null>(null)
   const [focusTarget, setFocusTarget] = useState<string | null>(null)
@@ -176,7 +181,7 @@ export function InboundMailWorkspace({
     }
   }, [initialList, projectId, status])
 
-  const wanted = useRef(INBOUND_MAIL_LIST_LIMIT)
+  const wanted = useRef(keptPages ? (kept?.wanted ?? INBOUND_MAIL_LIST_LIMIT) : INBOUND_MAIL_LIST_LIMIT)
   const asked = useRef(0)
   const shown = useRef(0)
   const reload = useCallback(async (): Promise<InboundMailListView | null> => {
@@ -197,17 +202,25 @@ export function InboundMailWorkspace({
     }
   }, [client, projectId, status, outcome, now, mounted])
 
-  const firstFilter = useRef(`${status}:${outcome ?? ''}`)
+  useEffect(() => {
+    if (list.kind !== 'ready') return
+    const { items, threadGroups, nextCursor } = list
+    rememberList(projectId, { scope, list: { items, threadGroups, nextCursor }, wanted: wanted.current, checked, picking })
+  }, [projectId, scope, list, checked, picking])
+
+  const firstFilter = useRef(scope)
   useEffect(() => {
     if (listLoading) return
-    const key = `${status}:${outcome ?? ''}`
-    if (key === firstFilter.current && (initialList || initialListFailed)) return
+    if (scope === firstFilter.current && (startingList || initialListFailed)) {
+      if (keptPages) void reload()
+      return
+    }
     firstFilter.current = ''
     wanted.current = INBOUND_MAIL_LIST_LIMIT
     shown.current = asked.current + 1
     setList({ kind: 'loading' })
     void reload()
-  }, [status, outcome, reload, initialList, initialListFailed, listLoading])
+  }, [scope, reload, startingList, keptPages, initialListFailed, listLoading])
 
   const { filings, nameStops, settled, hold } = useHeldFilings(holdMs)
   const items = useMemo(() => (list.kind !== 'ready' ? [] : status === 'waiting' ? list.items.filter((mail) => !isBeingFiled(mail, filings)) : list.items), [list, filings, status])
@@ -302,7 +315,7 @@ export function InboundMailWorkspace({
   }
 
   const refused = (error: unknown, decisions: readonly InboundMailDecision[], toastId: string | number): null => {
-    const stopped = stoppedThreadOf(error, decisions)
+    const stopped = stoppedNameOf(error, decisions)
     if (stopped) rememberNameStop(stopped.mailId, stopped.stop)
     toast.error(t(`refusals.${refusalOf(error)}`), {
       id: toastId,

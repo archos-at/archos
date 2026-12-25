@@ -115,7 +115,7 @@ def headroom(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
             method,
             "headroom",
             "einen Treppen- oder Rampenlauf (IfcStair, IfcStairFlight, IfcRamp, IfcRampFlight)",
-            "für die lichte Höhe eines Raums: clearHeight(); für einen Durchgang: clearOpeningWidth()",
+            "für die lichte Höhe eines Raums: clearHeight(); für einen Durchgang: passageWidth bzw. openingWidth",
         )
 
     flights, _, _ = _flight_parts(subject)

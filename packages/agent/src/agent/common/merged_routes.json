@@ -1356,7 +1356,8 @@
       ],
       "query": [
         "versionId",
-        "download"
+        "download",
+        "form"
       ]
     },
     "document-get": {

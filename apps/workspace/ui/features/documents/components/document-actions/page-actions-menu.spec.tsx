@@ -36,6 +36,7 @@ const view = (over: Record<string, unknown> = {}) => ({
   siblings: [],
   children: [],
   links: [],
+  linksCut: false,
   linkedFrom: [],
   ...over,
 })

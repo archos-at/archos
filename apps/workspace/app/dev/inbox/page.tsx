@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 
 import { I18nProvider } from '@/i18n'
-import { InboxBadge, InboxBell, InboxWorkspace } from '@/features/collaboration/components'
+import { InboxBadge, InboxWorkspace } from '@/features/collaboration/components'
 import { installInboxShim, isEmptyVariant } from '../_fixtures/inbox-items'
 import { VIEWER_ID } from '../_fixtures/inbox-rows'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -56,7 +56,6 @@ export default function InboxDevPage(): JSX.Element {
                   <InboxBadge pending={count} />
                 </div>
               ))}
-              <InboxBell />
             </div>
           </section>
         )}

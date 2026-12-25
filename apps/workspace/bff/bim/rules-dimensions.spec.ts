@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { BimElement } from './types'
 import { describe, expect, it } from 'vitest'
 import { runBimRules, element, ruleOf } from './rules.fixtures'
 
@@ -53,6 +54,90 @@ describe('oib4-door-clear-width', () => {
 
     expect(rule.failed).toBe(1)
     expect(rule.failures[0].reading).toContain('Nennbreite')
+  })
+
+  const lined = (width: number, operation: string) =>
+    element({
+      ifcType: 'IfcDoor',
+      name: 'T-1',
+      quantities: { Qto_DoorBaseQuantities: { Width: width } },
+      properties: {
+        IfcDoor: { OverallWidth: width },
+        IfcDoorType: { OperationType: operation },
+        IfcDoorLiningProperties: { LiningThickness: 0.05 },
+      },
+    })
+  const judged = (width: number, operation: string) => ruleOf(runBimRules([lined(width, operation)]), 'oib4-door-clear-width')
+
+  it('compares the passage the lining leaves, not the nominal width', () => {
+    const rule = judged(0.885, 'SINGLE_SWING_LEFT')
+
+    expect(rule.failed).toBe(1)
+    expect(rule.failures[0].reading).toContain('0,785 m (aus der Zarge: 0,885 − 2 × 0,050 m)')
+    expect(judged(1.01, 'SINGLE_SWING_LEFT').passed).toBe(1)
+  })
+
+  it.each([['SLIDING_TO_LEFT'], ['REVOLVING'], ['NOTDEFINED']])('derives no passage from the lining of a %s door', (operation) => {
+    expect(judged(1.01, operation).undecidable).toBe(1)
+  })
+
+  it('leaves a double door open when the active leaf is not stated, and fails it only on both leaves', () => {
+    const rule = judged(1.3, 'DOUBLE_DOOR_SINGLE_SWING')
+
+    expect(rule.undecidable).toBe(1)
+    expect(rule.unknowns[0].reading).toContain('beide Flügel zusammen 1,200 m')
+    expect(judged(1.9, 'DOUBLE_DOOR_SINGLE_SWING').undecidable).toBe(1)
+    expect(judged(0.85, 'DOUBLE_DOOR_SINGLE_SWING').failed).toBe(1)
+  })
+
+  const passage = (properties: BimElement['properties'], quantities: BimElement['quantities'] = {}) =>
+    ruleOf(runBimRules([element({ ifcType: 'IfcDoor', name: 'T-1', quantities, properties })]), 'oib4-door-clear-width')
+
+  const swing = (overallWidth: number, lining = 0.05, panels?: Record<string, number>): BimElement['properties'] => ({
+    IfcDoor: { OverallWidth: overallWidth },
+    IfcDoorType: { OperationType: 'SINGLE_SWING_LEFT' },
+    IfcDoorLiningProperties: { LiningThickness: lining },
+    ...(panels ? { IfcDoorPanelProperties: panels } : {}),
+  })
+
+  it('takes the lining off the door’s own OverallWidth, never off a looser width', () => {
+    const rule = passage(swing(0.885), { Qto_DoorBaseQuantities: { Width: 1.01 } })
+
+    expect(rule.failed).toBe(1)
+    expect(rule.failures[0].reading).toContain('0,785 m')
+  })
+
+  it('never passes on a looser width, and still fails on one', () => {
+    const loose = (width: number) =>
+      passage(
+        { IfcDoorType: { OperationType: 'SINGLE_SWING_LEFT' }, IfcDoorLiningProperties: { LiningThickness: 0.05 } },
+        { Qto_DoorBaseQuantities: { Width: width } }
+      )
+
+    expect(loose(1.01).undecidable).toBe(1)
+    expect(loose(0.7).failed).toBe(1)
+  })
+
+  it('reads a passage of exactly the limit as meeting it', () => {
+    expect(passage(swing(0.95, 0.075)).passed).toBe(1)
+  })
+
+  it('holds the room height limit to the millimetre', () => {
+    const room = element({
+      ifcType: 'IfcSpace',
+      name: 'Wohnen',
+      predefinedType: 'INTERNAL',
+      quantities: { Qto_SpaceBaseQuantities: { FinishCeilingHeight: 2.6 - 0.1 - 1e-12 } },
+    })
+
+    expect(ruleOf(runBimRules([room]), 'oib3-room-height').passed).toBe(1)
+  })
+
+  it('counts only the leaf’s share of a door with a fixed part', () => {
+    expect(passage(swing(1.3, 0.05, { SwingingPanels: 1, FixedPanels: 1, PanelWidth: 0.6 })).failed).toBe(1)
+    expect(passage(swing(1.3, 0.05, { SwingingPanels: 1, FixedPanels: 0, PanelWidth: 0.6 })).failed).toBe(1)
+    expect(passage(swing(1.3, 0.05, { SwingingPanels: 1, FixedPanels: 0, PanelWidth: 1 })).passed).toBe(1)
+    expect(passage(swing(1.3, 0.05, { SwingingPanels: 1, FixedPanels: 1 })).undecidable).toBe(1)
   })
 
   it('says which property would settle it when nothing is published', () => {

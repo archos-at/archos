@@ -449,7 +449,7 @@ describe('the AI mark on an answer', () => {
     askRoutes([], 'working')
     const pending = await modern('tools/call', askCall(), { name: 'call-operation' })
     const result = last(pending.messages).result as unknown as ToolText
-    expect(result.content[0].text).toMatch(/^Started: .*[\s\S]*^Follow it: call-operation/m)
+    expect(result.content[0].text).toMatch(/^Started: .*[\s\S]*^Follow it: read-operation/m)
     expect(result._meta?.aiGenerated).toBeUndefined()
 
     const read = await modern('tools/call', { name: 'call-operation', arguments: { name: 'project-list', input: {} } }, { name: 'call-operation' })
