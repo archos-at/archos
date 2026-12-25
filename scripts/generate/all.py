@@ -24,7 +24,7 @@ import verify_plan  # noqa: E402
 from repo_files import repo_files  # noqa: E402
 
 WORKSPACE = ROOT / "apps" / "workspace"
-PYTHON = os.environ.get("GENERATE_PYTHON", str(ROOT / ".venv" / "bin" / "python"))
+PYTHON = sys.executable
 
 SCRIPT_GENERATORS = ("scripts/generate/*.py",)
 NODE_GENERATORS = ("apps/workspace/scripts/generate-*.mjs", "apps/workspace/scripts/sync-*.mjs", "packages/*/sync.mjs")
