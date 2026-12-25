@@ -87,6 +87,25 @@ describe('sanitizeProvenance', () => {
     expect(stored('../organizations')).toBeUndefined()
   })
 
+  it('reads a stored subagent row and whose step it was, and keeps the row at the cap', () => {
+    const planner = step({
+      id: 'subagent:sa_2',
+      kind: 'status',
+      tool: undefined,
+      slot: 'subagent:planner-agent',
+      subagentRunId: 'sa_1',
+      detail: { name: 'planner-agent', status: 'ok', description: 'Fluchtweglänge' },
+    })
+    const search = step({ id: 'tool:1', subagentRunId: 'sa_2' })
+    const stored = JSON.parse(JSON.stringify([planner, search]))
+    expect(sanitizeThinkingSteps(stored)).toEqual(stored)
+
+    const filler = Array.from({ length: MAX_THINKING_STEPS }, (_, n) => step({ id: `status:${n}`, kind: 'status', slot: 'synthesis' }))
+    const kept = sanitizeThinkingSteps([planner, search, ...filler])!
+    expect(kept).toHaveLength(MAX_THINKING_STEPS)
+    expect(kept[0].id).toBe('subagent:sa_2')
+  })
+
   it('drops a call row only when nothing technical is left, oldest first', () => {
     const steps = Array.from({ length: MAX_THINKING_STEPS + 5 }, (_, n) =>
       step({ id: `call:${n}`, kind: 'action', action: { verb: 'read', status: 'ok' } })

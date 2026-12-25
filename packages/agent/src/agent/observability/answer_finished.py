@@ -13,7 +13,6 @@ from agent.common.wire_v2 import InteractionRequestBody
 from agent.common.wire_v2 import MastheadBody
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import StepStartedBody
-from agent.common.wire_v2 import SubagentStartedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import ViewerActionBody
 from agent.observability import posthog_client
@@ -80,7 +79,6 @@ SIGNS_OF_WORK: Final = (
     StepStartedBody,
     TextMessageContentBody,
     StateSnapshotBody,
-    SubagentStartedBody,
     MastheadBody,
     CardBody,
     ViewerActionBody,
