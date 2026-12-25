@@ -14,6 +14,7 @@ from agent_testing.file_service import stand_in_file_service
 from agent import project_context
 from agent.common.bff_http import SignedEnvelope
 from agent.common.files_contract import File
+from agent.common.tool_facts import collecting_facts
 from agent.knowledge.ifc_spatial_client import ModelSourceRejectedError
 from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
 from agent.knowledge.ifc_spatial_client import ModelTooLargeError
@@ -1956,6 +1957,18 @@ class TestTheToolBody:
         answer, traced = self._measure(monkeypatch, run, operation="briefing")
         assert expected in answer
         assert traced == outcome
+
+    def test_an_answer_is_evidence_for_the_answer_check_and_an_unresolved_model_is_none(self, monkeypatch):
+        named = {**MODEL_SOURCE, "model": {"modelId": "m1", "filename": "Haus.ifc"}}
+        unresolved = {"resolved": False, "reason": "ambiguous", "message": "Mehrere Modelle.", "models": []}
+
+        with collecting_facts() as read:
+            answer, _ = self._measure(monkeypatch, lambda *_: (named, {"storeys": 2}, "h"), operation="briefing")
+        with collecting_facts() as refused:
+            self._measure(monkeypatch, lambda *_: (unresolved, None, ""), operation="briefing")
+
+        assert "Haus.ifc" in read.evidence and read.evidence in answer
+        assert refused.evidence == ""
 
     def test_an_unresolved_model_is_rendered_and_traced_with_its_reason(self, monkeypatch):
         source = {"resolved": False, "reason": "ambiguous", "message": "Mehrere Modelle.", "models": []}

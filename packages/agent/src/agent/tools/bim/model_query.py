@@ -6,6 +6,7 @@ from typing import Any
 from typing import NoReturn
 
 from agent.common.merged_routes import merged_call
+from agent.common.tool_facts import note_evidence
 from agent.project_context import get_project_id_from_context
 from agent.tools.bim import model_select
 from agent.tools.bim.failures import NO_PROJECT_TEXT
@@ -158,5 +159,5 @@ async def present(result: ToolResult, arguments: dict[str, Any], outcome: dict[s
     answer = {"resolved": True, **result.structured, "selection": selection}
     _trace(op, answer)
     outcome.update({"ifc_op": op, "ifc_model": model_handle((answer.get("model") or {}).get("filename"))})
-    rendered = render_query(answer, get_project_id_from_context())
+    rendered = note_evidence(render_query(answer, get_project_id_from_context()))
     return await with_query_data(answer, rendered)
