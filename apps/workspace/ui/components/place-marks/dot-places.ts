@@ -37,6 +37,8 @@ export const PILL_HALF = 13
 const GAP = 4
 const LESS_NATURAL = 0.015
 const HIDES_INK = 4
+const NAMELESS_AT_A_CORNER = 0.3
+const AT_A_CORNER: ReadonlySet<number> = new Set([3, 4, 6, 7])
 const PILL_SHARE = 0.5
 const HIDES_MARK = 1.8
 const CUT_OFF = 2
@@ -149,6 +151,7 @@ export function placeDots(boxes: readonly PixelBox[], sheet: SheetSize, inkUnder
       const cost =
         inkUnder(spot, DOT_HALF) * HIDES_INK +
         rank * LESS_NATURAL +
+        (!pillWidths[index] && AT_A_CORNER.has(rank) ? NAMELESS_AT_A_CORNER : 0) +
         covered +
         (others.every(({ place }) => apart(place, spot)) ? 0 : TAKEN) +
         (inside(spot, sheet) ? 0 : TAKEN * 2)

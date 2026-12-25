@@ -69,6 +69,7 @@ export function PlaceMarker({
       )}
       {label && (
         <span
+          key={arrives ? 'arrives' : opens}
           ref={words}
           className={cn(
             light ? 'bg-paper-ink-foreground text-paper-ink border-paper-ink rounded-[13px] border [corner-shape:round]' : 'bg-paper-ink text-paper-ink-foreground',
