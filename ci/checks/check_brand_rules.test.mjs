@@ -26,6 +26,7 @@ test('banned product nouns and jargon', () => {
     assert.ok(copyFindings(text, 'de').length > 0, text)
   }
   assert.deepEqual(copyFindings('Planer:innen entwerfen. {name} sucht, vergleicht und prüft.', 'de'), [])
+  assert.deepEqual(copyFindings('Microsoft Copilot, früher Microsoft 365 Copilot', 'de'), [])
 })
 
 test('statement headings end with a stop; page names and item labels do not have to', () => {

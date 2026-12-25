@@ -7,7 +7,8 @@ import type { ClientMessage } from '@/adapters/api/wire-v2'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { focusRegionOf } from '@/features/chat/lib/canvas-bridge'
 import { eventOf, frameOf } from '@/test-utils/wire-v2-fixtures'
-import { CANVAS_ACK_TIMEOUT_MS, CanvasTurnError, canvasDegradations, createCanvasTurnClient } from './canvas-turn-client'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { CANVAS_ACK_TIMEOUT_MS, CanvasTurnError, canvasDegradations, canvasUserMessage, createCanvasTurnClient } from './canvas-turn-client'
 
 function scriptedSocket() {
   const sent: ClientMessage[] = []
@@ -364,5 +365,16 @@ describe('a turn that goes silent', () => {
     expect(views.at(-1)?.phase).toBe('running')
     socket.options()?.onStatus?.('open')
     expect(restoring).toEqual([true, false])
+  })
+})
+
+describe('where the answer to a question on a document is read', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('goes with the question as the page knows it, and not at all where the page cannot look', () => {
+    vi.stubGlobal('window', { matchMedia: (query: string) => ({ matches: query === PHONE_QUERY }) })
+    expect(canvasUserMessage('conv_1', 'doc_1', 'turn-1', { text: 'Was ist das?' })).toMatchObject({ answer_read_in: 'phone' })
+    vi.unstubAllGlobals()
+    expect(canvasUserMessage('conv_1', 'doc_1', 'turn-1', { text: 'Was ist das?' })).not.toHaveProperty('answer_read_in')
   })
 })

@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, asc, eq, gt, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { annotationItems } from '@/lib/db/schema/document-annotations'
 import { documents } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
@@ -25,29 +25,29 @@ export interface DueWindow {
 
 const dueWithin = (window: DueWindow) =>
   and(
-    eq(documentAnnotations.status, 'open'),
-    isNotNull(documentAnnotations.assigneeUserId),
-    isNotNull(documentAnnotations.dueOn),
-    gte(documentAnnotations.dueOn, window.from),
-    lte(documentAnnotations.dueOn, window.through),
+    eq(annotationItems.status, 'open'),
+    isNotNull(annotationItems.assigneeUserId),
+    isNotNull(annotationItems.dueOn),
+    gte(annotationItems.dueOn, window.from),
+    lte(annotationItems.dueOn, window.through),
     eq(documents.lifecycle, 'active'),
     inArray(documents.scope, ['project', 'office_shelf']),
     documentVisibleTo(SCREENED_ONLY)
   )
 
 const onItsDocument = and(
-  eq(documents.id, documentAnnotations.documentId),
-  eq(documents.organizationId, documentAnnotations.organizationId)
+  eq(documents.id, annotationItems.documentId),
+  eq(documents.organizationId, annotationItems.organizationId)
 )
 
 export async function listOrganizationsWithDueMarks(window: DueWindow, day: string, limit: number): Promise<string[]> {
   const rows = await getDb()
-    .select({ organizationId: documentAnnotations.organizationId })
-    .from(documentAnnotations)
+    .select({ organizationId: annotationItems.organizationId })
+    .from(annotationItems)
     .innerJoin(documents, onItsDocument)
     .where(dueWithin(window))
-    .groupBy(documentAnnotations.organizationId)
-    .orderBy(sql`md5(${documentAnnotations.organizationId} || ${day})`, asc(documentAnnotations.organizationId))
+    .groupBy(annotationItems.organizationId)
+    .orderBy(sql`md5(${annotationItems.organizationId} || ${day})`, asc(annotationItems.organizationId))
     .limit(limit)
   return rows.map((row) => row.organizationId)
 }
@@ -61,12 +61,12 @@ export async function listDueMarksPage(
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .select({
-        id: documentAnnotations.id,
-        documentId: documentAnnotations.documentId,
-        number: documentAnnotations.number,
-        body: documentAnnotations.body,
-        assigneeUserId: documentAnnotations.assigneeUserId,
-        dueOn: documentAnnotations.dueOn,
+        id: annotationItems.id,
+        documentId: annotationItems.documentId,
+        number: annotationItems.number,
+        body: annotationItems.body,
+        assigneeUserId: annotationItems.assigneeUserId,
+        dueOn: annotationItems.dueOn,
         scope: documents.scope,
         projectId: documents.projectId,
         folderId: documents.folderId,
@@ -77,16 +77,16 @@ export async function listDueMarksPage(
         contentHash: documents.contentHash,
         screenedHash: documents.screenedHash,
       })
-      .from(documentAnnotations)
+      .from(annotationItems)
       .innerJoin(documents, onItsDocument)
       .where(
         and(
-          eq(documentAnnotations.organizationId, organizationId),
+          eq(annotationItems.organizationId, organizationId),
           dueWithin(window),
-          after ? gt(documentAnnotations.id, after) : undefined
+          after ? gt(annotationItems.id, after) : undefined
         )
       )
-      .orderBy(asc(documentAnnotations.id))
+      .orderBy(asc(annotationItems.id))
       .limit(limit)
   )
   return rows.flatMap(({ id, documentId, number, body, assigneeUserId, dueOn, ...document }) =>

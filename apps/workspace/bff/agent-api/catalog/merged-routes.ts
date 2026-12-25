@@ -1,4 +1,6 @@
 import { type VariantOfRoute, variantKey } from '../variants'
+import { MAIL_ROUTES } from './mail-routes'
+import { MODEL_ROUTES } from './model-routes'
 import { PREFERENCE_ROUTES } from './preference-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 import { TASK_ROUTES } from './task-routes'
@@ -194,14 +196,7 @@ export const MERGED_ROUTES = {
     'meeting-record': 'review-meeting-record',
     'minutes-save': 'review-minutes-save',
   },
-  'bim-check-get': {
-    list: 'bim-check-list',
-    export: 'bim-checks-export',
-  },
-  'bim-check-change': {
-    confirm: 'bim-check-confirm',
-    withdraw: 'bim-check-withdraw',
-  },
+  ...MODEL_ROUTES,
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
     'rooms-keep': 'document-rooms-keep',
@@ -229,6 +224,8 @@ export const MERGED_ROUTES = {
     findings: 'project-document-findings',
     'document-roles': 'document-role-list',
     brief: 'cross-project-brief',
+    decisions: 'project-decision-list',
+    decision: 'project-decision-get',
   },
   'project-update': {
     name: 'project-rename',
@@ -243,6 +240,7 @@ export const MERGED_ROUTES = {
     'base-confirm': 'project-base-confirm',
     delete: 'project-delete',
     restore: 'project-restore',
+    'decision-folder': 'project-decision-folder-rename',
   },
   'project-check': {
     classification: 'classification-evaluate',
@@ -380,6 +378,7 @@ export const MERGED_ROUTES = {
     project: 'project-memory-list',
     personal: 'personal-memory-list',
     organization: 'organization-memory-list',
+    'decision-folders': 'project-decision-folders',
   },
   'memory-change': {
     create: 'memory-note-create',
@@ -389,6 +388,12 @@ export const MERGED_ROUTES = {
     'organization-update': 'organization-memory-update',
     'organization-delete': 'organization-memory-delete',
     'extract-experience': 'project-experience-extract',
+    'decision-record': 'project-decision-record',
+    'decision-correct': 'project-decision-correct',
+    'decision-decide': 'project-decision-decide',
+    'decision-replaces': 'project-decision-replaces-set',
+    'decision-answer': 'project-decision-answer',
+    'decision-attach': 'project-decision-attachments-set',
   },
   'personal-memory-change': {
     update: 'personal-memory-update',
@@ -404,37 +409,6 @@ export const MERGED_ROUTES = {
     one: 'bim-model-get',
     source: 'bim-model-source-get',
     shape: 'bim-model-shape-get',
-  },
-  'mail-get': {
-    address: 'inbound-mail-address-get',
-    held: 'inbound-mail-list',
-    'held-one': 'inbound-mail-get',
-    'held-text': 'inbound-mail-text-get',
-    'held-part': 'inbound-mail-part-content-get',
-    'held-original': 'inbound-mail-original-get',
-    threads: 'mail-thread-list',
-    thread: 'mail-thread-get',
-    'thread-original': 'mail-thread-entry-original-get',
-    imports: 'mail-import-list',
-    import: 'mail-import-get',
-  },
-  'inbound-mail-change': {
-    file: 'inbound-mail-file',
-    dismiss: 'inbound-mail-dismiss',
-    restore: 'inbound-mail-restore',
-    report: 'inbound-mail-report',
-    'address-create': 'inbound-mail-address-create',
-    'address-forwards': 'inbound-mail-address-forwards-set',
-    'address-rotate': 'inbound-mail-address-rotate',
-    'address-delete': 'inbound-mail-address-delete',
-  },
-  'mail-thread-change': {
-    detach: 'mail-thread-entry-detach',
-    unfollow: 'mail-thread-unfollow',
-    'import-start': 'mail-import-start',
-    'import-part': 'mail-import-part-upload',
-    'import-complete': 'mail-import-complete',
-    'import-cancel': 'mail-import-cancel',
   },
   'knowledge-get': {
     corpus: 'knowledge-base-get',
@@ -481,6 +455,10 @@ export const MERGED_ROUTES = {
     'download-log': 'organization-download-log-list',
     conventions: 'office-conventions-list',
     holds: 'hold-list',
+    computers: 'organization-computers-get',
+    'model-copies': 'organization-model-copies-get',
+    'cad-updates': 'organization-cad-updates-get',
+    'cad-reports': 'organization-cad-reports-get',
     usage: 'organization-usage-get',
     'usage-notice': 'organization-usage-notice-get',
     budgets: 'organization-budget-get',
@@ -496,6 +474,7 @@ export const MERGED_ROUTES = {
     'confidential-release': 'organization-confidential-release-get',
     'member-connectors': 'organization-member-connectors-get',
     'deleted-folder-content': 'organization-deleted-folder-content-get',
+    'model-sharing': 'organization-model-sharing-get',
     'widget-token': 'widget-token-get',
   },
   'organization-change': {
@@ -507,6 +486,9 @@ export const MERGED_ROUTES = {
     instructions: 'organization-instructions-set',
     'model-config': 'organization-model-config-set',
     'model-config-activate': 'organization-model-config-version-activate',
+    'computer-end': 'organization-computer-end',
+    'cad-updates': 'organization-cad-updates-set',
+    'cad-reports': 'organization-cad-reports-set',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',
@@ -525,6 +507,12 @@ export const MERGED_ROUTES = {
     delete: 'design-system-delete',
     'use-for-project': 'project-design-system-set',
   },
+  'platform-cad-release': {
+    get: 'platform-cad-releases-get',
+    rollout: 'platform-cad-release-rollout-set',
+    withdraw: 'platform-cad-release-withdraw',
+  },
+  ...MAIL_ROUTES,
   ...PREFERENCE_ROUTES,
   ...SENSITIVE_ROUTES,
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>

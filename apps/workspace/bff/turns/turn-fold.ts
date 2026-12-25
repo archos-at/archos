@@ -6,8 +6,9 @@ import type {
 } from '@/lib/conversations/message-provenance'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { KIND_TO_SIGNAL, asShelf } from '@/lib/source-kinds'
-import { sharedPrefixChars, stoppedAnswer } from './stopped-answer'
+import { awaitsDecision, sharedPrefixChars, stoppedAnswer } from './stopped-answer'
 import { sanitizeMeasure, type StoredMeasure } from '@/lib/conversations/message-measure'
+import { sanitizeOpenModel, type StoredOpenModel } from '@/lib/conversations/message-open-model'
 
 type Named<N extends string> = Extract<WireEvent, { type: 'CUSTOM'; name: N }>
 type StepOf<K extends string> = Extract<Extract<WireEvent, { type: 'STEP_FINISHED' }>['step'], { kind: K }>
@@ -179,6 +180,7 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...(step.missing ? { missing: true } : {}),
           ...(step.proposed ? { proposed: true } : {}),
           ...some('failure', step.failure),
+          ...openModelOf(step),
           ...some('counts', actionCountsOf(step.counts)),
           ...measureOf(step.measure),
           ...(step.elapsed_ms === null ? {} : { elapsedMs: step.elapsed_ms }),
@@ -187,6 +189,11 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     default:
       return {}
   }
+}
+
+const openModelOf = (step: StepOf<'action'>): { openModel?: StoredOpenModel } => {
+  const openModel = step.failure === 'other_model' ? sanitizeOpenModel(step.open_model) : undefined
+  return openModel ? { openModel } : {}
 }
 
 const measureOf = (shape: StepOf<'action'>['measure']): { measure?: StoredMeasure } => {
@@ -236,6 +243,9 @@ const placeCard = (cards: TurnView['cards'], index: number, card: KeyedCard | nu
   next[index] = card
   return next
 }
+
+const proposalsOf = (cards: TurnView['cards']): TurnView['cards'] =>
+  cards.some(awaitsDecision) ? cards.map((card) => (awaitsDecision(card) ? card : undefined)) : []
 
 const settleCards = (cards: TurnView['cards'], final: readonly KeyedCard[]): KeyedCard[] => {
   const byKey = new Map(cards.filter((card): card is KeyedCard => Boolean(card)).map((card) => [card.key, card]))
@@ -371,7 +381,7 @@ const applyCustom = (view: TurnView, event: Extract<WireEvent, { type: 'CUSTOM' 
     case 'card_refused':
       return { ...view, cards: placeCard(view.cards, event.value.index, null) }
     case 'answer_retracted':
-      return { ...view, streaming: false, text: '', settled: undefined, sources: [], answerMeta: undefined, cards: [] }
+      return { ...view, streaming: false, text: '', settled: undefined, sources: [], answerMeta: undefined, cards: proposalsOf(view.cards) }
     case 'heartbeat':
       return { ...view, lastBeatAt: event.ts, beatEveryMs: event.value.every_ms }
     case 'stage':

@@ -13,6 +13,7 @@ import { SpendTrendChart } from '@/components/charts/spend-trend-chart'
 import { useLocale, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatCredits, formatTokens } from '@/lib/format'
+import { modelName } from '@/lib/model-config/model-makers'
 import { BudgetMeter } from './budget-meter'
 
 export type BudgetUnit = 'credit' | 'token'
@@ -83,7 +84,7 @@ function buildModelSeries(perModel: ModelSpend[]): ModelSeries[] {
     if (index < SPEND_SLOT_COUNT) {
       series.push({
         key: entry.model,
-        label: entry.model,
+        label: modelName(entry.model),
         slot: index + 1,
         colorVar: `var(--spend-series-${index + 1})`,
         ...values,
@@ -200,7 +201,11 @@ const SpendTable: FC<{
                   aria-hidden
                 />
                 <span className="min-w-0">
-                  <span className="block break-all font-mono text-xs">
+                  <span
+                    className="block break-words text-xs"
+                    data-testid="spend-series-name"
+                    title={segment.key === OTHER_KEY ? undefined : segment.key}
+                  >
                     {segment.label || otherLabel}
                   </span>
                   <span className="text-muted-foreground block text-[11px]">

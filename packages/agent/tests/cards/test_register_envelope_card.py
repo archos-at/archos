@@ -35,7 +35,7 @@ PATCH = {
     "type": "project_profile_patch",
     "title": "Projektkontext aktualisieren: Gebäudeklasse",
     "rationale": "Laut Einreichplan ist das Gebäude GK4.",
-    "patch": [{"op": "add", "path": "/facts/gebaeudeklasse", "value": "GK4"}],
+    "patch": [{"op": "add", "path": "/facts/building_class@bldg1", "value": 4}],
     "preview": [{"label": "Gebäudeklasse", "before": "GK3", "after": "GK4"}],
 }
 SECOND_PATCH = {

@@ -11,6 +11,7 @@ import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { leftToTheSweep } from '@/lib/documents/stale-pending'
 import { promoteVersionToPublished } from '@/lib/documents/version-repository'
+import { draftIsStale } from '@/lib/documents/version-standing'
 import { declareDocuments } from '@/lib/files/declaration'
 import { onPageSettled } from './mentions'
 import { settlesByItself, type PageHold } from './page-wire'
@@ -71,6 +72,14 @@ export async function settleDraft(document: Document, draft: DocumentVersion, by
   })
   await onPageSettled(promoted.version, text, by.userId)
   return { settled: true }
+}
+
+/** A version of the text as it reads now, before the page went quiet. What waits for a person, or is held back, stays a draft. */
+export async function keepAsItReads(document: Document): Promise<void> {
+  await readWorkingCopy(document, async ({ draft, page, published, standing }) => {
+    if (!draft || !settlesByItself(standing) || draftIsStale(draft, published?.id ?? null)) return
+    await settleDraft(document, draft, { userId: page?.editedBy ?? draft.createdBy, email: null })
+  })
 }
 
 export interface PageSweep {

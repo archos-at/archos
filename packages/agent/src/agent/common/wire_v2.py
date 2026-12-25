@@ -13,6 +13,13 @@ from pydantic import TypeAdapter
 from pydantic import WithJsonSchema
 from pydantic import model_validator
 
+from agent.common.answer_read_in import ANSWER_READ_IN_ABOUT
+from agent.common.answer_read_in import ANSWER_READ_IN_FIELD
+from agent.common.answer_read_in import AnswerReadIn
+from agent.common.asked_on_computer import ASKED_ON_COMPUTER_FIELD
+from agent.common.asked_on_computer import AskedOnComputer
+from agent.common.beside_document import BESIDE_DOCUMENT_ABOUT
+from agent.common.beside_document import BESIDE_DOCUMENT_FIELD
 from agent.common.focus_element import FOCUS_ELEMENT_ABOUT
 from agent.common.focus_element import FOCUS_ELEMENT_FIELD
 from agent.common.focus_element import FocusElement
@@ -345,7 +352,9 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "user_message.if_idle",
     "user_message.client_tools",
     "user_message.answer_excerpt",
-    "user_message.beside_document_id",
+    BESIDE_DOCUMENT_FIELD,
+    ANSWER_READ_IN_FIELD,
+    ASKED_ON_COMPUTER_FIELD,
     "steer",
 )
 
@@ -624,15 +633,10 @@ class UserMessage(_ClientBase):
             "whose hello accepts 'user_message.answer_excerpt'."
         ),
     )
-    beside_document_id: str | None = Field(
-        default=None,
-        description=(
-            "The document open beside the chat when the question was sent, given only when the question names no "
-            "focus document. It never narrows the search: places the answer names without a document are drawn on "
-            "it. Sent only to a server whose hello accepts 'user_message.beside_document_id'."
-        ),
-    )
+    beside_document_id: str | None = Field(default=None, description=BESIDE_DOCUMENT_ABOUT)
     beside_file_name: str | None = Field(default=None, description="The file name of beside_document_id, sent with it.")
+    answer_read_in: AnswerReadIn | None = Field(default=None, description=ANSWER_READ_IN_ABOUT)
+    asked_on_computer: AskedOnComputer = None
 
     @model_validator(mode="before")
     @classmethod

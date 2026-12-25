@@ -354,6 +354,18 @@ const DICTATION_LIMIT = {
 }
 
 /**
+ * One hint for a decision being typed, per member: one model call for each pause in the sentence.
+ *
+ * @type {LimitRule}
+ */
+const DECISION_SUGGESTION_LIMIT = {
+  name: 'decision-suggestion',
+  limit: 300,
+  windowMs: 60 * 60 * 1000,
+  burst: { limit: 30, windowMs: 60 * 1000 },
+}
+
+/**
  * One HTTP request to the agent door, `/api/mcp` (ADR-0122), per member.
  *
  * Charged once per request after the caller is known (an external agent's
@@ -496,7 +508,79 @@ const GUEST_REQUEST_LIMIT = {
   burst: { limit: 60, windowMs: 10 * 1000 },
 }
 
+/** @type {LimitRule} */
+const CAD_ENROLL_CLIENT_LIMIT = {
+  name: 'cad-enroll-client',
+  limit: 20,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_ENROLL_LIMIT = {
+  name: 'cad-enroll',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_CONNECTOR_LIMIT = {
+  name: 'cad-connector',
+  limit: 2400,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_REPORT_LIMIT = {
+  name: 'cad-report',
+  limit: 15,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 2, windowMs: 60 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_INSTALL_LIMIT = {
+  name: 'cad-installer-report-install',
+  limit: 15,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 60 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_CLIENT_LIMIT = {
+  name: 'cad-installer-report-client',
+  limit: 300,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 30, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_LIMIT = {
+  name: 'cad-installer-report',
+  limit: 1200,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_CALL_LIMIT = {
+  name: 'cad-call',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 40, windowMs: 10 * 1000 },
+}
+
 module.exports = {
+  CAD_ENROLL_CLIENT_LIMIT,
+  CAD_ENROLL_LIMIT,
+  CAD_CONNECTOR_LIMIT,
+  CAD_REPORT_LIMIT,
+  CAD_INSTALLER_REPORT_INSTALL_LIMIT,
+  CAD_INSTALLER_REPORT_CLIENT_LIMIT,
+  CAD_INSTALLER_REPORT_LIMIT,
+  CAD_CALL_LIMIT,
   GUEST_LINK_CLIENT_LIMIT,
   GUEST_LINK_LIMIT,
   GUEST_REQUEST_LIMIT,
@@ -508,6 +592,7 @@ module.exports = {
   MCP_REQUEST_LIMIT,
   AGENT_MCP_REQUEST_LIMIT,
   DICTATION_LIMIT,
+  DECISION_SUGGESTION_LIMIT,
   FEEDBACK_REPORT_LIMIT,
   FEEDBACK_REPLY_LIMIT,
   FEEDBACK_IMAGE_LIMIT,

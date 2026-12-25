@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-25
+operators:
+  - >
+    With RESIDENCY_CELL set, the decision suggestion, the site photo check and
+    the drawing recheck now refuse an office placed in another cell. Without the
+    variable nothing changes.

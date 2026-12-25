@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { PRESSES_META_KEY } from '@/lib/agent-api/records-meta'
 import { KeepMeasured } from '../plan-measure/keep-measured'
-import { ChangeActions } from '../plan-compare/change-actions'
+import { ChangeActions, NOTHING_NOTED } from '../plan-compare/change-actions'
 import { PressesProvider, pressesIn } from './presses'
 import { answerOf, specApp } from './spec-app'
 
@@ -13,7 +13,7 @@ const show = (presses: boolean) =>
   render(
     <PressesProvider value={presses}>
       <KeepMeasured app={app} tool="plan-measure-keep" args={{}} label="Keep" kept={() => ({ shown: '', told: '' })} />
-      <ChangeActions app={app} change={change} number={1} documentId="d" page={1} name="EG.pdf" />
+      <ChangeActions note={NOTHING_NOTED} onNote={() => {}} app={app} change={change} number={1} documentId="d" page={1} name="EG.pdf" />
     </PressesProvider>,
   )
 

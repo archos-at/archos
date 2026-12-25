@@ -10,7 +10,7 @@ import { primeInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { I18nProvider } from '@/i18n'
 import { DevRailShell } from '../_fixtures/rail-shell'
 import { HiddenDevChrome } from '../inbound-mail/dev-chrome'
-import { FILES as BROWSER_FILES, FOLDERS as BROWSER_FOLDERS } from '../file-browser/fixtures'
+import { makeFile, FILES as BROWSER_FILES, FOLDERS as BROWSER_FOLDERS } from '../file-browser/fixtures'
 import { PROJECT_NAME } from '../inbound-mail/fixture-base'
 import { MANY_FOLDERS, REAL_FILES, REAL_FINDINGS, REAL_FOLDERS } from './fixtures'
 import { serveProject, type PreviewProject } from './project-api'
@@ -27,9 +27,40 @@ const uploading = (): File[] => [
 
 primeInboundMailWaiting(PROJECT_ID, { count: 3, more: false })
 
+const sameModelTwice = [
+  makeFile('model-copy', 'Lindengasse 12 v29 2.ifc', 'IFC4-Modell, vier Geschoße.', {
+    contentType: 'application/octet-stream',
+    status: 'processing',
+    inFlight: { stage: 'model-read' },
+    modelCopy: {
+      name: 'Lindengasse 12 v29',
+      standing: {
+        newest: { at: '2026-12-22T14:29:00Z', by: 'Anna Berger' },
+        copying: { kind: 'on', since: '2026-12-01T08:00:00Z' },
+        answers: { kind: 'earlier', at: '2026-12-22T14:02:00Z', by: 'Anna Berger', newer: 'reading' },
+      },
+    },
+  }),
+  makeFile('model-copy-ended', 'Lindengasse 12 Hofhaus.ifc', 'IFC4-Modell, zwei Geschoße.', {
+    contentType: 'application/octet-stream',
+    versionState: 'published',
+    versionCount: 3,
+    modelCopy: {
+      name: 'Lindengasse 12 Hofhaus',
+      standing: {
+        newest: { at: '2026-12-22T12:39:00Z', by: 'Anna Berger' },
+        copying: { kind: 'paused', since: '2026-12-22T13:51:00Z', by: 'Anna Berger' },
+        answers: { kind: 'newest' },
+      },
+    },
+  }),
+  makeFile('model-by-hand', 'Lindengasse 12 v29.ifc', 'IFC4-Modell, vier Geschoße.', { contentType: 'application/octet-stream' }),
+]
+
 function previewProject(params: URLSearchParams): PreviewProject {
   const real = params.get('project') === 'real'
-  const files = real ? REAL_FILES : BROWSER_FILES
+  const shelf = real ? REAL_FILES : params.has('models') ? sameModelTwice : BROWSER_FILES
+  const files = params.has('offer') ? [makeFile('model', 'Lindengasse_12_Einreichung.ifc', 'IFC4-Modell, vier Geschoße.', { contentType: 'application/octet-stream' }), ...shelf] : shelf
   return {
     id: PROJECT_ID,
     files: params.get('unread') === '1' ? files.map((file, index) => (index < 2 ? { ...file, status: 'failed' } : file)) : files,

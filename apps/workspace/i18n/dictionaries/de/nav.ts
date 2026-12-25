@@ -43,8 +43,10 @@ export const nav: typeof en.nav = {
   sections: {
     chat: 'Chat',
     files: 'Ablage',
+    'open-points': 'Offene Punkte',
     knowledge: 'Wissen',
     research: 'Recherche',
+    model: 'Modell',
     automation: 'Automatisierung',
     referenzen: 'Ähnliche Projekte',
     skills: 'Skills',
@@ -82,21 +84,21 @@ export const nav: typeof en.nav = {
     'files/bin': {
       title: 'Papierkorb',
     },
-    'files/open-points': {
-      title: 'Offene Punkte',
+    'files/decisions': {
+      title: 'Entscheidungen',
     },
   },
   filesPlaces: 'Orte der Ablage',
   projectTeam: 'Projektteam',
   backTo: 'Zurück zu {label}',
   returnTargets: {
-    project: 'dem Projekt',
-    members: 'dem Projektteam',
-    model: 'dem Modell',
-    organization: 'der Organisation',
-    platform: 'der Plattform',
-    profile: 'Ihrem Profil',
-    connectors: 'Ihren Konnektoren',
+    project: 'Zurück zum Projekt',
+    members: 'Zurück zum Projektteam',
+    model: 'Zurück zum Modell',
+    organization: 'Zurück zur Organisation',
+    platform: 'Zurück zur Plattform',
+    profile: 'Zurück zu Ihrem Profil',
+    connectors: 'Zurück zu Ihren Konnektoren',
   },
   tabTitle: {
     intake: 'Projekt-Briefing',
@@ -152,6 +154,7 @@ export const nav: typeof en.nav = {
     switchOrganizationFailed: 'Wechsel fehlgeschlagen. Bitte erneut versuchen.',
     settings: 'Einstellungen',
     whatsNew: 'Neuerungen',
+    whatsNewUnseen: 'Neu',
     productTour: 'Produkttour',
   },
 }

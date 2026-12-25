@@ -21,7 +21,11 @@ import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'
 import { uploadScreeningPolicySchema } from '@/lib/upload-screening/policy'
 import type { AgentOperation } from '../operation'
-import { PRODUCT_NAME } from '@/lib/brand'
+import { organizationCadReports } from './organization-cad-reports'
+import { organizationCadUpdates } from './organization-cad-updates'
+import { organizationComputers } from './organization-computers'
+import { organizationModelSharing } from './organization-model-sharing'
+import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
 
 const memoryParams = z.object({
   itemId: z.string().describe('The organization memory item id, from memory-get `scope: organization`.'),
@@ -472,8 +476,8 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Read storage usage and quota',
     description:
-      'How much storage the organization uses against its quota. Any member may read; the quota itself is set by the ' +
-      'platform operator and cannot be changed here. Read this when an upload is refused.',
+      'How much storage the organization uses against its quota. Any member may read; the quota itself is set by ' +
+      `the provider of the office’s workspace (${CONTACT_EMAIL}) and cannot be changed here. Read this when an upload is refused.`,
     method: 'GET',
     path: '/api/organization/storage',
     load: () => import('@/app/api/organization/storage/route'),
@@ -528,6 +532,10 @@ export const organizationOperations = [
     sensitivity: 'control',
     load: () => import('@/app/api/organization/confidential-release/route'),
   },
+  ...organizationModelSharing,
+  ...organizationComputers,
+  ...organizationCadUpdates,
+  ...organizationCadReports,
   {
     name: 'organization-deleted-folder-content-get',
     domain: 'organization',

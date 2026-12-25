@@ -1,13 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { bimRuleFacts, type BimRuleFacts } from '@/lib/bim/rule-facts'
 import { getJson } from '../lib/async-request'
 
 export type BimRuleFactKey = 'buildingClass' | 'mainUse'
 
-export function useProjectRuleFacts(projectId: string | null): {
-  buildingClass: number | null
-  mainUse: string | null
+export function useProjectRuleFacts(projectId: string | null): BimRuleFacts & {
   missing: BimRuleFactKey[]
   ready: boolean
   failed: boolean
@@ -16,10 +15,7 @@ export function useProjectRuleFacts(projectId: string | null): {
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [tick, setTick] = useState(0)
-  const [facts, setFacts] = useState<{ buildingClass: number | null; mainUse: string | null }>({
-    buildingClass: null,
-    mainUse: null,
-  })
+  const [facts, setFacts] = useState<BimRuleFacts>({ buildingClass: null, mainUse: null })
 
   useEffect(() => {
     if (!projectId) {
@@ -33,13 +29,7 @@ export function useProjectRuleFacts(projectId: string | null): {
     getJson<{ facts?: Record<string, { value?: unknown }> }>(`/api/projects/${projectId}/profile`)
       .then((profile) => {
         if (cancelled) return
-        const raw = profile.facts ?? {}
-        const klasse = Number(String(raw.building_class?.value ?? '').trim().replace(/^GK\s*/i, ''))
-        const use = raw.main_use?.value
-        setFacts({
-          buildingClass: Number.isInteger(klasse) && klasse >= 1 && klasse <= 5 ? klasse : null,
-          mainUse: typeof use === 'string' && use.trim() !== '' ? use : null,
-        })
+        setFacts(bimRuleFacts(profile.facts ?? {}))
       })
       .catch(() => {
         if (!cancelled) setFacts({ buildingClass: null, mainUse: null })

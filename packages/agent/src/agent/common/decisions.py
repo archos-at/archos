@@ -7,6 +7,7 @@ import os
 import threading
 import time
 from collections.abc import AsyncIterator
+from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
@@ -15,6 +16,7 @@ from dataclasses import field
 from typing import Any
 from urllib.parse import urlsplit
 
+from agent.common import residency
 from agent.common.licensed_text import UnattestedLicensedText
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import limited_async_http_client
@@ -51,6 +53,7 @@ SKIPPED_BREAKER = "breaker"
 SKIPPED_TIMEOUT = "timeout"
 SKIPPED_ERROR = "error"
 SKIPPED_DEADLINE = "deadline"
+SKIPPED_RESIDENCY = "residency"
 
 _BREAKER_THRESHOLD = 5
 _BREAKER_COOLDOWN_S = 300.0
@@ -207,6 +210,10 @@ def _record_failure() -> None:
             )
 
 
+def _leave_breaker() -> None:
+    return None
+
+
 def _record_success() -> None:
     global _consecutive_failures
     with _breaker_lock:
@@ -255,6 +262,11 @@ async def _endpoint(organization_id: str | None) -> tuple[_Endpoint | None, str 
     if _breaker_open():
         return None, SKIPPED_BREAKER
     organization_id = organization_id or _context_organization_id()
+    try:
+        if organization_id:
+            await residency.acheck_named_organization(organization_id)
+    except residency.ResidencyViolation:
+        return None, SKIPPED_RESIDENCY
     return await asyncio.to_thread(_resolve_endpoint_blocking, organization_id)
 
 
@@ -313,6 +325,7 @@ async def _post(
     *,
     timeout: float,
     client: Any,
+    on_failure: Callable[[], None] = _record_failure,
 ) -> _Outcome:
     import httpx
 
@@ -326,17 +339,17 @@ async def _post(
             endpoint.url, json=body, timeout=timeout, headers={**headers, **(IMAGE_HEADER if images else {})}
         )
     except httpx.TimeoutException:
-        _record_failure()
+        on_failure()
         return _Outcome(skipped=SKIPPED_TIMEOUT)
     except UnattestedLicensedText as exc:
         return _Outcome(skipped=SKIPPED_ERROR, detail=type(exc).__name__)
     except Exception as exc:  # noqa: BLE001 — a decision is worth less than the turn
-        _record_failure()
+        on_failure()
         return _Outcome(skipped=SKIPPED_ERROR, detail=type(exc).__name__)
     latency_ms = int((time.monotonic() - started) * 1000)
     if response.status_code != 200:
         if response.status_code >= 500 or response.status_code == 429:
-            _record_failure()
+            on_failure()
         logger.warning("Decision endpoint answered HTTP %s", response.status_code)
         return _Outcome(skipped=SKIPPED_ERROR, detail=_refusal(response))
     try:
@@ -345,7 +358,7 @@ async def _post(
         if not isinstance(answers, Mapping):
             raise TypeError("answers is not an object")
     except Exception as exc:  # noqa: BLE001
-        _record_failure()
+        on_failure()
         return _Outcome(skipped=SKIPPED_ERROR, detail=f"payload_{type(exc).__name__}")
     _record_success()
     usage = payload.get("usage") if isinstance(payload.get("usage"), Mapping) else {}
@@ -459,6 +472,7 @@ async def decide(
     timeout: float = DEFAULT_TIMEOUT_S,
     organization_id: str | None = None,
     transport: Any = None,
+    may_open_breaker: bool = True,
 ) -> Decision | None:
     if not questions:
         return None
@@ -467,7 +481,14 @@ async def decide(
         record_skipped(slot, skipped or SKIPPED_ERROR, questions=questions)
         return None
     async with _client(timeout, transport) as client:
-        outcome = await _post(endpoint, state, questions, timeout=timeout, client=client)
+        outcome = await _post(
+            endpoint,
+            state,
+            questions,
+            timeout=timeout,
+            client=client,
+            on_failure=_record_failure if may_open_breaker else _leave_breaker,
+        )
     if outcome.decision is None:
         record_skipped(slot, outcome.skipped or SKIPPED_ERROR, outcome.detail, questions=questions)
         return None

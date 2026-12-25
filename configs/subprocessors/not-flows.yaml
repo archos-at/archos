@@ -47,6 +47,47 @@ hosts:
   feld72.at: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   gernergernerplus.com: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   arxiv.org: two research papers, linked where the website cites their figures; the page loads nothing from it
+  atlas.noe.gv.at: Lower Austria's online map; the website's building-law pages link it; the page loads nothing from it
+  atlas.vorarlberg.at: Vorarlberg's online map; the website's building-law pages link it; the page loads nothing from it
+  geodaten.bgld.gv.at: Burgenland's online map; the website's building-law pages link it; the page loads nothing from it
+  gis.ktn.gv.at: Carinthia's online map; the website's building-law pages link it; the page loads nothing from it
+  gis.stmk.gv.at: Styria's online map; the website's building-law pages link it; the page loads nothing from it
+  kagis.ktn.gv.at: Carinthia's online map; the website's building-law pages link it; the page loads nothing from it
+  maps.tirol.gv.at: Tyrol's online map; the website's building-law pages link it; the page loads nothing from it
+  noe.gv.at: Lower Austria's state government; the website's building-law pages link it; the page loads nothing from it
+  vorarlberg.at: Vorarlberg's state government; the website's building-law pages link it; the page loads nothing from it
+  www.bauberufe.eu: a teaching sheet on how plans are drawn; two glossary pages of the website link it; the page loads nothing from it
+  www.bmwet.gv.at: the Austrian economics ministry; the website's building-law pages link it; the page loads nothing from it
+  www.doris.at: Upper Austria's online map; the website's building-law pages link it; the page loads nothing from it
+  www.kommunikation.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.landesentwicklung.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.salzburg.gv.at: Salzburg's state government; the website's building-law pages link it; the page loads nothing from it
+  www.technik.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.tirol.gv.at: Tyrol's state government; the website's building-law pages link it; the page loads nothing from it
+  bak.de: the German chamber of architects, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  huggingface.co: the published dataset of the Anthropic Economic Index, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.arching.at: the Austrian chamber of architects and engineers, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.dabonline.de: a German architecture journal, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.onetonline.org: the US occupation database, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.riba.org: the British institute of architects, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  architektur.rudolf-mueller.de: a page of the vendor Rudolf Müller, linked where the website's comparison page cites it; the page loads nothing from it
+  bauki.eu: a page of the vendor BauKI UG, linked where the website's comparison page cites it; the page loads nothing from it
+  genjus.manz.at: a page of the vendor MANZ, linked where the website's comparison page cites it; the page loads nothing from it
+  help.openai.com: a page of the vendor OpenAI, linked where the website's comparison page cites it; the page loads nothing from it
+  learn.microsoft.com: a page of the vendor Microsoft, linked where the website's comparison page cites it; the page loads nothing from it
+  notebook.google: a page of the vendor Google, linked where the website's comparison page cites it; the page loads nothing from it
+  privacy.claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  reiner.ai: a page of the vendor AI Mapping GmbH, linked where the website's comparison page cites it; the page loads nothing from it
+  shop.forum-verlag.com: a page of the vendor Forum Verlag Herkert, linked where the website's comparison page cites it; the page loads nothing from it
+  support.claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  support.google.com: a page of the vendor Google, linked where the website's comparison page cites it; the page loads nothing from it
+  www.chaos.com: a page of the vendor Chaos, linked where the website's comparison page cites it; the page loads nothing from it
+  www.solibri.com: a page of the vendor Solibri, linked where the website's comparison page cites it; the page loads nothing from it
+  www.weka.de: a page of the vendor WEKA, linked where the website's comparison page cites it; the page loads nothing from it
+  claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  help.solibri.com: a page of the vendor Solibri, linked where the website's comparison page cites it; the page loads nothing from it
+  shop.weka.de: a page of the vendor WEKA, linked where the website's comparison page cites it; the page loads nothing from it
+  support.microsoft.com: a page of the vendor Microsoft, linked where the website's comparison page cites it; the page loads nothing from it
   api.indexnow.org: an operator's script (apps/website/scripts/submit-to-search.mjs) sends it the public addresses of our own website; no product data
   eur-lex.europa.eu: a citation in the EU knowledge pack (configs/knowledge-packs/eu.json), a source a reviewer opens; nothing fetches it
   a1.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
@@ -173,6 +214,7 @@ packages:
     - 'rs:image'
     - 'rs:jpeg-decoder'
     - 'rs:jsonschema'
+    - 'py:jsonschema'
     - 'rs:jsonwebtoken'
     - 'rs:kamadak-exif'
     - 'rs:lazy-regex'
@@ -353,6 +395,12 @@ packages:
     - 'py:striprtf'
     - 'py:uvicorn'
     - 'py:validators'
+  'the Archicad connector on the office''s computer: Tapir talks to Archicad on that computer, the MCP SDK runs it over stdio, the keychain of the system keeps the sign-in, TLS checks against the trust store of the system; it reaches only our own host':
+    - 'py:certifi'
+    - 'py:keyring'
+    - 'py:mcp'
+    - 'py:tapir-archicad-mcp'
+    - 'py:truststore'
   'assets it would fetch are self-hosted: Excalidraw fonts (EXCALIDRAW_ASSET_PATH), pdf.js cmaps and fonts (public/pdfjs), PDF fonts from local files, Geist from the package':
     - 'js:@excalidraw/excalidraw'
     - 'js:pdfjs-dist'

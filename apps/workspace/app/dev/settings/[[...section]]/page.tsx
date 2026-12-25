@@ -17,7 +17,8 @@ import {
 } from 'lucide-react'
 import { DocumentsSettings } from '@/features/projects/components/settings/documents-settings'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
-import { InboundMailAddressTile } from '@/features/inbound-mail/components/inbound-mail-address'
+import { InboundMailAddressRow } from '@/features/inbound-mail/components/inbound-mail-address'
+import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { MembersSettings } from '@/features/projects/components/settings/members-settings'
 import { MemorySettings } from '@/features/projects/components/settings/memory-settings'
 import { UsageSettings } from '@/features/projects/components/settings/usage-settings'
@@ -30,16 +31,26 @@ import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { FIXTURE_PROJECT_ID, FIXTURE_USER_ID, HISTORY } from '../../_fixtures/upload-batches'
 import { SIMILAR_PAGE } from '../../_fixtures/similar-projects'
 import { SimilarProjects } from '@/features/references/components/similar-projects'
-import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
+import { SimilarProjectsRow } from '@/features/projects/components/overview/section-rows'
 import { answerProjectRecord, useDevProjectRecord } from '../../_fixtures/project-record'
 import { answerDesignSystem } from '../../_fixtures/design-system'
 import { DesignSystemEditor } from '@/features/design-systems'
 
 const MAIL_ADDRESS = 'project+wohnbau-mariahilf.k3x7q2m5p4ab@inbox.example.org'
+const MAIL_ADDRESS_VIEW: InboundMailAddressView = {
+  state: 'active',
+  address: MAIL_ADDRESS,
+  canManage: true,
+  lastReceivedAt: '2026-05-02T10:00:00Z',
+  receivedCount: 12,
+  droppedLast30Days: 0,
+  ownDomainVerifiedShare: null,
+  forwardedFrom: [],
+}
 
 const PROJECT_ID = FIXTURE_PROJECT_ID
 
-const fact = (value: string | number) => ({
+const fact = (value: string | number | string[]) => ({
   value,
   confidence: 'confirmed' as const,
   source: 'onboarding' as const,
@@ -48,10 +59,10 @@ const fact = (value: string | number) => ({
 
 const PROFILE: ProjectProfile = {
   facts: {
-    hauptnutzung: fact('residential'),
-    gebaeudeklasse: fact('GK4'),
-    escape_level: fact('<=11m'),
-    storeys_below_ground: fact(1),
+    'uses@bldg1': fact(['residential']),
+    'building_class@bldg1': fact(4),
+    'escape_level_m@bldg1': fact(9.5),
+    'storeys_below_ground@bldg1': fact(1),
   },
   goals: {},
   unknowns: ['Stellplatznachweis'],
@@ -165,7 +176,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (designSystem) return designSystem
       if (read && url === `/api/projects/${PROJECT_ID}/uploads`)
         return Response.json({ uploads: HISTORY })
-      if (read && url === `/api/projects/${PROJECT_ID}/members`) {
+      if (read && url.endsWith('/inbound-mail-address')) return Response.json(MAIL_ADDRESS_VIEW)
+      if (read && url.startsWith(`/api/projects/${PROJECT_ID}/members`)) {
         return Response.json({
           members: [
             {
@@ -288,10 +300,10 @@ export default function SettingsDevPage({
               }}
               projectRecord={{ ...projectRecord, canEdit: admin, canErase: admin }}
               inboundMailAddress={
-                admin ? <InboundMailAddressTile projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" address={MAIL_ADDRESS} /> : undefined
+                admin ? <InboundMailAddressRow projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" address={MAIL_ADDRESS} /> : undefined
               }
               similar={
-                <SimilarProjectsTile
+                <SimilarProjectsRow
                   page={SIMILAR_PAGE}
                   href={`/dev/settings/references${suffix}`}
                 />
@@ -306,6 +318,7 @@ export default function SettingsDevPage({
             <UsageSettings
               projectId={PROJECT_ID}
               usage={usage(search.get('blocked'))}
+              activity={ACTIVITY}
               canEditLimit={admin}
             />
           )}

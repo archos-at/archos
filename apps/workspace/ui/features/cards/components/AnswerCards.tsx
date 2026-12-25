@@ -247,7 +247,7 @@ function cardContent({ card, index, projectId, messageId, decisionsMustPersist, 
   }
 
   if (card.type === 'look') {
-    return <LookCard document={card.document} items={card.items} />
+    return <LookCard document={card.document} items={card.items} counts={card.counts} />
   }
 
   if (card.type === 'revision_compare') {
@@ -258,7 +258,6 @@ function cardContent({ card, index, projectId, messageId, decisionsMustPersist, 
         olderName={card.older_name}
         newerName={card.newer_name}
         page={card.page}
-        alignment={card.alignment}
         changes={card.changes}
         summary={card.summary}
       />

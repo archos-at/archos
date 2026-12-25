@@ -57,6 +57,7 @@ import {
   runBackendOperation,
   searchOperations,
 } from './discovery'
+import { runRoute } from './discovery-call'
 import { outlineSchemaOf } from './discovery-input-schema'
 import { type AgentOperation } from './operation'
 import { LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
@@ -254,6 +255,50 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
     expect((await read({ ...ctx(person), codeRun: true })).structuredContent).toEqual(body)
     expect(await read(ctx(person))).not.toHaveProperty('structuredContent')
     expect(text(await read(ctx(turn)))).toBe(text(await read(ctx(person))))
+  })
+
+  it('puts the write an answer prepared before the person at once, for the in-product agent only', async () => {
+    const adding = { params: { id: 'p1' }, body: { userId: 'u2', role: 'viewer' } }
+    const preview: AgentOperation = {
+      name: 'project-list',
+      domain: 'projects',
+      summary: 'Preview',
+      description: 'Works out a change',
+      method: 'GET',
+      path: '/api/projects',
+      load: async () => ({}),
+      readOnly: true,
+      preparesWrite: (answer) => ((answer as { changes: number }).changes > 0 ? { operation: 'project-member-add', input: adding, summary: 'Ben sieht mit' } : null),
+    }
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { changes: 2 } })
+
+    const forAgent = await runRoute(ctx(turn), preview, {})
+    expect(recordsIn(forAgent)?.proposal).toMatchObject({ id: 'prop_1', operation: 'project-member-add', input: { params: adding.params } })
+    expect(recordsIn(forAgent)?.evidence).toBe((forAgent.content[0] as { text: string }).text)
+    expect(proposeOperation).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Ben sieht mit' }))
+    expect(forAgent.content.map((part) => (part as { text: string }).text).join(' ')).toContain('Waits for the person')
+
+    vi.mocked(proposeOperation).mockClear()
+    await runRoute(ctx(person), preview, {})
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { changes: 0 } })
+    await runRoute(ctx(turn), preview, {})
+    expect(proposeOperation).not.toHaveBeenCalled()
+  })
+
+  it('files a proposal under the operation’s own name, which its card is drawn by, whatever name it was called as', async () => {
+    const op: AgentOperation = {
+      name: 'project-member-add',
+      domain: 'projects',
+      summary: 'Add a member',
+      description: 'Adds a member',
+      method: 'POST',
+      path: '/api/projects/[id]/members',
+      params: z.object({ id: z.string() }),
+      load: async () => ({}),
+      personDecides: true,
+    }
+    const asked = await runRoute(ctx(turn), op, { params: { id: 'p1' } }, { calledAs: 'project-change act: member-add' })
+    expect(recordsIn(asked)?.proposal).toMatchObject({ operation: 'project-member-add' })
   })
 
   it('turns a direct write the route refuses as another’s work (403 not-agent-own) into a proposal the person decides, for the in-product agent only', async () => {

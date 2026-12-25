@@ -12,7 +12,7 @@ describe('switchProjectHref', () => {
     expect(to('/app/projects/a/knowledge')).toBe('/app/projects/b/knowledge')
     expect(to('/app/projects/a/settings')).toBe('/app/projects/b/settings')
     expect(to('/app/projects/a/settings/memory')).toBe('/app/projects/b/settings/memory')
-    expect(to('/app/projects/a/files/open-points')).toBe('/app/projects/b/files/open-points')
+    expect(to('/app/projects/a/open-points')).toBe('/app/projects/b/open-points')
   })
 
   it('stays in chat, without the conversation of the project left', () => {

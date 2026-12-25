@@ -58,6 +58,7 @@ paths = [
   # the files lived under `frontends/ui/src/lib/` before ADR-0145 moved them, and
   # history keeps those commits.
   '''(^|/)(apps/workspace/bff|frontends/ui/src/lib)/inbound-mail/__fixtures__/''',
+  '''(^|/)contracts/cad-connector\.json$''',
   '''(^|/)__mocks__/''',
   '''(^|/)mocks/''',
   '''\.spec\.[mc]?[jt]sx?$''',

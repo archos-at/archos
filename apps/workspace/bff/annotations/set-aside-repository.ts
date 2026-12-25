@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
+import { annotationItems, documentAnnotations, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { FindingState } from './finding'
 import { NOT_DONE } from './not-done'
@@ -103,29 +103,29 @@ export async function listSetAsideFindings(
   const rows = await withTenant({ organizationId }, () =>
     db
       .select({
-        id: documentAnnotations.id,
-        documentId: documentAnnotations.documentId,
-        number: documentAnnotations.number,
-        page: documentAnnotations.page,
-        x: documentAnnotations.x,
-        y: documentAnnotations.y,
-        w: documentAnnotations.w,
-        h: documentAnnotations.h,
-        body: documentAnnotations.body,
-        finding: documentAnnotations.finding,
-        findingSubject: documentAnnotations.findingSubject,
-        setAsideReason: documentAnnotations.setAsideReason,
-        setAsideNote: documentAnnotations.setAsideNote,
-        closedBy: documentAnnotations.closedBy,
-        closedAt: documentAnnotations.closedAt,
+        id: annotationItems.id,
+        documentId: annotationItems.documentId,
+        number: annotationItems.number,
+        page: annotationItems.page,
+        x: annotationItems.x,
+        y: annotationItems.y,
+        w: annotationItems.w,
+        h: annotationItems.h,
+        body: annotationItems.body,
+        finding: annotationItems.finding,
+        findingSubject: annotationItems.findingSubject,
+        setAsideReason: annotationItems.setAsideReason,
+        setAsideNote: annotationItems.setAsideNote,
+        closedBy: annotationItems.closedBy,
+        closedAt: annotationItems.closedAt,
       })
-      .from(documentAnnotations)
+      .from(annotationItems)
       .where(
         and(
-          eq(documentAnnotations.organizationId, organizationId),
-          inArray(documentAnnotations.documentId, [...documentIds]),
-          isNotNull(documentAnnotations.setAsideReason),
-          inArray(documentAnnotations.finding, [...findings])
+          eq(annotationItems.organizationId, organizationId),
+          inArray(annotationItems.documentId, [...documentIds]),
+          isNotNull(annotationItems.setAsideReason),
+          inArray(annotationItems.finding, [...findings])
         )
       )
   )

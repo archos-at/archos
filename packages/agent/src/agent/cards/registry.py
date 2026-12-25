@@ -5,11 +5,16 @@ import logging
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
+from collections.abc import Mapping
 from typing import Any
 
 from pydantic import ValidationError
 
 logger = logging.getLogger(__name__)
+
+
+def awaits_decision(card: Mapping[str, Any]) -> bool:
+    return bool(card.get("proposal_id"))
 
 
 class CardRegistry:

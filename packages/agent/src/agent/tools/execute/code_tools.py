@@ -23,6 +23,7 @@ from agent.common.tool_facts import with_facts
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
 from agent.tools.workspace.client import ERROR_PREFIX
+from agent.tools.workspace.client import RUN_PROPOSAL_CAP
 from agent.tools.workspace.client import current_run_id
 from agent.tools.workspace.client import run_proposals_left
 
@@ -42,8 +43,6 @@ EXPLAINING_TOOLS = frozenset({"search_operations"})
 EXPLAINING_OPERATIONS = frozenset({"describe-operation"})
 
 MAX_LISTED = 40
-
-RUN_PROPOSAL_CAP = 20
 
 
 @dataclass(frozen=True)

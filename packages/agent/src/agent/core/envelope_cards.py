@@ -94,7 +94,7 @@ async def register_answer_cards(
         logger.info("answer envelope carried %d card(s) with no card registry bound; dropped", len(raw))
         return content, {}
     handed = _handed_markers(messages)
-    returned = _returned(messages)
+    returned = returned_by(messages)
     checked = await asyncio.gather(
         *(_checked_envelope_card(payload, index, content, card_repair) for index, payload in enumerate(raw))
     )
@@ -126,7 +126,7 @@ class _Returned:
         return global_id in self.elements or global_id in self.own_text
 
 
-def _returned(messages: Sequence[Any]) -> _Returned:
+def returned_by(messages: Sequence[Any]) -> _Returned:
     answers = [m for m in messages if isinstance(m, ToolMessage) and m.status != "error"]
     facts = [facts_of(message) for message in answers]
     own = [content_to_text(m.content) for m, stated in zip(answers, facts, strict=True) if not stated.from_door]
@@ -140,13 +140,17 @@ def _model_ids(card: dict[str, Any]) -> list[str]:
     return ids
 
 
-def _sourced(card: dict[str, Any] | None, index: int, returned: _Returned) -> dict[str, Any] | None:
+def unsourced_ids(card: dict[str, Any], returned: _Returned) -> list[str]:
     from agent.cards.catalog import MODEL_BACKED_CARD_TYPES
 
-    if card is None or card["type"] not in MODEL_BACKED_CARD_TYPES:
-        return card
-    unsourced = [global_id for global_id in _model_ids(card) if not returned.holds(global_id)]
-    if not unsourced:
+    if card["type"] not in MODEL_BACKED_CARD_TYPES:
+        return []
+    return [global_id for global_id in _model_ids(card) if not returned.holds(global_id)]
+
+
+def _sourced(card: dict[str, Any] | None, index: int, returned: _Returned) -> dict[str, Any] | None:
+    unsourced = unsourced_ids(card, returned) if card is not None else []
+    if card is None or not unsourced:
         return card
     logger.info(
         "envelope card %d (%s) dropped: GlobalId(s) %s were returned by no tool in this turn",

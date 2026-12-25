@@ -9,7 +9,7 @@ import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 
-type ListedFile = Pick<FileItem, 'filename' | 'displayName' | 'mailThread'> & Partial<Pick<FileItem, 'contentType' | 'authoredBy'>>
+type ListedFile = Pick<FileItem, 'filename' | 'displayName' | 'modelCopy' | 'mailThread'> & Partial<Pick<FileItem, 'contentType' | 'authoredBy'>>
 
 export const listedFileName = (file: ListedFile): string => documentTitle(file)
 

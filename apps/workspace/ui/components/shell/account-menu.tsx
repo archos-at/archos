@@ -31,12 +31,15 @@ import {
 import { DropdownMenuChoice } from '@/components/ui/dropdown-menu-choice'
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
 import { locales, useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { cn } from '@/lib/utils'
 import { ACCOUNT_MENU_ROW } from './account-menu-row'
+import { CAD_PLACES, MENU_ENTRY_OF, menuCadPlaces } from './cad-places'
+import { useCadWayIn } from './cad-way-in'
 import { under } from './org-sections'
 import { OrganizationSwitcherMenu } from './organization-switcher'
 import { jumpTargets, LEADER_KEY } from './shortcuts'
@@ -61,6 +64,7 @@ export interface AccountMenuProps {
   theme: Theme
   onThemeChange: (theme: Theme) => void
   onStartTour: () => void
+  unseenNews?: boolean
   /** Null where the office has no feedback to come back to. */
   feedback: { updatedCount: number; onOpen: () => void } | null
 }
@@ -76,6 +80,7 @@ export function AccountMenu({
   theme,
   onThemeChange,
   onStartTour,
+  unseenNews = false,
   feedback,
 }: AccountMenuProps): JSX.Element {
   const t = useTranslations(navCopy)
@@ -95,6 +100,7 @@ export function AccountMenu({
       />
       <Place href="/app/profile" icon={UserRound} label={t('userMenu.profile')} />
       <Place href="/app/memory" icon={Brain} label={t('userMenu.memory')} testId="user-menu-memory" />
+      <CadPlaces />
       <Place href="/app/organization" icon={Building2} label={t('userMenu.organization')} />
       {organizations.length > 1 && <OrganizationSwitcherMenu organizations={organizations} />}
       {canManagePlatform && <Place href="/app/platform" icon={ServerCog} label={t('userMenu.platform')} />}
@@ -118,7 +124,7 @@ export function AccountMenu({
       />
 
       <Divider />
-      <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} />
+      <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
       <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>
         <Compass aria-hidden />
         {t('userMenu.productTour')}
@@ -191,21 +197,26 @@ function Place({
   href,
   icon: Icon,
   label,
+  mark,
   testId,
+  attr,
 }: {
   href: string
   icon: LucideIcon
   label: string
+  mark?: string
   testId?: string
+  attr?: string
 }): JSX.Element {
   const isHere = under(usePathname() ?? '', href)
   const { enabled } = useShortcutsPreference()
   const jumpKey = enabled ? jumpTargets({}).find((target) => target.href(null) === href)?.key : undefined
   return (
     <DropdownMenuItem asChild className={cn(ACCOUNT_MENU_ROW, isHere && 'bg-desk font-medium')}>
-      <Link href={href} aria-current={isHere ? 'page' : undefined} data-testid={testId}>
+      <Link href={href} aria-current={isHere ? 'page' : undefined} data-testid={testId} data-attr={attr}>
         <Icon aria-hidden />
         <span className="flex-1 truncate">{label}</span>
+        {mark && <CountPill tone="muted">{mark}</CountPill>}
         {jumpKey && (
           <DropdownMenuShortcut aria-hidden className="tracking-normal">
             {[LEADER_KEY, jumpKey].join(' ').toUpperCase()}
@@ -213,6 +224,18 @@ function Place({
         )}
       </Link>
     </DropdownMenuItem>
+  )
+}
+
+function CadPlaces(): JSX.Element | null {
+  const tCad = useTranslations(cadCopy)
+  if (!useCadWayIn()) return null
+  return (
+    <>
+      {menuCadPlaces().map((place) => (
+        <Place key={place} href={CAD_PLACES[place].path} icon={MENU_ENTRY_OF[place].icon} label={tCad(CAD_PLACES[place].title)} attr={MENU_ENTRY_OF[place].attr} />
+      ))}
+    </>
   )
 }
 
