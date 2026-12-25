@@ -1,4 +1,4 @@
-import type { DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionView } from '@/lib/project-decisions/view'
 
 const idOf = (number: number): string => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
 

@@ -7,7 +7,7 @@ import { FieldError } from '@/components/ui/field'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { setDecisionAttachments } from '@/lib/project-decisions/client'
-import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/view'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 
 export function TakeOffDialog({ open, projectId, decision, source, readAgain, onClose }: { open: boolean; projectId: string; decision: DecisionView; source: DecisionSourceView; readAgain: () => Promise<void>; onClose: () => void }): JSX.Element {

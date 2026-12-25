@@ -1,4 +1,4 @@
-import type { DecisionView, LinkedDecision } from '@/lib/project-decisions/wire'
+import type { DecisionView, LinkedDecision } from '@/lib/project-decisions/view'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface LogEntry {

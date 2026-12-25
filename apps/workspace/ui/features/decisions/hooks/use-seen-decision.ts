@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionView } from '@/lib/project-decisions/view'
 
 type Edits = Partial<Pick<DecisionView, 'statement' | 'folder' | 'appliesTo' | 'reason' | 'decidedOn'>>
 

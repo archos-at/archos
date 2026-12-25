@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { decisionsHref } from '@/lib/project-decisions/wire'
+import { decisionsHref } from '@/lib/project-decisions/href'
 import { cn } from '@/lib/utils'
 
 /** The points and the questions nobody has decided are two lists. Whoever looks for what is undecided finds the other one. */

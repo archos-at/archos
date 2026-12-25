@@ -1,5 +1,6 @@
 import { addCalendarDays, localCalendarDay, officeDay } from '@/lib/format'
-import type { DecisionStanding, DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionView } from '@/lib/project-decisions/view'
+import type { DecisionStanding } from '@/lib/project-decisions/wire'
 
 export const FILTER_GROUPS = ['folder', 'standing', 'decider', 'part', 'when'] as const
 export type FilterGroup = (typeof FILTER_GROUPS)[number]

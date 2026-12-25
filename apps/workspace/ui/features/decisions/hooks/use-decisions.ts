@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { readDecisions } from '@/lib/project-decisions/client'
-import type { DecisionList, DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionView } from '@/lib/project-decisions/view'
+import type { DecisionList } from '@/lib/project-decisions/wire'
 
 const PAGE = 200
 

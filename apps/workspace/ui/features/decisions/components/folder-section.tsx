@@ -3,7 +3,7 @@
 import { useId, type JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/view'
 import { cn } from '@/lib/utils'
 import type { LogFolder } from '../lib/log'
 import { DecisionSentence, type DecisionAction } from './decision-sentence'

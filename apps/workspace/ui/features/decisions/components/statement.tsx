@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import type { DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionView } from '@/lib/project-decisions/view'
 import { unsaidPart } from '../lib/log'
 
 /** A sentence never stands without the part it is about, wherever somebody reads or confirms it. */

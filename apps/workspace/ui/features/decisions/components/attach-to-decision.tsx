@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { setDecisionAttachments } from '@/lib/project-decisions/client'
-import type { DecisionView } from '@/lib/project-decisions/wire'
+import type { DecisionView } from '@/lib/project-decisions/view'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { AttachDialog, type Attachable } from './attach-dialog'
 

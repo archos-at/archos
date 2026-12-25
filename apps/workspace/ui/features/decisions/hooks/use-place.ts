@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { DECISION_PARAM, decisionHref, decisionsHref, type DecisionView } from '@/lib/project-decisions/wire'
+import { DECISION_PARAM, decisionHref, decisionsHref } from '@/lib/project-decisions/href'
+import type { DecisionView } from '@/lib/project-decisions/view'
 
 type Named = Pick<DecisionView, 'id' | 'number' | 'folder'>
 

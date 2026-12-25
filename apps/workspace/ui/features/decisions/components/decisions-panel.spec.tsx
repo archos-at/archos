@@ -27,7 +27,9 @@ vi.mock('@/features/documents', async (original) => ({
 
 import { toast } from 'sonner'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
-import { decisionHref, type DecisionList, type DecisionView } from '@/lib/project-decisions/wire'
+import { decisionHref } from '@/lib/project-decisions/href'
+import type { DecisionView } from '@/lib/project-decisions/view'
+import type { DecisionList } from '@/lib/project-decisions/wire'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { act, render, screen, waitFor, within } from '@/test-utils'

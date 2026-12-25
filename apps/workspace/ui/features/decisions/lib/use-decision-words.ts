@@ -5,7 +5,7 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useLocale, useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { formatCalendarDay, formatDate, officeDay } from '@/lib/format'
-import type { DecisionSourceView, DecisionView, LinkedDecision } from '@/lib/project-decisions/wire'
+import type { DecisionSourceView, DecisionView, LinkedDecision } from '@/lib/project-decisions/view'
 import { successors } from './log'
 
 export interface DecisionWords {
