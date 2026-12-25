@@ -47,14 +47,17 @@ export const HeightArrival = ({
   className,
   testId,
   as: Frame = 'div',
+  evenly = false,
 }: {
   children: ReactNode
   className?: string
   testId?: string
   as?: 'div' | 'li'
+  /** Leaves at the pace it came, so what takes its place elsewhere in the same list keeps the whole at one height. */
+  evenly?: boolean
 }) => {
   const frame = useRef<HTMLDivElement & HTMLLIElement>(null)
-  const present = usePresenceAnimation(frame, ROOM, motionDeliberateEntrance, motionQuickExit)
+  const present = usePresenceAnimation(frame, ROOM, motionDeliberateEntrance, evenly ? motionDeliberateEntrance : motionQuickExit)
   return (
     <Frame ref={frame} data-testid={testId} inert={!present} className={cn('flex flex-col', className)}>
       {children}
@@ -66,13 +69,15 @@ export const HeightArrival = ({
 export const Arrival = ({
   children,
   className,
+  evenly,
 }: {
   children: ReactNode
   className?: string
+  evenly?: boolean
 }) => (
   <AnimatePresence initial={false}>
     {Children.toArray(children).length > 0 ? (
-      <HeightArrival key="shown" className={className}>
+      <HeightArrival key="shown" className={className} evenly={evenly}>
         {children}
       </HeightArrival>
     ) : null}
