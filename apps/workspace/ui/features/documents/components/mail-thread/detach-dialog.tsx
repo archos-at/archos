@@ -29,6 +29,17 @@ const NEW_THREAD_NAME_MAX = 240
 
 type Targets = { kind: 'loading' } | { kind: 'ready'; threads: MailThreadSummaryView[] } | { kind: 'failed' }
 
+async function everyThread(client: MailThreadClient, projectId: string): Promise<MailThreadSummaryView[]> {
+  const threads: MailThreadSummaryView[] = []
+  let cursor: string | undefined
+  do {
+    const page = await client.list(projectId, { cursor })
+    threads.push(...page.items)
+    cursor = page.nextCursor ?? undefined
+  } while (cursor)
+  return threads
+}
+
 export interface DetachDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -64,11 +75,10 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
     setName('')
     setThreadId('')
     setTargets({ kind: 'loading' })
-    client
-      .list(projectId)
-      .then((page) => {
+    everyThread(client, projectId)
+      .then((every) => {
         if (!current) return
-        const threads = page.items.filter((candidate) => candidate.id !== thread.id)
+        const threads = every.filter((candidate) => candidate.id !== thread.id)
         setTargets({ kind: 'ready', threads })
         setMode(threads.length > 0 ? 'existing' : 'new')
       })
