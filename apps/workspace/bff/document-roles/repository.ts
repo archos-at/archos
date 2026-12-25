@@ -6,7 +6,6 @@ import { documentRoles } from '@/lib/db/schema/document-roles'
 import { documents } from '@/lib/db/schema/documents'
 import type { DbTransaction } from '@/lib/storage/repository'
 import type { DocumentRole, RoleConfidence, RoleSource } from '@/lib/project-profile/document-roles'
-import { legacyBuildingId, normalizeBuildingId } from '@/lib/project-profile/legacy-names'
 
 export interface DocumentRoleBinding {
   id: string
@@ -20,10 +19,6 @@ export interface DocumentRoleBinding {
   createdAt: Date
   filename: string
   displayName: string | null
-}
-
-function toBinding(row: DocumentRoleBinding): DocumentRoleBinding {
-  return { ...row, scopeInstanceId: row.scopeInstanceId === null ? null : normalizeBuildingId(row.scopeInstanceId) }
 }
 
 const SELECTION = {
@@ -61,7 +56,7 @@ export async function listProjectDocumentRoles(
     .innerJoin(documents, eq(documents.id, documentRoles.documentId))
     .where(and(eq(documentRoles.projectId, projectId), ...visibleTo(reader)))
     .orderBy(documentRoles.role, documentRoles.createdAt)
-  return rows.map(toBinding)
+  return rows
 }
 
 export async function findBindingsForRole(
@@ -80,12 +75,12 @@ export async function findBindingsForRole(
         eq(documentRoles.role, role),
         scopeInstanceId === null
           ? isNull(documentRoles.scopeInstanceId)
-          : inArray(documentRoles.scopeInstanceId, [scopeInstanceId, legacyBuildingId(scopeInstanceId)]),
+          : eq(documentRoles.scopeInstanceId, scopeInstanceId),
         documentVisibleTo(internalRead('identity'))
       )
     )
     .orderBy(documentRoles.createdAt)
-  return rows.map(toBinding)
+  return rows
 }
 
 export interface InsertBindingInput {
@@ -140,10 +135,9 @@ export async function deleteBindingsOutsideBuildings(
   keep: readonly string[],
   tx: DbTransaction
 ): Promise<number> {
-  const kept = [...new Set(keep.flatMap((id) => [id, legacyBuildingId(id)]))]
   const outside =
     keep.length > 0
-      ? and(isNotNull(documentRoles.scopeInstanceId), notInArray(documentRoles.scopeInstanceId, kept))
+      ? and(isNotNull(documentRoles.scopeInstanceId), notInArray(documentRoles.scopeInstanceId, [...keep]))
       : isNotNull(documentRoles.scopeInstanceId)
   const removed = await tx
     .delete(documentRoles)

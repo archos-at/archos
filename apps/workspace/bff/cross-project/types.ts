@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { PERMIT_RECORD_KINDS, PERMIT_REQUIREMENT_KINDS } from '@/lib/db/schema/permit-records'
 import { DISCIPLINE_TAGS, DOCUMENT_TYPE_TAGS } from '@/lib/documents/tag-vocabulary'
 import { experienceVocabulary } from '@/lib/project-experience/vocabulary'
-import { normalizeProfileBaseKey, normalizeProfileToken } from '@/lib/project-profile/legacy-names'
 import { PROJECT_STATUSES, type ProjectStatus } from '@/lib/projects/project-status'
 
 export const CROSS_PROJECT_PAGE_PROJECTS = 40
@@ -36,24 +35,7 @@ export const CROSS_PROJECT_FACT_CONSTRUCTION_METHODS = factTokens('construction_
 export const CROSS_PROJECT_FACT_USES = factTokens('uses')
 export const CROSS_PROJECT_FACT_WORK_TYPES = factTokens('work_type')
 
-function renameLegacyFactFilter(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
-  return Object.fromEntries(
-    Object.entries(value).map(([key, values]) => {
-      const renamed = normalizeProfileBaseKey(key)
-      return [
-        renamed,
-        Array.isArray(values)
-          ? values.map((item) => (typeof item === 'string' ? normalizeProfileToken(renamed, item) : item))
-          : values,
-      ]
-    })
-  )
-}
-
-export const crossProjectFactsSchema = z.preprocess(
-  renameLegacyFactFilter,
-  z
+export const crossProjectFactsSchema = z
   .object({
     federal_state: z.array(z.enum(CROSS_PROJECT_FACT_FEDERAL_STATES)).min(1).max(CROSS_PROJECT_FACT_FEDERAL_STATES.length),
     building_class: z.array(z.number().int().min(1).max(5)).min(1).max(5),
@@ -63,7 +45,6 @@ export const crossProjectFactsSchema = z.preprocess(
   })
   .partial()
   .strict()
-)
 export type CrossProjectFacts = z.infer<typeof crossProjectFactsSchema>
 
 const projectFactsFilter = crossProjectFactsSchema
