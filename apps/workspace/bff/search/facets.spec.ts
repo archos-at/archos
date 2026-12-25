@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Dossier } from '@/lib/documents/dossier'
 import type { DocumentMetadata } from '@/lib/documents/reconcile-status'
-import { factNumber, factToken, foldFactValue, hasReading, referenceToken, toSearchFacets } from './facets'
+import { factChanges, factNumber, factToken, foldFactValue, hasReading, referenceToken, toSearchFacets } from './facets'
 
 const subject = { documentId: '00000000-0000-4000-8000-000000000001', organizationId: 'org_1', superseded: false }
 
@@ -123,15 +123,32 @@ describe('toSearchFacets', () => {
     expect(toSearchFacets(subject, reading({ capture: { capturedAt: 'gestern' } }))?.capturedAt).toBeNull()
   })
 
-  it('projects what a new Fassung changed, keys in the same order, and re-fingerprints when it does', () => {
-    const changes = [
-      { key: 'storeys_above_ground' as const, before: '4', after: '5', page: 2 },
-      { key: 'room_height' as const, before: '2.60 m', after: null, page: null },
+  it('projects what a new Fassung changed against the one it replaced, and re-fingerprints when it does', () => {
+    const replacedFacts = [
+      { key: 'building_class' as const, value: 'GK 4', unit: null, page: 1, quote: null },
+      { key: 'floor_area_ratio' as const, value: '1.10', unit: null, page: 3, quote: null },
+      { key: 'room_height' as const, value: '2,60', unit: 'm', page: 5, quote: null },
     ]
-    const row = toSearchFacets(subject, reading({ dossier: dossier({ changes }) }))
-    expect(row?.changedFacts).toEqual(changes)
-    expect(row?.changedFactKeys).toEqual(['storeys_above_ground', 'room_height'])
+    const row = toSearchFacets({ ...subject, replacedFacts }, reading())
+    expect(row?.changedFacts).toEqual([
+      { key: 'floor_area_ratio', before: '1.10', after: '1,25', page: 2 },
+      { key: 'use', before: null, after: 'Wohnen', page: 1 },
+      { key: 'room_height', before: '2,60 m', after: null, page: null },
+    ])
+    expect(row?.changedFactKeys).toEqual(['floor_area_ratio', 'use', 'room_height'])
     expect(row?.fingerprint).not.toBe(toSearchFacets(subject, reading())?.fingerprint)
+  })
+
+  it('names no change where one of the two readings states no fact at all', () => {
+    const facts = dossier().facts
+    expect(factChanges([], facts)).toEqual([])
+    expect(factChanges(facts, [])).toEqual([])
+  })
+
+  it('takes the first statement of a key, and a unit only one reading names for no change', () => {
+    const area = (value: string, unit: string | null) => ({ key: 'gross_floor_area' as const, value, unit, page: 1, quote: null })
+    expect(factChanges([area('1.240', 'm²'), area('900', 'm²')], [area('1240', null)])).toEqual([])
+    expect(factChanges([area('1.240', 'm²')], [area('1.240', 'ha')])).toEqual([{ key: 'gross_floor_area', before: '1.240 m²', after: '1.240 ha', page: 1 }])
   })
 
   it('falls back to the Plankopf date when the dossier names none', () => {

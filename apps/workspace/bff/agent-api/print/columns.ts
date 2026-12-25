@@ -104,7 +104,6 @@ const DOCUMENT_RECORD_COLUMNS = [
   inner('parties', 'dossier.parties'),
   inner('dates', 'dossier.dates'),
   inner('facts', 'dossier.facts'),
-  inner('changed facts', 'dossier.changes'),
   column('refers to', 'docReferences'),
 ]
 
