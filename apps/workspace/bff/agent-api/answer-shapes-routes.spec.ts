@@ -1,5 +1,5 @@
 // @vitest-environment node
-// @disk-inputs: app/**, bff/**, ui/**, shared/**, i18n*, i18n/**, workers/**, purger/**, tests/**, tsconfig.json, package.json
+// @disk-inputs: app/**, bff/**, ui/**, shared/**, i18n*, i18n/**, workers/**, purger/**, tests/**, tsconfig.json, package.json, package.d.json.ts
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript-api'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
