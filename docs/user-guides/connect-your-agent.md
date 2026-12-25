@@ -198,17 +198,25 @@ ARCHOS filed. Agent access (`agent-mcp`) and `agent-requests` must both be on.
 ## What stays with you
 
 - **Reading, changing and deleting are separate tools.** ARCHOS offers your
-  assistant one tool that only reads, one that adds or changes and removes
-  nothing, and one that deletes, overwrites or changes who may do what. An
-  assistant that asks before it uses a tool lets you allow reading, and
-  changing, for good, and still ask for every deletion. ARCHOS decides which of
-  the three an action belongs to, and runs it with no other. A script that only
-  reads has a tool of its own too.
+  assistant one tool that only reads, one that adds and edits, where an edit
+  replaces what stood there, and one for what takes something away, replaces a
+  whole content with no way back (a project profile, a design system, a skill,
+  the office's standing instructions) or changes who may do what. An assistant
+  that asks before it uses a tool lets you allow each of the three on its own.
+  ARCHOS decides which of the three an action belongs to, and runs it with no
+  other. A script that only reads has a tool of its own too.
+- **Allowing changes for good has a limit.** A few writes that ARCHOS's own
+  chat applies at once stay with the changing tool although they lose what stood
+  there: replacing the whole text of a draft, taking back suggestions a document
+  reading recorded, and calling a connected outside service, which does whatever
+  that service's tool does.
 - **Read what the assistant shows before you confirm.** A few actions, such as
   applying a proposal, also need your own yes from ARCHOS; what cannot be undone
   says so.
 - **An assistant that already uses ARCHOS** sees the new tools the next time it
-  connects. Permissions you gave the former single tool do not carry over.
+  connects. Permissions you set for the former single tool do not carry over,
+  also not a block: if you had blocked it, the three new tools are not blocked,
+  so set each of them again.
 - **Access changes stay in ARCHOS.** Sharing a document or a chat, setting who
   may open a folder, defining a role, letting a held file through and lifting a
   legal hold are not available to connected agents yet.

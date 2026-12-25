@@ -39,6 +39,7 @@ import {
   takesOneCallTool,
 } from './discovery'
 import { type AgentOperation, annotationsOf } from './operation'
+import { CALL_TOOLS } from './operation-class'
 import { type AgentDoor, doorOfPrincipal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersInboxResource, offersListening, readableUris, registerDoorGuide } from './door'
@@ -164,7 +165,7 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra, 
         icons: META_TOOL_ICONS[name],
         annotations: {
           readOnlyHint: tool.readOnly,
-          destructiveHint: name === 'call-operation' || name === 'delete-operation',
+          destructiveHint: !tool.readOnly && CALL_TOOLS.has(name),
           idempotentHint: tool.readOnly,
           openWorldHint: false,
         },

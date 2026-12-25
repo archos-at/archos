@@ -51,14 +51,14 @@ const CLASS_TEXT: Readonly<Record<ClassTool, { title: string; description: strin
   'change-operation': {
     title: 'Change with an operation',
     description:
-      'Run one operation that adds or changes something and removes nothing, as the signed-in person, with that person\'s ' +
-      `rights: create, edit, move, comment, file. ${OTHER_CLASS} ${CALL_FIELDS}`,
+      'Run one operation that adds or edits something, as the signed-in person, with that person\'s rights: create, edit, ' +
+      `move, comment, file. An edit replaces what stood there. ${OTHER_CLASS} ${CALL_FIELDS}`,
   },
   'delete-operation': {
     title: 'Delete with an operation',
     description:
-      'Run one operation that deletes or overwrites something, or changes who may do what, as the signed-in person, with ' +
-      `that person's rights. Some of it cannot be undone, so confirm it with the person first. ${OTHER_CLASS} ${CALL_FIELDS}`,
+      'Run one operation that takes something away, replaces a whole content with no way back, or changes who may do ' +
+      `what, as the signed-in person, with that person's rights. Some of it cannot be undone, so confirm it with the person first. ${OTHER_CLASS} ${CALL_FIELDS}`,
   },
 }
 

@@ -35,7 +35,7 @@ Quote what these return, with its place. The office relies on a citation being r
 
 ## How a call looks
 
-An operation runs with the tool `search-operations` names for it: `read-operation` only reads, `change-operation` adds or changes and removes nothing, `delete-operation` deletes, overwrites or changes who may do what. In the app's own chat it is `call-operation`. Each takes `{ "name": …, "input": … }`; with the wrong one nothing runs and the answer prints the right call. Where scripts run, `script-read` only reads and `script-run` may also change; deletions stay direct calls.
+An operation runs with the tool `search-operations` names for it: `read-operation` only reads, `change-operation` adds or edits, and an edit replaces what stood there, `delete-operation` takes something away, replaces a whole content with no way back, or changes who may do what. In the app's own chat it is `call-operation`. Each takes `{ "name": …, "input": … }`; with the wrong one nothing runs and the answer prints the right call. Where scripts run, `script-read` only reads and `script-run` may also change; deletions stay direct calls.
 
 Every field stands at the top of `input`, as `describe-operation` shows it: `{ "act": "create", "shelf": "…", "name": "Statik" }`. A call that does not fit is not run. The refusal says why, and where it ends with `Send:`, that line is the corrected call: send it as it stands.
 

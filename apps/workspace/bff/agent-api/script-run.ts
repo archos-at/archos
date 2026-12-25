@@ -54,7 +54,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'step. Use it for any work of more than one call (find a project and read from it, go through documents), when one ' +
     'result feeds the next call, or to filter, join and compute over large results: only what the script returns comes ' +
     'back to you. `tools` is in scope: `await tools.document_get({ view: "row", id })` (the operation name with _ for -; the ' +
-    'argument is what call-operation takes as `input`), and `await Promise.all(ids.map((id) => tools.document_get({ … })))` ' +
+    'argument is the operation’s `input`), and `await Promise.all(ids.map((id) => tools.document_get({ … })))` ' +
     'runs them side by side. A call resolves to the answer uncut: the operation’s JSON object, or `{ result }` for a list, ' +
     'a text or any other value (`(await tools.project_list({})).result`), with its records beside a text (`sources` of a ' +
     'search). The default export receives `input`; what it returns comes back as `value`. ' +

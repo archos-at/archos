@@ -47,6 +47,7 @@ const { AGENT_OPERATIONS, doorCallOf, variantOfRoute } = await import('./catalog
 const { BACKEND_OPERATIONS } = await import('./backend-operations')
 const { runOperation } = await import('./discovery')
 const { confirmThenRun } = await import('./confirmation')
+const { agentWritesOf } = await import('./exposure')
 const { buildMcpServer, createAgentDoorHandler } = await import('./mcp-server')
 const { runScript, scriptToolName } = await import('./script-run')
 const { canSee } = await import('./policy')
@@ -119,6 +120,34 @@ describe('every operation and variant of the catalog', () => {
     expect(wrong).toEqual([])
   })
 
+  it('puts what removes, or replaces a whole content with nothing to bring it back, in the delete class', () => {
+    const classNamed = (name: string) => classOf(annotationsOf(AGENT_OPERATIONS.find((op) => op.name === name) as AgentOperation))
+    const lost = [
+      'agent-change-undo',
+      'answer-feedback-retract',
+      'base-knowledge-unlist',
+      'design-system-file-put',
+      'design-system-update',
+      'document-version-file-replace',
+      'organization-instructions-set',
+      'project-design-system-set',
+      'project-person-update',
+      'project-profile-patch',
+      'project-profile-replace',
+      'project-summary-generate',
+      'skill-update',
+    ]
+    expect(lost.filter((name) => classNamed(name) !== 'delete')).toEqual([])
+  })
+
+  it('leaves with change what our own chat applies without a card, so it asks no more than before', () => {
+    for (const name of ['document-version-content-replace', 'connector-call', 'project-intake-reading-withdraw']) {
+      const op = AGENT_OPERATIONS.find((each) => each.name === name) as AgentOperation
+      expect(classOf(annotationsOf(op)), name).toBe('change')
+      expect(agentWritesOf(name), name).toBe('direct')
+    }
+  })
+
   it('asks the person nothing about a call made with the wrong tool', async () => {
     const run = vi.fn(async () => ({ content: [] }))
     const ctx = { principal: office, only: 'change' as const, confirmation: { codec: {} as never } }
@@ -161,7 +190,7 @@ describe('tools/list', () => {
     }
     const hints = Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))
     expect(hints['read-operation']).toMatchObject({ readOnlyHint: true, destructiveHint: false })
-    expect(hints['change-operation']).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+    expect(hints['change-operation']).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     expect(hints['delete-operation']).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     if (principal === office) expect(hints['script-read']).toMatchObject({ readOnlyHint: true })
   })

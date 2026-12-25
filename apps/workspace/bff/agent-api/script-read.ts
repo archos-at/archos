@@ -12,7 +12,8 @@ export const SCRIPT_READ_TOOL = {
   description:
     `${SCRIPT_RUN} for work that only reads, with the same module form, sandbox and limits: find, go through, filter and ` +
     'compute over what is there. Its `tools` holds only operations that read, and a value of one that changes or deletes ' +
-    `is refused, so nothing in the workspace changes. ${SCRIPT_RUN}'s description says how to call them and make files.`,
+    'is refused: it files nothing and changes no record, and files it makes are handed over as downloads. ' +
+    `${SCRIPT_RUN}'s description says how to call them and make files.`,
 }
 
 /** Whether any value of the operation only reads: what a reading script's `tools` holds. */

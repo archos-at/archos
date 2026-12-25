@@ -306,6 +306,7 @@ export const projectsOperations = [
       'Saves the entire profile from project-get `view: profile`, edited. It overwrites everything, so prefer project-update `set: profile-patch` for a single change. ' +
       'Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.',
     method: 'PUT',
+    destructive: true,
     path: '/api/projects/[id]/profile',
     params: projectParams,
     body: ProjectProfileSchema,
@@ -335,6 +336,7 @@ export const projectsOperations = [
       'Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. ' +
       'Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-get `view: profile` for paths.',
     method: 'POST',
+    destructive: true,
     path: '/api/projects/[id]/profile/patches',
     params: projectParams,
     body: patchProfileSchema,
@@ -473,6 +475,7 @@ export const projectsOperations = [
       'Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. ' +
       '`personId` is from project-get `view: record`.',
     method: 'PATCH',
+    destructive: true,
     path: '/api/projects/[id]/people/[personId]',
     params: personParams,
     body: projectPersonSchema,
@@ -577,6 +580,7 @@ export const projectsOperations = [
     description:
       'Generates the profile summary with the backend model, replacing the earlier one. Needs project:edit. Answers the summary. Optional `locale` ("de" or "en").',
     method: 'POST',
+    destructive: true,
     path: '/api/projects/[id]/generate-summary',
     params: projectParams,
     body: generateSummaryRequestSchema,

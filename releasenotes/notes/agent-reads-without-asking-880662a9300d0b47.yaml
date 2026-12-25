@@ -4,6 +4,8 @@
 improvements:
   - >
     A connected assistant such as Claude now has separate tools for reading,
-    changing and deleting in ARCHOS, so you can let it read and make changes
-    without being asked each time while deletions still ask. Permissions you
-    gave the former single tool do not carry over.
+    changing and deleting in ARCHOS, so you can decide for each whether it asks
+    first; an edit made with the changing tool replaces what stood there. Set
+    your permissions again, because what you allowed or blocked for the former
+    single tool does not carry over: if you had blocked it, the three new tools
+    are not blocked.

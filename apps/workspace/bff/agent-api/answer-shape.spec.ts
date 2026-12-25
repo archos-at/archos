@@ -202,7 +202,7 @@ describe('the receipt of every write', () => {
   it('sends every field back where the route replaces the whole entry', () => {
     const person = { name: 'Anna Amt', function: 'ÖBA', company: null, startedOn: null, endedOn: null, userId: null }
     const text = changedBy('project-person-update', { id: PROJECT, personId: PROJECT }, { ...person, name: 'Berta Bau' }, { id: PROJECT, ...person })
-    expect(text).toContain('Undo: change-operation {')
+    expect(text).toContain('Undo: delete-operation {')
     expect(text).toContain('"name":"Anna Amt"')
   })
 
