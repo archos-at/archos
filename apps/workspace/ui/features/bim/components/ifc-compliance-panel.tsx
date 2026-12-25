@@ -152,6 +152,7 @@ export function IfcCompliancePanel({
             size="sm"
             variant="ghost"
             className="h-6 px-2 text-xs"
+            data-attr="model-check-confirmations-retry"
             onClick={onRetryConfirmations}
           >
             {t('loadFailed.action')}
