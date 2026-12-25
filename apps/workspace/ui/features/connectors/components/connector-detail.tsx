@@ -4,12 +4,9 @@ import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { CirclePause, Info, MoreHorizontal, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  changeToolSetting,
-  refreshConnectorTools,
-  signInToConnector,
-  signOutOfConnector,
-} from '@/adapters/api/connectors-client'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import { refreshConnectorTools, signInToConnector, signOutOfConnector } from '@/adapters/api/connectors-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -18,10 +15,10 @@ import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import { OFFICE_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import type { ConnectorView } from '@/lib/connectors/wire'
+import { AGAIN_BECAUSE, type AddAgain } from '../hooks/use-adding'
 import type { Connectors } from '../hooks/use-connectors'
 import { leaveForSignIn } from '../lib/leave-for-sign-in'
 import { problemOf, type SignInProblem } from '../lib/sign-in-problem'
-import { withSettings } from '../lib/tool-groups'
 import { ConnectorStatus } from './connector-status'
 import { ConnectorTools, type ChangeSetting } from './connector-tools'
 import { RemoveConnectorDialog } from './remove-connector-dialog'
@@ -29,17 +26,17 @@ import { SignInKeyDialog } from './sign-in-key-dialog'
 
 export interface ConnectorDetailProps {
   connector: ConnectorView
-  connectors: Pick<Connectors, 'put' | 'change' | 'drop' | 'load'>
+  connectors: Pick<Connectors, 'put' | 'changeSetting' | 'drop' | 'load'>
   problem: SignInProblem | null
   onProblem: (problem: SignInProblem | null) => void
-  onNeedsApp: (connector: ConnectorView) => void
+  onAddAgain: (again: AddAgain) => void
   onRemoved: () => void
   focusAfterwards: () => void
 }
 
 type Running = 'sign-in' | 'disconnect' | 'refresh'
 
-export function ConnectorDetail({ connector, connectors, problem, onProblem, onNeedsApp, onRemoved, focusAfterwards }: ConnectorDetailProps): JSX.Element {
+export function ConnectorDetail({ connector, connectors, problem, onProblem, onAddAgain, onRemoved, focusAfterwards }: ConnectorDetailProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const [running, setRunning] = useState<Running | null>(null)
   const [askingKey, setAskingKey] = useState(false)
@@ -57,31 +54,50 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
     }
   }
 
+  /** Whether it failed because the connector was removed or paused in the meantime: the list says so then, and trying again would not help. */
+  const caughtUpWith = (error: unknown): boolean => {
+    if (!(error instanceof ApiRequestError)) return false
+    const gone = error.status === 404
+    if (!gone && error.reason !== 'connector-paused') return false
+    if (gone) toast.error(t('errors.gone', { name }))
+    void connectors.load()
+    return true
+  }
+
   const signIn = async (key?: string): Promise<void> => {
-    const answer = await signInToConnector(id, key)
-    if (answer.needs === 'browser' && answer.signInUrl) return leaveForSignIn(answer.signInUrl)
-    connectors.put(answer.connector)
-    if (answer.needs === 'none') {
-      toast.success(t('connected', { name }))
-      return
-    }
-    if (!connector.forOffice) onNeedsApp(connector)
-    else onProblem('registered-app')
+    const { needs, signInUrl, connector: now } = await signInToConnector(id, key)
+    if (signInUrl) return leaveForSignIn(signInUrl)
+    connectors.put(now)
+    if (needs === 'none') toast.success(t('connected', { name }))
+    if (needs === 'none' || needs === 'browser') return
+    if (connector.forOffice) onProblem(needs)
+    else onAddAgain({ connector, because: AGAIN_BECAUSE[needs] })
   }
 
   const startSignIn = (): void => {
     onProblem(null)
     if (connector.signIn === 'key') return setAskingKey(true)
-    void during('sign-in', () => signIn().catch((error: unknown) => onProblem(problemOf(error) === 'unreachable' ? 'unreachable' : 'failed')))
+    void during('sign-in', () =>
+      signIn().catch((error: unknown) => {
+        if (caughtUpWith(error)) return
+        const because = problemOf(error)
+        onProblem(because === 'key-refused' ? 'failed' : because)
+      }),
+    )
   }
+
+  const signInWithKey = (key: string): Promise<void> =>
+    signIn(key).catch((error: unknown) => {
+      if (!caughtUpWith(error)) throw error
+    })
 
   const disconnect = (): Promise<void> =>
     during('disconnect', async () => {
       try {
         connectors.put(await signOutOfConnector(id))
         toast.success(t('disconnected', { name }))
-      } catch {
-        toast.error(t('errors.disconnect'))
+      } catch (error) {
+        if (!caughtUpWith(error)) toast.error(t('errors.disconnect'))
       }
     })
 
@@ -91,22 +107,17 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
         connectors.put(await refreshConnectorTools(id))
         onProblem(null)
         toast.success(t('refreshed'))
-      } catch {
+      } catch (error) {
+        if (caughtUpWith(error)) return
         toast.error(t('errors.refresh'))
         await connectors.load()
       }
     })
 
-  const changeSetting: ChangeSetting = (names, setting) => {
-    const before = new Map(tools.filter((tool) => names.includes(tool.name)).map((tool) => [tool.name, tool.setting]))
-    connectors.change(id, (current) => withSettings(current, new Map(names.map((tool) => [tool, setting]))))
-    void changeToolSetting(id, { tools: names, setting }).catch(() => {
-      toast.error(t('errors.setting'))
-      connectors.change(id, (current) =>
-        withSettings(current, new Map([...before].filter(([tool]) => current.tools.some((one) => one.name === tool && one.setting === setting)))),
-      )
+  const changeSetting: ChangeSetting = (names, setting) =>
+    void connectors.changeSetting(connector, { tools: names, setting }).catch((error: unknown) => {
+      if (!caughtUpWith(error)) toast.error(t('errors.setting'))
     })
-  }
 
   const more: ActionMenuEntry[] = [
     ...(signedIn && !paused
@@ -184,37 +195,43 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
             )}
           </p>
         </div>
-        {paused && (
-          <Alert role="note" data-testid="connector-paused">
-            <CirclePause aria-hidden />
-            <AlertDescription className="text-foreground">{t('paused')}</AlertDescription>
-          </Alert>
-        )}
-        {unread && (
-          <Alert role="note" data-testid="connector-unread">
-            <Info aria-hidden />
-            <AlertDescription className="text-foreground">
-              <p>{t('problem.unread', { name })}</p>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-2"
-                loading={running === 'refresh'}
-                onClick={() => void refresh()}
-                data-testid="connector-tools-reload"
-                data-attr="connector-tools-reload"
-              >
-                {t('actions.refresh')}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-        {problem && problem !== 'unread' && !signedIn && (
-          <Alert variant="warning" data-testid="connector-problem">
-            <TriangleAlert aria-hidden />
-            <AlertDescription className="text-foreground">{t(`problem.${problem}`, { name })}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {paused && (
+            <Alert role="note" data-testid="connector-paused">
+              <CirclePause aria-hidden />
+              <AlertDescription className="text-foreground">{t('paused')}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
+        <Arrival>
+          {unread && (
+            <Alert role="note" data-testid="connector-unread">
+              <Info aria-hidden />
+              <AlertDescription className="text-foreground">
+                <p>{t('problem.unread', { name })}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2"
+                  loading={running === 'refresh'}
+                  onClick={() => void refresh()}
+                  data-testid="connector-tools-reload"
+                  data-attr="connector-tools-reload"
+                >
+                  {t('actions.refresh')}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
+        <Arrival>
+          {problem && problem !== 'unread' && !signedIn && (
+            <Alert variant="warning" data-testid="connector-problem">
+              <TriangleAlert aria-hidden />
+              <AlertDescription className="text-foreground">{t(`problem.${problem}`, { name })}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
       </header>
 
       <section aria-labelledby="connector-tools" className="flex flex-col gap-5">
@@ -227,7 +244,7 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
         {tools.length > 0 && <ConnectorTools tools={tools} onChange={changeSetting} />}
       </section>
 
-      <SignInKeyDialog name={name} open={askingKey} onOpenChange={setAskingKey} onSubmit={signIn} />
+      <SignInKeyDialog name={name} open={askingKey} onOpenChange={setAskingKey} onSubmit={signInWithKey} focusAfterwards={focusAfterwards} />
       <RemoveConnectorDialog
         connector={connector}
         open={removing}

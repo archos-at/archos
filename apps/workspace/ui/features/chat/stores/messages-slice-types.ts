@@ -35,6 +35,8 @@ export type MessagesSlice = {
   composerTemporary: boolean
   composerExcerpt: ComposerExcerpt | null
   composerDrafts: Record<string, string>
+  /** Whom the draft of a chat names, as picked: the text alone holds only their names. */
+  composerMentions: Record<string, DraftMention[]>
   chatSendFn: ChatSendFn | null
 
   applyTurnEvents: (events: readonly WireEvent[]) => void
@@ -47,7 +49,6 @@ export type MessagesSlice = {
   addUserMessage: (
     content: string,
     metadata?: {
-      enabledDataSources?: string[]
       messageFiles?: Array<{ id: string; fileName: string }>
       answerExcerpt?: AnswerExcerpt
       replacesMessageId?: string
@@ -70,7 +71,7 @@ export type MessagesSlice = {
   setComposerSubject: (subject: ComposerSubject | null) => void
   setComposerTemporary: (temporary: boolean) => void
   setComposerExcerpt: (excerpt: ComposerExcerpt | null) => void
-  replaceComposerText: (text: string) => void
+  replaceComposerText: (text: string, mentions?: DraftMention[]) => void
   askThroughComposer: (text: string, files?: readonly File[]) => void
   consumeComposerPrefill: () => ComposerPrefill | null
   setChatSendFn: (fn: ChatSendFn | null) => void
@@ -85,6 +86,7 @@ export type MessagesSlice = {
 
   setComposerDraft: (conversationId: string, text: string) => void
   getComposerDraft: (conversationId: string) => string
+  setComposerMentions: (conversationId: string, mentions: DraftMention[]) => void
   clearComposerDraft: (conversationId: string) => void
 }
 

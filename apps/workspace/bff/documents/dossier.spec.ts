@@ -1,11 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
-  DOCUMENT_REFERENCES_MAX,
   DOSSIER_MAX_FACTS,
   DOSSIER_MAX_PARTIES,
   DOSSIER_MAX_QUOTE_LENGTH,
-  parseDocumentReferences,
   parseDossier,
   parseReadingCoverage,
   withMappedDrawings,
@@ -68,25 +66,6 @@ describe('parseDossier', () => {
     expect(dossier?.facts).toEqual([{ key: 'gross_floor_area', value: '1245.5', unit: 'm²', page: 3, quote: null }])
   })
 
-  it('reads what a new Fassung changed against the one it replaced, once per key', () => {
-    const dossier = parseDossier({
-      document_type: 'submission_drawing',
-      facts: [{ key: 'storeys_above_ground', value: '5' }],
-      changes: [
-        { key: 'storeys_above_ground', before: '4', after: '5', page: 2 },
-        { key: 'storeys_above_ground', before: '3', after: '5', page: 2 },
-        { key: 'room_height', before: '2.60 m', after: null, page: null },
-        { key: 'colour', before: 'rot', after: 'blau' },
-        { key: 'units', before: null, after: null },
-      ],
-      changed_against: 'EP-01_C.pdf',
-    })
-    expect(dossier?.changes).toEqual([
-      { key: 'storeys_above_ground', before: '4', after: '5', page: 2 },
-      { key: 'room_height', before: '2.60 m', after: null, page: null },
-    ])
-  })
-
   it('bounds parties, facts and quotes to the contract', () => {
     const dossier = parseDossier({
       parties: Array.from({ length: 12 }, (_, index) => ({ role: 'engineer', name: `Büro ${index}` })),
@@ -102,42 +81,6 @@ describe('parseDossier', () => {
     expect(parseDossier(null)).toBeNull()
     expect(parseDossier([])).toBeNull()
     expect(parseDossier('Baubeschreibung')).toBeNull()
-  })
-})
-
-describe('parseDocumentReferences', () => {
-  it('keeps the four kinds and sorts and dedupes pages', () => {
-    expect(
-      parseDocumentReferences([
-        { kind: 'norm', key: 'önorm b 1600', label: 'ÖNORM B 1600', pages: [7, 3, 3] },
-        { kind: 'law', key: '§ 33 baybo', label: '§ 33 BayBO', pages: [2] },
-        { kind: 'plan', key: 'ep-05', label: 'EP-05', pages: [1] },
-        { kind: 'document', key: 'fire_safety_concept', label: 'Brandschutzkonzept', pages: [4] },
-      ])
-    ).toEqual([
-      { kind: 'norm', key: 'önorm b 1600', label: 'ÖNORM B 1600', pages: [3, 7] },
-      { kind: 'law', key: '§ 33 baybo', label: '§ 33 BayBO', pages: [2] },
-      { kind: 'plan', key: 'ep-05', label: 'EP-05', pages: [1] },
-      { kind: 'document', key: 'fire_safety_concept', label: 'Brandschutzkonzept', pages: [4] },
-    ])
-  })
-
-  it('drops an unknown kind, a document key that is no document type, and duplicates', () => {
-    expect(
-      parseDocumentReferences([
-        { kind: 'rumour', key: 'x', label: 'X' },
-        { kind: 'document', key: 'Brandschutzkonzept', label: 'Brandschutzkonzept' },
-        { kind: 'plan', key: 'ep-05', label: 'EP-05', pages: ['1', -2, 1.5] },
-        { kind: 'plan', key: 'ep-05', label: 'EP 05', pages: [9] },
-      ])
-    ).toEqual([{ kind: 'plan', key: 'ep-05', label: 'EP-05', pages: [] }])
-  })
-
-  it('falls back to the key for a missing label and caps the list', () => {
-    const many = Array.from({ length: 80 }, (_, index) => ({ kind: 'plan', key: `a-${index}` }))
-    const parsed = parseDocumentReferences(many)
-    expect(parsed).toHaveLength(DOCUMENT_REFERENCES_MAX)
-    expect(parsed?.[0]).toEqual({ kind: 'plan', key: 'a-0', label: 'a-0', pages: [] })
   })
 })
 

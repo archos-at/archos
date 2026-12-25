@@ -2,7 +2,7 @@ import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import { TaskList } from './task-list'
-import { cardTimeLabel } from './task-card'
+import { cardTimeLabel } from './task-run-row'
 import type { TaskFilter, TaskRunView } from '../lib/task-view'
 
 const task = (overrides: Partial<TaskRunView> = {}): TaskRunView => ({
@@ -40,94 +40,9 @@ function list(props: Partial<React.ComponentProps<typeof TaskList>> = {}) {
   return { ...utils, onFilterChange }
 }
 
-describe('a task card', () => {
-  test('wears the run block’s own line — glyph, status word, tallies — under the title', () => {
-    const runSummary = { status: 'running' as const, rounds: 3, docs: 9 }
-    const { rerender } = list({ tasks: [task({ status: 'running', runSummary })] })
-    const line = screen.getByTestId('run-block-line')
-    expect(line).toHaveAttribute('data-status', 'running')
-    expect(screen.getByTestId('run-glyph-running')).toBeInTheDocument()
-    expect(line).toHaveTextContent('Running · 3 rounds · 9 documents')
-    expect(screen.queryByTestId('run-line-open')).not.toBeInTheDocument()
-
-    rerender(
-      <TaskList
-        projectId="p1"
-        tasks={[task({ status: 'queued', runSummary: { status: 'created', rounds: 0, docs: 0 } })]}
-        filter={'all' as TaskFilter}
-        onFilterChange={vi.fn()}
-      />,
-    )
-    expect(screen.getByTestId('run-block-line')).not.toHaveTextContent('round')
-
-    rerender(
-      <TaskList
-        projectId="p1"
-        tasks={[
-          task({
-            status: 'succeeded',
-            finishedAt: '2026-09-16T05:00:00.000Z',
-            runSummary: { ...runSummary, status: 'done' },
-          }),
-        ]}
-        filter={'all' as TaskFilter}
-        onFilterChange={vi.fn()}
-      />,
-    )
-    const done = screen.getByTestId('run-block-line')
-    expect(done).toHaveAttribute('data-status', 'done')
-    expect(done).toHaveTextContent(/^Done · 3 rounds · 9 documents · /)
-    expect(screen.getByTestId('run-glyph-done')).toBeInTheDocument()
-    expect(done.querySelector('time')).toHaveAttribute('datetime', '2026-09-16T05:00:00.000Z')
-  })
-
-  test('shows no run line for a row that has no run message', () => {
-    list({ tasks: [task({ status: 'succeeded' })] })
-    expect(screen.queryByTestId('run-block-line')).not.toBeInTheDocument()
-  })
-
-  test('opens the chat of the run, as a link', () => {
-    list({ tasks: [task({ conversationId: 's_run_1' })] })
-    expect(screen.getByTestId('task-card-open')).toHaveAttribute('href', '/app/projects/p1/chat?session=s_run_1')
-  })
-
-  test('opens nothing when the run never got a chat', () => {
-    list({ tasks: [task({ status: 'skipped' })] })
-    expect(screen.queryByTestId('task-card-open')).not.toBeInTheDocument()
-  })
-
-  test('links straight to the result — the reason somebody opened the list', () => {
-    list({ tasks: [task({ filedDocumentId: 'doc-9' })] })
-    expect(screen.getByTestId('task-card-result')).toHaveAttribute(
-      'href',
-      '/app/projects/p1/files?doc=doc-9',
-    )
-  })
-
-  test('a finished task nobody judged is marked — that is the open loop', () => {
-    list({ tasks: [task({ status: 'succeeded', review: null })] })
-    expect(screen.getByTestId('task-card-unreviewed')).toBeInTheDocument()
-  })
-
-  test('…and the mark goes once somebody has judged it', () => {
-    list({ tasks: [task({ status: 'succeeded', review: 'accepted' })] })
-    expect(screen.queryByTestId('task-card-unreviewed')).not.toBeInTheDocument()
-    expect(screen.getByTestId('task-review')).toHaveTextContent('Accepted')
-  })
-
-  test('a failure says what happened in the reader’s words, never in the server’s', () => {
-    for (const [status, words] of [['failed', 'This run produced no result.'], ['error', 'This run could not start. Run the task again.']] as const) {
-      const { unmount } = list({ tasks: [task({ status, error: '{"detail":"Failed to persist"}' })] })
-      expect(screen.getByTestId('task-error')).toHaveTextContent(words)
-      expect(screen.queryByText(/Failed to persist/)).not.toBeInTheDocument()
-      unmount()
-    }
-  })
-})
-
 describe('a row of the run list', () => {
   test('opens the chat of the run', () => {
-    list({ embedded: true, tasks: [task({ conversationId: 's_run_1', runMessageId: 'm-1' })] })
+    list({ tasks: [task({ conversationId: 's_run_1', runMessageId: 'm-1' })] })
     expect(screen.getByRole('link', { name: 'Open “Aktenvermerk Fluchtwege”' })).toHaveAttribute(
       'href',
       '/app/projects/p1/chat?session=s_run_1&run=task-1#message-m-1',
@@ -135,7 +50,7 @@ describe('a row of the run list', () => {
   })
 
   test('without a chat it says why and opens nothing', () => {
-    list({ embedded: true, tasks: [task({ status: 'error', error: 'HTTP 503' })] })
+    list({ tasks: [task({ status: 'error', error: 'HTTP 503' })] })
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByTestId('task-row-problem')).toHaveTextContent('This run could not start. Run the task again.')
     expect(screen.queryByText(/503/)).not.toBeInTheDocument()
@@ -146,14 +61,13 @@ describe('a row of the run list', () => {
     const onSaveAsTask = vi.fn()
     const asked = task({ id: 'asked' })
     const { unmount } = list({
-      embedded: true,
       onSaveAsTask,
       tasks: [asked, task({ id: 'recurs', trigger: 'schedule' }), task({ id: 'wordless', goal: null })],
     })
     await user.click(screen.getByRole('button', { name: 'Save “Aktenvermerk Fluchtwege” as a task' }))
     expect(onSaveAsTask).toHaveBeenCalledWith(asked)
     unmount()
-    list({ embedded: true, tasks: [asked] })
+    list({ tasks: [asked] })
     expect(screen.queryByTestId('task-row-promote')).not.toBeInTheDocument()
   })
 })
@@ -176,9 +90,8 @@ describe('the filter row', () => {
 
   test('narrows the list to what it names', () => {
     list({ tasks: mixed, filter: 'failed' })
-    expect(screen.getAllByTestId('task-card')).toHaveLength(1)
+    expect(screen.getAllByTestId('task-row')).toHaveLength(1)
     expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
-    expect(screen.getByTestId('task-error')).toBeInTheDocument()
   })
 
   test('an empty NARROWED list says so, and offers the way back', async () => {
@@ -226,7 +139,7 @@ describe('the three states that are not a list', () => {
   })
 })
 
-describe('when a card says it was made', () => {
+describe('when a row says it was made', () => {
   const now = Date.parse('2026-10-15T12:00:00Z')
 
   test('relative within a day', () => {

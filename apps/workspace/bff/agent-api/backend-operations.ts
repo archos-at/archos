@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { shelfRefusalText, withShelfSchema } from './shelf-word'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -19,7 +20,7 @@ import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { resolveJurisdiction } from '@/lib/base-knowledge/context/jurisdiction'
 import { releasedJurisdictions } from '@/lib/base-knowledge/context/released-jurisdictions'
 import { knowledgeContextForJurisdiction, knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
-import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
+import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
 import { type Reads, withProjectId } from './backend-project-id'
 import { backendRefusal, refusal } from './backend-refusal'
@@ -66,24 +67,9 @@ interface FixtureTool {
   readonly annotations: Omit<ToolAnnotations, 'title'>
 }
 
-interface Entry {
-  readonly name: string
-  readonly tool: string
-  readonly domain: BackendOperation['domain']
-  readonly summary: string
-  readonly description: string
-  readonly reads: Reads
-  readonly shelfWord?: true
+interface Entry extends Omit<BackendOperation, 'inputSchema' | 'annotations' | 'doorArguments'> {
   readonly openWorld?: boolean
-  readonly feature?: KnownFeatureFlag
-  readonly statedKinds?: readonly string[]
-  readonly carriesEditions?: true
   readonly doorArguments?: Readonly<Record<string, unknown>>
-  readonly readsKnowledgeContext?: true
-  readonly resolvesJurisdiction?: true
-  readonly answersWithSources?: true
-  readonly answersWithRecords?: true
-  readonly countsLooks?: true
 }
 
 class JurisdictionRefusal extends Error {}
@@ -267,8 +253,9 @@ const ENTRIES = [
       'Quote numbers as returned, without rounding, converting or summing a declared quantity from its parts, and pass only ' +
       'GlobalIds a call returned; never read a measurement off a plan from `view` or `draw`. A script-run also gets the ' +
       'evidence: `measurements` (each value with provenance, tolerance, method and the elements it was read from), `reads` ' +
-      '(the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON). `briefing`, `find_elements` and ' +
-      '`element` are instant; the first geometric call on a model takes seconds, later ones milliseconds.',
+      '(the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON, the file it made in `data.file`). ' +
+      '`briefing`, `find_elements` and `element` are instant; the first geometric call on a model takes seconds, later ones ' +
+      'milliseconds.',
     reads: 'project',
     answersWithRecords: true,
   },
@@ -351,37 +338,6 @@ const ENTRIES = [
 
 export type BackendOperationName = (typeof ENTRIES)[number]['name']
 
-const ENGLISH_GLOSSES: readonly (readonly [RegExp, string])[] = [
-  [/OIB 2 \(Brandschutz\)/g, 'OIB 2 (fire safety)'],
-  [/OIB 6 \(Wärmeschutz\)/g, 'OIB 6 (thermal protection)'],
-  [/the Gebäudeklasse hangs on/g, 'the building class hangs on'],
-  [/\(Brandübertragung\)/g, '(fire spread to a neighbour)'],
-  [/\(unbestimmt, ausgeschlossen\)/g, '(undetermined, excluded)'],
-  [/and unbestimmt \(/g, 'and undetermined ('],
-  [/Brüstungs- und Sturzhöhe/g, 'sill and head height'],
-  [/lichte Raumhöhe/g, 'clear room height'],
-  [/a Raumhöhennachweis/g, 'a room-height check'],
-  [/the Lichteinfallswinkel/g, 'the light-incidence angle'],
-  [/the lateral Verschwenkung/g, 'the lateral swivel'],
-  [/\(Achsabstand\)/g, '(centre to centre)'],
-  [/a Fluchtweglänge/g, 'an escape-route length'],
-  [/a Wendekreis check/g, 'a turning-circle check'],
-  [/the Bestimmung/g, 'the provision'],
-]
-
-function glossed<T>(schema: T): T {
-  if (Array.isArray(schema)) return schema.map((item) => glossed(item)) as T
-  if (typeof schema !== 'object' || schema === null) return schema
-  return Object.fromEntries(
-    Object.entries(schema).map(([key, value]) => [
-      key,
-      key === 'description' && typeof value === 'string'
-        ? ENGLISH_GLOSSES.reduce((text, [german, english]) => text.replace(german, english), value)
-        : glossed(value),
-    ]),
-  ) as T
-}
-
 function withoutPythonDocstring(schema: JsonSchemaObject): JsonSchemaObject {
   const { description: _description, ...rest } = schema
   return rest as JsonSchemaObject
@@ -405,28 +361,15 @@ function build(entry: Entry): BackendOperation {
   if (!tool)
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
   const dropped = new Set(STATUS_ONLY_ARGUMENTS)
-  const own = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
-  const withDoor = entry.doorArguments ? { ...own, properties: { ...own.properties, ...entry.doorArguments } } : own
+  const own = withoutPythonDocstring(withoutArguments(compacted(tool.inputSchema), dropped))
+  const { openWorld, doorArguments, ...declared } = entry
+  const withDoor = doorArguments ? { ...own, properties: { ...own.properties, ...doorArguments } } : own
   const inputSchema = entry.shelfWord ? withShelfSchema(withDoor) : withDoor
   return {
-    name: entry.name,
-    domain: entry.domain,
-    summary: entry.summary,
-    description: entry.description,
-    tool: entry.tool,
+    ...declared,
     inputSchema: withProjectId(inputSchema, entry.reads),
-    annotations: { title: entry.summary, ...tool.annotations, openWorldHint: entry.openWorld ?? false },
-    reads: entry.reads,
-    ...(entry.shelfWord ? { shelfWord: true as const } : {}),
-    ...(entry.feature ? { feature: entry.feature } : {}),
-    ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
-    ...(entry.carriesEditions ? { carriesEditions: true as const } : {}),
-    ...(entry.doorArguments ? { doorArguments: Object.keys(entry.doorArguments) } : {}),
-    ...(entry.readsKnowledgeContext ? { readsKnowledgeContext: true as const } : {}),
-    ...(entry.resolvesJurisdiction ? { resolvesJurisdiction: true as const } : {}),
-    ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
-    ...(entry.answersWithRecords ? { answersWithRecords: true as const } : {}),
-    ...(entry.countsLooks ? { countsLooks: true as const } : {}),
+    annotations: { title: entry.summary, ...tool.annotations, openWorldHint: openWorld ?? false },
+    ...(doorArguments ? { doorArguments: Object.keys(doorArguments) } : {}),
   }
 }
 
@@ -479,15 +422,6 @@ function otherProjectRefusal(name: string, own: string | null): OperationResult 
   )
 }
 
-async function editionsFor(session: AuthorizedSession, projectId: string | null): Promise<ContextEdition[]> {
-  const context = await knowledgeContextForTurn(session.organizationId, projectId, undefined, null, 'operation')
-  return context.editions ?? []
-}
-
-function missingArguments(op: BackendOperation, args: Record<string, unknown>): string[] {
-  return (op.inputSchema.required ?? []).filter((key) => key !== 'projectId' && (args[key] === undefined || args[key] === null))
-}
-
 async function contextForJurisdiction(
   organizationId: string,
   projectId: string | null,
@@ -521,14 +455,6 @@ export async function callBackendOperation(
   const turn = options.turn
   if (turn && named && named !== (turn.projectId ?? undefined)) return otherProjectRefusal(op.name, turn.projectId)
   const projectId = named ?? turn?.projectId ?? undefined
-  const missing = missingArguments(op, args)
-  if (missing.length > 0) {
-    return refusal(
-      400,
-      'missing_argument',
-      `${op.name} needs ${missing.join(' and ')}. describe-operation with { name: "${op.name}" } shows its input.`
-    )
-  }
   if (!projectId && args.shelf === 'project') return refusal(400, 'project_required', shelfRefusalText(op.name, args.shelf, true))
   if (!projectId && !turn && op.reads === 'project') {
     return refusal(400, 'project_required', `${op.name} measures in one project: pass projectId (from project-list)`)
@@ -579,10 +505,10 @@ export async function callBackendOperation(
     ...Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key))),
     ...(signed.jurisdiction ? { jurisdiction: signed.jurisdiction } : {}),
   }
-  const editions = !op.carriesEditions ? [] : signed.knowledgeContext ? (signed.knowledgeContext.editions ?? []) : await editionsFor(session, projectId ?? null)
+  const editions = op.carriesEditions ? (signed.knowledgeContext?.editions ?? []) : []
 
   try {
-    const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
+    const response = await agentHostFetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

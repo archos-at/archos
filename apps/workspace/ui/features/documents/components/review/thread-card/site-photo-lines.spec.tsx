@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@/test-utils'
 import type { MarkSitePhotoView } from '@/lib/annotations/site-photo-verdicts'

@@ -89,14 +89,10 @@ def _aligned(older: Sheet, newer: Sheet) -> Alignment:
     return alignment
 
 
-def _diff(older: Sheet, newer: Sheet, ignore=()) -> SheetDiff:
-    result = compare(older, newer, _aligned(older, newer), ignore)
+def _diff(older: Sheet, newer: Sheet) -> SheetDiff:
+    result = compare(older, newer, _aligned(older, newer))
     assert isinstance(result, SheetDiff), result
     return result
-
-
-def _share_box(sheet: Sheet, box) -> tuple[float, float, float, float]:
-    return box[0] / sheet.width_pt, box[1] / sheet.height_pt, box[2] / sheet.width_pt, box[3] / sheet.height_pt
 
 
 class TestMoves:
@@ -220,13 +216,6 @@ class TestCompare:
         change = next(c for c in drawing if c.figures)
         before_x, after_x = change.box_before[0], change.box[0]
         assert after_x - before_x == pytest.approx(180, abs=2)
-
-    def test_the_title_block_is_left_out_when_asked(self):
-        older, newer = _sheets(Plan().page(), Plan(title="Index D").page())
-        assert [f.after for c in _diff(older, newer).changes for f in c.figures] == ["Index D"]
-        block = _share_box(newer, (940, newer.height_pt - 110, 1160, newer.height_pt - 30))
-        ignore = [(block[0], block[1], block[2] - block[0], block[3] - block[1])]
-        assert _diff(older, newer, ignore).changes == ()
 
     def test_a_dimension_that_grew_along_its_chain_is_one_change_and_the_next_one_only_moved(self):
         older, newer = _sheets(_chain(door_at=3.2), _chain(door_at=4.3))

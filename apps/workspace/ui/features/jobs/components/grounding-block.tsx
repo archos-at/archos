@@ -3,6 +3,8 @@
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileText, Plus, X } from 'lucide-react'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Button } from '@/components/ui/button'
@@ -117,34 +119,36 @@ export function GroundingBlock({
               </p>
             ) : (
               <ul>
-                {value.documents.map((doc) => (
-                  <li
-                    key={doc.documentId}
-                    className="border-hairline flex h-12 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
-                    data-testid="grounding-document"
-                  >
-                    <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate">{doc.name}</span>
-                      {detailLine(details[doc.documentId]) && (
-                        <span className="text-meta text-muted-foreground truncate" data-testid="grounding-document-detail">
-                          {detailLine(details[doc.documentId])}
-                        </span>
-                      )}
-                    </span>
-                    <Button
-                      data-testid="grounding-document-remove"
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-8"
-                      aria-label={t('grounding.removeDocument', { name: doc.name })}
-                      onClick={() => removeDocument(doc.documentId)}
+                <PresentRows>
+                  {value.documents.map((doc) => (
+                    <li
+                      key={doc.documentId}
+                      className="border-hairline flex h-12 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
+                      data-testid="grounding-document"
                     >
-                      <X className="size-3.5" aria-hidden />
-                    </Button>
-                  </li>
-                ))}
+                      <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate">{doc.name}</span>
+                        {detailLine(details[doc.documentId]) && (
+                          <span className="text-meta text-muted-foreground truncate" data-testid="grounding-document-detail">
+                            {detailLine(details[doc.documentId])}
+                          </span>
+                        )}
+                      </span>
+                      <Button
+                        data-testid="grounding-document-remove"
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        aria-label={t('grounding.removeDocument', { name: doc.name })}
+                        onClick={() => removeDocument(doc.documentId)}
+                      >
+                        <X className="size-3.5" aria-hidden />
+                      </Button>
+                    </li>
+                  ))}
+                </PresentRows>
               </ul>
             )}
           </div>
@@ -213,15 +217,6 @@ export function GroundingBlock({
   )
 }
 
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms)
-    return () => clearTimeout(timer)
-  }, [value, ms])
-  return debounced
-}
-
 interface DocumentPickerProps {
   projectId: string
   chosen: readonly GroundingDocument[]
@@ -244,7 +239,7 @@ function DocumentPicker({
   const [open, setOpen] = useState(false)
   const [shelf, setShelf] = useState<DocumentShelf>(initialShelf)
   const [q, setQ] = useState('')
-  const query = useDebounced(q, 200)
+  const query = useDebouncedValue(q, 200)
   const [rows, setRows] = useState<PickableDocument[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState<Map<string, GroundingDocument>>(new Map())
@@ -359,20 +354,22 @@ function NormPicker({ onPick }: { onPick: (guideline: GroundingGuideline) => voi
   const t = useTranslations(tasksCopy)
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const query = useDebounced(q, 200)
+  const query = useDebouncedValue(q, 200)
   const [rows, setRows] = useState<{ id: string; short: string; title: string }[] | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  const listKey = rows === null ? 'loading' : rows.length === 0 ? `empty:${query}` : rows.map((row) => row.id).join('|')
+  const [failed, setFailed] = useState(false)
+  const listKey = failed ? 'failed' : rows === null ? 'loading' : rows.length === 0 ? `empty:${query}` : rows.map((row) => row.id).join('|')
   useSwapFade(listRef, listKey)
 
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
     setRows(null)
+    setFailed(false)
     searchNorms(query, controller.signal)
       .then(setRows)
       .catch(() => {
-        if (!controller.signal.aborted) setRows([])
+        if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
   }, [open, query])
@@ -392,7 +389,9 @@ function NormPicker({ onPick }: { onPick: (guideline: GroundingGuideline) => voi
       >
         <SearchField value={q} onChange={setQ} placeholder={t('grounding.guideline')} label={t('grounding.guideline')} size="sm" />
         <ul ref={listRef} className="h-64 overflow-y-auto">
-          {rows === null ? (
+          {failed ? (
+            <li className="text-meta text-muted-foreground px-2 py-2">{t('grounding.guidelineSearchError')}</li>
+          ) : rows === null ? (
             <li className="text-muted-foreground flex items-center px-2 py-2"><Spinner size="sm" aria-hidden /></li>
           ) : rows.length === 0 ? (
             <li className="text-meta text-muted-foreground px-2 py-2">{t('grounding.pickerEmpty')}</li>

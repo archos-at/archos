@@ -10,7 +10,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { FolderPickerList, NewFolderDialog, PickerRow } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { CLAUSE_JOIN } from '@/lib/format'
-import { targetForPath, type FolderOption, type FolderTarget } from '../lib/draft'
+import { folderDestinations, targetForFolderId, targetForPath, type FolderOption, type FolderTarget } from '../lib/draft'
 import type { QuickPick } from '../lib/filing-plan'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
@@ -43,13 +43,7 @@ export function FolderChoice({
   const t = useTranslations(inboundMailCopy)
   const [creating, setCreating] = useState(false)
   const [browsing, setBrowsing] = useState(false)
-  const destinations = useMemo(
-    () =>
-      folders
-        .filter((folder) => folder.writable)
-        .map((folder) => ({ folder: { id: folder.id, name: folder.name, parentId: folder.parentId }, label: folder.path.split('/').join(' / ') })),
-    [folders]
-  )
+  const destinations = useMemo(() => folderDestinations(folders), [folders])
   const place = (target: FolderTarget): string => (target.path === '' ? t('suggestion.root') : target.path.split('/').join(' / '))
   const here = (target: FolderTarget): boolean => current !== null && current.path === target.path
   const hint = (pick: QuickPick): string => {
@@ -102,10 +96,7 @@ export function FolderChoice({
         currentFolderId={current?.kind === 'existing' ? current.folderId : undefined}
         listClassName={listClassName}
         current="chosen"
-        onPick={(folderId) => {
-          const folder = folderId ? folders.find((option) => option.id === folderId) : null
-          choose(folder ? targetForPath(folder.path, folders, folder.id) : targetForPath('', folders))
-        }}
+        onPick={(folderId) => choose(targetForFolderId(folderId, folders))}
       />
       <NewFolderDialog
         open={creating}

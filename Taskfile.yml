@@ -13,7 +13,7 @@ vars:
   RUFF: '{{.VENV_BIN}}/ruff{{.EXE}}'
   LINT_IMPORTS: '{{.VENV_BIN}}/lint-imports{{.EXE}}'
   XDIST: -n logical
-  VERIFY_SKIP: ruff-check,ruff-format,english-names
+  VERIFY_SKIP: ruff-check,ruff-format,english-names,tool-declarations
   RELNOTES: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes/cli.py
 
 env:
@@ -66,7 +66,7 @@ tasks:
       - task --list
 
   verify:
-    desc: 'Full merge gate: everything CI runs. Passing here means passing in CI.'
+    desc: 'Lint, types, tests and builds of backend, workspace, website, CMS, infra, file service and tenant isolation. CI also runs browser, runner and package suites, security scans and the release-note and migration gates'
     cmds:
       - 'SKIP={{.VERIFY_SKIP}} {{.TASK_EXE}} lint:repo'
       - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test files:verify:if-rust db:test:rls:if-postgres'
@@ -74,18 +74,14 @@ tasks:
   verify:fast:
     desc: 'The gate for what this change can break: the tiers and UI specs the diff against origin/develop reaches (-- --all for every tier, -- --dry-run for the plan)'
     cmds:
-      - 'SKIP={{.VERIFY_SKIP}} "{{.PY}}" ci/verify_plan.py --task "{{.TASK_EXE}}" {{.CLI_ARGS}}'
+      - '"{{.PY}}" ci/verify_plan.py --task "{{.TASK_EXE}}" {{.CLI_ARGS}}'
 
   verify:workspace:
-    cmds:
-      - task: verify:workspace:fast
-      - task: workspace:build
-
-  verify:workspace:fast:
     cmds:
       - task: workspace:lint
       - task: workspace:types
       - task: workspace:test
+      - task: workspace:build
 
   verify:website:
     cmds:

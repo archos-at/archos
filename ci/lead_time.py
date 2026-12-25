@@ -3,26 +3,20 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import statistics
 import sys
 import urllib.parse
-from collections.abc import Callable
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
-_spec = importlib.util.spec_from_file_location("github_api", Path(__file__).with_name("github_api.py"))
-assert _spec is not None and _spec.loader is not None
-github_api = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(github_api)
+from github_api import Get
+from github_api import github_get
 
-Get = Callable[[str], Any]
 Run = dict[str, Any]
 RED = ("failure", "timed_out")
 PAGES = 10
@@ -158,7 +152,7 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--days", type=int, default=7)
     args = parser.parse_args(argv)
-    get = github_api.github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ["GITHUB_TOKEN"])
+    get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ["GITHUB_TOKEN"])
     print(report(get, os.environ["GITHUB_REPOSITORY"], args.days, datetime.now(UTC)))
     return 0
 

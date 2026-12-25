@@ -1,13 +1,15 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertTriangle, Bot, MessageSquare, Workflow, Wrench, type LucideIcon } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
+import type { SpanKind } from '@/lib/db/schema/agent-profiler'
+import type { ProfiledTurn, SpanNode } from '@/lib/profiler/service'
 import { cn } from '@/lib/utils'
 import { formatSpanDuration } from './agent-profiler-format'
-import type { SpanKind, SpanNodeDto, TurnDto } from './agent-profiler-types'
 
 const INDENT_PX = 12
 const MAX_INDENT_DEPTH = 4
@@ -24,15 +26,15 @@ const KIND_STYLE: Record<SpanKind, { icon: LucideIcon; color: string }> = {
 const KIND_ORDER: SpanKind[] = ['turn', 'node', 'llm', 'tool']
 
 interface WaterfallRow {
-  node: SpanNodeDto
+  node: SpanNode
   depth: number
   offsetMs: number
 }
 
-function flattenWithOffset(root: SpanNodeDto): WaterfallRow[] {
+function flattenWithOffset(root: SpanNode): WaterfallRow[] {
   const turnStart = Date.parse(root.startedAt)
   const rows: WaterfallRow[] = []
-  const walk = (node: SpanNodeDto, depth: number): void => {
+  const walk = (node: SpanNode, depth: number): void => {
     rows.push({ node, depth, offsetMs: Date.parse(node.startedAt) - turnStart })
     for (const child of node.children) walk(child, depth + 1)
   }
@@ -73,12 +75,11 @@ export function KindLegend(): JSX.Element {
   )
 }
 
-export function TurnWaterfall({ turn, locale }: { turn: TurnDto; locale: string }): JSX.Element {
+export function TurnWaterfall({ turn, locale }: { turn: ProfiledTurn; locale: string }): JSX.Element {
   const t = useTranslations(platformCopy)
-  if (!turn.root) return <p className="text-muted-foreground text-sm">{t('profiler.noSpans')}</p>
   const synthetic = turn.root.metadata?.synthetic === true
   const rows = flattenWithOffset(turn.root)
-  const nameOf = (node: SpanNodeDto): string =>
+  const nameOf = (node: SpanNode): string =>
     synthetic && node === turn.root ? t('profiler.syntheticRoot') : node.name
   return (
     <div className="flex flex-col gap-2">
@@ -144,8 +145,11 @@ export function TurnWaterfall({ turn, locale }: { turn: TurnDto; locale: string 
 
 function SpanFailure({ text }: { text: string }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const textRef = useRef<HTMLButtonElement>(null)
+  useHeightGlide(textRef, open)
   return (
     <button
+      ref={textRef}
       type="button"
       aria-expanded={open}
       onClick={() => setOpen((value) => !value)}

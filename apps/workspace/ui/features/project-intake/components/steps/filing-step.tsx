@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { FolderUp, Upload } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -64,7 +64,7 @@ export function FilingStep({
   const t = useTranslations(intakeFilingStepCopy)
   const { locale } = useLocale()
   const setup = useFilingSetup({ projectId, client, initialChoice })
-  const [sent, setSent] = useState(false)
+  const sending = useRef(false)
   const pickFolder = useRef<(() => void) | null>(null)
   const pickFiles = useRef<(() => void) | null>(null)
   const finished = view.status === 'completed'
@@ -84,9 +84,16 @@ export function FilingStep({
     return documents > 0 || !taking ? 'project' : 'empty'
   }
   const mode: Mode = choice ? 'chosen' : withoutChoice()
+  const { discard } = setup
+  // The upload may still be asked about and cancelled, so the choice stays until it runs.
+  useEffect(() => {
+    if (!uploading || !sending.current) return
+    sending.current = false
+    discard()
+  }, [uploading, discard])
 
   const choose = (files: File[]): void => {
-    setSent(false)
+    sending.current = false
     if (!isFolderUpload(files)) {
       onFiles(files)
       return
@@ -97,9 +104,8 @@ export function FilingStep({
   const upload = (): void => {
     const files = setup.filesToSend()
     if (files.length === 0) return
+    sending.current = true
     onFiles(files)
-    setup.discard()
-    setSent(true)
   }
 
   const canManage = setup.screening?.canManage ?? false
@@ -152,7 +158,6 @@ export function FilingStep({
           area, the footer and the folder card open them. */}
       <div hidden>
         <ProjectUppyUpload
-          projectId={projectId}
           onUpload={choose}
           isUploading={uploading}
           allowFolders
@@ -164,11 +169,6 @@ export function FilingStep({
       {mode === 'empty' && (
         <div className="mx-auto w-full max-w-[640px] space-y-6">
           <FilingHead title={t('head.title')}>{t('head.choose')}</FilingHead>
-          {sent && (
-            <p className="text-muted-foreground text-sm" role="status" data-testid="filing-sent">
-              {t('choose.sent')}
-            </p>
-          )}
           <FolderDropArea
             onFiles={choose}
             onPickFolder={() => pickFolder.current?.()}

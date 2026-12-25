@@ -9,6 +9,7 @@ const SPREADSHEETS: [&str; 4] = ["xlsx", "xlsm", "xls", "ods"];
 const MOST_CELLS_ON_ONE_PAGE: usize = 30_000;
 const LEAST_PAGE_HEIGHT: f32 = 2.0;
 const LONGEST_PAGE_SIDE: f32 = 100_000.0;
+const ROW_HEIGHT: f64 = 15.0;
 const LAST_COLUMN: u32 = 16_383;
 const COLUMN_WIDTH: u32 = 48;
 const HEADLINE: u32 = 60;
@@ -30,7 +31,11 @@ pub(crate) async fn sheets_as_pages(extension: &str, bytes: &Bytes) -> Option<Ve
 }
 
 fn fit_on_a_page_each(sheets: &[ListedSheet]) -> bool {
-    sheets.iter().all(|sheet| sheet.grid && sheet.filled <= MOST_CELLS_ON_ONE_PAGE)
+    sheets.iter().all(|sheet| may_be_one_page(sheet.grid, sheet.filled, 0))
+}
+
+pub(crate) fn may_be_one_page(grid: bool, filled: usize, rows: u32) -> bool {
+    grid && filled <= MOST_CELLS_ON_ONE_PAGE && f64::from(rows) * ROW_HEIGHT <= f64::from(LONGEST_PAGE_SIDE)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

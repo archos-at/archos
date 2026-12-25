@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -10,6 +10,7 @@ import { useAppConfig } from '@/shared/context'
 import { mayRetryUpload, type TrackedFile, type UploadIntent } from '../types'
 import { isReadingOnServer, trackedPatchFromStatus } from '../lib/document-status-reads'
 import { runWithConcurrency, UPLOAD_CONCURRENCY } from '../lib/upload-queue'
+import { abortUpload, discardUpload, isUploadRunning, uploadsEnded, uploadStarted } from '../lib/running-uploads'
 import { uploadRefusal, validateFileUpload, type ValidationContext } from '../validation'
 import { summarizeValidation } from '../lib/validation-messages'
 import { UploadOrchestrator } from '../orchestrator'
@@ -58,7 +59,6 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       failed: t('errors.uploadFailed'),
       network: t('errors.uploadNetwork'),
       stalled: t('errors.uploadStalled'),
-      timeout: t('errors.uploadTimeout'),
       folderReadOnly: t('folders.access.readOnlyRefused'),
       changedMeanwhile: t('errors.uploadChangedMeanwhile'),
       screeningUnavailable: t('errors.screeningPolicyUnavailable'),
@@ -77,20 +77,10 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
   )
   const { fileUpload: fileUploadConfig } = useAppConfig()
   const lastConflictHandler = useRef<NameConflictHandler | null>(null)
-  const abortControllersRef = useRef(new Map<string, AbortController>())
 
   const trackedFiles = useDocumentsStore((s) => s.trackedFiles)
   const isUploading = useDocumentsStore((s) => s.isUploading)
   const isPolling = useDocumentsStore((s) => s.isPolling)
-  useEffect(() => {
-    if (!isUploading) return
-    const warn = (event: BeforeUnloadEvent): void => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [isUploading])
   const error = useDocumentsStore((s) => s.error)
   const setCurrentCollection = useDocumentsStore((s) => s.setCurrentCollection)
   const addTrackedFile = useDocumentsStore((s) => s.addTrackedFile)
@@ -125,6 +115,20 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
   const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig), [fileUploadConfig])
 
   useUploadOrchestrator({ collectionName, projectId, officeShelf, personalShelf, onComplete })
+
+  const deleteStored = useCallback(
+    async (file: TrackedFile, documentId: string): Promise<void> => {
+      try {
+        await deleteShelfDocument(shelf, documentId)
+      } catch (err) {
+        addTrackedFile(file)
+        unmarkRecentlyDeleted(file)
+        const message = err instanceof Error ? err.message : 'Delete failed'
+        setError(message)
+      }
+    },
+    [shelf, addTrackedFile, unmarkRecentlyDeleted, setError]
+  )
 
   const uploadFiles = useCallback(
     async (files: File[], options?: UploadFilesOptions): Promise<number> => {
@@ -231,12 +235,12 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
 
       for (const { tracked, controller } of entries) {
         addTrackedFile(tracked)
-        abortControllersRef.current.set(tracked.id, controller)
+        uploadStarted(tracked.id, controller)
       }
 
       let taken = 0
       try {
-        markSessionHasCollection(targetCollection)
+        if (shelf === 'session') markSessionHasCollection(targetCollection)
         setCurrentCollection(targetCollection)
 
         const carried = options?.continueBatch
@@ -278,6 +282,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           setUploadProgress,
           removeRecentlyDeletedIds,
           dismissTrackedFiles,
+          deleteStored,
         }
         const results = await runWithConcurrency(entries, UPLOAD_CONCURRENCY, (entry) =>
           uploadTrackedFile(entry, uploadContext)
@@ -340,7 +345,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           updateTrackedFile(tracked.id, { status: 'failed', errorMessage: message })
         }
       } finally {
-        for (const { tracked } of entries) abortControllersRef.current.delete(tracked.id)
+        uploadsEnded(entries.map(({ tracked }) => tracked.id))
         const settled = entries.map(({ tracked }) =>
           useDocumentsStore.getState().trackedFiles.find((f) => f.id === tracked.id)
         )
@@ -352,7 +357,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           const reading = settled.filter((file): file is TrackedFile => !!file && isReadingOnServer(file))
           if (reading.length > 0) UploadOrchestrator.watchDocuments(reading.map((file) => file.id))
         }
-        setUploading(false)
+        setUploading(isUploadRunning())
       }
       return taken
     },
@@ -377,6 +382,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       setNameStopped,
       onError,
       removeRecentlyDeletedIds,
+      deleteStored,
       failureCopy,
       t,
     ]
@@ -405,7 +411,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
 
   const cancelSending = useCallback(
     (fileId: string) => {
-      abortControllersRef.current.get(fileId)?.abort()
+      abortUpload(fileId)
       const file = useDocumentsStore.getState().trackedFiles.find((f) => f.id === fileId)
       if (file?.status === 'uploading') updateTrackedFile(fileId, { status: 'canceled' })
     },
@@ -425,10 +431,11 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
   )
 
   const cancelUpload = useCallback(() => {
-    for (const fileId of [...abortControllersRef.current.keys()]) cancelSending(fileId)
-    abortControllersRef.current.clear()
-    setUploading(false)
-  }, [setUploading, cancelSending])
+    for (const file of useDocumentsStore.getState().trackedFiles) {
+      if (file.status === 'uploading' && file.collectionName === collectionName) cancelSending(file.id)
+    }
+    setUploading(isUploadRunning())
+  }, [collectionName, setUploading, cancelSending])
 
   const dismissFiles = useCallback(
     (fileIds: string[]) => {
@@ -439,30 +446,13 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
 
   const deleteFile = useCallback(
     async (fileId: string) => {
-      const file = trackedFiles.find((f) => f.id === fileId)
-      if (!file || !file.collectionName) {
-        removeTrackedFile(fileId)
-        return
-      }
-
-      const documentId = file.serverFileId
-      if (!documentId) {
-        removeTrackedFile(fileId)
-        return
-      }
-
+      const file = useDocumentsStore.getState().trackedFiles.find((f) => f.id === fileId)
       removeTrackedFile(fileId)
-
-      try {
-        await deleteShelfDocument(shelf, documentId)
-      } catch (err) {
-        addTrackedFile(file)
-        unmarkRecentlyDeleted(file)
-        const message = err instanceof Error ? err.message : 'Delete failed'
-        setError(message)
-      }
+      if (!file?.collectionName) return
+      if (file.serverFileId) await deleteStored(file, file.serverFileId)
+      else discardUpload(file)
     },
-    [shelf, trackedFiles, addTrackedFile, removeTrackedFile, unmarkRecentlyDeleted, setError]
+    [removeTrackedFile, deleteStored]
   )
 
   const pendingRetriesRef = useRef<{ files: File[]; done: Promise<void> } | null>(null)

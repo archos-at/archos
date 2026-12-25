@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useMemo, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Info,
   type LucideIcon,
 } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -23,8 +24,6 @@ import type { FindingCopy, FindingDto, FindingSeverity } from '../../lib/citatio
 import { SectionHeader } from './section-header'
 
 const FINDINGS_VISIBLE = 3
-
-const SEVERITY_RANK: Record<FindingSeverity, number> = { error: 0, warn: 1, info: 2 }
 
 const FINDING_STYLE: Record<FindingSeverity, { icon: LucideIcon; tone: StatCardIconTone }> = {
   error: { icon: AlertTriangle, tone: 'destructive' },
@@ -84,19 +83,9 @@ export function FindingsCard({
 }): JSX.Element | null {
   const t = useTranslations(platformCopy)
   const [expanded, setExpanded] = useState(false)
-  const sorted = useMemo(
-    () =>
-      findings
-        .filter((finding) => finding.id !== 'all_clear')
-        .map((finding, index) => ({ finding, index }))
-        .sort(
-          (a, b) =>
-            SEVERITY_RANK[a.finding.severity] - SEVERITY_RANK[b.finding.severity] ||
-            a.index - b.index
-        )
-        .map(({ finding }) => finding),
-    [findings]
-  )
+  const rowsRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(rowsRef, expanded)
+  const sorted = findings.filter((finding) => finding.id !== 'all_clear')
   const allClear = findings.find((finding) => finding.id === 'all_clear')
 
   if (sorted.length === 0 && !allClear) return null
@@ -121,7 +110,7 @@ export function FindingsCard({
           </div>
         ) : (
           <>
-            <ul className="divide-y border-y">
+            <ul ref={rowsRef} className="divide-y border-y">
               {visible.map((finding) => (
                 <FindingRow
                   key={finding.id}

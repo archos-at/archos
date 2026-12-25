@@ -5,8 +5,9 @@ import { NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tipta
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { cn } from '@/lib/utils'
-import { toggleLevel } from '../lib/page-elements'
+import { toggleLevel } from '@/lib/text/page-directives'
 import { SELECTED_BLOCK } from './block-frame'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 const INDENT = ['pl-2', 'pl-6', 'pl-10'] as const
 
@@ -42,7 +43,7 @@ export function ContentsBlock({ editor, selected }: ReactNodeViewProps): JSX.Ele
                 data-attr="page-contents-jump"
                 onClick={() => {
                   const heading = editor.view.nodeDOM(at)
-                  if (heading instanceof HTMLElement) heading.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                  if (heading instanceof HTMLElement) heading.scrollIntoView({ block: 'start', behavior: scrollTravel() })
                 }}
               >
                 {text}

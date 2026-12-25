@@ -498,7 +498,7 @@ function surfaceBlocks(card: Record<string, unknown>, t: Translator, options: Ca
     }
     if (name === 'Text') {
       if (typeof component.text === 'string') {
-        blocks.push(...markdownToBlocks(component.text, { ...markdownOptions, headingFloor: level }))
+        blocks.push(...markdownToBlocks(component.text, t, { ...markdownOptions, headingFloor: level }))
       }
       return
     }

@@ -11,7 +11,9 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { describeAppPath } from '@/lib/navigation/describe-path'
+import { backMisses } from '@/lib/navigation/history-step'
 import { backReaches, previousVisit, readTrail, type TrailEntry } from '@/lib/navigation/return-trail'
+import { isPlainClick } from '@/shared/utils/plain-click'
 
 export interface BackLinkProps {
   fallbackHref: string
@@ -34,18 +36,9 @@ export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>): void => {
     if (!previous) return
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return
-    }
+    if (event.defaultPrevented || !isPlainClick(event)) return
     if (typeof window !== 'undefined' && window.history.length <= 1) return
-    if (!pathname || !backReaches(readTrail(), pathname, previous.path)) return
+    if (!pathname || !backReaches(readTrail(), pathname, previous.path) || backMisses(previous.path)) return
     event.preventDefault()
     router.back()
   }

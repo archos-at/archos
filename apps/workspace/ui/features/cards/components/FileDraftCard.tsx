@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react'
 import { Download } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -213,8 +214,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
     setSaveOpen(true)
   }
 
+  const canOpen = !life.superseded && Boolean(shownFiled ? filing.href : urls)
   const openFile = () => {
-    if (life.superseded) return
     if (shownFiled) {
       if (filing.href && filing.shownDocumentId && filing.projectId) {
         openFiled({ documentId: filing.shownDocumentId, projectId: filing.projectId, href: filing.href, isMobile })
@@ -247,7 +248,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
             type={type}
             name={name}
             urls={shownFiled || life.superseded ? null : urls}
-            onOpen={openFile}
+            onOpen={canOpen ? openFile : null}
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -340,11 +341,13 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       )}
 
 
-      {filing.error && !saveOpen && (
-        <p className="card-caption text-destructive" role="alert" data-testid="document-draft-error">
-          {filing.error}
-        </p>
-      )}
+      <Arrival>
+        {filing.error && !saveOpen && (
+          <p className="card-caption text-destructive" role="alert" data-testid="document-draft-error">
+            {filing.error}
+          </p>
+        )}
+      </Arrival>
 
       {LOOK_FORMATS.has(type.format) && !life.superseded ? (
         <LookOfferUnderFile messageId={props.messageId} path={path} />

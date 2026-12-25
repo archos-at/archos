@@ -40,9 +40,6 @@ export const answerDocuments = (docs: CitedDocument[]): CitedDocument[] => {
   return claimed.length > 0 ? claimed : docs
 }
 
-export const unusedDocuments = (docs: CitedDocument[]): CitedDocument[] =>
-  docs.filter((doc) => doc.loci.length > 0 && !isCited(doc))
-
 export interface BibliographyRow {
   number: number
   document: CitedDocument
@@ -58,15 +55,6 @@ export const bibliographyRows = (docs: CitedDocument[]): BibliographyRow[] => {
   }
   return rows.sort((a, b) => a.number - b.number)
 }
-
-export const anchoredNumbers = (docs: CitedDocument[]): Set<number> => {
-  const numbers = new Set<number>()
-  for (const doc of docs) for (const n of citationNumbers(doc)) numbers.add(n)
-  return numbers
-}
-
-export const totalHits = (docs: CitedDocument[]): number =>
-  docs.reduce((sum, doc) => sum + doc.loci.length, 0)
 
 export interface AnswerBodySplit {
   body: string

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  *
@@ -38,7 +39,7 @@ const ASKED = randomUUID()
 const APPROVAL = randomUUID()
 const MIDWAY = randomUUID()
 
-const FRAMES = wireFixtureLines<Record<string, unknown>>('turn-subagents.jsonl').map((frame) => ({
+const FRAMES = wireFixtureLines<Record<string, unknown>>('turn-answered.jsonl').map((frame) => ({
   ...frame,
   conversation_id: THREAD,
   turn_id: QUESTION,

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { act, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { AnnotationRequestError, getAnnotation } from '@/lib/annotations/client'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -82,14 +82,9 @@ const row = (id: string, overrides: Partial<InboxItemView> = {}): InboxItemView 
 function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {}): UseInboxListResult {
   return {
     items,
-    pending: items.length,
     counts: { requests: 0, news: 0, unread: 0, later: 0 },
     loading: false,
     error: false,
-    mutationError: false,
-    dismissMutationError: vi.fn(),
-    mutating: false,
-    connected: true,
     refresh: vi.fn(),
     hasMore: false,
     loadingMore: false,
@@ -101,7 +96,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     snooze: vi.fn(async () => true),
     unsnooze: vi.fn(async () => true),
     unarchiveAll: vi.fn(async () => true),
-    archive: vi.fn(async () => {}),
+    archive: vi.fn(async () => true),
     unarchive: vi.fn(async () => true),
     ...overrides,
   }
@@ -236,6 +231,100 @@ describe('InboxWorkspace', () => {
     expect(screen.getByTestId('inbox-pane')).toHaveTextContent('All seen. What comes in next opens here.')
   })
 
+  test('shows each part only once the one above it is there, so none moves when one arrives late', () => {
+    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: true, failed: false, remind: vi.fn() })
+    vi.mocked(useArrivingUploads).mockReturnValue(null)
+    serve('requests', [], { loading: true })
+    serve('news', [news])
+    const view = render(<InboxWorkspace />)
+    const parts = (): string[] => ['inbox-askers', 'inbox-changed', 'inbox-news-block', 'inbox-shelf-later'].filter((id) => screen.queryByTestId(id))
+    expect(parts()).toEqual([])
+    expect(screen.queryByTestId('inbox-opened-entry')).toBeNull()
+
+    serve('requests', [newer])
+    view.rerender(<InboxWorkspace />)
+    expect(parts()).toEqual(['inbox-askers', 'inbox-changed'])
+
+    vi.mocked(useArrivingUploads).mockReturnValue([])
+    view.rerender(<InboxWorkspace />)
+    expect(parts()).toEqual(['inbox-askers', 'inbox-changed', 'inbox-news-block'])
+
+    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: true, remind: vi.fn() })
+    view.rerender(<InboxWorkspace />)
+    expect(parts()).toEqual(['inbox-askers', 'inbox-changed', 'inbox-news-block', 'inbox-shelf-later'])
+  })
+
+  test('the offer to be notified, which comes late, has nothing below it', () => {
+    render(<InboxWorkspace offer={<p>Offer</p>} />)
+    const footer = screen.getByText('Offer').parentElement!
+    expect(footer.lastElementChild).toBe(screen.getByText('Offer'))
+    expect(footer).toContainElement(screen.getByTestId('inbox-shelf-later'))
+  })
+
+  describe('while somebody points at the list', () => {
+    const urgent = row('urgent', { askedBy: 'u-lukas', askedByName: 'Lukas Berger', createdAt: '2026-10-01T08:00:00Z', updatedAt: '2026-10-30T08:00:00Z' })
+    const fresh = row('fresh', { ...news, id: 'fresh', matterKey: 'matter-fresh', updatedAt: '2026-10-30T09:00:00Z' })
+
+    test('what comes in waits in a line that is always there, and comes in once the pointer leaves', async () => {
+      const user = userEvent.setup()
+      serve('requests', [newer, older])
+      serve('news', [news])
+      const view = render(<InboxWorkspace />)
+      const line = screen.getByTestId('inbox-arrivals')
+      await user.hover(screen.getAllByTestId('inbox-entry')[0]!)
+
+      serve('requests', [urgent, newer, older])
+      serve('news', [fresh, news])
+      view.rerender(<InboxWorkspace />)
+      expect(ids()).toEqual(['newer', 'older'])
+      expect(newsIds()).toEqual(['news'])
+      expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Anna Weber is waiting for you')
+      expect(within(line).getByTestId('inbox-show-waiting')).toHaveTextContent('Show 2 new entries')
+
+      await user.hover(screen.getByTestId('inbox-pane'))
+      expect(ids()).toEqual(['urgent', 'newer', 'older'])
+      expect(newsIds()).toEqual(['fresh', 'news'])
+      expect(screen.getByTestId('inbox-arrivals')).toBe(line)
+      expect(screen.queryByTestId('inbox-show-waiting')).toBeNull()
+    })
+
+    test('a press on that line shows it at once, and the cursor stands at the new standing', async () => {
+      const user = userEvent.setup()
+      serve('requests', [newer])
+      const view = render(<InboxWorkspace />)
+      await user.hover(screen.getByTestId('inbox-entry'))
+      serve('requests', [urgent, newer])
+      view.rerender(<InboxWorkspace />)
+      fireEvent.click(screen.getByTestId('inbox-show-waiting'))
+      expect(ids()).toEqual(['urgent', 'newer'])
+      expect(screen.getByTestId('inbox-standing')).toHaveFocus()
+      expect(screen.queryByTestId('inbox-show-waiting')).toBeNull()
+    })
+
+    test('an entry that changes keeps its place, one that is dealt with goes, and older ones load in', async () => {
+      const user = userEvent.setup()
+      serve('news', [news, { ...seen, updatedAt: '2026-10-28T08:00:00Z' }], { hasMore: true })
+      const view = render(<InboxWorkspace />)
+      await user.hover(screen.getAllByTestId('inbox-news-entry')[0]!)
+      serve('news', [{ ...seen, updatedAt: '2026-10-30T08:00:00Z' }, news, row('older-news', { ...news, id: 'older-news', matterKey: 'matter-older-news', updatedAt: '2026-10-20T08:00:00Z' })])
+      view.rerender(<InboxWorkspace />)
+      expect(newsIds()).toEqual(['news', 'seen', 'older-news'])
+      serve('news', [{ ...seen, updatedAt: '2026-10-30T08:00:00Z' }])
+      view.rerender(<InboxWorkspace />)
+      expect(newsIds()).toEqual(['seen'])
+    })
+  })
+
+  test('a request that comes in does not replace the entry that opened by itself', async () => {
+    serve('requests', [newer])
+    const view = render(<InboxWorkspace />)
+    expect(await screen.findByText('Body of mark-newer')).toBeInTheDocument()
+    serve('requests', [row('first', { askedBy: 'u-lukas', askedByName: 'Lukas Berger', createdAt: '2026-10-01T08:00:00Z' }), newer])
+    view.rerender(<InboxWorkspace />)
+    expect(ids()).toEqual(['first', 'newer'])
+    expect(current()).toBe('newer')
+  })
+
   test('puts away the news it showed with one press and can take it back', async () => {
     serve('requests', [newer])
     const list = serve('news', [news, seen])
@@ -268,6 +357,39 @@ describe('InboxWorkspace', () => {
     expect(marks.update).toHaveBeenCalledWith('doc-eg', 'mark-newer', { assigneeUserId: 'u-jakob' })
     await waitFor(() => expect(ids()).toEqual(['older']))
     expect(list.refresh).toHaveBeenCalled()
+  })
+
+  test('says that the colleagues could not be loaded, and asks again the next time the menu is opened', async () => {
+    vi.mocked(listAssignmentCandidates).mockRejectedValueOnce(new Error('offline')).mockResolvedValue([{ userId: 'u-jakob', name: 'Jakob Huber' }] as never)
+    serve('requests', [newer])
+    render(<InboxWorkspace viewerId="u-me" markClient={markClient()} />)
+    await userEvent.click(await screen.findByTestId('inbox-pass-on'))
+    expect(await screen.findByRole('menuitem')).toHaveTextContent('The people could not be loaded.')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByTestId('inbox-pass-on'))
+    expect(await screen.findByRole('menuitem', { name: 'Jakob Huber' })).toBeInTheDocument()
+  })
+
+  test('a link to the updates goes to them once they are there, and only that once', () => {
+    window.history.replaceState(null, '', '/app/inbox#inbox-changed')
+    const goTo = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const updates = (): unknown[] => goTo.mock.contexts.filter((element) => (element as Element).id === 'inbox-changed')
+    serve('requests', [], { loading: true })
+    serve('news', [], { loading: true })
+    const view = render(<InboxWorkspace />)
+    serve('requests', [newer])
+    view.rerender(<InboxWorkspace />)
+    expect(updates()).toEqual([])
+    serve('news', [news])
+    view.rerender(<InboxWorkspace />)
+    expect(updates()).toHaveLength(1)
+    serve('requests', [newer], { loading: true })
+    view.rerender(<InboxWorkspace />)
+    serve('requests', [newer, older])
+    view.rerender(<InboxWorkspace />)
+    expect(updates()).toHaveLength(1)
+    goTo.mockRestore()
+    window.history.replaceState(null, '', '/')
   })
 
   describe('where one pane fits', () => {
@@ -458,6 +580,34 @@ describe('InboxWorkspace', () => {
     expect(list.archive).toHaveBeenCalledWith('x')
     pressUndo()
     await waitFor(() => expect(list.unarchive).toHaveBeenCalledWith('x'))
+  })
+
+  test('says when what was called done could not be written, and does not take back what never happened', async () => {
+    const list = serve('requests', [onDocument('x', 'doc-1', { type: 'annotation.mentioned' })], { archive: vi.fn(async () => false) })
+    render(<InboxWorkspace markClient={markClient()} />)
+    await screen.findByTestId('inbox-opened-done')
+    await userEvent.keyboard('e')
+    expect(toast.error).not.toHaveBeenCalled()
+    await hideTab()
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged.')
+    pressUndo()
+    await act(async () => {})
+    expect(list.unarchive).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['done', 'e', { unarchive: vi.fn(async () => false) }],
+    ['later', 'h', { unsnooze: vi.fn(async () => false) }],
+  ])('says when an „Undo“ could not be written (%s)', async (_, key, refused) => {
+    serve('requests', [onDocument('x', 'doc-1', { type: 'annotation.mentioned' })], refused)
+    render(<InboxWorkspace markClient={markClient()} />)
+    await screen.findByTestId('inbox-opened-done')
+    await userEvent.keyboard(key)
+    if (key === 'h') await userEvent.click(await screen.findByTestId('inbox-later-tomorrow'))
+    else await hideTab()
+    await waitFor(() => expect(toast).toHaveBeenCalled())
+    pressUndo()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('That action could not be completed. Your inbox is unchanged.'))
   })
 
   test('an answered question of the agent leaves „To do“, and the next entry opens', async () => {

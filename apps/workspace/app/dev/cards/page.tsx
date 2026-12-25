@@ -16,7 +16,7 @@ export default function CardsGalleryPage() {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Gallery />
     </I18nProvider>
   )

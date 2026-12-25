@@ -1,6 +1,7 @@
 'use client'
 
 import { type FC, type MutableRefObject, type ReactNode, useEffect, useState } from 'react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -11,9 +12,7 @@ import { CitationPeek } from './CitationPeek'
 import { CitationTitle } from './CitationTitle'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
 import { useCitationDownload } from './source-preview/use-citation-download'
-import { useSourcePreviewIndex } from './source-preview/use-source-preview-index'
-import { citedFileName, resolveCitationTarget } from '../lib/citations/target'
-import { useChatStore } from '../store'
+import { useCitationTarget } from './source-preview/use-citation-target'
 import { PENDING_CITATION_ANCHOR_PREFIX } from '@/features/layout/lib/citation-markers'
 import { useAnswerLive } from './CardSlotArrival'
 import { CitedMarker, OUT_OF_TEXT, PENDING_LOOK } from './cited-marker'
@@ -63,9 +62,9 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
       </CitedMarker>
       {/* Mounted only once opened, so a page of markers costs no fetches. */}
       {/* The reference carries the page, so the dialog needs nothing else. */}
-      {openDocument && (
-        <SourceDocumentDialog citation={openDocument} onClose={() => setOpenDocument(null)} />
-      )}
+      <WhileOpen value={openDocument}>
+        {(citation, open) => <SourceDocumentDialog open={open} citation={citation} onClose={() => setOpenDocument(null)} />}
+      </WhileOpen>
     </>
   )
 }
@@ -116,23 +115,8 @@ const ResolvedCitationPeek: FC<{
   presentation?: PeekPresentation
   openFromMarker?: MutableRefObject<(() => void) | null>
 }> = ({ citation, pressedNumber, snippet, onOpen, presentation, openFromMarker }) => {
-  const projectId = useChatStore((s) => s.projectId)
-  const conversationId = useChatStore((s) => s.currentConversation?.id ?? null)
   const url = citation.document.url
-  const previewIndex = useSourcePreviewIndex(
-    projectId,
-    conversationId,
-    !url,
-    citedFileName(citation.document),
-    citation.document.storedDocumentId ?? null
-  )
-
-  const target = resolveCitationTarget(citation.document, {
-    locus: citation.locus,
-    storedDocuments: previewIndex?.storedDocuments,
-    baseCorpusFiles: previewIndex?.baseCorpusFiles,
-  })
-
+  const { target, previewIndex } = useCitationTarget(citation)
   const resolving = !url && previewIndex === null
   const downloadTarget = target.kind === 'download' ? target : null
   const { isDownloading, download } = useCitationDownload(downloadTarget)

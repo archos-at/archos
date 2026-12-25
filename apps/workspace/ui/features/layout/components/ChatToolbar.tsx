@@ -5,11 +5,12 @@ import {
   type KeyboardEvent,
   memo,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
 import { Building2, Lock, MoreHorizontal, PencilLine, Share2, SquarePen, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { AnimatePresence, motion, motionQuick } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
@@ -37,12 +38,22 @@ import { useHeaderHeight } from '../hooks/use-header-height'
 import { ChatConnectionLine } from './ChatConnectionLine'
 import { THREAD_COLUMN_INNER, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { ChatTitleText } from './chat-title-text'
-import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
-import { formatCalendarDate } from '@/lib/format'
+import { DeleteConfirmationModal } from './DeleteConfirmationModal'
+import { formatDate } from '@/lib/format'
 import { PhonePlaceOfShell } from '@/components/shell/phone-floating-bar'
 
 
 const foldedAway = (element: HTMLElement | null): boolean => element !== null && getComputedStyle(element).display === 'none'
+
+const TITLE_FIELD_TEXT = 'text-sm font-medium max-sm:text-section pointer-coarse:text-base'
+
+/** A focused field shows the end of a long name; the title it stands in for shows the beginning. */
+const selectFromItsBeginning = (field: HTMLInputElement | null): void => {
+  if (!field) return
+  field.focus()
+  field.select()
+  field.scrollLeft = 0
+}
 
 const joins = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: motionQuick } as const
 
@@ -94,16 +105,22 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const { locale } = useLocale()
   const sharedChat = useChatStore((s) => s.currentConversation?.shared === true)
   const updatedAt = useChatStore((s) => s.currentConversation?.updatedAt)
-  const changedOn = updatedAt ? formatCalendarDate(new Date(updatedAt).toISOString(), locale) : null
+  const changedOn = updatedAt ? formatDate(new Date(updatedAt).toISOString(), locale) : null
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [editedTitle, setEditedTitle] = useState(sessionTitle)
+  const openedTitleRef = useRef(sessionTitle)
+  const [timesEdited, setTimesEdited] = useState(0)
   const titleInputRef = useRef<HTMLInputElement>(null)
+  const titleButtonRef = useRef<HTMLButtonElement>(null)
   const editResolvedRef = useRef(false)
+  const titleTakesFocusRef = useRef(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isEditingTitle) {
-      titleInputRef.current?.focus()
-      titleInputRef.current?.select()
+      selectFromItsBeginning(titleInputRef.current)
+    } else if (titleTakesFocusRef.current) {
+      titleTakesFocusRef.current = false
+      titleButtonRef.current?.focus({ preventScroll: true })
     }
   }, [isEditingTitle])
 
@@ -122,6 +139,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const startEditingTitle = useCallback(() => {
     if (!canRename) return
     setEditedTitle(sessionTitle)
+    openedTitleRef.current = sessionTitle
     editResolvedRef.current = false
     setIsEditingTitle(true)
   }, [canRename, sessionTitle])
@@ -137,19 +155,19 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
     if (!menuHoldsFocusRef.current) return
     event.preventDefault()
     menuHoldsFocusRef.current = false
-    titleInputRef.current?.focus()
-    titleInputRef.current?.select()
+    selectFromItsBeginning(titleInputRef.current)
   }, [])
 
   const commitTitle = useCallback(() => {
     if (editResolvedRef.current) return
     editResolvedRef.current = true
     setIsEditingTitle(false)
+    setTimesEdited((times) => times + 1)
     const trimmed = editedTitle.trim()
-    if (trimmed && trimmed !== sessionTitle && currentSessionId && updateConversationTitle) {
+    if (trimmed && trimmed !== openedTitleRef.current && currentSessionId && updateConversationTitle) {
       updateConversationTitle(currentSessionId, trimmed)
     }
-  }, [editedTitle, sessionTitle, currentSessionId, updateConversationTitle])
+  }, [editedTitle, currentSessionId, updateConversationTitle])
 
   const handleTitleBlur = useCallback(() => {
     if (!menuHoldsFocusRef.current) commitTitle()
@@ -165,9 +183,11 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
     (e: KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Enter') {
         e.preventDefault()
+        titleTakesFocusRef.current = true
         commitTitle()
       } else if (e.key === 'Escape') {
         e.preventDefault()
+        titleTakesFocusRef.current = true
         cancelTitleEdit()
       }
     },
@@ -206,31 +226,46 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                 data-slot="chat-title-slot"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2 sm:contents">
-                  {isEditingTitle ? (
-                    <input
-                      ref={titleInputRef}
-                      value={editedTitle}
-                      onChange={(e) => setEditedTitle(e.target.value)}
-                      onKeyDown={handleTitleKeyDown}
-                      onBlur={handleTitleBlur}
-                      aria-label={tChat('breadcrumb.renameInputAria')}
-                      enterKeyHint="done"
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      className={cn('h-11 w-56 max-w-full rounded-control border bg-card px-2 text-sm font-medium text-foreground pointer-coarse:text-base sm:h-8 sm:w-96', FIELD_FOCUS_RING)}
-                    />
-                  ) : sessionTitle ? (
-                    <button data-attr="chat-start-editing-title"
-                      type="button"
-                      onClick={startEditingTitle}
-                      disabled={!canRename}
-                      aria-label={canRename ? tChat('breadcrumb.renameTitled', { title: sessionTitle }) : undefined}
-                      title={canRename ? tChat('breadcrumb.renameAria') : sessionTitle}
-                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground max-sm:text-section transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
-                    >
-                      <ChatTitleText title={sessionTitle} conversationId={currentSessionId} />
-                    </button>
+                  {sessionTitle || isEditingTitle ? (
+                    <div className={cn('arrives relative grid min-w-0 max-w-[420px] flex-1 sm:flex-initial', !sessionTitle && 'sm:min-w-40')} data-slot="chat-title-box">
+                      <button data-attr="chat-start-editing-title"
+                        ref={titleButtonRef}
+                        type="button"
+                        onClick={startEditingTitle}
+                        disabled={!canRename}
+                        aria-hidden={isEditingTitle || undefined}
+                        aria-label={canRename ? tChat('breadcrumb.renameTitled', { title: sessionTitle }) : undefined}
+                        title={canRename ? tChat('breadcrumb.renameAria') : sessionTitle}
+                        className={cn(
+                          'flex min-h-9 min-w-0 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground max-sm:text-section transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
+                          isEditingTitle && 'invisible'
+                        )}
+                      >
+                        <ChatTitleText key={timesEdited} title={sessionTitle} conversationId={currentSessionId} />
+                      </button>
+                      {isEditingTitle && (
+                        <>
+                          {editedTitle !== sessionTitle && (
+                            <span className={cn(TITLE_FIELD_TEXT, 'invisible h-0 overflow-hidden whitespace-pre pr-1.5 pl-1')} aria-hidden="true" data-slot="chat-title-room">
+                              {editedTitle}
+                            </span>
+                          )}
+                          <input
+                            ref={titleInputRef}
+                            value={editedTitle}
+                            onChange={(e) => setEditedTitle(e.target.value)}
+                            onKeyDown={handleTitleKeyDown}
+                            onBlur={handleTitleBlur}
+                            aria-label={tChat('breadcrumb.renameInputAria')}
+                            enterKeyHint="done"
+                            autoCapitalize="off"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            className={cn(TITLE_FIELD_TEXT, 'absolute inset-0 size-full min-w-0 rounded-control border bg-card pl-[3px] text-foreground transition-colors duration-quick ease-out starting:border-transparent! starting:bg-transparent! motion-reduce:transition-none', FIELD_FOCUS_RING)}
+                          />
+                        </>
+                      )}
+                    </div>
                   ) : null}
                   {hasStatus && (
                     <ThreadStatus
@@ -364,19 +399,22 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
       </div>
       </div>
 
-      {isSharingReachable && isShareOpen && conversationId && (
-        <ShareDialog
-          open={isShareOpen}
-          onOpenChange={setIsShareOpen}
-          resourceId={conversationId}
-          sharing={sharing}
-          currentUserId={currentUserId}
-        />
-      )}
-      <DeleteSessionConfirmationModal
+      <WhileOpen value={isSharingReachable && isShareOpen && conversationId}>
+        {(resourceId, open) => (
+          <ShareDialog
+            open={open}
+            onOpenChange={setIsShareOpen}
+            resourceId={resourceId}
+            sharing={sharing}
+            currentUserId={currentUserId}
+          />
+        )}
+      </WhileOpen>
+      <DeleteConfirmationModal
+        what="session"
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
-        sessionTitle={sessionTitle}
+        name={sessionTitle}
         onConfirm={async () => {
           if (currentSessionId) await onDeleteSession?.(currentSessionId)
         }}

@@ -371,7 +371,8 @@ export const foldersOperations = [
     summary: 'List the quarantine queue',
     description:
       'Documents the content check held back that the person may allow or delete: org admins see the ' +
-      "organization's queue, project admins their projects' part, everyone else an empty `items` list.",
+      "organization's queue, project admins their projects' part, everyone else an empty `items` list. " +
+      '`more` says that held files are left which the list does not show.',
     method: 'GET',
     path: '/api/quarantine',
     spansProjects: 'always',
@@ -395,7 +396,8 @@ export const foldersOperations = [
     summary: 'Place a legal hold',
     description:
       'Preserves an entity (`entityType` project, document, conversation, organization, user or folder, ' +
-      'and its `entityId`) and blocks its purge, with a `reason`. Needs the compliance permission. ' +
+      'and its `entityId`) and blocks its purge, with a `reason`. An id the organization does not have is refused ' +
+      '(400), as it would hold nothing. Needs the compliance permission. ' +
       'Returns the hold. Lifting it is a separate, sensitive decision.',
     method: 'POST',
     path: '/api/holds',
@@ -451,7 +453,7 @@ export const foldersOperations = [
     summary: 'Read who may open a project folder',
     description:
       'The folder’s access as it is now: `{ mode: "inherit" }`, or `{ mode: "custom", everyoneReads, people: [{ userId, level }] }`. ' +
-      'Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. ' +
+      'Needs manage rights on the project and write access on the folder, as a change would. Change it with access-change `act: folder-access`. ' +
       'Folder ids come from folder-list.',
     method: 'GET',
     path: '/api/projects/[id]/folders/[folderId]/access',

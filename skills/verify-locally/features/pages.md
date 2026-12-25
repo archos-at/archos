@@ -22,7 +22,7 @@ never shown as such. The agent writes in the same pages through its operations.
 Preconditions:
 
 - A project, created by the journey in `projects.md`.
-- `LOCAL_STACK_FLAGS=collaboration,agent-requests` exported for `task local:up` and for `task local:session`: people in the `@` menu need the first, `page-agent` both.
+- `task local:flags -- +collaboration,+agent-requests`, then sign in: people in the `@` menu need the first, `page-agent` both.
 - Select words with the mouse. A selection made by script does not reach the editor.
 
 - **Start.** `agent-browser click '[data-testid="files-add"]'`, `agent-browser click '[data-testid="files-new-page"]'`, then `agent-browser wait '[data-testid="page-body"]'`. Type the title and press Enter: the cursor is in the text. `[data-testid="page-saving"]` reads `Saved` within two seconds of the last key.
@@ -35,6 +35,6 @@ Preconditions:
 - **One page of another tool.** The agent sends the text a Notion fetch answered, unchanged, as `markdown` of `document-upload` `as: page`; the page opens with real blocks and the answer lists `leftOut`.
 - **Card.** In the files, a page's card shows its first blocks (`[data-testid="page-miniature"]`). Write in the page and close it: the card shows the new text at once.
 - **Settling.** A page that was quiet for two minutes becomes the current revision with the next sweep: `task local:sweep -- page-settling`.
-- **Side effect.** `curl -s -H "cookie: wos-session=$COOKIE" http://localhost:3000/api/documents/<page id>/page` answers the text, its `standing` and its links.
+- **Side effect.** `curl -s -H "cookie: wos-session=$COOKIE" $APP/api/documents/<page id>/page` answers the text, its `standing` and its links.
 
 Explore from: `/app/projects/<id>/files`.

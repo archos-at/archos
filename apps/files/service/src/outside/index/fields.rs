@@ -1,4 +1,4 @@
-use super::{BOOL_FIELDS, DATETIME_FIELDS, INTEGER_FIELDS, KEYWORD_FIELDS, STEMMED_FIELD, STEMMER_LANGUAGE, TENANT_FIELD, TEXT_FIELD};
+use super::{BOOL_FIELDS, INTEGER_FIELDS, KEYWORD_FIELDS, STEMMED_FIELD, STEMMER_LANGUAGE, TENANT_FIELD, TEXT_FIELD};
 use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::{CollectionInfo, FieldType, KeywordIndexParamsBuilder, PayloadSchemaType, TextIndexParamsBuilder, TokenizerType};
 
@@ -18,7 +18,6 @@ pub(super) fn wanted_fields() -> Vec<Wanted> {
     ];
     wanted.extend(plain(&KEYWORD_FIELDS, FieldType::Keyword));
     wanted.extend(plain(&INTEGER_FIELDS, FieldType::Integer));
-    wanted.extend(plain(&DATETIME_FIELDS, FieldType::Datetime));
     wanted.extend(plain(&BOOL_FIELDS, FieldType::Bool));
     wanted
 }

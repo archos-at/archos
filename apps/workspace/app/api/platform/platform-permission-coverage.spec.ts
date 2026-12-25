@@ -43,6 +43,10 @@ vi.mock('@/lib/db/tenant-context', async (importOriginal) => {
 })
 
 const EXPECTED: Record<string, string> = {
+  'answer-feedback/route.ts GET': 'organizationsView',
+  'answer-feedback/digest/route.ts GET': 'organizationsView',
+  'answer-feedback/export/route.ts GET': 'organizationsView',
+  'answer-feedback/options/route.ts GET': 'organizationsView',
   'audit-portal/route.ts POST': 'organizationsView',
   'cards/route.ts GET': 'settingsView',
   'citation-health/export/route.ts GET': 'organizationsView',
@@ -102,7 +106,6 @@ const EXPECTED: Record<string, string> = {
   'model-defaults/route.ts GET': 'settingsView',
   'model-defaults/route.ts PUT': 'settingsManage',
   'norms/route.ts GET': 'settingsView',
-  'norms/route.ts PUT': 'settingsManage',
   'norms/verify/route.ts POST': 'settingsManage',
   'organizations/[organizationId]/storage/route.ts GET': 'organizationsView',
   'organizations/[organizationId]/storage/route.ts PUT': 'organizationsManage',
@@ -142,10 +145,7 @@ const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
 type HttpMethod = (typeof HTTP_METHODS)[number]
 const MUTATING: readonly HttpMethod[] = ['POST', 'PUT', 'PATCH', 'DELETE']
 
-const ROUTE_MODULES = import.meta.glob<Record<string, unknown>>([
-  './**/route.ts',
-  '!./answer-feedback/**',
-])
+const ROUTE_MODULES = import.meta.glob<Record<string, unknown>>('./**/route.ts')
 
 const PERMISSION_NAME = new Map<string, string>(
   Object.entries(PLATFORM_PERMISSIONS).map(([name, value]) => [value, name])

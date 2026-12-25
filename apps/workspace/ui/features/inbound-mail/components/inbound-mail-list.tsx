@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { CheckCircle2, CheckSquare, ChevronDown, History, Inbox as InboxGlyph, MailOpen, Mails, SearchX } from 'lucide-react'
+import { CheckCircle2, ChevronDown, History, Inbox as InboxGlyph, MailOpen, Mails, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -12,6 +12,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { SelectionToggle } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { INBOUND_MAIL_RESTORE_DAYS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import {
@@ -43,6 +44,7 @@ export interface InboundMailListProps {
   checked: ReadonlySet<string>
   selecting: boolean
   onStartSelection?: () => void
+  onEndSelection: () => void
   onCheckedChange: (mailId: string, checked: boolean) => void
   onFocusRow: (mailId: string) => void
   hrefFor: (mailId: string) => string
@@ -66,7 +68,7 @@ export interface InboundMailListProps {
   now?: number
 }
 
-// A thread's press is the quiet text of the dialog's „Ändern“: under the section's button it read as a second, competing one.
+// A thread's press stays quiet text, so it never competes with the section's button above it.
 const GROUP_LINK = 'text-muted-foreground hover:text-foreground touch-target h-auto shrink-0 p-0 text-xs'
 
 const ENTRIES = 'flex flex-col [&>*:last-child_li:last-child]:after:hidden'
@@ -115,19 +117,16 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
             {t('filters.handled')}
           </ToggleGroupItem>
         </ToggleGroup>
-        {status === 'waiting' && !props.selecting && (
+        {status === 'waiting' && (
           <div className="flex shrink-0 items-center gap-3">
-            {readyBatch.length > 1 && (
+            {!props.selecting && readyBatch.length > 1 && (
               <Button type="button" variant="inline" className={GROUP_LINK} onClick={() => props.onFileReady(readyBatch.map((mail) => mail.id))} data-testid="readiness-file-all">
                 {t(readyBatch.length < readyAll.length ? 'readiness.fileFirst' : 'readiness.fileAll', { count: readyBatch.length })}
               </Button>
             )}
-        {props.onStartSelection && (
-          <Button type="button" variant="secondary" size="sm" className="gap-1.5" onClick={props.onStartSelection} data-testid="selection-start">
-            <CheckSquare className="size-4" aria-hidden />
-            {t('bulk.start')}
-          </Button>
-        )}
+            {(props.selecting || props.onStartSelection) && (
+              <SelectionToggle selecting={props.selecting} onPress={props.selecting ? props.onEndSelection : props.onStartSelection} />
+            )}
           </div>
         )}
         </div>
@@ -239,7 +238,7 @@ function ListBody({
       return (
         <div className="box-content flex max-w-lg flex-col gap-6 px-4 pb-4 pt-2 sm:pb-6" data-testid="inbound-mail-never" /* one 512px width for its words and its panel */>
           {/* One column, one edge: the glyph, the words and the sheet stand on the column's left edge, where the title
-              and the tabs stand. Centred in the pane at 464px it was an edge of its own (round 3). */}
+              and the tabs stand. */}
           {/* One sentence says what to do, and the address with „Kopieren“ comes right after it: a first visit ends with
               the address in the clipboard. The redirect for an existing project address is the IT's, folded under it. */}
           <EmptyState
@@ -272,6 +271,11 @@ function ListBody({
       </div>
     )
   }
+  const loadMore = state.nextCursor && (
+    <BusyButton type="button" variant="secondary" size="sm" busy={loadingMore} busyLabel={t('loadMore')} onClick={onLoadMore}>
+      {t('loadMore')}
+    </BusyButton>
+  )
   if (sections.length === 0 && query !== '') {
     return (
       <div className="p-4">
@@ -282,11 +286,14 @@ function ListBody({
           description={t('search.noneHint')}
           data-testid="inbound-mail-no-match"
           action={
-            onQueryChange && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => onQueryChange('')}>
-                {t('search.clear')}
-              </Button>
-            )
+            <div className="flex flex-wrap justify-center gap-2">
+              {onQueryChange && (
+                <Button type="button" variant="secondary" size="sm" onClick={() => onQueryChange('')}>
+                  {t('search.clear')}
+                </Button>
+              )}
+              {loadMore}
+            </div>
           }
         />
       </div>
@@ -346,8 +353,7 @@ function ListBody({
   )
 
   return (
-    /* One rhythm: 32px between sections, 12px between a heading, a thread and a run of rows inside one. The gaps were
-       each block's own padding (36px over a heading, 24px after a thread, 4px after a run) and summed unevenly. */
+    /* One rhythm: the gaps between sections, headings, threads and runs of rows are set here, never as a block's own padding. */
     <div className="flex flex-col gap-8 pt-1 pb-3" data-testid="inbound-mail-sections">
       {blocksOf(sections).map((block) => {
         const head = block.head
@@ -397,13 +403,7 @@ function ListBody({
           </div>
         )
       })}
-      {state.nextCursor && (
-        <div className="flex justify-center px-3">
-          <BusyButton type="button" variant="secondary" size="sm" busy={loadingMore} busyLabel={t('loadMore')} onClick={onLoadMore}>
-            {t('loadMore')}
-          </BusyButton>
-        </div>
-      )}
+      {loadMore && <div className="flex justify-center px-3">{loadMore}</div>}
     </div>
   )
 }

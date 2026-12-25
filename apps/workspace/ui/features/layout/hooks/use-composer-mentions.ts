@@ -8,6 +8,8 @@ import { useMentionCandidates } from '@/features/collaboration/hooks/use-sharing
 import { findMentionQuery, type DraftMention, type MentionQuery } from '@/lib/mentions/mention-text'
 import { isAgentMentionId } from '@/lib/mentions/types'
 
+const NO_MENTIONS: DraftMention[] = []
+
 interface ComposerMentionsInput {
   currentSessionId: string | undefined
   canMention: boolean
@@ -21,7 +23,10 @@ export function useComposerMentions({
 }: ComposerMentionsInput) {
   const ensureSession = useChatStore((state) => state.ensureSession)
   const ensureConversationExists = useChatStore((state) => state._ensureConversationExists)
-  const [mentions, setMentions] = useState<DraftMention[]>([])
+  const chatMentions = useChatStore((state) => (currentSessionId ? state.composerMentions[currentSessionId] : undefined))
+  const setComposerMentions = useChatStore((state) => state.setComposerMentions)
+  const [beforeTheChat, setBeforeTheChat] = useState(NO_MENTIONS)
+  const mentions = currentSessionId ? (chatMentions ?? NO_MENTIONS) : beforeTheChat
   const [mentionQuery, setMentionQuery] = useState<MentionQuery | null>(null)
   const [mentionDismissed, setMentionDismissed] = useState(false)
   const [mentionRequested, setMentionRequested] = useState(false)
@@ -30,6 +35,22 @@ export function useComposerMentions({
     activeOptionId: null,
   })
   const mentionPickerRef = useRef<MentionPickerHandle>(null)
+
+  const setMentions = useCallback(
+    (next: DraftMention[]) =>
+      currentSessionId ? setComposerMentions(currentSessionId, next) : setBeforeTheChat(next),
+    [currentSessionId, setComposerMentions]
+  )
+  const beforeTheChatRef = useRef(beforeTheChat)
+  beforeTheChatRef.current = beforeTheChat
+  const takeMentionsInto = useCallback(
+    (startedChatId: string) => {
+      if (beforeTheChatRef.current.length === 0) return
+      setComposerMentions(startedChatId, beforeTheChatRef.current)
+      setBeforeTheChat(NO_MENTIONS)
+    },
+    [setComposerMentions]
+  )
 
   const {
     data: mentionData,
@@ -79,6 +100,7 @@ export function useComposerMentions({
     mentions,
     sendableMentions,
     setMentions,
+    takeMentionsInto,
     mentionQuery,
     setMentionQuery,
     setMentionDismissed,

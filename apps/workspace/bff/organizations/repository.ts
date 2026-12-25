@@ -1,5 +1,5 @@
 import 'server-only'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { organizations, type Organization } from '@/lib/db/schema/organizations'
@@ -43,25 +43,30 @@ export async function findOrganizations(
   return { organizations: rows.slice(0, capped), truncated: rows.length > capped }
 }
 
-export async function upsertOrganization(values: {
+export async function upsertOrganization(patch: {
   organizationId: string
-  displayName: string | null
-  defaultLocale: string | null
-  settings: Record<string, unknown>
-}): Promise<void> {
+  displayName?: string | null
+  defaultLocale?: string | null
+  settings?: Record<string, unknown>
+}): Promise<Organization> {
   const db = getDb()
-  const row = {
-    displayName: values.displayName,
-    defaultLocale: values.defaultLocale,
-    settings: values.settings,
-    updatedAt: new Date(),
-  }
-  await withTenant({ organizationId: values.organizationId }, () =>
+  const { organizationId, displayName, defaultLocale, settings } = patch
+  const [row] = await withTenant({ organizationId }, () =>
     db
       .insert(organizations)
-      .values({ workosOrganizationId: values.organizationId, ...row })
-      .onConflictDoUpdate({ target: organizations.workosOrganizationId, set: row }),
+      .values({ workosOrganizationId: organizationId, displayName, defaultLocale, settings })
+      .onConflictDoUpdate({
+        target: organizations.workosOrganizationId,
+        set: {
+          displayName,
+          defaultLocale,
+          ...(settings ? { settings: sql`${organizations.settings} || ${JSON.stringify(settings)}::jsonb` } : {}),
+          updatedAt: new Date(),
+        },
+      })
+      .returning(),
   )
+  return row
 }
 
 export async function placeOrganization(organizationId: string, homeCountry: HomeCountry): Promise<void> {

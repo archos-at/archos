@@ -31,12 +31,14 @@ const link = encodeCitationLink({ document: first[0]!, locus: first[0]!.loci[1]!
 
 vi.mock('./source-preview/source-document-dialog', () => ({
   SourceDocumentDialog: ({
+    open,
     citation,
     onClose,
   }: {
+    open: boolean
     citation: { document: { id: string } }
     onClose: () => void
-  }) => (
+  }) => open && (
     <div data-testid="document-dialog">
       {citation.document.id}
       <button type="button" onClick={onClose}>
@@ -85,6 +87,22 @@ describe('an answer arriving on a shared citation link', () => {
     await userEvent.click(screen.getByRole('button', { name: 'schließen' }))
 
     expect(screen.queryByTestId('document-dialog')).toBeNull()
+  })
+
+  test('following the link again after leaving the page opens the source again', async () => {
+    const answer = (
+      <AnswerCitations documents={first} anchorPrefix="src-m1-">
+        <p>Erste Antwort</p>
+      </AnswerCitations>
+    )
+    const visit = render(answer)
+    await userEvent.click(screen.getByRole('button', { name: 'schließen' }))
+    visit.unmount()
+    await Promise.resolve()
+
+    render(answer)
+
+    expect(screen.getByTestId('document-dialog')).toBeInTheDocument()
   })
 
   test('an answer that does not hold the linked document opens nothing', () => {

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientMessage, WireEvent } from '@/adapters/api/wire-v2'
@@ -61,7 +62,6 @@ vi.mock('@/features/layout/store', () => ({
     getState: () => ({
       ...layout.sources,
       knowledgeLayerAvailable: false,
-      activeSourcePreset: null,
       setEnabledDataSources: vi.fn(),
     }),
   },
@@ -69,8 +69,6 @@ vi.mock('@/features/layout/store', () => ({
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
 }))
-const runMessage = vi.hoisted(() => vi.fn())
-vi.mock('../lib/commissioned-run', () => ({ fetchRunMessage: runMessage }))
 const client = vi.hoisted(() => ({
   list: vi.fn().mockResolvedValue([]),
   get: vi.fn().mockResolvedValue(undefined),
@@ -84,6 +82,7 @@ const client = vi.hoisted(() => ({
   cutStoppedAnswer: vi.fn().mockResolvedValue(undefined),
   generateTitle: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
+  setTemporary: vi.fn(),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
 const switchChatConnector = vi.hoisted(() => vi.fn())
@@ -95,6 +94,8 @@ import { startSavingChats } from '../save-chats'
 import { resetUnsaved } from '../lib/unsaved-chats'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { chooseConnector, resetConnectorChoices } from '../lib/connector-choices'
+import { markConversationOnServer, resetConversationsOnServer } from '../conversation-on-server'
+import { resetTemporarySettling, setConversationTemporary } from '../lib/temporary-conversation'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
@@ -194,6 +195,27 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
+describe('a question while the temporary switch is being stored', () => {
+  afterEach(() => {
+    resetTemporarySettling()
+    resetConversationsOnServer()
+  })
+
+  it('is not asked once it was stopped while it waited', async () => {
+    markConversationOnServer(CONVERSATION)
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (conversation: { temporary: boolean }) => void
+    client.setTemporary.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    act(() => setConversationTemporary(CONVERSATION, true))
+
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    act(() => useChatStore.getState().stopStreaming())
+    await act(async () => store({ temporary: true }))
+
+    expect(sentOf('user_message')).toEqual([])
+  })
+})
+
 describe('a question while a connector is being switched off', () => {
   afterEach(resetConnectorChoices)
 
@@ -210,6 +232,36 @@ describe('a question while a connector is being switched off', () => {
     await act(async () => store({ connectors: [] }))
     await waitFor(() => expect(sentOf('user_message')).toHaveLength(1))
     expect(switchChatConnector).toHaveBeenCalledWith(CONVERSATION, { connectorId: 'drive', on: false })
+  })
+
+  it('is no turn the server could be asked for before it has gone out', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    expect(socket().options.openTurns()).toEqual([])
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(sentOf('user_message')).toHaveLength(1))
+    const turnId = sentOf('user_message')[0]!.message_id as string
+    deliver(retarget(answered.slice(0, 1), CONVERSATION, turnId))
+    expect(socket().options.openTurns()).toEqual([expect.objectContaining({ turnId })])
+  })
+
+  it('goes out over the same connection when the person looks at another chat meanwhile', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    const first = socket()
+    const other = conversationOf('00000000-0000-4000-8000-0000000000aa')
+    act(() => useChatStore.setState(({ conversations }) => ({ conversations: [...conversations, other], currentConversation: other })))
+    expect(first.close).not.toHaveBeenCalled()
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(first.sent).toContainEqual(expect.objectContaining({ type: 'user_message', text: 'Was liegt im Ordner?' })))
   })
 
   it('does not go out when the switch could not be stored: the turn ends and the chat says why', async () => {
@@ -820,11 +872,11 @@ describe('Stop', () => {
 })
 
 describe('a question for the asker', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
+  const hitl = wireEvents('turn-hitl.jsonl')
   const TURN = hitl[0]!.turn_id
   const HITL_CONVERSATION = hitl[0]!.conversation_id
 
-  it("answers a choice with the option's id, and follows the run the turn hands off to", async () => {
+  it("answers a choice with the option's id, and the turn goes on to its answer", async () => {
     const { result } = openTurn(hitl)
     deliver(hitl.filter((event) => event.seq <= 4))
     expect(result.current.pendingInteraction).toEqual({ turnId: TURN, interactionId: 'ask_01J9Z6', input: 'choice' })
@@ -845,11 +897,10 @@ describe('a question for the asker', () => {
       promptResponse: '1',
     })
 
-    runMessage.mockResolvedValue(null)
     deliver(hitl.filter((event) => event.seq > 4))
     const finish = hitl.find((event) => event.type === 'RUN_FINISHED')!
-    const runMessageId = finish.type === 'RUN_FINISHED' ? finish.result.run!.run_message_id : ''
-    expect(runMessage).toHaveBeenCalledWith(HITL_CONVERSATION, runMessageId)
+    const answered = finish.type === 'RUN_FINISHED' ? finish.result : undefined
+    expect(messages().at(-1)).toMatchObject({ id: answered?.message_id, content: answered?.text })
   })
 })
 

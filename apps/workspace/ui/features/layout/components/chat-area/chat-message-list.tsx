@@ -248,7 +248,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           }
                           onErrorDismiss={controller.dismissErrorCard}
                           onErrorRetry={controller.handleErrorRetry}
-                          showReasoning={controller.showReasoningSkills}
                           author={messageAuthorship?.author}
                           grouped={messageAuthorship?.grouped}
                           currentUserId={controller.currentUserId}
@@ -284,7 +283,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               }
                               endedAs={endedAs}
                               isRecoveryPending={isRecovering}
-                              enabledDataSources={turn?.question.enabledDataSources}
                               messageFiles={turn?.question.messageFiles}
                               userQuestion={turn?.question.content}
                               besidePrompt={endedOnPrompt || endsOnApproval(message)}
@@ -299,28 +297,10 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           </div>
                         )}
 
-                        {/* The questions this answer made askable, BELOW the
-                            answer and outside its surface — the product owner's
-                            ruling.
-                            Same column, same edges, same full width as the answer and
-                            the Herleitung; no new layout concept.
-
-                            LAST in the message column on purpose. A stage delivers
-                            this seconds after the answer, so it appears under a
-                            reader who is already reading — and it may do that without
-                            reserving space only because nothing sits below it to
-                            move. The other half of that guarantee (nothing below it
-                            in the THREAD either, the answer no longer streaming, the
-                            reader not already typing) is enforced where the stage
-                            arrives, in `lib/turn-projection.ts`. */}
-                        {/* One more chip beside them, decided in the browser: the
-                            offer to file this answer as an Aktenvermerk. It rides the
-                            rail rather than getting a surface of its own, because it
-                            is the same gesture the questions are (fill the composer,
-                            the reader presses send) and a second block under the
-                            answer would be a second thing to learn. Decided in the
-                            answer's row once it has settled, so the chip cannot
-                            appear mid-stream, and appears below the answer. */}
+                        {/* Last in the message column, and nothing below it in the thread
+                            either: the questions arrive seconds after the answer, under a
+                            reader who is already reading, and may move nothing. The offer to
+                            file the answer rides the same rail once the answer has settled. */}
                         {(message.stages?.followUps || fileNote) && !holdsDrawnDesign(message.cards) && (
                           <FollowUpsRail
                             items={message.stages?.followUps?.items}
@@ -355,17 +335,9 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   />
                 )}
 
-                {/* The thread is WAITING on a named person (spec MN-8). Without this
-                    mounted, the agent's silence has no explanation on screen, and
-                    "Ohne Antwort weitermachen" — the release that ADR-0034 names as the
-                    mitigation for its own worst risk, a wait nobody ever answers — has no
-                    affordance at all. The component existed, was tested and was
-                    screenshotted for a while before anything rendered it; unit-green is
-                    not reachable.
-
-                    Mutually exclusive with the hand-back offer by construction: this
-                    returns null once `pending` is empty, which is exactly when the offer
-                    becomes eligible. */}
+                {/* The thread is WAITING on a named person (spec MN-8), with the way to go
+                    on without them (ADR-0034). Never beside the hand-back offer, which
+                    needs an empty `pending`. */}
                 {/* Entrance owned here, like a thread row's: only a wait that
                             begins while the thread is open arrives; one already
                             pending when it opens is simply there. */}
@@ -387,10 +359,8 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   )}
                 </AnimatePresence>
 
-                {/* The colleague has answered and the agent is out of the loop — the one
-                    moment the thread is worth handing on, and until now the only
-                    transition with no affordance on screen (see HandbackOffer). Anchored
-                    here, directly under the answer it is about. */}
+                {/* The colleague has answered and the agent is out of the loop: the thread
+                    can be handed on, directly under the answer it is about. */}
                 <AnimatePresence initial={false}>
                   {controller.showHandback && handback && (
                     <motion.div

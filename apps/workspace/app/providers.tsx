@@ -13,6 +13,7 @@ import { AppConfigProvider, type AppConfig, useAppConfig } from '@/shared/contex
 import { useLayoutStore } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
 import { useUnsavedChats } from '@/features/chat/hooks/use-unsaved-chats'
+import { sourcesOfConversation } from '@/features/chat/lib/conversation-sources'
 import { useUnsentPages } from '@/features/documents/pages/hooks/use-unsent-pages'
 import type { ThemeMode } from '@/features/layout'
 import { I18nProvider, useLocale, type Locale } from '@/i18n'
@@ -79,7 +80,13 @@ const PostHogIdentitySync = (): null => {
 const useThemeEffect = (theme: ThemeMode): void => {
   useLayoutEffect(() => {
     const applyDark = (isDark: boolean): void => {
-      document.documentElement.classList.toggle('dark', isDark)
+      const root = document.documentElement
+      if (root.classList.contains('dark') !== isDark) {
+        root.setAttribute('data-theme-turning', '')
+        root.classList.toggle('dark', isDark)
+        void root.offsetHeight
+        root.removeAttribute('data-theme-turning')
+      }
       const color = isDark ? THEME_COLOR.dark : THEME_COLOR.light
       document
         .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
@@ -123,43 +130,34 @@ const useDataSourceSessionRestore = (): void => {
     const conversation = useChatStore.getState().currentConversation
     if (!conversation) return
 
-    const savedIds = conversation.enabledDataSourceIds
-    if (savedIds) {
-      const availableIds = new Set(availableDataSources.map((s) => s.id))
-      const validIds = savedIds.filter((id) => availableIds.has(id))
-      setEnabledDataSources(validIds)
-    }
-
+    setEnabledDataSources(sourcesOfConversation(conversation, availableDataSources))
     restoredRef.current = true
   }, [availableDataSources, conversationId, setEnabledDataSources])
 }
 
 const useThemePreferenceSync = (): void => {
   const setTheme = useLayoutStore((state) => state.setTheme)
-  const hydratedRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
-    void fetchUserPreferences()
-      .then((prefs) => {
-        if (!cancelled && isThemeMode(prefs.theme)) {
-          setTheme(prefs.theme)
-        }
-      })
-      .finally(() => {
-        hydratedRef.current = true
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [setTheme])
-
-  useEffect(() => {
-    return useLayoutStore.subscribe((state, prev) => {
-      if (!hydratedRef.current || state.theme === prev.theme) return
+    let chosenHere = false
+    let applyingSaved = false
+    const stopSaving = useLayoutStore.subscribe((state, prev) => {
+      if (applyingSaved || state.theme === prev.theme) return
+      chosenHere = true
       void patchUserPreferences({ theme: state.theme })
     })
-  }, [])
+    void fetchUserPreferences().then((prefs) => {
+      if (cancelled || chosenHere || !isThemeMode(prefs.theme)) return
+      applyingSaved = true
+      setTheme(prefs.theme)
+      applyingSaved = false
+    })
+    return () => {
+      cancelled = true
+      stopSaving()
+    }
+  }, [setTheme])
 }
 
 const ThemeWrapper = ({ children }: { children: ReactNode }): ReactNode => {

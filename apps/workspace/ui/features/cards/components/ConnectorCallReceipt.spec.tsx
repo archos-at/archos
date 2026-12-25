@@ -13,7 +13,7 @@ vi.mock('@/features/chat/store', () => {
   useChatStore.getState = () => state
   return { useChatStore }
 })
-vi.mock('@/features/chat/hooks/use-project-facts', () => ({
+vi.mock('@/hooks/use-project-facts', () => ({
   invalidateProjectFacts: vi.fn(),
   useProjectFacts: () => null,
 }))
@@ -78,6 +78,16 @@ describe('a call to a connector that waits for the person', () => {
     expect(await screen.findByTestId('connector-call-warning')).toHaveTextContent('could not be checked')
     expect(await button('Allow once')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull()
+  })
+
+  it('says why it asks although the tool is always allowed', async () => {
+    serve(shareCall())
+    serveConnector(drive({ setting: 'allow' }))
+    render(card)
+
+    expect(await screen.findByTestId('connector-call-asks-anyway')).toHaveTextContent(
+      'Asks despite “Always allow”: a chat that has read confidential sources asks before every use.'
+    )
   })
 
   it.each(['ask', 'allow', 'blocked'] as const)('hides „Always allow“ while the tool is set to %s', async (setting) => {

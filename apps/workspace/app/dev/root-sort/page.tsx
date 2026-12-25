@@ -99,7 +99,7 @@ export default function RootSortDevPage({
     body = <Review onlyUnsureStart={variant === 'unsure'} />
   }
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="bg-background min-h-dvh px-4 py-10 md:px-8">
         <p className="text-muted-foreground mb-4 font-mono text-xs">
           /dev/root-sort{label} — Stammordner-Sortierung

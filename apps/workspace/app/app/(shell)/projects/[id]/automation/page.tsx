@@ -2,13 +2,13 @@ import type { JSX } from 'react'
 import { type Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
+import { can } from '@/lib/authz/decide'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { isAutomationEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
-import { findProjectInOrg } from '@/lib/projects/repository'
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
-import { AutomationPanel } from '@/features/automation/components/automation-panel'
 import { skillsHrefFor } from '@/features/automation/lib/skills-moved'
+import { TasksPanel } from '@/features/tasks/components/tasks-panel'
 
 interface AutomationPageProps {
   params: Promise<{ id: string }>
@@ -37,21 +37,10 @@ export default async function AutomationPage({
       notFound()
     }
 
-    const project = await findProjectInOrg(id, session.organizationId)
-    if (!project) {
-      notFound()
-    }
-
-    let canManageJobs = false
-    try {
-      await requireProjectAccess(session, id, 'project:skills:manage')
-      canManageJobs = true
-    } catch {
-      // Read-only.
-    }
+    const canManageJobs = await can(session, 'project:skills:manage', { type: 'project', id })
 
     return (
-      <AutomationPanel
+      <TasksPanel
         projectId={id}
         canManageJobs={canManageJobs}
       />

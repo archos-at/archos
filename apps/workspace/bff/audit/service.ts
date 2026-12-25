@@ -4,23 +4,12 @@ import { createHmac } from 'node:crypto'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { getWorkOS } from '@/lib/workos/client'
 import type { AuthoredRefKind } from '@/lib/documents/document-authors'
-import { AUDIT_ACTIONS } from './schemas.mjs'
+import type { AUDIT_ACTIONS } from './schemas.mjs'
 import { DOCUMENT_NAME_KEYS, type AuditDocumentPlacement, type DocumentNameAction } from './document-names'
 
-export { AUDIT_ACTIONS }
-export {
-  DOCUMENT_NAME_ACTIONS,
-  DOCUMENT_NAME_KEYS,
-  UNRESTRICTED_NAME_ACTIONS,
-  filedInOf,
-  type AuditDocumentPlacement,
-  type DocumentNameAction,
-} from './document-names'
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
 export type AuditMetadata = Record<string, string | number | boolean>
-
-export type AuditActorType = 'user' | 'agent'
 
 export interface AuditAgentRef {
   kind: AuthoredRefKind
@@ -40,7 +29,7 @@ interface AuditEventFields {
   organizationId: string
   actor: AuditActor
   targetType: string
-  targetId?: string | null
+  targetId: string | null
   alsoTargets?: readonly { type: string; id: string | null | undefined }[]
   metadata?: Record<string, string | number | boolean | null | undefined>
   request?: Request

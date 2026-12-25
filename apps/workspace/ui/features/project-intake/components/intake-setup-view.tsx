@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -180,7 +181,7 @@ export function IntakeSetupView({
   const profileOnly = finished && view.mode !== 'closing'
   const step = profileOnly || (starting && asked === 'questions') ? 'profile' : asked
   const atStart = starting && step === 'reading'
-  const headless = profileOnly || (starting && (step === 'reading' || step === 'profile' || view.status === 'ready'))
+  const headless = profileOnly || (starting && (step === 'reading' || step === 'profile'))
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
     onDrop: onFiles,
     disabled: !dropping || step === 'filing',
@@ -262,23 +263,27 @@ export function IntakeSetupView({
           >
             {(stale || (!view.canDecide && !finished) || (finished && !profileOnly) || failedElsewhere) && (
               <div className="mx-auto mb-6 w-full max-w-[1040px] space-y-3">
-                {stale && (
-                  <Alert variant="destructive">
-                    <TriangleAlert aria-hidden />
-                    <AlertDescription className="text-current">
-                      <p>{t('errors.load')}</p>
-                      <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
-                        {t('errors.retry')}
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {!view.canDecide && !finished && (
-                  <Alert role="status">
-                    <Info aria-hidden />
-                    <AlertDescription>{t('header.readOnly')}</AlertDescription>
-                  </Alert>
-                )}
+                <Arrival>
+                  {stale && (
+                    <Alert variant="destructive">
+                      <TriangleAlert aria-hidden />
+                      <AlertDescription className="text-current">
+                        <p>{t('errors.load')}</p>
+                        <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+                          {t('errors.retry')}
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </Arrival>
+                <Arrival>
+                  {!view.canDecide && !finished && (
+                    <Alert role="status">
+                      <Info aria-hidden />
+                      <AlertDescription>{t('header.readOnly')}</AlertDescription>
+                    </Alert>
+                  )}
+                </Arrival>
                 {finished && !profileOnly && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
                 {failedElsewhere && (
                   <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />

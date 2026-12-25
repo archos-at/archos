@@ -13,7 +13,7 @@ import { formatShortDay, localCalendarDay } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { runJob, JobApiError, type RunJobOptions } from '@/adapters/api/jobs-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
+import { latestGrounded, newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
 import { runProblem } from '../lib/run-problem'
 import { RunLedger } from './run-ledger'
 import { TaskBasis } from './task-basis'
@@ -24,6 +24,7 @@ interface TaskPageProps {
   projectId: string
   task: TaskView
   lastRun: TaskRunView | null
+  lastGroundedRun: TaskRunView | null
   canManage: boolean
   onChanged: (task: TaskView) => void
   onDeleted: (taskId: string) => void
@@ -36,6 +37,7 @@ export function TaskPage({
   projectId,
   task,
   lastRun: lastProjectRun,
+  lastGroundedRun,
   canManage,
   onChanged,
   onDeleted,
@@ -50,7 +52,8 @@ export function TaskPage({
   const [refreshToken, setRefreshToken] = useState(0)
   const [ledgerRuns, setLedgerRuns] = useState<TaskRunView[] | null>(null)
   const lastRun = ledgerRuns ? (ledgerRuns[0] ?? null) : lastProjectRun
-  const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null)
+  const basedOn = latestGrounded(ledgerRuns ?? []) ?? lastGroundedRun
+  const newer = newerSinceRun(task.grounding, basedOn?.grounding ?? null)
 
   const onLedgerLoaded = useCallback((runs: TaskRunView[]) => setLedgerRuns(runs), [])
 
@@ -102,6 +105,7 @@ export function TaskPage({
         projectId={projectId}
         task={task}
         lastRun={lastRun}
+        exactFrom={basedOn}
         newerCount={newer.length}
         running={running}
         canManage={canManage}
@@ -109,7 +113,7 @@ export function TaskPage({
         onDeleted={onDeleted}
         onEdit={onEdit}
         onRunLatest={() => void run({ mode: 'latest' })}
-        onRunExact={() => lastRun && repeat(lastRun)}
+        onRunExact={() => basedOn && repeat(basedOn)}
       />
 
       <TaskTemplateOrigin projectId={projectId} task={task} canManage={canManage} onChanged={onChanged} onEdit={onEdit} />
@@ -126,6 +130,7 @@ export function TaskPage({
           canRepeat={canManage && task.enabled}
           onRepeat={repeat}
           onLoaded={onLedgerLoaded}
+          latestKnown={lastProjectRun}
         />
         {ledgerRuns && ledgerRuns.length > 0 && (
           <p className="text-meta text-muted-foreground" data-testid="task-page-runs-hint">{t('pane.runsHint')}</p>

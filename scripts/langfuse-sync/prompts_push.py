@@ -13,12 +13,13 @@ from pathlib import Path
 from typing import Any
 from typing import Protocol
 
+from agent.common.prompt_store import build_langfuse_client
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prompts_pull import FALLBACK_FILE  # noqa: E402
 from prompts_pull import PROMPT_NAME  # noqa: E402
 from prompts_pull import REPO_ROOT  # noqa: E402
 from prompts_pull import PromptApi as ReadApi  # noqa: E402
-from prompts_pull import build_client  # noqa: E402
 from prompts_pull import fetch_version  # noqa: E402
 
 EXIT_OK = 0
@@ -135,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_REFUSED
     args.label = args.label or "production"
 
-    client = build_client()
+    client = build_langfuse_client(timeout=None)
     if client is None:
         print(
             "prompts_push: LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY are not set; nothing was checked.",

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useSyncExternalStore, type FC, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { WhileOpen } from '@/components/ui/while-open'
 import { InPageAnchorProvider } from '@/shared/components/MarkdownRenderer/anchor-context'
 import {
   ExcerptSourceProvider,
@@ -34,6 +35,7 @@ import { InAppLink } from './InAppLink'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
 import { useChatStore } from '../store'
 import { draftDownloadHref, draftFileName, draftLinkPath } from '../lib/draft-links'
+import { createListeners } from '@/shared/utils/listeners'
 
 const NO_FILE_REFERENCES: FileReferenceResolver = () => null
 
@@ -128,9 +130,9 @@ export const AnswerCitations: FC<{
         </ExcerptSourceProvider>
       </InPageAnchorProvider>
       </FileReferenceProvider>
-      {linked.ref && (
-        <SourceDocumentDialog citation={linked.ref} onClose={linked.dismiss} />
-      )}
+      <WhileOpen value={linked.ref}>
+        {(citation, open) => <SourceDocumentDialog open={open} citation={citation} onClose={linked.dismiss} />}
+      </WhileOpen>
     </CitationScope>
   )
 }
@@ -169,7 +171,8 @@ const claim: { value: string | null; owner: number | null; dismissed: boolean } 
   owner: null,
   dismissed: false,
 }
-const listeners = new Set<() => void>()
+const { subscribe: subscribeToClaim, emit: notify } = createListeners()
+const holders = new Set<number>()
 
 let claimants = 0
 const nextClaimant = (): number => (claimants += 1)
@@ -181,16 +184,8 @@ const claimSnapshot = (): string =>
     ? claimKey(claim.value, claim.owner)
     : ''
 
-const subscribeToClaim = (listener: () => void): (() => void) => {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-const notify = (): void => listeners.forEach((listener) => listener())
-
 const claimLink = (id: number, value: string): void => {
+  holders.add(id)
   if (claim.value !== value) {
     claim.value = value
     claim.owner = id
@@ -203,7 +198,16 @@ const claimLink = (id: number, value: string): void => {
   notify()
 }
 
+/** Once no answer holds the link any more, following it again opens its source again. */
+const forgetUnheldLink = (): void => {
+  if (holders.size > 0) return
+  claim.value = null
+  claim.dismissed = false
+}
+
 const releaseLink = (id: number, value: string): void => {
+  holders.delete(id)
+  queueMicrotask(forgetUnheldLink)
   if (claim.value !== value || claim.owner !== id) return
   claim.owner = null
   notify()

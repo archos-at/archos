@@ -11,7 +11,7 @@ export type DiagramFilingState =
   | { kind: 'filing' }
   | { kind: 'filed'; documentId: string }
   | { kind: 'partial'; documentId: string }
-  | { kind: 'failed'; message: string }
+  | { kind: 'failed'; message: string; refused: boolean }
 
 export interface DiagramFiling {
   state: DiagramFilingState
@@ -19,6 +19,14 @@ export interface DiagramFiling {
   documentId: string | null
   canFile: boolean
   file: () => Promise<void>
+}
+
+const REFUSED_BYTES: ReadonlySet<number> = new Set([400, 413])
+
+function unquoted(scalar: string): string {
+  if (scalar.length < 2 || scalar[0] !== scalar.at(-1)) return scalar
+  if (scalar[0] === '"') return scalar.slice(1, -1).replace(/\\(["\\])/g, '$1')
+  return scalar[0] === "'" ? scalar.slice(1, -1).replaceAll("''", "'") : scalar
 }
 
 export function titleFromSource(source: string): string | null {
@@ -30,7 +38,9 @@ export function titleFromSource(source: string): string | null {
   for (i++; i < lines.length; i++) {
     const line = lines[i].trim()
     if (line.startsWith('---')) return title
-    if (title === null && line.startsWith('title:')) title = line.slice('title:'.length).trim().slice(0, 200) || null
+    if (title === null && line.startsWith('title:')) {
+      title = unquoted(line.slice('title:'.length).trim()).trim().slice(0, 200) || null
+    }
   }
   return null
 }
@@ -82,7 +92,7 @@ export function useDiagramFiling({
     } catch (error) {
       console.debug('[diagrams] filing failed', error)
       const message = error instanceof DiagramFilingError && error.serverMessage !== null ? error.serverMessage : t('file.failed')
-      setState({ kind: 'failed', message })
+      setState({ kind: 'failed', message, refused: error instanceof DiagramFilingError && REFUSED_BYTES.has(error.status) })
     }
   }, [target, fileSvg, renderFileSvg, prepareSketch, edited, source, title, t])
 

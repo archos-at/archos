@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { readStored, writeStored } from '../lib/stored-values'
 
 const BRIEF_STORAGE_KEY = 'files.brief.collapsed'
 
@@ -11,21 +12,12 @@ export function useBriefCollapsed(phone = false): readonly [boolean, (next: bool
       setCollapsed(true)
       return
     }
-    try {
-      if (window.localStorage.getItem(BRIEF_STORAGE_KEY) === '0') setCollapsed(false)
-    } catch {
-      // Storage unavailable — the choice holds for this visit.
-    }
+    if (readStored(BRIEF_STORAGE_KEY) === '0') setCollapsed(false)
   }, [phone])
   const select = useCallback(
     (next: boolean) => {
       setCollapsed(next)
-      if (phone) return
-      try {
-        window.localStorage.setItem(BRIEF_STORAGE_KEY, next ? '1' : '0')
-      } catch {
-        // As above.
-      }
+      if (!phone) writeStored(BRIEF_STORAGE_KEY, next ? '1' : '0')
     },
     [phone]
   )

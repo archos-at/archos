@@ -24,11 +24,9 @@ export const GET = internalApiRoute(
     return {
       enabled,
       features: {
-        deepResearch: false,
         tasks: entitlement.tasks,
         folderCards,
         licensedSeam: entitlement.licensedText,
-        timeEditions: true,
       },
     }
   },

@@ -14,7 +14,7 @@ import {
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { filingBarEntries, type FilingFolderSuggestion } from '../lib/filing-suggestions'
-import { useFilingDecision, useFilingSuggestionsContext, useLightWhile } from './filing-suggestion'
+import { leftFilesBehind, useFilingDecision, useFilingSuggestionsContext, useLightWhile } from './filing-suggestion'
 
 export function FilingBar({
   entries,
@@ -81,7 +81,7 @@ function FilingBarLine({
       <SuggestionActions>
         {decision.outcome ? (
           <SuggestionNote
-            tone={decision.status === 'failed' ? 'error' : 'default'}
+            tone={leftFilesBehind(decision.status) ? 'error' : 'default'}
             title={decision.failure ?? undefined}
             data-testid="filing-outcome"
           >

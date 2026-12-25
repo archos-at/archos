@@ -138,7 +138,7 @@ function acceptedAudienceOf(aud: unknown, accepted: readonly string[]): URL | nu
   return match ? new URL(match) : null
 }
 
-function keysUnavailable(error: unknown): boolean {
+export function keysUnavailable(error: unknown): boolean {
   if (error instanceof OAuthError) return false
   if (!(error instanceof joseErrors.JOSEError)) return true
   return error instanceof joseErrors.JWKSTimeout || error instanceof joseErrors.JWKSInvalid || error.code === joseErrors.JOSEError.code

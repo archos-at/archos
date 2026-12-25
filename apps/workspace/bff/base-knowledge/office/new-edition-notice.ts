@@ -1,5 +1,6 @@
 import 'server-only'
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
+import { userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import { withTenant } from '@/lib/db/tenant-context'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { openRecipientsOfGroup } from '@/lib/inbox/repository'
@@ -25,8 +26,12 @@ export const NEW_EDITION_MAX_PROJECTS = 200
 
 const NAMED_PROJECTS = 5
 
-export interface ProjectBindings {
+interface NamedProject {
+  id: string
   name: string
+}
+
+export interface ProjectBindings extends NamedProject {
   bindings: BindingNorms
 }
 
@@ -35,7 +40,7 @@ export interface AffectedNorm {
   subject: string
   entryId: string
   standing: BindingStanding
-  projects: string[]
+  projects: NamedProject[]
 }
 
 export function affectedNorms(works: readonly (readonly StoredEntry[])[], projects: readonly ProjectBindings[]): AffectedNorm[] {
@@ -50,16 +55,21 @@ export function affectedNorms(works: readonly (readonly StoredEntry[])[], projec
       if (!standing?.newer) continue
       const anchorId = `${key}@${standing.startsOn ?? standing.editionLabel}`
       const norm = affected.get(anchorId) ?? { anchorId, subject: newest.values.designation ?? designation, entryId: newest.editionId, standing, projects: [] }
-      norm.projects.push(project.name)
+      norm.projects.push({ id: project.id, name: project.name })
       affected.set(anchorId, norm)
     }
   }
   return [...affected.values()]
 }
 
-function excerptOf(names: readonly string[]): string {
+async function projectsNamedTo(organizationId: string, recipientUserId: string, projects: readonly NamedProject[]): Promise<string | null> {
+  const names: string[] = []
+  for (const project of projects) {
+    if (names.length > NAMED_PROJECTS) break
+    if (await userHoldsProjectPermissionStrict({ organizationId }, project.id, recipientUserId, 'project:view')) names.push(project.name)
+  }
   const shown = names.slice(0, NAMED_PROJECTS).join(', ')
-  return names.length > NAMED_PROJECTS ? `${shown} …` : shown
+  return names.length > NAMED_PROJECTS ? `${shown} …` : shown || null
 }
 
 function viaOf({ via }: BindingStanding): string | null {
@@ -81,12 +91,12 @@ async function activeProjectBindings(organizationId: string): Promise<ActiveProj
   for (const project of active.slice(0, NEW_EDITION_MAX_PROJECTS)) {
     const context = await knowledgeContextForTurn(organizationId, project.id, undefined, null, 'run')
     if (context.gate.state === 'knowledge_unavailable') unread += 1
-    else projects.push({ name: project.name, bindings: bindingNormsOf(context.uses) })
+    else projects.push({ id: project.id, name: project.name, bindings: bindingNormsOf(context.uses) })
   }
   return { projects, unread }
 }
 
-async function openNotices(organizationId: string, groupKeys: readonly string[], recipients: number): Promise<Set<string>> {
+async function openNotices(organizationId: string, groupKeys: readonly string[], recipients: readonly string[]): Promise<Set<string>> {
   const open = new Set<string>()
   for (const groupKey of groupKeys) {
     for (const recipientUserId of await openRecipientsOfGroup(organizationId, groupKey, recipients)) open.add(`${recipientUserId}\n${groupKey}`)
@@ -124,29 +134,29 @@ export async function noticeNewEditions(organizationId: string): Promise<NewEdit
     const groupKey = inboxGroupKey(NEW_EDITION_NOTICE, 'organization', organizationId, norm.anchorId)
     return recipients.map((recipientUserId) => ({ norm, groupKey, recipientUserId }))
   })
-  const open = await openNotices(organizationId, [...new Set(candidates.map((candidate) => candidate.groupKey))], recipients.length)
-  const emissions: InboxEmission[] = candidates
-    .filter((candidate) => !open.has(`${candidate.recipientUserId}\n${candidate.groupKey}`))
-    .map(({ norm, groupKey, recipientUserId }) => {
-      const via = viaOf(norm.standing)
-      return {
-        organizationId,
-        recipientUserId,
-        type: NEW_EDITION_NOTICE,
-        resourceType: 'organization',
-        resourceId: organizationId,
-        anchorId: norm.anchorId,
-        actorUserId: null,
-        groupKey,
-        payload: {
-          subject: norm.subject,
-          entryId: norm.entryId,
-          related: norm.standing.editionLabel,
-          excerpt: excerptOf(norm.projects),
-          ...(via ? { variant: 'via', via } : {}),
-        },
-      }
+  const open = await openNotices(organizationId, [...new Set(candidates.map((candidate) => candidate.groupKey))], recipients)
+  const emissions: InboxEmission[] = []
+  for (const { norm, groupKey, recipientUserId } of candidates) {
+    if (open.has(`${recipientUserId}\n${groupKey}`)) continue
+    const via = viaOf(norm.standing)
+    emissions.push({
+      organizationId,
+      recipientUserId,
+      type: NEW_EDITION_NOTICE,
+      resourceType: 'organization',
+      resourceId: organizationId,
+      anchorId: norm.anchorId,
+      actorUserId: null,
+      groupKey,
+      payload: {
+        subject: norm.subject,
+        entryId: norm.entryId,
+        related: norm.standing.editionLabel,
+        excerpt: await projectsNamedTo(organizationId, recipientUserId, norm.projects),
+        ...(via ? { variant: 'via', via } : {}),
+      },
     })
+  }
   if (emissions.length > 0) await emitInboxItems(emissions)
   return { newer: affected.length, notified: emissions.length, resolved }
 }

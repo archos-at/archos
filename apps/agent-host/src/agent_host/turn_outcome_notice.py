@@ -9,7 +9,6 @@ from agent.common.wire_v2 import RunFinishedBody
 OUTCOME_OF_TERMINAL = {
     "answered": "answered",
     "refused": "refused",
-    "handed_off": "handed_off",
     "cancelled": "stopped",
     "awaiting_input": "answered",
 }

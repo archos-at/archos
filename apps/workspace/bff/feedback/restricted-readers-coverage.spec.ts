@@ -6,7 +6,7 @@ import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it, vi } from 'vitest'
 import { getDb } from '@/lib/db'
-import { calleeName, callsTo, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
+import { calleeName, callsTo, fileMatches, fileNames, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
 import { srcKey } from '@/test-utils/source-tree'
 import { tokenizeSql, type SqlToken } from '@/test-utils/sql-statements'
 import { NO_RATINGS_FILTERS, type FeedbackQuery } from './filters'
@@ -64,7 +64,7 @@ interface Code {
 interface Scan {
   readers: Map<string, Unit>
   byName: Map<string, Unit[]>
-  units: Unit[]
+  platformUnits: Unit[]
 }
 
 function unitsOf(rel: string, source: ts.SourceFile): Unit[] {
@@ -167,33 +167,37 @@ function asksRule(unit: Unit): boolean {
   return names.some((name) => RULE_NAMES.has(name)) || scopedToContentBearing(unit.node)
 }
 
+const MAY_READ_WORDS = /answer_?feedback|voteScope|upsertFeedbackScore/i
+const PLATFORM_ACCESS = 'withPlatformAccess'
+
 const ROUTE_EXPORTS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 
 function scan(): Scan {
   const readers = new Map<string, Unit>()
   const byName = new Map<string, Unit[]>()
-  const units: Unit[] = []
+  const platformUnits: Unit[] = []
   for (const file of productionSources()) {
-    const rel = srcKey(file)
-    for (const unit of unitsOf(rel, parseSource(file))) {
-      units.push(unit)
+    const mayReadWords = fileMatches(file, MAY_READ_WORDS)
+    const units = unitsOf(srcKey(file), parseSource(file))
+    if (fileNames(file, [PLATFORM_ACCESS])) platformUnits.push(...units)
+    for (const unit of units) {
       const short = unit.name.split('.').pop() ?? unit.name
       if (!ROUTE_EXPORTS.has(short)) byName.set(short, [...(byName.get(short) ?? []), unit])
-      if (readsWords(unit)) readers.set(unit.key, unit)
+      if (mayReadWords && readsWords(unit)) readers.set(unit.key, unit)
     }
   }
-  return { readers, byName, units }
+  return { readers, byName, platformUnits }
 }
 
-function reachedFromPlatformAccess({ units, byName }: Scan): Set<string> {
+function reachedFromPlatformAccess({ platformUnits, byName }: Scan): Set<string> {
   const reached = new Set<string>()
   const queue: string[] = []
-  for (const unit of units) {
+  for (const unit of platformUnits) {
     walk(unit.node, (node) => {
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === 'withPlatformAccess'
+        node.expression.text === PLATFORM_ACCESS
       ) {
         for (const argument of node.arguments.slice(1)) queue.push(...identifiersOf(argument))
       }
@@ -268,8 +272,9 @@ const RULE_SQL = 'not feedback_restricted_use(f.organization_id, f.message_id, f
 const renderSql = (fragment: SQL) => new PgDialect().sqlToQuery(fragment).sql
 
 describe('the restricted-use rule, as the readers send it to the database', () => {
-  it('voteScope adds the rule only for content-bearing reads', () => {
+  it('voteScope adds the rule for content-bearing reads and for a word search, which even a count would answer', () => {
     expect(renderSql(voteScope(ALL, { contentBearing: true }))).toContain(RULE_SQL)
+    expect(renderSql(voteScope({ ...ALL, ratings: { ...NO_RATINGS_FILTERS, query: 'Honorar' } }))).toContain(RULE_SQL)
     expect(renderSql(voteScope(ALL))).not.toContain(RULE_SQL)
   })
 

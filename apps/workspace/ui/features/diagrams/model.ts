@@ -220,6 +220,8 @@ export function mapFromMindmap(db: Record<string, unknown>): MapModel | null {
 
 const NOTE_LINE_TYPE = 2
 
+const CONDITIONAL_LINE_TYPES = new Set([12, 15, 19, 27, 30, 32])
+
 const REPLY_LINE_TYPES = new Set([1, 4, 6, 25, 51, 52, 53, 54, 55, 56, 57, 58])
 
 export function handoffFromSequence(db: Record<string, unknown>): HandoffModel | null {
@@ -232,7 +234,7 @@ export function handoffFromSequence(db: Record<string, unknown>): HandoffModel |
   const known = new Set(parties.map((party) => party.id))
   const steps: HandoffModel['steps'] = []
   for (const m of entries(call(db, 'getMessages')).map(record)) {
-    if (Number(m.type) === NOTE_LINE_TYPE) return null
+    if (Number(m.type) === NOTE_LINE_TYPE || CONDITIONAL_LINE_TYPES.has(Number(m.type))) return null
     if (!known.has(text(m.from)) || !known.has(text(m.to))) continue
     const label = plainLabel(text(m.message))
     if (label === null) return null

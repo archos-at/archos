@@ -28,9 +28,9 @@ def _client(app):
 
 
 @pytest.mark.asyncio
-async def test_fail_open_on_backend_error():
+async def test_a_failed_read_is_no_document_without_readings():
     ingestor = MagicMock()
-    ingestor.get_document_visual_details.side_effect = RuntimeError("chroma down")
+    ingestor.get_document_visual_details.side_effect = ConnectionError("qdrant unreachable")
     app = _make_app(ingestor)
     try:
         async with _client(app) as client:
@@ -38,8 +38,7 @@ async def test_fail_open_on_backend_error():
     finally:
         clear_active_ingestor()
 
-    assert res.status_code == 200
-    assert res.json() == {"details": []}
+    assert res.status_code == 503
 
 
 @pytest.mark.asyncio
@@ -61,4 +60,4 @@ async def test_reads_as_the_office_the_bff_names(monkeypatch):
         clear_active_ingestor()
 
     assert named.json() == {"details": [{"office": True}]}
-    assert unnamed.json() == {"details": []}, "a project scope with no office is refused, never read unfiltered"
+    assert unnamed.status_code == 503, "a project scope with no office is refused, never read unfiltered"

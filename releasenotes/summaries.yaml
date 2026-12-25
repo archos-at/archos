@@ -1,6 +1,6 @@
 # The weekly summaries: the whole of the public changelog on the website
 # (/changelog/). Keyed by the group id the changelog uses: an ISO week like
-# 2026-W39, or a version like 1.2.0 once releases are tagged.
+# 2026-W39.
 #
 # The public page shows these and nothing else (ADR-0156). Every note of the
 # week is in the app's "What's new" for signed-in members; the summary is what

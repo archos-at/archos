@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_QUOTE_MAX_CHARS, licenceMarkFields, licenceMarkOf, termsAfter, textUseOf } from './text-use'
+import { DEFAULT_QUOTE_MAX_CHARS, licenceMarkOf, termsAfter, textUseOf } from './text-use'
 
 const NOW = new Date('2026-11-10T08:00:00.000Z')
 
@@ -50,15 +50,6 @@ describe('whether a copy’s text may be used', () => {
 })
 
 describe('the licence mark a copy’s points carry', () => {
-  it('states the AI processing attestation and the quote cap in the payload’s own spelling', () => {
-    const attested = { aiProcessingAttestedBy: 'u', aiProcessingAttestedAt: '2026-11-01T00:00:00.000Z', quoteMaxChars: 300 }
-    expect(licenceMarkFields(licenceMarkOf('licensed', attested, true))).toEqual({
-      licence_class: 'licensed',
-      ai_processing_attested: true,
-      quote_max_chars: 300,
-    })
-  })
-
   it('falls back to the seam’s default cap and reads an unattested copy as not attested', () => {
     expect(licenceMarkOf('licensed', { quoteMaxChars: 0 }, true)).toEqual({
       licenceClass: 'licensed',

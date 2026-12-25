@@ -278,15 +278,6 @@ def chat_tool_refs() -> list[str]:
     return [declaration.name for declaration in declared_tools() if declaration.chat and declaration.built_by_nat]
 
 
-def chat_tool_names() -> list[str]:
-    return [
-        name
-        for declaration in declared_tools()
-        if declaration.chat
-        for name in ([member.name for member in declaration.members] or [declaration.name])
-    ]
-
-
 def not_script_callable() -> frozenset[str]:
     return frozenset(
         name

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ChevronRight, FileCode2, FileText, Folder, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { cn } from '@/lib/utils'
@@ -43,46 +44,48 @@ function TreeRow({ node, depth, ...props }: SkillFolderTreeProps & { node: TreeN
 
   if (node.type === 'folder') {
     return (
-      <li role="treeitem" aria-expanded={open} aria-selected={false}>
-        <div className={cn(ROW, 'hover:bg-hover')} style={indent}>
-          <button
-            type="button"
-            className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
-            data-testid={`skill-folder-toggle-${node.path}`}
-            onClick={() => setOpen((value) => !value)}
-            aria-label={t(open ? 'skills.page.collapse' : 'skills.page.expand', { folder: node.path })}
-          >
-            <ChevronRight
-              aria-hidden
-              className={cn(
-                'text-muted-foreground size-3.5 shrink-0 transition-transform duration-quick motion-reduce:transition-none',
-                open && 'rotate-90'
-              )}
-            />
-            <Folder aria-hidden className="text-muted-foreground size-4 shrink-0" />
-            <span className="truncate font-medium">{node.name}/</span>
-          </button>
-          {props.canEdit ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground size-7"
-              data-testid={`skill-folder-add-${node.path}`}
-              onClick={() => props.onAdd(`${node.path}/`)}
-              aria-label={t('skills.page.addFileIn', { folder: `${node.path}/` })}
+      <Collapsible asChild open={open}>
+        <li role="treeitem" aria-expanded={open} aria-selected={false}>
+          <div className={cn(ROW, 'hover:bg-hover')} style={indent}>
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
+              data-testid={`skill-folder-toggle-${node.path}`}
+              onClick={() => setOpen((value) => !value)}
+              aria-label={t(open ? 'skills.page.collapse' : 'skills.page.expand', { folder: node.path })}
             >
-              <Plus aria-hidden className="size-3.5" />
-            </Button>
-          ) : null}
-        </div>
-        {open ? (
-          <ul role="group" className="flex flex-col gap-px">
-            {node.children.map((child) => (
-              <TreeRow key={child.path} node={child} depth={depth + 1} {...props} />
-            ))}
-          </ul>
-        ) : null}
-      </li>
+              <ChevronRight
+                aria-hidden
+                className={cn(
+                  'text-muted-foreground size-3.5 shrink-0 transition-transform duration-quick motion-reduce:transition-none',
+                  open && 'rotate-90'
+                )}
+              />
+              <Folder aria-hidden className="text-muted-foreground size-4 shrink-0" />
+              <span className="truncate font-medium">{node.name}/</span>
+            </button>
+            {props.canEdit ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground size-7"
+                data-testid={`skill-folder-add-${node.path}`}
+                onClick={() => props.onAdd(`${node.path}/`)}
+                aria-label={t('skills.page.addFileIn', { folder: `${node.path}/` })}
+              >
+                <Plus aria-hidden className="size-3.5" />
+              </Button>
+            ) : null}
+          </div>
+          <CollapsibleContent>
+            <ul role="group" className="flex flex-col gap-px">
+              {node.children.map((child) => (
+                <TreeRow key={child.path} node={child} depth={depth + 1} {...props} />
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </li>
+      </Collapsible>
     )
   }
 

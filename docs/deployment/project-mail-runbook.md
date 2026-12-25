@@ -144,7 +144,5 @@ without a successor.
    filed directly into an E-Mail-Verlauf, with a notice to them), waiting in the
    E-Mail-Eingang (an outsider's unconfirmed mail is a row like any other), or
    folded under „Automatisch“. Waiting mail from outside the office expires
-   after 14 days; dismissed and expired parts can be restored for 7 days (an
-   outsider's expired mail cannot, nor a dismissed part of an outsider's mail
-   whose domain did not confirm it).
+   after 14 days; dismissed and expired parts can be restored for 7 days.
 5. An auto-reply or a delivery report is dropped on purpose (`inbound_mail_dropped`).

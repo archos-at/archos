@@ -78,7 +78,7 @@ beforeEach(() => {
     }),
     http.get('/api/documents/:id/page', () => HttpResponse.json({ page: createdPage({ id }) })),
     http.post('/api/documents/:id/bin', ({ params }) => {
-      written.binned = params.id
+      if (params.id === id) written.binned = params.id
       return HttpResponse.json({ documentId: params.id, binEntryId: 'b-1', purgeAfter: '2027-01-23T09:00:00.000Z' })
     }),
   )
@@ -167,10 +167,10 @@ describe('the sheet of a page that is being made', () => {
 
   it('keeps what was written when it is left before the page is there', async () => {
     await ask()
-    await userEvent.keyboard('Protokoll{Enter}Anwesend: alle{Escape}')
+    await userEvent.keyboard('Protokoll{Enter}Anwesend: alle{Enter}Thema: Dach{Escape}')
     route.release()
     await waitFor(() => expect(kept).toHaveBeenCalledWith(expect.objectContaining({ id, title: 'Protokoll' })))
-    expect(written).toMatchObject({ title: 'Protokoll.md', text: { markdown: 'Anwesend: alle\n', ifMatch: 'h1' } })
+    expect(written).toMatchObject({ title: 'Protokoll.md', text: { markdown: 'Anwesend: alle\n\nThema: Dach\n', ifMatch: 'h1' } })
     expect(written.binned).toBeUndefined()
     expect(opened).not.toHaveBeenCalled()
   })

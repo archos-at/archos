@@ -51,7 +51,7 @@ export function ProjectLifecycleCard({
       <RaisedCardBody className="space-y-4 p-6">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-foreground text-sm font-medium">{t('lifecycle.card.heading')}</h2>
-          <ProjectStatusChip status={status} outcome={lifecycle.closedOutcome} size="sm" />
+          <ProjectStatusChip status={status} outcome={lifecycle.closedOutcome} />
         </div>
 
         <LifecycleTrack current={status} />

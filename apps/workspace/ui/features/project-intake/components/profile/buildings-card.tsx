@@ -1,8 +1,9 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useState } from 'react'
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Badge } from '@/components/ui/badge'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -73,27 +74,29 @@ export function BuildingsCard({ buildings, proposals, derivations, canDecide, bu
         )}
       </header>
       <ul>
-        {buildings.map((building) => (
-          <BuildingRow
-            key={building.id}
-            building={building}
-            derivation={derivations.find((candidate) => candidate.buildingId === building.id) ?? null}
-            editing={editing === building.id}
-            canDecide={canDecide}
-            busy={busy}
-            onEdit={(open) => setEditing(open ? building.id : null)}
-            onRename={(name) => onChangeBuilding({ action: 'rename', buildingId: building.id, name })}
-            onRemove={
-              removable
-                ? () => {
-                    setRemoving(building)
-                    setAsking(true)
-                  }
-                : undefined
-            }
-            onAnswer={onAnswer}
-          />
-        ))}
+        <PresentRows>
+          {buildings.map((building) => (
+            <BuildingRow
+              key={building.id}
+              building={building}
+              derivation={derivations.find((candidate) => candidate.buildingId === building.id) ?? null}
+              editing={editing === building.id}
+              canDecide={canDecide}
+              busy={busy}
+              onEdit={(open) => setEditing(open ? building.id : null)}
+              onRename={(name) => onChangeBuilding({ action: 'rename', buildingId: building.id, name })}
+              onRemove={
+                removable
+                  ? () => {
+                      setRemoving(building)
+                      setAsking(true)
+                    }
+                  : undefined
+              }
+              onAnswer={onAnswer}
+            />
+          ))}
+        </PresentRows>
       </ul>
       {proposals.length > 0 && (
         <ProposedBuildings proposals={proposals} canDecide={canDecide} busy={busy} onChangeBuilding={onChangeBuilding} />
@@ -224,6 +227,7 @@ function BuildingFacts({ derivation, onAnswer }: { derivation: DerivationReview 
 }
 
 interface BuildingRowProps {
+  ref?: Ref<HTMLLIElement>
   building: IntakeBuilding
   derivation: DerivationReview | null
   editing: boolean
@@ -235,10 +239,11 @@ interface BuildingRowProps {
   onAnswer: () => void
 }
 
-function BuildingRow({ building, derivation, editing, canDecide, busy, onEdit, onRename, onRemove, onAnswer }: BuildingRowProps): JSX.Element {
+function BuildingRow({ ref, building, derivation, editing, canDecide, busy, onEdit, onRename, onRemove, onAnswer }: BuildingRowProps): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   return (
     <li
+      ref={ref}
       className="border-border/60 flex flex-col gap-2 border-t px-4 py-3 md:min-h-[46px] md:flex-row md:items-center md:gap-3.5 md:px-[18px] md:py-2"
       data-testid={`profile-building-${building.id}`}
     >

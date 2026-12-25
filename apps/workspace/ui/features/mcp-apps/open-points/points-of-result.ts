@@ -25,16 +25,29 @@ const pointFields = z.object({
 const pointSchema = pointFields.extend({ documentName: z.string() })
 export type Point = z.infer<typeof pointSchema>
 
-const listSchema = z.object({ marks: z.array(pointSchema), nextCursor: z.string().nullable() })
+/** A point handed over from an answer: it stands on no document, so there is no sheet to draw for it. */
+const looseSchema = pointFields.pick({ id: true, body: true, status: true, assigneeName: true, dueOn: true }).extend({ url: z.string().optional() })
+export type LoosePoint = z.infer<typeof looseSchema>
+
+const listSchema = z.object({
+  marks: z.array(pointSchema),
+  issues: z.array(looseSchema).default([]),
+  issuesNotListed: z.number().default(0),
+  nextCursor: z.string().nullable(),
+})
 export interface PointPage {
   points: Point[]
+  loose: LoosePoint[]
+  looseNotListed: number
   nextCursor: string | null
 }
 
 export function pointsOfResult(result: Pick<CallToolResult, 'structuredContent' | 'isError'>): PointPage | null {
   if (result.isError) return null
   const parsed = listSchema.safeParse(result.structuredContent)
-  return parsed.success ? { points: parsed.data.marks, nextCursor: parsed.data.nextCursor } : null
+  if (!parsed.success) return null
+  const { marks, issues, issuesNotListed, nextCursor } = parsed.data
+  return { points: marks, loose: issues, looseNotListed: issuesNotListed, nextCursor }
 }
 
 export function changedPointOf(result: Pick<CallToolResult, 'structuredContent'>): z.infer<typeof pointFields> | null {
@@ -70,4 +83,4 @@ export const onSameSheet = (one: Point, other: Point): boolean => one.documentId
 export const placeOf = ({ x, y, w, h }: Point): PageBox | null =>
   typeof x === 'number' && typeof y === 'number' ? { x, y, w: w ?? 0, h: h ?? 0 } : null
 
-export const isLate = (point: Point, today: string): boolean => !isClosed(point) && point.dueOn !== null && point.dueOn < today
+export const isLate = (point: Pick<Point, 'status' | 'dueOn'>, today: string): boolean => !isClosed(point) && point.dueOn !== null && point.dueOn < today

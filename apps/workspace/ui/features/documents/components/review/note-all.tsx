@@ -2,7 +2,9 @@
 
 import { ChevronRight } from 'lucide-react'
 import { useState, type JSX, type ReactNode } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -93,9 +95,21 @@ export function NoteAll({
     (group
       ? t('review.revisionChanges.bulk.recorded', { count: notes, label: group.label, day })
       : t('review.revisionChanges.bulk.recordedAll', { count: notes, day }))
+  const failure = (
+    <Arrival>
+      {state === 'failed' && (
+        <p role="alert" className="text-destructive mt-2 text-xs">
+          {t('review.balls.noteFailed')}
+        </p>
+      )}
+    </Arrival>
+  )
   const confirm =
     guarded === null ? (
-      trigger
+      <span className="flex flex-col items-end">
+        {trigger}
+        {failure}
+      </span>
     ) : (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
@@ -108,11 +122,7 @@ export function NoteAll({
           <p className="text-muted-foreground mt-1 text-xs">
             {t('review.balls.noteAllBody', { count: notes })} <span className="text-warning font-medium">{guarded}</span> {recorded || null}
           </p>
-          {state === 'failed' && (
-            <p role="alert" className="text-destructive mt-2 text-xs">
-              {t('review.balls.noteFailed')}
-            </p>
-          )}
+          {failure}
           <div className="mt-3 flex gap-2">
             <Button type="button" size="sm" disabled={state === 'sending'} onClick={() => void note()} data-attr="review-note-all-confirm">
               {t('review.balls.noteSome', { count: notes })}
@@ -181,25 +191,27 @@ export function ChangeGroups<T extends Change>({
         const label = groupLabel(t, group)
         const expanded = open === group.key
         return (
-          <li key={group.key} className="group/area shadow-[inset_0_1px_0_var(--border)] first:shadow-none" data-testid="review-change-group">
-            <div className="flex min-h-11 items-center gap-2 pr-3">
-              <button
-                type="button"
-                aria-expanded={expanded}
-                onClick={() => setOpen(expanded ? null : group.key)}
-                data-attr="review-change-group-toggle"
-                className="hover:bg-hover focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 items-center gap-2 pl-4 text-left text-[13px] focus-visible:ring-2"
-              >
-                <ChevronRight className={cn('text-muted-foreground size-4 shrink-0 transition-transform', expanded && 'rotate-90')} aria-hidden />
-                <span className="truncate font-medium">{label}</span>
-                <span className="text-muted-foreground">· {group.items.length}</span>
-              </button>
-              <span className="opacity-0 transition-opacity group-focus-within/area:opacity-100 group-hover/area:opacity-100 pointer-coarse:opacity-100">
-                <NoteAll review={review} changes={group.items} group={{ by, label: label.slice(0, LABEL_MAX) }} compact />
-              </span>
-            </div>
-            {expanded && renderItems(group.items)}
-          </li>
+          <Collapsible asChild key={group.key} open={expanded}>
+            <li className="group/area shadow-[inset_0_1px_0_var(--border)] first:shadow-none" data-testid="review-change-group">
+              <div className="flex min-h-11 items-center gap-2 pr-3">
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setOpen(expanded ? null : group.key)}
+                  data-attr="review-change-group-toggle"
+                  className="hover:bg-hover focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 items-center gap-2 pl-4 text-left text-[13px] focus-visible:ring-2"
+                >
+                  <ChevronRight className={cn('text-muted-foreground size-4 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none', expanded && 'rotate-90')} aria-hidden />
+                  <span className="truncate font-medium">{label}</span>
+                  <span className="text-muted-foreground">· {group.items.length}</span>
+                </button>
+                <span className="opacity-0 transition-opacity duration-quick ease-out motion-reduce:transition-none group-focus-within/area:opacity-100 group-hover/area:opacity-100 pointer-coarse:opacity-100">
+                  <NoteAll review={review} changes={group.items} group={{ by, label: label.slice(0, LABEL_MAX) }} compact />
+                </span>
+              </div>
+              <CollapsibleContent>{renderItems(group.items)}</CollapsibleContent>
+            </li>
+          </Collapsible>
         )
       })}
     </ul>

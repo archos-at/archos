@@ -11,32 +11,38 @@ vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn().mockResolvedValu
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('@/lib/documents/revision-notify', () => ({ announceSettledVersions: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
+vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectoryStrict: vi.fn() }))
 vi.mock('@/lib/authz/project-membership', () => ({ PERMISSION_CHECKS_AT_ONCE: 8,
+  lookupSubjectMembership: vi.fn(),
   resolveSubjectMembership: vi.fn(),
-  userHoldsProjectPermission: vi.fn(),
+  userHoldsProjectPermissionStrict: vi.fn(),
 }))
 vi.mock('@/lib/authz/org-role-permissions', () => ({ rolesHoldPermission: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({ isFolderVisibleToMember: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/lib/upload-screening/quarantine-audit', () => ({
   auditOwedQuarantines: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock('@/lib/db/tenant-context', () => ({
+  withSystemReader: vi.fn(async (_organizationId: string, _reader: string, run: () => Promise<unknown>) => run()),
+}))
 vi.mock('./upload-report-service', () => ({ uploadReportFor: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/project-intake/trigger', () => ({ queueIntakeReadsAfterUpload: vi.fn().mockResolvedValue([]) }))
 
 import { auditOwedQuarantines } from '@/lib/upload-screening/quarantine-audit'
 import { rolesHoldPermission } from '@/lib/authz/org-role-permissions'
-import { resolveSubjectMembership, userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { lookupSubjectMembership, userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import { DEFAULT_UPLOAD_BATCH_EFFECTS, type UploadBatch } from '@/lib/db/schema/upload-batches'
 import { announceSettledVersions } from '@/lib/documents/revision-notify'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
 import { queueIntakeReadsAfterUpload } from '@/lib/project-intake/trigger'
 import { makeDocument, makeProject } from '@/test-utils/db-fixtures'
 import { batchIdsOfDocuments, completeSettledBatches, latestBatchDocumentAt, reopenCompletedBatches } from './repository'
-import { onDocumentsSettled, settleUploadBatches } from './settle'
+import { onDocumentsSettled, sendOwedQuarantineNotices, settleUploadBatches } from './settle'
+import { listOwedQuarantineNotices } from './owed-quarantine-notices'
+import { InProcessStore, setCacheStore } from '@/lib/cache'
 import { uploadReportFor } from './upload-report-service'
 
 const batch = (overrides: Partial<UploadBatch> = {}): UploadBatch => ({
@@ -61,6 +67,7 @@ const person = (userId: string) => ({ userId, email: null, name: userId, profile
 
 beforeEach(() => {
   vi.clearAllMocks()
+  setCacheStore(new InProcessStore())
   vi.mocked(findProjectInOrg).mockResolvedValue(makeProject({ name: 'Wohnbau Nord' }))
   vi.mocked(completeSettledBatches).mockResolvedValue([])
   vi.mocked(latestBatchDocumentAt).mockResolvedValue(new Date('2026-10-01T10:00:00Z'))
@@ -214,26 +221,27 @@ describe('onDocumentsSettled', () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(
       makeDocument({
         id: 'doc-q',
+        status: 'quarantined',
         projectId: 'proj-1',
         createdBy: 'uploader',
         filename: 'Lohnzettel_März.pdf',
         quarantine: { reasons: [{ kind: 'iban', count: 1, pages: [2], sample: 'AT61 •••• •••• •••• 3201' }] },
       })
     )
-    vi.mocked(loadOrganizationDirectory).mockResolvedValue(
+    vi.mocked(loadOrganizationDirectoryStrict).mockResolvedValue(
       new Map([
         ['admin', person('admin')],
         ['lead', person('lead')],
         ['intern', person('intern')],
       ])
     )
-    vi.mocked(resolveSubjectMembership).mockImplementation(async (_org, userId) => ({
+    vi.mocked(lookupSubjectMembership).mockImplementation(async (_org, userId) => ({
       organizationMembershipId: `om-${userId}`,
       role: userId === 'admin' ? 'admin' : 'member',
       roles: [userId === 'admin' ? 'admin' : 'member'],
     }))
     vi.mocked(rolesHoldPermission).mockImplementation(async (_org, roles) => roles.includes('admin'))
-    vi.mocked(userHoldsProjectPermission).mockImplementation(async (_s, _p, userId) => userId === 'lead')
+    vi.mocked(userHoldsProjectPermissionStrict).mockImplementation(async (_s, _p, userId) => userId === 'lead')
 
     await onDocumentsSettled('org-1', [{ id: 'doc-q', status: 'quarantined' }])
 
@@ -251,21 +259,21 @@ describe('onDocumentsSettled', () => {
 
   it('leaves out a project admin the quarantined document\'s folder is hidden from (ADR-0087)', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-q', projectId: 'proj-1', folderId: 'f-honorare', createdBy: 'uploader' })
+      makeDocument({ id: 'doc-q', status: 'quarantined', projectId: 'proj-1', folderId: 'f-honorare', createdBy: 'uploader' })
     )
-    vi.mocked(loadOrganizationDirectory).mockResolvedValue(
+    vi.mocked(loadOrganizationDirectoryStrict).mockResolvedValue(
       new Map([
         ['lead', person('lead')],
         ['gf', person('gf')],
       ])
     )
-    vi.mocked(resolveSubjectMembership).mockImplementation(async (_org, userId) => ({
+    vi.mocked(lookupSubjectMembership).mockImplementation(async (_org, userId) => ({
       organizationMembershipId: `om-${userId}`,
       role: 'member',
       roles: ['member'],
     }))
     vi.mocked(rolesHoldPermission).mockResolvedValue(false)
-    vi.mocked(userHoldsProjectPermission).mockResolvedValue(true)
+    vi.mocked(userHoldsProjectPermissionStrict).mockResolvedValue(true)
     vi.mocked(isFolderVisibleToMember).mockImplementation(async (_o, _p, _f, userId) => userId === 'gf')
 
     await onDocumentsSettled('org-1', [{ id: 'doc-q', status: 'quarantined' }])
@@ -276,8 +284,8 @@ describe('onDocumentsSettled', () => {
   })
 
   it("sends the content gate's owed decisions to the audit trail before telling the reviewers", async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-q', projectId: 'proj-1' }))
-    vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-q', status: 'quarantined', projectId: 'proj-1' }))
+    vi.mocked(loadOrganizationDirectoryStrict).mockResolvedValue(new Map())
 
     await onDocumentsSettled('org-1', [
       { id: 'doc-q', status: 'quarantined' },
@@ -315,6 +323,17 @@ describe('onDocumentsSettled', () => {
     expect(batchIdsOfDocuments).toHaveBeenCalledWith('org-1', ['doc-1', 'doc-healed'])
   })
 
+  it('announces the new Fassungen even when the batch could not be settled, for the sweep settles only the batch', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.mocked(batchIdsOfDocuments).mockResolvedValue(['batch-1'])
+    vi.mocked(completeSettledBatches).mockResolvedValue([batch()])
+    vi.mocked(emitInboxItems).mockRejectedValueOnce(new Error('inbox upsert refused'))
+
+    await onDocumentsSettled('org-1', [{ id: 'doc-1', status: 'completed' }])
+
+    expect(announceSettledVersions).toHaveBeenCalledWith('org-1', ['doc-1'])
+  })
+
   it('does not fail the read when the announcement rejects', async () => {
     vi.mocked(announceSettledVersions).mockRejectedValueOnce(new Error('directory down'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -329,5 +348,62 @@ describe('onDocumentsSettled', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     await expect(onDocumentsSettled('org-1', [{ id: 'doc-1', status: 'completed' }])).resolves.toBeUndefined()
     warn.mockRestore()
+  })
+})
+
+describe('a held document whose reviewers cannot be looked up', () => {
+  const lead = () => {
+    vi.mocked(lookupSubjectMembership).mockResolvedValue({ organizationMembershipId: 'om-lead', role: 'admin', roles: ['admin'] })
+    vi.mocked(rolesHoldPermission).mockResolvedValue(true)
+    return new Map([['lead', person('lead')]])
+  }
+  const held = [
+    { id: 'doc-a', status: 'quarantined' },
+    { id: 'doc-b', status: 'quarantined' },
+  ]
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) =>
+      makeDocument({ id, status: 'quarantined', projectId: 'proj-1', createdBy: 'uploader', filename: `${id}.pdf` })
+    )
+  })
+
+  it('stays owed until the sweep can tell them, once', async () => {
+    vi.mocked(loadOrganizationDirectoryStrict).mockRejectedValue(new Error('directory down'))
+    await onDocumentsSettled('org-1', held)
+    expect(await sendOwedQuarantineNotices()).toBe(0)
+    expect(vi.mocked(emitInboxItems).mock.calls.flatMap(([emissions]) => emissions)).toEqual([])
+    expect(await listOwedQuarantineNotices()).toHaveLength(2)
+
+    vi.mocked(loadOrganizationDirectoryStrict).mockResolvedValue(lead())
+    expect(await sendOwedQuarantineNotices()).toBe(2)
+    expect(await sendOwedQuarantineNotices()).toBe(0)
+
+    const told = vi.mocked(emitInboxItems).mock.calls.flatMap(([emissions]) => emissions)
+    expect(told.map((emission) => [emission.recipientUserId, emission.payload?.subject])).toEqual([
+      ['lead', 'doc-a.pdf'],
+      ['lead', 'doc-b.pdf'],
+    ])
+  })
+
+  it('does not keep the reviewers of the other held documents from being told', async () => {
+    vi.mocked(loadOrganizationDirectoryStrict).mockRejectedValueOnce(new Error('directory down')).mockResolvedValue(lead())
+
+    await onDocumentsSettled('org-1', held)
+
+    expect(vi.mocked(emitInboxItems).mock.calls[0][0].map((emission) => emission.payload?.subject)).toEqual(['doc-b.pdf'])
+    expect(await listOwedQuarantineNotices()).toEqual([{ organizationId: 'org-1', documentId: 'doc-a' }])
+  })
+
+  it('is forgotten when the document was decided in the meantime', async () => {
+    vi.mocked(loadOrganizationDirectoryStrict).mockRejectedValueOnce(new Error('directory down')).mockResolvedValue(lead())
+    await onDocumentsSettled('org-1', [held[0]])
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-a', status: 'completed', projectId: 'proj-1' }))
+
+    expect(await sendOwedQuarantineNotices()).toBe(1)
+
+    expect(vi.mocked(emitInboxItems).mock.calls.flatMap(([emissions]) => emissions)).toEqual([])
+    expect(await listOwedQuarantineNotices()).toEqual([])
   })
 })

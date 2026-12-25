@@ -574,7 +574,7 @@ export const organization = {
     dailyLimit: 'Daily limit ({unit})',
     monthlyLimit: 'Monthly limit ({unit})',
     noLimitPlaceholder: 'No limit',
-    limitInvalid: 'Enter a number of 0 or more, or leave blank for no limit.',
+    limitInvalid: 'Enter a number from 0 to 99,999,999, or leave blank for no limit.',
     saveLimits: 'Save limits',
     limitsSaved: 'Budget limits saved',
     limitsRejected: 'The limits were not saved: an amount is outside what is allowed.',
@@ -623,7 +623,6 @@ export const organization = {
     hint: 'On, such a draft stays where its sources allow, and nobody can release it.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
-    loadError: 'The setting could not be loaded.',
     readOnly: 'Only organization admins can change this.',
   },
   memberConnectors: {
@@ -631,7 +630,7 @@ export const organization = {
     description:
       'Members can connect services with an MCP server themselves. {productName} uses them only for the person who added the connector. That person confirms that they are responsible for it.',
     label: 'Members may add their own connectors',
-    hint: 'Off, the ones already added are paused. Connectors the office adds for everybody stay.',
+    hint: 'When this is off, connectors already added are paused. Connectors the office adds for everybody stay.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
     readOnly: 'Only organization admins can change this.',
@@ -656,7 +655,6 @@ export const organization = {
       'How long derived content stays once its source is deleted is your organization’s choice, made here.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
-    loadError: 'The setting could not be loaded.',
     readOnly: 'Only organization admins can change this.',
   },
   screening: {
@@ -706,6 +704,7 @@ export const organization = {
     listLabel: 'Files held back',
     empty: 'Nothing is waiting for review',
     emptyHint: 'When the content check holds a file back, it appears here. You see the files you may review.',
+    more: 'More files are held back than this list shows. The next ones move up as you decide.',
     whereProject: 'Project {name}',
     whereProjectUnknown: 'A project',
     whereOfficeShelf: 'Office library',

@@ -56,7 +56,7 @@ const stopPayload = (wake: AgentWakeRow): AgentWakeStopPayload => ({
   actorUserId: wake.actorUserId,
 })
 
-function enqueueStop(executor: DbExecutor, organizationId: string, wake: AgentWakeRow): Promise<unknown> {
+export function enqueueStop(executor: DbExecutor, organizationId: string, wake: AgentWakeRow): Promise<unknown> {
   return enqueueJob(
     {
       kind: AGENT_WAKE_STOP_JOB,

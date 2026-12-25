@@ -290,12 +290,12 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       db.execute(sql`
         INSERT INTO documents
           (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
-           upload_batch_id, created_at)
+           upload_batch_id, created_at, updated_at)
         VALUES
           (${ORG}, ${USER}, 'mail-1.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
-           ${JOB_BATCH}::uuid, '2026-10-01T10:00:00Z'),
-          (${ORG}, ${USER}, 'mail-2.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
-           ${JOB_BATCH}::uuid, '2026-10-01T11:00:00Z')
+           ${JOB_BATCH}::uuid, '2026-10-01T10:00:00Z', '2026-10-01T10:00:00Z'),
+          (${ORG}, ${USER}, 'replaced.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
+           ${JOB_BATCH}::uuid, '2026-08-01T11:00:00Z', '2026-10-01T11:00:00Z')
       `)
     )
     expect((await repo.latestBatchDocumentAt(ORG, JOB_BATCH))?.toISOString()).toBe('2026-10-01T11:00:00.000Z')
@@ -303,6 +303,21 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
 
     expect(await repo.sealUploadBatch(ORG, JOB_BATCH, USER, { unchanged: 0, failed: 0, expected: 2 }, new Date())).toBe(true)
     expect(await repo.findUploadBatch(ORG, JOB_BATCH)).toMatchObject({ expectedCount: 2, sealedAt: expect.any(Date) })
+  })
+
+  it('lists every document of an upload of more than five hundred files', async () => {
+    const batch = '7c1f0f8e-0b6a-4f41-9d3b-5a0b2f9e1a06'
+    await repo.insertUploadBatch({ id: batch, organizationId: ORG, createdBy: USER, scope: 'project', projectId, expectedCount: 620 })
+    await inTenant(ORG, () =>
+      db.execute(sql`
+        INSERT INTO documents
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, upload_batch_id)
+        SELECT ${ORG}, ${USER}, 'Blatt ' || n || '.pdf', gen_random_uuid(), 'coll_uploads', 'completed', 'project',
+               ${projectId}::uuid, ${batch}::uuid
+        FROM generate_series(1, 620) AS n
+      `)
+    )
+    expect(await repo.listBatchDocuments(ORG, batch, memberReader(USER))).toHaveLength(620)
   })
 
   it('adds name-check stops to a batch by term, summed, until it is sealed', async () => {

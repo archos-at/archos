@@ -51,6 +51,30 @@ describe('one connector call in the thread', () => {
     expect(screen.getByText('The file is read-only.')).toBeVisible()
   })
 
+  it('says in the reader’s language that the service refused, and quotes the service', async () => {
+    const refused = { label: SUMMARY, ok: false, reason: 'Google Drive reports that it did not work: Quota used up', reasonCode: 'connector-refused' }
+    serve(shareCall(undefined, decidedByAnna('failed', [{ ...refused, answer: 'Quota used up' }])))
+    show()
+    await userEvent.click(await settled())
+
+    expect(screen.getByTestId('proposal-failures')).toHaveTextContent(/^The service reports an error\. It says: “Quota used up”$/)
+    expect(screen.queryByTestId('connector-call-answer')).toBeNull()
+  })
+
+  it.each([
+    ['connector-gone', 'This connector has been removed. Nothing was sent.'],
+    ['connector-tool-gone', 'The service no longer offers this tool. Nothing was sent.'],
+    ['connector-misfit', 'What was to be sent does not fit this tool. Nothing was sent.'],
+    ['connector-address', 'The address of this connector cannot be used.'],
+  ])('says in the reader’s language what went wrong: %s', async (reasonCode, text) => {
+    serve(shareCall(undefined, decidedByAnna('failed', [{ label: SUMMARY, ok: false, reason: 'raw words', reasonCode }])))
+    show()
+    await settled()
+
+    expect(screen.getByTestId('proposal-failures')).toHaveTextContent(text)
+    expect(screen.queryByText('raw words')).toBeNull()
+  })
+
   it('says that it was declined, and by whom', async () => {
     serve(shareCall(undefined, decidedByAnna('dismissed')))
     show()

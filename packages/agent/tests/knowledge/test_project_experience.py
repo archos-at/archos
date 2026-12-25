@@ -342,7 +342,7 @@ def test_a_closed_project_is_read_end_to_end_and_each_value_names_its_file():
                 {
                     "kind": "constraint",
                     "content": "Stahltür als Brandabschluss, weil die Auflage es verlangt.",
-                    "outcome": "auflage",
+                    "outcome": "condition",
                     "evidence": [_ev("Baubeschreibung.pdf", "Stahltür", "5")],
                 }
             ]

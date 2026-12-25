@@ -4,7 +4,7 @@
   "info": {
     "title": "ARCHOS workspace API",
     "version": "1",
-    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent calls every operation as an MCP tool at /api/mcp, by the same name as its operationId, with an OAuth token."
+    "description": "ARCHOS is the workspace for architects: a planning office runs its projects, documents and processes in it, and ARCHOS, the agent, works in that office as a colleague. This document describes what an agent or a script can do there, acting as a signed-in person: every operation is a route the ARCHOS app itself calls, under the same permissions. These paths accept the app’s signed-in session; an agent reaches them over MCP at /api/mcp with an OAuth token, finds them with search-operations and runs them with call-operation."
   },
   "servers": [
     {
@@ -170,7 +170,7 @@
                   "projectId": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "The project to read: an id from project-list `list: other-projects`, a hit or the reference projects."
+                    "description": "The project to read: an id from project-list `list: other-projects` or a hit."
                   }
                 },
                 "required": [
@@ -7087,7 +7087,7 @@
       "get": {
         "operationId": "document-model-get",
         "summary": "Read the building model of an IFC document",
-        "description": "The model record behind an IFC document (processing state and summary), or null when the document is not a model or the IFC feature is off. For model contents use the bim operations.",
+        "description": "The model record behind an IFC document (processing state and summary), or null when the document is not a model. Needs the ifc-models feature. For model contents use the bim operations.",
         "tags": [
           "documents"
         ],
@@ -8747,7 +8747,7 @@
       "post": {
         "operationId": "hold-create",
         "summary": "Place a legal hold",
-        "description": "Preserves an entity (`entityType` project, document, conversation, organization, user or folder, and its `entityId`) and blocks its purge, with a `reason`. Needs the compliance permission. Returns the hold. Lifting it is a separate, sensitive decision.",
+        "description": "Preserves an entity (`entityType` project, document, conversation, organization, user or folder, and its `entityId`) and blocks its purge, with a `reason`. An id the organization does not have is refused (400), as it would hold nothing. Needs the compliance permission. Returns the hold. Lifting it is a separate, sensitive decision.",
         "tags": [
           "documents"
         ],
@@ -9167,7 +9167,7 @@
       "get": {
         "operationId": "quarantine-list",
         "summary": "List the quarantine queue",
-        "description": "Documents the content check held back that the person may allow or delete: org admins see the organization's queue, project admins their projects' part, everyone else an empty `items` list.",
+        "description": "Documents the content check held back that the person may allow or delete: org admins see the organization's queue, project admins their projects' part, everyone else an empty `items` list. `more` says that held files are left which the list does not show.",
         "tags": [
           "documents"
         ],
@@ -9279,7 +9279,7 @@
       "post": {
         "operationId": "saved-search-create",
         "summary": "Save a search question",
-        "description": "Saves a search question under a `name` unique among the caller’s own: `scope` and `query` as the search operation takes them (query without `cursor`). `shared: true` shows it to every member of the office; each runs it with their own rights. Stores the question only, never results. Any member may save one, up to 200. Returns `{ savedSearch }`; a name already used answers 409.",
+        "description": "Saves a search question under a `name` unique among the caller’s own: `scope` and `query` as the search operation takes them (query without `cursor`), `display` how the search page shows it. `shared: true` shows it to every member of the office; each runs it with their own rights. Stores the question only, never results. Any member may save one, up to 200. Returns `{ savedSearch }`; a name already used answers 409.",
         "tags": [
           "documents"
         ],
@@ -9326,6 +9326,46 @@
                     "description": "The question: the body of workspace-search (text, kinds, filters, annotationFilters, sort, dir, limit, facets), without a cursor.",
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "display": {
+                    "description": "How the search page shows it.",
+                    "type": "object",
+                    "properties": {
+                      "view": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "register"
+                        ],
+                        "description": "`list`: the hits by kind. `register`: the plan list, one row per document."
+                      },
+                      "columns": {
+                        "description": "Columns of the plan list; without it its usual ones.",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "planNumber",
+                            "planIndex",
+                            "title",
+                            "planDate",
+                            "scale",
+                            "documentType",
+                            "author",
+                            "project",
+                            "folder",
+                            "uploaded",
+                            "pages",
+                            "status"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "view"
+                    ]
                   },
                   "shared": {
                     "default": false,
@@ -9378,7 +9418,7 @@
       "get": {
         "operationId": "saved-search-list",
         "summary": "List saved searches",
-        "description": "The caller’s saved searches and those shared with the office, newest first: `{ savedSearches: [{ id, name, scope, query, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, `limit` default 50, max 200. To run one, pass its `scope` as the query and its `query` as the body of the search operation; it runs with the caller’s rights. `ownerName` is null on the caller’s own. Only `ownedByMe` rows can be changed (preference-change `act: saved-search-update` or `saved-search-delete`).",
+        "description": "The caller’s saved searches and those shared with the office, newest first: `{ savedSearches: [{ id, name, scope, query, display, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, `limit` default 50, max 200. To run one, pass its `scope` as the query and its `query` as the body of the search operation; it runs with the caller’s rights. `ownerName` is null on the caller’s own. Only `ownedByMe` rows can be changed (preference-change `act: saved-search-update` or `saved-search-delete`).",
         "tags": [
           "documents"
         ],
@@ -12770,7 +12810,7 @@
       "get": {
         "operationId": "project-folder-access-get",
         "summary": "Read who may open a project folder",
-        "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. Folder ids come from folder-list.",
+        "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with access-change `act: folder-access`. Folder ids come from folder-list.",
         "tags": [
           "folders"
         ],
@@ -14274,7 +14314,7 @@
       "post": {
         "operationId": "inbound-mail-dismiss",
         "summary": "Dismiss held email",
-        "description": "Restorable for seven days with inbound-mail-change `act: restore`, except mail from an unconfirmed domain outside the office, which is erased. Any reviewer may dismiss, mail that claims another member included. Runs only on the person’s own yes.",
+        "description": "Restorable for seven days with inbound-mail-change `act: restore`. Any reviewer may dismiss, mail that claims another member included. Runs only on the person’s own yes.",
         "tags": [
           "mail"
         ],
@@ -15055,7 +15095,7 @@
       "post": {
         "operationId": "inbound-mail-restore",
         "summary": "Restore dismissed or expired email",
-        "description": "Its dismissed or expired parts wait again, within seven days of their end; else 409 `not_restorable`. An outsider’s expired mail never returns. An impersonation of a member only they restore (`sender_only`).",
+        "description": "Its dismissed or expired parts wait again, within seven days of their end; else 409 `not_restorable`. An impersonation of a member only they restore (`sender_only`).",
         "tags": [
           "mail"
         ],
@@ -17692,7 +17732,7 @@
       "post": {
         "operationId": "annotation-remind",
         "summary": "Remind whoever holds an item to move it",
-        "description": "Tells the person the item waits on now. Refused when it waits on nobody else.",
+        "description": "Tells the person the item waits on now. Refused when it waits on nobody else, or on a guest of the review, who has no inbox.",
         "tags": [
           "review"
         ],
@@ -23696,7 +23736,7 @@
       "post": {
         "operationId": "review-minutes-save",
         "summary": "Keep the minutes of the ended meeting",
-        "description": "Keeps the minutes with the chosen `contents`; with `send`, each person in `distribution` gets them.",
+        "description": "Keeps the minutes with the chosen `contents`; with `send`, each colleague in `distribution` finds them in the inbox; guests get nothing.",
         "tags": [
           "review"
         ],
@@ -26032,7 +26072,7 @@
       "get": {
         "operationId": "conversation-draft-get",
         "summary": "Read an unfiled draft ARCHOS wrote",
-        "description": "One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-message-change `act: draft-file`.",
+        "description": "One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. `filing` says where it is filed, null when nowhere. To keep it: conversation-message-change `act: draft-file`.",
         "tags": [
           "conversations"
         ],
@@ -26471,6 +26511,10 @@
                       "createdAt": {
                         "type": "string"
                       },
+                      "sentAt": {
+                        "description": "The sender’s own clock while sending; `createdAt` is read against it.",
+                        "type": "string"
+                      },
                       "mentions": {
                         "maxItems": 10,
                         "type": "array",
@@ -26540,6 +26584,10 @@
                           "additionalProperties": {}
                         },
                         "createdAt": {
+                          "type": "string"
+                        },
+                        "sentAt": {
+                          "description": "The sender’s own clock while sending; `createdAt` is read against it.",
                           "type": "string"
                         },
                         "mentions": {
@@ -29027,6 +29075,7 @@
                 "project.role_changed",
                 "drawing_review.response_requested",
                 "drawing_review.responded",
+                "drawing_review.minutes_sent",
                 "document.review_decided",
                 "document.mentioned"
               ]
@@ -29370,10 +29419,6 @@
                       "medium",
                       "high"
                     ]
-                  },
-                  "pinned": {
-                    "description": "A pinned note reaches every turn first.",
-                    "type": "boolean"
                   },
                   "topic": {
                     "anyOf": [
@@ -30387,7 +30432,7 @@
                           "content": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 500
+                            "maxLength": 2000
                           },
                           "confidence": {
                             "type": "string",
@@ -30615,8 +30660,16 @@
             "required": false,
             "schema": {
               "description": "The previous `nextCursor`.",
-              "type": "string",
-              "format": "uuid"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z)_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
+                }
+              ]
             },
             "description": "The previous `nextCursor`."
           }
@@ -32167,7 +32220,7 @@
       "post": {
         "operationId": "task-delegate",
         "summary": "Hand a piece of work to a task",
-        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft). A draft a reviewer sends back is revised by a task of its own, which starts by itself. Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
         "tags": [
           "tasks"
         ],
@@ -32196,8 +32249,7 @@
                     "enum": [
                       "compliance_check",
                       "submission_check",
-                      "document",
-                      "revision"
+                      "document"
                     ]
                   },
                   "goal": {
@@ -32676,112 +32728,6 @@
         }
       }
     },
-    "/api/projects/{id}/runs/{runId}/documents": {
-      "post": {
-        "operationId": "task-run-document-add",
-        "summary": "Add a document to a running run’s basis",
-        "description": "Give a running run one more document to read in full (`name` as listed, optional `title`, `shelf`). Restricted-folder documents are refused. Answers the run view.",
-        "tags": [
-          "tasks"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          },
-          {
-            "name": "runId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The task run id, from task-get `view: runs`."
-            },
-            "description": "The task run id, from task-get `view: runs`."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 256
-                  },
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 256
-                  },
-                  "shelf": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  },
-                  "documentId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  },
-                  "versionId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Add a document to a running run’s basis",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
-          "openWorldHint": false
-        }
-      }
-    },
     "/api/projects/{id}/runs/{runId}": {
       "get": {
         "operationId": "task-run-get",
@@ -33010,71 +32956,6 @@
         },
         "x-mcp-annotations": {
           "title": "Run a task now",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
-          "openWorldHint": false
-        }
-      }
-    },
-    "/api/projects/{id}/runs/{runId}/write-now": {
-      "post": {
-        "operationId": "task-run-write-now",
-        "summary": "Tell a task run to write its report now",
-        "description": "Make a research run stop gathering and write its report now. Answers the run view; task-get `view: run` shows the report.",
-        "tags": [
-          "tasks"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          },
-          {
-            "name": "runId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The task run id, from task-get `view: runs`."
-            },
-            "description": "The task run id, from task-get `view: runs`."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Tell a task run to write its report now",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -37693,9 +37574,9 @@
             "schema": {
               "type": "string",
               "maxLength": 255,
-              "description": "The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named."
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
             },
-            "description": "The BIM model: its (revision) id from bim-model-get `view: list`, or a file name (a part of it is enough). Leave `params` out when the project holds exactly one model of its own. A model on the office shelf is read only when named."
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
           }
         ],
         "requestBody": {
@@ -38832,7 +38713,7 @@
       "post": {
         "operationId": "connector-add",
         "summary": "Connect an outside service by its MCP server’s address",
-        "description": "Adds an MCP server for the caller alone, or with `forOffice` for every member, who each sign in themselves. The person confirms that they are responsible for the server and for what is sent there.",
+        "description": "Adds an MCP server for the caller alone, or with `forOffice` for every member, who each sign in themselves. The person confirms that they are responsible for the server and for what is sent there. An address the caller already has is refused, unless `clientId` or `signIn: key` gives another way to sign in: that changes the connector they have and keeps the settings of its tools.",
         "tags": [
           "organization"
         ],
@@ -39606,11 +39487,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "What to do or find, in a few plain words. Empty lists every tool.",
+              "description": "What to do or find, in a few plain words of the service’s language, mostly English, or the names of tools. Empty names every tool.",
               "type": "string",
               "maxLength": 200
             },
-            "description": "What to do or find, in a few plain words. Empty lists every tool."
+            "description": "What to do or find, in a few plain words of the service’s language, mostly English, or the names of tools. Empty names every tool."
           },
           {
             "name": "connectorId",
@@ -40925,7 +40806,7 @@
       "get": {
         "operationId": "organization-budget-get",
         "summary": "Read the LLM budgets",
-        "description": "Daily and monthly limits (credits, or tokens for an organization on its own key) for the organization and the caller; budget admins also get every member and project limit. Change with organization-change `act: budget-set`, remove a member or project limit with organization-change `act: budget-remove`.",
+        "description": "Daily and monthly limits (credits, or tokens for an organization on its own key) for the organization and the caller; budget admins also get every member and project limit, and the id and name of each project a limit can be set for. Change with organization-change `act: budget-set`, remove a member or project limit with organization-change `act: budget-remove`.",
         "tags": [
           "organization"
         ],
@@ -41068,7 +40949,8 @@
                     "anyOf": [
                       {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 99999999.9999
                       },
                       {
                         "type": "null"
@@ -41079,7 +40961,8 @@
                     "anyOf": [
                       {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "maximum": 99999999.9999
                       },
                       {
                         "type": "null"
@@ -41511,7 +41394,7 @@
       "get": {
         "operationId": "organization-download-log-list",
         "summary": "Read the download log",
-        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from people-list `of: organization`.",
+        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (YYYY-MM-DD, days where the office is), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from people-list `of: organization`.",
         "tags": [
           "organization"
         ],
@@ -41558,7 +41441,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
           },
           {
@@ -41567,7 +41451,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
           },
           {
@@ -42255,7 +42140,7 @@
       "get": {
         "operationId": "organization-member-list",
         "summary": "List the organization’s members",
-        "description": "Every active member of the organization with user id, email and display name, read from the identity provider. Organization admins only. Use the user ids for the userId filter of organization-get `view: download-log`.",
+        "description": "Every active member of the organization with user id, email and display name, read from the identity provider. Organization and budget admins only. Use the user ids for the userId filter of organization-get `view: download-log`.",
         "tags": [
           "organization"
         ],
@@ -46233,7 +46118,7 @@
       "get": {
         "operationId": "platform-knowledge-change-request-get",
         "summary": "Read a change request with its claims, verdicts, approvals and releases",
-        "description": "Each record’s newest revision in the request, every claim (a body field) with the newest verdict on it, the approvals (with the reason of one given alone), and the release moves. `approval` is four_eyes, or single when its author approved it alone; then `secondReview` says whether another person’s review is due, confirmed or disputed. `warnings` names what the request would release that nothing refuses: read each to the person before they approve or publish.",
+        "description": "Each record’s newest revision in the request, every claim (a body field) with the newest verdict on it, the approvals (with the reason of one given alone; `awaiting` names the roles a submitted one still needs), and the release moves. `approval` is four_eyes, or single when its author approved it alone; then `secondReview` says whether another person’s review is due, confirmed or disputed. `warnings` names what the request would release that nothing refuses: read each to the person before they approve or publish.",
         "tags": [
           "platform"
         ],
@@ -47311,7 +47196,7 @@
       "get": {
         "operationId": "platform-knowledge-overview-get",
         "summary": "Read the platform’s base knowledge by country, and the review queue",
-        "description": "Per country: released records by type (territory, authority, work, edition, manifestation), open change requests, entitled offices and editions past their check target; and the queue: the submitted change requests awaiting review, and every request approved alone (`approval: single`) whose second review is still due.",
+        "description": "Per country: released records by type (territory, authority, work, edition, manifestation), open change requests, entitled offices, editions past their check target and how its last golden run went; and the queue: the submitted change requests awaiting review, and every request approved alone (`approval: single`) whose second review is still due.",
         "tags": [
           "platform"
         ],
@@ -49583,7 +49468,7 @@
                                                   "decline"
                                                 ]
                                               },
-                                              "description": "Per topic, what an answer may do: assert, hedge, decline (strictest last)."
+                                              "description": "Per topic, what an answer may do: assert, hedge, decline (strictest last). A record only; no answer reads it yet."
                                             }
                                           },
                                           "required": [
@@ -49641,7 +49526,8 @@
                                                   "gloss"
                                                 ],
                                                 "additionalProperties": false
-                                              }
+                                              },
+                                              "description": "A record only; no answer reads it yet."
                                             }
                                           },
                                           "required": [
@@ -51522,10 +51408,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -52979,7 +52874,7 @@
       "get": {
         "operationId": "platform-norm-registry-get",
         "summary": "Read the norm registry",
-        "description": "The registry of building-law norms the agent cites, with its version number. Read it before platform-norm-registry-update, which writes the whole registry back at the next version.",
+        "description": "The registry of building-law norms the agent cites, with its version number. It takes no edits: norms change through a change request (platform-knowledge-change-request-create).",
         "tags": [
           "platform"
         ],
@@ -53012,233 +52907,6 @@
           "title": "Read the norm registry",
           "readOnlyHint": true,
           "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      "put": {
-        "operationId": "platform-norm-registry-update",
-        "summary": "Replace the norm registry",
-        "description": "Writes the complete norm registry (`{ version, registry }`) as read from platform-norm-registry-get; a stale version, or any write once platform knowledge is on (use platform-knowledge-change-request-create), is refused (409). Audited.",
-        "tags": [
-          "platform"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "number"
-                  },
-                  "registry": {
-                    "type": "object",
-                    "properties": {
-                      "version": {
-                        "const": 1
-                      },
-                      "corpus_collection": {
-                        "default": "base_corpus",
-                        "type": "string"
-                      },
-                      "language": {
-                        "default": "",
-                        "type": "string"
-                      },
-                      "states": {
-                        "default": {},
-                        "type": "object",
-                        "additionalProperties": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "corpus_note": {
-                        "default": "",
-                        "type": "string"
-                      },
-                      "doctrine": {
-                        "default": "",
-                        "type": "string"
-                      },
-                      "parcel_tags": {
-                        "default": [],
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "entries": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "title": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "short": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "rank": {
-                              "type": "string",
-                              "enum": [
-                                "federal_law",
-                                "state_law",
-                                "ordinance",
-                                "authority_info",
-                                "external_standard"
-                              ]
-                            },
-                            "federal_state": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "topics": {
-                              "default": [],
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "relevance": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "application": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "document_number": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "source_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "citation_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "full_law_url": {
-                              "default": "",
-                              "type": "string"
-                            },
-                            "aliases": {
-                              "default": [],
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "binding_note": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "review_note": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "verify": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "title_query": {
-                                      "default": "",
-                                      "type": "string"
-                                    },
-                                    "expect": {
-                                      "type": "string"
-                                    },
-                                    "exclude": {
-                                      "default": [],
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    },
-                                    "statute_number": {
-                                      "type": "string"
-                                    }
-                                  }
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "verified_at": {
-                              "default": "",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "title",
-                            "short",
-                            "rank"
-                          ]
-                        }
-                      }
-                    },
-                    "required": [
-                      "version",
-                      "entries"
-                    ]
-                  }
-                },
-                "required": [
-                  "version",
-                  "registry"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Replace the norm registry",
-          "readOnlyHint": false,
-          "destructiveHint": true,
           "idempotentHint": true,
           "openWorldHint": false
         }

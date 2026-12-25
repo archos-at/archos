@@ -11,9 +11,6 @@ const CROSS_ARM_PX = 9
 const CROSS_GAP_PX = 3
 export const ABOVE_LOUPE_PX = -LOUPE_LIFT_PX - LOUPE_PX / 2 - 6
 
-export const coarsePointer = (): boolean =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
-
 export interface LoupeSource {
   canvas: HTMLCanvasElement
   box: DOMRect

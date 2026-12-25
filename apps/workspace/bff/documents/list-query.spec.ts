@@ -80,11 +80,6 @@ describe('documentListOptions — a level read', () => {
     expect(() => parse({ sort: 'size', cursor })).toThrow(BadRequestError)
     expect(() => parse({ sort: 'name', dir: 'desc', cursor })).toThrow(BadRequestError)
   })
-
-  it('refuses a drain cursor on a level read', () => {
-    const cursor = encodeDocumentListCursor({ createdAt: '2026-01-01T00:00:00.123456', id: ID })
-    expect(() => parse({ folderId: 'root', cursor })).toThrow(BadRequestError)
-  })
 })
 
 describe('clampLevelLimit', () => {

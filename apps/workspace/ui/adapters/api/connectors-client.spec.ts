@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { searchDirectory } from './connectors-client'
+import { removeConnector, searchDirectory } from './connectors-client'
 
 const asked = vi.fn<(path: string) => void>()
 
@@ -21,4 +21,12 @@ test.each([
 
   expect(await searchDirectory(query)).toEqual(directory)
   expect(asked.mock.calls).toEqual([[path]])
+})
+
+test('a connector that is gone already counts as removed, any other refusal does not', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({}, { status: 404 }))
+  await expect(removeConnector('c-1')).resolves.toBeUndefined()
+
+  vi.stubGlobal('fetch', async () => Response.json({}, { status: 403 }))
+  await expect(removeConnector('c-1')).rejects.toMatchObject({ status: 403 })
 })

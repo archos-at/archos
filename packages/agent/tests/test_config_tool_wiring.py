@@ -75,13 +75,10 @@ def test_the_chat_surface_reaches_the_law_through_one_tool(config: dict, functio
     assert entry is not None, "law_lookup must be declared under `functions:`"
     assert entry["_type"] == "law_lookup"
     assert entry["tool_name"] == "law_lookup"
-    shallow = set(_tools(config, "shallow_research_agent"))
-    assert shallow.isdisjoint({"ris_lookup_tool", "ris_search_tool", "ris_fetch_tool", "ris_catalog_lookup_tool"})
 
 
-def test_every_law_tool_resolves_to_a_data_source(config: dict):
-    sources = _sources(config)
-    assert {"ris_search_tool", "ris_fetch_tool", "ris_catalog_lookup_tool"} <= set(sources["ris"]["tools"])
+def test_the_law_the_door_reads_is_a_source_a_person_can_switch_off(config: dict):
+    assert "ris" in _sources(config)
     assert "ris" in door_source_ids()
 
 
@@ -97,10 +94,6 @@ def test_the_locator_and_the_files_are_declared_and_reached_through_the_door(con
         assert entry["knowledge_search"] == "knowledge_search"
         assert name not in _tools(config, "shallow_research_agent")
     assert "filesystem" not in config["functions"]["shallow_research_agent"]
-
-
-def test_the_agent_learns_a_card_shape_without_a_round_trip(config: dict):
-    assert "describe_card" not in _tools(config, "shallow_research_agent")
 
 
 def test_the_locator_resolves_to_a_data_source(config: dict):

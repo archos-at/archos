@@ -56,6 +56,16 @@ describe('checkPassages', () => {
     expect(await check()).toMatchObject({ verdict: 'unread' })
   })
 
+  it('looks on to the last page of a long document', async () => {
+    const LAST = 1_200
+    const text = (number: number) => (number === 1_150 ? QUOTE : 'Deckblatt')
+    vi.mocked(files.page).mockImplementation(async (_org, _id, number) => page(number, text(number)))
+    vi.mocked(files.pages).mockImplementation(async (_org, _id, { from = 1, limit = LAST } = {}) =>
+      Array.from({ length: Math.max(0, Math.min(limit, LAST + 1 - from)) }, (_, index) => page(from + index, text(from + index))))
+    expect(await check()).toMatchObject({ verdict: 'verbatim', page: 1_150 })
+    expect(await check({ quote: 'höchstens 40 m' })).toMatchObject({ verdict: 'absent' })
+  })
+
   it('reads no text of a licensed copy', async () => {
     vi.mocked(licensedCopiesForAgent).mockResolvedValue(new Set([DOC]))
     expect(await check({ page: 3 })).toMatchObject({ verdict: 'unread' })

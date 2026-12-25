@@ -1,8 +1,6 @@
 import { PROJECT_KEYS, type ProjectKey } from '@/lib/text/answer-directives'
-import { flattenIntakeQuestions } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { formatIntakeAnswer } from './intake-vocabulary'
-import type { ProjectIntakeQuestion } from './intake-types'
+import { formatIntakeAnswer, questionForProfileKey } from './intake-vocabulary'
 import { ProjectProfileSchema } from './types'
 import type { ProjectPrimitiveValue, ProjectProfile } from './types'
 
@@ -31,12 +29,6 @@ const FIGURES = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
 export const formatFigure = (value: number, unit?: string): string =>
   unit ? `${FIGURES.format(value)} ${unit}` : FIGURES.format(value)
 
-function questionFor(factKey: string): ProjectIntakeQuestion | undefined {
-  return flattenIntakeQuestions(projectIntakeDefinitionV1).find(
-    (question) => question.writesTo?.match(/^\/facts\/([^/]+)/)?.[1] === factKey
-  )
-}
-
 export function buildingClassNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isInteger(value)) return value
   if (typeof value !== 'string') return null
@@ -51,7 +43,7 @@ function display(key: ProjectKey, value: ProjectPrimitiveValue): { text: string;
     return number === null ? { text: String(value), number: null } : { text: `GK ${number}`, number }
   }
   if (typeof value === 'number') return { text: formatFigure(value, UNITS[key]), number: value }
-  const question = questionFor(PROJECT_KEYS[key])
+  const question = questionForProfileKey(projectIntakeDefinitionV1, PROJECT_KEYS[key])
   const text = question ? formatIntakeAnswer(question, value) : Array.isArray(value) ? value.join(', ') : String(value)
   return text && text !== '—' ? { text, number: null } : null
 }

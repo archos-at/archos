@@ -7,7 +7,17 @@ GIB = 2**30
 
 
 def test_a_machine_with_more_threads_than_memory_runs_as_many_workers_as_fit() -> None:
-    assert xdist_workers.workers_for(cpus=28, free_bytes=10 * GIB) == 8
+    assert xdist_workers.workers_for(cpus=28, free_bytes=9 * GIB) == 6
+
+
+def test_a_big_machine_stops_at_the_count_past_which_the_suite_gets_no_faster() -> None:
+    assert xdist_workers.workers_for(cpus=28, free_bytes=64 * GIB) == xdist_workers.FASTEST_WORKERS
+
+
+def test_beside_the_ui_suite_each_gets_half_the_cores_and_half_the_memory() -> None:
+    assert xdist_workers.workers_beside_the_ui(cpus=28, free_bytes=18 * GIB) == 6
+    assert xdist_workers.workers_beside_the_ui(cpus=4, free_bytes=64 * GIB) == 2
+    assert xdist_workers.workers_beside_the_ui(cpus=1, free_bytes=64 * GIB) == 1
 
 
 def test_memory_never_raises_the_count_past_the_cpus() -> None:
@@ -28,7 +38,7 @@ def test_an_explicit_zero_still_turns_the_workers_off() -> None:
 
 def test_a_requested_count_is_still_held_to_the_memory(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(xdist_workers, "free_memory", lambda: 5 * GIB)
-    assert xdist_workers.auto_workers("logical", {"PYTEST_XDIST_AUTO_NUM_WORKERS": "14"}) == 4
+    assert xdist_workers.auto_workers("logical", {"PYTEST_XDIST_AUTO_NUM_WORKERS": "14"}) == 3
     assert xdist_workers.auto_workers("logical", {"PYTEST_XDIST_AUTO_NUM_WORKERS": "2"}) == 2
 
 
@@ -38,4 +48,4 @@ def test_n_logical_asks_the_root_conftest_first(
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setenv("PYTEST_XDIST_AUTO_NUM_WORKERS", "14")
     monkeypatch.setattr(xdist_workers, "free_memory", lambda: 5 * GIB)
-    assert request.config.hook.pytest_xdist_auto_num_workers(config=request.config) == 4
+    assert request.config.hook.pytest_xdist_auto_num_workers(config=request.config) == 3

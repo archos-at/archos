@@ -9,7 +9,7 @@ import {
 import { initialTurnView, type TurnView } from '@/lib/turns/turn-fold'
 import { useChatStore } from '@/features/chat/store'
 import type { CanvasQuestion, CanvasTurnClient, CanvasTurnClientOptions } from '../lib/canvas-turn-client'
-import { askRegionOf, statusOf, useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
+import { statusOf, useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 
 const REGION = { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.2 }
 
@@ -123,6 +123,19 @@ describe('asking the agent on the canvas', () => {
     expect(other.made[0].options.conversationId).toBe('s_thread_doc_2')
   })
 
+  it('starts nothing for a viewer that closed while the thread was still being looked up', async () => {
+    const { made, createClient } = fakeClients()
+    let found = (_id: string) => {}
+    const slowThread = () => new Promise<string>((resolve) => void (found = resolve))
+    const { result, unmount } = hook({ createClient, resolveThread: slowThread })
+    act(() => void result.current.ask({ text: 'Was ist das?', region: REGION }))
+    unmount()
+
+    await act(async () => found('s_thread_doc_1'))
+
+    expect(made).toEqual([])
+  })
+
   it('names the thread after the name the person gave the document, and still asks about its file', async () => {
     const { made, createClient } = fakeClients()
     const { result } = hook({ createClient, shownName: 'Grundriss Erdgeschoss' })
@@ -195,14 +208,6 @@ describe('asking the agent on the canvas', () => {
   })
 })
 
-describe('askRegionOf', () => {
-  it('keeps a region, and makes a point a small box around it on its page', () => {
-    expect(askRegionOf({ page: 3, x: 0.1, y: 0.2, w: 0.3, h: 0.4 })).toEqual({ page: 3, x: 0.1, y: 0.2, w: 0.3, h: 0.4 })
-    expect(askRegionOf({ page: 1, x: 0.5, y: 0.5, w: null, h: null })).toEqual({ page: 1, x: 0.46, y: 0.46, w: 0.08, h: 0.08 })
-    expect(askRegionOf({ page: 1, x: 0.99, y: 0.01 })).toEqual({ page: 1, x: 0.92, y: 0, w: 0.08, h: 0.08 })
-  })
-})
-
 describe('while the agent works', () => {
   const BOX = { page: 2, x: 0.4, y: 0.2, w: 0.2, h: 0.2 }
 
@@ -268,16 +273,10 @@ describe('while the agent works', () => {
 
 describe('how a turn that ended stands (statusOf)', () => {
   const ended = (patch: Partial<TurnView>): TurnView => ({ ...initialTurnView('t', 'conv'), phase: 'finished', ...patch })
-  const result = (patch: Record<string, unknown>) => ({ message_id: 'm', text: 'x', ...patch }) as TurnView['result']
 
-  it('reads the outcome, not the phase: a refusal and a full queue are not answers to keep', () => {
+  it('reads the outcome, not the phase: a refusal is not an answer to keep', () => {
     expect(statusOf(ended({ outcome: 'answered' }))).toBe('answered')
     expect(statusOf(ended({ outcome: 'refused' }))).toBe('declined')
-    expect(statusOf(ended({ outcome: 'answered', result: result({ job_admission_rejected: true }) }))).toBe('declined')
-    expect(statusOf(ended({ outcome: 'handed_off' }))).toBe('handedOff')
-    expect(statusOf(ended({ outcome: 'answered', result: result({ run: { run_id: 'r', run_message_id: 'rm' } }) }))).toBe(
-      'handedOff'
-    )
     expect(statusOf(ended({ outcome: 'cancelled' }))).toBe('stopped')
     expect(statusOf({ ...initialTurnView('t', 'conv') })).toBe('thinking')
     expect(statusOf(ended({ phase: 'failed' }))).toBe('failed')

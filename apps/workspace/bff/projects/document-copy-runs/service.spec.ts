@@ -44,7 +44,7 @@ import {
   updateDocumentCopyRun,
   type CopyCandidate,
 } from './repository'
-import { removeDocumentCopyRun, resolveDocumentCopyRun, startDocumentCopyRun } from './service'
+import { documentCopyRunView, removeDocumentCopyRun, resolveDocumentCopyRun, startDocumentCopyRun } from './service'
 
 const session = {
   userId: 'user_1',
@@ -163,6 +163,16 @@ describe('startDocumentCopyRun', () => {
     vi.mocked(enqueueJob).mockRejectedValueOnce(new Error('queue down'))
     await expect(startDocumentCopyRun(session, { folderId: null, documentIds: [A] })).rejects.toThrow('queue down')
     expect(updateDocumentCopyRun).toHaveBeenCalledWith('org_1', 'run_1', ['copying'], expect.objectContaining({ status: 'failed' }))
+  })
+})
+
+describe('documentCopyRunView', () => {
+  it('says which of the copies are folders', () => {
+    const copied = [
+      { kind: 'folder' as const, id: PLANS, copyId: 'copy_plans', filename: 'Pläne' },
+      { id: A, copyId: 'copy_a', filename: 'a.pdf' },
+    ]
+    expect(documentCopyRunView(runRow({ copied })).copied).toEqual(copied)
   })
 })
 
@@ -332,6 +342,28 @@ describe('resolveDocumentCopyRun and removeDocumentCopyRun', () => {
     await expect(resolveDocumentCopyRun(session, 'run_1', { choices: [{ documentId: PLANS, choice: 'replace' }] })).rejects.toMatchObject({
       status: 400,
     })
+  })
+
+  it('keeps an answered file of a copied folder inside the copy of that folder', async () => {
+    const items = [
+      { kind: 'folder' as const, id: PLANS, name: 'Pläne' },
+      { id: A, name: 'a.pdf', into: PLANS },
+      { id: B, name: 'b.pdf', into: PLANS },
+    ]
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      runRow({ status: 'copied', cursor: 3, items, conflicts: [{ documentId: A, conflict }, { documentId: B, conflict: { ...conflict, name: 'b.pdf' } }] })
+    )
+    vi.mocked(updateDocumentCopyRun).mockImplementation(async (_org, _id, _from, patch) => runRow({ ...patch }))
+    await resolveDocumentCopyRun(session, 'run_1', {
+      choices: [
+        { documentId: A, choice: 'replace' },
+        { documentId: B, choice: 'keep_both' },
+      ],
+    })
+    expect(vi.mocked(updateDocumentCopyRun).mock.calls[0][3].items?.slice(items.length)).toEqual([
+      { id: A, name: 'a.pdf', into: PLANS, choice: 'replace', replaces: 'holder' },
+      { id: B, name: 'b.pdf', into: PLANS, choice: 'keep_both' },
+    ])
   })
 
   it('answers only the requester, and only a run that waits', async () => {

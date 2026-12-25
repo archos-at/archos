@@ -1,20 +1,13 @@
 import type { Document } from '@/lib/db/schema/documents'
 import { documentShelf, type DocumentShelf } from './shelf'
-import { findFolderPathInOfficeShelf, findFolderPathInProject, findFolderPathOnShelf } from './repository'
+import { findFolderPathOnShelf } from './repository'
 
 export function resolveShelfFolderPath(
   shelf: DocumentShelf,
   folderId: string,
   organizationId: string,
 ): Promise<string | null> {
-  switch (shelf.kind) {
-    case 'project':
-      return findFolderPathInProject(folderId, shelf.projectId, organizationId)
-    case 'office_shelf':
-      return findFolderPathInOfficeShelf(folderId, organizationId)
-    case 'personal':
-      return findFolderPathOnShelf(shelf, folderId, organizationId)
-  }
+  return findFolderPathOnShelf(shelf, folderId, organizationId)
 }
 
 export async function resolveDocumentFolderPath(

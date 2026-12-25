@@ -1,5 +1,4 @@
 import argparse
-import importlib.metadata
 import json
 import sys
 from collections.abc import Sequence
@@ -13,8 +12,10 @@ DECLARATIONS = (
 
 
 def load_declarations():
-    for entry_point in importlib.metadata.entry_points(group="nat.plugins"):
-        entry_point.load()
+    sys.path.insert(0, str(ROOT / "ci"))
+    from loaded_agent import load_every_plugin
+
+    load_every_plugin()
     from agent.common.tool_declaration import live_declarations
 
     return live_declarations()
@@ -55,11 +56,11 @@ def render_ts(declarations) -> str:
     )
 
 
-def main(argv: Sequence[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(
-        description="Regenerate the tool declaration index and the UI's step kinds from each tool's declaration."
-    )
-    parser.parse_args(argv)
+def write() -> None:
+    sys.path.insert(0, str(ROOT / "scripts" / "checkout"))
+    from venv_state import require_current
+
+    require_current()
     from agent.common.tool_declaration import INDEX_PATH
     from agent.common.tool_declaration import render_index
 
@@ -72,9 +73,24 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"Wrote {len(declarations)} tool declarations to {written}")
 
 
-if __name__ == "__main__":
-    sys.path.insert(0, str(ROOT / "scripts" / "checkout"))
-    from venv_state import require_current
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description="Regenerate the tool declaration index and the UI's step kinds from each tool's declaration."
+    )
+    parser.add_argument(
+        "paths",
+        nargs="*",
+        help="Write only if a declaration is built from one of these files; always when none is named.",
+    )
+    paths = parser.parse_args(argv).paths
+    sys.path.insert(0, str(ROOT / "ci" / "checks"))
+    from declaration_inputs import feeding
 
-    require_current()
+    if feeding(ROOT, paths) == []:
+        print("No tool declaration is built from these files.")
+        return
+    write()
+
+
+if __name__ == "__main__":
     main()

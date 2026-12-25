@@ -270,18 +270,6 @@ describe("RabbitMQ", () => {
     });
     expect(policy("rabbitmq-peers").ingress[0].ports.map((p: any) => p.port)).toEqual([5672, 4369, 25672, 15672]);
   });
-
-  it("alerts on queue depth, an unavailable node and Hatchet's scheduling lag", async () => {
-    const { backgroundWorkAlertRules } = await import("./src/platform/background-work-alerts");
-    const rules = backgroundWorkAlertRules();
-    expect(rules).toContain("alert: RabbitmqNodeUnavailable");
-    expect(rules).toContain('kube_statefulset_status_replicas_ready{namespace=\\"background-work\\",statefulset=\\"hatchet-rabbitmq-server\\"} < 3');
-    expect(rules).toContain("alert: RabbitmqQueueDepth");
-    expect(rules).toContain("rabbitmq_queue_messages_ready");
-    expect(rules).toContain("alert: HatchetSchedulingLag");
-    const cm = find("kubernetes:core/v1:ConfigMap", "background-work-alert-rules").inputs;
-    expect(cm.data["background-work.rules.yaml"]).toBe(rules);
-  });
 });
 
 describe("the worker token", () => {

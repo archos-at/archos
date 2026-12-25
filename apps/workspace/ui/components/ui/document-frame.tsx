@@ -86,7 +86,7 @@ export function DocumentSidePanel({
       className={cn(
         'bg-card flex min-h-0 flex-col',
         side
-          ? 'border-base w-[320px] shrink-0 border-l'
+          ? 'border-base animate-arrive w-[320px] shrink-0 border-l motion-reduce:animate-none'
           : 'border-base absolute inset-x-0 bottom-0 z-30 max-h-[min(70%,36rem)] rounded-t-overlay border-t shadow-lg animate-in slide-in-from-bottom-4 fade-in-0 duration-base ease-entrance motion-reduce:animate-none',
       )}
     >

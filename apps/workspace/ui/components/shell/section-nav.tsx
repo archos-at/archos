@@ -64,7 +64,7 @@ export function SectionNav({
   const picked = items.length > STRIP_FITS_A_PHONE
 
   return (
-    <nav aria-label={label} data-testid={testId}>
+    <nav aria-label={label} className="arrives" data-testid={testId}>
       {picked && (
         <SectionPicker label={label} items={items} isActive={(href) => isSectionActive(pathname, href, rootHref)} />
       )}
@@ -196,26 +196,9 @@ function SectionNavLink({
           transition={springGlide}
         />
       )}
-      {/* Beside the rail in a narrow section (a tablet) the places keep their names and give up their glyphs: glyphs
-          alone were four boxes to guess, and a strip that scrolled cut „Papierkorb“ off (review of 2026-11-10, finding 2). */}
+      {/* In a narrow section the places keep their names and give up their glyphs. */}
       <Icon className={cn('size-4 shrink-0', variant !== 'rail' && 'phone:hidden', onTrack && 'md:@max-[52rem]/section:hidden')} aria-hidden />
       <span>{item.label}</span>
-      {/* `null` is a count still on its way: its width is held (an invisible pill), so the tabs after it do not move
-          when it lands. `undefined` is a tab without a count. */}
-      {item.count === null && (
-        <CountPill tone="muted" aria-hidden className={cn(onTrack ? !active && 'bg-background' : 'bg-background')}>
-          <span className="invisible before:content-['8']" />
-        </CountPill>
-      )}
-      {item.count != null && item.count > 0 && (
-        <CountPill
-          tone="muted"
-          aria-label={item.countLabel}
-          title={item.countLabel}
-          className={cn(active !== onTrack && 'bg-background')}
-          {...(item.countMore ? { children: <span aria-hidden>{`${item.count}+`}</span> } : { count: item.count })}
-        />
-      )}
     </Link>
   )
 }

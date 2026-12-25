@@ -23,7 +23,7 @@ def test_the_ris_record_carries_its_lookup():
     assert lookup.statute(subdivision=True).id == "LrKons"
     assert lookup.statute(subdivision=False).id == "BrKons"
     assert lookup.consolidated() == {"BrKons", "LrKons"}
-    assert lookup.case_law()[:3] == ("Vwgh", "Vfgh", "Justiz")
+    assert [c.id for c in lookup.collections if c.kind == "case_law"][:3] == ["Vwgh", "Vfgh", "Justiz"]
     assert lookup.territory is not None and lookup.territory.names["AT-9"] == "Wien"
 
 
@@ -89,6 +89,21 @@ def test_a_released_record_is_still_checked_and_a_licensed_one_refused():
         parse_released_source(
             {**raw, "lookup": {**raw["lookup"], "territory": {**raw["lookup"]["territory"], "table": "no_such_table"}}}
         )
+
+
+def test_a_released_record_carrying_retired_lookup_keys_is_still_read():
+    from public_sources.source import parse_released_source
+
+    lookup = _listed_portal()["lookup"]
+    old = _listed_portal(
+        case_law_signals=["ruling"],
+        search_guidance="Search terms.",
+        collections=[{**lookup["collections"][0], "guide": "the code", "plannable": False}],
+    )
+
+    assert parse_released_source(old).lookup == parse_released_source(_listed_portal()).lookup
+    with pytest.raises(SourceError, match="case_law_signals"):
+        parse_source(old)
 
 
 def _listed_portal(**lookup) -> dict:

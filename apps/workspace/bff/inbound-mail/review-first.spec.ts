@@ -1,3 +1,4 @@
+// @disk-inputs: app/**, bff/**, i18n.js, i18n.mjs, i18n.ts, i18n.tsx, i18n/**, shared/**, tests/**, ui/**, workers/**
 /**
  * @vitest-environment node
  *

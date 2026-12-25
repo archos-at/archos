@@ -40,7 +40,7 @@ export function installBffJobs(
         template: {
           metadata: { labels, annotations: secretChecksumAnnotations(withLangfuseKeysChecksum(cfg, secrets.checksum)) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             imagePullSecrets: w.imagePullSecrets,
             securityContext: { runAsNonRoot: true, runAsUser: UID.frontend, runAsGroup: UID.frontend },
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,

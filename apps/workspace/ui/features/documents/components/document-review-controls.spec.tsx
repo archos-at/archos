@@ -331,3 +331,17 @@ describe('DocumentReviewControls — it draws review decisions and nothing else'
     expect(screen.queryByTestId('document-review-waiting')).not.toBeInTheDocument()
   })
 })
+
+describe('DocumentReviewControls — a decision that did not go through', () => {
+  it('gives the written reason back', async () => {
+    const onAct = vi.fn().mockResolvedValue(false)
+    render(<DocumentReviewControls version={version('in_review', { submittedBy: 'user_anna' })} lifecycle="active" viewer={editor} onAct={onAct} />)
+
+    await userEvent.click(screen.getByTestId('document-lifecycle-request_changes'))
+    await userEvent.type(screen.getByRole('textbox'), 'The escape route is too long.')
+    await userEvent.click(screen.getByTestId('document-review-comment-send'))
+
+    expect(onAct).toHaveBeenCalledWith('request_changes', { comment: 'The escape route is too long.' })
+    expect(await screen.findByRole('textbox')).toHaveValue('The escape route is too long.')
+  })
+})

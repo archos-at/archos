@@ -38,7 +38,7 @@ export default function MentionPillPreviewPage() {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <MentionPeopleProvider participants={ROSTER} currentUserId={ME.userId} agentName={PRODUCT_NAME}>
         <main
           data-testid="mention-pill-preview"

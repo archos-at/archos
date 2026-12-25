@@ -284,11 +284,6 @@ function RecurringSchedule({
                 )}
               </div>
 
-              {/* Seven toggles, not a dropdown. "Montag, Mittwoch und Freitag"
-                  and "werktags" are ordinary asks, and a single-day picker sent
-                  both of them to the raw cron field — where nobody could check
-                  what they had written. Monday first: this product's week
-                  starts there. */}
               {parts.frequency === 'weekly' && (
                 <Field>
                   <FieldLabel id="schedule-weekdays-label">{t('builder.weekdayLabel')}</FieldLabel>

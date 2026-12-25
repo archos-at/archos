@@ -79,7 +79,13 @@ def _asked(region: dict[str, Any]) -> bool:
 
 
 async def triage(
-    older_pdf: bytes, newer_pdf: bytes, page: int, regions: Sequence[dict[str, Any]], matrix: Matrix
+    older_pdf: bytes,
+    newer_pdf: bytes,
+    page: int,
+    regions: Sequence[dict[str, Any]],
+    matrix: Matrix,
+    *,
+    organization_id: str | None,
 ) -> list[dict[str, Any] | None]:
     import asyncio
 
@@ -87,7 +93,9 @@ async def triage(
     if not asked:
         return [known(region) for region in regions]
     shown = await asyncio.to_thread(states, older_pdf, newer_pdf, page, asked, matrix)
-    answered = await decisions.decide_many(shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S)
+    answered = await decisions.decide_many(
+        shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S, organization_id=organization_id
+    )
     by_region = {id(region): verdict(decision) for region, decision in zip(asked, answered, strict=True)}
     return [by_region.get(id(region)) or known(region) for region in regions]
 

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { MAX_VIEWER_PASSAGE_CHARS, type WireEvent } from '@/adapters/api/wire-v2'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -129,10 +130,12 @@ export const noteViewerRoom = (room: boolean): void => {
   if (useViewerActionStore.getState().besideChat !== besideChat) useViewerActionStore.setState({ besideChat })
 }
 
-export const autoPreference = (state: { auto: boolean | null }): boolean =>
-  state.auto ?? (typeof window === 'undefined' ? false : readAuto())
+export const viewerActionsAuto = (): boolean =>
+  useViewerActionStore.getState().auto ?? (typeof window === 'undefined' ? false : readAuto())
 
-export const viewerActionsAuto = (): boolean => autoPreference(useViewerActionStore.getState())
+/** Off in the first render, as on the server, which does not know what this browser chose. */
+export const useViewerActionsAuto = (): boolean =>
+  useSyncExternalStore(useViewerActionStore.subscribe, viewerActionsAuto, () => false)
 
 export const setViewerActionsAuto = (on: boolean): void => {
   useViewerActionStore.setState({ auto: on })

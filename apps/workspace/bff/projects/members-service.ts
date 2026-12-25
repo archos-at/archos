@@ -1,3 +1,4 @@
+import type { ProjectMemberRoleSlug } from './participants-client'
 import 'server-only'
 import { getWorkOS } from '@/lib/workos/client'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
@@ -18,12 +19,6 @@ import { findProjectWorkosResourceId } from './repository'
 import { recordMemberLeft, recordMemberRejoined } from './project-record-service'
 import { roleNewsOf, tellRoleNews } from './role-news'
 
-export type ProjectMemberRole =
-  | 'project-viewer'
-  | 'project-contributor'
-  | 'project-editor'
-  | 'project-admin'
-
 const PROJECT_ADMIN_ROLE_SLUG = 'project-admin'
 
 const LAST_ADMIN_DETAILS = { reason: 'last-admin' } as const
@@ -41,9 +36,9 @@ function adminMembershipIds(
 function assertNotLastAdmin(
   assignments: Array<{ organizationMembershipId: string; role: { slug: string } }>,
   targetMembershipId: string,
-  willRemainAdmin: boolean
+  willHold: Array<{ role: { slug: string } }>
 ): void {
-  if (willRemainAdmin) return
+  if (willHold.some((assignment) => assignment.role.slug === PROJECT_ADMIN_ROLE_SLUG)) return
   const admins = adminMembershipIds(assignments)
   if (!admins.has(targetMembershipId)) return
   const otherAdmins = [...admins].filter((id) => id !== targetMembershipId)
@@ -105,7 +100,7 @@ async function listAssignments(workosResourceId: string): Promise<ProjectRoleAss
 
 const PROJECT_ROLE_BY_PERMISSION: Array<{
   permissionSlug: ProjectPermission
-  role: ProjectMemberRole
+  role: ProjectMemberRoleSlug
 }> = [
   { permissionSlug: 'project:view', role: 'project-viewer' },
   { permissionSlug: 'project:chat', role: 'project-contributor' },
@@ -121,7 +116,7 @@ export interface ProjectMember {
   email: string | null
   profilePictureUrl: string | null
   name: string
-  role: ProjectMemberRole | null
+  role: ProjectMemberRoleSlug | null
   roleAssignmentId: string | null
   /** Their office role opens every project, whatever project role they hold. */
   officeAccess: boolean
@@ -163,7 +158,7 @@ export async function listProjectMembers(
 
   const projectMemberByUserId = new Map<
     string,
-    { organizationMembershipId: string; userId: string; role: ProjectMemberRole }
+    { organizationMembershipId: string; userId: string; role: ProjectMemberRoleSlug }
   >()
 
   const organizationMembersByUserId = new Map(
@@ -221,7 +216,7 @@ async function opensEveryProject(organizationId: string, membership: OfficeMembe
 
 function removableAssignmentIds(
   assignments: readonly ProjectRoleAssignment[]
-): (organizationMembershipId: string, role: ProjectMemberRole) => string | null {
+): (organizationMembershipId: string, role: ProjectMemberRoleSlug) => string | null {
   const direct = assignments.filter(isDirect)
   return (organizationMembershipId, role) => {
     const own = direct.filter((assignment) => assignment.organizationMembershipId === organizationMembershipId)
@@ -238,7 +233,7 @@ async function resourceIdOf(projectId: string, organizationId: string): Promise<
 export async function setProjectMemberRole(
   session: AuthorizedSession,
   projectId: string,
-  input: { organizationMembershipId: string; roleSlug: ProjectMemberRole | '' },
+  input: { organizationMembershipId: string; roleSlug: ProjectMemberRoleSlug | '' },
   request: Request
 ): Promise<void> {
   await requireProjectAccess(session, projectId, ['project:members:manage', 'project:manage'])
@@ -247,11 +242,13 @@ export async function setProjectMemberRole(
 
   const { held, removed } = await withProjectMembersLock(session.organizationId, projectId, async () => {
     const assignments = await listAssignments(workosResourceId)
-    assertNotLastAdmin(assignments, organizationMembershipId, roleSlug === PROJECT_ADMIN_ROLE_SLUG)
-
     const held = assignments.filter((assignment) => assignment.organizationMembershipId === organizationMembershipId)
     const kept = roleSlug ? held.find((assignment) => isDirect(assignment) && assignment.role.slug === roleSlug) : undefined
     const removed = held.filter((assignment) => isDirect(assignment) && assignment !== kept)
+    assertNotLastAdmin(assignments, organizationMembershipId, [
+      ...held.filter((assignment) => !removed.includes(assignment)),
+      { role: { slug: roleSlug } },
+    ])
     await assertWithinCeiling(session, projectId, [
       ...(roleSlug && !kept ? [roleSlug] : []),
       ...removed.map((assignment) => assignment.role.slug),
@@ -315,7 +312,8 @@ export async function removeProjectRoleAssignment(
     const assignment = assignments.find((candidate) => candidate.id === assignmentId)
     if (!assignment) throw new NotFoundError()
 
-    assertNotLastAdmin(assignments, assignment.organizationMembershipId, false)
+    const sameMember = assignments.filter((other) => other.organizationMembershipId === assignment.organizationMembershipId)
+    assertNotLastAdmin(assignments, assignment.organizationMembershipId, sameMember.filter((other) => other !== assignment))
     await assertWithinCeiling(session, projectId, [assignment.role.slug])
 
     try {
@@ -326,7 +324,6 @@ export async function removeProjectRoleAssignment(
     } finally {
       await forgetResourceGrants(session.organizationId, assignment.organizationMembershipId)
     }
-    const sameMember = assignments.filter((other) => other.organizationMembershipId === assignment.organizationMembershipId)
     return { assignment, sameMember }
   })
 

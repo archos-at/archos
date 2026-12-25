@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -12,11 +13,13 @@ export function InboxMore({ list }: { list: Pick<UseInboxListResult, 'hasMore' |
       <Button variant="link" size="sm" className="text-muted-foreground px-0" disabled={list.loadingMore} onClick={list.loadMore} data-testid="inbox-load-more" data-attr="inbox-load-more">
         {list.loadingMore ? t('inbox.loadingMore') : t('inbox.loadMore')}
       </Button>
-      {list.loadMoreFailed && (
-        <p role="alert" className="text-error text-sm">
-          {t('inbox.loadMoreFailed')}
-        </p>
-      )}
+      <Arrival>
+        {list.loadMoreFailed && (
+          <p role="alert" className="text-error text-sm">
+            {t('inbox.loadMoreFailed')}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

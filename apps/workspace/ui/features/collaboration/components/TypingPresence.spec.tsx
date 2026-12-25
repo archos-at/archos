@@ -31,6 +31,14 @@ describe('TypingPresence', () => {
     )
   })
 
+  it('counts whom the member list does not name beside those it does, and calls them somebody when alone', () => {
+    const unnamed = (userId: string) => ({ userId, name: null, profilePictureUrl: null })
+    const { rerender } = render(<TypingPresence typists={[unnamed('u9'), person('u1', 'Anna Berger')]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Anna Berger and 1 other are writing…')
+    rerender(<TypingPresence typists={[unnamed('u9')]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Someone is writing…')
+  })
+
   it('announces the line exactly once', () => {
     render(<TypingPresence typists={[person('u1', 'Anna Berger')]} />)
     const visible = screen.getByText('Anna Berger is writing…', { selector: 'span[aria-hidden]' })

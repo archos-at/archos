@@ -21,6 +21,7 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { documentReadFamily } from '@/lib/documents/document-status'
+import { REGISTER_COLUMNS, type RegisterColumn } from '@/lib/search/saved-search-wire'
 import type { DocumentHit, SearchShelf } from '@/lib/search/search-wire'
 import { useSearchLabels } from '../hooks/use-search-labels'
 import { documentHitHref } from '../lib/search-hrefs'
@@ -30,11 +31,9 @@ import {
   columnSortState,
   effectiveSort,
   FIXED_REGISTER_COLUMN,
-  REGISTER_COLUMNS,
   sortByColumn,
   toggleRegisterColumn,
   visibleRegisterColumns,
-  type RegisterColumn,
 } from '../lib/search-sort'
 import { compactFilters, type SearchUrlState } from '../lib/search-url'
 import { titleSpan } from '../lib/register-cells'

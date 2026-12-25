@@ -6,8 +6,6 @@ export interface ShellAccount {
   organizationName?: string | null
   authRequired: boolean
   organizations?: readonly SwitchableOrganization[]
-  canManageOrganization?: boolean
-  canViewOrganization?: boolean
   canManagePlatform?: boolean
 }
 
@@ -16,8 +14,6 @@ const SHELL_ACCOUNT_KEYS = [
   'organizationName',
   'authRequired',
   'organizations',
-  'canManageOrganization',
-  'canViewOrganization',
   'canManagePlatform',
 ] as const satisfies readonly (keyof ShellAccount)[]
 

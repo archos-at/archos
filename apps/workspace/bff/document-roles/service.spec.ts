@@ -26,7 +26,6 @@ const repo = vi.hoisted(() => ({
   bindings: [] as DocumentRoleBinding[],
   inserted: [] as Record<string, unknown>[],
   deleted: [] as string[],
-  confirmed: [] as Array<{ bindingId: string; confidence: string; source: string }>,
   documentInProject: true,
   hiddenDocumentIds: [] as string[],
   heldDocumentIds: [] as string[],
@@ -67,26 +66,9 @@ vi.mock('./repository', () => ({
       repo.inserted.push(input)
       repo.bindings = [
         ...repo.bindings,
-        binding({
-          documentId: String(input.documentId),
-          confidence: input.confidence as DocumentRoleBinding['confidence'],
-          source: input.source as DocumentRoleBinding['source'],
-        }),
+        binding({ documentId: String(input.documentId) }),
       ]
       return 'new-binding'
-    }
-  ),
-  confirmBinding: vi.fn(
-    async (
-      _projectId: string,
-      bindingId: string,
-      confidence: DocumentRoleBinding['confidence'],
-      source: DocumentRoleBinding['source']
-    ) => {
-      repo.confirmed.push({ bindingId, confidence, source })
-      repo.bindings = repo.bindings.map((b) =>
-        b.id === bindingId ? { ...b, confidence, source } : b
-      )
     }
   ),
   deleteBindings: vi.fn(async (_projectId: string, ids: readonly string[]) => {
@@ -190,20 +172,6 @@ describe('declareDocumentRole', () => {
     })
   })
 
-  it('lets a classifier suggest without claiming a person confirmed it', async () => {
-    await declareDocumentRole(
-      {
-        projectId: 'proj-1',
-        documentId: 'doc-1',
-        role: 'site_plan',
-        confidence: 'suggested',
-        source: 'classifier',
-      },
-      session
-    )
-    expect(repo.inserted[0]).toMatchObject({ confidence: 'suggested', source: 'classifier' })
-  })
-
   it('replaces the holder of a single-holder role and reports what it displaced', async () => {
     repo.bindings = [binding({ id: 'old', documentId: 'doc-old', filename: 'alt-bplan.pdf' })]
     const result = await declareDocumentRole(
@@ -267,65 +235,11 @@ describe('revokeDocumentRole', () => {
   })
 })
 
-describe('declareDocumentRole — a repeat can confirm', () => {
-  beforeEach(() => {
-    repo.bindings = []
-    repo.inserted = []
-    repo.deleted = []
-    repo.confirmed = []
-    repo.documentInProject = true
-    vi.clearAllMocks()
-  })
-
-  it('upgrades a classifier suggestion the user confirms', async () => {
-    repo.bindings = [binding({ confidence: 'suggested', source: 'classifier' })]
-
-    const result = await declareDocumentRole(
-      { projectId: 'proj-1', documentId: 'doc-1', role: 'development_plan' },
-      session
-    )
-
-    expect(repo.confirmed).toEqual([
-      { bindingId: 'binding-1', confidence: 'declared', source: 'user' },
-    ])
-    expect(result.binding.confidence).toBe('declared')
-  })
-
-  it('leaves a repeat that says nothing new alone', async () => {
-    repo.bindings = [binding({ confidence: 'declared', source: 'user' })]
-
-    await declareDocumentRole(
-      { projectId: 'proj-1', documentId: 'doc-1', role: 'development_plan' },
-      session
-    )
-
-    expect(repo.confirmed).toEqual([])
-  })
-
-  it('never downgrades a confirmed binding back to a suggestion', async () => {
-    repo.bindings = [binding({ confidence: 'declared', source: 'user' })]
-
-    await declareDocumentRole(
-      {
-        projectId: 'proj-1',
-        documentId: 'doc-1',
-        role: 'development_plan',
-        confidence: 'suggested',
-        source: 'classifier',
-      },
-      session
-    )
-
-    expect(repo.confirmed).toEqual([])
-  })
-})
-
 describe('declareDocumentRole — the building has to exist', () => {
   beforeEach(() => {
     repo.bindings = []
     repo.inserted = []
     repo.deleted = []
-    repo.confirmed = []
     repo.documentInProject = true
     repo.profile = emptyProfile()
     vi.clearAllMocks()

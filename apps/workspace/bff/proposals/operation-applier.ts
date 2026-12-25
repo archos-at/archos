@@ -4,7 +4,7 @@ import { UnprocessableError } from '@/lib/api/errors'
 import { callOperation, checkedInput, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
+import { MAX_OUTSIDE_ANSWER_CHARS, annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
 import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
@@ -66,19 +66,21 @@ function routeReasonCode(body: unknown): string | undefined {
   return routeError.safeParse(body).data?.details.reason
 }
 
-const failed = (label: string, reason: string, reasonCode?: string): ProposedChangeResult[] => [
-  { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}) },
+const failed = (label: string, reason: string, reasonCode?: string, answer?: string): ProposedChangeResult[] => [
+  { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}), ...(answer ? { answer } : {}) },
 ]
 
-export const MAX_KEPT_ANSWER_CHARS = 30_000
-const MAX_KEPT_FAILURE_CHARS = 500
+const MAX_KEPT_FAILURE_CHARS = 4_000
 
 function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
   const outside = op.outsideAnswer?.(body)
   if (!outside) return [{ label, ok: true }]
-  if (outside.failed) return failed(label, clip(`${oneLine(outside.from)} reports that it did not work: ${oneLine(outside.text)}`, MAX_KEPT_FAILURE_CHARS))
   const said = outside.text.trim()
-  const answer = clip(said, MAX_KEPT_ANSWER_CHARS)
+  if (outside.failed) {
+    const reason = clip(`${oneLine(outside.from)} reports that it did not work: ${said}`, MAX_KEPT_FAILURE_CHARS)
+    return failed(label, reason, 'connector-refused', clip(said, MAX_KEPT_FAILURE_CHARS))
+  }
+  const answer = clip(said, MAX_OUTSIDE_ANSWER_CHARS)
   const cut = outside.cut || answer !== said
   return [{ label, ok: true, from: oneLine(outside.from), tool: oneLine(outside.tool), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
 }

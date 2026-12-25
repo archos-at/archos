@@ -16,7 +16,8 @@ import { callOperation } from '@/lib/agent-api/dispatch'
 import { findVisibleOperation, visibleOperations } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import type { ConnectorAnswer } from '@/lib/connectors/wire'
-import { applyOperation, MAX_KEPT_ANSWER_CHARS, PROPOSAL_DECISION_OPERATIONS, PROPOSAL_DECISION_REFUSAL, requireProposableOperation } from './operation-applier'
+import { MAX_OUTSIDE_ANSWER_CHARS } from '@/lib/agent-api/operation'
+import { applyOperation, PROPOSAL_DECISION_OPERATIONS, PROPOSAL_DECISION_REFUSAL, requireProposableOperation } from './operation-applier'
 import type { OperationPayload } from './types'
 
 const SESSION = { userId: 'user_anna', organizationId: 'org_1' } as AuthorizedSession
@@ -122,8 +123,8 @@ describe('what an outside service answered to an accepted call', () => {
 
   it('is kept with the result, clipped', async () => {
     expect(await answers({})).toEqual([{ label: call.summary, ok: true, from: 'Notion', tool: 'Create page', answer: 'Page created' }])
-    const [long] = await answers({ text: 'x'.repeat(MAX_KEPT_ANSWER_CHARS * 2) })
-    expect(long?.answer?.length).toBeLessThanOrEqual(MAX_KEPT_ANSWER_CHARS)
+    const [long] = await answers({ text: 'x'.repeat(MAX_OUTSIDE_ANSWER_CHARS * 2) })
+    expect(long?.answer?.length).toBeLessThanOrEqual(MAX_OUTSIDE_ANSWER_CHARS)
     expect(long?.cut).toBe(true)
     expect(await answers({ text: '' })).toEqual([{ label: call.summary, ok: true, from: 'Notion', tool: 'Create page' }])
   })
@@ -134,6 +135,19 @@ describe('what an outside service answered to an accepted call', () => {
 
   it('is a failure where the service says so', async () => {
     const [refused] = await answers({ failed: true, text: 'No such\nworkspace' })
-    expect(refused).toEqual({ label: call.summary, ok: false, reason: 'Notion reports that it did not work: No such workspace' })
+    expect(refused).toEqual({
+      label: call.summary,
+      ok: false,
+      reason: 'Notion reports that it did not work: No such\nworkspace',
+      reasonCode: 'connector-refused',
+      answer: 'No such\nworkspace',
+    })
+    expect(await answers({ failed: true, text: '' })).toEqual([expect.not.objectContaining({ answer: expect.anything() })])
+  })
+
+  it('keeps every fault the service found, so the agent can correct them all at once', async () => {
+    const faults = Array.from({ length: 20 }, (_, at) => `pages.${at}.title: expected a text, received nothing`).join('\n')
+    const [refused] = await answers({ failed: true, text: faults })
+    expect(refused?.reason).toContain(faults)
   })
 })

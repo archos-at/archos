@@ -4,6 +4,7 @@ from typing import Any
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.quoted_lines import in_readable_lines
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import quote
 from agent.common.tool_facts import Awaited
@@ -73,7 +74,9 @@ def _as_answered(call: Awaited, result: dict[str, Any]) -> ToolResult:
     service, said, cut = str(result.get("from") or ""), str(result.get("answer") or ""), result.get("cut") is True
     connector = asked_connector(call.operation, call.given)
     head = f"{named(service) if service else 'The service'} answered."
-    parts = [f"{head} {OUTSIDE_WORDS}", quote(said)] if said.strip() else [f"{head} It said nothing."]
+    parts = (
+        [f"{head} {OUTSIDE_WORDS}", quote(in_readable_lines(said))] if said.strip() else [f"{head} It said nothing."]
+    )
     return ToolResult(
         text="\n\n".join([*parts, *([OUTSIDE_CUT] if cut else [])]),
         structured={

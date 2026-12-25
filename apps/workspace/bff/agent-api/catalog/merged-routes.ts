@@ -139,9 +139,9 @@ export const MERGED_ROUTES = {
     recheck: 'annotation-recheck',
     'site-photo-check': 'site-photo-check-get',
     'answer-draft': 'answer-annotation-draft',
+    'unread-anchors': 'inbox-unread-anchor-list',
     'project-one': 'project-issue-get',
     'project-chat': 'project-issue-chat-list',
-    'unread-anchors': 'inbox-unread-anchor-list',
   },
   'issue-file-get': {
     photo: 'annotation-photo-get',
@@ -558,9 +558,10 @@ export function variantOfRoute(name: string): VariantOfRoute | undefined {
   return OF_ROUTE.get(name)
 }
 
+const KEY_OF_ROUTE: ReadonlyMap<string, string> = new Map([...OF_ROUTE].map(([route, of]) => [route, variantKey(of.operation, of.variant)]))
+
 export function variantKeyOfRoute(name: string): string | undefined {
-  const of = OF_ROUTE.get(name)
-  return of && variantKey(of.operation, of.variant)
+  return KEY_OF_ROUTE.get(name)
 }
 
 export function routeNamesOf(merged: string): readonly string[] | undefined {

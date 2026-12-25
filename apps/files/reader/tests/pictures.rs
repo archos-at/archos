@@ -1,4 +1,7 @@
-use reader::Pdf;
+use image::codecs::jpeg::JpegEncoder;
+use image::{Rgb, RgbImage};
+use reader::{Pdf, Raster, Rect};
+use testing::pdf::jpeg;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
@@ -106,5 +109,58 @@ fn a_picture_its_clip_hides_whole_does_not_count() -> Outcome {
     ];
     let page = Pdf::open(written(&objects))?.page(1)?;
     assert_eq!((page.ink.pictures, page.ink.picture_cover), (0, 0.0));
+    Ok(())
+}
+
+fn photo_taken(turned: u8) -> Result<Vec<u8>, image::ImageError> {
+    let corner = RgbImage::from_fn(320, 160, |x, y| if x < 160 && y < 80 { Rgb([20, 20, 20]) } else { Rgb([230, 230, 230]) });
+    let mut plain = Vec::new();
+    JpegEncoder::new_with_quality(&mut plain, 95).encode_image(&corner)?;
+    let tag = [b"Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".as_slice(), &[turned, 0, 0, 0, 0, 0, 0, 0]].concat();
+    let length = u16::try_from(tag.len() + 2).unwrap_or_default().to_be_bytes();
+    let (start, rest) = plain.split_at(2);
+    Ok([start, &[0xFF, 0xE1], &length, &tag, rest].concat())
+}
+
+fn dark(picture: &Raster) -> Result<[bool; 4], image::ImageError> {
+    let pixels = image::load_from_memory(&picture.png()?)?.into_rgb8();
+    let (right, bottom) = (pixels.width() * 3 / 4, pixels.height() * 3 / 4);
+    let (left, top) = (pixels.width() / 4, pixels.height() / 4);
+    Ok([(left, top), (right, top), (left, bottom), (right, bottom)].map(|(x, y)| pixels.get_pixel(x, y).0.iter().all(|value| *value < 128)))
+}
+
+#[test]
+fn a_photo_taken_with_the_camera_turned_is_shown_upright() -> Outcome {
+    let (top_left, top_right) = ([true, false, false, false], [false, true, false, false]);
+    let (bottom_left, bottom_right) = ([false, false, true, false], [false, false, false, true]);
+    for (turned, size, corner) in [
+        (1, (320, 160), top_left),
+        (2, (320, 160), top_right),
+        (3, (320, 160), bottom_right),
+        (4, (320, 160), bottom_left),
+        (5, (160, 320), top_left),
+        (6, (160, 320), top_right),
+        (7, (160, 320), bottom_right),
+        (8, (160, 320), bottom_left),
+    ] {
+        let bytes = photo_taken(turned)?;
+        assert_eq!(Raster::dimensions(&bytes)?, size, "orientation {turned}");
+        for long_side in [320, 80] {
+            let picture = Raster::decode_fitted(&bytes, None, long_side)?;
+            assert_eq!((picture.width(), picture.height()), (size.0 * long_side / 320, size.1 * long_side / 320), "orientation {turned}");
+            assert_eq!(dark(&picture)?, corner, "orientation {turned} at {long_side} pixels");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_part_of_a_turned_photo_is_cut_from_the_upright_picture() -> Outcome {
+    let bytes = photo_taken(6)?;
+    let upper_right = Rect::shares(0.5, 0.0, 0.5, 0.5);
+    let part = Raster::decode_fitted(&bytes, upper_right, 80)?;
+    assert_eq!((part.width(), part.height()), (40, 80));
+    assert_eq!(dark(&part)?, [true; 4]);
+    assert!(Raster::drawing_bytes(&bytes, upper_right, 80)? > Raster::drawing_bytes(&jpeg(320, 160, true)?, upper_right, 80)?);
     Ok(())
 }

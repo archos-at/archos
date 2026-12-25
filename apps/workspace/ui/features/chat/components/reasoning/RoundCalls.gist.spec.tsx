@@ -18,7 +18,7 @@ import { RoundCalls } from './WorkList'
 
 const render = (ui: ReactElement) =>
   renderPlain(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )

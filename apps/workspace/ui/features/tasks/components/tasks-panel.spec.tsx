@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Job } from '@/adapters/api/jobs-client'
 import { TASKS_POLL_MS, TasksPanel } from './tasks-panel'
@@ -201,6 +203,17 @@ describe('loading the lists', () => {
 })
 
 describe('by keyboard', () => {
+  test('a task list that failed to load says so instead of claiming there are none', async () => {
+    failJobsNext = true
+    render(<TasksPanel projectId="proj-1" canManageJobs />)
+    expect(await screen.findByTestId('task-board-failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-board-empty')).not.toBeInTheDocument()
+
+    failJobsNext = false
+    fireEvent.click(within(screen.getByTestId('task-board-failed')).getByRole('button'))
+    expect(await screen.findByTestId('task-board-row')).toBeInTheDocument()
+  })
+
   test('opening a task from the list goes on inside the task, not at the top of the page', async () => {
     jobs = [jobFixture({ id: 'job-1', name: 'Wochenbericht' })]
     renderPanel()
@@ -258,6 +271,34 @@ describe('the views', () => {
     const [ran, fresh] = screen.getAllByTestId('task-board-rerun')
     expect(ran).toHaveAccessibleName('Run again: Gelaufen')
     expect(fresh).toHaveAccessibleName('Run now: Neu')
+  })
+
+  test('a second click on the run button starts nothing', async () => {
+    const run = vi.spyOn(await import('@/adapters/api/jobs-client'), 'runJob').mockReturnValue(new Promise(() => {}))
+    render(<TasksPanel projectId="proj-1" canManageJobs />)
+    const button = await screen.findByTestId('task-board-rerun')
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('task-board-rerun')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('a link to all runs hydrates against what the server rendered, then goes there', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    container.innerHTML = renderToString(<TasksPanel projectId="proj-1" canManageJobs />)
+    window.history.replaceState(null, '', '/?view=runs')
+    const recoverable = vi.fn()
+    let root: ReturnType<typeof hydrateRoot> | undefined
+    await act(async () => {
+      root = hydrateRoot(container, <TasksPanel projectId="proj-1" canManageJobs />, {
+        onRecoverableError: recoverable,
+      })
+    })
+    expect(recoverable).not.toHaveBeenCalled()
+    expect(within(container).getByTestId('task-runs-page')).toBeInTheDocument()
+    act(() => root?.unmount())
+    container.remove()
   })
 
   test('every run, chat requests included, is one entry of the list away, as quiet rows', async () => {

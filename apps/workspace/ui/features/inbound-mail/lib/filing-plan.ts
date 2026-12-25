@@ -13,7 +13,6 @@ import {
   type MailDraft,
 } from './draft'
 import { indexChange, type IndexChange } from './plan-index'
-import { readSuggestion } from './suggestion'
 
 export const FILING_STEPS = ['sender', 'text', 'attachments', 'overview'] as const
 export type FilingStep = (typeof FILING_STEPS)[number]
@@ -177,8 +176,6 @@ export function planLines(view: InboundMailView, draft: MailDraft, copy: DraftCo
   return lines
 }
 
-export const leavesParts = (lines: readonly PlanLine[]): boolean => lines.some((line) => line.kind === 'text_left' || line.kind === 'left')
-
 export const filesAnything = (lines: readonly PlanLine[]): boolean => lines.some((line) => line.kind !== 'text_left' && line.kind !== 'left')
 
 export function folderlessIds(view: InboundMailView, draft: MailDraft, missing: MissingSuggestion): string[] {
@@ -214,10 +211,9 @@ export function quickPicks(
     if (!picks.some((known) => known.target.path === pick.target.path)) picks.push(pick)
   }
   for (const id of ids) {
-    const suggested = readSuggestion(view.parts.find((candidate) => candidate.id === id)?.suggestion)
-    const part = view.parts.find((candidate) => candidate.id === id)
-    if (suggested?.folder != null && part?.suggestion?.source !== 'sender_memory')
-      add({ target: targetForPath(suggested.folder, folders, suggested.folderId), why: 'suggestion', of: null })
+    const suggested = view.parts.find((candidate) => candidate.id === id)?.suggestion
+    if (suggested && suggested.source !== 'sender_memory')
+      add({ target: targetForPath(suggested.folderPath, folders, suggested.folderId), why: 'suggestion', of: null })
   }
   for (const pick of extra) add(pick)
   for (const row of draft.attachments) {

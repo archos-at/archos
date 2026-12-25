@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties, JSX, ReactNode } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { forwardRef } from 'react'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -35,7 +35,7 @@ export function SwatchLabel({ ink, children, title }: { ink: Rgb; children: Reac
   )
 }
 
-export function SheetTag({ side, label, name, style }: { side: 'left' | 'right'; label: string; name: string; tail?: number; style?: CSSProperties }): JSX.Element {
+export function SheetTag({ side, label, name }: { side: 'left' | 'right'; label: string; name: string }): JSX.Element {
   return (
     <span
       data-testid={`sheet-tag-${side}`}
@@ -43,7 +43,6 @@ export function SheetTag({ side, label, name, style }: { side: 'left' | 'right';
         'pointer-events-none absolute top-2 z-[5] flex max-w-[calc(50%-0.75rem)] min-w-0 items-center gap-1.5 overflow-hidden rounded-control bg-[var(--compare-paper-ink)] px-1.5 py-0.5 text-xs text-[var(--compare-paper)] shadow-sm',
         side === 'left' ? 'left-2' : 'right-2',
       )}
-      style={style}
     >
       <span className="shrink-0 font-medium">{label}</span>
       {/* Cut at the START, not the middle: a tag on a small sheet has room

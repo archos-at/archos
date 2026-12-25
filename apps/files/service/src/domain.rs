@@ -30,6 +30,10 @@ impl Cut {
     pub(crate) fn current() -> Self {
         Self(i32::from(passages::CUT_VERSION))
     }
+
+    fn has_the_current_header(self) -> bool {
+        (Self(i32::from(passages::HEADER_SINCE_CUT))..=Self::current()).contains(&self)
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -290,7 +294,15 @@ impl Document {
     }
 
     pub(crate) fn shows_this_cut(&self) -> bool {
-        self.shown_label.as_deref() == Some(self.label().as_str()) && self.shown_cut == Some(Cut::current())
+        self.shows_this_label() && self.shown_cut == Some(Cut::current())
+    }
+
+    pub(crate) fn shows_vectors_worth_keeping(&self) -> bool {
+        self.shows_this_file() && self.shows_this_label() && self.shown_cut.is_some_and(Cut::has_the_current_header)
+    }
+
+    fn shows_this_label(&self) -> bool {
+        self.shown_label.as_deref() == Some(self.label().as_str())
     }
 
     pub(crate) fn read_before(&self) -> bool {
@@ -366,4 +378,16 @@ pub(crate) struct HomeUsage {
     pub(crate) home: Home,
     pub(crate) files: i64,
     pub(crate) bytes: i64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cut;
+
+    #[test]
+    fn vectors_are_kept_only_from_cuts_that_embedded_under_the_same_header() {
+        let (since, now) = (i32::from(passages::HEADER_SINCE_CUT), i32::from(passages::CUT_VERSION));
+        assert!(Cut(since).has_the_current_header() && Cut(now).has_the_current_header());
+        assert!(!Cut(since - 1).has_the_current_header() && !Cut(now + 1).has_the_current_header());
+    }
 }

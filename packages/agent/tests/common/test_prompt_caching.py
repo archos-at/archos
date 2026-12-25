@@ -333,12 +333,10 @@ class TestTheLastMessageCarriesABreakpoint:
         assert [self._marked(m) for m in payload["messages"]] == [True, False, False, True]
 
     def test_a_chat_request_never_exceeds_four_breakpoints_and_claude_gets_no_second_tail_marker(self):
-        from agent.common.prompt_caching import cached_context_message
-
         payload = self._payload(
             [
                 cached_system_message(self.STATIC),
-                cached_context_message("<conversation_context>...</conversation_context>"),
+                cached_system_message("<conversation_context>...</conversation_context>"),
                 HumanMessage(content="Frage"),
             ],
             model="anthropic/claude-opus-5.5",

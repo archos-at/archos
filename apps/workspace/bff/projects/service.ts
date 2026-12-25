@@ -20,11 +20,11 @@ import { getProjectOverviewData } from './overview-query'
 import { projectOverviewReader } from './overview-reader'
 import {
   closingProblem,
-  canTransition,
   invalidTransition,
   isProjectClosed,
   keptWhenClosed,
   openToOrganizationWhenClosed,
+  PROJECT_LIFECYCLE,
   type ProjectOutcome,
 } from './project-status'
 import { dateToMonth, isMonth, monthToDate, type Month } from './month'
@@ -60,13 +60,12 @@ import {
   insertProject,
   listProjectsInOrg,
   renameProjectInOrg,
-  restoreProjectIfPending,
   setProjectStatusInOrg,
   setProjectWorkosResourceId,
-  softDeleteProjectAndEnqueue,
   type ProjectProfileState,
   type ProjectStatusWrite,
 } from './repository'
+import { restoreProjectIfPending, softDeleteProjectAndEnqueue } from './deletion-repository'
 import { withOfficeTopic } from './office-memory-topics'
 
 export async function listProjects(
@@ -106,13 +105,12 @@ export async function projectsHolding<T extends Pick<Project, 'id' | 'status'>>(
   projects: readonly T[],
   permissions: readonly ProjectPermission[] = ['project:view']
 ): Promise<T[]> {
-  if (hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) return [...projects]
-
+  const administers = hasPermission(session, ORG_PERMISSIONS.projectsAdminister)
   const holds = async (project: T): Promise<boolean> => {
     const closed = isProjectClosed(project)
     const asked = closed ? keptWhenClosed(permissions) : permissions
     if (asked.length === 0) return false
-    if (closed && openToOrganizationWhenClosed(asked)) return true
+    if (administers || (closed && openToOrganizationWhenClosed(asked))) return true
     const effective = await effectiveResourcePermissions({
       organizationMembershipId: session.organizationMembershipId,
       organizationId: session.organizationId,
@@ -320,7 +318,7 @@ export async function setProjectStatus(
   const current = await findProjectInOrg(projectId, session.organizationId)
   if (!current) throw new NotFoundError()
   const from = current.status
-  if (!canTransition(from, change.status)) {
+  if (!PROJECT_LIFECYCLE.canTransition(from, change.status)) {
     throw new ConflictError(`A ${from} project cannot become ${change.status}.`, invalidTransition(from, change.status))
   }
 

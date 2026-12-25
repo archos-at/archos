@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { matchCase, parseCaseClass, parseCaseRange, parseCases, rulerOf } from './cases'
+import { matchCase, parseCaseClasses, parseCaseRange, parseCases, rulerOf } from './cases'
 
 describe('parseCaseRange', () => {
   it.each([
@@ -16,6 +16,22 @@ describe('parseCaseRange', () => {
     ['Fluchtniveau bis 10,5 m', { min: null, max: 10.5 }],
   ])('%s', (text, expected) => {
     expect(parseCaseRange(text)).toMatchObject(expected)
+  })
+
+  it.each([
+    ['> 7 m und ≤ 11 m', { min: 7, max: 11, minStrict: true, maxStrict: false }],
+    ['über 7 m, max. 11 m', { min: 7, max: 11, minStrict: true, maxStrict: false }],
+    ['over 7 m and up to 11 m', { min: 7, max: 11, minStrict: true, maxStrict: false }],
+    ['nicht mehr als 7 m', { min: null, max: 7, maxStrict: false }],
+    ['not more than 7 m', { min: null, max: 7, maxStrict: false }],
+    ['nicht weniger als 7 m', { min: 7, max: null, minStrict: false }],
+    ['mehr als 7 m', { min: 7, max: null, minStrict: true }],
+  ])('reads both bounds and a negation: %s', (text, expected) => {
+    expect(parseCaseRange(text)).toMatchObject(expected)
+  })
+
+  it('is null for two bounds that leave a gap, which no one range holds', () => {
+    expect(parseCaseRange('bis 7 m oder über 22 m')).toBeNull()
   })
 
   it('is null for a case that states no bound', () => {
@@ -40,7 +56,20 @@ describe('parseCases', () => {
   })
 
   it('reads classes in every spelling', () => {
-    expect(['GK 3', 'GK4', 'Gebäudeklasse 5'].map(parseCaseClass)).toEqual([3, 4, 5])
+    expect(['GK 3', 'GK4', 'Gebäudeklasse 5'].map(parseCaseClasses)).toEqual([[3], [4], [5]])
+  })
+
+  it.each([
+    ['GK 1 bis GK 3', [1, 2, 3]],
+    ['GK 1–3', [1, 2, 3]],
+    ['Gebäudeklassen 1 bis 3', [1, 2, 3]],
+    ['GK 4 und GK 5', [4, 5]],
+    ['GK 1, 2 und 3', [1, 2, 3]],
+    ['bis GK 3', [1, 2, 3]],
+    ['ab GK 4', [4, 5]],
+    ['GK 3, 2 oberirdische Geschoße', [3]],
+  ])('reads every class of a grouped row: %s', (text, expected) => {
+    expect(parseCaseClasses(text)).toEqual(expected)
   })
 })
 
@@ -51,6 +80,12 @@ describe('matchCase', () => {
     expect(matchCase(ranges, { number: 10.8, text: null })).toBe(1)
     expect(matchCase(ranges, { number: 7, text: null })).toBe(0)
     expect(matchCase(ranges, { number: 30, text: null })).toBe(-1)
+  })
+
+  it('matches the grouped row that names the class', () => {
+    const cases = parseCases('class', ['GK 1 bis GK 3', 'GK 4 und GK 5']) ?? []
+    expect(matchCase(cases, { number: 3, text: null })).toBe(0)
+    expect(matchCase(cases, { number: 5, text: null })).toBe(1)
   })
 
   it('matches a class by number and a text by its words', () => {

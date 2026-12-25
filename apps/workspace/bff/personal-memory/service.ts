@@ -55,6 +55,12 @@ export interface NewPersonalNote {
   supersedesContent?: string
 }
 
+export interface WrittenPersonalNote {
+  item: PersonalMemoryItem
+  created: boolean
+  supersededId?: string
+}
+
 export type PersonalMemoryChange = 'added' | 'edited' | 'pinned' | 'unpinned' | 'removed' | 'cleared'
 
 function announceChange(
@@ -110,7 +116,7 @@ async function correctPersonalMemoryItem(
   owner: PersonalMemoryOwner,
   quoted: string,
   { supersedesContent: _quoted, ...note }: NewPersonalNote
-): Promise<{ item: PersonalMemoryItem; created: boolean }> {
+): Promise<WrittenPersonalNote> {
   const { content, contentKey } = await storable(owner.organizationId, note.content)
   const topic =
     note.topic === undefined ? {} : { topic: resolveTopic(note.topic, await ownerTopicNames(owner)) }
@@ -124,23 +130,33 @@ async function correctPersonalMemoryItem(
   if (!corrected.item) {
     throw new ConflictError('The person wrote or pinned that note; only they change it')
   }
-  const { outcome, item } = corrected
-  announceChange(owner, outcome === 'merged' ? 'removed' : 'edited')
-  return { item, created: outcome === 'replaced' }
+  announceChange(owner, corrected.outcome === 'merged' ? 'removed' : 'edited')
+  return corrected.outcome === 'merged'
+    ? { item: corrected.item, created: false, supersededId: corrected.removedId }
+    : { item: corrected.item, created: true }
+}
+
+async function restatePersonalMemoryItem(
+  owner: PersonalMemoryOwner,
+  existing: PersonalMemoryItem,
+  note: NewPersonalNote
+): Promise<{ item: PersonalMemoryItem; created: false }> {
+  const topic = note.topic ? resolveTopic(note.topic, await ownerTopicNames(owner)) : null
+  const item = await touchPersonalMemory(owner, existing.id, topic, {
+    ...(note.provenanceType === 'user' ? { provenanceType: note.provenanceType } : {}),
+    ...(note.pinned ? { pinned: true } : {}),
+  })
+  return { item: item ?? existing, created: false }
 }
 
 export async function createPersonalMemoryItem(
   owner: PersonalMemoryOwner,
   note: NewPersonalNote
-): Promise<{ item: PersonalMemoryItem; created: boolean }> {
+): Promise<WrittenPersonalNote> {
   if (note.supersedesContent) return correctPersonalMemoryItem(owner, note.supersedesContent, note)
   const { content, contentKey } = await storable(owner.organizationId, note.content)
   const existing = await findPersonalMemoryByContentKey(owner, contentKey)
-  if (existing) {
-    const topic = note.topic ? resolveTopic(note.topic, await ownerTopicNames(owner)) : null
-    const item = await touchPersonalMemory(owner, existing.id, topic)
-    return { item: item ?? existing, created: false }
-  }
+  if (existing) return restatePersonalMemoryItem(owner, existing, note)
   const topic =
     note.topic === undefined ? null : resolveTopic(note.topic, await ownerTopicNames(owner))
   try {
@@ -162,14 +178,20 @@ export async function createPersonalMemoryItem(
     if (!isUniqueViolation(error)) throw error
     const winner = await findPersonalMemoryByContentKey(owner, contentKey)
     if (!winner) throw error
-    return { item: winner, created: false }
+    return restatePersonalMemoryItem(owner, winner, note)
   }
 }
 
 export async function editPersonalMemoryItem(
   owner: PersonalMemoryOwner,
   id: string,
-  patch: { kind?: PersonalMemoryKind; content?: string; pinned?: boolean; topic?: string | null }
+  patch: {
+    kind?: PersonalMemoryKind
+    content?: string
+    provenanceType?: 'user'
+    pinned?: boolean
+    topic?: string | null
+  }
 ): Promise<PersonalMemoryItem | null> {
   const { topic: rawTopic, ...rest } = patch
   const topic =

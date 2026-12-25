@@ -8,7 +8,6 @@ from agent_testing.bff import fake_bff
 from pydantic import BaseModel
 
 from agent.common.llm_provider import LLMProvider
-from agent.common.llm_provider import LLMRole
 from agent.common.model_overrides import AgentGroup
 from agent.common.model_overrides import apply_model_override
 from agent.common.model_overrides import override_model
@@ -102,15 +101,6 @@ class FakeNonOpenRouterModel(BaseModel):
     extra_body: dict = {}
 
 
-class TestMergeZdrExtraBody:
-    def test_preserves_other_provider_and_plugins(self):
-        from agent.common.model_overrides import _merge_zdr_extra_body
-
-        merged = _merge_zdr_extra_body({"plugins": [{"id": "response-healing"}], "provider": {"order": ["a"]}})
-        assert merged["plugins"] == [{"id": "response-healing"}]
-        assert merged["provider"] == {"order": ["a"], "zdr": True, "data_collection": "deny"}
-
-
 class TestApplyZdrRouting:
     def test_copies_openrouter_model_with_zdr(self, monkeypatch):
         from agent.common.model_overrides import apply_zdr_routing
@@ -153,29 +143,27 @@ class TestProviderWithModelOverrides:
     def _provider(self) -> LLMProvider:
         provider = LLMProvider()
         provider.set_default(FakeChatModel(model_name="default/model"), group=AgentGroup.SMALL)
-        provider.configure(LLMRole.ROUTER, FakeChatModel(model_name="router/model"), group=AgentGroup.VISION)
-        provider.configure(LLMRole.PLANNER, FakeChatModel(model_name="planner/model"), group=AgentGroup.SMALL)
         return provider
 
-    def test_overrides_apply_per_group(self):
+    def test_the_override_of_its_group_applies(self):
         provider = self._provider()
         derived = provider.with_model_overrides({"small": "vendor/deep", "vision": "vendor/router"})
         assert derived is not provider
-        assert derived.get(LLMRole.ROUTER).model_name == "vendor/router"
-        assert derived.get(LLMRole.PLANNER).model_name == "vendor/deep"
-        assert derived.get(LLMRole.ORCHESTRATOR).model_name == "vendor/deep"
+        assert derived.get().model_name == "vendor/deep"
 
-    def test_partial_override_leaves_other_groups_untouched(self):
+    def test_an_override_of_another_group_leaves_it_untouched(self):
         provider = self._provider()
-        derived = provider.with_model_overrides({"vision": "vendor/router"})
-        assert derived.get(LLMRole.ROUTER).model_name == "vendor/router"
-        assert derived.get(LLMRole.PLANNER).model_name == "planner/model"
+        assert provider.with_model_overrides({"vision": "vendor/router"}) is provider
+
+    def test_a_model_without_a_group_follows_no_override(self):
+        provider = LLMProvider()
+        provider.set_default(FakeChatModel(model_name="default/model"))
+        assert provider.with_model_overrides({"small": "vendor/deep"}) is provider
 
     def test_original_provider_never_mutated(self):
         provider = self._provider()
         provider.with_model_overrides({"small": "vendor/deep"})
-        assert provider.get(LLMRole.PLANNER).model_name == "planner/model"
-        assert provider.get(LLMRole.ORCHESTRATOR).model_name == "default/model"
+        assert provider.get().model_name == "default/model"
 
 
 class TestOrgScopedFallbackResolution:
@@ -324,7 +312,7 @@ class TestSharedTier:
         monkeypatch.setattr(M, "_fetch_org_config", lambda org: next(answers))
         assert M._resolve_org_config("org_1").overrides == {"small": "old/model"}
 
-        cache.delete(shared_model_config_key("org_1"))
+        cache.reset_local_store()
         M.reset_overrides_cache()  # the in-process memo expiring
 
         assert M._resolve_org_config("org_1").overrides == {"small": "new/model"}
@@ -469,8 +457,6 @@ class TestProviderWithReasoningEfforts:
     def _provider(self) -> LLMProvider:
         provider = LLMProvider()
         provider.set_default(ThinkingChatModel(model_name="default/model"), group=AgentGroup.SMALL)
-        provider.configure(LLMRole.ROUTER, ThinkingChatModel(model_name="router/model"), group=AgentGroup.VISION)
-        provider.configure(LLMRole.SUMMARIZER, ThinkingChatModel(model_name="untagged/model"))
         return provider
 
     def test_identity_when_nothing_is_pinned(self):
@@ -478,24 +464,27 @@ class TestProviderWithReasoningEfforts:
         assert provider.with_reasoning_efforts({}) is provider
         assert provider.with_reasoning_efforts({"agent": "low"}) is provider
 
-    def test_pinned_effort_reaches_every_llm_of_the_group(self):
+    def test_the_pinned_effort_of_its_group_applies(self):
         provider = self._provider()
         derived = provider.with_reasoning_efforts({"small": "low", "vision": "none"})
         assert derived is not provider
-        assert derived.get(LLMRole.PLANNER).reasoning_effort == "low"
-        assert derived.get(LLMRole.ROUTER).reasoning_effort == "none"
-        assert derived.get(LLMRole.SUMMARIZER).reasoning_effort == "medium"
+        assert derived.get().reasoning_effort == "low"
+
+    def test_a_model_without_a_group_follows_no_effort(self):
+        provider = LLMProvider()
+        provider.set_default(ThinkingChatModel(model_name="untagged/model"))
+        assert provider.with_reasoning_efforts({"small": "low"}) is provider
 
     def test_original_provider_never_mutated(self):
         provider = self._provider()
         provider.with_reasoning_efforts({"small": "xhigh"})
-        assert provider.get(LLMRole.PLANNER).reasoning_effort == "medium"
+        assert provider.get().reasoning_effort == "medium"
 
     def test_composes_with_the_model_override(self):
         provider = self._provider()
         derived = provider.with_model_overrides({"small": "vendor/deep"}).with_reasoning_efforts({"small": "high"})
-        planner = derived.get(LLMRole.PLANNER)
-        assert (planner.model_name, planner.reasoning_effort) == ("vendor/deep", "high")
+        llm = derived.get()
+        assert (llm.model_name, llm.reasoning_effort) == ("vendor/deep", "high")
 
 
 class TestSignedEnvelopeBeatsTheRawHeaders:

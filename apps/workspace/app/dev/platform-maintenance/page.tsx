@@ -87,7 +87,7 @@ function Preview(): JSX.Element {
 export default function PlatformMaintenanceDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

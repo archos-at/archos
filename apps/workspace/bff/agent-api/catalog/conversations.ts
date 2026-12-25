@@ -242,7 +242,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read an unfiled draft ' + PRODUCT_NAME + ' wrote',
     description:
-      'One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-message-change `act: draft-file`.',
+      'One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. `filing` says where it is filed, null when nowhere. To keep it: conversation-message-change `act: draft-file`.',
     method: 'GET',
     path: '/api/conversations/[id]/draft',
     params: conversationParams,

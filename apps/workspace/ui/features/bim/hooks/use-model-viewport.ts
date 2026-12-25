@@ -416,6 +416,7 @@ export function useModelViewport({
       elements,
       colorOverrides,
       isolatedExpressIds: inside ? resolveIsolation(null, edits.isolated) : isolatedExpressIds,
+      isolatedByPersonExpressIds: edits.isolated,
       hiddenExpressIds: edits.hidden,
       boxedExpressId: edits.boxed ?? null,
       selectedExpressId,

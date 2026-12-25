@@ -1,4 +1,4 @@
-use crate::footprint::{Footprint, Shrunk};
+use crate::footprint::{Footprint, SHRINKS, Shrunk};
 use crate::geometry::Rect;
 use hayro::hayro_interpret::{InterpreterSettings, TransformExt};
 use hayro::hayro_syntax::page::Page;
@@ -8,7 +8,8 @@ use hayro::vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, Tar
 use hayro::{RenderCache, RenderSettings};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
-use image::{ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, ImageReader, RgbImage, imageops};
+use image::metadata::Orientation;
+use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageError, ImageReader, RgbImage, imageops};
 use jpeg_decoder::{CodingProcess, Decoder, PixelFormat};
 use std::io::Cursor;
 
@@ -18,7 +19,8 @@ const RGB_BYTES_PER_PIXEL: u64 = 3;
 const FITTING_BYTES_PER_PIXEL: u64 = 16;
 const SCALED_BYTES_PER_PIXEL: u64 = 6;
 const COEFFICIENT_BYTES_PER_SAMPLE: u64 = 2;
-const SHRUNK_QUALITY: u8 = 90;
+const SHRUNK_QUALITIES: [u8; 5] = [90, 70, 50, 30, 10];
+const MOST_PIXELS_LEFT_WHOLE: u64 = 1 << 20;
 
 #[derive(Debug, Clone)]
 pub struct Raster {
@@ -65,10 +67,19 @@ pub(crate) fn shrunk_in(file: &mut [u8], shrunk: &[Shrunk]) {
 }
 
 fn shrunk_in_place(slot: &mut [u8], by: u32) {
-    let smaller = smaller_jpeg(slot, by).filter(|smaller| smaller.len() <= slot.len()).unwrap_or_default();
+    let smaller = match SHRINKS.into_iter().filter(|coarser| *coarser >= by).find_map(|by| smaller_jpeg(slot, by)) {
+        Some(smaller) => smaller,
+        None if left_whole(slot) => return,
+        None => Vec::new(),
+    };
     let (head, tail) = slot.split_at_mut(smaller.len());
     head.copy_from_slice(&smaller);
     tail.fill(0);
+}
+
+fn left_whole(bytes: &[u8]) -> bool {
+    let mut decoder = Decoder::new(bytes);
+    decoder.read_info().is_ok() && decoder.info().is_some_and(|info| pixels(info.width.into(), info.height.into()) <= MOST_PIXELS_LEFT_WHOLE)
 }
 
 fn smaller_jpeg(bytes: &[u8], by: u32) -> Option<Vec<u8>> {
@@ -86,9 +97,11 @@ fn smaller_jpeg(bytes: &[u8], by: u32) -> Option<Vec<u8>> {
         return None;
     }
     let samples = decoder.decode().ok()?;
-    let mut out = Vec::new();
-    JpegEncoder::new_with_quality(&mut out, SHRUNK_QUALITY).write_image(&samples, u32::from(width), u32::from(height), colour).ok()?;
-    Some(out)
+    SHRUNK_QUALITIES.into_iter().find_map(|quality| {
+        let mut out = Vec::new();
+        JpegEncoder::new_with_quality(&mut out, quality).write_image(&samples, u32::from(width), u32::from(height), colour).ok()?;
+        (out.len() <= bytes.len()).then_some(out)
+    })
 }
 
 pub(crate) fn drawn(page: &Page<'_>, footprint: &Footprint, canvas: Canvas) -> Option<Raster> {
@@ -167,15 +180,39 @@ fn fitted_bytes(width: u32, height: u32, long_side: u32) -> u64 {
         .saturating_add(to_width.saturating_mul(to_height).saturating_mul(RGB_BYTES_PER_PIXEL))
 }
 
+fn taken(decoder: &mut impl ImageDecoder) -> Orientation {
+    decoder.orientation().unwrap_or(Orientation::NoTransforms)
+}
+
+fn upright((width, height): (u32, u32), taken: Orientation) -> (u32, u32) {
+    match taken {
+        Orientation::Rotate90 | Orientation::Rotate270 | Orientation::Rotate90FlipH | Orientation::Rotate270FlipH => (height, width),
+        Orientation::NoTransforms | Orientation::Rotate180 | Orientation::FlipHorizontal | Orientation::FlipVertical => (width, height),
+    }
+}
+
 impl Raster {
     pub fn decode(bytes: &[u8]) -> Result<Self, ImageError> {
-        image::load_from_memory(bytes).map(|picture| Self { pixels: picture.into_rgb8() })
+        let (_, taken) = Self::seen(bytes)?;
+        image::load_from_memory(bytes).map(|picture| Self::turned(picture.into_rgb8(), taken))
+    }
+
+    fn turned(pixels: RgbImage, taken: Orientation) -> Self {
+        let mut picture = DynamicImage::ImageRgb8(pixels);
+        picture.apply_orientation(taken);
+        Self { pixels: picture.into_rgb8() }
+    }
+
+    fn seen(bytes: &[u8]) -> Result<((u32, u32), Orientation), ImageError> {
+        let mut decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_decoder()?;
+        let taken = taken(&mut decoder);
+        Ok((upright(decoder.dimensions(), taken), taken))
     }
 
     pub fn decode_fitted(bytes: &[u8], part: Option<Rect>, long_side: u32) -> Result<Self, ImageError> {
-        let (width, height) = Self::dimensions(bytes)?;
+        let ((width, height), taken) = Self::seen(bytes)?;
         let picture = match scaled_jpeg(bytes, whole_side(width, height, part, long_side)) {
-            Some(pixels) => Self { pixels },
+            Some(pixels) => Self::turned(pixels, taken),
             None => Self::decode(bytes)?,
         };
         Ok(match part {
@@ -185,19 +222,21 @@ impl Raster {
     }
 
     pub fn drawing_bytes(bytes: &[u8], part: Option<Rect>, long_side: u32) -> Result<u64, ImageError> {
-        let decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_decoder()?;
-        let (width, height) = decoder.dimensions();
+        let mut decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_decoder()?;
+        let taken = taken(&mut decoder);
+        let (width, height) = upright(decoder.dimensions(), taken);
         let native = u64::from(decoder.color_type().bytes_per_pixel());
         let mut jpeg = Decoder::new(bytes);
         let (decoded, (decoded_width, decoded_height)) = match scaled(&mut jpeg, whole_side(width, height, part, long_side)) {
             Some((scaled_width, scaled_height)) => {
                 let progressive = jpeg.info().is_none_or(|info| !matches!(info.coding_process, CodingProcess::DctSequential));
                 let coefficients = if progressive { pixels(width, height).saturating_mul(native * COEFFICIENT_BYTES_PER_SAMPLE) } else { 0 };
-                let (scaled_width, scaled_height) = (u32::from(scaled_width), u32::from(scaled_height));
+                let (scaled_width, scaled_height) = upright((u32::from(scaled_width), u32::from(scaled_height)), taken);
                 (pixels(scaled_width, scaled_height).saturating_mul(SCALED_BYTES_PER_PIXEL).saturating_add(coefficients), (scaled_width, scaled_height))
             }
             None => (pixels(width, height).saturating_mul(native + RGB_BYTES_PER_PIXEL), (width, height)),
         };
+        let turning = if taken == Orientation::NoTransforms { 0 } else { pixels(decoded_width, decoded_height).saturating_mul(RGB_BYTES_PER_PIXEL) };
         let cut = part.map_or(0, |shares| {
             let shown = shares.on_page(decoded_width as f32, decoded_height as f32);
             ((f64::from(shown.width()) * f64::from(shown.height())) as u64).saturating_mul(RGB_BYTES_PER_PIXEL)
@@ -206,7 +245,7 @@ impl Raster {
             Some(_) => Self::fitting_bytes(decoded_width.max(decoded_height), long_side),
             None => fitted_bytes(decoded_width, decoded_height, long_side),
         };
-        Ok(decoded.saturating_add(cut).saturating_add(fitting))
+        Ok(decoded.saturating_add(turning).saturating_add(cut).saturating_add(fitting))
     }
 
     pub fn fitting_bytes(from_long_side: u32, to_long_side: u32) -> u64 {
@@ -215,7 +254,7 @@ impl Raster {
     }
 
     pub fn dimensions(bytes: &[u8]) -> Result<(u32, u32), ImageError> {
-        ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_dimensions()
+        Self::seen(bytes).map(|(dimensions, _)| dimensions)
     }
 
     pub fn width(&self) -> u32 {

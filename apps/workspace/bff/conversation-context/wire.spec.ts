@@ -34,7 +34,6 @@ function decided() {
         shelves: [{ collection: 'base_corpus', shelf: 'base', countries: ['AT'] }],
         personalMemory: true,
         personalShelf: true,
-        projectMemory: { readableFolderIds: ['folder-only-the-bff-sees'] },
         workspaceRead: 'all',
       },
     },
@@ -64,10 +63,8 @@ describe('the conversation decision on the wire', () => {
     expect(signed({ connectors: true }).recordedRestricted).toBe(true)
   })
 
-  it('keeps project memory in the BFF, and carries version 0 as 0, not as a missing row', () => {
-    const body = decided()
-    expect(body.may).not.toHaveProperty('projectMemory')
-    expect(body.audienceVersion).toBe(0)
+  it('carries version 0 as 0, not as a missing row', () => {
+    expect(decided().audienceVersion).toBe(0)
   })
 
   it('signs a decision as the CommonJS signer signs the envelope: one HMAC over the same JSON', () => {

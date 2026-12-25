@@ -148,6 +148,18 @@ describe('the menu an at sign opens', () => {
     expect(postSearch.mock.calls.map(([{ scope }]) => scope)).toEqual(['office'])
   })
 
+  it('says that the search failed, and keeps what the shelf that answered found', async () => {
+    const own = { kind: 'document', id: DOC, name: 'Bauherrengespräch', filename: 'Bauherrengespräch.md', title: null, projectName: null, shelf: 'personal' }
+    postSearch.mockImplementation(async ({ scope }: { scope: string }) => {
+      if (scope === 'office') throw new Error('429')
+      return { sections: { document: { hits: [own] } } }
+    })
+    const { write } = open('', 'link', { scope: 'personal', projectId: null })
+    await write('@Bauherren')
+    await screen.findByText('Die Suche antwortet gerade nicht. Versuchen Sie es noch einmal.')
+    expect(offered()[0]).toContain('Bauherrengespräch')
+  })
+
   it('creates the page nobody has written yet', async () => {
     const { write, onCreate } = open('')
     await write('@Brandwand')
@@ -240,8 +252,7 @@ describe('a date after an at sign', () => {
   it('is offered above a new page and written out when picked', async () => {
     const { write, written } = open('Frist:')
     await write(' @15. Jänner')
-    await waitFor(() => expect(screen.queryByTestId('page-menu-create')).not.toBeNull())
-    expect(groups()).toEqual(['page-menu-date-2027-01-15', 'page-menu-create'])
+    await waitFor(() => expect(groups()).toEqual(['page-menu-date-2027-01-15', 'page-menu-create']))
     await act(async () => void fireEvent.click(screen.getByTestId('page-menu-date-2027-01-15')))
     expect(written()).toBe('Frist: 15. Jänner 2027')
   })
@@ -260,6 +271,18 @@ describe('a date after an at sign', () => {
     expect(offered()).toEqual([])
     expect(screen.getByText('Zum Beispiel: Montag, 15.1. oder übermorgen')).toBeDefined()
   })
+})
+
+it.each([
+  [true, '::page['],
+  [false, '::file['],
+])('puts a Markdown file in as a page card only where the server knows it for a page (%s)', async (isPage, card) => {
+  postSearch.mockResolvedValue({ sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Bericht', filename: 'Bericht.md', title: null, projectName: 'Schule', isPage }] } } })
+  const { write, written } = open('', 'card')
+  await write('@Bericht')
+  const found = await screen.findByTestId(`page-menu-document-${DOC}`)
+  await act(async () => void fireEvent.click(found))
+  expect(written()).toContain(card)
 })
 
 it('keeps both ends of a long name, where the numbers stand that tell two apart', async () => {

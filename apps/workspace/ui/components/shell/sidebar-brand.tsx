@@ -27,7 +27,7 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
       data-focus-inset=""
       className="text-foreground rounded-control"
     >
-      <Logo kind="wordmark" size="small" />
+      <Logo size="small" />
     </Link>
   )
 

@@ -1,12 +1,25 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it } from 'vitest'
-import { MAX_ZIP_ENTRIES } from '../../lib/zip-admission'
+import { describe, expect, it, vi } from 'vitest'
+import { MAX_ZIP_ENTRIES, type Admission } from '../../lib/zip-admission'
 import { stampRelativePath } from '../../lib/dropped-entries'
 import { EXPORT_FILES, FIRE, HANDBOOK, zipBytes, zipFile } from './page-export.fixtures'
 import { mayHoldPageExport } from './archive-kind'
 import { readPageExport } from './read-page-export'
+
+const gates = vi.hoisted(() => [] as Admission[])
+vi.mock('../../lib/zip-admission', async (original) => {
+  const real = await original<typeof import('../../lib/zip-admission')>()
+  return {
+    ...real,
+    admission: () => {
+      const gate = real.admission()
+      gates.push(gate)
+      return gate
+    },
+  }
+})
 
 const pathsOf = (reading: Awaited<ReturnType<typeof readPageExport>>): string[] =>
   reading.kind === 'export' ? reading.entries.map(({ segments }) => segments.join('/')).sort() : []
@@ -66,6 +79,12 @@ describe('readPageExport', () => {
     const half = (part: number) => zipBytes(Object.fromEntries(Array.from({ length: MAX_ZIP_ENTRIES / 2 }, (_, at) => [`Teil ${part}/${at}.txt`, 'x'])))
     const zip = zipFile('Export.zip', { 'ExportBlock-1-Part-1.zip': half(1), 'ExportBlock-1-Part-2.zip': half(2) })
     expect(await readPageExport([zip])).toEqual({ kind: 'refused', reason: 'tooManyFiles' })
+  })
+
+  it('counts the bytes of the files, not of the parts they came in as well', async () => {
+    const size = (files: Readonly<Record<string, string>>) => Object.values(files).reduce((sum, held) => sum + new TextEncoder().encode(held).length, 0)
+    await readPageExport([zipFile('Export.zip', { 'ExportBlock-1-Part-1.zip': zipBytes(EXPORT_FILES) })])
+    expect(gates.at(-1)?.unpackedBytes()).toBe(size(EXPORT_FILES))
   })
 
   it('drops an entry that climbs out of the archive', async () => {

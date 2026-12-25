@@ -1,7 +1,8 @@
 'use client'
 
 import { Fragment, type ElementType, type JSX, type ReactNode } from 'react'
-import { AlertTriangle, ExternalLink } from 'lucide-react'
+import { AlertTriangle, ExternalLink, Info } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -31,6 +32,11 @@ function WhereItGoes({ read }: { read: ConnectorToolRead }): JSX.Element {
           {t(tool ? 'call.overwrites' : 'call.unchecked')}
         </FactLine>
       )}
+      {tool?.setting === 'allow' && (
+        <FactLine icon={Info} className="card-caption" testId="connector-call-asks-anyway">
+          {t('call.asksAnyway')}
+        </FactLine>
+      )}
     </div>
   )
 }
@@ -44,11 +50,13 @@ export function ConnectorCallRequest({ call, area: Area = Fragment }: { call: Co
         <ConnectorCallArguments entries={call.entries} unfolded={call.unfolded} onToggle={call.toggle} />
       </Area>
       {call.deciding && call.read.status !== 'loading' && <WhereItGoes read={call.read} />}
-      {call.always === 'not-saved' && (
-        <p className="text-destructive text-sm" role="alert">
-          {t('call.notSaved')}
-        </p>
-      )}
+      <Arrival>
+        {call.always === 'not-saved' && (
+          <p className="text-destructive text-sm" role="alert">
+            {t('call.notSaved')}
+          </p>
+        )}
+      </Arrival>
     </>
   )
 }
@@ -75,7 +83,11 @@ export function AllowAlways({ call, onAllow }: { call: ConnectorCallDecision; on
 
 export function ConnectorCallFailure({ results }: { results: readonly ProposedChangeResult[] | null }): JSX.Element {
   const t = useTranslations(connectorChatCopy)
-  return <FailureReasons results={withFailuresWorded(results, (failure) => t(`call.failure.${failure}`))} />
+  const worded = withFailuresWorded(results, (failure, said) => {
+    const what = t(`call.failure.${failure}`)
+    return said ? `${what} ${t('call.said', { said })}` : what
+  })
+  return <FailureReasons results={worded} />
 }
 
 export function ConnectorCallAnswers({ results }: { results: readonly ProposedChangeResult[] | null }): JSX.Element {

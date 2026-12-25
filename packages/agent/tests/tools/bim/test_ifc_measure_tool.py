@@ -4,13 +4,14 @@ import io
 import json
 import pathlib
 import urllib.error
+from contextlib import nullcontext
 
 import pytest
 from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import ORGANISATION
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 
+from agent import project_context
 from agent.common.bff_http import SignedEnvelope
 from agent.common.files_contract import File
 from agent.knowledge.ifc_spatial_client import ModelSourceRejectedError
@@ -19,19 +20,19 @@ from agent.knowledge.ifc_spatial_client import ModelTooLargeError
 from agent.knowledge.ifc_spatial_client import ModelUnreadableError
 from agent.knowledge.ifc_spatial_client import SpatialEngineUnavailableError
 from agent.knowledge.ifc_spatial_client import SpatialToolError
+from agent.tools.bim.failures import ENGINE_UNAVAILABLE_TEXT
 from agent.tools.bim.failures import MAX_REASON_CHARS
-from agent.tools.bim.measure_register import ENGINE_UNAVAILABLE_TEXT
+from agent.tools.bim.failures import UNAVAILABLE_TEXT
+from agent.tools.bim.failures import unrunnable_text
 from agent.tools.bim.measure_register import NON_MEASURING_OPERATIONS
-from agent.tools.bim.measure_register import OPERATIONS
-from agent.tools.bim.measure_register import UNAVAILABLE_TEXT
 from agent.tools.bim.measure_register import _build_call
 from agent.tools.bim.measure_register import _measured_count
 from agent.tools.bim.measure_register import _measurement_sources
-from agent.tools.bim.measure_register import _provenance_line
 from agent.tools.bim.measure_register import _render
-from agent.tools.bim.measure_register import _render_answer
 from agent.tools.bim.measure_register import _render_unresolved
-from agent.tools.bim.measure_register import _unrunnable_text
+from agent.tools.bim.measure_render import _provenance_line
+from agent.tools.bim.measure_render import _render_answer
+from agent.tools.bim.measure_vocab import OPERATIONS
 from agent.tools.bim.measurement_evidence import MEASUREMENT_EVIDENCE_PREFIX
 
 ENVELOPE = SignedEnvelope(header="envelope-header", signature="envelope-sig")
@@ -184,11 +185,6 @@ class TestTheEnumsMatchTheEngine:
 
         assert set(RELATIONS) == set(self._engine().RELATIONS)
 
-    def test_the_geometric_relations_are_the_engine_s(self):
-        from agent.tools.bim.measure_register import GEOMETRIC_RELATIONS
-
-        assert set(GEOMETRIC_RELATIONS) == set(self._engine().GEOMETRIC_RELATIONS)
-
     def test_the_measures_are_the_engine_s_measures(self):
         from agent.tools.bim.measure_register import MEASURES
 
@@ -210,7 +206,7 @@ class TestTheEnumsMatchTheEngine:
         assert set(ENVELOPE_ASPECTS) == set(self._engine().ENVELOPE_ASPECTS)
 
     def test_the_batch_ceiling_is_the_engine_s(self):
-        from agent.tools.bim.measure_register import MAX_BATCH
+        from agent.tools.bim.measure_vocab import MAX_BATCH
 
         assert MAX_BATCH == self._engine().MAX_BATCH
 
@@ -459,8 +455,8 @@ class TestRendering:
         assert "More hits exist" in rendered
 
     def test_a_drawing_forbids_reading_numbers_off_it(self):
-        rendered = _render("draw", {"path": "/tmp/plan.svg", "bytes": 120_000, "seconds": 5.1})
-        assert "/tmp/plan.svg" in rendered
+        rendered = _render("draw", {"file": {"name": "plan-1.svg", "text": "<svg/>"}, "bytes": 120_000, "seconds": 5.1})
+        assert "plan-1.svg" in rendered
         assert "Do NOT read dimensions off the image" in rendered
 
     def test_a_unit_goes_after_a_number_and_beside_a_set_of_them(self):
@@ -682,8 +678,13 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
         "briefing": {"briefing": "Zwei Geschoße, 14 Räume."},
         "find_elements": {"elements": [], "total": 0},
         "element": {"element": {"ifcType": "IfcSpace", "name": "Küche", "globalId": "1kTv"}},
-        "draw": {"path": "/tmp/plan.svg", "bytes": 4096, "seconds": 0.4},
-        "shopping_list": {"summary": "3 Spezifikationen.", "path": "/tmp/x.ids", "specifications": 3, "bytes": 900},
+        "draw": {"file": {"name": "plan.svg", "text": "<svg/>"}, "bytes": 4096, "seconds": 0.4},
+        "shopping_list": {
+            "summary": "3 Spezifikationen.",
+            "file": {"name": "x.ids", "text": "<ids/>"},
+            "specifications": 3,
+            "bytes": 900,
+        },
     }
 
     @pytest.mark.parametrize("operation", sorted(PAYLOADS))
@@ -770,9 +771,9 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         assert value is None or value < (1 << 62)
 
     def test_the_message_is_about_the_file_and_names_both_numbers(self):
-        from agent.tools.bim.measure_register import _too_large_text
+        from agent.tools.bim.failures import too_large_text
 
-        text = _too_large_text(310 * 1024 * 1024, 100 * 1024 * 1024)
+        text = too_large_text(310 * 1024 * 1024, 100 * 1024 * 1024)
         assert "310 MB" in text and "100 MB" in text
         assert "not an outage" in text and "waiting does not help" in text
         assert text != UNAVAILABLE_TEXT
@@ -816,12 +817,11 @@ class TestAnEngineRefusalKeepsItsReason:
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
         monkeypatch.setattr(
-            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+            project_context, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
         )
         monkeypatch.setattr(client, "_engine", lambda: (None, []))
         monkeypatch.setattr(client, "model_file", lambda *_: STORED_MODEL)
-        monkeypatch.setattr(client, "_download", lambda *_: b"")
-        monkeypatch.setattr(client, "_spill", lambda *_: self.SPILLED)
+        monkeypatch.setattr(client, "_on_disk", lambda *_: nullcontext(self.SPILLED))
         client.reset_cache_for_tests()
         yield
         client.reset_cache_for_tests()
@@ -924,8 +924,7 @@ class TestTheModelIsFetchedFromTheFileService:
             ("GET /v1/files/{id}", f"/v1/files/{FILE_ID}", {}),
             ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes", {}),
         ]
-        assert {asked.headers["x-internal-token"] for asked in service.asked} == {TOKEN}
-        assert {asked.headers["x-organization-id"] for asked in service.asked} == {ORGANISATION}
+        assert {asked.organization for asked in service.asked} == {ORGANISATION}
         assert service.off_contract == []
 
     @pytest.mark.parametrize("arrived", [b"", b"ISO-10303-21;\n"], ids=["nothing", "the_start"])
@@ -986,7 +985,6 @@ class TestTheSourceClientDrawsTheSameDistinction:
     @pytest.fixture(autouse=True)
     def _token(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
-        monkeypatch.setenv("FILES_TOKEN", "test-token")
 
     @staticmethod
     def _http_error(status: int, body) -> urllib.error.HTTPError:
@@ -1178,7 +1176,7 @@ class TestTheSameModelIsParsedOncePerProcess:
         with pytest.raises(ModelSourceUnavailableError):
             engine.open_model("org_other", self._source())
 
-        assert [asked.headers["x-organization-id"] for asked in served.asked] == [
+        assert [asked.organization for asked in served.asked] == [
             ORGANISATION,
             ORGANISATION,
             "org_other",
@@ -1336,13 +1334,13 @@ class TestAWrongOperatorIsNotAWrongId:
     )
 
     def test_a_wrong_kind_does_not_send_the_agent_back_to_find_elements(self) -> None:
-        text = _unrunnable_text(self.WRONG_KIND)
+        text = unrunnable_text(self.WRONG_KIND)
         assert "The GlobalId is fine" in text
         assert "Do not look the id up again" in text
         assert "find_elements" not in text
 
     def test_an_unknown_id_still_does(self) -> None:
-        text = _unrunnable_text("Unbekannte GlobalId 0abcdefg in diesem Modell")
+        text = unrunnable_text("Unbekannte GlobalId 0abcdefg in diesem Modell")
         assert "check the GlobalId with operation='find_elements'" in text
 
 
@@ -1622,10 +1620,10 @@ class TestTheSchemaIsWhatTheModelActuallySees:
         from agent.tools.bim.measure_register import FIRE_ASPECTS
         from agent.tools.bim.measure_register import KINDS
         from agent.tools.bim.measure_register import MEASURES
-        from agent.tools.bim.measure_register import OPERATIONS
-        from agent.tools.bim.measure_register import PROFILE_KINDS
         from agent.tools.bim.measure_register import RELATIONS
         from agent.tools.bim.measure_register import ROOM_KINDS
+        from agent.tools.bim.measure_vocab import OPERATIONS
+        from agent.tools.bim.measure_vocab import PROFILE_KINDS
 
         properties = self._wire_schema()["properties"]
 
@@ -1670,7 +1668,7 @@ class TestTheSchemaIsWhatTheModelActuallySees:
         for word in ("erfüllt", "compliant", "zulässig", "Grenzwert", "mindestens", "höchstens zulässig"):
             assert word not in schema, f"the input schema applies a clause: {word!r}"
 
-        assert "Gebäudeklasse" in schema, "the sentence that refuses the class went missing"
+        assert "building class hangs on" in schema, "the sentence that refuses the class went missing"
         assert "Returns a height and never a class" in schema
         assert schema.count("Applies no threshold") == 2
 
@@ -1685,7 +1683,7 @@ class TestAMalformedCallIsRefusedBeforeTheToolRuns:
     def test_a_batch_too_big_for_the_engine_is_refused_before_the_download(self):
         import pydantic
 
-        from agent.tools.bim.measure_register import MAX_BATCH
+        from agent.tools.bim.measure_vocab import MAX_BATCH
 
         ids = ",".join(f"id{n}" for n in range(MAX_BATCH + 1))
         with pytest.raises(pydantic.ValidationError) as refused:
@@ -1708,9 +1706,10 @@ class TestAMalformedCallIsRefusedBeforeTheToolRuns:
     @staticmethod
     def _gaps_recorded_by(monkeypatch, pydantic, **arguments) -> list[dict]:
         from agent.tools.bim import measure_register
+        from agent.tools.bim import measure_vocab
 
         recorded: list[dict] = []
-        monkeypatch.setattr(measure_register, "record_gap", lambda **kwargs: recorded.append(kwargs))
+        monkeypatch.setattr(measure_vocab, "record_gap", lambda **kwargs: recorded.append(kwargs))
         with pytest.raises(pydantic.ValidationError):
             measure_register.IfcMeasureInput(**arguments)
         return recorded
@@ -1740,7 +1739,11 @@ class TestEveryWellFormedCallStillDispatchesIdentically:
         ),
         (
             {"operation": "survey", "measure": "clearHeight", "ifc_type": "IfcSpace", "storey": "Keller"},
-            ("survey", {"measure": "clearHeight", "limit": 50, "ifcType": "IfcSpace", "storey": "Keller"}),
+            ("survey", {"measure": "clearHeight", "ifcType": "IfcSpace", "storey": "Keller"}),
+        ),
+        (
+            {"operation": "survey", "measure": "headroom", "limit": 80},
+            ("survey", {"measure": "headroom", "limit": 50}),
         ),
         (
             {"operation": "element_profile", "global_id": "1kTv", "kind": "expensive"},
@@ -1819,7 +1822,7 @@ class TestEveryWellFormedCallStillDispatchesIdentically:
             storey=parsed.storey,
             kind=parsed.kind or "",
             room_kind=parsed.room_kind or "",
-            limit=parsed.limit if parsed.limit and parsed.limit > 0 else 50,
+            limit=parsed.limit,
             angle_deg=parsed.angle_deg,
             swivel_deg=parsed.swivel_deg,
             when=parsed.when,
@@ -1889,7 +1892,7 @@ class TestTheToolBody:
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
         monkeypatch.setattr(
-            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+            project_context, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
         )
 
     @staticmethod
@@ -1920,10 +1923,9 @@ class TestTheToolBody:
         )
 
     def test_no_signed_request_context_is_refused_and_traced_before_the_model_is_touched(self, monkeypatch):
-        from agent.tools.bim import measure_register
         from agent.tools.bim.failures import NO_ENVELOPE_TEXT
 
-        monkeypatch.setattr(measure_register, "get_request_envelope_from_context", lambda: (None, None))
+        monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (None, None))
         assert self._measure(monkeypatch, lambda *_: pytest.fail("ran"), operation="briefing") == (
             NO_ENVELOPE_TEXT,
             "no_envelope",

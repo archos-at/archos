@@ -37,7 +37,7 @@ vi.mock('../upload-screening/service', () => ({ filesScreeningFor: vi.fn().mockR
 import type { Document } from '@/lib/db/schema/documents'
 import type { FilesDeclaredAs } from '@/lib/files-contract/types.generated'
 import { makeDocument } from '@/test-utils/db-fixtures'
-import { heldAmong } from '../base-knowledge/text-guard'
+import { copyMarkForIngest, heldAmong } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
 import { announceIngestStarted } from '../analytics/ingest-events'
@@ -187,6 +187,25 @@ describe('declareDocuments', () => {
       { id: 'held', wanted: 'kept' },
       { id: 'stopped', wanted: 'searchable' },
     ])
+  })
+
+  it('declares an office shelf text with the terms its licence sets', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ scope: 'office_shelf', status: 'completed' })])
+    vi.mocked(copyMarkForIngest).mockResolvedValueOnce({ licenceClass: 'licensed', quoteMaxChars: 300, aiProcessingAttested: true, editionId: 'edition-1' })
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0]?.reading.facts).toMatchObject({ licence: 'licensed', quote_limit: 300, ai_processing_attested: true, edition: 'edition-1' })
+  })
+
+  it('declares no office shelf text while its licence cannot be read, so it never goes out as free of one', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ scope: 'office_shelf', status: 'completed' })])
+    vi.mocked(copyMarkForIngest).mockRejectedValueOnce(new Error('the database is away'))
+
+    await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow('the database is away')
+
+    expect(files.declareMany).not.toHaveBeenCalled()
+    expect(stampDeclarations).not.toHaveBeenCalled()
   })
 
   it('raises the round to read a document again, and only then', async () => {
@@ -372,6 +391,18 @@ describe('declareDocuments', () => {
     await declareDocuments(ORG, ['doc-1'])
 
     expect(declared()[0].reading.facts).toEqual({ added: ADDED, filed_mail: true, superseded: false, project })
+  })
+
+  it.each([
+    ['mail_origin', 'mailOrigin', { sent_at: '2026-10-19T08:12:00Z', from_name: 'Maria Huber', from_domain: 'example.com', sender_trust: 'external_unverified', locale: 'de' }],
+    ['mail_thread', 'mailThread', { latest_sent_at: '2026-10-19T08:12:00Z', message_count: 3, locale: 'de' }],
+  ] as const)('passes on the %s its filing kept', async (told, kept, facts) => {
+    const metadata = { ingestContentHash: 'sha256:aa', filingChoice: { [kept]: facts } }
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ metadata })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0].reading.facts).toMatchObject({ filed_mail: true, [told]: facts })
   })
 
   it('tells the service what a person decided: tags, topics, the chosen Dokumentart and that a newer Fassung replaced it', async () => {

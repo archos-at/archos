@@ -13,7 +13,6 @@ import {
   documentLocationDetail,
   addressOf,
   locusLabel,
-  pageRanges,
 } from './derivation-basis'
 import { documentShortName } from './document-names'
 import { mapServerMessageToChatMessage } from './server-message-mapper'
@@ -164,6 +163,6 @@ describe('the card names an address, the hover the passage', () => {
   })
 
   test('consecutive pages are a range', () => {
-    expect(pageRanges([10, 7, 8, 8, 12])).toBe('7\u20138, 10, 12')
+    expect(documentLocation(t, doc([10, 7, 8, 8, 12].map((page) => ({ page }))))).toBe('S.\u00A07\u20138, 10, 12')
   })
 })

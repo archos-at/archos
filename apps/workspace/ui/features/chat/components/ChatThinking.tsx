@@ -42,6 +42,7 @@ import { SubagentGroups } from './reasoning/SubagentGroups'
 import { TodoList } from './reasoning/TodoList'
 import { derivationOverview } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
+import { isConnectorStep } from '../lib/workspace-operations'
 import { answerSourceAnchorPrefix } from '../lib/citations'
 import { CitationScope } from './CitationScope'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
@@ -75,7 +76,6 @@ export interface ChatThinkingProps {
   restarted?: boolean
   onContinue?: () => void
   endedAs?: ThinkingEnding
-  enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   userQuestion?: string
   /** The turn ends on a prompt or goes on from an approval, and the prompt's own line says what was done. */
@@ -334,6 +334,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     todos.length === 0 &&
     !showTechnicalSteps
   ) {
+    if (besidePrompt && overview.single.action.proposed && isConnectorStep(overview.single.action)) return null
     return citationScope(<SingleStepLine step={overview.single} card={sourceCards[0]} />, 'single')
   }
 
@@ -379,11 +380,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               <AnimatePresence mode="popLayout" initial={false}>
                 <StatusIcon key={status} status={status} t={t} enter={enter} leave={leave} />
               </AnimatePresence>
-              {/* The label rolls (old one up and out, new one up from below,
-                  `popLayout`): `wait` left the header blank for frames, and two
-                  phrases at one origin read as one word („Fertigtung"). Its box
-                  opens to the new width. Keyed by the WORDS: a new count rolls
-                  only the digits (`RollingCount`). */}
+              {/* `popLayout` so the slot is never blank. Keyed by the words: a new
+                  count rolls only its digits. */}
               <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
@@ -437,10 +435,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
             {/* No box: a part that comes, goes or rolls stands left of the ones that stay. */}
             <span className="contents" aria-hidden="true">
-              {/* Beside the activity once the PANEL (a container query, not `sm:`)
-                  is 28rem wide: at 390 px the label read „Such…" (Herleitung
-                  audit, 2026-09). From the answer's first word the label IS the
-                  summary, and this slot stays empty. */}
+              {/* Shown by the panel's width (a container query), not the viewport's. */}
               <WidthGlide glideKey={summaryLabel} transition={glide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {shimmer && (
@@ -455,8 +450,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   )}
                 </AnimatePresence>
               </WidthGlide>
-              {/* The ending word rolls like the label beside it. `wait` left
-                  the slot empty for the whole exit before the next word came. */}
               <span className="relative shrink-0 overflow-y-clip empty:hidden">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {endingWord && (
@@ -488,11 +481,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
           </button>
         </CollapsibleTrigger>
 
-        {/* Expanded content. It fades in (no height: growing it laid the page
-            out on every frame while the graph inside was still mounting, 300–
-            417 ms frame gaps on a phone, Herleitung audit 2026-09). It leaves
-            with height and opacity together on the exit easing; instant under
-            reduced motion. `overflow-hidden` so the collapse clips. */}
+        {/* No height animation on opening: the graph inside is still mounting. */}
         <AnimatePresence initial={false} custom={reducedMotion}>
           {open && (
             <motion.div
@@ -513,7 +502,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     <ReasoningFlow
                       steps={steps}
                       userQuestion={userQuestion}
-                      answerConfidence={answerConfidence}
                       citations={citations}
                       escalationReason={escalationReason}
                       retrievalLedger={retrievalLedger}
@@ -523,7 +511,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     />
                   </div>
 
-                  {/* The subagents the turn ran (AG-UI 1.0 SUBAGENT_*), nested; nothing without one. */}
+                  {/* The subagents a stored turn ran, nested; nothing without one. */}
                   <SubagentGroups steps={steps} className="border-base border-t px-4 pb-3 pt-3" />
 
                   {/* Executed steps — what actually ran, as compact chips, under
@@ -584,13 +572,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
         {spokenPhase}
       </span>
 
-      {/* Mid-turn drop notice: a silent reconnect can leave a turn without any
-          response. The collapsed header only shows a muted "Interrupted" chip,
-          which does not tell the user what to do — so surface a compact,
-          always-visible line (protocol-robustness item 4). While recovery is
-          still in flight (FIX 3) show a calm "checking for a finished answer"
-          line; only once recovery has settled with nothing found do we prompt
-          a resend. */}
       <AnimatePresence initial={false}>
         {isInterrupted && (
           <HeightArrival key="interrupted" testId="thinking-interrupted">

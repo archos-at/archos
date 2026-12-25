@@ -81,12 +81,8 @@ async def _nothing_found(**_arguments: object) -> str:
 
 def _colleague(llm) -> DeepChatHarness:
     tools = [stand_in(name, _nothing_found) for name in ("call_operation", "search_operations", "web_search")]
-    graph, bound, backend = compose_deep_chat(
-        model=llm, tools=tools, store=InMemoryStore(), checkpointer=InMemorySaver()
-    )
-    return DeepChatHarness(
-        DeepChat(graph=graph, provider=chat_provider(llm), tools=bound, backend=backend, research_config=None)
-    )
+    graph, bound = compose_deep_chat(model=llm, tools=tools, store=InMemoryStore(), checkpointer=InMemorySaver())
+    return DeepChatHarness(DeepChat(graph=graph, provider=chat_provider(llm), tools=bound, research_config=None))
 
 
 async def _tally(cases: dict[str, str]) -> dict[str, list[dict]]:

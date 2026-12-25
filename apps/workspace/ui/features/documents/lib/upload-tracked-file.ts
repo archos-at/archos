@@ -5,6 +5,7 @@ import type { DocumentsActions, TrackedFile } from '../types'
 import { mapUploadResponseStatus } from '../utils'
 import { shouldEmitProgress } from './upload-progress'
 import { sendWaitingOutRateLimit } from './upload-queue'
+import { isUploadDiscarded } from './running-uploads'
 import { mayRetryRefusal, uploadRefusalOf } from './upload-refusal'
 import { UploadFailureSentence, uploadFailureSentence, type UploadFailureCopy } from './upload-failure'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
@@ -14,6 +15,7 @@ interface UploadDocumentResponse {
   documentId?: string
   status?: string
   unchanged?: boolean
+  replaced?: boolean
 }
 
 interface UploadEntry {
@@ -51,6 +53,7 @@ export interface UploadTrackedFileContext
   screeningReleased: (file: File) => boolean | undefined
   failureCopy: UploadFailureCopy
   outcome: UploadOutcome
+  deleteStored: (file: TrackedFile, documentId: string) => Promise<void>
 }
 
 export const isAbort = (error: unknown): boolean =>
@@ -77,6 +80,7 @@ export async function uploadTrackedFile(
     setUploadProgress,
     removeRecentlyDeletedIds,
     dismissTrackedFiles,
+    deleteStored,
   }: UploadTrackedFileContext
 ): Promise<boolean> {
   if (controller.signal.aborted) {
@@ -129,16 +133,23 @@ export async function uploadTrackedFile(
 
     const result = JSON.parse(responseText) as UploadDocumentResponse
     if (result.unchanged) outcome.unchangedCount += 1
-    if (result.documentId) removeRecentlyDeletedIds([result.documentId])
-    updateTrackedFile(tracked.id, {
+    const stored: Partial<TrackedFile> = {
       status: mapUploadResponseStatus(result.status, result.unchanged === true),
       serverFileId: result.documentId,
       ...(result.unchanged ? { unchanged: true } : {}),
       bytesUploaded: file.size,
-    })
+    }
+    if (isUploadDiscarded(tracked.id)) {
+      const heldBefore = result.unchanged || result.replaced
+      if (result.documentId && !heldBefore) await deleteStored({ ...tracked, ...stored }, result.documentId)
+      return false
+    }
+    if (result.documentId) removeRecentlyDeletedIds([result.documentId])
+    updateTrackedFile(tracked.id, stored)
     outcome.uploadedTypes.push(fileExtensionLabel(file.name).toLowerCase() || 'unknown')
     return result.unchanged !== true
   } catch (err) {
+    if (isUploadDiscarded(tracked.id)) return false
     if (isAbort(err)) {
       updateTrackedFile(tracked.id, { status: 'canceled' })
       return false

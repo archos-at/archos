@@ -1,4 +1,6 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
+import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
 import {
@@ -36,7 +38,7 @@ function backendHeaders(): Record<string, string> {
 async function callBackend(url: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(DRAFT_READ_TIMEOUT_MS) })
+    response = await agentHostFetch(url, { ...init, signal: AbortSignal.timeout(DRAFT_READ_TIMEOUT_MS) })
   } catch {
     throw new UpstreamError('Draft preview is unavailable')
   }
@@ -59,6 +61,15 @@ export async function fetchDraftFromBackend(
   const encodedPath = encodedDraftPath(path)
   const query = options.raw ? '?raw=true' : ''
   return callBackend(`${draftsUrl(conversationId)}/${encodedPath}${query}`, { method: 'GET', headers: backendHeaders() })
+}
+
+const draftListSchema = z.object({ drafts: z.array(z.object({ path: z.string() })) })
+
+export async function listDraftPathsInBackend(conversationId: string): Promise<string[]> {
+  const response = await callBackend(draftsUrl(conversationId), { method: 'GET', headers: backendHeaders() })
+  const parsed = draftListSchema.safeParse(await response.json().catch(() => null))
+  if (!parsed.success) throw new UpstreamError('Draft preview answered unexpectedly')
+  return parsed.data.drafts.map((draft) => draft.path)
 }
 
 export interface DraftFilingRecord {

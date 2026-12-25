@@ -72,7 +72,7 @@ export default function SaveToProjectPreview() {
   const [chosen, setChosen] = useState<SaveToProjectChoice | null>(null)
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div data-testid="save-to-project-preview" className="bg-background flex min-h-screen flex-col items-center gap-10 p-4 sm:p-10">
         <Panel
           title="Ins Projekt ablegen: wohin und unter welchem Namen"

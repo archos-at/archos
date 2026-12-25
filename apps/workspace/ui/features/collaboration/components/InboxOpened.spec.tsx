@@ -2,8 +2,11 @@ import type { ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { render, screen, waitFor } from '@/test-utils'
+import { http, HttpResponse } from 'msw'
+import { act, render, screen, waitFor } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { server } from '@/mocks/server'
 import { annotationReplyViewSchema, type AnnotationReplyView, type AnnotationView } from '@/lib/annotations/types'
 import type { InboxItemView } from '@/lib/inbox/types'
 import type { PagePlace } from '@/features/knowledge/lib/page-place'
@@ -119,7 +122,7 @@ function open(item: InboxItemView, props: Partial<InboxOpenedProps> = {}) {
   const moves = { finish: vi.fn(), postpone: vi.fn(), bringBack: vi.fn() }
   const handlers = { moves, onAnswered: vi.fn(), onPick: vi.fn() }
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <InboxOpened item={item} {...handlers} {...props} />
     </I18nProvider>
   )
@@ -138,6 +141,65 @@ describe('InboxOpened — an entry about a mark', () => {
     expect(markClient.reply).toHaveBeenCalledWith('doc-eg', 'mark-4', { body: 'Ist bestellt.' })
     expect(toast).toHaveBeenCalledWith('Antwort gesendet.', undefined)
     expect(screen.getByTestId('inbox-mark-thread')).toHaveTextContent('Ist bestellt.')
+  })
+
+  describe('what the sent reply says back', () => {
+    const answered = (wake: string): InboxMarkClient => ({
+      reply: vi.fn(async () => ({ annotation: annotation({ replies: [reply('r2', 'Ist bestellt.')] }), replyId: 'r2', wake }) as never),
+      update: vi.fn(),
+    })
+    const answerWith = async (markClient: InboxMarkClient, words: string) => {
+      server.use(
+        http.get('/api/assignments/:type/:id/candidates', () =>
+          HttpResponse.json({ candidates: [{ userId: 'u-jakob', name: 'Jakob Huber', email: null, profilePictureUrl: null }] })
+        )
+      )
+      vi.mocked(toast).mockClear()
+      open(entry(), { loadMark: loading(), markClient })
+      const box = await screen.findByLabelText('Ihre Antwort auf Anmerkung 4')
+      await userEvent.type(box, words)
+      return box
+    }
+
+    test('how to reach the agent when nothing wakes it', async () => {
+      await answerWith(answered('off'), 'Ist bestellt.{Enter}')
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining(`erst, wenn Sie es im Dokument mit @${PRODUCT_NAME} fragen`), undefined))
+    })
+
+    test('whom of the people it names the server did not tell', async () => {
+      const markClient = answered('none')
+      const box = await answerWith(markClient, '@Ja')
+      await userEvent.click(await screen.findByTestId('mention-option'))
+      await userEvent.type(box, 'bitte prüfen{Enter}')
+      await waitFor(() =>
+        expect(markClient.reply).toHaveBeenCalledWith('doc-eg', 'mark-4', {
+          body: '@Jakob Huber bitte prüfen',
+          mentions: [{ targetId: 'u-jakob', display: 'Jakob Huber' }],
+        })
+      )
+      expect(toast).toHaveBeenCalledWith('Antwort gesendet.', { description: expect.stringContaining('Jakob Huber') })
+    })
+
+    test('nothing when it did not go, and the words stay in the box', async () => {
+      const box = await answerWith({ reply: vi.fn(async () => Promise.reject(new Error('500'))), update: vi.fn() }, 'Ist bestellt.{Enter}')
+      expect(await screen.findByText('Das hat nicht geklappt. Es hat sich nichts geändert.')).toBeInTheDocument()
+      expect(box).toHaveValue('Ist bestellt.')
+      expect(toast).not.toHaveBeenCalled()
+    })
+  })
+
+  test('leads the agent’s question to the document when it must be answered from there, with the inbox as the way back', async () => {
+    open(entry({ type: 'agent.asks_you', actorName: null, actorUserId: null, answerIn: 'review' }), { loadMark: loading() })
+    await screen.findByTestId('inbox-mark-place')
+    expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent('Im Dokument beantworten')
+    expect(screen.getByTestId('inbox-opened-go')).toHaveAttribute('href', `${HREF}&back=${encodeURIComponent('/app/inbox?item=i1')}`)
+    expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
+  })
+
+  test('offers no reply box when the server says the reader may not answer the mark', async () => {
+    open(entry({ answerIn: null }), { loadMark: loading() })
+    await screen.findByTestId('inbox-mark-place')
+    expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
   })
 
   test('offers no reply box once the mark is settled', async () => {
@@ -186,7 +248,35 @@ describe('InboxOpened — an entry about a mark', () => {
   })
 })
 
+describe('InboxOpened — a review asked for', () => {
+  const review = (overrides: Partial<InboxItemView> = {}) =>
+    entry({ type: 'document.review_requested', anchorId: 'ver-2', related: null, href: '/app/projects/p1/files?doc=doc-eg', answerIn: null, ...overrides })
+
+  test('is decided right here while the round is open', async () => {
+    server.use(http.get('/api/documents/:id/versions/:version', () => HttpResponse.json({}, { status: 503 })))
+    open(review())
+    expect(screen.getByTestId('inbox-review-actions')).toBeInTheDocument()
+    await act(async () => {})
+  })
+
+  test.each([
+    ['the round is settled', { state: 'resolved' }],
+    ['the document is out of reach', { state: 'inert', href: null }],
+    ['the entry names no version', { anchorId: null }],
+    ['the entry names no document', { subject: null }],
+  ] as const)('offers no decision once %s', (_case, change) => {
+    open(review(change))
+    expect(screen.queryByTestId('inbox-review-actions')).not.toBeInTheDocument()
+  })
+})
+
 describe('InboxOpened — an entry about anything else', () => {
+  test('one whose target the reader can no longer reach says so and leads nowhere', () => {
+    open(entry({ type: 'mention.requested', resourceType: 'conversation', state: 'inert', href: null, subject: null, excerpt: null, projectName: null, anchorId: null, answerIn: null }))
+    expect(screen.getByTestId('inbox-opened-body')).toHaveTextContent('Das ist für Sie nicht mehr verfügbar.')
+    expect(screen.queryByTestId('inbox-opened-go')).not.toBeInTheDocument()
+  })
+
   test('shows what the entry says, loads no mark and offers no reply box', () => {
     const loadMark = loading()
     const upload = entry({

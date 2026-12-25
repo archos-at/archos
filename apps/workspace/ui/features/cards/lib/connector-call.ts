@@ -45,6 +45,11 @@ export function connectorArguments(values: Record<string, unknown>): ConnectorAr
 }
 
 const CONNECTOR_FAILURES = [
+  'connector-refused',
+  'connector-gone',
+  'connector-tool-gone',
+  'connector-misfit',
+  'connector-address',
   'connector-signed-out',
   'connector-unreachable',
   'connector-chat-not-own',
@@ -57,17 +62,17 @@ export type ConnectorFailure = (typeof CONNECTOR_FAILURES)[number]
 
 export function withFailuresWorded(
   results: readonly ProposedChangeResult[] | null,
-  worded: (failure: ConnectorFailure) => string
+  worded: (failure: ConnectorFailure, said: string | undefined) => string
 ): ProposedChangeResult[] {
   return (results ?? []).map((result) => {
     const failure = CONNECTOR_FAILURES.find((known) => known === result.reasonCode)
-    return failure ? { ...result, reason: worded(failure) } : result
+    return failure ? { ...result, reason: worded(failure, result.answer) } : result
   })
 }
 
 /** What the service answered, on a proposal that ran. */
 export function connectorAnswersOf(results: readonly ProposedChangeResult[] | null): string[] {
-  return (results ?? []).flatMap(({ answer }) => (answer?.trim() ? [answer] : []))
+  return (results ?? []).flatMap(({ ok, answer }) => (ok && answer?.trim() ? [answer] : []))
 }
 
 export const endingOf = (status: ProposedChangeStatus): 'declined' | 'failed' | 'done' =>

@@ -4,12 +4,12 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 import type { ContentTransform } from '../lib/content-transform'
 import { anchoredTransform, clampZoom } from '../lib/pdf-zoom'
+import { prefersReducedMotion } from '@/components/motion'
 import { useZoomGestures, type ZoomCommit } from '../lib/use-zoom-gestures'
 import {
   DETAIL_SETTLE_MS,
   RERASTER_DELAY_MS,
   pageShare,
-  prefersReducedMotion,
   type ViewSignal,
   type ZoomAnchor,
 } from '../components/pdf-document-view-helpers'
@@ -185,5 +185,5 @@ export function usePdfZoom({
     return () => window.clearTimeout(timer)
   }, [doc, targetWidth, stackTransform, viewSignal])
 
-  return { setContentNode, applyAnchor, commitZoom, zoomTo, fitAgain }
+  return { setContentNode, zoomTo, fitAgain }
 }

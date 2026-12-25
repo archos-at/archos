@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-scopes.json
+// @disk-inputs: ../../configs/knowledge-packs/at-scopes.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
 /**
  * @vitest-environment node
  *
@@ -12,29 +12,20 @@
  * it is written for.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BuildingInputs } from '../rulesets/applicability'
 import { normalizeForQuote } from '../platform/quote'
 import { recordIdOf } from '../platform/records'
+import { packRecords, readPack } from '../platform/testing/packs'
 import { claimedLabel, validateProposal, type KnownRecord } from '../platform/validate'
-import { proposeRecordsBodySchema, proposedRecordSchema, type ProposedRecord } from '../platform/wire'
+import { proposeRecordsBodySchema, proposedRecordSchema } from '../platform/wire'
 import { graphFromProposals } from './from-proposals'
 import { resolveChain } from './resolve'
 
-interface PackFile {
-  countryId: string
-  records: unknown[]
-}
-
-const read = (name: string): PackFile => JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8'))
-const recordsOf = (pack: PackFile): ProposedRecord[] => proposedRecordSchema.array().parse(pack.records)
-
-const scopes = read('at-scopes.json')
-const scopeRecords = recordsOf(scopes)
-const atRecords = recordsOf(read('at.json'))
-const euRecords = recordsOf(read('eu.json'))
+const scopes = readPack('at-scopes.json')
+const scopeRecords = packRecords('at-scopes.json')
+const atRecords = packRecords('at.json')
+const euRecords = packRecords('eu.json')
 const byId = new Map(scopeRecords.map((record) => [recordIdOf(record), record]))
 const graph = graphFromProposals([...euRecords, ...atRecords.map((record) => byId.get(recordIdOf(record)) ?? record)])
 

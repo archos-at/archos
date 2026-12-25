@@ -1,3 +1,4 @@
+// @disk-inputs: tests/fixtures/ifc/sample-building.ifc
 /**
  * @vitest-environment node
  */
@@ -10,7 +11,7 @@ import { buildComplianceBcf } from './bcf'
 import { bimQuerySchema, runBimQuery } from './query'
 import { deleteBimCheckConfirmation, listBimCheckConfirmations, upsertBimCheckConfirmation } from './repository'
 import { seedQueryFixture, type QueryFixture } from './query.fixtures'
-import { attachConfirmations, outstandingRules } from './rules'
+import { attachConfirmations } from './rules'
 
 vi.mock('@/lib/base-knowledge/context/service', async () => {
   const { settledContext } = await import('./rule-basis.fixtures')
@@ -54,9 +55,10 @@ describe.skipIf(!url)('BIM check confirmations and the BCF export against live P
     const rules = await run(bimQuerySchema.parse({ op: 'compliance', buildingClass: 5 }))
 
     const current = attachConfirmations(rules.compliance ?? [], confirmations, fx.modelId)
-    expect(
-      outstandingRules(current).map((rule) => rule.ruleId)
-    ).not.toContain('oib2-fire-resistance-load-bearing')
+    expect(current.find((rule) => rule.ruleId === 'oib2-fire-resistance-load-bearing')).toMatchObject({
+      confirmation: { confirmedBy: 'a.muster' },
+      confirmationStale: false,
+    })
 
     const later = attachConfirmations(rules.compliance ?? [], confirmations, fx.revisionModelId, [
       fx.modelId,

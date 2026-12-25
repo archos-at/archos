@@ -9,7 +9,7 @@ import type { FilesPriority } from '@/lib/files-contract/types.generated'
 import { completeBimModel, failBimModel, startBimModel, type BimModelFiles } from './extraction-repository'
 import { queueModelPicture } from './model-picture-store'
 import { IfcArchiveError, unwrapIfcArchive } from './ifc-archive'
-import { isIfcFilename, maxIfcBytesFrom, type ElementBounds } from './types'
+import { maxIfcBytesFrom, type ElementBounds } from './types'
 
 export const MAX_IFC_BYTES = maxIfcBytesFrom(process.env)
 
@@ -20,8 +20,6 @@ export const BIM_ELEMENT_LIMIT =
     : 200_000
 
 export const MODEL_SOURCE_TYPE = 'application/gzip'
-
-export { isIfcFilename }
 
 export interface BimExtractionInput {
   organizationId: string

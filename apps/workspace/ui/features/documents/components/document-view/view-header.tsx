@@ -136,7 +136,7 @@ export function ViewHeader({ state, placeLabel, cameFrom = null, onExpand, steps
         <Info aria-hidden className="hidden @max-md:block" />
         <span className="@max-md:sr-only">{t('preview.view.details')}</span>
       </Button>
-      <DocumentActionsDropdown menu={fileMenu} scope={state.scope} surface="toolbar" />
+      <DocumentActionsDropdown menu={fileMenu} scope={state.scope} />
       {!onPage && onExpand && (
         <Button
           variant="ghost"

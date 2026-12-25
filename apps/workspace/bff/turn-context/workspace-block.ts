@@ -1,6 +1,8 @@
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { WorkspaceRead } from '@/lib/conversation-context/types'
 import { oneLine, quotedWord } from '@/lib/agent-api/print/cell'
+import { isRecord } from '@/lib/agent-api/json-record'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
 
@@ -48,14 +50,9 @@ const STATUS_WORDS: Record<ProposedChangeStatus, string> = {
   dismissed: 'dismissed by the person',
 }
 
-const clip = (text: string, max: number): string => {
-  const line = text.replace(/\s+/g, ' ').trim()
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line
-}
-
 function proposalLine(proposal: WorkspaceProposalFact): string {
-  const parts = [proposal.id, STATUS_WORDS[proposal.status], `${proposal.kind}: ${clip(proposal.summary, MAX_PROPOSAL_LINE_CHARS)}`]
-  if (proposal.outcome && proposal.outcome.trim()) parts.push(clip(proposal.outcome, MAX_PROPOSAL_LINE_CHARS))
+  const parts = [proposal.id, STATUS_WORDS[proposal.status], `${proposal.kind}: ${excerptAround(proposal.summary, null, MAX_PROPOSAL_LINE_CHARS)}`]
+  if (proposal.outcome && proposal.outcome.trim()) parts.push(excerptAround(proposal.outcome, null, MAX_PROPOSAL_LINE_CHARS))
   return `- ${parts.join(' · ')}`
 }
 
@@ -74,7 +71,7 @@ function audienceLine(conversation: WorkspaceFacts['conversation']): string {
 function connectorsLine(connectors: readonly WorkspaceConnectorFact[]): string {
   const shown = connectors
     .slice(0, MAX_WORKSPACE_CONNECTORS)
-    .map(({ name, signedIn }) => `${quotedWord(clip(name, MAX_CONNECTOR_NAME_CHARS))}${signedIn ? '' : ' (not signed in)'}`)
+    .map(({ name, signedIn }) => `${quotedWord(excerptAround(name, null, MAX_CONNECTOR_NAME_CHARS))}${signedIn ? '' : ' (not signed in)'}`)
   const more = connectors.length - shown.length
   return (
     `connectors the asker switched on for this chat, their own services outside the workspace: ${shown.join(', ')}` +
@@ -111,9 +108,6 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   return lines.join('\n')
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 export function proposalSummaryOf(kind: ProposedChangeKind, payload: unknown): string {
   const record = isRecord(payload) ? payload : {}
   if (kind === 'operation' && typeof record.summary === 'string') return record.summary
@@ -135,10 +129,10 @@ export function proposalOutcomeOf(results: unknown): string | null {
   if (!Array.isArray(results)) return null
   const said = results.flatMap((result) => {
     if (!isRecord(result)) return []
-    if (result.ok === false && typeof result.reason === 'string') return [`failed: ${quotedWord(clip(oneLine(result.reason), MAX_ANSWER_CLIP_CHARS))}`]
+    if (result.ok === false && typeof result.reason === 'string') return [`failed: ${quotedWord(excerptAround(oneLine(result.reason), null, MAX_ANSWER_CLIP_CHARS))}`]
     if (result.ok === true && typeof result.itemId === 'string') return [`created ${result.itemId}`]
     if (result.ok === true && typeof result.answer === 'string') {
-      return [`answered, more of it with proposal-get: ${quotedWord(clip(oneLine(result.answer), MAX_ANSWER_CLIP_CHARS))}`]
+      return [`answered, more of it with proposal-get: ${quotedWord(excerptAround(oneLine(result.answer), null, MAX_ANSWER_CLIP_CHARS))}`]
     }
     return []
   })

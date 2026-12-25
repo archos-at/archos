@@ -13,7 +13,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
 import { DocumentLifecycleError, type DocumentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
-import { isPlainClick } from '@/shared/utils/plain-click'
 
 export type InboxReviewClient = Pick<DocumentLifecycleClient, 'approve' | 'requestChanges' | 'reject'> &
   Partial<Pick<DocumentLifecycleClient, 'getVersion'>>
@@ -21,10 +20,9 @@ export type InboxReviewClient = Pick<DocumentLifecycleClient, 'approve' | 'reque
 export interface InboxReviewDecisionProps {
   item: InboxItemView
   reviewClient: InboxReviewClient
-  onOpen?: (item: InboxItemView) => void
 }
 
-export function InboxReviewDecision({ item, reviewClient, onOpen }: InboxReviewDecisionProps): JSX.Element {
+export function InboxReviewDecision({ item, reviewClient }: InboxReviewDecisionProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const [reviewing, setReviewing] = useState<'approve' | 'request_changes' | 'reject' | null>(null)
@@ -163,9 +161,6 @@ export function InboxReviewDecision({ item, reviewClient, onOpen }: InboxReviewD
               href={item.href}
               className="text-primary text-xs font-medium hover:underline"
               data-testid="inbox-review-open"
-              onClick={(event) => {
-                if (isPlainClick(event)) onOpen?.(item)
-              }}
             >
               {t('inbox.review.open')}
             </Link>
@@ -307,9 +302,6 @@ export function InboxReviewDecision({ item, reviewClient, onOpen }: InboxReviewD
               href={item.href}
               className="text-primary font-medium hover:underline"
               data-testid="inbox-review-reload"
-              onClick={(event) => {
-                if (isPlainClick(event)) onOpen?.(item)
-              }}
             >
               {t('inbox.review.reload')}
             </Link>

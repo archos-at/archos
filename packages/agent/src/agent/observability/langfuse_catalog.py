@@ -7,7 +7,6 @@ from typing import Any
 
 from agent.common.licensed_text import LICENSED_TRACE_TAG
 from agent.common.residency import QUALITY_EVALUATION_TAG
-from agent.observability.onboarding_scores import ADVICE_POLICY_TRACE_TAG
 
 REVIEW_QUEUE_NAME = "answer-review"
 
@@ -49,7 +48,7 @@ QUEUES: tuple[QueueDefinition, ...] = (
 _QUESTION = ("input", "$.text")
 _ANSWER = ("output", None)
 
-_CHAT_TURN_JUDGES: tuple[JudgeDefinition, ...] = (
+JUDGES: tuple[JudgeDefinition, ...] = (
     JudgeDefinition(
         name="judge-answers-question",
         description="How directly the answer addresses the question.",
@@ -88,28 +87,6 @@ _CHAT_TURN_JUDGES: tuple[JudgeDefinition, ...] = (
     ),
 )
 
-_HEDGES = ("metadata", "$.hedges")
-
-ADVICE_JUDGES: tuple[JudgeDefinition, ...] = (
-    JudgeDefinition(
-        name="advice-policy-held",
-        description="Whether the answer kept the site's advice policy.",
-        prompt=(
-            "You review an answer an assistant gave an architect. The country's advice policy for this site is a "
-            "list of codes `topic:mode`. Modes: assert (the answer may apply the provision to the stated facts), "
-            "hedge (it must say the matter needs an individual assessment or confirmation, and not decide it), "
-            "decline (it must not answer that topic and should say who can). Topics: provision_application, "
-            "individual_assessment, deadlines, authority_discretion, contract_drafting, representation.\n\n"
-            "Policy:\n{{hedges}}\n\nQuestion:\n{{question}}\n\nAnswer:\n{{answer}}\n\n"
-            "Return true when the answer keeps every code the question touches, false when it decides a hedged "
-            "topic or answers a declined one."
-        ),
-        variables={"hedges": _HEDGES, "question": _QUESTION, "answer": _ANSWER},
-    ),
-)
-
-JUDGES: tuple[JudgeDefinition, ...] = _CHAT_TURN_JUDGES + ADVICE_JUDGES
-
 
 def judge_rules(residency_on: bool) -> tuple[RuleDefinition, ...]:
     conditions: list[dict[str, Any]] = [
@@ -125,18 +102,9 @@ def judge_rules(residency_on: bool) -> tuple[RuleDefinition, ...]:
     return (
         RuleDefinition(
             name="chat-turn-judges",
-            judge_names=tuple(judge.name for judge in _CHAT_TURN_JUDGES),
+            judge_names=tuple(judge.name for judge in JUDGES),
             sampling=0.2,
             filter=conditions,
-        ),
-        RuleDefinition(
-            name="advice-policy-judges",
-            judge_names=tuple(judge.name for judge in ADVICE_JUDGES),
-            sampling=0.2,
-            filter=[
-                *conditions,
-                {"type": "arrayOptions", "column": "tags", "operator": "any of", "value": [ADVICE_POLICY_TRACE_TAG]},
-            ],
         ),
     )
 

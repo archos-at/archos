@@ -5,6 +5,7 @@ import { useRef } from 'react'
 import { ChevronRight, History, Pin, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
+import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
@@ -24,7 +25,11 @@ interface TaskBoardProps {
   tasks: readonly TaskView[]
   lastRunOf: (taskId: string) => TaskRunView | null
   loading: boolean
+  failed?: boolean
+  onRetry?: () => void
   canManage: boolean
+  groundedRunOf?: (taskId: string) => TaskRunView | null
+  startingIds?: ReadonlySet<string>
   onSelect: (task: TaskView) => void
   onRerun: (task: TaskView) => void
   onSelectRuns?: () => void
@@ -32,18 +37,18 @@ interface TaskBoardProps {
 
 const SHEET = 'bg-sheet overflow-hidden rounded-lg shadow-sm'
 
-export function TaskBoard({ tasks, lastRunOf, loading, canManage, onSelect, onRerun, onSelectRuns }: TaskBoardProps): JSX.Element {
+export function TaskBoard({ tasks, lastRunOf, loading, failed, onRetry, canManage, groundedRunOf = lastRunOf, startingIds, onSelect, onRerun, onSelectRuns }: TaskBoardProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { pinned, rest } = orderTasks(tasks)
   const frameRef = useRef<HTMLDivElement>(null)
-  const stateKey = loading ? 'loading' : tasks.length === 0 ? 'empty' : 'board'
+  const stateKey = loading ? 'loading' : failed ? 'failed' : tasks.length === 0 ? 'empty' : 'board'
   useSwapFade(frameRef, stateKey)
   useHeightGlide(frameRef, stateKey)
 
   const rows = (list: readonly TaskView[], testId: string) => (
     <ul className={SHEET} data-testid={testId}>
       {list.map((task) => (
-        <TaskBoardRow key={task.id} task={task} lastRun={lastRunOf(task.id)} canManage={canManage} onSelect={onSelect} onRerun={onRerun} />
+        <TaskBoardRow key={task.id} task={task} lastRun={lastRunOf(task.id)} groundedRun={groundedRunOf(task.id)} starting={startingIds?.has(task.id) ?? false} canManage={canManage} onSelect={onSelect} onRerun={onRerun} />
       ))}
     </ul>
   )
@@ -75,7 +80,11 @@ export function TaskBoard({ tasks, lastRunOf, loading, canManage, onSelect, onRe
   return (
     <div key="settled" ref={frameRef}>
       <nav className="listing-container flex flex-col gap-6 px-4 pb-8 pt-6 md:px-8" aria-label={t('places.tasks')} data-testid="task-board">
-        {tasks.length === 0 ? (
+        {failed ? (
+          <div data-testid="task-board-failed">
+            <LoadError title={t('board.loadError')} onRetry={onRetry} />
+          </div>
+        ) : tasks.length === 0 ? (
           <div className="flex flex-col gap-1" data-testid="task-board-empty">
             <p className="text-name">{t('board.empty')}</p>
             <p className="text-meta text-muted-foreground">{t('board.emptyHint')}</p>
@@ -118,12 +127,16 @@ export function TaskBoard({ tasks, lastRunOf, loading, canManage, onSelect, onRe
 function TaskBoardRow({
   task,
   lastRun,
+  groundedRun,
+  starting,
   canManage,
   onSelect,
   onRerun,
 }: {
   task: TaskView
   lastRun: TaskRunView | null
+  groundedRun: TaskRunView | null
+  starting: boolean
   canManage: boolean
   onSelect: (task: TaskView) => void
   onRerun: (task: TaskView) => void
@@ -131,7 +144,7 @@ function TaskBoardRow({
   const t = useTranslations(tasksCopy)
   const tj = useTranslations(jobsCopy)
   const { locale } = useLocale()
-  const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null).length
+  const newer = newerSinceRun(task.grounding, groundedRun?.grounding ?? null).length
   const documents = (task.grounding?.documents.length ?? 0) + (task.grounding?.hiddenDocuments ?? 0)
   const guidelines = task.grounding?.guidelines.length ?? 0
   const basis = task.grounding
@@ -188,6 +201,7 @@ function TaskBoardRow({
           className="text-muted-foreground hover:text-foreground absolute right-2 top-1/2 size-8 -translate-y-1/2"
           aria-label={runLabel}
           title={runLabel}
+          loading={starting}
           onClick={() => onRerun(task)}
           data-testid="task-board-rerun"
         >

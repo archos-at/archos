@@ -1,5 +1,6 @@
-import { type FC, useMemo, useState } from 'react'
+import { type FC, useMemo, useRef, useState } from 'react'
 import { FileText } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
@@ -21,6 +22,8 @@ export function readSourceLabel(source: CitationSource): string | undefined {
 export const ReadSourcesSection: FC<{ readSources?: CitationSource[] }> = ({ readSources }) => {
   const t = useTranslations(chatCopy)
   const [expanded, setExpanded] = useState(false)
+  const chipsRef = useRef<HTMLDivElement>(null)
+  useHeightGlide(chipsRef, expanded)
   const named = useMemo(
     () =>
       (readSources ?? []).flatMap((source) => {
@@ -37,6 +40,7 @@ export const ReadSourcesSection: FC<{ readSources?: CitationSource[] }> = ({ rea
     <div className="flex flex-col gap-1.5" data-testid="read-sources">
       <SectionLabel>{t('answerDetails.readSources.label')}</SectionLabel>
       <div
+        ref={chipsRef}
         className="flex flex-wrap items-center gap-1.5"
         role="list"
         aria-label={t('answerDetails.readSources.label')}

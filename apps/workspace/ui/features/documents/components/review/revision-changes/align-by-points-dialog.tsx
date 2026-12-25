@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type JSX, type MouseEvent } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
@@ -148,11 +149,13 @@ export function AlignByPointsDialog({
             loadSource={loadSource}
           />
         </div>
-        {state === 'failed' && (
-          <p role="alert" className="text-destructive text-xs">
-            {t('review.revisionChanges.align.failed')}
-          </p>
-        )}
+        <Arrival>
+          {state === 'failed' && (
+            <p role="alert" className="text-destructive text-xs">
+              {t('review.revisionChanges.align.failed')}
+            </p>
+          )}
+        </Arrival>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={again} disabled={olderPoints.length + newerPoints.length === 0} data-attr="review-align-points-reset">
             {t('review.revisionChanges.align.again')}

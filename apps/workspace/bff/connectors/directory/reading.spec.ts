@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RegistryChange } from './listing'
+import { LISTING_RULES_VERSION, type RegistryChange } from './listing'
 import { publicSources, type PublicSources } from './public-sources.fixtures'
 import type { ReadingState } from './repository'
 
@@ -27,6 +27,7 @@ vi.mock('./repository', () => ({
       if (listing) kept.set(id, listing.domain)
       else kept.delete(id)
     }
+    return []
   },
   selectDomains: async () => new Set(kept.values()),
   storeRanking: async (ranks: ReadonlyMap<string, number>) => {
@@ -45,7 +46,7 @@ beforeEach(() => {
   sources = publicSources({ servers: ['a', 'b', 'c', 'd', 'e'].map(server), ranking: ['google.com', 'c.com', 'elsewhere.org', 'a.com'] })
   kept = new Map()
   ranked = new Map()
-  state = { cursor: null, passStartedAt: null, passFinishedAt: null, changesReadUntil: null, rankingTriedAt: null, rankingReadAt: null }
+  state = { cursor: null, passStartedAt: null, passFinishedAt: null, changesReadUntil: null, listingRules: null, rankingTriedAt: null, rankingReadAt: null }
 })
 
 describe('reading the public registry', () => {
@@ -73,6 +74,30 @@ describe('reading the public registry', () => {
     const since = new Date(registryRequests()[0].searchParams.get('updated_since') ?? '')
     expect(readUntil.getTime() - since.getTime()).toBe(10 * MINUTE)
     expect([...kept.keys()]).toEqual(['com.b/mcp', 'com.c/mcp', 'com.d/mcp', 'com.e/mcp', 'com.f/mcp'])
+  })
+
+  it.each([
+    ['a whole pass', undefined],
+    ['the first pages', 0],
+  ])('reads every server again, the withdrawn ones too, when the rules changed after %s', async (_, readFor) => {
+    await readDirectorySources({ readFor })
+    const before = { ...state, listingRules: LISTING_RULES_VERSION - 1 }
+    state = before
+    const long = ago(900 * DAY)
+    sources.servers = [{ ...server('a'), status: 'deleted', updatedAt: long }, ...['b', 'c', 'd', 'e'].map((name) => ({ ...server(name), updatedAt: long }))]
+    kept.set('com.b/mcp', 'read-under-the-old-rules.com')
+    const heldBefore = [...kept.keys()]
+    sources.asked.length = 0
+
+    expect(await readDirectorySources(ONE_PAGE)).toMatchObject({ pages: 1, passFinished: false })
+    expect([...kept.keys()]).toEqual(heldBefore.filter((id) => id !== 'com.a/mcp'))
+    expect(state).toMatchObject({ passFinishedAt: before.passFinishedAt, rankingReadAt: before.rankingReadAt, listingRules: LISTING_RULES_VERSION })
+    await readDirectorySources(ONE_PAGE)
+    expect(await readDirectorySources(ONE_PAGE)).toMatchObject({ pages: 1, passFinished: true })
+    expect([...kept]).toEqual(['b', 'c', 'd', 'e'].map((name) => [`com.${name}/mcp`, `${name}.com`]))
+
+    sources.asked.length = 0
+    expect(await readDirectorySources()).toMatchObject({ pages: 1, listed: 0, dropped: 0 })
   })
 
   it('asks a page again that did not come', async () => {

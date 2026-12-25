@@ -307,7 +307,6 @@ export const documentAnnotations = pgTable(
 )
 
 export type DocumentAnnotationRow = typeof documentAnnotations.$inferSelect
-export type NewDocumentAnnotationRow = typeof documentAnnotations.$inferInsert
 
 /** The rows an Anmerkungen list shows and counts: neither a measurement nor a change a comparison wrote. */
 export const anmerkungRows = () =>

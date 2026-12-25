@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { UploadAnywayButton } from '@/features/documents'
 import { Textarea } from '@/components/ui/textarea'
@@ -11,11 +12,31 @@ import { LiveDictationStrip } from '@/features/dictation'
 import { InvokedSkillChip } from '@/features/skills/components/InvokedSkillChip'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useMediaQuery } from '@/hooks/use-media-query'
-import { useEnterSends } from '../../hooks/use-enter-sends'
+import { TOUCH_ONLY_QUERY } from '../../lib/composer-newline'
 import type { InputAreaController } from './use-input-area-controller'
 
+function comboboxAttributes(controller: InputAreaController) {
+  const { reference, slash, mentionPickerOpen, mentionAria } = controller
+  const pickerAria = reference.open
+    ? reference.aria
+    : slash.open
+      ? slash.aria
+      : mentionPickerOpen
+        ? mentionAria
+        : null
+  if (!pickerAria) return null
+  return {
+    role: 'combobox',
+    'aria-expanded': true,
+    'aria-haspopup': 'listbox',
+    'aria-autocomplete': 'list',
+    'aria-controls': pickerAria.listboxId ?? undefined,
+    'aria-activedescendant': pickerAria.activeOptionId ?? undefined,
+  } as const
+}
+
 export function ComposerField({ controller, resting = false }: { controller: InputAreaController; resting?: boolean }) {
-  const enterSends = useEnterSends()
+  const enterSends = !useMediaQuery(TOUCH_ONLY_QUERY)
   const phone = useMediaQuery(PHONE_QUERY)
   return (
     <>
@@ -46,63 +67,30 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
             ? controller.t('inputArea.responseInput')
             : controller.t('inputArea.chatMessageInput')
         }
-        role={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? 'combobox'
-            : undefined
-        }
-        aria-expanded={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? true
-            : undefined
-        }
-        aria-haspopup={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? 'listbox'
-            : undefined
-        }
-        aria-autocomplete={
-          controller.mentionPickerOpen || controller.slash.open || controller.reference.open
-            ? 'list'
-            : undefined
-        }
-        aria-controls={
-          controller.reference.open
-            ? (controller.reference.aria.listboxId ?? undefined)
-            : controller.slash.open
-              ? (controller.slash.aria.listboxId ?? undefined)
-              : controller.mentionPickerOpen
-                ? (controller.mentionAria.listboxId ?? undefined)
-                : undefined
-        }
-        aria-activedescendant={
-          controller.reference.open
-            ? (controller.reference.aria.activeOptionId ?? undefined)
-            : controller.slash.open
-              ? (controller.slash.aria.activeOptionId ?? undefined)
-              : controller.mentionPickerOpen
-                ? (controller.mentionAria.activeOptionId ?? undefined)
-                : undefined
-        }
+        {...comboboxAttributes(controller)}
       />
+
+      {/* A chat that drew on another project (ADR-0094): which, and what that
+                closes, where the reader is about to share or ask for more. */}
+      <Arrival>
+        {controller.otherProjects.length > 0 && !controller.screeningHold && (
+          <OtherProjectsNotice projects={controller.otherProjects} />
+        )}
+      </Arrival>
 
       {/* „Sensible Daten" (ADR-0086): what the screen found in the message
                 that was not sent, and the only two ways on. Under the textarea, which
                 still holds the text as typed. */}
-      {/* A chat that drew on another project (ADR-0094): which, and what that
-                closes, where the reader is about to share or ask for more. */}
-      {controller.otherProjects.length > 0 && !controller.screeningHold && (
-        <OtherProjectsNotice projects={controller.otherProjects} />
-      )}
-
-      {controller.screeningHold && (
-        <ChatScreeningNotice
-          findings={controller.screeningHold.masked.findings}
-          maskedText={controller.screeningHold.masked.text}
-          onSendMasked={controller.sendScreenedMasked}
-          onEdit={controller.editScreened}
-        />
-      )}
+      <Arrival>
+        {controller.screeningHold && (
+          <ChatScreeningNotice
+            findings={controller.screeningHold.masked.findings}
+            maskedText={controller.screeningHold.masked.text}
+            onSendMasked={controller.sendScreenedMasked}
+            onEdit={controller.editScreened}
+          />
+        )}
+      </Arrival>
 
       {/* The skill this message invokes, if any. Under the textarea and above
                 the control row, where the file chips sit: both answer "what is
@@ -176,14 +164,6 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
           </HeightArrival>
         )}
       </AnimatePresence>
-
-      {/* Bottom control row, spaced from the textarea, no rule between:
-                the controls pushed right. */}
-      {/* On a phone: the hold (when there is one), then ONE row of controls
-                that never wraps, so Send cannot be orphaned on a line of its own,
-                then the addressee line. From `sm` the two wrappers dissolve
-                (`contents`) and the pieces sit in one wrapping row: the
-                statements, the buttons pushed right. */}
     </>
   )
 }

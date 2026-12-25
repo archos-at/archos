@@ -1,5 +1,7 @@
+import { questionsOfStage } from '@/lib/project-profile/intake-conditions'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import { formatIntakeAnswer, labelForProfileKey } from '@/lib/project-profile/intake-vocabulary'
+import { truncateGraphemes } from '@/lib/text/graphemes'
 import type { ProjectAssumption, ProjectFact, ProjectProfile } from '@/lib/project-profile/types'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
 import { gateNamesLaw, type ProjectLaw } from '@/lib/base-knowledge/wire/project-law'
@@ -13,6 +15,7 @@ import { BUILDING_CLASS_RULE, setupUnpublished } from './setup-scope'
 import { profileKeyParts } from './profile-edits'
 import { procedureDateKey, procedureDateOf, type ProcedureDateKey } from '@/lib/project-profile/intake-stages/project-basis'
 import {
+  MAX_DISPLAY_LENGTH,
   MAX_INTAKE_NEEDS,
   type DerivationReview,
   type IntakeCounts,
@@ -32,18 +35,10 @@ interface KeyHome {
   question: ProjectIntakeQuestion | null
 }
 
-function stageQuestions(stage: ProjectIntakeStage): ProjectIntakeQuestion[] {
-  return [
-    ...stage.questions,
-    ...(stage.zoneCommon ?? []),
-    ...Object.values(stage.zoneDefinitions ?? {}).flatMap((zone) => zone.questions),
-  ]
-}
-
 export function keyHomes(definition: ProjectIntakeDefinition): Map<string, KeyHome> {
   const homes = new Map<string, KeyHome>()
   for (const stage of definition.stages) {
-    for (const question of stageQuestions(stage)) {
+    for (const question of questionsOfStage(stage)) {
       const written = /^\/facts\/([^/]+)/.exec(question.writesTo ?? '')?.[1]
       if (written && !homes.has(written)) homes.set(written, { stage, question })
       if (question.derives === BUILDING_CLASS_RULE && !homes.has(question.derives)) {
@@ -57,7 +52,7 @@ export function keyHomes(definition: ProjectIntakeDefinition): Map<string, KeyHo
 function displayOf(home: KeyHome, value: ProjectFact['value']): string {
   const { question } = home
   if (question?.derives === BUILDING_CLASS_RULE) return `GK ${String(value)}`
-  return question ? formatIntakeAnswer(question, value) : String(value)
+  return truncateGraphemes(question ? formatIntakeAnswer(question, value) : String(value), MAX_DISPLAY_LENGTH, '…')
 }
 
 /** Who looks at the view, and the names of the office for whoever else confirmed a value. */

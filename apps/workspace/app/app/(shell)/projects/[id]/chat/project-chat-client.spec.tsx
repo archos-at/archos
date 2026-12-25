@@ -14,7 +14,6 @@ const router = { replace: mockReplace, push: vi.fn(), refresh: mockRefresh }
 
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
-  usePathname: () => '/app/projects/p1/chat',
   useSearchParams: () => mockSearchParams,
 }))
 

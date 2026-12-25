@@ -27,6 +27,7 @@ import {
   type FolderPurgeCounts,
 } from './folder-bin-repository'
 import {
+  conversationsWithoutHold,
   deleteMemoryDrawnFrom,
   findAnswersDrawingOn,
   listReportsDerivedFrom,
@@ -123,14 +124,16 @@ export async function purgeBinnedFolder(organizationId: string, folderId: string
 
   let memoryIds: string[] = []
   let replaced = 0
+  let removedFrom: string[] = []
   const projectId = shelfProjectId(root.shelf)
   if (removeDerived && projectId !== null) {
-    memoryIds = await deleteMemoryDrawnFrom(organizationId, projectId, folderIds, conversationIds)
+    removedFrom = await conversationsWithoutHold(organizationId, conversationIds)
+    memoryIds = await deleteMemoryDrawnFrom(organizationId, folderIds, removedFrom)
     replaced = await replaceRemovedAnswers(organizationId, messageIds, root.id, at)
     await mergeBinEntryPayload(organizationId, root.id, {
       derivedRemoval: {
         removedAt: previous?.removedAt ?? at.toISOString(),
-        conversationIds: [...new Set([...(previous?.conversationIds ?? []), ...conversationIds])],
+        conversationIds: [...new Set([...(previous?.conversationIds ?? []), ...removedFrom])],
         messageIds: [...new Set([...(previous?.messageIds ?? []), ...messageIds])],
         memoryIds: [...new Set([...(previous?.memoryIds ?? []), ...memoryIds])],
         reportIds: [...new Set([...(previous?.reportIds ?? []), ...reportIds])],
@@ -152,7 +155,7 @@ export async function purgeBinnedFolder(organizationId: string, folderId: string
     tracesErased: 0,
   }
   const traceConversationIds = removeDerived
-    ? [...new Set([...(previous?.conversationIds ?? []), ...conversationIds])]
+    ? [...new Set([...(previous?.conversationIds ?? []), ...removedFrom])]
     : []
   return { status: 'purged', counts, traceConversationIds }
 }

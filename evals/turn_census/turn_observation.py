@@ -88,7 +88,7 @@ def _entry_envelope(entry: dict) -> dict | None:
         meta = answer_meta_from_fields(answer.fields)
         if meta is None and not answer.cards:
             continue
-        kind = derive_answer_kind(meta, handed_off=False, proposed=False, retrieved=True)
+        kind = derive_answer_kind(meta, proposed=False, retrieved=True)
         fields = meta.model_dump(mode="json", exclude_none=True) if meta is not None else {}
         found = {**fields, "kind": kind, "cards": [card for card in answer.cards if card is not None]}
     return found

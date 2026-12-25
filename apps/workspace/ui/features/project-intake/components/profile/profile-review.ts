@@ -1,7 +1,7 @@
 import type { Locale, Translator } from '@/i18n'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import { baseKeyOf, displayValue, questionForKey } from '../../lib/display'
-import type { DerivationReview, IntakeDecision, IntakeView, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
+import type { DerivationReview, IntakeDecision, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
 
 export const TOP_FINDINGS = 5
 
@@ -148,10 +148,4 @@ export function reasonInputs(
     const input = byBase.get(base)
     return input ? [{ base, key: input.key, value: input.value }] : []
   }).slice(0, limit)
-}
-
-export function confirmedCount(view: Pick<IntakeView, 'groups' | 'derivations'>): number {
-  const values = view.groups.flatMap((group) => group.items).filter((item) => item.state === 'confirmed').length
-  const classes = view.derivations.filter((derivation) => derivation.suggestion?.state === 'confirmed').length
-  return values + classes
 }

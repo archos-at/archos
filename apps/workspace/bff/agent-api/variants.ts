@@ -13,7 +13,7 @@ import {
   shelvesOf,
 } from './operation'
 import { PROJECT_ID, placeFields, withStrayField } from './flat-input'
-import { isObject } from './input-fields'
+import { isRecord } from './json-record'
 import { SHELF_WORD, applyShelfWord, isShelfValue, shelfChoices, shelfRefusalText, twoShelves, withProjectAsShelf } from './shelf-word'
 
 export interface RoutedCall {
@@ -120,7 +120,7 @@ interface ShelfNamed {
 const SHELF_IDS = [PROJECT_ID, 'id'] as const
 
 function shelfNamedIn(given: Given): ShelfNamed {
-  const params = isObject(given.params) ? given.params : {}
+  const params = isRecord(given.params) ? given.params : {}
   const ids = SHELF_IDS.flatMap((name) => [given[name], params[name]].flatMap((id) => (id === undefined ? [] : [{ name, id }])))
   const shelf = given[SHELF_WORD] ?? ids[0]?.id
   const strays = Object.fromEntries(ids.filter(({ id }) => id !== shelf).map(({ name, id }) => [name, id]))

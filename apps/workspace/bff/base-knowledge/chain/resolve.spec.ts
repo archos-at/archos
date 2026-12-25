@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { proposedRecordSchema, type ProposedRecord } from '../platform/wire'
 import { graphFromProposals, mergeGraphs } from './from-proposals'
 import type { EditionUse, ResolvedChain } from './graph'
-import { chainAt, editionsInForceAt, MAX_ROUTE_DEPTH, resolveChain } from './resolve'
+import { chainAt, MAX_ROUTE_DEPTH, resolveChain } from './resolve'
 
 const parse = (records: unknown[]): ProposedRecord[] => records.map((record) => proposedRecordSchema.parse(record))
 
@@ -45,6 +45,12 @@ const binds = (key: string, from: string, to: string, extra: object = {}) => ({
   from: { type: from.split(':')[0], key: from.split(':')[1] },
   to: { type: to.split(':')[0], key: to.split(':')[1] },
   ...extra,
+})
+const above = (metres: number) => ({
+  inputs: [{ key: 'escape_level_m', type: 'number' }],
+  output: { type: 'boolean' },
+  rows: [{ id: 'above', when: { '>': [{ var: 'escape_level_m' }, metres] }, then: true }],
+  otherwise: { then: false },
 })
 
 const AUSTRIA = [
@@ -114,28 +120,6 @@ describe('law and routes', () => {
     })
   })
 
-  it('a commentary interprets the edition that binds: the 2019 Leitfaden where OIB-RL 2 binds in 2019, the 2023 one where 2023 binds', () => {
-    const withGuide = graphFromProposals(
-      parse([
-        ...AUSTRIA,
-        work('oib-rl-2-leitfaden', 'commentary'),
-        edition('oib-rl-2-leitfaden-2019', 'oib-rl-2-leitfaden', '2019-04-12'),
-        edition('oib-rl-2-leitfaden-2023', 'oib-rl-2-leitfaden', '2023-05-25'),
-        {
-          type: 'relation',
-          key: 'leitfaden-on-rl2',
-          relationType: 'interprets',
-          from: { type: 'work', key: 'oib-rl-2-leitfaden' },
-          to: { type: 'work', key: 'oib-rl-2' },
-        },
-      ]),
-    )
-    const guideUses = (leaf: string) =>
-      usesOf(resolveChain(withGuide, leaf, '2026-11-10'), 'work:oib-rl-2-leitfaden').map((use) => [use.editionId, use.role, use.relatedEditionId])
-    expect(guideUses('AT-6')).toEqual([['edition:oib-rl-2-leitfaden-2019', 'interpretation', 'edition:oib-rl-2-2019']])
-    expect(guideUses('AT-9')).toEqual([['edition:oib-rl-2-leitfaden-2023', 'interpretation', 'edition:oib-rl-2-2023']])
-  })
-
   describe('a Leitfaden a regulation names', () => {
     const GUIDE_RECORDS = [
       work('oib-rl-2-leitfaden', 'commentary'),
@@ -157,6 +141,12 @@ describe('law and routes', () => {
       mode: 'static_reference',
       validFrom: '2020-09-01',
       provision: '§ 1 Abs. 1 Z 1 lit. d StBTV 2020',
+    })
+
+    it('interprets the edition that binds until one does: the 2019 Leitfaden where OIB-RL 2 binds in 2019, the 2023 one where 2023 binds', () => {
+      const guideIn = (leaf: string) => guideUses(resolveChain(named(), leaf, '2026-11-10'))
+      expect(guideIn('AT-6')).toEqual([['edition:oib-rl-2-leitfaden-2019', 'interpretation', 'edition:oib-rl-2-2019']])
+      expect(guideIn('AT-9')).toEqual([['edition:oib-rl-2-leitfaden-2023', 'interpretation', 'edition:oib-rl-2-2023']])
     })
 
     it('binds in the edition it names, through that regulation; a newer edition guides and an older one informs', () => {
@@ -287,31 +277,25 @@ describe('law and routes', () => {
     expect(usesOf(resolveChain(withdrawn, 'AT-9', '2026-11-10'), 'work:rvs')).toMatchObject([{ role: 'information' }])
   })
 
-  it('asks `editionFor` which edition applies: a reference date per work plugs in without a second rule', () => {
-    const dated = graphFromProposals(
-      parse([
+  it('lets a law take the place of another, or of one edition of it, and leaves the editions of one law to their dates', () => {
+    const supersedes = (from: string, to: string) => binds('supersedes', from, to, { relationType: 'supersedes', mode: null })
+    const building = (day: string, ...relations: object[]) => {
+      const dated = [
         ...AUSTRIA,
         edition('bo-wien-2018', 'bo-wien', null, { inForceFrom: '2018-09-01', inForceTo: '2024-01-01' }),
         edition('bo-wien-2024', 'bo-wien', null, { inForceFrom: '2024-01-01' }),
-      ]),
-    )
-    const onFiling = editionsInForceAt(dated, '2023-06-01')
-    const today = editionsInForceAt(dated, '2026-11-10')
-    const editionFor = (workId: string) => (workId === 'work:bo-wien' ? onFiling(workId) : today(workId))
-    expect(usesOf(resolveChain(dated, 'AT-9', '2026-11-10', null, editionFor), 'work:bo-wien')).toMatchObject([{ editionId: 'edition:bo-wien-2018' }])
-    expect(roleOf(resolveChain(dated, 'AT-9', '2026-11-10', null, editionFor), 'edition:oib-rl-6-2025')).toBe('binding')
+      ]
+      return usesOf(resolveChain(graphFromProposals(parse([...dated, ...relations])), 'AT-9', day), 'work:bo-wien').map((use) => use.editionId)
+    }
+    const amended = supersedes('edition:bo-wien-2024', 'edition:bo-wien-2018')
+    expect(building('2026-11-10', amended)).toEqual(['edition:bo-wien-2024'])
+    expect(building('2020-01-01', amended)).toEqual(['edition:bo-wien-2018'])
+    expect(building('2026-11-10', supersedes('work:wbtv', 'edition:bo-wien-2018'))).toEqual(['edition:bo-wien-2024'])
+    expect(building('2026-11-10', supersedes('work:wbtv', 'edition:bo-wien-2024'))).toEqual([])
+    expect(building('2026-11-10', supersedes('work:wbtv', 'work:bo-wien'))).toEqual([])
   })
 
   it('reads the scope of the edition chosen for the date, not of another edition of the work (ADR-0178)', () => {
-    const above = (metres: number) => ({
-      inputs: [{ key: 'escape_level_m', type: 'number' }],
-      output: { type: 'boolean' },
-      rows: [
-        { id: 'above', when: { '>': [{ var: 'escape_level_m' }, metres] }, then: true },
-        { id: 'up-to', when: { '<=': [{ var: 'escape_level_m' }, metres] }, then: false },
-      ],
-      otherwise: { then: false },
-    })
     const thresholds: Record<string, number> = { 'oib-rl-6-2023': 22, 'oib-rl-6-2025': 25 }
     const scoped = graphFromProposals(
       parse(AUSTRIA.map((record) => ('key' in record && record.key in thresholds ? { ...record, appliesWhen: above(thresholds[record.key]) } : record))),
@@ -326,15 +310,9 @@ describe('law and routes', () => {
   })
 
   it('gives a commentary the scope of the edition it explains: gone with it, open with it', () => {
-    const towers = {
-      inputs: [{ key: 'escape_level_m', type: 'number' }],
-      output: { type: 'boolean' },
-      rows: [{ id: 'above', when: { '>': [{ var: 'escape_level_m' }, 22] }, then: true }],
-      otherwise: { then: false },
-    }
     const explained = graphFromProposals(
       parse([
-        ...AUSTRIA.map((record) => ('key' in record && record.key === 'oib-rl-2-2023' ? { ...record, appliesWhen: towers } : record)),
+        ...AUSTRIA.map((record) => ('key' in record && record.key === 'oib-rl-2-2023' ? { ...record, appliesWhen: above(22) } : record)),
         work('rl2-notes', 'commentary'),
         edition('rl2-notes-2023', 'rl2-notes', '2023-05-25'),
         { type: 'relation', key: 'notes-on-rl2', relationType: 'interprets', from: { type: 'work', key: 'rl2-notes' }, to: { type: 'work', key: 'oib-rl-2' } },
@@ -348,12 +326,6 @@ describe('law and routes', () => {
   })
 
   describe('a commentary on two guidelines with a scope of their own', () => {
-    const above = (metres: number) => ({
-      inputs: [{ key: 'escape_level_m', type: 'number' }],
-      output: { type: 'boolean' },
-      rows: [{ id: 'above', when: { '>': [{ var: 'escape_level_m' }, metres] }, then: true }],
-      otherwise: { then: false },
-    })
     const scopes: Record<string, object> = { 'oib-rl-2-2023': above(22), 'oib-rl-6-2023': above(7) }
     const explains = (key: string) => ({
       type: 'relation',

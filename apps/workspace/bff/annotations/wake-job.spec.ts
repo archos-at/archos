@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({ handle: 'db' })) }))
 vi.mock('@/lib/conversations/repository', () => ({ insertMessages: vi.fn() }))
@@ -30,7 +30,7 @@ vi.mock('@/lib/turns/turn-context', async () => {
 })
 
 import { ForbiddenError } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { expectRegistered } from '@/test-utils/audit'
@@ -38,6 +38,7 @@ import { insertMessages } from '@/lib/conversations/repository'
 import type { AgentWakeRow } from '@/lib/db/schema/document-annotations'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import type { AgentWakePayload } from '@/lib/jobs-queue/types'
 import { verifyRequestContextEnvelope } from '@/lib/request-context'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
@@ -49,6 +50,7 @@ import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { cornersOfBox, spansAnArea, type PagePoint } from './measure-shapes'
 import { markRegion } from './region'
+import { AGENT_WAKE_STOP_JOB } from './take-back'
 import { MAX_WAKE_WAITS, runAgentWake, waitAfter } from './wake-job'
 import { countWakes, findWake, handBackDelegation, settleWake } from './wake-repository'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from './wake-ids'
@@ -108,7 +110,7 @@ beforeEach(() => {
   vi.mocked(findWake).mockResolvedValue(WAKE)
   vi.mocked(settleWake).mockResolvedValue(true)
   vi.mocked(countWakes).mockResolvedValue(0)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(SESSION)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(SESSION)
   vi.mocked(getAccessibleDocument).mockResolvedValue(DOC)
   vi.mocked(findDocumentAnnotation).mockResolvedValue(MARK)
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(
@@ -239,7 +241,7 @@ describe('a wake that runs', () => {
 
     const { headers } = sentRequest()
     expect(headers['x-chat-mode']).toBe('headless')
-    expect(headers['x-user-id']).toBe('user_anna')
+    expect(headers['x-organization-id']).toBe('org_1')
     expect(headers).not.toHaveProperty('authorization')
     const envelope = verifyRequestContextEnvelope(
       headers['x-request-context'],
@@ -301,6 +303,33 @@ describe('a wake that runs', () => {
       expect(runHeadlessTurn).not.toHaveBeenCalled()
       expect(settleWake).toHaveBeenLastCalledWith('org_1', WAKE_ID, { status: 'suppressed', reason: 'taken back' })
     }
+  })
+})
+
+describe('a wake taken back while its turn was starting', () => {
+  const stops = () => vi.mocked(enqueueJob).mock.calls.map(([job]) => job)
+  const settledMeanwhileAs = (now: AgentWakeRow | null) => {
+    vi.mocked(settleWake).mockResolvedValue(false)
+    vi.mocked(findWake).mockResolvedValueOnce(WAKE).mockResolvedValue(now)
+  }
+
+  it.each([
+    ['taken back', { ...WAKE, status: 'suppressed' } as AgentWakeRow],
+    ['deleted with its mark', null],
+  ])('stops the turn that runs when the wake was %s', async (_how, now) => {
+    settledMeanwhileAs(now)
+
+    await expect(runAgentWake('org_1', PAYLOAD, NOT_LAST)).resolves.toMatchObject({ done: true })
+
+    expect(stops()).toEqual([expect.objectContaining({ kind: AGENT_WAKE_STOP_JOB, organizationId: 'org_1', payload: expect.objectContaining({ wakeId: WAKE_ID }) })])
+  })
+
+  it('stops nothing when the turn itself had ended by then', async () => {
+    settledMeanwhileAs({ ...WAKE, status: 'answered' } as AgentWakeRow)
+
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    expect(stops()).toEqual([])
   })
 })
 
@@ -373,9 +402,9 @@ describe('asked again when the job runs', () => {
   })
 
   it('a person who left, or a switch turned off since, wakes nothing', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce(null)
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce({ ...SESSION, featureFlags: [] })
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce({ ...SESSION, featureFlags: [] })
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
 
     expect(runHeadlessTurn).not.toHaveBeenCalled()
@@ -410,7 +439,7 @@ describe('asked again when the job runs', () => {
     vi.mocked(findWake).mockResolvedValue({ ...WAKE, status: 'started' })
 
     await expect(runAgentWake('org_1', PAYLOAD, NOT_LAST)).resolves.toEqual({ done: true, payload: PAYLOAD })
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
     expect(runHeadlessTurn).not.toHaveBeenCalled()
   })
 })

@@ -72,7 +72,9 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
     }
   }, [isEditing, onSelect, session.id])
 
+  const openedTitleRef = useRef(session.title)
   const startRename = useCallback(() => {
+    openedTitleRef.current = session.title
     setEditValue(session.title)
     setIsEditing(true)
   }, [session.title])
@@ -109,7 +111,7 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
       setIsEditing(false)
       return
     }
-    if (trimmedValue !== session.title) {
+    if (trimmedValue !== openedTitleRef.current) {
       onRename?.(session.id, trimmedValue)
     }
     setIsEditing(false)

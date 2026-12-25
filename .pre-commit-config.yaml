@@ -70,7 +70,7 @@ repos:
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/common/wire_(v2|v2_schema|model)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/(wire_(v2|v2_schema|model|steps|action|interaction|confidence)|focus_(element|passage|region)|reply_in_thread|source_kinds|brand)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
 
       - id: vocabularies
         priority: 10
@@ -96,13 +96,21 @@ repos:
         pass_filenames: false
         files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate/files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
 
+      - id: coverage-lines
+        priority: 10
+        name: the website's country lines are generated from the coverage the country packs state
+        entry: bash scripts/checkout.sh run python scripts/generate/coverage_copy.py
+        language: system
+        pass_filenames: false
+        files: ^(configs/knowledge-packs/|apps/website/src/i18n/pages/coverage\.generated\.ts$|ci/checks/check_coverage_copy\.py$|scripts/generate/coverage_copy\.py$)
+
       - id: tool-declarations
         priority: 10
         name: the tool declaration index and the UI's step kinds are generated from each tool's declaration
         entry: bash scripts/checkout.sh run python scripts/generate/tool_declarations.py
         language: system
-        pass_filenames: false
-        files: ^(packages/.+\.py|scripts/generate/tool_declarations\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
+        require_serial: true
+        files: ^((packages/[^/]+|apps/agent-host)/(src/.+\.py|pyproject\.toml)|scripts/generate/tool_declarations\.py|ci/(loaded_agent|python_imports)\.py|ci/checks/(declaration_inputs|repo_files)\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
 
       - id: provider-limits
         priority: 10
@@ -115,10 +123,10 @@ repos:
       - id: data-flow-register
         priority: 15
         name: every outbound flow has a row in the data-flow register, and the pages generated from it are current
-        entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py && python scripts/generate/subprocessor_pages.py'
+        entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py "$@" && python scripts/generate/subprocessor_pages.py' --
+        require_serial: true
         language: system
-        pass_filenames: false
-        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|scripts/generate/subprocessor_pages\.py$)
+        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/(check_data_flow_register|declared_dependencies)\.py$|ci/checks/repo_files\.py$|scripts/generate/subprocessor_pages\.py$)
 
       - id: hidden-unicode
         priority: 20
@@ -146,9 +154,9 @@ repos:
       - id: english-names
         priority: 20
         name: no Python file gains a German identifier
-        entry: bash scripts/checkout.sh run python -m pytest -q -p no:cacheprovider tests/test_english_names.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_english_names.py
         language: system
-        pass_filenames: false
+        require_serial: true
         files: \.py$|^ci/(german_stems|english_names_baseline_py)\.json$
 
       - id: import-contracts
@@ -164,24 +172,24 @@ repos:
         name: no source file passes 600 lines, no Python function 60, and no giant grows
         entry: bash scripts/checkout.sh run python ci/checks/check_file_size.py
         language: system
-        pass_filenames: false
-        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/check_file_size\.py$
+        require_serial: true
+        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/(check_file_size|ratchet)\.py$|^ci/checks/repo_files\.py$
 
       - id: spec-source-reads
         priority: 20
         name: no spec reads source text, outside the AST guards in ci/ast_guard_specs.txt
         entry: bash scripts/checkout.sh run python ci/checks/check_spec_source_reads.py
         language: system
-        pass_filenames: false
-        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/ast_guard_specs\.txt$|^ci/checks/check_spec_source_reads\.py$
+        require_serial: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/ast_guard_specs\.txt$|^ci/checks/check_spec_source_reads\.py$|^ci/checks/repo_files\.py$
 
       - id: spec-env-writes
         priority: 20
         name: no spec writes process.env, which leaks into later spec files; vi.stubEnv does
         entry: bash scripts/checkout.sh run python ci/checks/check_spec_env_writes.py
         language: system
-        pass_filenames: false
-        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/checks/check_spec_(env_writes|source_reads)\.py$
+        require_serial: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/checks/check_spec_(env_writes|source_reads)\.py$|^ci/checks/repo_files\.py$
 
       - id: comments
         priority: 20
@@ -196,31 +204,29 @@ repos:
         entry: bash scripts/checkout.sh run python ci/checks/check_nesting.py
         language: system
         pass_filenames: false
-        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^ci/checks/check_nesting\.py$
+        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^ci/checks/(check_nesting|ratchet)\.py$
 
       - id: brand-names
         priority: 20
         name: no new product name in a code or infrastructure name
         entry: bash scripts/checkout.sh run python ci/checks/check_brand_names.py
         language: system
-        pass_filenames: false
-        files: \.(py|tsx?|jsx?|mjs|cjs|astro|css|html|hog|ya?ml|json|toml|sh|sql|example)$|Dockerfile|pre-commit|(^|/)\.env|^ci/checks/check_brand_names\.py$
+        require_serial: true
 
       - id: brand-prose
         priority: 20
         name: no retired product name in text, and the current one only as copy
         entry: bash scripts/checkout.sh run python ci/checks/check_brand_prose.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
 
       - id: country-in-code
         priority: 20
         name: no new country-specific name, host or literal in source code or a prompt
         entry: bash scripts/checkout.sh run python ci/checks/check_country_in_code.py
         language: system
-        pass_filenames: false
-        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/check_country_in_code\.py$
+        require_serial: true
+        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/(check_country_in_code|ratchet)\.py$|^ci/checks/repo_files\.py$
 
       - id: coverage-copy
         priority: 20
@@ -235,7 +241,7 @@ repos:
         name: code outside a package imports its surface, not its submodules
         entry: bash scripts/checkout.sh run python ci/checks/check_package_surfaces.py
         language: system
-        pass_filenames: false
+        require_serial: true
         files: \.py$
 
       - id: legacy-expiry
@@ -243,8 +249,7 @@ repos:
         name: a legacy name past its release is deleted
         entry: bash scripts/checkout.sh run python ci/checks/check_legacy_expiry.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
 
       - id: validate-skills
         priority: 20

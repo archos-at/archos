@@ -1,4 +1,4 @@
-// @disk-inputs: shared/document-design/**, shared/typefaces/**
+// @disk-inputs: shared/document-design/**, shared/document-design/default/**, shared/typefaces/**, shared/typefaces/Archivo-Italic.ttf, shared/typefaces/Archivo-OFL.txt, shared/typefaces/Archivo-Regular.ttf, shared/typefaces/Archivo-Semibold.ttf, shared/typefaces/EBGaramond-Italic.ttf, shared/typefaces/EBGaramond-OFL.txt, shared/typefaces/EBGaramond-Regular.ttf, shared/typefaces/EBGaramond-Semibold.ttf, shared/typefaces/IBMPlexSans-Italic.ttf, shared/typefaces/IBMPlexSans-OFL.txt, shared/typefaces/IBMPlexSans-Regular.ttf, shared/typefaces/IBMPlexSans-Semibold.ttf, shared/typefaces/SourceSerif4-Italic.ttf, shared/typefaces/SourceSerif4-OFL.txt, shared/typefaces/SourceSerif4-Regular.ttf, shared/typefaces/SourceSerif4-Semibold.ttf
 /**
  * @vitest-environment node
  */

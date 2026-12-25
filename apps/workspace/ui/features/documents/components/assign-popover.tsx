@@ -19,26 +19,22 @@ import type { FileAssignee } from './project-file-workspace'
 export function AssignPopover({
   documentId,
   assignees,
-  currentUserId,
   onChanged,
   onPick,
   onClear,
   pickOnly = false,
   access = 'read',
   self,
-  triggerLabel,
   trigger,
 }: {
   documentId: string
   assignees: readonly FileAssignee[]
-  currentUserId?: string
   onChanged: (next: FileAssignee[]) => void
   onPick?: (person: FileAssignee) => void
   onClear?: () => void
   pickOnly?: boolean
   access?: 'read' | 'write'
   self?: FileAssignee | null
-  triggerLabel?: string
   trigger?: ReactElement
 }) {
   const t = useTranslations(filesCopy)
@@ -46,8 +42,7 @@ export function AssignPopover({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
-  const sessionUserId = useChatStore((state) => state.currentUserId)
-  const actorId = currentUserId ?? sessionUserId ?? undefined
+  const actorId = useChatStore((state) => state.currentUserId)
   const alreadyMine = Boolean(actorId && assignees.some((person) => person.userId === actorId))
   const [people, setPeople] = useState<FileAssignee[]>([])
   const [loading, setLoading] = useState(false)
@@ -117,7 +112,7 @@ export function AssignPopover({
       <PopoverTrigger asChild>
         {trigger ?? (
           <Button type="button" variant="secondary" size="sm" data-attr="assign-open">
-            {triggerLabel ?? (assignees.length > 0 ? t('assignment.edit') : t('assignment.assign'))}
+            {assignees.length > 0 ? t('assignment.edit') : t('assignment.assign')}
           </Button>
         )}
       </PopoverTrigger>

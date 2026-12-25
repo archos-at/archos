@@ -14,7 +14,6 @@ export interface AgentResponseProps {
   content: string
   timestamp?: Date | string
   answerDurationMs?: number
-  variant?: 'default' | 'inline'
   cards?: (AnswerCard | undefined)[]
   citations?: CitationSource[]
   conversationId?: string | null
@@ -37,7 +36,6 @@ export interface AgentResponseProps {
   degradedReasons?: string[]
   skillsActivated?: string[]
   skillsHidden?: string[]
-  showReasoning?: boolean
   messageId?: string
   isStreaming?: boolean
   routingDecision?: 'meta' | 'shallow' | 'deep' | 'error'

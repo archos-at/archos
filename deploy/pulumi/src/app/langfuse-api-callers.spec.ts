@@ -62,6 +62,31 @@ describe("Langfuse's API credentials, with the tier deployed", () => {
     expect(apiNames(envs.frontend).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
   });
 
+  it("restart the file service's pods when they are rotated", async () => {
+    const { loadConfig } = await import("../config");
+    const { filesPodTemplate } = await import("./files");
+    const annotations = async (secretKey: string) => {
+      pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...langfuseStackConfig(), "grid-oib:langfuseSecretKey": secretKey });
+      const wiring = {
+        cfg: loadConfig(),
+        namespace: "grid",
+        redisUrl: pulumi.output("redis://dragonfly:6379"),
+        seaweedInternalEndpoint: pulumi.output("http://seaweedfs:8333"),
+        seaweedPublicEndpoint: pulumi.output("https://s3.example.test"),
+        qdrantUrl: pulumi.output("http://qdrant.grid.svc.cluster.local:6333"),
+        imagePullSecrets: [],
+      };
+      const template = filesPodTemplate(wiring as never, { checksum: pulumi.output("app") } as never, {
+        labels: {},
+        claims: "all",
+        nodeGroup: undefined,
+      });
+      return new Promise<string>((done) => pulumi.output(template).apply((t) => done(JSON.stringify(t.metadata?.annotations))));
+    };
+    const before = await annotations("sk-lf-first"); // pragma: allowlist secret
+    expect(await annotations("sk-lf-second")).not.toBe(before); // pragma: allowlist secret
+  });
+
   it("are in the purger's, bff-jobs' and the file service's pods, interactive and bulk, the pods the network policy admits, once each", () => {
     expect(apiNames(envs.purger).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
     expect(apiNames(envs.bffJobs).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);

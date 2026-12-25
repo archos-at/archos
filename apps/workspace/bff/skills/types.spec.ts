@@ -6,7 +6,6 @@ import { LEGACY_METADATA_KEYS } from './legacy-names'
 import {
   createCategorySchema,
   createSkillSchema,
-  isHiddenSkill,
   METADATA_CARDS,
   patchSkillSchema,
   preferredCardsOf,
@@ -87,13 +86,12 @@ describe('createSkillSchema — grid-cards write boundary', () => {
 })
 
 describe('a skill with only the new keys reads the same as one with only the old', () => {
-  it('reads hidden and cards alike', () => {
-    const fresh = { hidden: 'true', cards: 'calculation' }
+  it('reads cards alike', () => {
+    const fresh = { cards: 'calculation' }
     const stored = Object.fromEntries(
       Object.entries(fresh).map(([key, value]) => [LEGACY_METADATA_KEYS[key as keyof typeof LEGACY_METADATA_KEYS], value]),
     )
     for (const metadata of [fresh, stored]) {
-      expect(isHiddenSkill(metadata)).toBe(true)
       expect(preferredCardsOf(metadata)).toEqual(['calculation'])
     }
   })

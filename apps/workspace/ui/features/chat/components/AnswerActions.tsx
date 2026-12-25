@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
-import { Check, Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
+import { useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
+import { Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useAnswerFooter } from './agent-response/footer-context'
@@ -35,7 +35,13 @@ import {
 import { useCitationStyles } from '../hooks/use-citation-styles'
 import { answerDocuments, type CitationRef, type CitedDocument } from '../lib/citations'
 import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answer'
-import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
+import {
+  CitationFormatItems,
+  COPY_ICON_CLASSES,
+  CopiedAnnouncement,
+  CopyIconAction,
+  useCopyCitations,
+} from './CopyCitation'
 import { answerDocumentOf } from '@/shared/cards/answer-places'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { useAnswerAsAnnotation, useWordsAnswered } from '../hooks/use-answer-as-annotation'
@@ -54,19 +60,10 @@ export interface AnswerActionsProps {
   conversationId?: string | null
   messageId?: string
   projectId?: string | null
-  className?: string
   pending?: boolean
 }
 
 type Copied = 'plain' | 'withSources' | null
-
-const actionButton = cn(
-  'inline-flex size-6 items-center justify-center rounded-control pointer-coarse:size-11',
-  'text-muted-foreground',
-  PRESSABLE,
-  'hover:bg-hover hover:text-foreground',
-  FOCUS_RING
-)
 
 const wordButton = cn(
   'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-xs font-medium pointer-coarse:h-11 pointer-coarse:px-3',
@@ -93,13 +90,11 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   conversationId,
   messageId,
   projectId = null,
-  className,
   pending = false,
 }) => {
   const t = useTranslations(chatCopy)
   const phone = useMediaQuery(PHONE_QUERY)
   const footer = useAnswerFooter()
-  const swap = useIconSwapTransition()
   const [copiedOn, raiseCopied] = useTransientFlag()
   const [copiedWhich, setCopiedWhich] = useState<Copied>(null)
   const copied = copiedOn ? copiedWhich : null
@@ -110,19 +105,16 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   )
   const cardLabel = useMemo(() => viewCardLabels(cards), [cards])
 
-  const copy = useCallback(
-    async (text: string, which: Exclude<Copied, null>): Promise<void> => {
-      if (!text.trim()) return
-      try {
-        await copyMarkdownToClipboard(text)
-        setCopiedWhich(which)
-        raiseCopied()
-      } catch {
-        toast.error(t('answerActions.copyFailed'))
-      }
-    },
-    [t, raiseCopied]
-  )
+  const copy = async (text: string, which: Exclude<Copied, null>): Promise<void> => {
+    if (!text.trim()) return
+    try {
+      await copyMarkdownToClipboard(text)
+      setCopiedWhich(which)
+      raiseCopied()
+    } catch {
+      toast.error(t('answerActions.copyFailed'))
+    }
+  }
 
   const styles = useCitationStyles()
   const sourceLabels = useMemo(
@@ -134,25 +126,22 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     [t, styles]
   )
 
-  const handleCopyAnswer = useCallback((): void => {
+  const handleCopyAnswer = (): void => {
     void copy(answerMarkdown(content, strip, cardLabel, { documents, labels: sourceLabels }), 'plain')
-  }, [copy, content, strip, cardLabel, documents, sourceLabels])
+  }
 
-  const handleCopyWithSources = useCallback((): void => {
+  const handleCopyWithSources = (): void => {
     void copy(
       answerMarkdownWithSources(body, documents, sourceLabels, strip, cardLabel),
       'withSources'
     )
-  }, [copy, body, documents, sourceLabels, strip, cardLabel])
+  }
 
   const withSources = hasCopyableSources(documents)
-  const citationRefs = useMemo(
-    (): CitationRef[] => answerDocuments(documents).map((document) => ({ document })),
-    [documents]
-  )
+  const citationRefs: CitationRef[] = answerDocuments(documents).map((document) => ({ document }))
   const nativeShare = useNativeShare()
 
-  const handleShare = useCallback(async (): Promise<void> => {
+  const handleShare = async (): Promise<void> => {
     const text = withSources
       ? answerMarkdownWithSources(body, documents, sourceLabels, strip, cardLabel)
       : answerMarkdown(content, strip, cardLabel, { documents, labels: sourceLabels })
@@ -171,7 +160,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     } else if (outcome === 'failed') {
       toast.error(t('answerActions.copyFailed'))
     }
-  }, [withSources, body, documents, sourceLabels, content, strip, cardLabel, t, conversationId, raiseCopied])
+  }
   const answerDocumentId = useMemo(() => answerDocumentOf(cards), [cards])
   const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId, words: useWordsAnswered(messageId) })
   const asAnnotationLabel =
@@ -197,6 +186,8 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   const menuCopied = copied !== null || citations.copied
   const copyMenuLabel = menuCopied ? t('answerActions.copied') : t('answerActions.copyMenu')
 
+  const copyGlyph = <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+
   const moreEntries: ActionMenuEntry[] = []
   if (phone) {
     if (nativeShare) {
@@ -215,75 +206,52 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     <div
       className={cn(
         'phone:gap-0 flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
-        pending && 'opacity-0',
-        className
+        pending && 'opacity-0'
       )}
       inert={pending}
       aria-hidden={pending || undefined}
       data-testid="answer-actions"
     >
       {showPlainCopy && (
-        <Tooltip>
-          <TooltipTrigger asChild>
+        <CopyIconAction
+          copied={copied === 'plain'}
+          icon={copyGlyph}
+          label={t('answerActions.copy')}
+          copiedLabel={t('answerActions.copied')}
+        >
+          {(face) => (
             <button data-attr="chat-copy-answer"
               type="button"
               onClick={handleCopyAnswer}
               aria-label={copyLabel}
-              className={actionButton}
+              className={COPY_ICON_CLASSES}
             >
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={copied === 'plain' ? 'check' : 'copy'}
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                  exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                  className="inline-flex"
-                  aria-hidden="true"
-                >
-                  {copied === 'plain' ? (
-                    <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
+              {face}
             </button>
-          </TooltipTrigger>
-          <TooltipContent>{copyLabel}</TooltipContent>
-        </Tooltip>
+          )}
+        </CopyIconAction>
       )}
       {withSources && (
         <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
+          <CopyIconAction
+            copied={menuCopied}
+            icon={copyGlyph}
+            label={t('answerActions.copyMenu')}
+            copiedLabel={t('answerActions.copied')}
+          >
+            {(face) => (
               <DropdownMenuTrigger asChild>
                 <button
                   data-attr="chat-copy-menu"
                   type="button"
                   aria-label={copyMenuLabel}
-                  className={actionButton}
+                  className={COPY_ICON_CLASSES}
                 >
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span
-                      key={menuCopied ? 'check' : 'copy'}
-                      initial={{ opacity: 0, scale: 0.6 }}
-                      animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                      exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                      className="inline-flex"
-                      aria-hidden="true"
-                    >
-                      {menuCopied ? (
-                        <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                      )}
-                    </motion.span>
-                  </AnimatePresence>
+                  {face}
                 </button>
               </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>{copyMenuLabel}</TooltipContent>
-          </Tooltip>
+            )}
+          </CopyIconAction>
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuItem data-attr="chat-copy-with-sources" onSelect={handleCopyWithSources}>
               {t('answerActions.copyMenuWithSources')}
@@ -297,14 +265,14 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <CopiedAnnouncement copied={menuCopied} />
         </DropdownMenu>
       )}
-      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={actionButton} wordClassName={wordButton} />}
+      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={COPY_ICON_CLASSES} />}
       {!phone && nativeShare && (
         <button data-attr="answer-share"
           type="button"
           onClick={() => void handleShare()}
           aria-label={t('answerActions.share')}
           data-testid="answer-share"
-          className={actionButton}
+          className={COPY_ICON_CLASSES}
         >
           <Share className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
         </button>
@@ -321,8 +289,14 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               aria-busy={asAnnotation.busy || undefined}
               className={cn(wordButton, asAnnotation.busy && 'cursor-progress opacity-50')}
             >
-              {asAnnotation.setAs !== null && <Check className="size-3.5" aria-hidden="true" />}
-              {asAnnotationLabel}
+              <ReceiptGlyph done={asAnnotation.setAs !== null} checkClassName="size-3.5">
+                <MapPin className="size-3.5" aria-hidden="true" />
+              </ReceiptGlyph>
+              <ReceiptWord
+                done={asAnnotation.setAs !== null}
+                word={t('answerActions.asAnnotation')}
+                doneWord={t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs ?? 1 })}
+              />
             </button>
           </TooltipTrigger>
           <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>
@@ -339,7 +313,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               data-testid="answer-more"
               type="button"
               aria-label={t(footer?.details?.needsAttention ? 'answerActions.moreAttention' : 'answerActions.more')}
-              className={cn(actionButton, 'relative')}
+              className={cn(COPY_ICON_CLASSES, 'relative')}
             >
               <MoreHorizontal className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
               {footer?.details?.needsAttention && (

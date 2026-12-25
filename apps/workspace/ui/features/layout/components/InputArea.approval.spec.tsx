@@ -17,7 +17,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -103,6 +102,7 @@ const decisions = () => requests.filter((line) => line.startsWith('POST') || lin
 /** The panel ignores a yes in the first moment; this lets that moment pass. */
 const looked = async (): Promise<void> => {
   await button(/^Allow once/)
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Allow once/ })).not.toHaveAttribute('aria-disabled'))
   const clock = performance.now()
   vi.spyOn(performance, 'now').mockReturnValue(clock + 5000)
 }
@@ -191,6 +191,36 @@ describe('a connector call the agent waits for', () => {
     show()
     await button(/^Allow once/)
     expect(document.body).toHaveFocus()
+  })
+
+  describe('once it is decided', () => {
+    const decideWith = async (press: (decline: HTMLElement) => Promise<void>): Promise<void> => {
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query === '(pointer: fine)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+      ask()
+      show()
+      await looked()
+      await press(await button(/^Decline/))
+      await waitFor(() => expect(respond).toHaveBeenCalledOnce())
+    }
+    const goesOn = (): void => act(() => chatWith([QUESTION]))
+
+    test('the message field has the focus, though the pressed button is gone', async () => {
+      const user = userEvent.setup()
+      await decideWith((decline) => user.click(decline))
+      goesOn()
+      await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
+    })
+
+    test('a person who went on to something else keeps their place', async () => {
+      const user = userEvent.setup()
+      const elsewhere = document.body.appendChild(document.createElement('p'))
+      await decideWith((decline) => user.click(decline))
+      await user.click(elsewhere)
+      goesOn()
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      expect(document.body).toHaveFocus()
+      elsewhere.remove()
+    })
   })
 
   test('a press aimed at what stood here a moment ago allows nothing', async () => {

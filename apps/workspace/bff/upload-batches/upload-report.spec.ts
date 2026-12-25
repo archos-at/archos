@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DocumentReference, Dossier, DossierFact, ReadingCoverage } from '@/lib/documents/dossier'
 import type { FindingsDocument } from '@/lib/documents/findings'
-import type { ProfileFacts } from '@/lib/documents/profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 import { parseUploadReport, reportSaysSomething, uploadReport, UPLOAD_REPORT_LIMITS } from './upload-report'
 
 const dossier = (overrides: Partial<Dossier> = {}): Dossier => ({

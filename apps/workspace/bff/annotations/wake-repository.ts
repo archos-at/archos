@@ -101,14 +101,6 @@ export async function findWakeById(id: string): Promise<AgentWakeRow | null> {
   return row ?? null
 }
 
-export async function countWakesInTenant(
-  organizationId: string,
-  query: Omit<Parameters<typeof countWakes>[1], 'organizationId'>
-): Promise<number> {
-  const db = getDb()
-  return withTenant({ organizationId }, () => countWakes(db, { ...query, organizationId }))
-}
-
 export type WakeEnd = { status: 'answered' | 'stopped' } | { status: 'failed'; reason: string }
 
 export async function endWake(

@@ -28,10 +28,10 @@ def _skill(seq: int, phase: str, title: str | None = None) -> dict[str, Any]:
     return _frame(seq, type="STEP_FINISHED", step=step)
 
 
-def test_keeps_every_step_subagent_and_steering_frame_of_a_recorded_turn_and_nothing_else():
+def test_keeps_every_step_and_steering_frame_of_a_recorded_turn_and_nothing_else():
     kept = {
         frame["type"] if frame["type"] != "CUSTOM" else f"CUSTOM:{frame['name']}"
-        for name in ("turn-subagents.jsonl", "turn-steered.jsonl", "turn-answered.jsonl")
+        for name in ("turn-steered.jsonl", "turn-answered.jsonl")
         for frame in _frames(name)
         if touches_steps(frame)
     }
@@ -39,15 +39,12 @@ def test_keeps_every_step_subagent_and_steering_frame_of_a_recorded_turn_and_not
     assert kept == {
         "STEP_STARTED",
         "STEP_FINISHED",
-        "SUBAGENT_STARTED",
-        "SUBAGENT_FINISHED",
-        "SUBAGENT_ERROR",
         "CUSTOM:steer_received",
         "CUSTOM:steer_applied",
     }
 
 
-def test_keeps_per_row_the_first_the_newest_titled_and_the_newest_frame_and_a_subagent_s_first_end():
+def test_keeps_per_row_the_first_the_newest_titled_and_the_newest_frame():
     frames = TurnFrames(maxlen=3)
     sent = [
         _frame(1, type="RUN_STARTED", message_id="answer-1"),
@@ -57,17 +54,14 @@ def test_keeps_per_row_the_first_the_newest_titled_and_the_newest_frame_and_a_su
         _skill(24, "offered"),
         _skill(25, "activated", "Brandschutznachweis"),
         _skill(26, "loaded"),
-        _frame(27, type="SUBAGENT_STARTED", subagent_run_id="sa_1", name="researcher-agent"),
-        _frame(28, type="SUBAGENT_ERROR", subagent_run_id="sa_1", message="failed", code="Boom"),
-        _frame(29, type="SUBAGENT_FINISHED", subagent_run_id="sa_1"),
-        _frame(30, type="CUSTOM", name="steer_received", value={"steer_id": "st_1", "text": "die Treppe"}),
-        _frame(31, type="CUSTOM", name="steer_applied", value={"steer_id": "st_1", "round": 2}),
+        _frame(27, type="CUSTOM", name="steer_received", value={"steer_id": "st_1", "text": "die Treppe"}),
+        _frame(28, type="CUSTOM", name="steer_applied", value={"steer_id": "st_1", "round": 2}),
     ]
     for frame in sent:
         frames.append(frame)
 
-    assert [frame["seq"] for frame in frames] == [29, 30, 31]  # the replay window
-    assert [frame["seq"] for frame in frames.steps] == [2, 23, 24, 25, 26, 27, 28, 30, 31]
+    assert [frame["seq"] for frame in frames] == [26, 27, 28]  # the replay window
+    assert [frame["seq"] for frame in frames.steps] == [2, 23, 24, 25, 26, 27, 28]
 
 
 def test_keeps_the_rows_the_stored_derivation_reads_and_no_more():

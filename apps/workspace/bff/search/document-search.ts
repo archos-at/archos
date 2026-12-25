@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
+import { wikiPagesAmong } from '@/lib/pages/wiki-pages'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
 import {
   contentKey,
@@ -195,10 +196,17 @@ export async function contentPrefilter(
 interface ContentResult {
   hits: BackendSearchHit[] | null
   partial: boolean
+  filesCut: boolean
   ms: number
 }
 
-const NO_CONTENT: ContentResult = { hits: [], partial: false, ms: 0 }
+const NO_CONTENT: ContentResult = { hits: [], partial: false, filesCut: false, ms: 0 }
+
+function reachesFileLimit(hits: readonly BackendSearchHit[]): boolean {
+  const files = new Map<string, number>()
+  for (const { collection } of hits) files.set(collection, (files.get(collection) ?? 0) + 1)
+  return hits.length >= CONTENT_CANDIDATES || [...files.values()].some((count) => count >= CONTENT_FILES_PER_COLLECTION)
+}
 
 async function contentHits(
   reach: SearchReach,
@@ -214,14 +222,14 @@ async function contentHits(
       ...(filters ? { filters } : {}),
       purpose: 'workspace_search',
     })
-    return { hits, partial: named.length < collections.length, ms: performance.now() - started }
+    return { hits, partial: named.length < collections.length, filesCut: reachesFileLimit(hits), ms: performance.now() - started }
   } catch (error) {
-    if (error instanceof UpstreamError) return { hits: null, partial: true, ms: performance.now() - started }
+    if (error instanceof UpstreamError) return { hits: null, partial: true, filesCut: false, ms: performance.now() - started }
     throw error
   }
 }
 
-function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undefined, uploader: string | null): DocumentHit {
+function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undefined, uploader: string | null, isPage: boolean): DocumentHit {
   return {
     kind: 'document',
     id: row.id,
@@ -256,6 +264,7 @@ function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undef
       ...(passage ? ([passage.lexical === false ? 'meaning' : 'content'] as const) : []),
     ],
     passage: passage ? { text: passage.snippet, page: passage.page_number ?? null } : null,
+    isPage,
     ...(row.pageIcon ? { pageIcon: row.pageIcon } : {}),
   }
 }
@@ -397,16 +406,18 @@ async function searchDocuments(
     withFacets ? documentFacetCounts(reach, query, Object.values(FACET_KEYS)) : Promise.resolve(null),
   ])
   const uploaders = (counts?.uploader ?? []).map((entry) => entry.value)
-  const [people, newest] = await Promise.all([
+  const [people, newest, pageIds] = await Promise.all([
     resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])]),
     newestRevisions(session, result.rows, () => reachReader(reach)),
+    wikiPagesAmong(reach.organizationId, result.rows),
   ])
   const listed = result.rows.map((row) => {
     const hit = toDocumentHit(
       row,
       passagesById.get(row.id) ??
         (row.matchedContentKey ? passagesByKey.get(contentKey(row.collectionName, row.filename)) : undefined),
-      people.get(row.createdBy)?.name ?? null
+      people.get(row.createdBy)?.name ?? null,
+      pageIds.has(row.id)
     )
     const newer = newest.get(row.id)
     return newer ? { ...hit, newest: newer } : hit
@@ -418,7 +429,7 @@ async function searchDocuments(
     section: {
       hits,
       total: result.total,
-      totalIsLowerBound: Boolean(text) && (content.partial || found.length >= CONTENT_CANDIDATES),
+      totalIsLowerBound: Boolean(text) && (content.partial || content.filesCut),
       nextCursor: nextOffset < result.total && nextOffset <= SEARCH_OFFSET_MAX ? encodeSearchCursor('document', nextOffset) : null,
       ...(text ? { similar: result.similar ?? 0 } : {}),
       ...(olderHidden ? { olderHidden } : {}),
@@ -433,14 +444,14 @@ async function searchDocuments(
 
 function sectionOf<T extends SearchResponse['sections'][SearchKind]>(
   kind: SearchKind,
-  result: { hits: NonNullable<T>['hits']; total: number; olderHidden?: boolean },
+  result: { hits: NonNullable<T>['hits']; total: number; totalIsLowerBound?: boolean; olderHidden?: boolean },
   offset: number
 ): NonNullable<T> {
   const next = offset + result.hits.length
   return {
     hits: result.hits,
     total: result.total,
-    totalIsLowerBound: false,
+    totalIsLowerBound: result.totalIsLowerBound === true,
     nextCursor: next < result.total && next <= SEARCH_OFFSET_MAX ? encodeSearchCursor(kind, next) : null,
     ...(result.olderHidden ? { olderHidden: true } : {}),
   } as NonNullable<T>

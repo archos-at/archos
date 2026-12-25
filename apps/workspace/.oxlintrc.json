@@ -130,7 +130,6 @@
         "i18n/**/*.{ts,tsx}",
         "shared/**/*.{ts,tsx}",
         "types/**/*.{ts,tsx}",
-        "utils/**/*.{ts,tsx}",
         "tests/test-utils/**/*.{ts,tsx}",
         "tests/mocks/**/*.{ts,tsx}",
         "proxy.ts",
@@ -158,6 +157,10 @@
         // chrome, one progress bar) should stay visible without turning
         // unrelated runs red. See eslint-rules/motion-vocabulary.mjs.
         "grid/motion-vocabulary": "warn",
+
+        // What comes and goes under a condition has a place that plays it in and out.
+        // See eslint-rules/arrival-place.mjs.
+        "grid/arrival-place": "error",
 
         // A text field's focus stays inside its box: an outward ring on a
         // field in a scroll box is cut (the rail's rename field, 2026-11-24).
@@ -316,7 +319,6 @@
         "i18n/**/*.{ts,tsx}",
         "shared/**/*.{ts,tsx}",
         "types/**/*.{ts,tsx}",
-        "utils/**/*.{ts,tsx}",
         "tests/test-utils/**/*.{ts,tsx}",
         "tests/mocks/**/*.{ts,tsx}",
         "proxy.ts",
@@ -393,7 +395,6 @@
         "i18n/**/*.spec.{ts,tsx}",
         "shared/**/*.spec.{ts,tsx}",
         "types/**/*.spec.{ts,tsx}",
-        "utils/**/*.spec.{ts,tsx}",
         "{purger,workers,scripts,observability,config}/**/*.spec.{ts,mjs}",
         "tests/*.spec.ts",
         "proxy.spec.ts",

@@ -47,6 +47,14 @@ describe('what the office offers everybody', () => {
     expect(screen.getByRole('link', { name: 'Go to your connectors' })).toHaveAttribute('href', '/app/profile/connectors')
   })
 
+  test('stands with what the server read, before and after a reading of its own that fails', async () => {
+    api.listConnectors.mockRejectedValue(new Error('offline'))
+    render(<OfficeConnectors initial={asAdmin()} />)
+    expect(shown()).toEqual([materials.id, surveying.id])
+    await waitFor(() => expect(api.listConnectors).toHaveBeenCalled())
+    expect(shown()).toEqual([materials.id, surveying.id])
+  })
+
   test('a member reads it and changes nothing', async () => {
     await open(connectorListFixture({ mayAddForOffice: false }))
 
@@ -113,11 +121,33 @@ describe('adding one for everybody', () => {
   })
 })
 
+describe('a service that is offered already', () => {
+  test('is shown in the list once the services close', async () => {
+    const [entry] = DIRECTORY_ENTRIES
+    await open(asAdmin({ connectors: [managed(materials), managed({ ...surveying, url: entry?.url ?? '' })] }))
+    await userEvent.click(screen.getByTestId('add-connector-open'))
+    await userEvent.click(await screen.findByTestId('add-connector-browse'))
+    await userEvent.click(await screen.findByRole('button', { name: /Added$/ }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(rows()[1]).toHaveFocus())
+  })
+})
+
 describe('taking one away', () => {
+  test('a no gives the focus back to its button', async () => {
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: `Remove ${materials.name}` }))
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+
+    await waitFor(() => expect(screen.getByRole('button', { name: `Remove ${materials.name}` })).toHaveFocus())
+  })
+
   test('says that it goes for everybody, and only then removes it', async () => {
     await open()
     await userEvent.click(screen.getByRole('button', { name: `Remove ${materials.name}` }))
-    expect(await screen.findByRole('dialog')).toHaveTextContent('It disappears for everybody in the office.')
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/It disappears for everybody in the office\..* each person’s access stays until they end it there\./)
     expect(api.removeConnector).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('connector-remove-confirm'))
 

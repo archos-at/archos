@@ -21,7 +21,7 @@ const HREF = `/app/projects/p1/files?doc=${DOC}`
 
 const answered = (content: string): HTMLElement => {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AnswerCitations documents={[]} anchorPrefix="src-l-">
         <MarkdownRenderer content={content} />
       </AnswerCitations>

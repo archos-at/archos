@@ -575,6 +575,30 @@ fn a_clause_over_many_pages_is_cited_by_the_pages_each_part_is_on() -> Fallible 
 }
 
 #[test]
+fn a_section_over_many_pages_is_cited_by_the_pages_each_part_is_on() -> Fallible {
+    let sentence = |on: u32, at: u32| format!("Auf Seite {on} steht Satz {at} über die Brandwand des Bauteils.");
+    let mut pages = report();
+    for on in 3..=12 {
+        let lines: Vec<String> = (0..7).map(|at| sentence(on, at)).collect();
+        let heading = (on == 3).then_some(("3 Brandwände", true));
+        let borrowed: Vec<(&str, bool)> = heading.into_iter().chain(lines.iter().map(|line| (line.as_str(), false))).collect();
+        pages.push(page(on, vec![text(20.0, &borrowed)]));
+    }
+    let passages = cut_named(&pages, Source::Office, Label::default());
+    let parts: Vec<&Passage> = passages.iter().filter(|passage| clause_of(passage).as_deref() == Some("3")).collect();
+    assert!(parts.len() > 2, "the section is cut into parts");
+    for part in &parts {
+        let (first, last) = span(part)?;
+        assert_eq!(part.page, first);
+        for on in 3..=12 {
+            let holds = (0..7).any(|at| part.text.contains(&sentence(on, at)));
+            assert_eq!(holds, (first..=last).contains(&on), "page {on} is inside {first}–{last} exactly when the part holds its text");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_table_continued_over_pages_cites_each_part_by_its_own_pages() -> Fallible {
     let row = |on: u32, at: u32| vec![format!("Raum {on}.{at:02}"), format!("Büro mit Fenster nach Süden und einer Fläche von {at},5 m²"), "EI 30".to_owned()];
     let mut pages = report();
@@ -823,6 +847,46 @@ fn a_last_clause_set_over_two_lines_in_the_contents_keeps_its_text() -> Fallible
 }
 
 #[test]
+fn text_beside_the_contents_on_their_page_is_cut_like_any_other() -> Fallible {
+    let entry = |title: &str, at: u32| format!("{title} {} {at}", ".".repeat(40));
+    let first = [
+        "Leitfaden für Umbauten".to_owned(),
+        "Dieser Leitfaden ersetzt die Fassung aus dem Vorjahr.".to_owned(),
+        "Inhaltsverzeichnis".to_owned(),
+        entry("0 Vorbemerkungen", 1),
+        entry("1 Begriffe", 2),
+        entry("2 Abstände", 2),
+        entry("3 Fluchtwege", 2),
+        entry("4 Löschwasser", 2),
+        entry("5 Rauchableitung", 2),
+        "0 Vorbemerkungen".to_owned(),
+        "Die Vorbemerkungen gelten für alle Punkte.".to_owned(),
+    ];
+    let first: Vec<(&str, bool)> = first.iter().map(|line| (line.as_str(), false)).collect();
+    let second = [
+        ("1 Begriffe", false),
+        ("Es gelten die Begriffsbestimmungen.", false),
+        ("2 Abstände", false),
+        ("Die Abstände sind einzuhalten.", false),
+        ("3 Fluchtwege", false),
+        ("Die Fluchtwege sind freizuhalten.", false),
+        ("4 Löschwasser", false),
+        ("Das Löschwasser ist vorzuhalten.", false),
+        ("5 Rauchableitung", false),
+        ("Rauch ist abzuleiten.", false),
+    ];
+    let passages = cut_named(&[page(1, vec![text(20.0, &first)]), page(2, vec![text(20.0, &second)])], Source::Law, Label::default());
+    assert_eq!(clause_of(found(&passages, "gelten für alle Punkte")?).as_deref(), Some("0"));
+    assert_eq!(clause_of(found(&passages, "Es gelten die Begriffsbestimmungen")?).as_deref(), Some("1"));
+    assert_eq!(found(&passages, "aus dem Vorjahr")?.text, "Leitfaden für Umbauten\nDieser Leitfaden ersetzt die Fassung aus dem Vorjahr.");
+    assert!(
+        passages.iter().all(|passage| !passage.text.contains("....") && !passage.text.contains("Inhaltsverzeichnis")),
+        "the list itself is no text: {passages:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn a_word_broken_at_the_line_end_is_joined_and_a_suspended_hyphen_is_kept() -> Fallible {
     let passages = law(&[
         "1 Begriffe",
@@ -841,6 +905,118 @@ fn a_word_broken_at_the_line_end_is_joined_and_a_suspended_hyphen_is_kept() -> F
     ]);
     assert!(found(&passages, "2 Abzüge")?.text.ends_with("Erforderlich sind Rauch-\nund Wärmeabzüge in jedem Gebäude sowie eine wirksame Durchlüftung."));
     Ok(())
+}
+
+fn sheet_per_flat(footer: impl Fn(u32) -> String) -> Vec<Page> {
+    (1..=4)
+        .map(|flat| {
+            let name = format!("Wohnung Top {flat}");
+            let heading = format!("{flat} Ausstattung der Wohnung");
+            let counter = footer(flat);
+            let lines = [
+                ("Büro Muster", false),
+                (name.as_str(), false),
+                (heading.as_str(), true),
+                ("Die Böden sind aus Eiche.", false),
+                ("Die Wände sind weiß gestrichen.", false),
+                ("Die Fenster haben drei Scheiben.", false),
+                ("Die Türen sind aus Holz.", false),
+                (counter.as_str(), false),
+            ];
+            page(flat, vec![text(60.0, &lines)])
+        })
+        .collect()
+}
+
+fn cut_report(pages: &[Page]) -> Vec<Passage> {
+    cut_named(pages, Source::Office, Label { file_name: "Ausstattung.pdf", doc_class: None })
+}
+
+fn texts(passages: &[Passage]) -> String {
+    passages.iter().map(|passage| passage.text.as_str()).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn a_line_that_differs_from_page_to_page_only_in_its_number_stays_in_the_text() {
+    let all = texts(&cut_report(&sheet_per_flat(|page| format!("Seite {page} von 4"))));
+    for flat in 1..=4 {
+        assert!(all.contains(&format!("Wohnung Top {flat}")), "Top {flat} is missing from: {all}");
+    }
+    assert_eq!(all.matches("Die Fenster haben drei Scheiben.").count(), 4, "a sentence every flat has stays with every flat: {all}");
+    assert!(!all.contains("Büro Muster"), "the running header stays out of: {all}");
+}
+
+#[test]
+fn a_footer_that_counts_the_pages_stays_out_of_a_report() {
+    let footers: [fn(u32) -> String; 14] = [
+        |page| format!("Seite {page} von 4"),
+        |page| format!("- {page} -"),
+        |page| format!("[{page}]"),
+        |page| format!("p. {page}"),
+        |page| format!("Seite: {page}"),
+        |page| format!("Seite: {page} / 4"),
+        |page| format!("Baubeschreibung Hubergasse | Seite {page}"),
+        |page| format!("Baubeschreibung Hubergasse | {page}"),
+        |page| format!("Baubeschreibung Hubergasse 12 {page}"),
+        |page| format!("Baubeschreibung Hubergasse - {page} -"),
+        |page| format!("Baubeschreibung Hubergasse {page} von 4"),
+        |page| format!("Baubeschreibung Hubergasse {page}/4"),
+        |page| format!("{page} Baubeschreibung Hubergasse"),
+        |page| format!("Büro Muster ZT GmbH Seite {page} von 4 12.03.2024"),
+    ];
+    for footer in footers {
+        let all = texts(&cut_report(&sheet_per_flat(footer)));
+        for page in 1..=4 {
+            assert!(!all.lines().any(|line| line == footer(page)), "{} stands in: {all}", footer(page));
+        }
+    }
+}
+
+fn report_under(header: impl Fn(u32) -> String) -> Vec<Page> {
+    (1..=8)
+        .map(|number| {
+            let (head, first, second) = (header(number), format!("{number}.1 Decken"), format!("{number}.2 Wände"));
+            let says = |part: &str, rest: &str| (format!("Die {part} von Bauteil {number} {rest}"), false);
+            let body = |part: &str| [says(part, "sind aus Beton,"), says(part, "bleiben sichtbar und"), says(part, "sind nicht gestrichen.")];
+            let mut lines = vec![(head, true), (first, true)];
+            lines.extend(body("Decken"));
+            lines.push((second, true));
+            lines.extend(body("Wände"));
+            lines.insert(if number % 2 == 0 { 0 } else { 4 }, ("ENTWURF".to_owned(), true));
+            let borrowed: Vec<(&str, bool)> = lines.iter().map(|(text, bold)| (text.as_str(), *bold)).collect();
+            page(number, vec![text(60.0, &borrowed)])
+        })
+        .collect()
+}
+
+#[test]
+fn a_bold_running_header_opens_no_section_and_hides_none() {
+    let headers: [fn(u32) -> String; 8] = [
+        |page| format!("{page} Brandschutzkonzept Hubergasse"),
+        |page| format!("Brandschutzkonzept Hubergasse Nr. 12 vom 4. Mai 2024 {page}"),
+        |page| format!("Seite: {page}"),
+        |page| if page % 2 == 0 { "Büro Muster ZT GmbH".to_owned() } else { "Brandschutzkonzept Hubergasse".to_owned() },
+        |page| if page > 4 { format!("Brandschutzkonzept {}", page - 1) } else { format!("Brandschutzkonzept {page}") },
+        |page| format!("{} Brandschutzkonzept Hubergasse", if page > 6 { page - 1 } else { page }),
+        |page| format!("{} Brandschutzkonzept Hubergasse", page - page / 3),
+        |page| format!("{} Brandschutzkonzept Hubergasse", 2 - page % 2),
+    ];
+    let expected: Vec<String> = (1..=8).flat_map(|page| [format!("{page}.1"), format!("{page}.2")]).collect();
+    for header in headers {
+        let passages = cut_report(&report_under(header));
+        assert_eq!(passages.iter().filter_map(clause_of).collect::<Vec<_>>(), expected, "under {}", header(1));
+        let all = texts(&passages);
+        assert!(!all.contains("ENTWURF"), "a stamp every page has stays out wherever it stands: {all}");
+    }
+}
+
+#[test]
+fn a_running_title_that_carries_a_number_is_read_where_it_changes() {
+    let passages = cut_report(&report_under(|page| format!("Teil M{}", page.div_ceil(4))));
+    let all = texts(&passages);
+    for part in ["Teil M1", "Teil M2"] {
+        assert_eq!(all.lines().filter(|line| *line == part).count(), 1, "{part} stands once in: {all}");
+    }
 }
 
 #[test]

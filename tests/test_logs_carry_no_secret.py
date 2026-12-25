@@ -12,7 +12,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [*ROOT.glob("packages/*/src"), *ROOT.glob("apps/*/src")]
 LEVELS = {"debug", "info", "warning", "error", "exception", "critical", "log"}
-SECRET = re.compile(r"(^|_)(token|secret|password|passwd|api_?key|credentials?|authorization)$", re.IGNORECASE)
+SECRET_WORD = re.compile(r"(token|secret|password|passwd|api_?key|credentials?|authorization)", re.IGNORECASE)
+SECRET = re.compile(rf"(^|_){SECRET_WORD.pattern}$", re.IGNORECASE)
 # Each looks its argument up in a table written in the code.
 DYNAMIC_IMPORTS = {"packages/agent/src/agent/lazy_exports.py", "packages/agent/src/agent/legacy_paths.py"}
 
@@ -35,6 +36,8 @@ def _logged(call: ast.Call) -> list[ast.expr]:
 
 
 def logged_secrets(source: str) -> list[int]:
+    if not SECRET_WORD.search(source):
+        return []
     return [
         node.lineno
         for node in ast.walk(ast.parse(source))
@@ -45,6 +48,8 @@ def logged_secrets(source: str) -> list[int]:
 
 
 def dynamic_imports(source: str) -> list[int]:
+    if "import_module" not in source:
+        return []
     return [
         node.lineno
         for node in ast.walk(ast.parse(source))

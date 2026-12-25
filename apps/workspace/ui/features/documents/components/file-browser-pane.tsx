@@ -3,11 +3,10 @@
 import { cn } from '@/lib/utils'
 import { Fragment, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import type { FileItem, FolderItem } from '../file-types'
-import { CheckSquare, FilterX, FolderOpen } from 'lucide-react'
+import { FilterX, FolderOpen } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { SectionLabel } from '@/components/ui/section-label'
 import { ProjectSectionPlace, useSectionPlaceSlot, useSectionTabActionsSlot } from '@/components/shell/project-section-frame'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useLocale, useTranslations } from '@/i18n'
@@ -15,7 +14,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { NewPage } from '@/hooks/use-new-page-offer'
 import type { FileSearch } from '../hooks/use-file-search'
-import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { useLevelDirection } from '../hooks/use-level-direction'
 import { motion } from '@/components/motion'
 import { ActionMenu } from '@/components/ui/action-menu'
@@ -27,10 +26,12 @@ import { useSearchHits } from '../hooks/use-search-hits'
 import { useSearchSpelling } from '../hooks/use-search-spelling'
 import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
-import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FileListView } from './file-list-view'
+import { FoldersThenFiles } from './folders-then-files'
 import { LevelFolder } from './level-folder'
+import { ListingEndRoom } from './listing-end-room'
+import { SelectionToggle } from './selection-toggle'
 import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
@@ -315,7 +316,7 @@ export function FileBrowserPane({
 
   if (filterEmptyNotice) {
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState
           variant="bare"
           icon={FilterX}
@@ -344,7 +345,7 @@ export function FileBrowserPane({
   const corpusEmpty = shelfEmpty ?? (searchFiles ?? files).length === 0
   if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState variant="bare"
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}
@@ -358,7 +359,6 @@ export function FileBrowserPane({
   const currentFolder =
     folderNav && currentFolderId ? (folderNav.folders.find((folder) => folder.id === currentFolderId) ?? null) : null
   const levelEmpty = files.length === 0 && childFolders.length === 0 && !paging?.hasMore
-  const bothKinds = Boolean(folderNav) && childFolders.length > 0 && orderedFiles.length > 0
   const nothingToPick = searching ? hits.keys.length === 0 : orderedFiles.length === 0 && childFolders.length === 0
 
   const pagingFooter = paging ? (
@@ -376,14 +376,6 @@ export function FileBrowserPane({
   return (
     <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} className="arrives flex min-h-full flex-col">
       {gestures.overlay}
-      {/* No banner over the results. It restated in a tinted strip what the
-          listing below it already shows — how many hits, for which query —
-          and it moved the whole listing down a row the moment a search ran.
-          Everything it carried has a better home: the skeletons say a search
-          is running, the empty and failed panels say what came back, and the
-          field's own ✕ is the way out. The field itself is the caller's — on
-          Files it sits in the page header, one component above this one. */}
-
       {/* The path, Finder-style: where the reader stands, every ancestor a
           click back out, and "New folder" for the level they are in. Hidden
           while a query is active in either mode (the query is the context and
@@ -402,24 +394,17 @@ export function FileBrowserPane({
           onFileAim={onFileAim}
           mayWriteAt={(folderId) => mayWriteAt(folderNav, folderId)}
           readOnly={!writableHere}
-          rootToolsElsewhere={rootToolsInMenu}
         >
           {/* Wherever the reader may file, at a level of folders only too (disabled, nothing to pick): a press that came
               and went moved the presses beside it under the pointer (finding 19). */}
-          {selection?.onStart && !picking && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="gap-1.5"
-              onClick={selection.onStart}
-              disabled={nothingToPick}
-              title={nothingToPick ? t('selection.nothingToPick') : t('selection.start')}
-              data-testid="selection-start"
-            >
-              <CheckSquare className="size-4" aria-hidden />
-              <span className={cn(folderNav.currentFolderId !== null && 'phone:sr-only')}>{t('selection.start')}</span>
-            </Button>
+          {selection?.onStart && (
+            <SelectionToggle
+              ref={selection.toggleRef}
+              selecting={picking}
+              nothingToPick={nothingToPick}
+              glyphOnPhone={folderNav.currentFolderId !== null}
+              onPress={picking ? selection.onClear : selection.onStart}
+            />
           )}
         </FolderBreadcrumbRow>
       )}
@@ -546,45 +531,21 @@ export function FileBrowserPane({
             {/* ONE ENTRANCE FOR THE LEVEL, NOT ONE PER TILE. A `motion.div` per cell compounded with the level's own
                 slide, and motion writes `initial` into the server's HTML, so every card shipped at `opacity: 0`
                 until hydration. The level's transition carries the grid: one animation, a Finder-style drill. */}
-            {/* One grammar at every level: folders first, then files, each labelled when both are there (32px apart, 12px
-                over their tiles); a subfolder mixed them and stretched „Index C“ to a thumbnail's height (finding 9). */}
             <div className={cn(isSorting && WAITS_FOR_THE_ORDER)}>
-            <RovingGrid>
-            {folderNav && childFolders.length > 0 && (
-              <section aria-label={t('folders.heading')} data-testid="folder-tiles">
-                {bothKinds && (
-                  <SectionLabel as="p" className="mb-1.5 px-0" /* 12px to the sheets, past the tiles' 6px inset */ data-testid="folders-label">
-                    {t('folders.heading')}
-                  </SectionLabel>
-                )}
-                <FileGrid className={FOLDER_GRID}>
-                  {childFolders.map((folder) => (
-                    <Fragment key={folder.id}>{folderTile(folder, false)}</Fragment>
-                  ))}
-                </FileGrid>
-              </section>
-            )}
-            {orderedFiles.length > 0 && (
-              <section aria-label={t('browser.recentlyUploaded')} className={cn(bothKinds && 'mt-8')}>
-                {bothKinds && (
-                  <SectionLabel as="p" className="mb-1.5 px-0">
-                    {t('browser.recentlyUploaded')}
-                  </SectionLabel>
-                )}
-                <FileGrid>
-                  {orderedFiles.map((file) => (
-                    <Fragment key={file.id}>{fileCard(file)}</Fragment>
-                  ))}
-                </FileGrid>
-              </section>
-            )}
-            </RovingGrid>
+              <FoldersThenFiles
+                folders={folderNav ? childFolders : []}
+                files={orderedFiles}
+                folderTile={(folder) => folderTile(folder, false)}
+                fileCard={fileCard}
+                foldersTestId="folder-tiles"
+              />
             </div>
             {pagingFooter}
         </motion.div>
       )}
       </ActionMenu>
       {brief && !semantic.active && !searching && <div className={cn(CONTENT_MAX, 'px-4 pb-8')}>{brief}</div>}
+      {selection && <ListingEndRoom taken={picking} />}
       {folderNav && !folderNav.readOnly && (
         <NewFolderDialog
           open={createFolderIn !== undefined}

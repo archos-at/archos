@@ -42,7 +42,6 @@ vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/tasks/repository', () => ({ listRunsInProject: vi.fn(async () => []) }))
 vi.mock('@/lib/tasks/run-chat', () => ({ buildConversationRunBlock: vi.fn(async () => 'CONVERSATION_RUN v1') }))
 vi.mock('@/lib/proposals/repository', () => ({ listConversationProposals: vi.fn(async () => []) }))
-vi.mock('@/lib/cross-project/reference-brief', () => ({ loadReferenceBrief: vi.fn(async () => null) }))
 vi.mock('@/lib/base-knowledge/office/service', () => ({ baseKnowledgeForTurn: vi.fn(async () => null) }))
 vi.mock('@/lib/base-knowledge/office/access', () => ({ officeStandardsEnabled: vi.fn(async () => false) }))
 const { UNAVAILABLE } = vi.hoisted(() => ({
@@ -85,9 +84,7 @@ import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { countInboxBadge } from '@/lib/inbox/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
-import { listRunsInProject } from '@/lib/tasks/repository'
 import type { ProposedChangeRow } from '@/lib/proposals/repository'
-import { loadReferenceBrief } from '@/lib/cross-project/reference-brief'
 import { ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import {
   buildRequestContextEnvelopeHeaders, REQUEST_CONTEXT_MAX_AGE_MS,
@@ -147,7 +144,6 @@ beforeEach(() => {
   vi.mocked(isSoloAudience).mockReturnValue(true)
   vi.mocked(readConversationAudience).mockResolvedValue({} as never)
   vi.mocked(countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
-  vi.mocked(listRunsInProject).mockResolvedValue([])
   vi.mocked(listConversationProposals).mockResolvedValue([])
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
   vi.mocked(findProjectInOrg).mockResolvedValue(null)
@@ -172,17 +168,6 @@ describe('POST /api/internal/turn-context', () => {
 
     expect(data.drewOnOtherProjects).toBe(true)
     expect(drewOnOtherProjects).toHaveBeenCalledWith('s_text-conversation', 'org_1')
-  })
-
-  it('hands the office’s reference projects to the turn, and answers without them when they fail to load', async () => {
-    vi.mocked(loadReferenceBrief).mockResolvedValueOnce('- Wohnbau Graz (id p1): 2019, GK 4')
-    expect((await (await call()).json()).data.referenceProjects).toBe('- Wohnbau Graz (id p1): 2019, GK 4')
-    expect(loadReferenceBrief).toHaveBeenCalledWith('org_1', 'proj_1')
-
-    vi.mocked(loadReferenceBrief).mockRejectedValueOnce(new Error('db down'))
-    const response = await call()
-    expect(response.status).toBe(200)
-    expect((await response.json()).data.referenceProjects).toBeNull()
   })
 
   it('carries the office’s own standards only for an office with the office-standards entitlement', async () => {
@@ -242,7 +227,6 @@ describe('POST /api/internal/turn-context', () => {
       personalMemory: null,
       temporary: false,
       drewOnOtherProjects: false,
-      referenceProjects: null,
       workspace: expect.stringContaining('WORKSPACE v1'),
       baseKnowledge: null,
       baseKnowledgeLabels: [],
@@ -385,7 +369,6 @@ describe('POST /api/internal/turn-context', () => {
     ['another organisation', { organizationId: 'org_2', userId: 'user_1' }],
   ])('closes a turn whose decision was made for %s, and gives it no project block', async (_, asker) => {
     vi.mocked(buildPersonalMemoryDigest).mockResolvedValue('PERSONAL_MEMORY v1')
-    vi.mocked(loadReferenceBrief).mockResolvedValue('- Wohnbau Graz (id p1): 2019, GK 4')
     const closed = closedContext('chat', 's_text-conversation')
     const decision = signDecision(
       decisionOf({ ...closed, may: { ...closed.may, personalMemory: true, workspaceRead: 'all' } }, asker, null, Date.now()),
@@ -402,9 +385,7 @@ describe('POST /api/internal/turn-context', () => {
     expect(loadProjectPromptView).not.toHaveBeenCalled()
     expect(buildMemoryDigests).toHaveBeenCalledWith(undefined, 'org_1', expect.anything())
     expect(buildReviewDecisionsBlock).not.toHaveBeenCalled()
-    expect(loadReferenceBrief).not.toHaveBeenCalled()
     expect(data.reviewDecisions).toBeNull()
-    expect(data.referenceProjects).toBeNull()
   })
 
   it('closes a turn whose decision names another conversation', async () => {

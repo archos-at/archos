@@ -4,13 +4,14 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { callsTo, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
+import { callsTo, fileMatches, fileNames, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { srcEntries, srcPath } from '@/test-utils/source-tree'
 
 type ShelfUnit = { path: string; writes: boolean; announces: boolean }
 
 const WRITE_METHODS: readonly string[] = ['update', 'insert', 'delete']
 const SHELF_TABLES: readonly string[] = ['documents', 'projectFolders']
+const ANNOUNCES = 'publishShelfChanged'
 const SHELF_SQL = /\b(UPDATE|INSERT INTO|DELETE FROM)\s+(documents|project_folders)\b/
 
 const ANNOUNCED_ELSEWHERE: Record<string, string> = {
@@ -65,6 +66,10 @@ function writesShelf(source: ts.SourceFile): boolean {
   return viaBuilder || viaSql
 }
 
+const mayWriteOrAnnounce = (path: string): boolean =>
+  fileNames(path, [ANNOUNCES]) ||
+  (fileMatches(path, /\b(?:documents|projectFolders|project_folders)\b/) && fileMatches(path, /\b(?:update|insert|delete)\b/i))
+
 function unitOf(path: string): string {
   return path.startsWith('lib/documents/repository') ? 'lib/documents/repository.ts' : path
 }
@@ -72,12 +77,13 @@ function unitOf(path: string): string {
 const units = srcEntries()
   .filter((entry) => /\.tsx?$/.test(entry) && !/\.(spec|test|fixtures?)\.tsx?$/.test(entry))
   .filter((entry) => !entry.includes('test-utils') && !entry.startsWith('app/dev'))
+  .filter((entry) => mayWriteOrAnnounce(srcPath(entry)))
   .map((entry): ShelfUnit => {
     const source = parseSource(srcPath(entry))
     return {
       path: unitOf(entry.split('\\').join('/')),
       writes: writesShelf(source),
-      announces: callsTo(source, 'publishShelfChanged').length > 0,
+      announces: callsTo(source, ANNOUNCES).length > 0,
     }
   })
   .reduce<Map<string, ShelfUnit>>((byPath, unit) => {

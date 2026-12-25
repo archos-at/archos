@@ -18,5 +18,3 @@ export const conversationRestrictedFolders = pgTable(
     order: check('conversation_restricted_folders_order', sql`${table.lastAt} >= ${table.firstAt}`),
   })
 )
-
-export type ConversationRestrictedFolder = typeof conversationRestrictedFolders.$inferSelect

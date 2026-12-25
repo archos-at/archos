@@ -82,23 +82,21 @@ def _summary_rows(scope: str = SCOPE) -> set[str]:
     return {document.file_name for document in get_available_documents(scope)}
 
 
-def test_delete_file_deletes_nothing_when_qdrant_fails_and_finishes_on_retry(env):
-    ids = _seed("plan.pdf")
+def test_delete_document_deletes_nothing_when_qdrant_fails_and_finishes_on_retry(env):
+    ids = _seed("plan.pdf", document_id="doc_1")
     _seed("other.pdf")
     _seed("plan.pdf", scope="proj_elsewhere")
     env["outage"].down = True
 
     with pytest.raises(ConnectionError):
-        env["ingestor"].delete_file("plan.pdf", SCOPE)
-    outcome = env["ingestor"].delete_files(["plan.pdf"], SCOPE)
-    assert outcome["not_found"] == [] and [entry["file_id"] for entry in outcome["failed"]] == ["plan.pdf"]
+        env["ingestor"].delete_document("doc_1", "plan.pdf", SCOPE)
 
     assert _ids("plan.pdf") == set(ids)
     assert "plan.pdf" in _summary_rows()
     assert env["bumped"] == []
 
     env["outage"].down = False
-    assert env["ingestor"].delete_file("plan.pdf", SCOPE) is True
+    assert env["ingestor"].delete_document("doc_1", "plan.pdf", SCOPE) is True
     assert _ids("plan.pdf") == set()
     assert "plan.pdf" not in _summary_rows()
     assert env["bumped"] == [SCOPE]
@@ -106,30 +104,22 @@ def test_delete_file_deletes_nothing_when_qdrant_fails_and_finishes_on_retry(env
     assert len(_ids("plan.pdf", scope="proj_elsewhere")) == 3  # the same name in another collection too
 
 
-def test_delete_file_takes_every_stored_spelling_of_the_name(env):
+def test_delete_document_takes_every_stored_spelling_of_the_name(env):
     tmp_ids = _seed("Plan A.pdf", stored_as="tmpab12cd34_Plan%20A.pdf")
     plain_ids = _seed("Plan A.pdf", 2)
     other = _seed("Plan B.pdf", 2)
 
-    assert env["ingestor"].delete_file("Plan A.pdf", SCOPE) is True
+    assert env["ingestor"].delete_document("doc_a", "Plan A.pdf", SCOPE) is True
 
     assert _ids() == set(other)
     assert not _ids() & (set(tmp_ids) | set(plain_ids))
 
 
-def test_delete_file_by_its_listed_id_resolves_the_name(env):
-    from agent.knowledge.schema import stable_file_id
-
-    _seed("plan.pdf")
-    assert env["ingestor"].delete_file(stable_file_id(SCOPE, "plan.pdf"), SCOPE) is True
-    assert _ids() == set()
-
-
-def test_delete_file_with_no_chunks_still_clears_its_row(env):
+def test_delete_document_with_no_chunks_still_clears_its_row(env):
     from agent.knowledge import register_summary
 
     register_summary(SCOPE, "ghost.pdf", "Nur eine Zeile")
-    assert env["ingestor"].delete_file("ghost.pdf", SCOPE) is False  # nothing of the file was in the store
+    assert env["ingestor"].delete_document("doc_ghost", "ghost.pdf", SCOPE) is False, "nothing of it was in the store"
     assert "ghost.pdf" not in _summary_rows()
 
 
@@ -182,34 +172,3 @@ def test_delete_document_takes_the_name_only_on_chunks_that_carry_no_id(env):
 
     assert _ids() == set(claimed_by_another), "a chunk of another document is never matched by the name"
     assert not _ids() & set(unclaimed)
-
-
-def test_delete_documents_reports_by_file_name(env):
-    _seed("plan.pdf", document_id="doc_1")
-
-    outcome = env["ingestor"].delete_documents([("doc_1", "plan.pdf"), ("doc_2", "ghost.pdf")], SCOPE)
-
-    assert outcome["successful"] == ["plan.pdf"]
-    assert outcome["not_found"] == ["ghost.pdf"]
-    assert outcome["failed"] == []
-    assert _ids() == set()
-
-
-def test_delete_document_by_id_only_keeps_a_namesake_that_carries_no_id(env):
-    _seed("RIS_Bauordnung.txt", document_id="doc_gone", keyed=True)
-    fetched = _seed("RIS_Bauordnung.txt", 2)
-
-    assert env["ingestor"].delete_document("doc_gone", "RIS_Bauordnung.txt", SCOPE, by_id_only=True) is True
-
-    assert _ids() == set(fetched), "an unstamped chunk under the same name is never taken by the id"
-    assert _keyed_summary_rows() == {("RIS_Bauordnung.txt", None)}
-
-
-def test_delete_documents_by_id_only_takes_nothing_a_name_alone_would_match(env):
-    fetched = _seed("plan.pdf", 2)
-
-    outcome = env["ingestor"].delete_documents([("doc_gone", "plan.pdf")], SCOPE, by_id_only=True)
-
-    assert outcome["not_found"] == ["plan.pdf"]
-    assert _ids() == set(fetched)
-    assert _summary_rows() == {"plan.pdf"}

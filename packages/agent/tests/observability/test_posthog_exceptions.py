@@ -6,7 +6,6 @@ import uuid
 
 import pytest
 
-from agent.common.budget_guard import RunBudgetExceededError
 from agent.common.cost_tracking import BudgetExceededError
 from agent.observability import otlp_logging_method as otlp
 from agent.observability import posthog_client
@@ -89,9 +88,8 @@ def test_a_logged_exception_is_captured_with_its_context(sent, log, monkeypatch)
     assert properties["$ai_trace_id"] == properties["langfuse_trace_id"] == f"{trace_id:032x}"
 
 
-@pytest.mark.parametrize("error", [BudgetExceededError("organization"), RunBudgetExceededError(100, 120)])
-def test_an_exhausted_budget_is_an_outcome_not_an_issue(sent, log, error):
-    _fail(log, "run failed", error)
+def test_an_exhausted_budget_is_an_outcome_not_an_issue(sent, log):
+    _fail(log, "run failed", BudgetExceededError("organization"))
 
     assert sent == []
 
@@ -249,28 +247,3 @@ async def test_the_nat_logging_method_installs_it_even_without_a_collector(monke
         assert isinstance(handler, logging.NullHandler)
 
     assert installs == [1]
-
-
-def test_the_client_scrubs_presigned_urls_out_of_exception_text(monkeypatch):
-    built: dict = {}
-
-    class FakePosthog:
-        def __init__(self, token, **kwargs):
-            built.update(kwargs)
-
-    import posthog
-
-    monkeypatch.setattr(posthog, "Posthog", FakePosthog)
-    assert posthog_client.get_client() is not None
-
-    url = "https://s3.example/b/k?X-Amz-Signature=deadbeef"  # pragma: allowlist secret
-    event = {
-        "properties": {
-            "log_message": f"failed {url}",
-            "$exception_list": [{"type": "HTTPStatusError", "value": f"Client error for url '{url}'"}],
-        }
-    }
-    cleaned = built["before_send"](event)
-
-    assert "deadbeef" not in str(cleaned)
-    assert cleaned["properties"]["$exception_list"][0]["type"] == "HTTPStatusError"

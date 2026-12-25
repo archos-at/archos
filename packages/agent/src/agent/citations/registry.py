@@ -371,17 +371,6 @@ class SourceRegistry:
     def all_sources(self) -> list[SourceEntry]:
         return list(self._all)
 
-    def clear(self) -> None:
-        self._urls.clear()
-        self._parsed_urls.clear()
-        self._citation_keys.clear()
-        self._by_name.clear()
-        self._by_document.clear()
-        self._all.clear()
-        self._passages.clear()
-        self._passage_keys.clear()
-        self._last_passage = 0
-
 
 def _page_distance(entry: SourceEntry, target_page: int) -> tuple[bool, int]:
     page = parse_citation_key(entry.citation_key)[1]

@@ -5,7 +5,6 @@ import {
   expressIdsForStorey,
   flattenSpatialTree,
   formatElevation,
-  highlightedExpressIds,
   HIGHLIGHT_RGBA,
   NOTHING_HIDDEN,
   resolveHighlights,
@@ -60,13 +59,6 @@ describe('buildColorOverrides', () => {
       )
     )
     expect(overrides.get(21)).toEqual(HIGHLIGHT_RGBA.fail)
-  })
-
-  it('collects every highlighted id for framing the camera', () => {
-    const ids = highlightedExpressIds(
-      resolveHighlights([{ globalIds: ['g-wall-1', 'g-space-1'], label: 'x', status: 'info' }], ELEMENTS)
-    )
-    expect([...ids].sort((a, b) => a - b)).toEqual([21, 36])
   })
 })
 

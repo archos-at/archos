@@ -2,7 +2,7 @@
 // @disk-inputs: app/**, ui/**
 import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { importsOf, lineOf, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { importsOf, lineOf, nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const DIALOG_USERS: Record<string, string> = {
   'ui/features/layout/components/InputArea.tsx':
@@ -24,9 +24,13 @@ const SHELF_WORKSPACES = [
   'BaseKnowledgeWorkspace',
 ]
 
+const DIALOG = 'FilePreviewDialog'
+const VIEW = 'DocumentView'
+const HOST = 'FilePreviewBridge'
+
 const ROUTES = 'app/app/'
 
-const sources = productionSources().filter((path) => path.startsWith('app/') || path.startsWith('ui/'))
+const sources = sourcesNaming([DIALOG, VIEW, HOST, ...SHELF_WORKSPACES], process.cwd(), ['app', 'ui'])
 const product = sources.filter((path) => !path.startsWith('app/dev/'))
 const parsed = new Map(product.map((path) => [path, parseSource(path)]))
 
@@ -43,7 +47,7 @@ function hostingLayout(route: string): string | null {
   for (let dir = posix.dirname(route); dir.length >= ROUTES.length - 1; dir = posix.dirname(dir)) {
     const layout = `${dir}/layout.tsx`
     const source = parsed.get(layout)
-    if (source && jsxTags(source).includes('FilePreviewBridge')) return layout
+    if (source && jsxTags(source).includes(HOST)) return layout
   }
   return null
 }
@@ -52,7 +56,7 @@ describe('a stored document opens in the one view, wherever it is listed', () =>
   it('only the listed places open the dialog, each for a reason', () => {
     const users = [...parsed].flatMap(([path, source]) =>
       importsOf(source)
-        .filter((edge) => edge.names.includes('FilePreviewDialog'))
+        .filter((edge) => edge.names.includes(DIALOG))
         .map((edge) => ({ path, line: lineOf(edge.node) })),
     )
     const unlisted = users.filter(({ path }) => !(path in DIALOG_USERS)).map(({ path, line }) => `${path}:${line}`)
@@ -66,7 +70,7 @@ describe('a stored document opens in the one view, wherever it is listed', () =>
   })
 
   it('only the host and the dialog render the document view', () => {
-    const renderers = [...parsed].flatMap(([path, source]) => (jsxTags(source).includes('DocumentView') ? [path] : []))
+    const renderers = [...parsed].flatMap(([path, source]) => (jsxTags(source).includes(VIEW) ? [path] : []))
     expect(renderers.sort()).toEqual([...VIEW_HOSTS].sort())
   })
 

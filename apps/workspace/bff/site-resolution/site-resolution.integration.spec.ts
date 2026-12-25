@@ -1,4 +1,4 @@
-// @disk-inputs: tests/fixtures/address-register/bev/*.csv
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/address-register/bev/*.csv
 /**
  * @vitest-environment node
  *
@@ -25,6 +25,7 @@ import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { insertOfficeRuleset } from '@/lib/base-knowledge/store/testing/office-ruleset'
 import { AT_FACT_DEFINITIONS_VALUES, BEV_ADDRESS_REGISTER } from '@/lib/project-intake/at-setup.fixtures'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
@@ -134,8 +135,7 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   }
 
   async function grazCompetence(): Promise<void> {
-    const rulesets = await import('@/lib/base-knowledge/store/rulesets')
-    await rulesets.insertOfficeRuleset(
+    await insertOfficeRuleset(
       ORG,
       {
         purpose: 'competence',
@@ -194,7 +194,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       ),
     )
     projectId = String(created.id)
-    const { insertOfficeRuleset } = await import('@/lib/base-knowledge/store/rulesets')
     await insertOfficeRuleset(ORG, AT_FACT_DEFINITIONS_VALUES, { createdBy: USER, provenance: { proposedBy: 'person' }, inForce: true })
   })
 

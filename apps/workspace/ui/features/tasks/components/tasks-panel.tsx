@@ -45,6 +45,16 @@ interface TasksPanelProps {
   pathname?: string
 }
 
+function latestByTask(runs: readonly TaskRunView[]): (taskId: string) => TaskRunView | null {
+  const latest = new Map<string, TaskRunView>()
+  for (const run of runs) {
+    if (!run.taskId) continue
+    const known = latest.get(run.taskId)
+    if (!known || run.createdAt > known.createdAt) latest.set(run.taskId, run)
+  }
+  return (taskId) => latest.get(taskId) ?? null
+}
+
 export function TasksPanel({
   projectId,
   canManageJobs,
@@ -57,11 +67,14 @@ export function TasksPanel({
   const [jobs, setJobs] = useState<readonly Job[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [jobsFailed, setJobsFailed] = useState(false)
+  const [startingIds, setStartingIds] = useState<ReadonlySet<string>>(new Set())
+  const startingRef = useRef(new Set<string>())
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [mode, setMode] = useState<'list' | 'wizard'>('list')
   const [editing, setEditing] = useState<Job | null>(null)
   const [wizardDraft, setWizardDraft] = useState<ScheduleDraft | null>(null)
-  const [place, setPlace] = useState<PanelPlace>(() => readPlaceFromUrl())
+  const [place, setPlace] = useState<PanelPlace>(TASK_LIST_PLACE)
 
   const firstLoadRef = useRef(true)
   const inFlightRef = useRef(false)
@@ -74,8 +87,11 @@ export function TasksPanel({
     writePlaceToUrl(next, how)
   }, [])
 
-  useEffect(() => {
-    writePlaceToUrl(readPlaceFromUrl(), 'replace')
+  // The server renders the board, so the address is read after hydration.
+  useLayoutEffect(() => {
+    const fromUrl = readPlaceFromUrl()
+    setPlace(fromUrl)
+    writePlaceToUrl(fromUrl, 'replace')
     const onPopState = () => setPlace(readPlaceFromUrl())
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -97,9 +113,11 @@ export function TasksPanel({
   )
 
   const loadJobs = useCallback(
-    async (startedFor: number): Promise<void> => {
+    async (quiet: boolean, startedFor: number): Promise<void> => {
       const next = await listJobs(projectId).catch(() => null)
-      if (next && startedFor === generationRef.current) setJobs(next)
+      if (startedFor !== generationRef.current) return
+      if (next) setJobs(next)
+      if (next || !quiet) setJobsFailed(!next)
     },
     [projectId],
   )
@@ -114,7 +132,7 @@ export function TasksPanel({
       const startedFor = generationRef.current
       try {
         await loadTasks(quiet, startedFor)
-        await loadJobs(startedFor)
+        await loadJobs(quiet, startedFor)
       } finally {
         if (startedFor === generationRef.current) {
           inFlightRef.current = false
@@ -142,6 +160,7 @@ export function TasksPanel({
     inFlightRef.current = false
     setLoading(true)
     setFailed(false)
+    setJobsFailed(false)
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -244,18 +263,14 @@ export function TasksPanel({
     }
   }, [projectId, canManageJobs])
 
-  const lastRunOf = useMemo(() => {
-    const latest = new Map<string, TaskRunView>()
-    for (const run of tasks) {
-      if (!run.taskId) continue
-      const known = latest.get(run.taskId)
-      if (!known || run.createdAt > known.createdAt) latest.set(run.taskId, run)
-    }
-    return (taskId: string): TaskRunView | null => latest.get(taskId) ?? null
-  }, [tasks])
+  const lastRunOf = useMemo(() => latestByTask(tasks), [tasks])
+  const groundedRunOf = useMemo(() => latestByTask(tasks.filter((run) => run.grounding != null)), [tasks])
 
   const rerunFromList = useCallback(
     async (job: Job) => {
+      if (startingRef.current.has(job.id)) return
+      startingRef.current.add(job.id)
+      setStartingIds(new Set(startingRef.current))
       try {
         const run = await runJob(projectId, job.id, { mode: 'latest' })
         if (run.status === 'skipped' || run.status === 'error' || run.status === 'failed') {
@@ -267,6 +282,9 @@ export function TasksPanel({
         void load(true)
       } catch {
         toast.error(t('rerun.failed'))
+      } finally {
+        startingRef.current.delete(job.id)
+        setStartingIds(new Set(startingRef.current))
       }
     },
     [projectId, t, load],
@@ -331,7 +349,13 @@ export function TasksPanel({
     focusedPaneRef.current = paneKey
     if (document.activeElement === document.body) paneRef.current?.focus({ preventScroll: true })
   }, [paneKey])
-  const noTasks = !loading && jobs.length === 0
+  const noTasks = !loading && !jobsFailed && jobs.length === 0
+
+  const reload = () => {
+    firstLoadRef.current = true
+    setLoading(true)
+    void load(false)
+  }
 
   const feed = (
     <TaskList
@@ -342,17 +366,12 @@ export function TasksPanel({
       filter={filter}
       onFilterChange={setFilter}
       onSaveAsTask={canManageJobs ? saveRunAsTask : undefined}
-      embedded
-      onRetry={() => {
-        firstLoadRef.current = true
-        setLoading(true)
-        void load(false)
-      }}
+      onRetry={reload}
     />
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="tasks-panel">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden" data-testid="tasks-panel">
       <AutomationPlaces
         projectId={projectId}
         basePath={basePath}
@@ -399,6 +418,7 @@ export function TasksPanel({
                 projectId={projectId}
                 task={shownTask}
                 lastRun={lastRunOf(shownTask.id)}
+                lastGroundedRun={groundedRunOf(shownTask.id)}
                 canManage={canManageJobs}
                 onChanged={handleJobChanged}
                 onDeleted={handleJobDeleted}
@@ -433,7 +453,11 @@ export function TasksPanel({
                   tasks={jobs}
                   lastRunOf={lastRunOf}
                   loading={loading}
+                  failed={jobsFailed}
+                  onRetry={reload}
                   canManage={canManageJobs}
+                  groundedRunOf={groundedRunOf}
+                  startingIds={startingIds}
                   onSelect={openTask}
                   onRerun={(job) => void rerunFromList(job)}
                   onSelectRuns={noTasks ? undefined : () => go({ taskId: null, runId: null, allRuns: true })}

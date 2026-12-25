@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -29,19 +30,18 @@ const stepOf = (frame: Frame) => frame.step as { id?: string; kind?: string; tit
 const rowIdOf = (frame: Frame): string | undefined => {
   if (frame.type === 'CUSTOM') return STEP_CUSTOM_NAMES.has(String(frame.name)) ? `steer:${(frame.value as { steer_id: string }).steer_id}` : undefined
   if (!STEP_TYPES.has(String(frame.type))) return undefined
-  return String(frame.type).startsWith('STEP_') ? stepOf(frame)?.id : `subagent:${String(frame.subagent_run_id)}`
+  return stepOf(frame)?.id
 }
-const endsSubagent = (frame: Frame) => frame.type === 'SUBAGENT_FINISHED' || frame.type === 'SUBAGENT_ERROR'
 
 const handedOver = (frames: readonly Frame[]): Frame[] => {
-  const rows = new Map<string, { first: Frame; titled?: Frame; last?: Frame; closed: boolean }>()
+  const rows = new Map<string, { first: Frame; titled?: Frame; last?: Frame }>()
   for (const frame of frames) {
     const id = rowIdOf(frame)
     if (id === undefined) continue
     const row = rows.get(id)
     const titled = stepOf(frame)?.kind === 'skill' && Boolean(stepOf(frame)?.title)
-    if (!row) rows.set(id, { first: frame, titled: titled ? frame : undefined, closed: endsSubagent(frame) })
-    else if (!row.closed) Object.assign(row, { last: frame, closed: endsSubagent(frame), ...(titled ? { titled: frame } : {}) })
+    if (!row) rows.set(id, { first: frame, titled: titled ? frame : undefined })
+    else Object.assign(row, { last: frame, ...(titled ? { titled: frame } : {}) })
   }
   const kept = new Set([...rows.values()].flatMap((row) => [row.first, row.titled, row.last].filter((frame) => frame !== undefined)))
   return [...kept].sort((a, b) => Number(a.seq) - Number(b.seq))
@@ -66,7 +66,7 @@ describe('foldedTurnSteps', () => {
     expect(stored).toEqual(browserRows(frames))
   })
 
-  it('stores what the browser stores from a row updated many times: the last outcome, the carried title, the first end', () => {
+  it('stores what the browser stores from a row updated many times: the last outcome, the carried title', () => {
     const tool = (seq: number, type: string, status: string) =>
       frameOf(seq, { type, step: { kind: 'tool', id: 'tool:1', tool: 'search', status } })
     const skill = (seq: number, phase: string, title?: string) =>
@@ -79,18 +79,15 @@ describe('foldedTurnSteps', () => {
       skill(24, 'offered'),
       skill(25, 'activated', 'Brandschutznachweis'),
       skill(26, 'loaded'),
-      frameOf(27, { type: 'SUBAGENT_STARTED', subagent_run_id: 'sa_1', name: 'researcher-agent' }),
-      frameOf(28, { type: 'SUBAGENT_ERROR', subagent_run_id: 'sa_1', message: 'failed', code: 'Boom' }),
-      frameOf(29, { type: 'SUBAGENT_FINISHED', subagent_run_id: 'sa_1' }),
-      frameOf(30, { type: 'CUSTOM', name: 'steer_received', value: { steer_id: 'st_1', text: 'die Treppe' } }),
-      frameOf(31, { type: 'CUSTOM', name: 'steer_applied', value: { steer_id: 'st_1', round: 2 } }),
+      frameOf(27, { type: 'CUSTOM', name: 'steer_received', value: { steer_id: 'st_1', text: 'die Treppe' } }),
+      frameOf(28, { type: 'CUSTOM', name: 'steer_applied', value: { steer_id: 'st_1', round: 2 } }),
     ]
 
     const kept = handedOver(frames)
     const stored = foldedTurnSteps('conv_1', 'turn-1', kept)
 
-    expect(kept.map((frame) => frame.seq)).toEqual([2, 23, 24, 25, 26, 27, 28, 30, 31])
-    expect(stored).toEqual(browserRows([...frames, frameOf(32, { type: 'RUN_ERROR', code: 'workflow_error', message: 'x', details: 'x' })]))
+    expect(kept.map((frame) => frame.seq)).toEqual([2, 23, 24, 25, 26, 27, 28])
+    expect(stored).toEqual(browserRows([...frames, frameOf(29, { type: 'RUN_ERROR', code: 'workflow_error', message: 'x', details: 'x' })]))
     expect(stored.find((row) => row.id === 'tool:1')?.detail).toEqual({ status: 'error' })
   })
 

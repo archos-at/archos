@@ -26,7 +26,7 @@ export function useOpenedDocument(): OpenedDocument | null {
             shelf: SHELF_OF_SCOPE[context.scope ?? 'files'],
             projectId: context.projectId ?? null,
             projectName: context.projectName ?? null,
-            isPage: context.shelf !== 'session' && isPage(file),
+            isPage: context.shelf !== 'session' && !file.mailThread && isPage(file),
           }
         : null
     )

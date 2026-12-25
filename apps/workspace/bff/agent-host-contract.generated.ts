@@ -4,7 +4,7 @@
 export const CHAT_TURN_DEADLINE_SECONDS = 2700.0 as const
 
 /** The frame types the agent host hands over as a turn's steps: `STEP_FRAME_TYPES` in `apps/agent-host/src/agent_host/turn_record.py`. */
-export const STEP_FRAME_TYPES = ["STEP_FINISHED", "STEP_STARTED", "SUBAGENT_ERROR", "SUBAGENT_FINISHED", "SUBAGENT_STARTED"] as const
+export const STEP_FRAME_TYPES = ["STEP_FINISHED", "STEP_STARTED"] as const
 
 /** The `CUSTOM` frame names it hands over as steps too: `STEP_CUSTOM_NAMES` in `apps/agent-host/src/agent_host/turn_record.py`. */
 export const STEP_CUSTOM_NAMES = ["steer_applied", "steer_received"] as const

@@ -1,5 +1,5 @@
 import { isValidCountryToken, isValidFederalStateToken } from './intake-conditions'
-import type { ProjectAssumption, ProjectProfile } from './types'
+import type { ProjectProfile } from './types'
 
 export type SiteCountry = string | null
 
@@ -30,20 +30,4 @@ export function profileNamesSite(profile: SiteEntries | null | undefined): boole
 export function isOfficeDefault(entry: { source?: unknown; evidence?: unknown } | undefined): boolean {
   if (entry?.source !== 'onboarding_default') return false
   return !Array.isArray(entry.evidence) || entry.evidence.length === 0
-}
-
-export const ASSUMED_SITE_REASON =
-  'Standardannahme des Büros: Für dieses Projekt wurde kein Standort erfasst. Bitte bestätigen oder korrigieren.'
-
-export function assumedSiteEntry(token: string, now: string): ProjectAssumption {
-  return { value: token, status: 'unconfirmed', reason: ASSUMED_SITE_REASON, source: 'onboarding_default', updatedAt: now }
-}
-
-export function withAssumedSite<T extends Pick<ProjectProfile, 'facts' | 'assumptions'>>(
-  profile: T,
-  assumed: { factKey: string; token: string } | null,
-  now = ''
-): T {
-  if (!assumed || profileNamesSite(profile)) return profile
-  return { ...profile, assumptions: { ...profile.assumptions, [assumed.factKey]: assumedSiteEntry(assumed.token, now) } }
 }

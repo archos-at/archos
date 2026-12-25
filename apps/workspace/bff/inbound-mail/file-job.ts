@@ -14,8 +14,8 @@ import {
   ensureTargetFolder,
   RENDER_LEASE_RETRY_MS,
   uploadOrFailure,
-  type AttachmentFact,
 } from '@/lib/mail-thread/append'
+import type { AttachmentFact } from '@/lib/mail-thread/attachment-rows'
 import { mailOriginIngestFacts } from '@/lib/mail-thread/ingest-facts'
 import { domainOf } from '@/lib/mail-thread/mail-threading'
 import type { MailThreadLocale } from '@/lib/mail-thread/mail-thread-vocabulary'
@@ -53,6 +53,7 @@ import { inboundMailDomain, redactProjectAddresses } from './address'
 import { mailReadSchema, redactRead, type MailRead } from './read-client'
 import { FILING_CLAIM_MS } from './service'
 import { eraseStagedObjects, readStagedObjectIfHeld } from './staging'
+import { forwardedAuthor } from './subject'
 
 export const RESCAN_AFTER_MS = 24 * 60 * 60 * 1000
 
@@ -222,6 +223,7 @@ async function finishInterruptedMove(run: FilingRun, mail: InboundMailRow): Prom
 }
 
 function messageOf(mail: InboundMailRow) {
+  const author = forwardedAuthor(mail)
   return {
     sentAt: mail.sentAt ?? mail.receivedAt,
     receivedAt: mail.receivedAt,
@@ -229,10 +231,7 @@ function messageOf(mail: InboundMailRow) {
     senderDomain: domainOf(mail.senderAddress),
     signerDomain: mail.signerDomain,
     senderTrust: mail.senderTrust ?? 'external_unverified',
-    author:
-      mail.originalAuthorName || mail.originalAuthorAddress
-        ? { name: mail.originalAuthorName, address: mail.originalAuthorAddress, sentAt: mail.originalSentAt }
-        : null,
+    author: author && { ...author, sentAt: mail.originalSentAt },
   } as const
 }
 

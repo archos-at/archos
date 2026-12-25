@@ -24,7 +24,7 @@ import {
 import { rulesetValuesSchema } from '@/lib/base-knowledge/wire/ruleset'
 import { identifierSchemeSchema, sourceRecordFields } from '@/lib/base-knowledge/wire/source'
 import { MAX_SOURCE_REFS } from '@/lib/base-knowledge/chain/source-refs'
-import { goldenCaseFields } from '@/lib/base-knowledge/wire/golden-case'
+import { goldenCaseFields, type GoldenRunOutcome } from '@/lib/base-knowledge/wire/golden-case'
 import { appliesWhenTableSchema } from '@/lib/base-knowledge/wire/applies-when'
 import { transitionTableSchema } from '@/lib/base-knowledge/wire/time'
 import { zoneSchema } from '@/lib/base-knowledge/wire/zone'
@@ -307,19 +307,8 @@ export interface ProposalRecordResult {
   recordId: string
   status: 'valid' | 'invalid' | 'written' | 'unchanged'
   revisionId: string | null
-  problems: KitProblemView[]
+  problems: import('./validate').Problem[]
   awaiting?: string[]
-}
-
-export interface KitProblemView {
-  type: string
-  code: string
-  key: string
-  recordId: string
-  pointer: string
-  detail: string
-  hint: string
-  index?: number
 }
 
 export interface ProposalView {
@@ -333,7 +322,7 @@ export interface ValidationView {
   valid: boolean
   records: number
   checks: readonly string[]
-  problems: KitProblemView[]
+  problems: import('./validate').Problem[]
 }
 
 export const MAX_CAPTURE_TEXT_CHARS = 2_000_000
@@ -508,6 +497,7 @@ export interface ChangeRequestView extends Omit<ChangeRequestSummary, 'revisionC
   sourcesUnchecked: boolean
   warnings: import('./validate').ReleaseWarning[]
   secondReviewRoles: SecondReviewRoleView[]
+  awaiting: ApprovalRole[]
   approvals: { approver: string; role: string; decisionSource: string; decidedAt: string; overrideReason: string | null }[]
   releases: {
     seq: number
@@ -548,6 +538,7 @@ export interface CountryCoverage {
   openRequests: number
   entitledOffices: number
   overdueEditions: number
+  lastGoldenRun: GoldenRunOutcome | null
 }
 
 export interface PlatformKnowledgeOverview {

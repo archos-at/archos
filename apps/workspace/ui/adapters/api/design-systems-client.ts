@@ -1,8 +1,6 @@
 import type { DesignPreviewFormat } from '@/shared/design-systems/preview'
 import { ApiRequestError } from './api-error'
 
-export const PLATFORM_DEFAULT_ID = 'platform-default'
-
 export interface ColorSlot {
   value: string
   usage: string

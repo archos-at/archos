@@ -7,7 +7,7 @@ import type { RevisionRef } from '@/lib/documents/revision-links'
 import type { CarriedGroup, ReviewRevision } from '../lib/review-types'
 import type { CanvasAskState } from './use-canvas-ask'
 
-export const CARRY_GROUPS_MAX = 3
+const CARRY_GROUPS_MAX = 3
 
 export function useCarriedAnnotations({
   enabled,

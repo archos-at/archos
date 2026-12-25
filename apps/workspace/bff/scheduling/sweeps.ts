@@ -34,6 +34,7 @@ import {
 import { report } from './log'
 import { runSourceMonitor } from '@/lib/base-knowledge/platform/monitor'
 import { sweepNewEditionNotices } from '@/lib/base-knowledge/office/new-edition-notice'
+import { endInboxItemsOfProjectsAwaitingPurge } from '@/lib/projects/deletion-repository'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_ROUNDS = 20
@@ -87,7 +88,7 @@ export async function reconcileRuns(): Promise<void> {
 
 export async function sweepUploads(): Promise<void> {
   const counts = await sweepUploadBatches(new Date())
-  if (counts.sealed > 0 || counts.completed > 0 || counts.failed > 0 || counts.audited > 0) {
+  if (counts.sealed > 0 || counts.completed > 0 || counts.failed > 0 || counts.audited > 0 || counts.reviewersTold > 0) {
     report(`upload sweep: ${JSON.stringify(counts)}`)
   }
 }
@@ -176,16 +177,17 @@ export async function sweepDownloadLogRetention(): Promise<void> {
 }
 
 export async function sweepCollaborationRetention(): Promise<void> {
-  const deleted = { expired: 0, grants: 0, requests: 0, inboxItems: 0 }
+  const settled = { expired: 0, grants: 0, requests: 0, inboxItems: 0, endedWithTheirProject: 0 }
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const [retention, orphans] = await Promise.all([pruneExpiredInboxItems(), sweepOrphanedCollaborationRows()])
     if (retention.deleted + orphans.grants + orphans.requests + orphans.inboxItems === 0) break
-    deleted.expired += retention.deleted
-    deleted.grants += orphans.grants
-    deleted.requests += orphans.requests
-    deleted.inboxItems += orphans.inboxItems
+    settled.expired += retention.deleted
+    settled.grants += orphans.grants
+    settled.requests += orphans.requests
+    settled.inboxItems += orphans.inboxItems
   }
-  if (Object.values(deleted).some((count) => count > 0)) report(`collaboration retention: ${JSON.stringify(deleted)}`)
+  settled.endedWithTheirProject = await endInboxItemsOfProjectsAwaitingPurge()
+  if (Object.values(settled).some((count) => count > 0)) report(`collaboration retention: ${JSON.stringify(settled)}`)
 }
 
 export async function sweepPlatformLessons(): Promise<void> {

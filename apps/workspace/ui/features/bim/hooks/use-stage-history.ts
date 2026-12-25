@@ -31,5 +31,5 @@ export function useStageHistory() {
     }
   }, [])
 
-  return { history, setHistory, collecting, pushStep, asOneStep }
+  return { history, setHistory, pushStep, asOneStep }
 }

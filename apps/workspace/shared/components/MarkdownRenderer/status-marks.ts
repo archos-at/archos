@@ -69,12 +69,19 @@ export function isStatusTone(value: unknown): value is StatusTone {
 
 const BY_LENGTH: readonly string[] = [...BY_WORD.keys()].sort((a, b) => b.length - a.length)
 
+const NEGATOR = /(?:^|\s)(?:nicht|not|nie|never|no|kein(?:e|er|en|em|es)?)(?=\s|$)/
+const NEGATOR_BEFORE = /(?:^|\s)(nicht|not)$/
+
 export function trailingStatus(sentence: string): { word: string; tone: StatusTone } | null {
   const text = normal(sentence.replace(/\[\d+\]/g, '')).replace(/[\s.!…;:,)\]]+$/, '')
   for (const word of BY_LENGTH) {
     if (text === word || text.endsWith(` ${word}`)) {
       const entry = BY_WORD.get(word)
-      if (entry) return { word, tone: entry.tone }
+      if (!entry) continue
+      const clause = text.slice(0, -word.length).split(/[.,;:!?–]/).at(-1)?.trim() ?? ''
+      if (!NEGATOR.test(clause)) return { word, tone: entry.tone }
+      const negator = NEGATOR_BEFORE.exec(clause)?.[1]
+      return negator && entry.tone === 'success' && !entry.role ? { word: `${negator} ${word}`, tone: 'destructive' } : null
     }
   }
   return null

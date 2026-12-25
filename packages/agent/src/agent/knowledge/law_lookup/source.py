@@ -34,11 +34,7 @@ class LawSource:
 
     @property
     def namespace(self) -> str:
-        return self.lookup.namespace or self.source.id
-
-    @property
-    def subdivision_short(self) -> str:
-        return self.wording.subdivision_short or self.wording.subdivision
+        return self.source.namespace
 
     @property
     def section_sign(self) -> str:

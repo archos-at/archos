@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 import os
-import time
 from collections.abc import Callable
-from functools import partial
 from typing import Any
 
 from ifc_spatial.tools_helpers import _lower
 from ifc_spatial.tools_helpers import _short
-from ifc_spatial.tools_types import ToolDef
 from ifc_spatial.tools_types import ToolError
 
 from .briefing import briefing as build_briefing
@@ -59,7 +56,6 @@ def run(fn: Callable[[], Any]) -> Any:
 
 def open_model(cache: SpatialCache, register: Callable[[SpatialModel], str], args: dict[str, Any]) -> Any:
     source = str(args.get("path") or "").strip()
-    started = time.perf_counter()
     try:
         if not source:
             raise ToolError("Eine Quelle angeben: path")
@@ -70,32 +66,11 @@ def open_model(cache: SpatialCache, register: Callable[[SpatialModel], str], arg
         raise
     except Exception as error:  # noqa: BLE001
         raise ToolError(f"Modell konnte nicht geöffnet werden: {error}") from error
-    digest = register(model)
-    return {
-        "model": _short(digest),
-        "contentHash": digest,
-        "briefing": render_briefing(model),
-        "seconds": round(time.perf_counter() - started, 3),
-        "geometry": {
-            "pass": "gelaufen" if model.geometry_seconds > 0 else "noch nicht gelaufen",
-            "note": (
-                "Der Geometrie-Pass läuft beim ersten Maß automatisch (~2 s für ein Einfamilienhaus). "
-                "Topologische Fragen brauchen ihn nicht."
-            ),
-        },
-    }
+    return {"contentHash": register(model)}
 
 
-def _open_model_tool(cache: SpatialCache, register: Callable[[SpatialModel], str]) -> ToolDef:
-    return ToolDef(name="open_model", handler=partial(open_model, cache, register))
-
-
-def _briefing_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(
-        name="briefing",
-        handler=lambda args: (
-            {"briefing": render_briefing(resolve(args.get("model")))}
-            if _lower(args.get("format")) != "json"
-            else build_briefing(resolve(args.get("model"))).to_dict()
-        ),
-    )
+def briefing_op(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
+    model = resolve(args.get("model"))
+    if _lower(args.get("format")) == "json":
+        return build_briefing(model).to_dict()
+    return {"briefing": render_briefing(model)}

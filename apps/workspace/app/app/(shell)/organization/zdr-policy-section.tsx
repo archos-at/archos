@@ -4,6 +4,7 @@ import { type FC, useState } from 'react'
 import { ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -14,7 +15,7 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { ZdrBlockedGroup, ZdrCoverage } from '@/lib/model-config/zdr-coverage'
-import { isKnownProvider } from './llm-credentials-card'
+import { isKnownProvider } from '@/lib/llm-credentials/providers'
 
 export type { ZdrBlockedGroup, ZdrCoverage }
 
@@ -28,7 +29,7 @@ export const ZdrPolicySection: FC<{
   const t = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
   const providerLabel = (id: string | null): string =>
-    isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
+    id !== null && isKnownProvider(id) ? t(`byok.providers.${id}`) : (id ?? 'BYOK')
   const [saving, setSaving] = useState(false)
   const [disableOpen, setDisableOpen] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
@@ -118,25 +119,31 @@ export const ZdrPolicySection: FC<{
         />
       </Field>
 
-      {zdrApplicable && !zdrOnly && (
-        <Alert variant="destructive" data-testid="zdr-off-banner">
-          <ShieldOff />
-          <AlertTitle>{t('models.zdrOffTitle')}</AlertTitle>
-          <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
-        </Alert>
-      )}
-      {enforced && coverage?.status === 'unknown' && (
-        <Alert variant="warning" data-testid="zdr-coverage-unknown">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
-        </Alert>
-      )}
-      {enforced && blockedCount > 0 && (
-        <Alert variant="warning" data-testid="zdr-blocked-summary">
-          <ShieldAlert />
-          <AlertDescription>{t('models.zdrBlockedSummary', { count: blockedCount })}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {zdrApplicable && !zdrOnly && (
+          <Alert variant="destructive" data-testid="zdr-off-banner">
+            <ShieldOff />
+            <AlertTitle>{t('models.zdrOffTitle')}</AlertTitle>
+            <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
+      <Arrival>
+        {enforced && coverage?.status === 'unknown' && (
+          <Alert variant="warning" data-testid="zdr-coverage-unknown">
+            <ShieldAlert />
+            <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
+      <Arrival>
+        {enforced && blockedCount > 0 && (
+          <Alert variant="warning" data-testid="zdr-blocked-summary">
+            <ShieldAlert />
+            <AlertDescription>{t('models.zdrBlockedSummary', { count: blockedCount })}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
     </div>
   )
 }

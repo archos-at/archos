@@ -451,6 +451,7 @@ class TestTheSuiteWiring:
         import http.client
         import io
         import json
+        import time
         import urllib.parse
         import urllib.request
 
@@ -466,21 +467,26 @@ class TestTheSuiteWiring:
         workspace = fixture_visual.VisualWorkspace({name: held.getvalue()})
         bff = FixtureBFF("t0ken", tmp_path / "requests.jsonl", workspace=workspace).start()
 
-        def get(path: str, token: str = "t0ken") -> bytes:
-            request = urllib.request.Request(f"{bff.url}{path}", headers={"X-Internal-Token": token})
+        def get(path: str, headers: dict[str, str]) -> bytes:
+            request = urllib.request.Request(f"{bff.url}{path}", headers=headers)
             return urllib.request.urlopen(request).read()  # noqa: S310 - loopback
+
+        internal = {"X-Internal-Token": "t0ken"}
 
         try:
             query = urllib.parse.urlencode({"collection": fixture_visual.COLLECTION, "filename": name})
-            located = json.loads(get(f"/api/internal/document-file?{query}"))
+            located = json.loads(get(f"/api/internal/document-file?{query}", internal))
             assert "storageKey" not in located and "storageBucket" not in located
+            grant = json.loads(get("/api/internal/files/grant?organizationId=org&actor=agent", internal))
+            assert grant["expiresAt"] > time.time()
+            granted = {"Authorization": f"Bearer {grant['token']}"}
             file = f"/v1/files/{located['fileId']}"
-            assert get(f"{file}/bytes") == held.getvalue()
+            assert get(f"{file}/bytes", granted) == held.getvalue()
             texts = workspace.texts[name]
-            assert json.loads(get(file))["pages"] == len(texts)
-            assert [page["text"] for page in json.loads(get(f"{file}/pages"))["pages"]] == list(texts)
-            assert Image.open(io.BytesIO(get(f"{file}/pages/1/picture?long_side=400"))).size == (400, 283)
-            for refused in (lambda: get(f"{file}/bytes", token="other"), lambda: get(f"{file}/pages/9/picture")):
+            assert json.loads(get(file, granted))["pages"] == len(texts)
+            assert [page["text"] for page in json.loads(get(f"{file}/pages", granted))["pages"]] == list(texts)
+            assert Image.open(io.BytesIO(get(f"{file}/pages/1/picture?long_side=400", granted))).size == (400, 283)
+            for refused in (lambda: get(f"{file}/bytes", internal), lambda: get(f"{file}/pages/9/picture", granted)):
                 with pytest.raises((OSError, http.client.HTTPException)):
                     refused()
         finally:

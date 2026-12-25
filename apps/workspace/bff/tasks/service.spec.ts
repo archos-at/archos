@@ -8,7 +8,6 @@ vi.mock('./repository', () => ({
   insertRun: vi.fn(),
   findRunByBackendJobId: vi.fn(),
   findRunInProject: vi.fn(),
-  listRunsInProject: vi.fn(),
   updateRun: vi.fn(),
   closeActiveRun: vi.fn(),
   listRejectedReviewsForDefinition: vi.fn(),
@@ -18,7 +17,7 @@ vi.mock('./repository', () => ({
 vi.mock('./basis-access', () => ({ readableBasis: vi.fn(async () => new Map()), sessionBasisReader: vi.fn((session: { userId: string }, projectId: string) => ({ userId: session.userId, projectId })) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/documents/agent-document', () => ({ fileAgentDocumentDraft: vi.fn() }))
 vi.mock('@/lib/documents/lifecycle', () => ({
@@ -34,7 +33,7 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { TaskRun } from '@/lib/db/schema/task-model'
@@ -110,7 +109,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   storedRow({})
   vi.mocked(repository.insertRun).mockImplementation(async (values) => ({ ...run, ...values }) as TaskRun)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(pinned)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(pinned)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
@@ -300,6 +299,25 @@ describe('completeRunForOutcome, by kind', () => {
 
     await complete(delegated(), { status: 'success', report: '# Aktenvermerk' })
     expect(transitionDocumentVersion).not.toHaveBeenCalled()
+  })
+
+  it('does not file again for a repeated report, and keeps naming the document it filed', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ filename: 'aktenvermerk.md' } as never)
+    const filed = delegated({ kind: 'revision', status: 'succeeded', filingStatus: 'filed', filedDocumentId: 'doc-7' })
+
+    const result = await complete(filed, { status: 'success', report: '# Aktenvermerk' })
+
+    expect(result.filed).toEqual({ documentId: 'doc-7', filename: 'aktenvermerk.md' })
+    expect(openDraftForRevision).not.toHaveBeenCalled()
+    expect(repository.updateRun).not.toHaveBeenCalled()
+  })
+
+  it('says in the inbox that the result could not be filed', async () => {
+    vi.mocked(fileAgentDocumentDraft).mockRejectedValue(new Error('file service 502'))
+
+    await recordRunOutcome(delegated(), { status: 'success', report: '# Aktenvermerk' })
+
+    expect(vi.mocked(emitInboxItems).mock.calls[0]?.[0]?.[0]?.payload).toMatchObject({ variant: 'not_filed', filedDocumentId: null })
   })
 
   it('writes a `revision` run over the open draft of the SAME document and submits it back', async () => {

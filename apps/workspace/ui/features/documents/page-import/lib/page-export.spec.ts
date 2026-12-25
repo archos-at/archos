@@ -33,6 +33,19 @@ describe('pageExportOf', () => {
     expect(aliases.get(`Bürohandbuch ${HANDBOOK}/Projekte ${PROJECTS}.csv`)).toBe(table?.key)
   })
 
+  it('reads quotes, commas and line breaks in a cell, drops empty rows, and takes an empty table', async () => {
+    const { pages } = await pageExportOf(
+      entriesOf({
+        [`Projekte ${PROJECTS}.csv`]: '\uFEFFName,Notiz\r\nA,"eins, ""zwei""\r\nneu"\r\n\r\n,\r\nB,\r\n',
+        [`Termine ${SCHOOL}.csv`]: '',
+      })
+    )
+    expect(pages.map(({ table }) => table)).toEqual([
+      { headers: ['Name', 'Notiz'], rows: [['A', 'eins, "zwei"\nneu'], ['B', '']] },
+      { headers: [], rows: [] },
+    ])
+  })
+
   it('leaves out the folder that only wraps the export', async () => {
     const wrapped = Object.fromEntries(Object.entries(EXPORT_FILES).map(([path, text]) => [`Private & Shared/${path}`, text]))
     expect(shapeOf(await pageExportOf(entriesOf(wrapped)))).toEqual(shapeOf(await pageExportOf(entriesOf(EXPORT_FILES))))

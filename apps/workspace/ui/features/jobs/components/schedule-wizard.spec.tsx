@@ -22,7 +22,14 @@ vi.mock('@/adapters/api/jobs-client', async (importOriginal) => {
   }
 })
 
+const listInvocableSkills = vi.fn()
+vi.mock('@/adapters/api/skills-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/adapters/api/skills-client')>()),
+  listInvocableSkills: (...args: unknown[]) => listInvocableSkills(...args),
+}))
+
 import { toast } from 'sonner'
+import { formatAbsoluteTime } from '@/lib/format'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 vi.mock('@/adapters/api/data-sources-client', () => ({
@@ -37,11 +44,35 @@ beforeEach(() => {
   createJob.mockReset().mockResolvedValue({ id: 'job-new' })
   updateJob.mockReset().mockResolvedValue({ id: 'job-new' })
   runJob.mockReset().mockResolvedValue({})
+  listInvocableSkills.mockReset().mockResolvedValue([])
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+const storedJob = {
+  id: 't1',
+  projectId: 'p1',
+  name: 'Honorar prüfen',
+  prompt: 'Prüfe das Honorar.',
+  skillName: null,
+  output: 'chat',
+  dataSources: null,
+  grounding: { documents: [], guidelines: [], hiddenDocuments: 0 },
+  pinnedAt: null,
+  templateId: null,
+  template: null,
+  enabled: true,
+  scheduleCron: null,
+  scheduleTimezone: 'Europe/Vienna',
+  dueAt: null,
+  nextRunAt: null,
+  lastRunAt: null,
+  createdBy: 'u1',
+  createdAt: '2026-11-20T09:00:00.000Z',
+  updatedAt: '2026-11-20T09:00:00.000Z',
+} satisfies TaskView
 
 function wizard() {
   const onSaved = vi.fn()
@@ -60,6 +91,13 @@ describe('step 1 — one required answer', () => {
     expect(next()).toBeDisabled()
     await user.type(screen.getByLabelText(/The request/), 'Prüfe die Brandschutzpunkte')
     expect(next()).toBeEnabled()
+  })
+
+  test('a slash offers the skills of the task’s project', async () => {
+    listInvocableSkills.mockImplementation(async (projectId?: string) => (projectId === 'p1' ? [{ name: 'handover', description: 'Hands a phase over.', origin: 'org' }] : []))
+    const { user } = wizard()
+    await user.type(screen.getByLabelText(/The request/), '/hand')
+    expect(await screen.findByText('Hands a phase over.')).toBeInTheDocument()
   })
 
   test('moving on accepts the proposed name', async () => {
@@ -373,5 +411,73 @@ describe('by keyboard', () => {
     await user.keyboard('{ArrowRight>}')
     await waitFor(() => expect(screen.getByRole('radio', { name: /^Manual only/ })).toBeChecked())
     await user.keyboard('{/ArrowRight}')
+  })
+})
+
+describe('saving only what the reader confirmed', () => {
+  async function toSchedule(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
+    await user.click(next())
+  }
+
+  test('Enter in the name field does not save from the first step', async () => {
+    const { user } = wizard()
+    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
+    await user.type(screen.getByLabelText(/^Name/), 'Mein Name{Enter}')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(createJob).not.toHaveBeenCalled()
+  })
+
+  test('a one-off without a date goes no further', async () => {
+    const { user } = wizard()
+    await toSchedule(user)
+    await user.click(screen.getByTestId('cadence-once'))
+    await user.clear(screen.getByLabelText(/Date and time/))
+    expect(next()).toBeDisabled()
+    expect(screen.getByTestId('wizard-next-reason')).toHaveTextContent('Choose a date and time')
+  })
+
+  test('a refused schedule forgets that the reader asked to run at once', async () => {
+    const user = userEvent.setup()
+    render(
+      <ScheduleWizard projectId="p1" job={{ ...storedJob, scheduleCron: '*/7 * * * *' }} onSaved={vi.fn()} onCancel={vi.fn()} />,
+    )
+    await user.click(next())
+    await user.clear(document.getElementById('schedule-cron') as HTMLInputElement)
+    await user.type(document.getElementById('schedule-cron') as HTMLInputElement, 'x')
+    await user.click(next())
+    await user.click(screen.getByTestId('wizard-save-and-run'))
+    await user.clear(document.getElementById('schedule-cron') as HTMLInputElement)
+    await user.type(document.getElementById('schedule-cron') as HTMLInputElement, '0 6 * * 1')
+    await user.click(next())
+    await user.click(document.querySelector('[data-attr="job-save"]') as HTMLElement)
+    await waitFor(() => expect(updateJob).toHaveBeenCalledTimes(1))
+    expect(runJob).not.toHaveBeenCalled()
+  })
+
+  test('the review names a one-off in the time zone it prints beside it', async () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Tokyo' ? 'America/New_York' : 'Asia/Tokyo'
+    const due = new Date(2027, 5, 1, 9, 0)
+    render(
+      <ScheduleWizard
+        projectId="p1"
+        job={{ ...storedJob, scheduleCron: null, dueAt: due.toISOString(), scheduleTimezone: zone }}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+    const user = userEvent.setup()
+    await user.click(next())
+    await user.click(next())
+    expect(screen.getByTestId('wizard-step-review')).toHaveTextContent(`${formatAbsoluteTime(due.toISOString(), 'en', zone)} · ${zone}`)
+  })
+})
+
+describe('the guideline picker', () => {
+  test('a failed search is not shown as nothing found', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 500 }))
+    const { user } = wizard()
+    await user.click(screen.getByTestId('grounding-norm'))
+    expect(await screen.findByText('The guidelines could not be searched.')).toBeInTheDocument()
   })
 })

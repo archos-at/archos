@@ -21,7 +21,6 @@ vi.mock('./audience', async (original) => ({
 }))
 vi.mock('@/lib/conversations/restricted-use', () => ({
   conversationRecord: vi.fn(async () => state.record),
-  sourceFoldersOf: vi.fn(async (_org: string, _project: unknown, collections: string[]) => collections.map((c) => `folder:${c}`)),
 }))
 vi.mock('@/lib/turns/feature-entitlement', () => ({
   featureEntitlement: vi.fn(async () => ({ tasks: true, licensedText: false })),
@@ -54,7 +53,7 @@ vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({
 
 import { buildCollectionScopeFromRequest } from '@/lib/retrieval-scope/collection-scope-request'
 import { resolveConversationContext, resolveConversationScope, resolveRunConversationContext } from './resolve'
-import { conversationRecord, sourceFoldersOf } from '@/lib/conversations/restricted-use'
+import { conversationRecord } from '@/lib/conversations/restricted-use'
 import { featureEntitlement } from '@/lib/turns/feature-entitlement'
 
 const OWNER = 'user_owner'
@@ -97,7 +96,7 @@ describe('resolveConversationContext', () => {
   it('takes a held audience instead of reading again', async () => {
     const held = row({ grantees: ['user_ina'], version: 5 })
 
-    const context = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' }, { audience: { tx: {} as never, row: held } })
+    const context = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' }, { audience: { row: held } })
 
     expect(state.reads).toBe(0)
     expect(context.audience).toMatchObject({ solo: false, version: 5 })
@@ -191,7 +190,6 @@ describe('resolveConversationContext', () => {
     state.rows = [row({ projectId: 'p1' })]
     const confined = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
     expect(confined.may.restrictedCollections).toEqual(['proj_p1_restricted'])
-    expect(confined.may.projectMemory.readableFolderIds).toEqual(['folder:proj_p1_restricted'])
     expect(confined.may.features).toEqual({ deepResearch: false, tasks: false })
 
     state.rows = [row()]
@@ -260,7 +258,7 @@ describe('resolveConversationContext', () => {
     expect(run.may.restrictedCollections).toEqual([])
   })
 
-  it('resolves only the scope for the socket upgrade: no record, entitlement or folder reads', async () => {
+  it('resolves only the scope for the socket upgrade: no record or entitlement reads', async () => {
     state.rows = [row({ projectId: 'p1' })]
 
     const scope = await resolveConversationScope(session, { conversationId: 's_c', kind: 'chat' })
@@ -268,7 +266,6 @@ describe('resolveConversationContext', () => {
     expect(scope.shelves.map((entry) => entry.collection)).toContain('proj_p1')
     expect(conversationRecord).not.toHaveBeenCalled()
     expect(featureEntitlement).not.toHaveBeenCalled()
-    expect(sourceFoldersOf).not.toHaveBeenCalled()
   })
 
   it('decides a run in its chat, reading the row once, and without it when the chat is in another project or in none', async () => {

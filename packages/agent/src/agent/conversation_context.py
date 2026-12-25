@@ -42,10 +42,6 @@ def register_context_appender(appender: ContextAppender | None) -> None:
     _appender = appender
 
 
-def get_context_appender() -> ContextAppender | None:
-    return _appender
-
-
 async def append_conversation_context(thread_id: str | None, text: str) -> bool:
     if not thread_id or not text:
         return False

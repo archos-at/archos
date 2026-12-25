@@ -14,8 +14,6 @@ import yaml
 
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
-GRANDFATHERED_NAMES: set[str] = set()
-
 MAX_DESCRIPTION_CHARS = 1024
 
 BUNDLE_DIRS = ("references", "scripts", "templates", "assets")
@@ -91,7 +89,7 @@ def validate_skill(skill_dir: Path, report: Report) -> None:
     else:
         if name != dir_name:
             report.fail(dir_name, f"frontmatter name '{name}' does not match directory '{dir_name}'")
-        if name not in GRANDFATHERED_NAMES and not NAME_RE.match(name):
+        if not NAME_RE.match(name):
             report.fail(dir_name, f"name '{name}' must be lowercase-hyphenated")
 
     description = frontmatter.get("description")

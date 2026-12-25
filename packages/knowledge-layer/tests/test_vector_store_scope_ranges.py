@@ -39,7 +39,7 @@ class TestRangeOperators:
         assert [condition.range for condition in _conditions(flt)] == [models.Range(gte=4), models.Range(lte=6)]
 
     def test_a_range_on_a_keyword_field_raises(self):
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"file_name": {"$gte": "a"}})
 
     def test_a_range_needs_a_number(self):
@@ -63,7 +63,7 @@ class TestTenancy:
     def test_a_range_cannot_stand_in_for_the_scope(self):
         with pytest.raises(ValueError, match="at least one non-empty scope"):
             scope_filter([], {"reading_order": {"$gte": 0}})
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"scope": {"$gte": 0}})
 
 

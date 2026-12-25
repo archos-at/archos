@@ -19,9 +19,8 @@ from agent.common.platform_lessons import render_lessons_block
 from agent.common.prompt_caching import CACHE_CONTROL_FIELD
 from agent.core.deep.context import ChatTurnContext
 from agent.knowledge.project_memory import turn_personal_memory
+from agent.skills import SKILLS_ROOT
 from agent.skills.runtime import SkillRuntime
-
-SKILLS_SECTION = "/skills/"
 
 PERSONAL_MEMORY_KEY = "personal_memory"
 SKILLS_KEY = "skill_runtime"
@@ -170,7 +169,7 @@ def _part(part_id: str, path: str, render: Callable[[ChatTurnContext], str], *va
 
 
 HEAD_PARTS: tuple[HeadPart, ...] = (
-    _part("office.skills", SKILLS_SECTION, _skills, stable=True),
+    _part("office.skills", SKILLS_ROOT, _skills, stable=True),
     _part(
         "office.folders", f"{CONTEXT_ROOT}office/folders.md", _office_folders, "office_folder_descriptions", stable=True
     ),
@@ -206,7 +205,6 @@ HEAD_PARTS: tuple[HeadPart, ...] = (
     _part("conversation.run", f"{CONTEXT_ROOT}conversation/run.md", _run, "conversation_run", stable=False),
     _part(PERSONAL, f"{CONTEXT_ROOT}me/memory.md", _personal, "personal_memory", stable=False),
 )
-HEAD_VALUES = frozenset().union(*(part.values for part in HEAD_PARTS))
 PARTS = {part.id: part for part in HEAD_PARTS}
 _ORDER = {part.id: index for index, part in enumerate(HEAD_PARTS)}
 
@@ -239,7 +237,8 @@ EMPTY = _digest("")
 
 
 def is_head(message: BaseMessage) -> bool:
-    return isinstance((getattr(message, "additional_kwargs", None) or {}).get(HEAD_TAG), dict)
+    tags = getattr(message, "additional_kwargs", None) or {}
+    return isinstance(tags.get(HEAD_TAG), dict) and isinstance(tags.get(BLOCKS_TAG), list)
 
 
 def delivered_head(stored: Sequence[BaseMessage]) -> dict[str, str] | None:
@@ -316,11 +315,7 @@ def head_messages(context: ChatTurnContext, stored: Sequence[BaseMessage]) -> li
 
 
 def _blocks_of(message: BaseMessage) -> list[tuple[str, Any]]:
-    content = message.content if isinstance(message.content, list) else [message.content]
-    ids = (message.additional_kwargs or {}).get(BLOCKS_TAG)
-    if not isinstance(ids, list) or len(ids) != len(content):
-        return [("legacy", block) for block in content]
-    return list(zip(ids, content, strict=True))
+    return list(zip(message.additional_kwargs[BLOCKS_TAG], message.content, strict=True))
 
 
 def _block_text(block: Any) -> str:
@@ -353,17 +348,9 @@ def consolidated_head(messages: Sequence[BaseMessage]) -> HumanMessage | None:
     digests = {key: value for message in heads for key, value in message.additional_kwargs[HEAD_TAG].items()}
     blocks = [(part_id, block) for message in heads for part_id, block in _blocks_of(message)]
     texts = {part_id: _part_text(block) for part_id, block in blocks if part_id in PARTS}
-    legacy = [_block_text(block) for part_id, block in blocks if part_id == "legacy"]
     texts = {part_id: text for part_id, text in texts.items() if text != EMPTIED and digests.get(part_id) != EMPTY}
     digests = {part_id: digest for part_id, digest in digests.items() if part_id not in PARTS or part_id in texts}
-    if not texts and not legacy:
-        return None
-    head = head_message(texts, digests)
-    if not legacy:
-        return head
-    blocks = [*head.content, *(_text(text) for text in legacy)]
-    ids = [*head.additional_kwargs[BLOCKS_TAG], *("legacy" for _ in legacy)]
-    return HumanMessage(content=blocks, additional_kwargs={HEAD_TAG: digests, BLOCKS_TAG: ids})
+    return head_message(texts, digests) if texts else None
 
 
 def summary_with_head(head: HumanMessage | None, summary: HumanMessage) -> HumanMessage:
@@ -377,18 +364,11 @@ def summary_with_head(head: HumanMessage | None, summary: HumanMessage) -> Human
 
 
 def _holds_personal(message: BaseMessage) -> bool:
-    if not is_head(message):
-        return False
-    digests = message.additional_kwargs[HEAD_TAG]
-    legacy = any(key.endswith("#personal") and digest != EMPTY for key, digest in digests.items())
-    return legacy or any(part_id == PERSONAL for part_id, _ in _blocks_of(message))
+    return is_head(message) and any(part_id == PERSONAL for part_id, _ in _blocks_of(message))
 
 
 def _without_personal(message: BaseMessage) -> BaseMessage | None:
-    pairs = _blocks_of(message)
-    if any(part_id == "legacy" for part_id, _ in pairs):
-        return None
-    kept = [(part_id, block) for part_id, block in pairs if part_id != PERSONAL]
+    kept = [(part_id, block) for part_id, block in _blocks_of(message) if part_id != PERSONAL]
     if not any(part_id in PARTS or part_id == SUMMARY_BLOCK for part_id, _ in kept):
         return None
     digests = {key: value for key, value in message.additional_kwargs[HEAD_TAG].items() if key != PERSONAL}
@@ -422,8 +402,7 @@ def withdraw_personal(
             changes.append(message.model_copy(update={"content": "", "additional_kwargs": {}}))
     rewritten = None
     if isinstance(summary, BaseMessage) and _holds_personal(summary):
-        stripped = _without_personal(summary)
-        rewritten = {**event, "summary_message": stripped or summary.model_copy(update={"content": ""})}
+        rewritten = {**event, "summary_message": _without_personal(summary)}
     if not changes and rewritten is None:
         return None
     return Withdrawal(changes, rewritten)

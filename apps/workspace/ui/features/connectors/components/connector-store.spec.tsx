@@ -7,7 +7,7 @@ const leaveForSignIn = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/connectors-client', () => api)
 vi.mock('../lib/leave-for-sign-in', () => ({ leaveForSignIn }))
 
-import type { ConnectorDirectory, DirectoryEntry } from '@/lib/connectors/wire'
+import type { ConnectorDirectory, ConnectorView, DirectoryEntry } from '@/lib/connectors/wire'
 import { CONNECTOR_FIXTURES, CONNECTOR_IDS, DIRECTORY_ENTRIES, directoryFixture } from '../fixtures'
 import { AddConnectorDialog } from './add-connector-dialog'
 
@@ -19,12 +19,12 @@ const answers = (byQuery: Record<string, ConnectorDirectory>): void => {
   api.searchDirectory.mockImplementation(async ({ query = '' }: { query?: string }) => byQuery[query] ?? directoryFixture({ entries: [] }))
 }
 
-function open(): void {
+function open(connectors: ConnectorView[] = Object.values(CONNECTOR_FIXTURES)): void {
   render(
     <AddConnectorDialog
       adding={{ isOpen: true, start: 'store', again: null, attempt: 1, open: vi.fn(), close: vi.fn() }}
       forOffice={false}
-      connectors={Object.values(CONNECTOR_FIXTURES)}
+      connectors={connectors}
       onAdded={onAdded}
       onListChanged={vi.fn()}
       onOpenConnector={onOpenConnector}
@@ -70,6 +70,14 @@ describe('browsing', () => {
       'https://majestic.com/reports/majestic-million',
       'https://creativecommons.org/licenses/by/3.0/',
     ])
+  })
+
+  test('one of the office is marked for a member too, who sees only the start of its address', async () => {
+    answers({ '': directoryFixture({ entries: [{ ...schedule, connectorId: CONNECTOR_IDS.surveying }] }) })
+    open([{ ...CONNECTOR_FIXTURES.surveying, url: new URL(schedule.url).origin }])
+
+    await userEvent.click(await screen.findByRole('button', { name: `${schedule.title} ${schedule.domain} Added` }))
+    expect(onOpenConnector).toHaveBeenCalledWith(CONNECTOR_IDS.surveying)
   })
 
   test('one the person has already is marked and opens instead of being added again', async () => {
@@ -171,6 +179,18 @@ describe('an address of one’s own', () => {
     expect(addressField()).toHaveValue('')
   })
 
+  test.each([
+    ['mcp.office.example', 'https://mcp.office.example/'],
+    ['plan', ''],
+  ])('starts with a host that was searched for: %j', async (typed, address) => {
+    open()
+    await userEvent.click(field())
+    await userEvent.paste(typed)
+    await userEvent.click(own())
+
+    expect(addressField()).toHaveValue(address)
+  })
+
   test('the way back leads to the services as they were, without asking again', async () => {
     api.searchDirectory
       .mockResolvedValueOnce(directoryFixture({ entries: [schedule], more: true }))
@@ -186,19 +206,23 @@ describe('an address of one’s own', () => {
     expect(api.searchDirectory).toHaveBeenCalledTimes(2)
   })
 
-  test('typed into the search it is offered first, and the directory is not asked for it', async () => {
+  test('typed into the search it is offered first, and the services of its host come below it', async () => {
+    answers({ '': directoryFixture(), 'mcp.office.example': directoryFixture({ entries: [drawings, costs], more: true }) })
     open()
     await waitFor(() => expect(cards()).not.toHaveLength(0))
     await userEvent.click(field())
     await userEvent.paste('mcp.office.example/mcp')
 
     const offer = screen.getByRole('button', { name: 'Add this address https://mcp.office.example/mcp' })
-    expect(announced()).toHaveTextContent('Add this address: https://mcp.office.example/mcp')
+    expect(announced()).toHaveTextContent(/^Add this address: https:\/\/mcp\.office\.example\/mcp$/)
     expect(cards()).toHaveLength(0)
     await userEvent.keyboard('{ArrowDown}')
     expect(offer).toHaveFocus()
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(api.searchDirectory.mock.calls.map(([query]) => query)).toEqual([{ query: '' }])
+    await waitFor(() => expect(shownIds()).toEqual([drawings.id, costs.id]))
+    expect(offer.compareDocumentPosition(cards()[0] as HTMLElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(announced()).toHaveTextContent('Add this address: https://mcp.office.example/mcp. Showing 2 services for “mcp.office.example”')
+    expect(screen.getByTestId('connector-store-source')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled()
 
     await userEvent.keyboard('{Enter}')
     expect(addressField()).toHaveValue('https://mcp.office.example/mcp')
@@ -206,6 +230,51 @@ describe('an address of one’s own', () => {
     await userEvent.click(screen.getByTestId('connector-form-back'))
     expect(field()).toHaveValue('mcp.office.example/mcp')
     expect(screen.getByTestId('connector-store-address')).toHaveFocus()
+  })
+
+  test.each<[string, () => void]>([
+    ['while the services load', () => api.searchDirectory.mockReturnValue(new Promise(() => {}))],
+    ['where they could not be loaded', () => api.searchDirectory.mockRejectedValue(new Error('offline'))],
+    ['where none fits', () => answers({})],
+    ['where they have not been read yet', () => answers({ 'mcp.office.example': directoryFixture({ entries: [], readAt: null }) })],
+  ])('stands alone %s', async (_, given) => {
+    open()
+    await waitFor(() => expect(cards()).not.toHaveLength(0))
+    given()
+    await userEvent.click(field())
+    await userEvent.paste('mcp.office.example/mcp')
+    await waitFor(() => expect(api.searchDirectory).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(announced()).toHaveTextContent(/^Add this address: https:\/\/mcp\.office\.example\/mcp$/)
+    expect(screen.getByTestId('connector-store-address')).toBeEnabled()
+    expect(cards()).toHaveLength(0)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('connector-store-source')).not.toBeInTheDocument()
+  })
+
+  test('is not told to the directory beyond its host, as keys can stand in the rest', async () => {
+    open()
+    await userEvent.click(field())
+    await userEvent.paste('https://me:secret@mcp.office.example:8443/secret/mcp?key=secret#secret')
+
+    await waitFor(() => expect(api.searchDirectory).toHaveBeenCalledTimes(2))
+    expect(api.searchDirectory).toHaveBeenLastCalledWith({ query: 'mcp.office.example' }, expect.any(AbortSignal))
+    expect(JSON.stringify(api.searchDirectory.mock.calls)).not.toContain('secret')
+  })
+
+  test('keeps its place above more services, of which the first new one has the focus', async () => {
+    open()
+    await waitFor(() => expect(cards()).not.toHaveLength(0))
+    api.searchDirectory
+      .mockResolvedValueOnce(directoryFixture({ entries: [schedule], more: true }))
+      .mockResolvedValueOnce(directoryFixture({ entries: [costs, drawings] }))
+    await userEvent.click(field())
+    await userEvent.paste('mcp.office.example/mcp')
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+
+    await waitFor(() => expect(shownIds()).toEqual([schedule.id, costs.id, drawings.id]))
+    expect(cards()[1]).toHaveFocus()
   })
 
   test('is taken whole, however long, and Enter in the search is enough', async () => {
@@ -218,17 +287,16 @@ describe('an address of one’s own', () => {
     expect(addressField()).toHaveValue(address)
   })
 
-  test('a name typed after it is searched for again, and only the name', async () => {
+  test('a name typed after it is searched for again', async () => {
     open()
     await waitFor(() => expect(cards()).not.toHaveLength(0))
     await userEvent.click(field())
     await userEvent.paste('mcp.office.example/mcp')
-    await new Promise((resolve) => setTimeout(resolve, 300))
     await userEvent.clear(field())
     await userEvent.paste('plan')
 
     await waitFor(() => expect(shownIds()).toEqual([drawings.id]))
-    expect(api.searchDirectory.mock.calls.map(([{ query }]) => query).filter(Boolean)).toEqual(['plan'])
+    expect(screen.queryByTestId('connector-store-address')).not.toBeInTheDocument()
   })
 })
 
@@ -334,7 +402,7 @@ describe('adding one from the store', () => {
 
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith(added))
     expect(api.addConnector).toHaveBeenCalledWith(expect.objectContaining({ url: costs.url, signIn: 'key' }))
-    expect(api.signInToConnector).toHaveBeenCalledWith(added.id, 'k-1')
+    expect(api.signInToConnector).toHaveBeenCalledWith(added.id, 'k-1', expect.any(AbortSignal))
   })
 
   test('the way back leads to the same search', async () => {
@@ -348,5 +416,26 @@ describe('adding one from the store', () => {
     expect(field()).toHaveValue('plan')
     expect(shownIds()).toEqual([drawings.id])
     expect(cards()[0]).toHaveFocus()
+  })
+
+  test('what was typed for a service is still there after a look at the others', async () => {
+    await choose(costs)
+    await userEvent.type(screen.getByLabelText('Name'), ' 2')
+    await userEvent.type(screen.getByLabelText('Your API key'), 'k-1')
+    await userEvent.click(screen.getByTestId('connector-form-back'))
+    await userEvent.click(screen.getByRole('button', { name: `${costs.title} ${costs.domain}` }))
+
+    expect(screen.getByLabelText('Name')).toHaveValue(`${costs.title} 2`)
+    expect(screen.getByLabelText('Your API key')).toHaveValue('k-1')
+  })
+
+  test('another service starts with its own name and no key', async () => {
+    await choose(costs)
+    await userEvent.type(screen.getByLabelText('Your API key'), 'k-1')
+    await userEvent.click(screen.getByTestId('connector-form-back'))
+    await userEvent.click(screen.getByRole('button', { name: `${drawings.title} ${drawings.domain}` }))
+
+    expect(screen.getByLabelText('Name')).toHaveValue(drawings.title)
+    expect(screen.queryByLabelText('Your API key')).not.toBeInTheDocument()
   })
 })

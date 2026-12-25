@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from 'react'
 import { FolderOpen } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useTranslations } from '@/i18n'
@@ -43,7 +44,7 @@ export function BriefSliceListing({
 }: BriefSliceListingProps): ReactNode {
   const t = useTranslations(filesCopy)
   return (
-    <div className={CONTENT_MAX} data-testid="folder-brief-slice">
+    <div className={cn(CONTENT_MAX, 'arrives')} data-testid="folder-brief-slice">
       <div className="flex items-center gap-2 px-4 pt-4">
         <p className="text-foreground min-w-0 flex-1 truncate text-sm font-medium">{slice.label}</p>
         <Button type="button" variant="secondary" size="sm" onClick={slice.onClear} data-testid="folder-brief-slice-clear">

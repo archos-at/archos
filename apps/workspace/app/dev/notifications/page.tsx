@@ -113,7 +113,7 @@ export default function NotificationsDevPage(): JSX.Element {
   })
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main data-testid="notifications-preview" className="mx-auto flex max-w-3xl flex-col gap-10 p-4 text-foreground sm:p-8">
         {view !== 'inbox' && (
           <>

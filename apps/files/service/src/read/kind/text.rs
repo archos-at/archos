@@ -1,5 +1,5 @@
 use super::page_words::page_words;
-use super::{Rows, blank, table_pages};
+use super::{ROWS_PER_PAGE, Rows, blank, table_pages};
 use crate::read::understanding::transcribe;
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 use reader::Page;
@@ -50,7 +50,7 @@ pub(crate) fn text_pages(name: &str, bytes: &[u8]) -> Vec<Page> {
     let text = decoded(bytes);
     let ending = super::ending(name);
     match ending.as_str() {
-        "csv" | "tsv" => table_pages(None, &table_rows(&text, ending == "tsv"), &mut 1),
+        "csv" | "tsv" => table_pages(None, &table_rows(&text, ending == "tsv"), ROWS_PER_PAGE, &mut 1),
         "md" | "markdown" => prose_pages(&page_words(&text)),
         _ => prose_pages(&text),
     }

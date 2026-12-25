@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import Link from 'next/link'
 import { ChevronDown, CircleAlert, Loader2, MessageCircleDashed, MessageCircleQuestion, MoreHorizontal, PencilLine, Trash2, Users } from 'lucide-react'
 
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { AnimatePresence, motion, motionSnap, springGlide, useIconSwapTransition, useMotionToken } from '@/components/motion'
 import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -150,16 +151,18 @@ function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailCh
 
 function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: string | null, by: 'keys' | 'leaving') => void }): JSX.Element {
   const t = useTranslations(navCopy)
-  const [title, setTitle] = useState(chat.title)
+  const [openedTitle] = useState(chat.title)
+  const [title, setTitle] = useState(openedTitle)
+  const typed = title === openedTitle ? null : title
   return (
     <input
       autoFocus
       value={title}
       onChange={(event) => setTitle(event.target.value)}
       onFocus={(event) => event.target.select()}
-      onBlur={() => onDone(title, 'leaving')}
+      onBlur={() => onDone(typed, 'leaving')}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') onDone(title, 'keys')
+        if (event.key === 'Enter') onDone(typed, 'keys')
         if (event.key === 'Escape') onDone(null, 'keys')
       }}
       aria-label={t('chatRenameInput')}
@@ -208,6 +211,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   const fade = useMotionToken(motionSnap)
   const [firstIds] = useState(() => new Set(chats.items.map((chat) => chat.id)))
   const listRef = useRef<HTMLUListElement>(null)
+  useSwapFade(listRef, collapsed)
   const renamedByKeys = useRef<string | null>(null)
   useEffect(() => {
     const id = renamedByKeys.current
@@ -223,7 +227,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   }
   if (chats.items.length === 0 && !chats.loading) return null
   return (
-    <section aria-label={t('recentChats')} className={cn('mt-8 max-md:mt-4 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
+    <section aria-label={t('recentChats')} className={cn('arrives mt-8 max-md:mt-4 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
       {/* The heading is the fold: the chevron points down while the list is open and right while it is folded. */}
       <h2 className="shrink-0">
         <button

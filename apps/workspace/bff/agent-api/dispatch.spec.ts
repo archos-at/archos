@@ -11,7 +11,7 @@ import {
   isRedirectBody,
 } from './dispatch'
 import type { AgentOperation, RouteHandler } from './operation'
-import { MAX_UPLOAD_BYTES, rawBodySchema, uploadBodySchema, uploadBodySchemaWith } from './upload-wire'
+import { MAX_UPLOAD_BYTES, rawBodySchema, uploadBodySchemaWith } from './upload-wire'
 import { z } from 'zod'
 
 const session = {
@@ -240,7 +240,7 @@ describe('a multipart upload', () => {
 
   it('refuses a file that is not base64 before the route runs', async () => {
     let ran = false
-    const op = operation(async () => ((ran = true), Response.json({})), { method: 'POST', body: uploadBodySchema, bodyEncoding: 'multipart' })
+    const op = operation(async () => ((ran = true), Response.json({})), { method: 'POST', body: uploadBodySchemaWith({}), bodyEncoding: 'multipart' })
     await expect(
       callOperation(op, { body: { files: [{ name: 'a', contentBase64: 'not base64!!' }] } }, session),
     ).rejects.toThrow(/contentBase64/)
@@ -249,9 +249,9 @@ describe('a multipart upload', () => {
 
   it('refuses a second file and a file over the cap', () => {
     const one = { name: 'a', contentBase64: base64Of('x') }
-    expect(uploadBodySchema.safeParse({ files: [one, one] }).success).toBe(false)
+    expect(uploadBodySchemaWith({}).safeParse({ files: [one, one] }).success).toBe(false)
     const tooBig = 'A'.repeat(Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 4)
-    expect(uploadBodySchema.safeParse({ files: [{ name: 'a', contentBase64: tooBig }] }).success).toBe(false)
+    expect(uploadBodySchemaWith({}).safeParse({ files: [{ name: 'a', contentBase64: tooBig }] }).success).toBe(false)
   })
 })
 

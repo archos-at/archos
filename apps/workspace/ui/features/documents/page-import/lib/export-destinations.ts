@@ -1,3 +1,4 @@
+import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { exportIdIn, exportedFilename, exportedName, nameKey } from './exported-name'
 import { pathKey, type ExportedFile, type ExportedPage, type PageExport } from './page-export'
 
@@ -43,6 +44,12 @@ function pageIdIn(target: string): string | null {
   const last = decoded(target.split(/[?#]/)[0] as string).split('/').pop() ?? ''
   const { stem, extension } = exportedFilename(last)
   return ['', '.md', '.csv'].includes(extension) ? exportIdIn(stem) : null
+}
+
+/** Whether a value reads as the path of a file in the export, not as words with a slash in them. */
+export function readsAsFilePath(value: string): boolean {
+  const path = decoded(value.trim())
+  return path.includes('/') && (exportIdIn(path) !== null || mimeTypeForFileName(path) !== '')
 }
 
 type Found = Extract<Destination, { kind: 'page' | 'file' }>

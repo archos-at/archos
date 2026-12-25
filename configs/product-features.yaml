@@ -31,7 +31,7 @@ features:
     uses:
       - event: project_setup_completed
     agent_tools: [intake_needs, record_values, finish_intake]
-    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept, intake-answer-open, setup-start-ask, setup-start-question, setup-start-profile, setup-start-leave, setup-start-back, setup-start-site-later, setup-start-site-save, profile-contested-take, profile-contested-open, profile-gaps-toggle, profile-gap-answer]
+    clicks: [intake-next, intake-back, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept, intake-answer-open, setup-start-ask, setup-start-question, setup-start-profile, setup-start-leave, setup-start-back, setup-start-site-later, setup-start-site-save, profile-contested-take, profile-contested-open, profile-gaps-toggle, profile-gap-answer]
   - id: projects.settings
     capability: Projects
     label: Steckbrief, Status, ähnliche Projekte
@@ -194,7 +194,7 @@ features:
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
     agent_tools: [annotation_create, annotation_list, canvas__mark, canvas__marks, ops__annotation_create]
-    clicks: [project-start-points-open, inline-annotate, plan-frame-annotate, answer-as-annotation, answer-excerpt-hand-over, hand-over-submit, hand-over-cancel, hand-over-again, handed-point-open, issue-assignee, open-points-issue-open, issue-open-chat, issue-resolve, issue-dismiss, issue-reopen, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-take, review-photo-retry, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
+    clicks: [project-start-points-open, inline-annotate, agent-mark-show, plan-frame-annotate, answer-as-annotation, answer-excerpt-hand-over, hand-over-submit, hand-over-cancel, hand-over-again, handed-point-open, issue-assignee, open-points-issue-open, issue-open-chat, issue-resolve, issue-dismiss, issue-reopen, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-take, review-photo-retry, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
   - id: docs.review_meetings
     capability: Documents and the Ablage
     label: Review meetings and minutes

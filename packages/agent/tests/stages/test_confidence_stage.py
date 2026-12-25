@@ -116,8 +116,8 @@ async def test_an_answer_with_no_check_runs_no_stage(frames, durable):
     assert [frame for frame in frames if frame[2].stage == "confidence"] == [] and durable == []
 
 
-async def test_a_handed_off_turn_runs_no_stage(frames, durable):
-    outcome = await _confidence_outcome(_facts(_deferred(stub_judge("high")), run_id="run_1"))
+async def test_a_turn_that_ended_in_an_error_runs_no_stage(frames, durable):
+    outcome = await _confidence_outcome(_facts(_deferred(stub_judge("high")), routing_decision="error"))
 
     assert outcome.status == "skipped" and outcome.reason == "no_answer"
 

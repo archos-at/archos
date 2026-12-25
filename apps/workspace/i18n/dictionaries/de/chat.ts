@@ -97,9 +97,6 @@ export const chat: typeof en.chat = {
     placeholderPersonal: 'Fragen Sie {productName} etwas …',
     placeholderSubject: 'Frage stellen …',
     placeholderResting: 'Weiterfragen …',
-    sources: 'Datengrundlage',
-    sourcesAria: 'Datengrundlage – {enabled} von {total} Quellen aktiv. Öffnet die Datenquellen.',
-    sourcesActiveMobile: '{count, plural, one {# Quelle} other {# Quellen}} aktiv',
   },
   dictation: {
     start: 'Diktieren',
@@ -245,7 +242,6 @@ export const chat: typeof en.chat = {
     pages: 'S. {pages}',
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
-    more: '+{count} weitere',
     showAll: 'Alle {count} Quellen zeigen',
     sheetDescription: 'Alle Quellen, die diese Antwort zitiert.',
     count: '{count, plural, one {# Quelle} other {# Quellen}}',
@@ -258,6 +254,7 @@ export const chat: typeof en.chat = {
     copyCitationAria: 'Zitat kopieren: {label}',
     copyFailed: 'Das Zitat konnte nicht kopiert werden.',
     citeAll: 'Zitieren',
+    copiedAsPlainList: 'Der Export als {format} ist fehlgeschlagen. Stattdessen wurde eine einfache Quellenliste kopiert.',
     citeAsLabel: 'Alle Quellen kopieren als',
     formats: {
       quotes: { label: 'Zitiertext', hint: 'Die belegten Sätze, als Liste' },
@@ -348,7 +345,6 @@ export const chat: typeof en.chat = {
   answerPage: {
     save: 'Als Seite speichern',
     openSaved: 'Gespeicherte Seite öffnen',
-    openPage: 'Seite öffnen',
     add: 'Zu Seite hinzufügen …',
     more: 'Mehr mit Seiten',
     open: 'Öffnen',
@@ -423,11 +419,16 @@ export const chat: typeof en.chat = {
     replace: 'Entwurf ersetzen',
     keep: 'Entwurf behalten',
   },
+  draftKept: {
+    title: 'Im Eingabefeld steht noch ein Entwurf',
+    description: 'Nicht eingefügt: „{text}“',
+  },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
     renameTitled: '„{title}“ umbenennen',
     renameInputAria: 'Sitzungstitel',
+    renameFailed: 'Der neue Titel wurde nicht gespeichert.',
   },
   cards: {
     askAbout: {
@@ -1050,18 +1051,13 @@ export const chat: typeof en.chat = {
         someone: 'jemand',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'hohe Sicherheit',
-      confidenceMedium: 'mittlere Sicherheit',
-      confidenceLow: 'geringe Sicherheit',
-    },
     schematics: {
       daylight: {
         glassArea: 'Lichteintrittsfläche',
         window: 'Fenster',
         obstruction: 'Lichteinfall 45° — {label}',
         requiredArea:
-          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² (10 %).',
+          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² ({share} %).',
         obstructionPierces: 'Die Verschattung durchdringt den 45°-Lichteinfallskegel.',
       },
       egress: {
@@ -1138,9 +1134,6 @@ export const chat: typeof en.chat = {
     },
     plan: {
       points: 'Abschnitte',
-      addPoint: 'Abschnitt ergänzen',
-      addPlaceholder: 'Weiteren Abschnitt eintragen …',
-      removePoint: 'Abschnitt streichen: {point}',
       genre: 'Art des Berichts',
       genres: {
         inspection_report: 'Prüfbericht',
@@ -1155,30 +1148,13 @@ export const chat: typeof en.chat = {
         label: 'Unterlagen',
         basis: 'Vollständig lesen:',
         excluded: 'Ausgeschlossen:',
-        none: 'Keine Unterlagen benannt – die Recherche liest, was sie findet.',
-        choose: 'Unterlagen wählen',
-        removeRead: 'Nicht mehr vollständig lesen: {name}',
-        removeExcluded: 'Nicht mehr ausgeschlossen: {name}',
       },
-      frame: 'Datengrundlage',
-      frameNote: 'Die im Eingabefeld gewählten Quellen. Ändern Sie sie dort, bevor Sie den Plan genehmigen.',
     },
     awaitingOther: '{productName} wartet auf {name}',
     awaitingSomeone: '{productName} wartet auf eine andere Person',
     needsInput: '{productName} benötigt Ihre Eingabe',
     receivedInput: '{productName} hat Ihre Eingabe erhalten',
-    approvePlan: 'Plan genehmigen',
-    startResearch: 'Recherche starten',
-    answerShallow: 'Kurz beantworten',
-    answerShallowAria: 'Frage kurz beantworten, ohne Deep Research',
-    cancelResearch: 'Abbrechen',
-    cancelResearchAria: 'Recherche abbrechen',
-    selectOption: 'Option auswählen: {option}',
     yourResponse: 'Ihre Antwort:',
-    approvalInstructionThreeWay:
-      'Starten Sie die Recherche, lassen Sie Ihre Frage stattdessen kurz beantworten, oder brechen Sie ab.',
-    durationHint:
-      'Eine Recherche dauert einige Minuten und kostet mehr als eine kurze Antwort.',
     planPreviewHeading: 'Rechercheplan',
     planTitleLabel: 'Titel:',
     planSectionsLabel: 'Abschnitte:',
@@ -1436,9 +1412,7 @@ export const chat: typeof en.chat = {
         taskDelete: { doing: 'Löscht eine Aufgabe', done: 'Aufgabe gelöscht', name: 'Aufgabe löschen' },
         taskRun: { doing: 'Startet eine Aufgabe jetzt', done: 'Aufgabe gestartet', name: 'Aufgabe jetzt starten' },
         taskRunCancel: { doing: 'Stoppt einen Lauf', done: 'Lauf gestoppt', name: 'Lauf stoppen' },
-        taskRunAddDocument: { doing: 'Gibt einem Lauf ein Dokument dazu', done: 'Dokument zum Lauf gegeben', name: 'Dokument zum Lauf geben' },
         taskRunReview: { doing: 'Nimmt einen Lauf ab', done: 'Lauf abgenommen', name: 'Lauf abnehmen' },
-        taskRunWriteNow: { doing: 'Lässt den Lauf jetzt berichten', done: 'Bericht angestoßen', name: 'Jetzt berichten lassen' },
         taskTemplatesRead: { doing: 'Liest die Aufgabenvorlagen', done: 'Aufgabenvorlagen gelesen', name: 'Aufgabenvorlagen lesen' },
         taskTemplateSave: { doing: 'Speichert eine Aufgabe als Vorlage', done: 'Vorlage gespeichert', name: 'Aufgabe als Vorlage speichern' },
         taskTemplateUpdate: { doing: 'Ändert eine Aufgabenvorlage', done: 'Vorlage geändert', name: 'Aufgabenvorlage ändern' },
@@ -1547,7 +1521,7 @@ export const chat: typeof en.chat = {
         connectorDirectorySearch: { doing: 'Sucht Dienste zum Verbinden', done: 'Dienste zum Verbinden gesucht', name: 'Dienste zum Verbinden suchen' },
         connectorsRead: { doing: 'Liest die Konnektoren', done: 'Konnektoren gelesen', name: 'Konnektoren lesen' },
         connectorRemove: { doing: 'Entfernt einen Konnektor', done: 'Konnektor entfernt', name: 'Konnektor entfernen' },
-        connectorSignOut: { doing: 'Meldet bei einem Konnektor ab', done: 'Bei einem Konnektor abgemeldet', name: 'Bei einem Konnektor abmelden' },
+        connectorSignOut: { doing: 'Meldet Sie bei einem Konnektor ab', done: 'Bei einem Konnektor abgemeldet', name: 'Bei einem Konnektor abmelden' },
         connectorToolFind: { doing: 'Sucht ein Werkzeug in den Konnektoren', done: 'Werkzeug in den Konnektoren gesucht', name: 'Werkzeug in den Konnektoren suchen' },
         connectorToolsRefresh: { doing: 'Liest die Werkzeuge eines Konnektors neu', done: 'Werkzeuge eines Konnektors neu gelesen', name: 'Werkzeuge eines Konnektors neu lesen' },
         savedSearchesRead: { doing: 'Liest die gespeicherten Suchen', done: 'Gespeicherte Suchen gelesen', name: 'Gespeicherte Suchen lesen' },
@@ -2214,11 +2188,16 @@ export const chat: typeof en.chat = {
     showDetails: 'Details anzeigen',
     hideDetails: 'Details ausblenden',
     retry: 'Erneut versuchen',
-    reference: 'Referenz für den Support',
-    referenceCopyAria: 'Referenz {id} kopieren',
-    referenceCopied: 'Referenz kopiert',
   },
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Antwort hat zu lange gedauert',
+      message: 'Die Antwort hat zu lange gedauert und wurde abgebrochen. Bitte fragen Sie noch einmal, am besten enger gefasst.',
+    },
+    providerBusy: {
+      title: 'KI-Anbieter ausgelastet',
+      message: 'Der KI-Anbieter ist gerade ausgelastet, deshalb gibt es keine Antwort. Bitte fragen Sie in einer Minute noch einmal.',
+    },
     connectionLost: {
       title: 'Verbindung getrennt',
       message: 'Die Verbindung zum Server wurde getrennt. Bitte überprüfen Sie Ihr Netzwerk.',
@@ -2282,11 +2261,8 @@ export const chat: typeof en.chat = {
     },
     researchQueueFull: {
       title: 'Recherche ausgelastet',
-      full: 'Die Recherche-Warteschlange ist gerade voll.',
       message:
         'Die Recherche-Warteschlange ist gerade voll. Bitte senden Sie Ihre Anfrage in einem Moment erneut.',
-      retryHint:
-        'Bitte in etwa {seconds, plural, one {# Sekunde} other {# Sekunden}} erneut senden.',
     },
   },
   budgetExhausted: {
@@ -2578,6 +2554,7 @@ export const chat: typeof en.chat = {
     expectedLabel: 'Was hätte in einer guten Antwort stehen sollen?',
     expectedPlaceholder: 'z. B. Brüstungshöhe 1,00 m laut OIB-RL 4',
     commentSubmit: 'Hinweis senden',
+    noteNotSaved: 'Ihr Hinweis konnte nicht gespeichert werden. Der Text steht noch da, bitte senden Sie ihn erneut.',
   },
   retryThorough: {
     action: 'Gründlicher neu beantworten',

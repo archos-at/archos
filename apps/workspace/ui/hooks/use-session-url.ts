@@ -4,8 +4,7 @@ import { useEffect, useCallback, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useSearchParams, usePathname } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
-import { openOnSide, resumableSessionId } from '@/features/chat/lib/resume-session'
-import { rememberedOnSide } from '@/features/chat/lib/project-scope'
+import { chatToReopen } from '@/features/chat/lib/resume-session'
 import { linkedSession } from '@/features/chat/stores/server-sides'
 import { chatSideOf } from '@/components/shell/rail-mode'
 import { settleAddress } from '@/shared/utils/settle-address'
@@ -28,12 +27,8 @@ interface UseSessionUrlReturn {
   addressSettled: boolean
 }
 
-function openOnThisSide(state: Parameters<typeof openOnSide>[0] & { projectId?: string | null }): string | null {
-  return openOnSide(state, state.projectId)
-}
-
-function rememberedOnThisSide(state: Parameters<typeof rememberedOnSide>[0] & { projectId?: string | null }): string | null {
-  return rememberedOnSide(state, state.projectId)
+function toReopenOnThisSide(state: Parameters<typeof chatToReopen>[0] & { projectId?: string | null }): string | null {
+  return chatToReopen(state, state.projectId)
 }
 
 export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSessionUrlReturn {
@@ -54,8 +49,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
   const scope = useChatStore((s) => s.projectId)
   const scopeIsThePage = pageSide === undefined || (scope ?? null) === pageSide
   const selectConversation = useChatStore((s) => s.selectConversation)
-  const openHere = useChatStore(openOnThisSide)
-  const rememberedHere = useChatStore(rememberedOnThisSide)
+  const toReopen = useChatStore(toReopenOnThisSide)
   const getUserConversations = useChatStore((s) => s.getUserConversations)
 
   const [initialSyncDone, setInitialSyncDone] = useState(false)
@@ -73,11 +67,10 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
 
     const sessionId = searchParams.get('session')
     if (!sessionId) {
-      const resumeId = openHere ?? rememberedHere ?? resumableSessionId(getUserConversations())
-      if (resumeId) {
-        selectConversation(resumeId)
+      if (toReopen) {
+        selectConversation(toReopen)
         const params = new URLSearchParams(searchParams.toString())
-        params.set('session', resumeId)
+        params.set('session', toReopen)
         replaceUrlWithoutServerRender(pathname, params)
       }
       setInitialSyncDone(true)

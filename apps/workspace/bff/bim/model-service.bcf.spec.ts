@@ -41,6 +41,8 @@ vi.mock('@/lib/base-knowledge/context/service', async () => {
   return { contextForPage: vi.fn().mockResolvedValue(settledContext()) }
 })
 
+vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn().mockResolvedValue(new Map()) }))
+
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('./repository', () => ({
   listBimModels: vi.fn(),
@@ -87,8 +89,10 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unkn
 import {
   confirmAccessibleCheck,
   exportAccessibleComplianceBcf,
+  listAccessibleCheckConfirmations,
   withdrawAccessibleCheck,
 } from './model-service'
+import { resolvePeople } from '@/lib/sharing/directory'
 import {
   listBimModels,
   findBimModelById,
@@ -124,6 +128,7 @@ function model(overrides: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 
     errorMessage: null,
     summary: null,
     searchKeysIndexed: true,
+    arrivedAt: new Date('2026-05-04T09:30:15.400Z'),
     updatedAt: new Date('2026-05-04T09:30:15.400Z'),
     ...overrides,
   }
@@ -134,8 +139,34 @@ const run = (input: Parameters<typeof exportAccessibleComplianceBcf>[2]) =>
 
 const byName = (modelName: string) => run({ modelId: null, modelName, buildingClass: 4, mainUse: null })
 
+const FIRE_PLANNER = { userId: 'user-2', email: 'brandschutz@example.at', name: 'Anna Berger', profilePictureUrl: null }
+
+const CONFIRMATION = {
+  ruleId: 'oib2-fire-resistance-load-bearing',
+  modelId: 'm-3',
+  confirmedBy: 'user-2',
+  note: null,
+  confirmedAt: new Date('2026-05-05T08:00:00.000Z'),
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(resolvePeople).mockResolvedValue(new Map())
+})
+
+describe('listAccessibleCheckConfirmations', () => {
+  it('names the person who confirmed, and leaves one who left without a name', async () => {
+    vi.mocked(listBimCheckConfirmations).mockResolvedValue([CONFIRMATION, { ...CONFIRMATION, confirmedBy: 'user-gone' }])
+    vi.mocked(resolvePeople).mockResolvedValue(new Map([['user-2', FIRE_PLANNER]]))
+
+    const listed = await listAccessibleCheckConfirmations(SESSION, 'proj-1')
+
+    expect(resolvePeople).toHaveBeenCalledWith('org-1', ['user-2', 'user-gone'])
+    expect(listed.map((entry) => entry.confirmedByName)).toEqual(['Anna Berger', null])
+  })
+})
+
 describe('exportAccessibleComplianceBcf', () => {
-  beforeEach(() => vi.clearAllMocks())
 
   it('prefers an exact file-name match over a substring one', async () => {
     vi.mocked(listBimModels).mockResolvedValue([
@@ -242,21 +273,25 @@ describe('exportAccessibleComplianceBcf', () => {
 
   it('names the exporting user as the topic author, not the confirming one', async () => {
     vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-3', filename: 'Haus-A_V3.ifc' })])
-    vi.mocked(listBimCheckConfirmations).mockResolvedValue([
-      {
-        ruleId: 'oib2-fire-resistance-load-bearing',
-        modelId: 'm-3',
-        confirmedBy: 'brandschutz@example.at',
-        note: null,
-        confirmedAt: new Date('2026-05-05T08:00:00.000Z'),
-      },
-    ])
+    vi.mocked(listBimCheckConfirmations).mockResolvedValue([CONFIRMATION])
+    vi.mocked(resolvePeople).mockResolvedValue(new Map([['user-2', FIRE_PLANNER]]))
 
     const bcf = await byName('Haus-A_V3.ifc')
     const markup = [...readZipEntries(bcf.bytes).entries()].find(([p]) => p.endsWith('markup.bcf'))?.[1] ?? ''
 
     expect(markup).toContain('<CreationAuthor>planer@example.at</CreationAuthor>')
     expect(markup).toContain('<Author>brandschutz@example.at</Author>')
+    expect(markup).not.toContain('user-2')
+  })
+
+  it('writes a confirming person the directory no longer names as unknown', async () => {
+    vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-3', filename: 'Haus-A_V3.ifc' })])
+    vi.mocked(listBimCheckConfirmations).mockResolvedValue([CONFIRMATION])
+
+    const bcf = await byName('Haus-A_V3.ifc')
+    const markup = [...readZipEntries(bcf.bytes).entries()].find(([p]) => p.endsWith('markup.bcf'))?.[1] ?? ''
+
+    expect(markup).toContain('<Author>unknown</Author>')
   })
 
   it('refuses every export when the feature is off for the organization', async () => {

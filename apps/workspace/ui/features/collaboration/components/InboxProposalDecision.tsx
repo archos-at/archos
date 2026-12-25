@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import { ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
 import type { ProposalResponse } from '@/lib/proposals/types'
 import { NORM_DECISION_CLIENT } from './InboxNormSuggestionDecision'
 
@@ -46,7 +46,7 @@ export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL
       setStanding(failed ? 'failed' : how === 'apply' ? 'applied' : 'dismissed')
       if (!failed) onDecided?.()
     } catch (error) {
-      setStanding(error instanceof ProposalRequestError && error.status === 409 ? 'stale' : 'failed')
+      setStanding(error instanceof RequestError && error.status === 409 ? 'stale' : 'failed')
     }
   }
 
@@ -67,7 +67,7 @@ export function InboxProposalDecision({ proposalId, onDecided, client = PROPOSAL
         {t('inbox.proposal.dismiss')}
       </Button>
       {standing === 'failed' && (
-        <p role="alert" className="text-error text-xs">
+        <p role="alert" className="arrives text-error text-xs">
           {t('inbox.proposal.failed')}
         </p>
       )}

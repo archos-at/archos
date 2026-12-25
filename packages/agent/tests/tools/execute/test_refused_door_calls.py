@@ -6,10 +6,9 @@ import pytest
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
+from agent import project_context
 from agent.common import law_gate
 from agent.common import nested_calls
-from agent.common.bff_http import SignedEnvelope
-from agent.common.turn_status import step_scope
 from agent.tools.execute.code_tools import CodeTools
 from agent.tools.workspace import register
 from agent.tools.workspace.client import ToolResult
@@ -48,15 +47,14 @@ def door(monkeypatch: pytest.MonkeyPatch) -> dict[str, ToolResult | WorkspaceErr
         return answer
 
     monkeypatch.setattr(register, "call_tool_result", call_tool_result)
-    monkeypatch.setattr(register, "_envelope", lambda: SignedEnvelope(header="c", signature="s"))
+    monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: ("c", "s"))
     monkeypatch.setattr(law_gate, "law_sources_withheld", lambda **_: frozenset())
     return answers
 
 
 async def _called(name: str) -> tuple[CodeTools, dict[str, Any]]:
     tools = CodeTools({"call_operation": CALL_OPERATION}, "conv-1")
-    with step_scope("chat"):
-        return tools, await tools.call("call_operation", {"name": name, "input": {"query": "Treppe", "limit": 5}})
+    return tools, await tools.call("call_operation", {"name": name, "input": {"query": "Treppe", "limit": 5}})
 
 
 @pytest.mark.parametrize("operation", ["knowledge-search", "project-list"])
@@ -85,8 +83,7 @@ async def test_a_refused_look_at_the_catalog_is_thrown_as_well(door, tool: str, 
     )
 
     tools = CodeTools(DOOR, "conv-1")
-    with step_scope("chat"):
-        answer = await tools.call(tool, arguments)
+    answer = await tools.call(tool, arguments)
 
     assert answer == {"ok": False, "error": 'view is one of list, row, not "mine".'}
     assert tools.failures == 1
@@ -96,8 +93,7 @@ async def test_a_look_at_the_catalog_that_worked_is_an_answer(door) -> None:
     door["issue-get"] = ToolResult(text="issue-get: Read issues.")
 
     tools = CodeTools(DOOR, "conv-1")
-    with step_scope("chat"):
-        answer = await tools.call("call_operation", {"name": "describe-operation", "input": {"name": "issue-get"}})
+    answer = await tools.call("call_operation", {"name": "describe-operation", "input": {"name": "issue-get"}})
 
     assert answer == {"ok": True, "value": {"text": "issue-get: Read issues.", "data": None}}
 

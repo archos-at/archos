@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import brandDesign from '@/shared/document-design/default/design.json'
+import { withSomethingOpening } from '@/components/motion/once-still.fixtures'
 import { I18nProvider } from '@/i18n'
 import type { DesignJson } from '@/adapters/api/design-systems-client'
 import { takeCarried } from '@/shared/carried-to-chat'
@@ -67,7 +68,7 @@ function office(
 
 const renderEditor = (props: { canManage: boolean; projectId?: string; designsInChat?: boolean }) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <OfficeLookProvider officeName="Büro Berger" rights={{ canManage: props.canManage, designsInChat: true, holder: 'o:u' }}>
         <DesignSystemEditor designsInChat {...props} />
       </OfficeLookProvider>
@@ -254,6 +255,22 @@ describe('DesignSystemEditor', () => {
         })
       }
       expect(groups.map((group) => group.open)).toEqual([false, false])
+    }
+  })
+
+  it('goes to the own font files once their sections have opened, not while they grow', async () => {
+    office('organization')
+    renderEditor({ canManage: true })
+    const own = await screen.findByRole('button', { name: 'Eigene Schriftdatei' })
+    const opening = withSomethingOpening()
+    try {
+      await userEvent.click(own)
+      await waitFor(() => expect(opening.lookedAt).toHaveBeenCalled())
+      expect(opening.goTo).not.toHaveBeenCalled()
+      opening.finish()
+      await waitFor(() => expect(opening.goTo).toHaveBeenCalledWith({ block: 'center' }))
+    } finally {
+      opening.restore()
     }
   })
 

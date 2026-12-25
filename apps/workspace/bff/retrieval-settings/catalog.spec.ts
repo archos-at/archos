@@ -42,9 +42,9 @@ describe('validateRetrievalSettingValue', () => {
     expect(validateRetrievalSettingValue('knowledge.top_k', 8.5)).toMatch(/ganze Zahlen/)
   })
 
-  it('enforces the discrete RIS page sizes over the numeric range', () => {
-    expect(validateRetrievalSettingValue('ris.page_size', 20)).toBeNull()
-    expect(validateRetrievalSettingValue('ris.page_size', 30)).toMatch(/nur 10, 20, 50, 100/)
+  it('enforces the values a setting lists', () => {
+    expect(validateRetrievalSettingValue('chat.answer_streaming', 1)).toBeNull()
+    expect(validateRetrievalSettingValue('chat.answer_streaming', 2)).toMatch(/nur 0, 1/)
   })
 
   it('rejects unknown keys', () => {

@@ -1,6 +1,6 @@
 import { CARD_PREVIEW_FIXTURES } from '@/features/cards/preview-fixtures'
 import type { RecordedTurn } from './stream-frames'
-import { answerBodies, asSettled, deepStepBodies, keyed, stampTurn, stepBodies, type TimedBody, type TimedFrame } from './v2-turn'
+import { answerBodies, asSettled, keyed, stampTurn, stepBodies, type TimedBody, type TimedFrame } from './v2-turn'
 
 export const STREAM_SCENARIOS = [
   'happy',
@@ -14,7 +14,6 @@ export const STREAM_SCENARIOS = [
   'two-turns',
   'retract-with-card',
   'rewrite',
-  'deep',
 ] as const
 export type StreamScenario = (typeof STREAM_SCENARIOS)[number]
 
@@ -78,10 +77,6 @@ const TABLE = [
 const ONE_LINE = 'Ja, die OIB-Richtlinie 2 gilt für alle Gebäudeklassen.'
 
 const scenarioBodies = (name: StreamScenario, turn: RecordedTurn, messageId: string, speed: number): TimedBody[] => {
-  if (name === 'deep') {
-    const { bodies, answerStart } = deepStepBodies()
-    return [...bodies, ...asSettled(answerBodies(turn, messageId, answerStart, speed))]
-  }
   const { bodies: steps, answerStart } = stepBodies()
   const recorded = answerBodies(turn, messageId, answerStart, speed)
   const answer = asSettled(recorded)

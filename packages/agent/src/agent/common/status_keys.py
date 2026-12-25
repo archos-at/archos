@@ -59,9 +59,6 @@ KEY_CITATIONS = "status.citations"
 KEY_REPAIR = "status.repair"
 
 
-KEY_ESCALATION = "status.escalation"
-
-
 KEY_SYNTHESIS = "status.synthesis"
 
 
@@ -86,7 +83,6 @@ _TURN_STATUS_KEYS: tuple[str, ...] = (
     "status.action.calculation",
     "status.citations",
     "status.repair",
-    "status.escalation",
     "status.synthesis",
 )
 

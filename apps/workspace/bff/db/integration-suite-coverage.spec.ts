@@ -12,7 +12,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { nodesOf, parseSource, ts } from '@/test-utils/source-ast'
+import { fileNames, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { SOURCE_DIRS } from '@/test-utils/source-tree'
 
 const UI = process.cwd()
@@ -63,6 +63,7 @@ function named(name: ts.Expression | ts.MemberName): boolean {
 }
 
 function readsDatabaseUrl(path: string): boolean {
+  if (!fileNames(join(UI, path), [DATABASE_URL])) return false
   const source = parseSource(path, UI)
   return (
     nodesOf(source, ts.isPropertyAccessExpression).some((access) => named(access.name)) ||

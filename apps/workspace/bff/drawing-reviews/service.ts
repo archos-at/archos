@@ -53,8 +53,6 @@ import { holderOf } from './holder'
 import { onRoundAnswered, onRoundChanged } from './review-notices'
 import type { BulkNoteView } from './changes-wire'
 
-export { isGuestId }
-
 export function reviewView(record: ReviewRecord, inks: ReadonlyMap<string, number> = new Map()): ReviewView {
   return {
     id: record.id,
@@ -93,11 +91,6 @@ async function inkedReviewView(organizationId: string, record: ReviewRecord): Pr
 export async function openReviewOf(organizationId: string, documentId: string): Promise<ReviewRecord | null> {
   const review = await findReview(organizationId, documentId)
   return review && !review.closedAt ? review : null
-}
-
-export async function reviewPeopleNames(organizationId: string, documentId: string): Promise<Map<string, { name: string }>> {
-  const review = await openReviewOf(organizationId, documentId).catch(() => null)
-  return new Map((review?.people ?? []).map((person) => [person.personId, { name: person.name }]))
 }
 
 async function guestsOf(organizationId: string, ids: readonly string[]) {
@@ -285,8 +278,6 @@ export function bulkNoteView(row: AnnotationBulkNoteRow): BulkNoteView {
   }
 }
 
-export { holderOf }
-
 export async function remindHolder(session: AuthorizedSession, documentId: string, annotationId: string): Promise<{ reminded: string }> {
   const doc = await requireWritableDocument(session, documentId)
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
@@ -294,6 +285,7 @@ export async function remindHolder(session: AuthorizedSession, documentId: strin
   const photos = await sitePhotosOfMarks(session, doc, [record.id]).catch(() => new Map<string, MarkSitePhotoView[]>())
   const holder = holderOf({ ...record, sitePhotos: photos.get(record.id) })
   if (!holder || holder === session.userId) throw new ConflictError('Nobody else has this item to move.')
+  if (isGuestId(holder)) throw new ConflictError('A guest of the review has no inbox to be reminded in. Write to them yourself.', { reason: 'holder-is-a-guest' })
   await onMarkNudged({
     organizationId: session.organizationId,
     documentId: doc.id,

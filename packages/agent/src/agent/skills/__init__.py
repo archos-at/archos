@@ -4,7 +4,6 @@ from .backend import SkillsBackend
 from .models import ANSWER_CARDS_KEY
 from .models import MAX_DESCRIPTION_CHARS
 from .models import MAX_NAME_CHARS
-from .models import SKILL_METADATA_KEYS
 from .models import Skill
 from .models import SkillValidationError
 from .models import parse_skill_md
@@ -18,7 +17,6 @@ from .runtime import skills_middleware
 
 __all__ = [
     "ANSWER_CARDS_KEY",
-    "SKILL_METADATA_KEYS",
     "MAX_DESCRIPTION_CHARS",
     "MAX_NAME_CHARS",
     "RUN_SKILLS_ROOT",

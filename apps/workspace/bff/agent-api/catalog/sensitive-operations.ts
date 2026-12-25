@@ -9,7 +9,7 @@ import { organizationInvitationOperations } from './organization-invitations'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 
 const ROUTES = [
   ...projectsOperations,
@@ -22,14 +22,6 @@ const ROUTES = [
   ...reviewGuestOperations,
   ...mailOperations,
 ] as const
-
-type SensitiveRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends SensitiveRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const ACCESS_CHANGE = MERGED_ROUTES['access-change']
-const CONTROL_CHANGE = MERGED_ROUTES['control-change']
-const ORGANIZATION_SECRET_CHANGE = MERGED_ROUTES['organization-secret-change']
 
 export const accessChange = mergeOperations({
   name: 'access-change',
@@ -55,21 +47,7 @@ export const accessChange = mergeOperations({
       '`guest-invite` gives someone outside the office a link to a drawing’s review sheet (`id`, a document id).',
   },
   discriminator: 'act',
-  variants: {
-    'member-add': route(ACCESS_CHANGE['member-add']),
-    'member-remove': route(ACCESS_CHANGE['member-remove']),
-    grant: route(ACCESS_CHANGE.grant),
-    'grant-change': route(ACCESS_CHANGE['grant-change']),
-    revoke: route(ACCESS_CHANGE.revoke),
-    visibility: route(ACCESS_CHANGE.visibility),
-    'folder-access': route(ACCESS_CHANGE['folder-access']),
-    invite: route(ACCESS_CHANGE.invite),
-    'role-create': route(ACCESS_CHANGE['role-create']),
-    'role-update': route(ACCESS_CHANGE['role-update']),
-    'role-delete': route(ACCESS_CHANGE['role-delete']),
-    'guest-invite': route(ACCESS_CHANGE['guest-invite']),
-    'guest-revoke': route(ACCESS_CHANGE['guest-revoke']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['access-change']),
 })
 
 export const controlChange = mergeOperations({
@@ -88,20 +66,7 @@ export const controlChange = mergeOperations({
     'them; mail-thread-change `act: unfollow` ends it. The office’s privacy, screening and retention policies are ' +
     'set by a person in Settings. Place a hold with organization-change `act: hold-place`.',
   discriminator: 'act',
-  variants: {
-    'hold-release': route(CONTROL_CHANGE['hold-release']),
-    'quarantine-allow': route(CONTROL_CHANGE['quarantine-allow']),
-    'quarantine-decide': route(CONTROL_CHANGE['quarantine-decide']),
-    'thread-follow': route(CONTROL_CHANGE['thread-follow']),
-    zdr: route(CONTROL_CHANGE.zdr),
-    'upload-screening': route(CONTROL_CHANGE['upload-screening']),
-    'project-upload-screening': route(CONTROL_CHANGE['project-upload-screening']),
-    'confidential-release': route(CONTROL_CHANGE['confidential-release']),
-    'member-connectors': route(CONTROL_CHANGE['member-connectors']),
-    'deleted-folder-content': route(CONTROL_CHANGE['deleted-folder-content']),
-    'download-log-retention': route(CONTROL_CHANGE['download-log-retention']),
-    'web-search': route(CONTROL_CHANGE['web-search']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['control-change']),
 })
 
 export const organizationSecretChange = mergeOperations({
@@ -119,14 +84,7 @@ export const organizationSecretChange = mergeOperations({
     'identity provider’s audit log of this office, for the person to open; it needs org:audit:view. No answer ever ' +
     'carries a key back: ask the person for one, never invent or reuse one. The door marks every act destructive.',
   discriminator: 'act',
-  variants: {
-    list: route(ORGANIZATION_SECRET_CHANGE.list),
-    create: route(ORGANIZATION_SECRET_CHANGE.create),
-    verify: route(ORGANIZATION_SECRET_CHANGE.verify),
-    revoke: route(ORGANIZATION_SECRET_CHANGE.revoke),
-    'provider-mode': route(ORGANIZATION_SECRET_CHANGE['provider-mode']),
-    'audit-portal-link': route(ORGANIZATION_SECRET_CHANGE['audit-portal-link']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['organization-secret-change']),
 })
 
 export const sensitiveMergedOperations = [accessChange, controlChange, organizationSecretChange] as const

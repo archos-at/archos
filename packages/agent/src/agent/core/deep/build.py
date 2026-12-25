@@ -9,7 +9,6 @@ from typing import Any
 from deepagents import create_deep_agent
 from deepagents._models import get_model_identifier
 from deepagents._models import get_model_provider
-from deepagents.backends import CompositeBackend
 from deepagents.profiles.harness.harness_profiles import GeneralPurposeSubagentProfile
 from deepagents.profiles.harness.harness_profiles import HarnessProfile
 from deepagents.profiles.harness.harness_profiles import _harness_profile_for_model
@@ -22,7 +21,6 @@ from langgraph.store.base import BaseStore
 
 from agent.common import AgentGroup
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.common import get_checkpointer
 from agent.common import get_langchain_llm
 from agent.common.fenced_checkpointer import FencedCheckpointer
@@ -54,7 +52,7 @@ def profile_key(model: BaseChatModel) -> str:
     return f"{provider}:{identifier}" if provider and identifier else provider or identifier
 
 
-def plain_profile(model: BaseChatModel) -> HarnessProfile:
+def plain_profile(model: BaseChatModel) -> None:
     register_harness_profile(
         profile_key(model),
         HarnessProfile(general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False)),
@@ -74,7 +72,6 @@ def plain_profile(model: BaseChatModel) -> HarnessProfile:
             f"The deepagents harness profile for {profile_key(model)!r} sets {changed}; the chat agent's prompt, "
             "tools and middleware are ours alone. Register an empty profile for this model."
         )
-    return profile
 
 
 @dataclass(frozen=True)
@@ -82,7 +79,6 @@ class DeepChat:
     graph: CompiledStateGraph
     provider: LLMProvider
     tools: tuple[BaseTool, ...]
-    backend: CompositeBackend
     research_config: Any
     models: Mapping[str, BaseChatModel] = field(default_factory=dict)
 
@@ -96,7 +92,7 @@ def compose_deep_chat(
     research_config: Any = None,
     builder: Any = None,
     models: Mapping[str, BaseChatModel] | None = None,
-) -> tuple[CompiledStateGraph, tuple[BaseTool, ...], CompositeBackend]:
+) -> tuple[CompiledStateGraph, tuple[BaseTool, ...]]:
     plain_profile(model)
     bound = tuple(sorted(tools, key=lambda tool: tool.name))
     backend = chat_backend(store)
@@ -127,7 +123,7 @@ def compose_deep_chat(
         store=store,
         name=GRAPH_NAME,
     )
-    return graph, bound, backend
+    return graph, bound
 
 
 def chat_provider(llm: BaseChatModel) -> LLMProvider:
@@ -150,8 +146,8 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
         models["card_repair"] = pin_chat_model(repair, PLATFORM_FIXED)
     if research_config.claim_judge_llm:
         models["claim_judge"] = await get_langchain_llm(builder, research_config.claim_judge_llm)
-    graph, bound, backend = compose_deep_chat(
-        model=provider.get(LLMRole.RESEARCHER),
+    graph, bound = compose_deep_chat(
+        model=provider.get(),
         models=models,
         tools=tools,
         store=await get_draft_store(),
@@ -159,6 +155,4 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
         research_config=research_config,
         builder=builder,
     )
-    return DeepChat(
-        graph=graph, provider=provider, tools=bound, backend=backend, research_config=research_config, models=models
-    )
+    return DeepChat(graph=graph, provider=provider, tools=bound, research_config=research_config, models=models)

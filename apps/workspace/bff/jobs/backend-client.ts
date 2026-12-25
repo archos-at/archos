@@ -1,8 +1,9 @@
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import 'server-only'
 import { getBackendUrl } from '@/lib/backend-url'
 import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
-import type { PlanDocument, PlanDocuments } from '@/lib/runs/plan-documents'
+import type { PlanDocuments } from '@/lib/runs/plan-documents'
 
 function serviceHeaders(toError: (message: string, status: number) => Error): Record<string, string> {
   try {
@@ -21,12 +22,10 @@ export interface JobSubmitPayload {
   job_id?: string
   conversation_id?: string
   run_id?: string
-  clarifier_result?: string
   documents?: PlanDocuments
   data_sources: string[] | null
   project_context: string | null
   project_memory: string | null
-  memory_reflection_enabled: boolean
   temporary_conversation?: boolean
   organization_id: string
   user_id: string | null
@@ -84,7 +83,7 @@ export async function submitJob(
 
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/internal/skills/submit`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/internal/skills/submit`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -140,43 +139,17 @@ export async function cancelBackendJob(
   backendJobId: string,
   caller: JobControlCaller
 ): Promise<void> {
-  return postJobControl(backendJobId, 'cancel', caller)
-}
-
-export async function writeNowBackendJob(
-  backendJobId: string,
-  caller: JobControlCaller
-): Promise<void> {
-  return postJobControl(backendJobId, 'write-now', caller)
-}
-
-export async function addDocumentToBackendJob(
-  backendJobId: string,
-  document: PlanDocument,
-  caller: JobControlCaller
-): Promise<void> {
-  return postJobControl(backendJobId, 'documents', caller, document)
-}
-
-async function postJobControl(
-  backendJobId: string,
-  action: 'cancel' | 'write-now' | 'documents',
-  caller: JobControlCaller,
-  body?: unknown
-): Promise<void> {
   let response: Response
   try {
-    response = await fetch(
-      `${getBackendUrl()}/v1/jobs/async/job/${encodeURIComponent(backendJobId)}/${action}`,
+    response = await agentHostFetch(
+      `${getBackendUrl()}/v1/jobs/async/job/${encodeURIComponent(backendJobId)}/cancel`,
       {
         method: 'POST',
         headers: {
           ...caller.contextHeaders,
           Accept: 'application/json',
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...(caller.accessToken ? { Authorization: `Bearer ${caller.accessToken}` } : {}),
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       }
     )
   } catch (err) {
@@ -202,7 +175,7 @@ export async function killActiveBackendJobs(): Promise<BackendKillResult> {
   const tokenHeaders = serviceHeaders((message, status) => new JobCancelError(message, status))
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/internal/jobs/kill-active`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/internal/jobs/kill-active`, {
       method: 'POST',
       headers: { Accept: 'application/json', ...tokenHeaders },
       signal: AbortSignal.timeout(KILL_TIMEOUT_MS),
@@ -229,7 +202,6 @@ export interface BackendJobOutcome {
   status: BackendJobStatus
   error: string | null
   report: string | null
-  cards: unknown[] | null
   message: { content: string; metadata: Record<string, unknown> } | null
 }
 
@@ -264,7 +236,7 @@ export async function fetchBackendJobOutcome(
     `?organization_id=${encodeURIComponent(organizationId)}`
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await agentHostFetch(url, {
       headers: { Accept: 'application/json', ...tokenHeaders },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     })
@@ -293,7 +265,6 @@ function parseJobOutcome(body: unknown): BackendJobOutcome {
     status: raw.status as BackendJobStatus,
     error: typeof raw.error === 'string' ? raw.error : null,
     report: typeof raw.report === 'string' && raw.report ? raw.report : null,
-    cards: Array.isArray(raw.cards) ? raw.cards : null,
     message:
       message && typeof message.content === 'string'
         ? {

@@ -11,16 +11,18 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { getTranslations } from '@/i18n/server'
 import type { Translator } from '@/i18n'
 import { profileCopy } from '@/i18n/namespaces/profile'
-import { getOrgSettings, getOrganizationOverview } from '@/lib/organizations/service'
+import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { ProfileControls } from './profile-controls'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { SkillsSection } from '@/features/skills/components/skills-section'
+import { skillsInReachOf } from '@/features/skills/lib/skills-in-reach'
 import { isConnectorsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
+import { listSkills } from '@/lib/skills/service'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
 
 const KNOWN_ROLE_SLUGS = new Set(['org-platform-owner', 'admin', 'member'])
@@ -35,22 +37,6 @@ const humanizeRoleSlug = (slug: string): string =>
 const roleLabel = (slug: string, t: Translator): string =>
   KNOWN_ROLE_SLUGS.has(slug) ? t(`account.roles.${slug}`) : humanizeRoleSlug(slug)
 
-const resolveOrganizationName = async (organizationId: string): Promise<string> => {
-  try {
-    const settings = await getOrgSettings(organizationId)
-    if (settings.displayName) return settings.displayName
-  } catch {
-    // Non-fatal — fall through to the WorkOS lookup.
-  }
-  try {
-    const overview = await getOrganizationOverview(organizationId)
-    if (overview.name) return overview.name
-  } catch {
-    // Non-fatal — fall through to the raw id.
-  }
-  return organizationId
-}
-
 export default async function ProfilePage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const t = await getTranslations(profileCopy)
@@ -61,16 +47,21 @@ export default async function ProfilePage(): Promise<JSX.Element> {
     const displayName = session.name || session.email || t('account.noName')
     const initial = String(displayName).charAt(0).toUpperCase()
 
-    const releaseNoticeEnabled = session.organizationId
-      ? await getReleaseNoticePreference(session).then(
-          (preference) => preference.enabled,
-          () => true,
-        )
+    const releaseNoticeEnabled = await getReleaseNoticePreference(session).then(
+      (preference) => preference.enabled,
+      () => true,
+    )
+
+    const skills = isSkillsEnabled(session)
+      ? await listSkills(session)
+          .then(skillsInReachOf)
+          .catch((error: unknown) => {
+            console.error('[skills] the list could not be read for the profile:', error)
+            return undefined
+          })
       : undefined
 
-    const organizationName = session.organizationId
-      ? await resolveOrganizationName(session.organizationId)
-      : t('account.noOrganization')
+    const organizationName = (await getOrganizationDisplayName(session.organizationId)) ?? session.organizationId
 
     return (
       <ShellContent data-titled-above="">
@@ -126,7 +117,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
                   </SectionLabel>
                   <dd className="mt-1 flex items-center gap-1.5 text-sm">
                     <Building2 className="text-muted-foreground size-3.5" aria-hidden />
-                    <span className="truncate" title={session.organizationId ?? undefined}>
+                    <span className="truncate" title={session.organizationId}>
                       {organizationName}
                     </span>
                   </dd>
@@ -162,7 +153,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
             </CardHeader>
           </Card>
 
-          {session.organizationId && isConnectorsEnabled(session) && (
+          {isConnectorsEnabled(session) && (
             <Card data-testid="profile-connectors">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div className="flex flex-col gap-1.5">
@@ -179,20 +170,13 @@ export default async function ProfilePage(): Promise<JSX.Element> {
             </Card>
           )}
 
-          {session.organizationId && isSkillsEnabled(session) && <SkillsSection holder="user" canWrite />}
+          {isSkillsEnabled(session) && <SkillsSection holder="user" canWrite initial={skills} />}
 
-          {/* Only a person with an organization can connect an agent to it. */}
-          {session.organizationId && (
-            <ConnectAgentCard
-              state={loadAgentConnectState(session)}
-              guideHref={CONNECT_AGENT_GUIDE_URL}
-            />
-          )}
+          <ConnectAgentCard state={loadAgentConnectState(session)} guideHref={CONNECT_AGENT_GUIDE_URL} />
 
           <ProfileControls
             authRequired={isAuthRequired()}
             email={session.email}
-            shortcutsAvailable={Boolean(session.organizationId)}
             analyticsAvailable={analyticsAvailable}
             releaseNoticeEnabled={releaseNoticeEnabled}
           />

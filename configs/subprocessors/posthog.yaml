@@ -1,5 +1,4 @@
 id: posthog
-kind: processor
 status: active
 order: 50
 name: PostHog, Inc.

@@ -939,8 +939,6 @@
         "delete": "task-delete",
         "run": "task-run-start",
         "run-cancel": "task-run-cancel",
-        "run-add-document": "task-run-document-add",
-        "run-write-now": "task-run-write-now",
         "run-review": "task-run-review",
         "template-save": "task-template-save",
         "template-update": "task-template-update",
@@ -3160,15 +3158,6 @@
         "projectId": "params.id"
       }
     },
-    "task-run-document-add": {
-      "params": [
-        "runId"
-      ],
-      "body": true,
-      "renamed": {
-        "projectId": "params.id"
-      }
-    },
     "task-run-get": {
       "params": [
         "runId"
@@ -3192,14 +3181,6 @@
     "task-run-start": {
       "params": [
         "taskId"
-      ],
-      "renamed": {
-        "projectId": "params.id"
-      }
-    },
-    "task-run-write-now": {
-      "params": [
-        "runId"
       ],
       "renamed": {
         "projectId": "params.id"
@@ -4206,9 +4187,6 @@
       ]
     },
     "platform-norm-registry-get": {},
-    "platform-norm-registry-update": {
-      "body": true
-    },
     "platform-norm-verify": {
       "body": true
     },

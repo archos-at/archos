@@ -1,12 +1,13 @@
 'use client'
 
-import { typing } from '../lib/typing-target'
+import { typing } from '@/components/ui/typing-target'
 import { coverPageBehind } from '../lib/cover-page'
 import { pagesTakeKey, stepOfKey, type StepDirection } from '../lib/step-key'
 import { findRovingItem, rovingKey } from '../hooks/use-roving-focus'
 import type { JSX } from 'react'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
+import { asWebAnimation, motionQuick, prefersReducedMotion } from '@/components/motion'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -142,7 +143,11 @@ export function FilePreviewHost({
     const panel = panelRef.current
     const main = document.getElementById('main-content')
     if (!onPage || !panel || !main) return
-    return coverPageBehind(panel, main)
+    const uncover = coverPageBehind(panel, main)
+    return () => {
+      uncover()
+      if (!prefersReducedMotion()) main.animate?.([{ opacity: 0 }, {}], asWebAnimation(motionQuick))
+    }
   }, [onPage])
 
   const fillsScreen = onPage && isMobile
@@ -233,7 +238,7 @@ export function FilePreviewHost({
       const fresh = fileItemFromStatus({ ...(body as StatusBody), id, filename: current.filename })
       const fields = STATUS_FIELDS.filter((field) => field in body)
       const patch = refreshedFileFields(current, fresh, fields)
-      if (patch) patchFile(patch)
+      if (patch) patchFile(id, patch)
       const summary = patch && 'summary' in patch ? patch.summary : current.summary
       if (isSettlingStatus(body.status)) {
         setMetadataGrace(null)
@@ -325,7 +330,7 @@ export function FilePreviewHost({
         onClose={onPage ? closePage : () => dismissPeek(hide)}
         onExpand={peeking ? expand : undefined}
         onRenamed={(fileId, displayName) => {
-          if (fileId === file.id) patchFile({ displayName })
+          patchFile(fileId, { displayName })
           context.onRenamed?.(fileId, displayName)
         }}
         onDeleted={(fileId) => {
@@ -333,34 +338,34 @@ export function FilePreviewHost({
           context.onDeleted?.(fileId)
         }}
         onMoved={(fileId, folderId) => {
-          if (fileId === file.id) patchFile({ folderId })
+          patchFile(fileId, { folderId })
           context.onMoved?.(fileId, folderId)
         }}
         onArranged={(fileId, pageFacts) => {
-          if (fileId === file.id) patchFile({ pageFacts })
+          patchFile(fileId, { pageFacts })
           context.onArranged?.(fileId, pageFacts)
         }}
         onCopy={context.onCopy}
         onReingested={(fileId, status) => {
-          if (fileId === file.id) patchFile({ status })
+          patchFile(fileId, { status })
           context.onReingested?.(fileId, status)
         }}
         onTagsUpdated={(fileId, tags, topics) => {
-          if (fileId === file.id) patchFile(topics === undefined ? { tags } : { tags, topics })
+          patchFile(fileId, topics === undefined ? { tags } : { tags, topics })
           context.onTagsUpdated?.(fileId, tags, topics)
         }}
         onOpenDocument={context.onOpenDocument}
         onRevisionChanged={(fileId, revision) => {
-          if (fileId === file.id) patchFile({ revision })
+          patchFile(fileId, { revision })
           context.onRevisionChanged?.(fileId, revision)
         }}
-        onAssigneesChanged={(assignees) => patchFile({ assignees })}
+        onAssigneesChanged={(assignees) => patchFile(file.id, { assignees })}
         onLifecycleChanged={(fileId, summary) => {
-          if (fileId === file.id) patchFile(summary)
+          patchFile(fileId, summary)
           context.onLifecycleChanged?.(fileId, summary)
         }}
         onMarksChanged={(fileId, marks) => {
-          if (fileId === file.id) patchFile({ marks })
+          patchFile(fileId, { marks })
           context.onMarksChanged?.(fileId, marks)
         }}
       />
@@ -411,7 +416,6 @@ function FilePreviewSplit({
   return (
     <DockedSplit
       id="file-ask"
-      side="end"
       open={split}
       width={peekWidth}
       minWidth={FILE_PEEK_WIDTH_MIN}

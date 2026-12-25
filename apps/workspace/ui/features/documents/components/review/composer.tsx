@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
 import { ArrowUp, Check, Plus, Sparkles } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -475,7 +476,9 @@ export function Composer({
         </p>
       )}
       {photos && <DraftPhotos photos={photos} testId={`${testId}-photos`} />}
-      {failed && <FieldError className="mt-1">{failed}</FieldError>}
+      <Arrival>
+        {failed && <FieldError className="mt-1">{failed}</FieldError>}
+      </Arrival>
     </div>
   )
 }

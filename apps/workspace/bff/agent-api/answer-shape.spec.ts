@@ -113,7 +113,7 @@ describe('the answer of every read', () => {
       expect(first.length, route.name).toBeLessThanOrEqual(PAGE_CHARS)
       const count = Number(/^Page 1 of (\d+) of this answer\.$/m.exec(first)?.[1] ?? 1)
       const pages = [first, ...Array.from({ length: count - 1 }, (_, at) => printed(route, body, {}, at + 2))]
-      expect(pages.flatMap(ids).filter((id, at, all) => all.indexOf(id) === at).length, route.name).toBe(900)
+      expect(new Set(pages.flatMap(ids)).size, route.name).toBe(900)
       expect(pages.flatMap(ids).length, route.name).toBe(900)
       expect(pages.slice(0, -1).every((page) => /^More: call-operation \{.*"answerPage":\d+\}\}$/m.test(page)), route.name).toBe(true)
       expect(pages.at(-1), route.name).not.toMatch(/^More:/m)
@@ -191,6 +191,31 @@ describe('the receipt of every write', () => {
       'Done: Rename a document: "New.pdf".\n\ndisplayName: "Old.pdf" → "New.pdf"\nid: doc-1\n\n' +
         'Undo: call-operation {"name":"document-update","input":{"act":"rename","id":"doc-1","displayName":"Old.pdf"}}',
     )
+  })
+
+  const PROJECT = '11111111-1111-4111-8111-111111111111'
+  const changedBy = (name: string, params: Record<string, string>, body: object, before: Record<string, unknown>): string => {
+    const answer = fromOperationResult(op(name), { status: 200, ok: true, body: {} }, { params, body }, null, { before })
+    return answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+  }
+
+  it('sends every field back where the route replaces the whole entry', () => {
+    const person = { name: 'Anna Amt', function: 'ÖBA', company: null, startedOn: null, endedOn: null, userId: null }
+    const text = changedBy('project-person-update', { id: PROJECT, personId: PROJECT }, { ...person, name: 'Berta Bau' }, { id: PROJECT, ...person })
+    expect(text).toContain('Undo: call-operation {')
+    expect(text).toContain('"name":"Anna Amt"')
+  })
+
+  it('never says the old value is unknown below the old value it prints', () => {
+    const text = changedBy('annotation-update', { id: 'doc-1', annotationId: PROJECT }, { status: 'resolved', note: 'Erledigt' }, { id: PROJECT, status: 'open' })
+    expect(text).toContain('Undo: the same call with the old values shown here.')
+  })
+
+  it('does not call a repeated change unchanged because it reads its own result as the value before', () => {
+    const input = { params: { id: 'doc-1' }, body: { displayName: 'New.pdf' } }
+    const answer = fromOperationResult(op('document-rename'), { status: 200, ok: true, replayed: true, body: { id: 'doc-1', displayName: 'New.pdf' } }, input, null)
+    const text = answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+    expect(text).toMatch(/^Done before under this key, not run again: /)
   })
 
   it('says so when nothing changed', () => {

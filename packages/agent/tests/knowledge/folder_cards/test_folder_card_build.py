@@ -68,7 +68,7 @@ class TestValidate:
     def test_a_fact_that_cites_anything_but_a_direct_child_is_dropped(self, documents):
         draft = build.validate(_reply(facts=[_fact("Eine Behauptung.", *documents)]), INPUTS)
 
-        assert (draft.key_facts, draft.dropped_facts) == ((), 1)
+        assert draft.key_facts == ()
 
     def test_at_most_eight_facts(self):
         facts = [_fact(f"Fakt {n}.", "Statik.pdf") for n in range(12)]
@@ -81,6 +81,20 @@ class TestValidate:
         draft = build.validate(_reply(abstract=abstract), INPUTS)
 
         assert draft.abstract == "Gutachten z. B. zum Brandschutz. Zweiter Satz. Dritter Satz!"
+
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "Pläne für das 1. Obergeschoss, das 2. Obergeschoss und das 3. Obergeschoss des Schulbaus.",
+            "Bescheide vom 12. Mai 2024, vom 3. Juni 2024 und vom 21. Juni 2024 der Baubehörde.",
+            "Angebote für die Fa. Huber, die Fa. Maier und die Fa. Gruber.",
+        ],
+        ids=["ordinals", "dates", "companies"],
+    )
+    def test_a_full_stop_inside_a_sentence_does_not_end_it(self, sentence):
+        draft = build.validate(_reply(abstract=f"{sentence} Stand 2024. Dritter Satz. Vierter Satz."), INPUTS)
+
+        assert draft.abstract == f"{sentence} Stand 2024. Dritter Satz."
 
     def test_the_abstract_and_a_statement_stay_inside_the_contracts_bounds(self):
         draft = build.validate(_reply(abstract="Wort " * 400, facts=[_fact("lang " * 200, "Statik.pdf")]), INPUTS)

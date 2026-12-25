@@ -24,14 +24,13 @@ hosts:
   clusters.postgresql.cnpg.io: a Kubernetes resource name (CNPG's Cluster), never fetched
   rabbitmq.com: a Kubernetes API group name (the RabbitMQ operator), never fetched
   rabbitmqclusters.rabbitmq.com: a Kubernetes resource name (the RabbitMQ operator's cluster), never fetched
-  integrate.api.nvidia.com: the removed NIM host, named so config_validation can refuse an llm entry on it
+  integrate.api.nvidia.com: the removed NIM host, named so credential_resolution can refuse a base URL on it
   wien.gv.at: a source link in a docstring and the registry, shown to people
   schema.org: a structured-data vocabulary identifier, never fetched
   www.sitemaps.org: an XML namespace, never fetched
   www.dsb.gv.at: a link to the Austrian data protection authority, shown to people
   app.example.at: an example address in a comment
   piloti.at: our own domain
-  ec.europa.eu: a link on the legal page (the EU complaint platform)
   errors.pydantic.dev: a link inside pydantic error text
   json-schema.org: a JSON Schema dialect identifier, never fetched
   static.modelcontextprotocol.io: the schema identifier an MCP server card carries, never fetched
@@ -95,7 +94,6 @@ model_vendors:
 posthog_destinations:
   01a163d8-dfc6-0000-3e2d-82d9d653bc47: the older feedback workflow, archived on 2026-10-27 (deploy/posthog/README.md); it posts nothing
 env:
-  DEFAULT_BASE_URL: a Python constant in ris-adapter (src/client.py), not a variable; it holds RIS's base URL from configs/sources/at/ris/source.yml, whose hosts public-sources.yaml lists
   A11Y_BASE_URL: the accessibility audit script's target, our own app
   ADMIN_TOKEN: a token our own admin routes check
   ANSWER_CARDS_KEY: a constant's name, not a variable
@@ -131,7 +129,6 @@ env:
   LANGFUSE_SECRET_KEY: our own Langfuse's project key
   LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY: Langfuse's key for our own SeaweedFS
   LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: Langfuse's key for our own SeaweedFS
-  LEADER_KEY: a constant's name (a keyboard shortcut), not a variable
   LOGIN_PHOTO_URL: the brand build's photo for the AuthKit page, a file we host
   NEXTAUTH_SECRET: Langfuse's sign-in secret, in the cluster
   NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: PostHog's public project token; the host it is sent to is in posthog.yaml
@@ -157,9 +154,63 @@ env:
   TRACE_USER_IDENTITY_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   WEB_PUSH_VAPID_PRIVATE_KEY: signs our push messages (web-push.yaml); never sent
   WEB_PUSH_VAPID_PUBLIC_KEY: identifies our push messages to the browser's push service (web-push.yaml)
-  NVIDIA_API_KEY: credential_resolution maps the removed NIM host to it; config_validation refuses an llm entry on NIM at boot
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
+    - 'js:@expo-google-fonts/hanken-grotesk'
+    - 'js:source-code-pro'
+    - 'js:source-sans'
+    - 'rs:axum'
+    - 'rs:backon'
+    - 'rs:base64'
+    - 'rs:bpe-openai'
+    - 'rs:bytes'
+    - 'rs:calamine'
+    - 'rs:caseless'
+    - 'rs:clap'
+    - 'rs:csv'
+    - 'rs:encoding_rs'
+    - 'rs:fancy-regex'
+    - 'rs:futures'
+    - 'rs:hayro'
+    - 'rs:hex'
+    - 'rs:httpdate'
+    - 'rs:icu_segmenter'
+    - 'rs:image'
+    - 'rs:jpeg-decoder'
+    - 'rs:jsonschema'
+    - 'rs:jsonwebtoken'
+    - 'rs:kamadak-exif'
+    - 'rs:lazy-regex'
+    - 'rs:metrics'
+    - 'rs:metrics-exporter-prometheus'
+    - 'rs:moka'
+    - 'rs:opentelemetry'
+    - 'rs:opentelemetry_sdk'
+    - 'rs:quick-xml'
+    - 'rs:regex'
+    - 'rs:reqwest-ssrf-guard'
+    - 'rs:schemars'
+    - 'rs:secrecy'
+    - 'rs:serde'
+    - 'rs:serde_json'
+    - 'rs:serde_path_to_error'
+    - 'rs:sha2'
+    - 'rs:strum'
+    - 'rs:subtle'
+    - 'rs:text-splitter'
+    - 'rs:thiserror'
+    - 'rs:time'
+    - 'rs:tokio'
+    - 'rs:tower'
+    - 'rs:tower-http'
+    - 'rs:tracing'
+    - 'rs:tracing-subscriber'
+    - 'rs:unicode-normalization'
+    - 'rs:unicode-properties'
+    - 'rs:utoipa'
+    - 'rs:utoipa-axum'
+    - 'rs:uuid'
+    - 'rs:zip'
     - 'js:d3-array'
     - 'js:@tiptap/extension-blockquote'
     - 'js:@tiptap/extension-code'
@@ -300,9 +351,12 @@ packages:
     - 'py:pypdfium2'
     - 'py:python-dotenv'
     - 'py:python-multipart'
+    - 'py:pyyaml'
     - 'py:regex'
     - 'py:shapely'
+    - 'py:starlette'
     - 'py:striprtf'
+    - 'py:uvicorn'
     - 'py:validators'
   'assets it would fetch are self-hosted: Excalidraw fonts (EXCALIDRAW_ASSET_PATH), pdf.js cmaps and fonts (public/pdfjs), PDF fonts from local files, Geist from the package':
     - 'js:@excalidraw/excalidraw'
@@ -315,6 +369,13 @@ packages:
     - 'js:lucide'
     - 'js:three'
   'a client that connects only to the address we give it: a service in the cluster (in-cluster.yaml), our own routes, or a host a row names':
+    - 'rs:object_store'
+    - 'rs:opentelemetry-otlp'
+    - 'rs:qdrant-client'
+    - 'rs:redis'
+    - 'rs:reqwest'
+    - 'rs:sqlx'
+    - 'rs:tonic'
     - 'js:@payloadcms/db-postgres'
     - 'js:@payloadcms/storage-s3'
     - 'js:@payloadcms/plugin-mcp'
@@ -339,6 +400,7 @@ packages:
     - 'js:ws'
     - 'py:asyncpg'
     - 'py:hatchet-sdk'
+    - 'py:httpcore'
     - 'py:httpx'
     - 'py:langfuse'
     - 'py:langgraph-checkpoint-postgres'
@@ -347,6 +409,8 @@ packages:
     - 'py:redis'
     - 'py:sqlalchemy'
     - 'py:websockets'
+  'the code runner''s sandbox runtime; its isolates get no network (apps/code-runner/config.capnp)':
+    - 'js:workerd'
   'DNS lookups of a mail sender''s domain (DKIM, DMARC, SPF) through the cluster''s resolver; no message content':
     - 'js:mailauth'
   'the agent runtime and its frameworks: network only through the models and exporters the rows above name':

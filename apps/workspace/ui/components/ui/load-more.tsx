@@ -16,7 +16,6 @@ export interface LoadMoreProps {
   loadMoreLabel: string
   loadingLabel: string
   failedLabel: string
-  rootMargin?: string
   auto?: boolean
   className?: string
 }
@@ -29,11 +28,10 @@ export function LoadMore({
   loadMoreLabel,
   loadingLabel,
   failedLabel,
-  rootMargin = '600px 0px',
   auto = true,
   className,
 }: LoadMoreProps): JSX.Element | null {
-  const [sentinel, inView] = useInView<HTMLDivElement>({ rootMargin })
+  const [sentinel, inView] = useInView<HTMLDivElement>({ rootMargin: '600px 0px' })
 
   useEffect(() => {
     if (auto && inView && hasMore && !loading && !failed) onLoadMore()

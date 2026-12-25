@@ -1,22 +1,25 @@
 import { chatEffortFromSettings } from '@/lib/reasoning-settings/catalog'
 import { countryName } from '@/lib/format'
 import type { JSX } from 'react'
-import { FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, ShieldAlert, Users } from 'lucide-react'
+import { FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, Users } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageSkills, isOrgAdmin } from '@/lib/authz/organizations'
 import { isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { SkillsSection } from '@/features/skills/components/skills-section'
+import { skillsInReachOf } from '@/features/skills/lib/skills-in-reach'
 import {
   getOrganizationOverview,
   getOrgSettings,
-  type OrganizationOverview,
 } from '@/lib/organizations/service'
 import { getOrgInstructions } from '@/lib/org-instructions/service'
+import { listOfficeConventions } from '@/lib/office-conventions/service'
+import { listSkills } from '@/lib/skills/service'
 import { retentionDaysFromSettings } from '@/lib/download-log/kinds'
 import { OfficeConventionsCard } from '@/features/organization/components/office-conventions-card'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { DownloadLogRetentionForm } from '@/features/organization/components/download-log-retention-form'
+import { NoAccessCard } from '@/components/settings/no-access-card'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
@@ -26,6 +29,10 @@ import { organizationCopy } from '@/i18n/namespaces/organization'
 import { OrgInstructionsForm } from './org-instructions-form'
 import { OrgSettingsForm } from './org-settings-form'
 import { HomeCountryNotice } from './home-country-notice'
+
+const leftToTheBrowser = (error: unknown): undefined => {
+  console.error('[organization] a card could not be read for the page:', error)
+}
 
 export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
@@ -42,40 +49,19 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             subtitle={t('sections.overview.subtitle')}
           />
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldAlert className="size-4 text-muted-foreground" aria-hidden />
-                {t('notAdmin.title')}
-              </CardTitle>
-              <CardDescription>{t('notAdmin.description')}</CardDescription>
-            </CardHeader>
-          </Card>
+          <NoAccessCard title={t('notAdmin.title')} description={t('notAdmin.description')} />
           {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} />}
         </div>
       )
     }
 
-    let overview: OrganizationOverview | null = null
-    try {
-      overview = await getOrganizationOverview(session.organizationId)
-    } catch {
-      overview = null
-    }
-    let settings: Awaited<ReturnType<typeof getOrgSettings>> | null = null
-    let settingsError = false
-    try {
-      settings = await getOrgSettings(session.organizationId)
-    } catch {
-      settingsError = true
-    }
-    let instructions: Awaited<ReturnType<typeof getOrgInstructions>> | null = null
-    let instructionsError = false
-    try {
-      instructions = await getOrgInstructions(session.organizationId)
-    } catch {
-      instructionsError = true
-    }
+    const [overview, settings, instructions, skills, conventions] = await Promise.all([
+      getOrganizationOverview(session.organizationId).catch(() => null),
+      getOrgSettings(session.organizationId).catch(() => null),
+      getOrgInstructions(session.organizationId).catch(() => null),
+      isSkillsEnabled(session) ? listSkills(session).then(skillsInReachOf).catch(leftToTheBrowser) : undefined,
+      listOfficeConventions(session.organizationId).catch(leftToTheBrowser),
+    ])
 
     const createdLabel = overview
       ? new Date(overview.createdAt).toLocaleDateString(locale, {
@@ -113,11 +99,11 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
                 </dt>
                 <dd className="mt-1 flex items-center gap-1.5 text-sm">
                   <Users className="size-3.5 text-muted-foreground" aria-hidden />
-                  {overview
-                    ? overview.memberCountCapped
+                  {overview?.memberCount == null
+                    ? '—'
+                    : overview.memberCountCapped
                       ? t('overview.membersCapped', { count: overview.memberCount })
-                      : overview.memberCount
-                    : '—'}
+                      : overview.memberCount}
                 </dd>
               </div>
               <div>
@@ -126,7 +112,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
                 </dt>
                 <dd className="mt-1 flex items-center gap-1.5 text-sm">
                   <Mail className="size-3.5 text-muted-foreground" aria-hidden />
-                  {overview ? overview.pendingInviteCount : '—'}
+                  {overview?.pendingInviteCount ?? '—'}
                 </dd>
               </div>
               <div>
@@ -135,9 +121,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
                 </dt>
                 <dd className="mt-1 flex items-center gap-1.5 text-sm">
                   <Globe className="size-3.5 text-muted-foreground" aria-hidden />
-                  {overview && overview.domains.length > 0
-                    ? overview.domains.join(', ')
-                    : t('overview.noDomains')}
+                  {overview ? overview.domains.join(', ') || t('overview.noDomains') : '—'}
                 </dd>
               </div>
               {settings?.homeCountry && (
@@ -160,26 +144,24 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
           </CardContent>
         </Card>
 
-        {(settings || settingsError) && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('settings.title')}</CardTitle>
-              <CardDescription>{t('settings.description')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {settings ? (
-                <OrgSettingsForm
-                  initialDisplayName={settings.displayName}
-                  initialDefaultLocale={settings.defaultLocale}
-                  initialWebSearchEnabled={settings.settings.webSearchEnabled !== false}
-                  initialChatEffort={chatEffortFromSettings(settings.settings)}
-                />
-              ) : (
-                <EmptyState variant="bare" title={t('settings.loadError')} />
-              )}
-            </CardContent>
-          </Card>
-        )}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('settings.title')}</CardTitle>
+            <CardDescription>{t('settings.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {settings ? (
+              <OrgSettingsForm
+                initialDisplayName={settings.displayName}
+                initialDefaultLocale={settings.defaultLocale}
+                initialWebSearchEnabled={settings.settings.webSearchEnabled !== false}
+                initialChatEffort={chatEffortFromSettings(settings.settings)}
+              />
+            ) : (
+              <EmptyState variant="bare" title={t('settings.loadError')} />
+            )}
+          </CardContent>
+        </Card>
         {settings && (
           <Card>
             <CardHeader>
@@ -194,25 +176,23 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             </CardContent>
           </Card>
         )}
-        {(instructions || instructionsError) && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <MessageSquareText className="size-4 text-muted-foreground" aria-hidden />
-                {t('instructions.title')}
-              </CardTitle>
-              <CardDescription>{t('instructions.description')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {instructions ? (
-                <OrgInstructionsForm initialInstructions={instructions.instructions} />
-              ) : (
-                <EmptyState variant="bare" title={t('instructions.loadError')} />
-              )}
-            </CardContent>
-          </Card>
-        )}
-        {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} />}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquareText className="size-4 text-muted-foreground" aria-hidden />
+              {t('instructions.title')}
+            </CardTitle>
+            <CardDescription>{t('instructions.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {instructions ? (
+              <OrgInstructionsForm initialInstructions={instructions.instructions} />
+            ) : (
+              <EmptyState variant="bare" title={t('instructions.loadError')} />
+            )}
+          </CardContent>
+        </Card>
+        {isSkillsEnabled(session) && <SkillsSection holder="organization" canWrite={canManageSkills(session)} initial={skills} />}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -222,7 +202,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             <CardDescription>{t('officeConventions.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <OfficeConventionsCard />
+            <OfficeConventionsCard initial={conventions} />
           </CardContent>
         </Card>
         {/* Only for an office with its own standards (`office-standards`). */}
@@ -235,8 +215,6 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
               </CardTitle>
               <CardDescription>{t('baseKnowledge.description')}</CardDescription>
             </CardHeader>
-            {/* The standards have a place of their own now, beside the Bürobibliothek;
-                a settings card was where nobody looked for documents. */}
             <CardContent>
               <Button asChild variant="secondary" size="sm">
                 <Link href="/app/base-knowledge">{t('baseKnowledge.open')}</Link>

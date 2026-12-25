@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Check, MessageSquareText, RotateCcw } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { IssueFields, useIssuePeople } from '@/components/project-issue/issue-fields'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -24,11 +25,13 @@ const chatHref = (projectId: string, chat: NonNullable<ProjectIssueDetail['chat'
   `/app/projects/${encodeURIComponent(projectId)}/chat?session=${encodeURIComponent(chat.conversationId)}#message-${encodeURIComponent(chat.messageId)}`
 
 export function IssueDialog({
+  open = true,
   projectId,
   issueId,
   onChanged,
   onClose,
 }: {
+  open?: boolean
   projectId: string
   issueId: string
   onChanged: () => void
@@ -77,7 +80,7 @@ export function IssueDialog({
   const someone = t('openPoints.issue.someone')
   return (
     <>
-      <Dialog open onOpenChange={guard.onOpenChange}>
+      <Dialog open={open} onOpenChange={guard.onOpenChange}>
         <DialogContent className="sm:max-w-2xl" data-testid="issue-dialog">
           <DialogHeader>
             <DialogTitle>{issue ? t('openPoints.issue.title', { number: issue.number }) : t('openPoints.title')}</DialogTitle>
@@ -107,7 +110,9 @@ export function IssueDialog({
                 onDueOn={(dueOn) => dueOn !== issue.dueOn && void change({ dueOn })}
                 disabled={!canChange || busy || issue.status !== 'open'}
               />
-              {failure && <FieldError>{t(`openPoints.issue.${failure}`)}</FieldError>}
+              <Arrival>
+                {failure && <FieldError>{t(`openPoints.issue.${failure}`)}</FieldError>}
+              </Arrival>
               <section aria-label={t('openPoints.issue.answer')} className="flex min-w-0 flex-col gap-2 border-t pt-4" data-testid="issue-answer">
                 <div className="flex min-h-8 items-center justify-between gap-3">
                   <h3 className="text-muted-foreground text-xs">

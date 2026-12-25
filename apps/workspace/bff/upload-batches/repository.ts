@@ -16,9 +16,10 @@ import { IN_FLIGHT_DOCUMENT_STATUSES, columnStatuses } from '@/lib/documents/doc
 import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
+import { UPLOAD_BATCH_MAX_FILES } from './batch-wire'
 
 export const UPLOAD_HISTORY_LIMIT = 50
-export const UPLOAD_SUMMARY_DOCUMENT_LIMIT = 500
+const IN_FLIGHT_PER_SWEEP = 500
 
 export async function insertUploadBatch(values: NewUploadBatch): Promise<void> {
   const db = getDb()
@@ -208,7 +209,7 @@ export async function listBatchDocuments(
         and(eq(documents.organizationId, organizationId), eq(documents.uploadBatchId, batchId), documentVisibleTo(reader))
       )
       .orderBy(documents.filename)
-      .limit(UPLOAD_SUMMARY_DOCUMENT_LIMIT)
+      .limit(UPLOAD_BATCH_MAX_FILES)
   )
 }
 
@@ -362,7 +363,7 @@ export async function latestBatchDocumentAt(organizationId: string, batchId: str
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
     db
-      .select({ at: max(documents.createdAt) })
+      .select({ at: max(documents.updatedAt) })
       .from(documents)
       .where(and(eq(documents.organizationId, organizationId), eq(documents.uploadBatchId, batchId)))
   )
@@ -398,6 +399,6 @@ export async function listInFlightBatchDocuments(organizationId: string, batchId
           inArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))
         )
       )
-      .limit(UPLOAD_SUMMARY_DOCUMENT_LIMIT)
+      .limit(IN_FLIGHT_PER_SWEEP)
   )
 }

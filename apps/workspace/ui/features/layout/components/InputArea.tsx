@@ -26,7 +26,6 @@ import { ComposerControls } from './input-area/composer-controls'
 import { composerHoldsMaterial, composerSaysSomething } from './input-area/composer-contents'
 
 import { useTemporarySwitch } from '@/features/chat/conversation-privacy'
-export type { ConnectionMode } from './input-area/use-input-area-controller'
 
 export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
   const controller = useInputAreaController(props)
@@ -91,9 +90,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
               <ComposerField controller={controller} resting={resting} />
               <ComposerControls controller={controller} />
 
-              {/* Single hint slot: the first applicable helper line, announced
-                  politely. The Deep-Research intent echo was deleted — the pill's
-                  title carries it — so an armed pill shows no line at all. */}
+              {/* One slot: the first applicable hint, announced politely. */}
               <div aria-live="polite">{controller.composerHint}</div>
             </div>
           </div>

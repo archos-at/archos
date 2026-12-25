@@ -35,6 +35,7 @@ import type { InboundMailDecisionRow } from '@/lib/db/schema/inbound-mail'
 import type { MailThreadEntryRow, MailThreadRow } from '@/lib/db/schema/mail-thread'
 import { contentDigest } from '@/lib/documents/content-digest'
 import { uploadDocument } from '@/lib/documents/shelf-upload'
+import { ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
 import {
   heldMail,
   MAIL_ID,
@@ -53,19 +54,17 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import {
   answeredEntryOf,
   appendInboundMessage,
-  attachmentRowsOf,
   cutToBytes,
   entryIdOf,
   filingFailureOf,
   inboundEntryOf,
   newThreadIdOf,
-  readableWithThread,
   renderEntryOf,
   threadDocumentFilename,
   threadTitleOf,
   type AppendRequest,
-  type AttachmentFact,
 } from './append'
+import { attachmentRowsOf, readableWithThread, type AttachmentFact } from './attachment-rows'
 import { rematchAfterWrite } from './rematch'
 import { renderMailThread } from './render'
 import {
@@ -157,7 +156,6 @@ function threadRow(overrides: Partial<MailThreadRow> = {}): MailThreadRow {
     baseSubject: 'statik einreichung',
     threadIndexGuid: null,
     participantDomains: ['example.test'],
-    continuesThreadId: null,
     entryCount: 1,
     renderedBytes: 100,
     lastEntryAt: AT,
@@ -552,7 +550,7 @@ describe('appending to a thread', () => {
       folderId: 'open',
       uploadBatchId: 'batch-1',
       documentType: 'correspondence',
-      screeningRelease: false,
+      onConflict: { replaces: THREAD_DOC },
       mailThread: { message_count: 2, locale: 'de', latest_sent_at: '2026-10-21T08:14:00Z' },
     })
     expect(input.file.name).toBe('Statik Einreichung.md')
@@ -565,11 +563,16 @@ describe('appending to a thread', () => {
     const before = renderMailThread({
       title: 'Statik Einreichung',
       locale: 'de',
-      continues: null,
       entries: [renderEntryOf(earlierRow(), [])],
     })
     for (const section of before.markdown.split(/\n(?=## )/).slice(1))
       expect(uploaded).toContain(section.trim())
+  })
+
+  it('fails `thread_document_gone` when the document goes while its next Fassung is uploaded', async () => {
+    vi.mocked(uploadDocument).mockRejectedValueOnce(new ReplacedDocumentGoneError(THREAD_DOC))
+    expect(await appendInboundMessage(request())).toEqual({ kind: 'failed', failure: 'thread_document_gone' })
+    expect(commitAppend).not.toHaveBeenCalled()
   })
 
   it('commits the entry with its Fassung, its ids, the part filed and the original moving, after the upload', async () => {
@@ -641,6 +644,7 @@ describe('appending to a thread', () => {
     const forward = (ownText: string) =>
       request({
         mail: heldMail({
+          subject: 'WG: Bescheid Hubergasse 14',
           originalAuthorAddress: 'anna.huber@ma37.wien.gv.at',
           originalAuthorName: 'Mag. Anna Huber',
           originalSentAt: new Date('2026-10-20T08:15:00Z'),
@@ -656,6 +660,17 @@ describe('appending to a thread', () => {
       const commit = vi.mocked(commitAppend).mock.calls[0]![0] as AppendCommit
       expect(commit.entry).toMatchObject({ authorName: 'Mag. Anna Huber', authorMessageId: 'real-bescheid-123@ma37.wien.gv.at' })
       expect(isOriginalFiledByAnother).toHaveBeenCalledWith(PROJECT_ID, 'real-bescheid-123@ma37.wien.gv.at', MAIL_ID)
+    })
+
+    it('does not name the quoted person as the author of a plain reply', async () => {
+      await appendInboundMessage(
+        request({
+          mail: heldMail({ subject: 'AW: Bescheid Hubergasse 14', originalAuthorName: 'Mag. Anna Huber', originalSource: 'inline' }),
+          read: read({ ownText: 'Passt so.', quoted: [] }),
+        })
+      )
+      const commit = vi.mocked(commitAppend).mock.calls[0]![0] as AppendCommit
+      expect(commit.entry).not.toHaveProperty('authorName')
     })
 
     it('files a colleague’s second forward as their own message: their new text and section, never the original twice', async () => {

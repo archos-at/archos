@@ -1,7 +1,8 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useRef, type JSX } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
@@ -83,10 +84,12 @@ export function ConnectorCallArguments({
   onToggle: (key: string) => void
 }): JSX.Element {
   const t = useTranslations(connectorChatCopy)
+  const fieldsRef = useRef<HTMLDListElement>(null)
+  useHeightGlide(fieldsRef, JSON.stringify([...unfolded]))
   if (entries.length === 0) return <p className="text-muted-foreground text-sm">{t('call.noArguments')}</p>
   return (
     <>
-      <dl className={cn(FIELDS, 'text-foreground text-sm')} aria-label={t('call.argumentsLabel')} data-testid="connector-call-arguments">
+      <dl ref={fieldsRef} className={cn(FIELDS, 'text-foreground text-sm')} aria-label={t('call.argumentsLabel')} data-testid="connector-call-arguments">
         {entries.map(({ key, value, length, preview }) => {
           const open = preview === null || unfolded.has(key)
           return (

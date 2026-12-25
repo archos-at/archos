@@ -21,6 +21,7 @@ import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import type { Document } from '@/lib/db/schema/documents'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { getOrgSettings, writeDedicatedOrgSetting } from '@/lib/organizations/service'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { resolvePeople } from '@/lib/sharing/directory'
 import {
   ACCESS_LOG_DEFAULT_LIMIT,
@@ -42,6 +43,7 @@ import {
   type AccessLogRow,
   type ReadableFolders,
 } from './repository'
+import { isUuid } from '@/lib/ids'
 
 export type LoggedDocument = Pick<
   Document,
@@ -126,8 +128,8 @@ async function logDocumentAccess(
 export interface DownloadLogQuery {
   userId?: string
   document?: string
-  from?: Date
-  to?: Date
+  from?: string
+  to?: string
   kind?: DownloadLogKind
   cursor?: string
   limit?: number
@@ -159,7 +161,6 @@ export interface DownloadLogPage {
   retentionDays: number
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CURSOR_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/
 
 export function encodeCursor(cursor: AccessLogCursor): string {
@@ -171,7 +172,7 @@ export function decodeCursor(raw: string): AccessLogCursor {
     const parsed: unknown = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'))
     if (Array.isArray(parsed) && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
       const [occurredAt, id] = parsed
-      if (CURSOR_TIME.test(occurredAt) && UUID.test(id)) return { occurredAt, id }
+      if (CURSOR_TIME.test(occurredAt) && isUuid(id)) return { occurredAt, id }
     }
   } catch {
     // Falls through to the refusal below: a cursor is opaque, and a damaged one is a bad request.
@@ -179,16 +180,19 @@ export function decodeCursor(raw: string): AccessLogCursor {
   throw new BadRequestError('Invalid cursor')
 }
 
-function toFilter(organizationId: string, query: DownloadLogQuery): AccessLogFilter {
+async function toFilter(organizationId: string, query: DownloadLogQuery): Promise<AccessLogFilter> {
   const filter: AccessLogFilter = { organizationId }
   if (query.userId) filter.userId = query.userId
   const document = query.document?.trim()
   if (document) {
-    if (UUID.test(document)) filter.documentId = document.toLowerCase()
+    if (isUuid(document)) filter.documentId = document.toLowerCase()
     else filter.documentName = document
   }
-  if (query.from) filter.from = query.from
-  if (query.to) filter.to = query.to
+  if (query.from || query.to) {
+    const timeZone = await officeTimeZone(organizationId)
+    if (query.from) filter.from = { day: query.from, timeZone }
+    if (query.to) filter.to = { day: query.to, timeZone }
+  }
   if (query.kind) filter.kind = query.kind
   return filter
 }
@@ -199,8 +203,8 @@ function auditMetadata(filter: AccessLogFilter, continued: boolean) {
     documentId: filter.documentId,
     nameFiltered: filter.documentName ? true : undefined,
     kind: filter.kind,
-    from: filter.from?.toISOString(),
-    to: filter.to?.toISOString(),
+    from: filter.from?.day,
+    to: filter.to?.day,
     continued,
   }
 }
@@ -248,7 +252,7 @@ export async function listDownloadLog(
 ): Promise<DownloadLogPage> {
   if (!hasPermission(session, ORG_PERMISSIONS.downloadLogView)) throw new ForbiddenError()
   if (query.kind && !DOWNLOAD_LOG_KINDS.includes(query.kind)) throw new BadRequestError('Unknown kind')
-  const filter = toFilter(session.organizationId, query)
+  const filter = await toFilter(session.organizationId, query)
   const cursor = query.cursor ? decodeCursor(query.cursor) : null
   const limit = Math.min(Math.max(1, Math.floor(query.limit ?? ACCESS_LOG_DEFAULT_LIMIT)), ACCESS_LOG_MAX_LIMIT)
 

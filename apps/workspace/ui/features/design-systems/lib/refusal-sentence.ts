@@ -5,7 +5,7 @@ type Rule = readonly [RegExp, (t: Translator, match: RegExpExecArray) => string]
 
 const colourName = (t: Translator, slot: string): string => t(`colors.slots.${slot}`)
 
-/** The compiler writes for the log in English; the person reads a dictionary sentence, the raw text behind „Details“. */
+/** The compiler writes for the log in English; the person reads a dictionary sentence. */
 const RULES: readonly Rule[] = [
   [
     /^color\.\w+ #\w+ reaches [\d.]+:1 against (\w+) (#\w+); text needs/,

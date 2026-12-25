@@ -80,6 +80,7 @@ const FIXTURES = {
   ].join('\n'),
   'app/api/internal/usage/route.ts': "import { db } from '@/lib/db'\nexport const handle = db",
   'ui/features/cards/schematics/kit.tsx': "export const size = 'text-sm'",
+  'ui/canary-arrival.tsx': 'export const Note = ({ error }) => <div>{error && <p role="alert">{error}</p>}</div>',
   'ui/canary-layout.tsx': [
     "import { useIsMobile } from '@/hooks/use-is-mobile'",
     'export function Register() {',
@@ -120,6 +121,7 @@ const EXPECTED = [
   ['app/api/canary/route.ts', 'eslint(no-restricted-imports)'],
   ['bff/canary-repository.ts', 'eslint(no-restricted-imports)'],
   ['ui/features/cards/schematics/kit.tsx', 'grid(card-type-scale)'],
+  ['ui/canary-arrival.tsx', 'grid(arrival-place)'],
   ['ui/canary-layout.tsx', 'grid(layout-before-paint)'],
   ['ui/canary-store.ts', 'grid(no-restricted-syntax)'],
   ['ui/canary-pdf.ts', 'grid(no-restricted-browser-syntax)'],

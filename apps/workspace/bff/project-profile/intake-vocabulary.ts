@@ -1,4 +1,5 @@
 import type { Locale } from '@/i18n/config'
+import { decodePointerSegment } from './json-pointer'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import type { ProjectPrimitiveValue, ProjectProfilePatchOperation } from './types'
 import { flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
@@ -22,12 +23,12 @@ export function labelForProfileKey(definition: ProjectIntakeDefinition, key: str
     const question = procedureDateQuestion(procedureDate)
     return (definition.procedureDates?.find((worded) => worded.id === question.id) ?? question).label
   }
+  return questionForProfileKey(definition, key)?.label ?? humanizeProfileKey(key)
+}
+
+export function questionForProfileKey(definition: ProjectIntakeDefinition, key: string): ProjectIntakeQuestion | undefined {
   const base = key.split('@')[0]
-  for (const question of flattenIntakeQuestions(definition)) {
-    const target = resolveWriteTarget(question.writesTo)
-    if (target?.key === base) return question.label
-  }
-  return humanizeProfileKey(key)
+  return flattenIntakeQuestions(definition).find((question) => resolveWriteTarget(question.writesTo)?.key === base)
 }
 
 export function validateProfilePatchVocabulary(patch: ProjectProfilePatchOperation[]): void {
@@ -40,7 +41,7 @@ export function validateProfilePatchVocabulary(patch: ProjectProfilePatchOperati
       assertProcedureDate(procedureDate, unwrapPatchValue(operation.value))
       continue
     }
-    const question = questionForKey(key)
+    const question = questionForProfileKey(projectIntakeDefinitionV1, key)
     if (!question) continue
     assertVocabulary(question, unwrapPatchValue(operation.value))
   }
@@ -50,7 +51,7 @@ function extractVocabKey(path: string): string | null {
   const parts = path.split('/')
   const section = parts[1]
   if (section === 'facts' || section === 'assumptions' || section === 'goals') {
-    if (parts.length === 3 && parts[2] && parts[2] !== '-') return decodeVocabSegment(parts[2])
+    if (parts.length === 3 && parts[2] && parts[2] !== '-') return decodePointerSegment(parts[2])
     if (
       section !== 'goals' &&
       parts.length === 4 &&
@@ -58,17 +59,10 @@ function extractVocabKey(path: string): string | null {
       parts[2] &&
       parts[2] !== '-'
     ) {
-      return decodeVocabSegment(parts[2])
+      return decodePointerSegment(parts[2])
     }
   }
   return null
-}
-
-function questionForKey(key: string): ProjectIntakeQuestion | undefined {
-  const base = decodeVocabSegment(key).split('@')[0]
-  return flattenIntakeQuestions(projectIntakeDefinitionV1).find(
-    (question) => resolveWriteTarget(question.writesTo)?.key === base
-  )
 }
 
 function assertProcedureDate(base: Parameters<typeof isProcedureDateValue>[0], value: unknown): void {
@@ -133,10 +127,6 @@ function assertVocabulary(question: ProjectIntakeQuestion, value: unknown): void
     default:
       return
   }
-}
-
-function decodeVocabSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
 }
 
 export function formatIntakeAnswer(

@@ -50,7 +50,6 @@ describe('mapServerMessageToChatMessage', () => {
           messageType: 'error',
           errorData: { errorCode: 'system.unknown', errorMessage: 'boom' },
           cards: [{ type: 'memory_proposal', title: 'Merken?', content: 'REI 90', kind: 'preference' }],
-          enabledDataSources: ['web_search'],
           messageFiles: [{ id: 'f1', fileName: 'a.pdf' }],
         },
       })
@@ -69,7 +68,6 @@ describe('mapServerMessageToChatMessage', () => {
         supersedes: null,
       },
     ])
-    expect(mapped!.enabledDataSources).toEqual(['web_search'])
     expect(mapped!.messageFiles).toEqual([{ id: 'f1', fileName: 'a.pdf' }])
   })
 

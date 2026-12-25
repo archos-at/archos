@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { fireEvent, render, screen } from '@/test-utils'
 import { describe, expect, test } from 'vitest'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
@@ -73,6 +74,15 @@ describe('where a step stands', () => {
       <ChatThinking steps={[step('a', used(DRIVE, 'Google Drive')), step('b', { verb: 'workspace', status: 'running', target: 'project-list' })]} isThinking />
     )
     expect(tile(container.querySelector('[data-derivation-label]')!)).toBeNull()
+  })
+
+  test('a call that waits for a yes is told once, by the line that asks for it', () => {
+    const asked = [step('a', used(DRIVE, 'Google Drive', { proposed: true }))]
+    const { rerender } = render(<ChatThinking steps={asked} isThinking={false} />)
+    expect(screen.getByTestId('derivation-single')).toBeInTheDocument()
+
+    rerender(<ChatThinking steps={asked} isThinking={false} besidePrompt />)
+    expect(screen.queryByTestId('derivation-single')).not.toBeInTheDocument()
   })
 
   test('a turn of one call ends on its connector', () => {

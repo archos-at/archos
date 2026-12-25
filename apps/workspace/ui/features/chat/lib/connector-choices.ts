@@ -2,7 +2,7 @@
 
 import { create } from 'zustand'
 import { ApiRequestError } from '@/adapters/api/api-error'
-import { switchChatConnector } from '@/adapters/api/connector-chat-client'
+import { readChatConnectors, switchChatConnector } from '@/adapters/api/connector-chat-client'
 import type { ConnectorChatState } from '@/lib/connectors/wire'
 import { isConversationOnServer, whenConversationOnServer } from '../conversation-on-server'
 import { onCreateReport } from './temporary-created'
@@ -30,9 +30,16 @@ export function isConnectorOn(state: ConnectorChoiceState, conversationId: strin
   return state.unsaved[conversationId]?.[connectorId] ?? draft[connectorId] ?? state.saved[conversationId]?.[connectorId] ?? true
 }
 
-export function keepSavedChoices(conversationId: string, { connectors }: ConnectorChatState): void {
+function keepSavedChoices(conversationId: string, { connectors }: ConnectorChatState): void {
   const saved = Object.fromEntries(connectors.map(({ id, on }) => [id, on]))
   setState((state) => ({ saved: { ...state.saved, [conversationId]: saved } }))
+}
+
+export async function readSavedChoices(conversationId: string): Promise<void> {
+  const before = getState().saved[conversationId]
+  const read = await readChatConnectors(conversationId)
+  const savedMeanwhile = getState().saved[conversationId] !== before
+  if (!savedMeanwhile) keepSavedChoices(conversationId, read)
 }
 
 function claimDraft(conversationId: string): void {

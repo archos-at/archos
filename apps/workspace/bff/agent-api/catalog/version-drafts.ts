@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import {
   agentDiscardRequestSchema,
   fileDraftRequestSchema,
@@ -6,11 +5,7 @@ import {
   withdrawRequestSchema,
 } from '@/lib/documents/lifecycle-types'
 import type { AgentOperation } from '../operation'
-
-const versionParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-  versionId: z.string().describe('The version id, from document-version-get `view: list`.'),
-})
+import { versionParams } from './document-params'
 
 export const versionDraftOperations = [
   {

@@ -4,12 +4,13 @@ import { UserRoundPlus } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { OfficeConnectors } from '@/features/connectors'
-import { MemberConnectorsCard } from '@/features/organization/components/member-connectors-card'
+import { OfficeSwitchCard } from '@/features/organization/components/office-switch-card'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { isConnectorsEnabled } from '@/lib/authz/feature-flags'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
+import { listConnectors } from '@/lib/connectors/service'
 import { memberConnectorsAllowed } from '@/lib/organizations/member-connectors'
 
 export default async function OrganizationConnectorsPage(): Promise<JSX.Element> {
@@ -21,7 +22,12 @@ export default async function OrganizationConnectorsPage(): Promise<JSX.Element>
       <div className="flex flex-col gap-6">
         <PageHeader title={t('sections.connectors.title')} subtitle={t('sections.connectors.subtitle')} />
 
-        <OfficeConnectors />
+        <OfficeConnectors
+          initial={await listConnectors(session).catch((error: unknown) => {
+            console.error('[connectors] the list could not be read for the page:', error)
+            return undefined
+          })}
+        />
 
         <Card>
           <CardHeader>
@@ -32,7 +38,8 @@ export default async function OrganizationConnectorsPage(): Promise<JSX.Element>
             <CardDescription>{t('memberConnectors.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <MemberConnectorsCard
+            <OfficeSwitchCard
+              kind="memberConnectors"
               canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
               initial={await memberConnectorsAllowed(session.organizationId)}
             />

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -138,15 +139,15 @@ describe('the other recorded outcomes', () => {
     expect(view.result).toBeUndefined()
   })
 
-  it('HITL then hand-off: the prompt opens and closes, the run is on the result', () => {
-    const events = wireEvents('turn-hitl-handoff.jsonl')
+  it('a question for the asker: the prompt opens and closes, then the answer ends the turn', () => {
+    const events = wireEvents('turn-hitl.jsonl')
     const asking = fold(events.slice(0, 4))
     expect(asking.interaction).toMatchObject({ interaction_id: 'ask_01J9Z6', input: 'choice' })
     expect(asking.steps.clarification).toMatchObject({ kind: 'clarification', detail: { max_turns: 3 } })
     expect(fold(events.slice(0, 6)).interaction).toBeUndefined()
     const view = fold(events)
-    expect(view.outcome).toBe('handed_off')
-    expect(view.result?.run?.run_id).toBeTruthy()
+    expect(view.outcome).toBe('answered')
+    expect(view.text).toBeTruthy()
   })
 
   it('retracted: the tool round’s text goes, the answer that follows stays', () => {
@@ -376,14 +377,6 @@ describe('after a Stop pressed on this page', () => {
       const after = foldTurnEvent(stoppedOn('Die Höhe beträgt 3 m [1].\n\n[[ca'), answered())
       expect(after).toMatchObject({ text: 'Die Höhe beträgt 3 m [1].', stoppedLate: true })
       expect(after.cards).toEqual([])
-    })
-
-    it('leaves a turn that answered elsewhere (a commissioned run) to the projection', () => {
-      const view = stoppedOn('Die Höhe')
-      const run = { run_id: 'r1', run_message_id: 'm1' }
-      const after = foldTurnEvent(view, finished(4, { text: '', run }, 'handed_off'))
-      expect(after.stoppedLate).toBeUndefined()
-      expect(after.text).toBe(view.text)
     })
   })
 })

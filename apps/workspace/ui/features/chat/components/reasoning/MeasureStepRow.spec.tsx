@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import type { ReactElement } from 'react'
 import { render as renderPlain, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
@@ -18,7 +19,7 @@ vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
 
 const render = (ui: ReactElement) =>
   renderPlain(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
@@ -67,7 +68,6 @@ describe('a drawing_measure step', () => {
     )
     expect(step).toHaveTextContent('In der Zeichnung zeigen')
     await waitFor(() => expect(within(step).getByTestId('measure-shape')).toBeInTheDocument())
-    expect(within(step).queryByTestId('measure-label')).toBeNull()
     expect(within(step).getByTestId('measure-shape').querySelectorAll('path')).toHaveLength(2)
   })
 

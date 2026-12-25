@@ -14,20 +14,44 @@ and checks invariants after every step.
 ## Launch
 
 ```bash
-LOCAL_STACK_UI_MODE=production task local:up   # explore needs this; the first build takes about 2.5 min
-task local:up                                  # driving alone: next dev, 20 to 75 s
+task local:up       # 14 s; 20 s more after a UI edit, about 2 min the first time
+task local:check    # 90 s: the whole app works, with the usual flags and with all of them on
+```
+
+"up in N s" means a signed-in page rendered. Run `task local:up` again after an
+edit: it rebuilds the UI and restarts the processes whose code changed, and
+leaves the rest alone.
+
+Each worktree has a stack of its own with its own ports. Set these two before
+anything below, or you test another worktree's code:
+
+```bash
+APP=$(task local:status 2>/dev/null | awk '$1 == "open" {print $2}')
 COOKIE=$(task local:session -- anna 2>/dev/null)
 ```
 
-"==> up in N s" means every process answered its health check. The production
-UI serves the build it made at `up`: after you change code, `task local:down`
-and `up` again to rebuild. `next dev` compiles each page on its first visit
-and reloads it on every edit, which is what you want while iterating and what
-breaks an exploration, so `task local:explore` refuses it.
+- A stand-in model answers every turn with one fixed text, and nothing leaves the machine. `LOCAL_STACK_LLM=provider task local:up` asks a real one with your `OPENROUTER_API_KEY`, and pays for it; files uploaded under one are not found by their text under the other.
+- PDFs are read and found once `task local:files` has built the file service (seven to nine minutes, once per machine). Until then a double keeps files and reads plain text only.
+- `LOCAL_STACK_UI_MODE=dev task local:up` puts `next dev` behind the same address, for watching an edit land. `explore`, `measure` and `check` refuse it.
 
-A fresh office has no projects, no notes, no chats. Every journey starts from
-that and creates what it needs. For a clean slate, `task local:down`, then
-start with a new `LOCAL_STACK_DIR`; never delete a directory holding evidence.
+A fresh office has no projects, no notes, no chats. Every journey creates what
+it needs. When your change needs content, `task local:sample` makes it in 5 to 10 s: the
+project `Wohnhaus Lindengasse` with plans in two indexes, a model, a photo, a
+page, notes, an answered chat, an open point in Clara's inbox and a weekly task.
+For a clean slate, `task local:reset`, which drops this stack's data and keeps
+the evidence.
+
+## Flags
+
+A change behind a flag is proven with the flag on and with it off.
+
+```bash
+task local:flags                        # what is on
+task local:flags -- +skills,-web-search # or all, default, none
+```
+
+They hold for the next session you mint and the next sign-in. The sign-in page
+has the same switches.
 
 ## Doctor
 
@@ -35,22 +59,24 @@ Run it before the first drive and again after anything surprising:
 
 ```bash
 task local:status
-curl -s -o /dev/null -w '%{http_code}\n' -H "cookie: wos-session=$COOKIE" http://localhost:3000/api/user/memory   # 200
-agent-browser open http://localhost:3000/app/projects && agent-browser wait 5000 && agent-browser eval 'performance.now()'
+curl -s -o /dev/null -w '%{http_code}\n' -H "cookie: wos-session=$COOKIE" $APP/api/user/memory   # 200
+agent-browser open $APP/app/projects && agent-browser wait 5000 && agent-browser eval 'performance.now()'
 ```
 
 The last number must exceed 5000. A smaller one means the page reloaded while
 you waited: under `next dev`, its HMR socket is stuck sending `restart` for one
 chunk, every page reloads every second or two, and nothing on the page can be
-driven. `task local:down && task local:up` clears it; the data stays.
+driven. `task local:down`, then `up` again clears it; the data stays.
 
 ## Drive
 
 ```bash
-agent-browser cookies set wos-session "$COOKIE" --url http://localhost:3000 --http-only
-agent-browser open http://localhost:3000/app/memory
+agent-browser open "$APP/api/auth/signin?loginHint=anna%40testwerk.example&returnPathname=/app/memory"
 agent-browser snapshot -i      # interactive elements with @refs; act on those
 ```
+
+bert is a second admin, clara a plain member. Without `loginHint` the page asks
+who to be.
 
 Use the handles each feature file names: a `data-testid` first, then a role
 with its accessible name. Anna's interface language is English; match copy with
@@ -84,7 +110,7 @@ a menu still opening moves them under it. Everything else is fair game,
 deletes included, which is why it runs on a throwaway office: it fills the
 office with projects, notes and chats named in random Unicode, and changes
 anna's own settings, her interface language among them. Drive the journeys
-before you explore, or on a fresh `LOCAL_STACK_DIR` after. When your change has an invariant (a count that matches a
+before you explore, or after a `task local:reset`. When your change has an invariant (a count that matches a
 list, a toast that names what it did), add it there as a property.
 
 The run prints each violation with the state's values, and where the trace

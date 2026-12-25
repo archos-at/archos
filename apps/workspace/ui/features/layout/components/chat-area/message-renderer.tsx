@@ -1,5 +1,4 @@
 import { type FC, memo } from 'react'
-import { FileText } from 'lucide-react'
 import { AgentPrompt, AgentResponse, AskedQuestions, ErrorBanner, MessageFiles, UserMessage } from '@/features/chat'
 import { ConnectorCallLine } from '@/features/chat/open-approval'
 import type { ChatMessage } from '@/features/chat/types'
@@ -9,7 +8,6 @@ import type { Findings } from '@/lib/conversations/message-findings'
 import { RunBlockMessage } from '@/features/runs/components/RunBlockMessage'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { researchCopy } from '@/i18n/namespaces/research'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 
 interface MessageRendererProps {
@@ -18,7 +16,6 @@ interface MessageRendererProps {
   projectId?: string | null
   onErrorDismiss?: (messageId: string) => void
   onErrorRetry?: (messageId: string) => void
-  showReasoning?: boolean
   author?: UserMessageAuthor
   grouped?: boolean
   currentUserId?: string | null
@@ -33,7 +30,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   projectId,
   onErrorDismiss,
   onErrorRetry,
-  showReasoning = false,
   author,
   grouped,
   currentUserId,
@@ -41,7 +37,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   previousFindings,
   files,
 }) => {
-  const tFileStatus = useTranslations(researchCopy)
   const tCommon = useTranslations(commonCopy)
   const messageType = message.messageType || (message.role === 'user' ? 'user' : 'assistant')
 
@@ -124,7 +119,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             degradedReasons={message.degradedReasons}
             skillsActivated={message.skillsActivated}
             skillsHidden={message.skillsHidden}
-            showReasoning={showReasoning}
             messageId={message.id}
             isStreaming={message.isStreaming}
             stopped={message.stopped === true}
@@ -151,33 +145,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
       }
       return answer
     }
-
-    case 'file':
-      if (!message.fileData) {
-        return null
-      }
-      const fileStatus = message.fileData.fileStatus
-      const fileStatusLabel =
-        fileStatus === 'uploading'
-          ? tFileStatus('fileSourceCard.statusUploading')
-          : fileStatus === 'ingesting'
-            ? tFileStatus('fileSourceCard.statusIngesting')
-            : fileStatus === 'success'
-              ? tFileStatus('fileSourceCard.statusAvailable')
-              : fileStatus === 'error'
-                ? tFileStatus('fileSourceCard.statusError')
-                : tFileStatus('fileSourceCard.statusAvailable')
-      return (
-        <div
-          className="bg-muted flex items-center gap-2 rounded-bubble px-4 py-2  shadow-xs"
-          role="status"
-        >
-          <FileText className="text-muted-foreground size-4" aria-hidden="true" />
-          <span className="text-muted-foreground text-sm">
-            {message.fileData.fileName} ({fileStatusLabel})
-          </span>
-        </div>
-      )
 
     case 'error':
       if (!message.errorData) {
@@ -217,9 +184,9 @@ const areMessageRendererPropsEqual = (
   prev.projectId === next.projectId &&
   prev.previousFindings === next.previousFindings &&
   sameFiles(prev.files, next.files) &&
-  prev.showReasoning === next.showReasoning &&
   prev.grouped === next.grouped &&
   prev.currentUserId === next.currentUserId &&
+  prev.promptAddresseeName === next.promptAddresseeName &&
   Boolean(prev.author) === Boolean(next.author) &&
   prev.author?.userId === next.author?.userId &&
   prev.author?.name === next.author?.name &&

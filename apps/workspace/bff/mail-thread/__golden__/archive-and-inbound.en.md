@@ -2,8 +2,6 @@
 
 *Mail thread · 2 mails · 2026-09-30 to 2026-10-02*
 
-*Continues “Stellplätze 2025”*
-
 ## 2026-09-30 14:00 · DI Max Weber (statik-weber.at, from the Outlook archive)
 
 *received 2026-09-30 14:02*

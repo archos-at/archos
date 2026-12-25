@@ -52,6 +52,5 @@ Die maximale Fluchtweglänge bis zum sicheren Bereich beträgt **40 m** [1]; § 
 export const commonThinking = {
   steps: [step],
   userQuestion: question,
-  enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   messageFiles: [{ id: 'f1', fileName: 'Grundriss_EG.pdf' }],
 }

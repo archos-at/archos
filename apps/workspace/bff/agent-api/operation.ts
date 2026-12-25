@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { OperationInput } from './dispatch'
+import { isRecord } from './json-record'
 
 export type BodyEncoding = 'json' | 'multipart' | 'raw'
 
@@ -44,8 +45,9 @@ export interface AgentOperation {
   readonly params?: z.ZodObject
   readonly query?: z.ZodObject
   readonly body?: z.ZodType
-  readonly agentBody?: z.ZodType
   readonly unshownFields?: readonly string[]
+  /** Secrets of the answer: the first call has them, the copy kept for a repeat does not. */
+  readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
   readonly readOnly?: boolean
@@ -71,6 +73,8 @@ export interface AgentOperation {
   readonly outsideFields?: readonly string[]
   readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
 }
+
+export const MAX_OUTSIDE_ANSWER_CHARS = 200_000
 
 /** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
 export interface OutsideAnswer {
@@ -241,16 +245,13 @@ export function pathParams(path: string): string[] {
   return [...path.matchAll(/\[(?:\.\.\.)?([^\]]+)\]/g)].map((match) => match[1] as string)
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 function mergeSlot(defaults: unknown, given: unknown): unknown {
-  if (!isPlainObject(defaults)) return given
+  if (!isRecord(defaults)) return given
   if (given === undefined) return defaults
-  if (!isPlainObject(given)) return given
+  if (!isRecord(given)) return given
   const merged: Record<string, unknown> = { ...defaults, ...given }
   for (const [key, value] of Object.entries(defaults)) {
-    if (isPlainObject(value) && isPlainObject(given[key])) merged[key] = { ...value, ...given[key] }
+    if (isRecord(value) && isRecord(given[key])) merged[key] = { ...value, ...given[key] }
   }
   return merged
 }

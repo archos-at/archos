@@ -2,7 +2,8 @@ import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
-import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/project-intake/client'
+import { RequestError } from '@/lib/api/json-client'
+import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useChatStore } from '@/features/chat/store'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
@@ -116,7 +117,7 @@ describe('ProjectSetupSheet', () => {
   })
 
   it('hands the question to the chat even when the setup could not be finished', async () => {
-    client.complete.mockRejectedValue(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    client.complete.mockRejectedValue(new RequestError(500, 'INTERNAL', 'down'))
     address.search = 'setup=reading'
     address.pathname = '/app/projects/p1/chat'
     const { rerender } = mount()
@@ -160,7 +161,7 @@ describe('ProjectSetupSheet', () => {
   })
 
   it('offers another try after a failed load, and shows the setup once it loads', async () => {
-    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    client.get.mockRejectedValueOnce(new RequestError(500, 'INTERNAL', 'down'))
     address.search = 'setup=questions'
     mount()
     await userEvent.click(await screen.findByRole('button', { name: /try again|retry/i }))
@@ -169,7 +170,7 @@ describe('ProjectSetupSheet', () => {
   })
 
   it('loads again when the sheet is opened after a failed load, without a reload of the page', async () => {
-    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    client.get.mockRejectedValueOnce(new RequestError(500, 'INTERNAL', 'down'))
     const { rerender } = mount()
     await waitFor(() => expect(client.get).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
@@ -182,7 +183,7 @@ describe('ProjectSetupSheet', () => {
   })
 
   it('finds an intake started after it first found none, the next time the sheet opens', async () => {
-    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(404, 'NOT_FOUND', 'none'))
+    client.get.mockRejectedValueOnce(new RequestError(404, 'NOT_FOUND', 'none'))
     address.search = 'setup=resume'
     const { rerender } = mount()
     expect(await screen.findByText('no intake')).toBeInTheDocument()

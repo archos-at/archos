@@ -18,12 +18,9 @@ import { type AgentOperation, annotationsOf } from './operation'
 import type { BackendOperation } from './backend-operations'
 import { findVisibleBackendOperation, findVisibleRouteOperation } from './policy'
 import type { McpCallContext } from './telemetry'
+import { isRecord } from './json-record'
 
 export { UI_EXTENSION, appHostOf, declaresMcpApps, offersAppViews, offersPresses } from './app-host'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 export const VIEW_UI_META: McpUiResourceMeta = {
   csp: { connectDomains: [], resourceDomains: [], frameDomains: [], baseUriDomains: [] },

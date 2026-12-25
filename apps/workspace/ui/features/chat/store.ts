@@ -49,6 +49,7 @@ export const useChatStore = create<ChatStoreWithHydration>()(
           conversations: state.conversations,
           currentConversation: state.currentConversation,
           composerDrafts: state.composerDrafts,
+          composerMentions: state.composerMentions,
           lastChatBySide: state.lastChatBySide,
         }),
         onRehydrateStorage: () => (state) => {
@@ -84,7 +85,7 @@ export const selectHasRecoverableConnectionError = (state: ChatStore): boolean =
 
 if (typeof window !== 'undefined') {
   const initialState = useChatStore.getState()
-  logStoreHydration(true, initialState.conversations?.length ?? 0, initialState.currentUserId)
+  logStoreHydration(initialState.conversations?.length ?? 0, initialState.currentUserId)
 
   window.addEventListener('storage', (event) => {
     if (event.key === chatIndexKey(CHAT_STORE_NAME)) {

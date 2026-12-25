@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import { initialTurnView, type KeyedCard, type TurnView } from '@/lib/turns/turn-fold'

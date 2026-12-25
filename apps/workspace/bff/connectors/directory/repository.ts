@@ -1,6 +1,8 @@
 import 'server-only'
-import { and, asc, eq, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
+import type { PgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
+import { refusesTheValues } from '@/lib/db/errors'
 import {
   connectorDirectoryEntries as entries,
   connectorDirectoryIcons as icons,
@@ -10,7 +12,7 @@ import {
 } from '@/lib/db/schema/connector-directory'
 import type { ConnectorIcon, ServerIdentity } from '../icon'
 import { orderInDomain, type Listing, type RegistryChange } from './listing'
-import { domainWords, searchVector, type WordQueries } from './words'
+import { nameOfDomain, searchVector, type Wanted } from './words'
 
 export const MAX_PER_DOMAIN = 3
 
@@ -38,32 +40,31 @@ const shown = {
   iconVersion: icons.version,
 }
 
-/** One entry a domain: a rank belongs to one domain alone, so it stands for it. */
-export async function selectBestKnown({ offset, limit }: Page): Promise<FoundEntry[]> {
+function selectFirstOfEach(place: PgColumn, listed: SQL, { offset, limit }: Page): Promise<FoundEntry[]> {
   const firstOfEach = getDb()
-    .selectDistinctOn([entries.popularity], { id: entries.id, popularity: entries.popularity })
+    .selectDistinctOn([place], { id: entries.id, place: sql`${place}`.as('place') })
     .from(entries)
-    .where(sql`${entries.popularity} is not null`)
-    .orderBy(asc(entries.popularity), asc(entries.orderInDomain))
+    .where(listed)
+    .orderBy(asc(place), asc(entries.orderInDomain))
     .offset(offset)
     .limit(limit)
-    .as('best_known')
+    .as('first_of_each')
   return getDb()
     .select(shown)
     .from(firstOfEach)
     .innerJoin(entries, eq(entries.id, firstOfEach.id))
     .leftJoin(icons, itsPicture)
-    .orderBy(asc(firstOfEach.popularity))
+    .orderBy(asc(firstOfEach.place))
 }
 
-export interface Wanted {
-  readonly label: string
-  readonly domain: string | null
-  readonly words: WordQueries
-}
+/** One entry a domain: a rank belongs to one domain alone, so it stands for it. */
+export const selectBestKnown = (page: Page): Promise<FoundEntry[]> => selectFirstOfEach(entries.popularity, isNotNull(entries.popularity), page)
 
-export async function selectMatching({ label, domain, words }: Wanted, { offset, limit }: Page): Promise<FoundEntry[]> {
-  const isNamed: SQL = domain ? sql`(${entries.label} = ${label} or ${entries.domain} = ${domain})` : sql`${entries.label} = ${label}`
+export const selectByDomain = (page: Page): Promise<FoundEntry[]> => selectFirstOfEach(entries.domain, eq(entries.publisherProven, true), page)
+
+export async function selectMatching({ domains, label, words }: Wanted, { offset, limit }: Page): Promise<FoundEntry[]> {
+  const isTyped = inArray(entries.domain, [...domains])
+  const isNamed = eq(entries.label, label)
   const db = getDb()
   const matching = db.$with('matching').as(
     db
@@ -73,26 +74,27 @@ export async function selectMatching({ label, domain, words }: Wanted, { offset,
         orderInDomain: entries.orderInDomain,
         domain: entries.domain,
         popularity: entries.popularity,
-        fit: sql<number>`case when ${isNamed} then 0 when ${entries.words} @@ ${words.named}::tsquery then 1 else 2 end`.as('fit'),
+        fit: sql<number>`case when ${isTyped} then 0 when ${isNamed} then 1 when ${entries.words} @@ ${words.named}::tsquery then 2 else 3 end`.as('fit'),
       })
       .from(entries)
-      .where(and(isListed, sql`(${entries.words} @@ ${words.anywhere}::tsquery or ${isNamed})`)),
+      .where(and(isListed, or(sql`${entries.words} @@ ${words.anywhere}::tsquery`, isTyped, isNamed))),
   )
   const placed = db.$with('placed').as(
     db
       .select({
         id: matching.id,
         publisherProven: matching.publisherProven,
+        orderInDomain: matching.orderInDomain,
         popularity: matching.popularity,
         fit: matching.fit,
         place: sql<number>`row_number() over (partition by ${matching.domain} order by ${matching.fit}, ${matching.orderInDomain})`.as('place'),
       })
       .from(matching),
   )
-  const order = [asc(placed.fit), sql`${placed.popularity} asc nulls last`, asc(placed.id)]
+  const order = [asc(placed.fit), sql`${placed.popularity} asc nulls last`, asc(placed.orderInDomain)]
   const page = db.$with('page').as(
     db
-      .select({ id: placed.id, popularity: placed.popularity, fit: placed.fit })
+      .select({ id: placed.id, orderInDomain: placed.orderInDomain, popularity: placed.popularity, fit: placed.fit })
       .from(placed)
       .where(sql`${placed.place} <= case when ${placed.publisherProven} then ${MAX_PER_DOMAIN}::int else 1 end`)
       .orderBy(...order)
@@ -105,7 +107,7 @@ export async function selectMatching({ label, domain, words }: Wanted, { offset,
     .from(page)
     .innerJoin(entries, eq(entries.id, page.id))
     .leftJoin(icons, itsPicture)
-    .orderBy(asc(page.fit), sql`${page.popularity} asc nulls last`, asc(page.id))
+    .orderBy(asc(page.fit), sql`${page.popularity} asc nulls last`, asc(page.orderInDomain))
 }
 
 const valuesOf = ({ id, publisherProven, title, description, domain, label, url, signIn, websiteUrl, icons: pictures }: Listing) => ({
@@ -119,27 +121,50 @@ const valuesOf = ({ id, publisherProven, title, description, domain, label, url,
   signIn,
   websiteUrl,
   icons: pictures,
-  orderInDomain: orderInDomain({ publisherProven, id, url }),
-  words: searchVector(`${title} ${domainWords(domain)}`, description),
+  orderInDomain: orderInDomain({ publisherProven, id, domain, url }),
+  words: searchVector([title, nameOfDomain(domain)], description),
   popularity: sql<number | null>`(select min(known.popularity) from ${entries} known where known.domain = ${domain})`,
 })
 
 const given = (column: { name: string }): SQL => sql`excluded.${sql.identifier(column.name)}`
 
-export async function storeChanges(changes: readonly RegistryChange[]): Promise<void> {
+type RefusedIds = string[]
+
+async function storeListings(listings: readonly Listing[]): Promise<RefusedIds> {
+  if (listings.length === 0) return []
+  const { id: _id, ...told } = getTableColumns(entries)
+  try {
+    await forgetReplacedPictures(listings)
+    await getDb()
+      .insert(entries)
+      .values(listings.map(valuesOf))
+      .onConflictDoUpdate({
+        target: entries.id,
+        set: Object.fromEntries(Object.entries(told).map(([key, column]) => [key, given(column)])),
+      })
+    return []
+  } catch (error) {
+    if (!refusesTheValues(error)) throw error
+    if (listings.length === 1) return listings.map(({ id }) => id)
+  }
+  const refused: RefusedIds = []
+  for (const listing of listings) refused.push(...(await storeListings([listing])))
+  return refused
+}
+
+async function forgetReplacedPictures(listings: readonly Listing[]): Promise<void> {
+  const told = JSON.stringify(listings.map(({ id, websiteUrl, icons: named }) => ({ id, website: websiteUrl, named })))
+  await getDb().execute(sql`
+    delete from ${icons} using ${entries}, jsonb_to_recordset(${told}::jsonb) as told (id text, website text, named jsonb)
+    where ${icons.entryId} = ${entries.id} and ${entries.id} = told.id
+      and (${entries.websiteUrl}, ${entries.icons}) is distinct from (told.website, told.named)`)
+}
+
+export async function storeChanges(changes: readonly RegistryChange[]): Promise<RefusedIds> {
   const latest = [...new Map(changes.map((change) => [change.id, change.listing])).entries()]
   const gone = latest.filter(([, listing]) => listing === null).map(([id]) => id)
-  const listed = latest.flatMap(([, listing]) => (listing ? [valuesOf(listing)] : []))
   if (gone.length > 0) await getDb().delete(entries).where(inArray(entries.id, gone))
-  if (listed.length === 0) return
-  const { id: _id, ...told } = getTableColumns(entries)
-  await getDb()
-    .insert(entries)
-    .values(listed)
-    .onConflictDoUpdate({
-      target: entries.id,
-      set: Object.fromEntries(Object.entries(told).map(([key, column]) => [key, given(column)])),
-    })
+  return storeListings(latest.flatMap(([, listing]) => listing ?? []))
 }
 
 export async function selectDomains(): Promise<Set<string>> {
@@ -166,6 +191,7 @@ const NOTHING_READ: ReadingState = {
   passStartedAt: null,
   passFinishedAt: null,
   changesReadUntil: null,
+  listingRules: null,
   rankingTriedAt: null,
   rankingReadAt: null,
 }

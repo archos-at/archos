@@ -142,19 +142,6 @@ describe.skipIf(!url)('restricted folders in the overview and the role bindings'
     }
   })
 
-  it('leaves a hidden folder out of the number on the projects grid', async () => {
-    const hiddenFolderIds = await access.getRestrictedFolderIds(ORG, projectId)
-
-    const counted = await inTenant(() => documentsRepository.countDocumentsByProject(ORG, [projectId], hiddenFolderIds, REVIEWER_READER))
-    expect(counted).toEqual({ [projectId]: 2 })
-
-    const everything = await inTenant(() => documentsRepository.countDocumentsByProject(ORG, [projectId], [], REVIEWER_READER))
-    expect(everything).toEqual({ [projectId]: 3 })
-    expect(
-      await inTenant(() => documentsRepository.countDocumentsByProject(ORG, [projectId], undefined, REVIEWER_READER))
-    ).toEqual({ [projectId]: 3 })
-  })
-
   it('lists no binding to a document in a hidden folder', async () => {
     const hiddenFolderIds = await access.getRestrictedFolderIds(ORG, projectId)
     const listed = await inTenant(() => roles.listProjectDocumentRoles(projectId, { hiddenFolderIds, documents: REVIEWER_READER }))

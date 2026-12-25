@@ -182,7 +182,7 @@ export async function judgeWorkspaceRead(
         readsShelf ||
         namesPersonalScope(input) ||
         (op !== null && servesOwnShelf(op)) ||
-        places.some((place) => place?.document?.personal === true),
+        places.some((place) => place?.personal === true),
     }
   })
 }
@@ -207,7 +207,7 @@ export async function judgeTurnWithoutConversation(
     const onSignedShelf = place.document?.collectionName !== undefined && shelves.includes(place.document.collectionName)
     if (place.conversationId !== null || !(onSignedShelf || (own !== null && place.projectId === own))) return shut
   }
-  return { ownShelf: asksOwnShelf || places.some((place) => place?.document?.personal === true) }
+  return { ownShelf: asksOwnShelf || places.some((place) => place?.personal === true) }
 }
 
 const recordOf = (value: unknown): Record<string, unknown> =>

@@ -50,6 +50,10 @@ describe('markdownHeadings', () => {
     ])
   })
 
+  test('three backticks around a phrase are inline code, not a fence', () => {
+    expect(texts(['## A', '```max. 40 m``` gilt.', '## B'].join('\n'))).toEqual(['A', 'B'])
+  })
+
   test('a repeated heading gets its own id, and the first one keeps the id it had', () => {
     expect(ids(['## Bewertung', 'Text.', '## Bewertung', '## Bewertung'].join('\n'))).toEqual([
       'bewertung',

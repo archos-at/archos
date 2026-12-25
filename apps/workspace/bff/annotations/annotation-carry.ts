@@ -22,7 +22,7 @@ import { type AnnotationActor, isAssignable, requireWritableDocument } from './a
 import { announce, markEvent } from './annotation-events'
 import { viewOf } from './annotation-views'
 import { limitReached, conflict } from './annotation-errors'
-import { traceSettled, traceAssigned } from './annotation-notifications'
+import { traceCarried } from './annotation-notifications'
 import { carryPicture, insertCarriedView, prepareViewCarry, readyModelOf } from './viewpoint-carry'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 
@@ -134,7 +134,6 @@ async function carryAcross(
   announce(session, doc.id, [existing.id], 'updated', actor)
   announce(session, target.id, [row.id], 'created', actor)
   markEvent(session, 'annotation_carried', doc.id, { way: 'across', by: actor.kind })
-  traceSettled(session, existing.id, true)
-  if (row.assigneeUserId) traceAssigned(session, target, row, null, actor)
+  traceCarried(session, existing.id, target, row, actor)
   return { annotation: await viewOf(session, target, row.id) }
 }

@@ -48,6 +48,7 @@ const CONNECTORS: readonly ConnectorView[] = [
       tool('share_file', 'Share file', 'approval'),
       tool('delete_file', 'Delete file', 'approval', true),
       tool('create_document', 'Create document', 'ask'),
+      tool('move_file', 'Move file', 'allow'),
     ],
   }),
   connector(NOTION, 'Notion', { forOffice: true, icon: SQUARES }),
@@ -78,6 +79,14 @@ export interface Call {
   canDecide?: boolean
 }
 
+const FAULTS = [
+  'The request does not fit the document:',
+  'pages.0.title: expected a text, received nothing',
+  'pages.0.parent: the folder "Einreichung" does not exist',
+  'pages.1.title: longer than 200 characters',
+  'pages.1.owner: berger@example.com has no access',
+].join('\n')
+
 const SHARE = {
   fileId: '1x9QmT4vLrB7',
   emailMessage: 'Liebe Frau Berger, hier sind die Pläne für die Einreichung.',
@@ -92,6 +101,7 @@ const SHARE = {
 export const CALLS = {
   open: { proposalId: id(11), title: 'Google Drive: Share file', name: 'share_file', arguments: SHARE },
   overwrites: { proposalId: id(12), title: 'Google Drive: Delete file', name: 'delete_file', arguments: { fileId: '1x9QmT4vLrB7' } },
+  allowed: { proposalId: id(20), title: 'Google Drive: Move file', name: 'move_file', arguments: { fileId: '1x9QmT4vLrB7', folder: 'Einreichung' } },
   long: {
     proposalId: id(13),
     title: 'Google Drive: Create document',
@@ -129,7 +139,15 @@ export const CALLS = {
     name: 'delete_file',
     arguments: { fileId: '1x9QmT4vLrB7' },
     status: 'failed',
-    results: [{ label: 'Google Drive: Delete file', ok: false, reason: 'Google Drive meldet: Die Datei ist schreibgeschützt.' }],
+    results: [
+      {
+        label: 'Google Drive: Delete file',
+        ok: false,
+        reason: `Google Drive reports that it did not work: ${FAULTS}`,
+        reasonCode: 'connector-refused',
+        answer: FAULTS,
+      },
+    ],
   },
   signedOut: {
     proposalId: id(19),

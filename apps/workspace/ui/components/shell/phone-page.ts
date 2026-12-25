@@ -8,6 +8,7 @@ const NAMED_AS_TITLE: Readonly<Record<string, string>> = {
   'returnTargets.organization': 'userMenu.organization',
   'returnTargets.platform': 'userMenu.platform',
   'returnTargets.profile': 'userMenu.profile',
+  'returnTargets.connectors': 'sections.connectors',
 }
 
 const PAGES_OF_THE_PERSON: Readonly<Record<string, string>> = {

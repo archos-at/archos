@@ -28,7 +28,7 @@ import { viewInboxItemAs } from '@/lib/inbox/service'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { findUserPreferences } from '@/lib/user-preferences/repository'
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { MAX_CONSECUTIVE_FAILURES, runInboxPush } from './inbox-push-job'
+import { MAX_CONSECUTIVE_FAILURES, runInboxPush, runInboxPushSlice } from './inbox-push-job'
 import {
   deleteAllSubscriptionsOf,
   deleteSubscriptionById,
@@ -179,11 +179,22 @@ describe('what the push service answers', () => {
     expect(recordDelivered).toHaveBeenCalledWith('alive')
   })
 
-  it('throws on a transient failure so the queue retries, without counting it against the device yet', async () => {
-    const { sender } = senderReturning({ d1: { kind: 'transient', status: 503 } })
-    await expect(runInboxPush(ORG, payload, first, sender)).rejects.toThrow(/trying again/)
+  it('tries again only the devices it did not reach, without counting it against them yet', async () => {
+    vi.mocked(listSubscriptions).mockResolvedValue([device('d1'), device('d2')])
+    const { sender, send } = senderReturning({ d2: { kind: 'transient', status: 503 } })
+
+    const slice = await runInboxPushSlice(ORG, payload, 1, sender)
+    expect(slice).toMatchObject({ done: false, payload: { pending: ['d2'], tries: 1 }, notBefore: expect.any(Date) })
     expect(recordFailure).not.toHaveBeenCalled()
     expect(deleteSubscriptionById).not.toHaveBeenCalled()
+
+    send.mockClear()
+    const again = await runInboxPushSlice(ORG, slice.payload, 1, sender)
+    expect(again).toMatchObject({ done: false, payload: { pending: ['d2'], tries: 2 } })
+    expect(send).toHaveBeenCalledTimes(1)
+
+    expect(await runInboxPushSlice(ORG, again.payload, 1, sender)).toMatchObject({ done: true })
+    expect(recordFailure).toHaveBeenCalledWith('d2')
   })
 
   it('on the last attempt counts the failure and ends quietly', async () => {

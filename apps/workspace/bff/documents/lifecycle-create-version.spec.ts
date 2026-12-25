@@ -17,7 +17,6 @@ vi.mock('./version-repository', () => ({
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -26,7 +25,7 @@ vi.mock('./version-repository', () => ({
 }))
 vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
-  findFolderPathInProject: vi.fn().mockResolvedValue('Berichte'),
+  findFolderPathOnShelf: vi.fn().mockResolvedValue('Berichte'),
 }))
 vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
@@ -45,15 +44,13 @@ vi.mock('./version-content', () => ({
 }))
 vi.mock('../files/client', () => ({ files: { forgetFile: vi.fn() } }))
 vi.mock('./revision-notify', () => ({ announceNewRevision: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn() }))
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsAnchoredOn: vi.fn() }))
 
 import { getAccessibleDocument } from './access'
 import { findDocumentInOrg } from './repository'
-import { files } from '../files/client'
 import { declareDocuments } from '../files/declaration'
 import { announceNewRevision } from './revision-notify'
 import { resolvePeople } from '@/lib/sharing/directory'
-import { recordAuditEvent } from '@/lib/audit/service'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { makeDocument } from '@/test-utils/db-fixtures'
@@ -66,12 +63,10 @@ import {
   promoteVersionToPublished,
 } from './version-repository'
 import { renderVersionBytes, writeVersionContent } from './version-content'
-import { DocumentDeletedError, OpenVersionExistsError } from './unique-conflicts'
+import { OpenVersionExistsError } from './unique-conflicts'
 import {
   createDocumentVersion,
   forkDraftVersion,
-  recordUploadedVersion,
-  recordUploadedVersionOrDiscard,
   transitionDocumentVersion,
 } from './lifecycle'
 import { session, document, version, FILE_ID } from './lifecycle.fixtures'
@@ -302,68 +297,5 @@ describe('forkDraftVersion', () => {
         fileId: FILE_ID,
       }),
     )
-  })
-})
-
-describe('recordUploadedVersionOrDiscard', () => {
-  const stored = {
-    fileId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
-    contentType: 'application/pdf',
-    fileSize: 1234,
-    contentHash: 'sha256:new',
-  }
-
-  it('refuses with a 409 and takes the stored object back when the document is already gone', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValueOnce(null)
-
-    await expect(recordUploadedVersionOrDiscard(session, 'doc_1', undefined, stored)).rejects.toBeInstanceOf(
-      DocumentDeletedError,
-    )
-    expect(files.forgetFile).toHaveBeenCalledWith('org_1', stored.fileId)
-    expect(insertPublishedVersion).not.toHaveBeenCalled()
-    expect(declareDocuments).not.toHaveBeenCalled()
-    expect(recordAuditEvent).not.toHaveBeenCalled()
-  })
-
-  it('does the same when the delete lands between the lookup and the insert', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValueOnce(document)
-    vi.mocked(insertPublishedVersion).mockRejectedValueOnce(new DocumentDeletedError('doc_1'))
-
-    await expect(recordUploadedVersionOrDiscard(session, 'doc_1', undefined, stored)).rejects.toMatchObject({
-      status: 409,
-      details: { reason: 'deleted_during_upload' },
-    })
-    expect(files.forgetFile).toHaveBeenCalledWith('org_1', stored.fileId)
-  })
-
-  it('records the chat an agent filed it from on the version, and nothing for a person’s own upload', async () => {
-    vi.mocked(insertPublishedVersion).mockImplementation(async (values) => ({
-      version: version({ ...(values as Partial<DocumentVersion>), id: 'ver_new' }),
-      superseded: [],
-    }))
-
-    await recordUploadedVersionOrDiscard(session, 'doc_1', undefined, { ...stored, originConversationId: 's_turn' })
-    await recordUploadedVersionOrDiscard(session, 'doc_1', undefined, stored)
-
-    const [fromChat, ownUpload] = vi.mocked(insertPublishedVersion).mock.calls.map(([values]) => values)
-    expect(fromChat).toMatchObject({ originConversationId: 's_turn' })
-    expect(ownUpload).toMatchObject({ originConversationId: null })
-  })
-
-  it('lets any other failure through without discarding a byte', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValueOnce(document)
-    const boom = new Error('boom')
-    vi.mocked(insertPublishedVersion).mockRejectedValueOnce(boom)
-
-    await expect(recordUploadedVersionOrDiscard(session, 'doc_1', undefined, stored)).rejects.toBe(boom)
-    expect(files.forgetFile).not.toHaveBeenCalled()
-  })
-
-  it('leaves the lenient form returning null for the shelf that reads no answer', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValueOnce(document)
-    vi.mocked(insertPublishedVersion).mockRejectedValueOnce(new DocumentDeletedError('doc_1'))
-
-    await expect(recordUploadedVersion(session, 'doc_1', undefined, stored)).resolves.toBeNull()
-    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 })
