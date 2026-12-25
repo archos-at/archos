@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerExcerpt, ComposerPrefill, ComposerSubject } from '@/features/chat/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { ChatDropZone } from './chat-drop-zone'
 import { bumpThreadRevision, publishThreadSharing, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
@@ -32,6 +33,7 @@ const mockSetComposerExcerpt = vi.fn((next: ComposerExcerpt | null) => {
   mockComposerExcerpt = next
 })
 let mockDrafts: Record<string, string> = {}
+let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
@@ -72,6 +74,10 @@ function mockChatState() {
     composerExcerpt: mockComposerExcerpt,
     setComposerExcerpt: mockSetComposerExcerpt,
     composerDrafts: mockDrafts,
+    composerMentions: mockMentions,
+    setComposerMentions: (id: string, mentions: DraftMention[]) => {
+      mockMentions = { ...mockMentions, [id]: mentions }
+    },
     getComposerDraft: (id: string) => mockDrafts[id] ?? '',
     setComposerDraft: (id: string, text: string) => {
       if (text === '') {
@@ -82,6 +88,7 @@ function mockChatState() {
     },
     clearComposerDraft: (id: string) => {
       delete mockDrafts[id]
+      delete mockMentions[id]
     },
   }
 }
@@ -225,6 +232,7 @@ describe('InputArea', () => {
     mockComposerSubject = null
     mockComposerExcerpt = null
     mockDrafts = {}
+    mockMentions = {}
     mockActiveSourcePreset = null
     mockIsStreaming = false
     mockAvailableDataSources = [

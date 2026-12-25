@@ -104,11 +104,16 @@ export function useComposerSubmit({
   const { held, holdForUpload, release, fileFailed, readyToSend } = heldForUpload
 
   const restoreUnsent = useCallback(
-    (text: string, chatId: string | undefined, isNewer: (draft: string) => boolean) => {
-      const { currentConversation, getComposerDraft } = useChatStore.getState()
+    (text: string, named: readonly DraftMention[], chatId: string | undefined, isNewer: (draft: string) => boolean) => {
+      const { currentConversation, getComposerDraft, composerMentions, setComposerMentions } = useChatStore.getState()
       const draft = chatId ? getComposerDraft(chatId) : ''
       const both = joinTexts(text, isNewer(draft) && !isBeingSent(chatId, draft) ? draft : '')
-      if (chatId) setComposerDraft(chatId, both)
+      if (chatId) {
+        setComposerDraft(chatId, both)
+        const kept = composerMentions[chatId] ?? []
+        const lost = named.filter(({ targetId }) => !kept.some((mention) => mention.targetId === targetId))
+        if (lost.length > 0) setComposerMentions(chatId, [...lost, ...kept])
+      }
       if (!chatId || chatId === currentConversation?.id) setMessage(both)
     },
     [setMessage, setComposerDraft]
@@ -188,23 +193,23 @@ export function useComposerSubmit({
         sentIn ??= useChatStore.getState().currentConversation?.id
         const { ok, outcome } = normalizeSendResult(await whileBeingSent(sentIn, sentText, sending))
         if (!ok) {
-          restoreUnsent(currentMessage, sentIn, typedSince)
+          restoreUnsent(currentMessage, sent.mentions, sentIn, typedSince)
           const refusal = mentionRefusalMessage(outcome, sentHumans, tCollab)
           toast.error(refusal ?? t('inputArea.messageNotSent'), {
             description: refusal ? undefined : t('inputArea.messageNotSentDesc'),
           })
           return
         }
-        const sentDraft = submittingSessionId ? useChatStore.getState().getComposerDraft(submittingSessionId) : ''
-        if (submittingSessionId && !typedSince(sentDraft)) clearComposerDraft(submittingSessionId)
+        const draft = submittingSessionId ? useChatStore.getState().getComposerDraft(submittingSessionId) : ''
+        if (!submittingSessionId) setMentions([])
+        else if (!draft.trim() || !typedSince(draft)) clearComposerDraft(submittingSessionId)
         if (excerpt && useChatStore.getState().composerExcerpt === excerpt) useChatStore.getState().setComposerExcerpt(null)
-        if (sentIn === useChatStore.getState().currentConversation?.id) setMentions([])
         if (sent.mentions.length > 0 && submittingSessionId) {
           bumpThreadRevision(submittingSessionId)
         }
       } catch (error) {
         console.error('Failed to send message:', error)
-        restoreUnsent(currentMessage, sentIn, typedSince)
+        restoreUnsent(currentMessage, sent.mentions, sentIn, typedSince)
         toast.error(t('inputArea.messageNotSent'), {
           description: t('inputArea.messageNotSentDesc'),
         })
@@ -230,6 +235,7 @@ export function useComposerSubmit({
       clearComposerDraft,
       holdForUpload,
       restoreUnsent,
+      setMentions,
       setScreeningHold,
       onStoppedTyping,
       t,
@@ -263,7 +269,7 @@ export function useComposerSubmit({
   const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
   useEffect(() => {
     if (asked === null || arriving || filesComing || consumeComposerPrefill() === null) return
-    if (disabled || isResponseMode || (asked.aboutFiles && uploadFailed)) return restoreUnsent(asked.text, currentConversationId, () => true)
+    if (disabled || isResponseMode || (asked.aboutFiles && uploadFailed)) return restoreUnsent(asked.text, [], currentConversationId, () => true)
     if (pendingCount > 0) return holdForUpload({ text: asked.text, mentions: [] })
     void handleSubmit({ text: asked.text, mentions: [] })
   }, [asked, arriving, filesComing, consumeComposerPrefill, disabled, isResponseMode, uploadFailed, pendingCount, holdForUpload, restoreUnsent, currentConversationId, handleSubmit])

@@ -35,6 +35,8 @@ export type MessagesSlice = {
   composerTemporary: boolean
   composerExcerpt: ComposerExcerpt | null
   composerDrafts: Record<string, string>
+  /** Whom the draft of a chat names, as picked: the text alone holds only their names. */
+  composerMentions: Record<string, DraftMention[]>
   chatSendFn: ChatSendFn | null
 
   applyTurnEvents: (events: readonly WireEvent[]) => void
@@ -85,6 +87,7 @@ export type MessagesSlice = {
 
   setComposerDraft: (conversationId: string, text: string) => void
   getComposerDraft: (conversationId: string) => string
+  setComposerMentions: (conversationId: string, mentions: DraftMention[]) => void
   clearComposerDraft: (conversationId: string) => void
 }
 
