@@ -89,6 +89,6 @@ config:
   grid-oib:ciRunnersEnabled: "true"
   grid-oib:ciRunnersGithubAppId: "5902031"
   grid-oib:ciRunnersGithubAppInstallationId: "185330621"
-  grid-oib:ciRunnersImage: ghcr.io/archos-at/ci-runner@sha256:9ee35cd109895c2baf7d2731c6ef57bada8574d403f5f0dc6c05a0788bf1c2ae
+  grid-oib:ciRunnersImage: ghcr.io/archos-at/ci-runner@sha256:5fae127fb7273f98e1abdc4eae2f25879ca8a9d0d22e81e2fec9a949e4fcdcc9
   grid-oib:ciRunnersMaxRunners: "12"
   grid-oib:ciRunnersMinRunners: "2"
