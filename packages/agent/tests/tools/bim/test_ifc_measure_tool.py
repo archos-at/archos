@@ -1672,7 +1672,7 @@ class TestTheSchemaIsWhatTheModelActuallySees:
         for word in ("erfüllt", "compliant", "zulässig", "Grenzwert", "mindestens", "höchstens zulässig"):
             assert word not in schema, f"the input schema applies a clause: {word!r}"
 
-        assert "Gebäudeklasse" in schema, "the sentence that refuses the class went missing"
+        assert "building class hangs on" in schema, "the sentence that refuses the class went missing"
         assert "Returns a height and never a class" in schema
         assert schema.count("Applies no threshold") == 2
 

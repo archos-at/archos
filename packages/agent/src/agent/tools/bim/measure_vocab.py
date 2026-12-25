@@ -84,11 +84,11 @@ MEASURES: dict[str, str] = {
         "a room's floor area from the geometry, even when the export publishes none; a published one is "
         "compared and a contradiction reported"
     ),
-    "sillAndHead": "Brüstungs- und Sturzhöhe of a window/door above its own storey",
+    "sillAndHead": "sill and head height of a window/door above its own storey",
     "elevation": "underside and top, absolute and above the element's own storey",
     "clearHeight": (
-        "lichte Raumhöhe — floor to the lowest thing hanging into the room (suspended ceiling, "
-        "downstand, duct). Not the height of the space solid ('extent'), which a Raumhöhennachweis must "
+        "clear room height — floor to the lowest thing hanging into the room (suspended ceiling, "
+        "downstand, duct). Not the height of the space solid ('extent'), which a room-height check must "
         "not use"
     ),
     "azimuth": "which way a facade faces. Undecidable without TrueNorth in the file",
@@ -96,12 +96,12 @@ MEASURES: dict[str, str] = {
         "a room's light-entry area and what percent of its floor area that is — the number an OIB 3 "
         "daylight check comes down to. Sums only the external openings (an internal door lights "
         "nothing) and measures the structural clear opening, not the glazed area. Applies no "
-        "threshold: the percentage is in the Bestimmung, not in the model"
+        "threshold: the percentage is in the provision, not in the model"
     ),
     "egressPath": (
         "a room's shortest walkable route to the outside through doors (adjacency is not walkability), "
         "with the rooms, the doors and a length. The length runs through room and door centres, so it "
-        "is a lower bound and not a Fluchtweglänge"
+        "is a lower bound and not an escape-route length"
     ),
     "reachableFrom": (
         "every room reachable from this one through doors, with door counts. Answers 'which rooms are "
@@ -127,7 +127,7 @@ MEASURES: dict[str, str] = {
     "headroom": ("clear height over a stair flight or ramp, measured perpendicular to the pitch, not vertically"),
     "stepsOf": "the flights and landings a stair is made of, so one flight can be asked about",
     "turningCircle": (
-        "the largest circle that fits on a room's free floor, for a Wendekreis check. Counts fixed built-ins only; "
+        "the largest circle that fits on a room's free floor, for a turning-circle check. Counts fixed built-ins only; "
         "furniture is reported beside it. Applies no threshold"
     ),
     "thresholdHeight": (
@@ -147,9 +147,9 @@ DISTANCE_MODES = {
         "gap between the two axis-aligned bounding boxes. 0 means the boxes overlap — it does not "
         "prove the solids touch, and on a skewed element the true gap is larger"
     ),
-    "centroid": "centre to centre in 3D (Achsabstand). Not a clear dimension",
+    "centroid": "centre to centre in 3D. Not a clear dimension",
     "horizontal": (
-        "centre to centre in plan, Z ignored (Achsabstand) — what a plan drawing scales off. Not a "
+        "centre to centre in plan, Z ignored — what a plan drawing scales off. Not a "
         "clear width: for that use measure/clearWidth on the opening"
     ),
     "vertical": (
@@ -162,7 +162,7 @@ DISTANCE_MODES = {
 FIRE_ASPECTS = {
     "escape_level": (
         "height of the topmost occupied floor above the lowest adjoining ground — the number the "
-        "Gebäudeklasse hangs on. Returns a height and never a class"
+        "building class hangs on. Returns a height and never a class"
     ),
     "compartmentArea": "floor area of a fire compartment across several rooms, each room listed",
     "separatingElements": (
@@ -170,7 +170,7 @@ FIRE_ASPECTS = {
         "FireRating, and explicitly with its absence"
     ),
     "siteBoundary": (
-        "distance to the site boundary (Brandübertragung). Undecidable on most exports, because a "
+        "distance to the site boundary (fire spread to a neighbour). Undecidable on most exports, because a "
         "parcel boundary is rarely exported — and it is not guessed here"
     ),
     "doorGraph": (
