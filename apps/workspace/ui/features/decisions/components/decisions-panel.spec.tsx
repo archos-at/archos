@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const nav = vi.hoisted(() => ({ path: '', params: new URLSearchParams() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
-vi.mock('@/components/project-issue/issue-fields', () => ({ useIssuePeople: () => ({ people: [{ userId: 'user_ben', name: 'Ben', you: false }] }) }))
+vi.mock('@/components/project-issue/issue-fields', () => ({ useIssuePeople: () => ({ people: [{ userId: 'user_ben', name: 'Ben', you: false }, { userId: 'user_me', name: 'Mia', you: true }] }) }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => nav.path,
@@ -43,6 +43,7 @@ let log: DecisionView[] = []
 let leads = false
 let sent: Sent[] = []
 let write: (sent: Sent) => Response
+const pages: Record<string, string> = {}
 
 const foldersIn = (decisions: readonly DecisionView[]): DecisionList['folders'] =>
   [...new Set(decisions.flatMap(({ folder }) => folder ?? []))].sort().map((name) => {
@@ -66,6 +67,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (path: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
+      if (path in pages) return new Response(pages[path])
       if (method === 'GET') return ok(list())
       const one: Sent = { method, path, body: init?.body ? JSON.parse(String(init.body)) : {} }
       sent.push(one)
@@ -159,6 +161,20 @@ describe('folders', () => {
     expect(screen.getAllByTestId('decision-folder-section').map((one) => within(one).getByRole('heading').textContent)).toEqual(['Böden', 'Dach', 'No folder'])
   })
 
+  it('shows all folders again after a filter, also when a sentence was opened in between', async () => {
+    log = [waits(1, 'Zink', { folder: 'Dach', askedName: 'Karim' }), decision(2, 'Eiche', { folder: 'Boden' })]
+    const user = show()
+    await user.click(document.querySelector('[data-testid=decisions-search] input')!)
+    await user.click(await screen.findByText('Unconfirmed', { selector: '[data-testid=decision-filters] *' }))
+    expect(await screen.findByTestId('decision-asked')).toHaveTextContent('waits for Karim')
+    await user.keyboard('{Escape}')
+    await user.click(within(screen.getByTestId('decision')).getAllByRole('button')[0])
+    expect(window.location.pathname).toBe('/app/projects/p1/files/decisions/Dach/1')
+    await user.click(screen.getByTestId('decisions-filter-reset'))
+    expect(window.location.pathname).toBe('/app/projects/p1/files/decisions')
+    expect(screen.getAllByTestId('decision-folder')).toHaveLength(2)
+  })
+
   it('leaves renaming to whoever leads the project', () => {
     show()
     expect(screen.queryByRole('button', { name: /More.*Dach/ })).toBeNull()
@@ -246,6 +262,33 @@ describe('answering', () => {
     await user.click(screen.getByTestId('decision-answer-yes'))
     await waitFor(() => expect(sent).toHaveLength(2))
     expect(sent[1].body.answers?.[0]).toEqual({ decisionId: asked.id, revision: 1, answer: 'yes' })
+  })
+
+  it('confirms what was so once together with what holds now, and only once', async () => {
+    const once = waits(1, 'Holzwolldecke', { folder: 'Decken' })
+    log = [once]
+    let refuseNext = true
+    write = ({ path }) => {
+      if (path.endsWith('/answers')) return answered(decision(1, 'Holzwolldecke', { folder: 'Decken', revision: 2 }))
+      if (!refuseNext) return ok({ decision: decision(2, 'Gipsdecke', { folder: 'Decken' }) })
+      refuseNext = false
+      return refuse(500, 'x')
+    }
+    const user = show()
+    await user.click(screen.getByTestId('decisions-waiting'))
+    await user.click(screen.getByTestId('decision-answer-wrong'))
+    await user.click(screen.getByTestId('decision-answer-outdated'))
+    expect(await screen.findByTestId('decision-will-hold')).toHaveTextContent('The earlier one is confirmed along with it.')
+    expect(sent).toEqual([])
+    await user.clear(screen.getByTestId('decision-statement'))
+    await user.type(screen.getByTestId('decision-statement'), 'Gipsdecke')
+    await user.click(screen.getByTestId('decision-record-save'))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    await user.click(screen.getByTestId('decision-record-save'))
+    await waitFor(() => expect(sent).toHaveLength(3))
+    expect(sent.map(({ path }) => path.split('/').at(-1))).toEqual(['answers', 'decisions', 'decisions'])
+    expect(sent[0].body.answers).toEqual([{ decisionId: once.id, revision: 1, answer: 'yes' }])
+    expect(sent[2].body).toMatchObject({ statement: 'Gipsdecke', folder: 'Decken', replaces: [once.id] })
   })
 
   it('offers no replacing where the earlier one holds for more', async () => {
@@ -340,6 +383,8 @@ it('lets both hold when the new sentence is about a part only', async () => {
   write = () => ok({ decision: decision(3, 'Attika 1,00 m', { folder: 'Dach', appliesTo: 'Haus B' }) })
   const user = show(earlier)
   await choose(user, 'change')
+  expect(screen.getByTestId('decision-statement')).toHaveValue('Attika 1,10 m')
+  await user.clear(screen.getByTestId('decision-statement'))
   await user.type(screen.getByTestId('decision-statement'), 'Attika 1,00 m')
   await user.click(screen.getByTestId('decision-part'))
   await user.click(await screen.findByRole('option', { name: 'Haus B' }))
@@ -349,12 +394,50 @@ it('lets both hold when the new sentence is about a part only', async () => {
   expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Attika 1,00 m', folder: 'Dach', appliesTo: 'Haus B' })
 })
 
-it('opens what was attached by its name, and what it reads today beside it', () => {
+it('offers a changed page as it was attached and as it is today', async () => {
   const source = { id: 's1', label: null, quote: null, documentName: 'Protokoll 3', documentId: 'doc1', kind: 'page' as const, state: 'changed' as const, changedAt: '2026-12-25T10:00:00.000Z', versionId: 'v1', addedByName: 'Anna', addedAt: '2026-12-01T10:00:00.000Z', mayTakeOff: false }
   log = [decision(1, '25 Haken je Klasse', { sources: [source] })]
+  const user = show(log[0])
+  const today = new URL(screen.getByRole('link', { name: /today, changed on/ }).getAttribute('href') ?? '', 'https://x.at')
+  expect([today.pathname, today.searchParams.get('doc'), today.searchParams.get('back')]).toEqual(['/app/projects/p1/files', 'doc1', '/app/projects/p1/files/decisions/1'])
+  pages['/api/documents/doc1/versions/v1/content'] = '## Haken\n\n25 je Klasse'
+  await user.click(screen.getByRole('button', { name: 'as attached' }))
+  expect(await screen.findByRole('heading', { name: 'Haken' })).toBeInTheDocument()
+})
+
+it('says what already holds while a new sentence is written, and replaces it', async () => {
+  const fence = decision(1, 'Zaun Pausenhof 1,20 m', { folder: 'Garten' })
+  log = [fence, decision(2, 'Heizung Pellets', { folder: 'Garten' })]
+  write = () => ok({ decision: decision(3, 'Zaun Pausenhof 1,40 m', { folder: 'Garten' }) })
+  const user = show()
+  await user.click(screen.getByTestId('decision-new'))
+  await user.type(screen.getByTestId('decision-statement'), 'Zaun Pausenhof 1,40 m')
+  const holds = await screen.findByTestId('decision-already-holds')
+  expect(holds).toHaveTextContent('Zaun Pausenhof 1,20 m')
+  expect(holds).not.toHaveTextContent('Heizung')
+  await user.click(within(holds).getByTestId('decision-answer-replace'))
+  await user.click(screen.getByTestId('decision-record-save'))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).toEqual({ newDecisionId: expect.any(String), statement: 'Zaun Pausenhof 1,40 m', folder: 'Garten', replaces: [fence.id] })
+})
+
+it('starts a change of my own decision with me as the one who decided', async () => {
+  log = [decision(1, 'Zaun 1,20 m', { decidedByUserId: 'user_me', decidedByName: 'Mia' })]
+  write = () => ok({ decision: log[0] })
+  const user = show(log[0])
+  await choose(user, 'change')
+  expect(screen.getByTestId('decision-record-save')).toBeDisabled()
+  await waitFor(() => expect(screen.getByTestId('decision-will-hold')).toHaveTextContent('It holds right away.'))
+  await user.type(screen.getByTestId('decision-statement'), ' hoch')
+  await user.click(screen.getByTestId('decision-record-save'))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).toMatchObject({ statement: 'Zaun 1,20 m hoch', decidedByUserId: 'me', replaces: [log[0].id] })
+})
+
+it('names who reads an internal decision', () => {
+  log = [decision(1, 'Nachlass 3 %', { internal: true, createdByName: 'Renate', decidedByName: 'Renate', confirmedByName: 'Karim' })]
   show(log[0])
-  expect(screen.getByRole('link', { name: 'Protokoll 3' })).toHaveAttribute('href', '/api/documents/doc1/versions/v1/content')
-  expect(screen.getByRole('link', { name: /last changed|changed on/i })).toHaveAttribute('href', '/app/projects/p1/files?doc=doc1')
+  expect(screen.getByTestId('decision-told')).toHaveTextContent('Only Renate and Karim read this.')
 })
 
 describe('reminding', () => {

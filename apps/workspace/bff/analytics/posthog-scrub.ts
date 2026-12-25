@@ -22,7 +22,7 @@ export const scrubSensitiveQuery = (text: string): string => {
   return removed.replace(NOTHING_LEFT, '$1').replace(DANGLING, '')
 }
 
-const WORDS_IN_THE_PATH = /(\/files\/decisions)\/[^?#\s"\\]+/g
+const WORDS_IN_THE_PATH = /((?:\/|%2F)files(?:\/|%2F)decisions)(?:\/|%2F)[^?#&\s"\\]+/gi
 
 /** A folder is named by the office, and its name stands in the address. */
 export const scrubNamedPlace = (text: string): string => text.replace(WORDS_IN_THE_PATH, '$1')

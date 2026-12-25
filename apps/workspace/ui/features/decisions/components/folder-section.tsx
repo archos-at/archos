@@ -21,6 +21,7 @@ export function FolderSection({
   opened,
   mayRecord,
   dated,
+  asking,
   onOpen,
   onAction,
   onTakeOff,
@@ -33,6 +34,8 @@ export function FolderSection({
   mayRecord: boolean
   /** Each sentence shows its day: the reader asked for a time or for a person. */
   dated: boolean
+  /** Each that waits says for whom: the reader asked for those. */
+  asking: boolean
   onOpen: (decision: DecisionView | null) => void
   onAction: (action: DecisionAction, decision: DecisionView) => void
   onTakeOff: (source: DecisionSourceView, decision: DecisionView) => void
@@ -40,7 +43,7 @@ export function FolderSection({
   const t = useTranslations(decisionsCopy)
   const id = useId()
   const sentence = (decision: DecisionView): JSX.Element => (
-    <DecisionSentence projectId={projectId} decision={decision} mayRecord={mayRecord} dated={dated} opened={opened === decision.id} onOpenChange={(open) => onOpen(open ? decision : null)} onAction={onAction} onTakeOff={onTakeOff} />
+    <DecisionSentence projectId={projectId} decision={decision} mayRecord={mayRecord} dated={dated} asking={asking} opened={opened === decision.id} onOpenChange={(open) => onOpen(open ? decision : null)} onAction={onAction} onTakeOff={onTakeOff} />
   )
   return (
     <section aria-labelledby={id} className={cn('flex min-w-0 flex-col', heading === 'beside' && 'md:flex-row')} data-testid="decision-folder-section">

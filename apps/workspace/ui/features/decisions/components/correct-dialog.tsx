@@ -9,6 +9,7 @@ import { useDecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
 import { isFolderChoice } from '../lib/folders'
 import { coversAll, inForce } from '../lib/log'
+import { useDecisionWords } from '../lib/use-decision-words'
 import { DecisionWindow } from './decision-window'
 import { ChangesRow, DecidedOnRow, PartRow, SentenceField, TextRow, FolderChoiceRow } from './form-rows'
 
@@ -43,6 +44,7 @@ export function CorrectDialog({
   onClose: () => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
+  const { readBy } = useDecisionWords()
   const { busy, refused, run } = useDecisionWrite(readAgain)
   const { seen, edits, edit, value, see } = useSeenDecision(decision, refused)
   const [relinked, setRelinked] = useState<{ to: string | null; from: string } | null>(null)
@@ -109,6 +111,7 @@ export function CorrectDialog({
         {may.correct && <PartRow names={parts} value={value('appliesTo')} onChange={(appliesTo) => edit({ appliesTo })} />}
         {may.correct && !question && <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />}
         {may.correct && <TextRow label={t('fields.reason')} value={value('reason') ?? ''} onChange={(reason) => edit({ reason })} maxLength={MAX_DECISION_REASON} testId="decision-reason-edit" />}
+        {seen.internal && <p className="text-muted-foreground border-t pt-4 text-sm">{readBy(seen).join(' ')}</p>}
       </div>
     </DecisionWindow>
   )

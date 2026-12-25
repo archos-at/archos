@@ -61,6 +61,7 @@ describe('scrubDeep', () => {
         $current_url: 'https://app.example/app/projects/p1/files/decisions/Fenster?waiting=me',
         $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions/Fenster/3"nth-child="1"',
         $referrer: "https://app.example/app/projects/p1/files/decisions/Umbau%20(Familie%20Huber)%20O'Brien/12#x",
+        $prev_pageview_pathname: '/app/projects/p1/files?doc=d1&back=%2Fapp%2Fprojects%2Fp1%2Ffiles%2Fdecisions%2FFamilie%2520Huber%2F12&x=1',
         plain: '/app/projects/p1/files/decisions',
       })
     ).toEqual({
@@ -68,6 +69,7 @@ describe('scrubDeep', () => {
       $current_url: 'https://app.example/app/projects/p1/files/decisions?waiting=me',
       $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions"nth-child="1"',
       $referrer: 'https://app.example/app/projects/p1/files/decisions#x',
+      $prev_pageview_pathname: '/app/projects/p1/files?doc=d1&back=%2Fapp%2Fprojects%2Fp1%2Ffiles%2Fdecisions&x=1',
       plain: '/app/projects/p1/files/decisions',
     })
   })

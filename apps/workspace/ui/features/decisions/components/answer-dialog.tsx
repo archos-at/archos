@@ -35,6 +35,7 @@ export function AnswerDialog({
   names,
   leads,
   readAgain,
+  onOutdated,
   onClose,
 }: {
   open: boolean
@@ -45,6 +46,7 @@ export function AnswerDialog({
   names: readonly string[]
   leads: boolean
   readAgain: () => Promise<void>
+  onOutdated: ((decision: DecisionView) => void) | null
   onClose: () => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
@@ -71,7 +73,7 @@ export function AnswerDialog({
     <Dialog open={open} onOpenChange={(stays) => !stays && onClose()}>
       <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => event.preventDefault()} data-testid="decision-answer">
         {decision && !settled ? (
-          <Question key={decision.id} projectId={projectId} decision={decision} names={names} leads={leads} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onLater={ids.length > 1 ? next : null} />
+          <Question key={decision.id} projectId={projectId} decision={decision} names={names} leads={leads} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onOutdated={onOutdated} onLater={ids.length > 1 ? next : null} />
         ) : (
           <div className="flex flex-col gap-6">
             <DialogTitle>{t('answer.settled')}</DialogTitle>
@@ -94,6 +96,7 @@ function Question({
   place,
   write: { busy, refused },
   onAnswer,
+  onOutdated,
   onLater,
 }: {
   projectId: string
@@ -103,6 +106,7 @@ function Question({
   place: string | null
   write: DecisionWrite
   onAnswer: (answer: Answer) => Promise<void>
+  onOutdated: ((decision: DecisionView) => void) | null
   onLater: (() => void) | null
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
@@ -114,7 +118,7 @@ function Question({
   const sentence = useRef<HTMLHeadingElement>(null)
   /** The sentence has the focus, never the answer: a held Enter key confirms nothing. */
   useEffect(() => sentence.current?.focus(), [])
-  if (wrong) return <Otherwise projectId={projectId} decision={now} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={onAnswer} />
+  if (wrong) return <Otherwise projectId={projectId} decision={now} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={onAnswer} onOutdated={onOutdated} />
   return (
     <div className="flex min-w-0 flex-col">
       <p className="text-muted-foreground h-5 text-sm tabular-nums">{place}</p>
@@ -131,8 +135,8 @@ function Question({
         <DialogDescription className="text-sm leading-5">
           {words.asked(decision).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
         </DialogDescription>
-        <AttachedDocuments projectId={projectId} sources={decision.sources} elsewhere />
-        <AlreadyHolds decision={decision} replaced={instead} onReplace={choose} />
+        <AttachedDocuments projectId={projectId} sources={decision.sources} back={null} />
+        <AlreadyHolds beside={decision.alongside} appliesTo={decision.appliesTo} mayReplace={decision.may.replace} replaced={instead} onReplace={choose} />
       </div>
       <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
@@ -165,6 +169,7 @@ function Otherwise({
   busy,
   refused,
   onAnswer,
+  onOutdated,
 }: {
   projectId: string
   decision: DecisionView
@@ -174,10 +179,12 @@ function Otherwise({
   busy: boolean
   refused: string | null
   onAnswer: (answer: Answer) => Promise<void>
+  onOutdated: ((decision: DecisionView) => void) | null
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const people = useIssuePeople(projectId, true)
   const { seen, edits, edit, value } = useSeenDecision(decision, refused)
+  const said = useDecisionWords()
   const [decider, setDecider] = useState<Decider>(UNSAID)
   const statement = value('statement')
   const words = {
@@ -208,7 +215,7 @@ function Otherwise({
         <DeciderRow people={people} names={names} value={decider} onChange={setDecider} unsaidLabel={seen.decidedByName ?? undefined} />
         <DecidedOnRow value={value('decidedOn')} onChange={(decidedOn) => edit({ decidedOn })} />
         <p className="text-muted-foreground border-t pt-3 text-sm" data-testid="decision-otherwise-holds">
-          {holds} {replaced && (someoneElse ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement }))}
+          {[holds, ...said.replaces(seen), ...(replaced ? [someoneElse ? t('record.bothHold') : t('told.replaces', { statement: replaced.statement })] : [])].join(' ')}
         </p>
         <Arrival>{refused && <FieldError className="pt-3">{t(`refused.${refused}`)}</FieldError>}</Arrival>
       </div>
@@ -216,9 +223,16 @@ function Otherwise({
         <BusyButton type="submit" busy={busy} busyLabel={t('saving')} disabled={!ready} className="phone:h-12 phone:text-base" data-attr="decision-otherwise-save" data-testid="decision-otherwise-save">
           {t('answer.save')}
         </BusyButton>
-        <Button type="button" variant="ghost" className="sm:-ml-5" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'no' })} data-attr="decision-answer-no" data-testid="decision-answer-no">
-          {t('answer.nobody')}
-        </Button>
+        <div className="flex items-center phone:flex-col phone:items-stretch">
+          <Button type="button" variant="ghost" className="sm:-ml-5" disabled={busy} onClick={() => void onAnswer({ revision: seen.revision, answer: 'no' })} data-attr="decision-answer-no" data-testid="decision-answer-no">
+            {t('answer.nobody')}
+          </Button>
+          {onOutdated && (
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => onOutdated(seen)} data-attr="decision-answer-outdated" data-testid="decision-answer-outdated">
+              {t('answer.outdated')}
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   )

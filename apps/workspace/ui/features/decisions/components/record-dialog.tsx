@@ -1,30 +1,34 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useDeferredValue, useMemo, useState, type JSX } from 'react'
 import { X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useIssuePeople } from '@/components/project-issue/issue-fields'
 import { Checkbox } from '@/components/ui/checkbox'
 import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { decideQuestion, recordDecision } from '@/lib/project-decisions/client'
+import { holdingAlongside } from '@/lib/project-decisions/alongside'
+import { answerDecisions, decideQuestion, recordDecision } from '@/lib/project-decisions/client'
 import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import { DECISION_REFUSAL, MAX_DECISION_REASON, type DecisionView } from '@/lib/project-decisions/wire'
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { deciderFields, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
 import { isFolderChoice } from '../lib/folders'
-import { coversAll, inForce, namesOutside } from '../lib/log'
+import { coversAll, namesOutside } from '../lib/log'
+import { AlreadyHolds } from './already-holds'
 import { AttachDialog, DocumentGlyph, type Attachable } from './attach-dialog'
 import { DecisionWindow } from './decision-window'
-import { ChangesRow, DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, FolderChoiceRow } from './form-rows'
+import { DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, FolderChoiceRow } from './form-rows'
 
 /** Something new, the answer to an open question, or the sentence that takes an earlier one's place. */
 export type Recording = { kind: 'new'; folder: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
 
 interface Draft {
   statement: string
-  decider: Decider
+  /** Null until the person says. */
+  decider: Decider | null
   folder: string | null
   appliesTo: string | null
   changes: string | null
@@ -37,8 +41,8 @@ interface Draft {
 const draftOf = (recording: Recording): Draft => {
   const earlier = recording.kind === 'change' ? recording.earlier : null
   return {
-    statement: '',
-    decider: UNSAID,
+    statement: earlier?.statement ?? '',
+    decider: null,
     folder: recording.kind === 'new' ? recording.folder : (earlier?.folder ?? null),
     appliesTo: earlier?.appliesTo ?? null,
     changes: earlier?.id ?? null,
@@ -91,18 +95,35 @@ export function RecordDialog({
   const set = (change: Partial<Draft>): void => setDraft((was) => ({ ...was, ...change }))
 
   const answers = recording.kind === 'answer'
-  const [read, setRead] = useState(answers ? recording.question : null)
+  const [read, setRead] = useState(recording.kind === 'answer' ? recording.question : recording.kind === 'change' ? recording.earlier : null)
   const now = read && decisions.find(({ id }) => id === read.id)
   if (read && now && refused !== null && now.revision > read.revision) setRead(now)
-  const question = read
-  const isQuestion = draft.decider.kind === 'open'
+  const question = answers ? read : null
+  const earlier = answers ? null : read
+  const me = people.people.find(({ you }) => you)
+  const decidedMyself: Decider | null = me && me.userId === earlier?.decidedByUserId ? { kind: 'member', ...me } : null
+  const decider = draft.decider ?? decidedMyself ?? UNSAID
+  const isQuestion = decider.kind === 'open'
   const statement = draft.statement.trim()
   const reason = draft.reason.trim() ? { reason: draft.reason.trim() } : {}
-  const decided = { ...deciderFields(draft.decider), ...(draft.decidedOn && { decidedOn: draft.decidedOn }) }
+  const decided = { ...deciderFields(decider), ...(draft.decidedOn && { decidedOn: draft.decidedOn }) }
 
-  const candidates = (recording.kind === 'change' ? [recording.earlier] : draft.folder === null ? [] : inForce(decisions, draft.folder)).filter((earlier) => coversAll(draft, earlier))
+  const typed = useDeferredValue(statement)
+  const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
+  const beside = useMemo(() => {
+    if (recording.kind !== 'new' || typed === '') return []
+    const near = holdingAlongside([{ id: newDecisionId, statement: typed, folder: null, replaces: [] }], holding).get(newDecisionId) ?? []
+    const chosen = holding.find(({ id }) => id === draft.changes)
+    return chosen && !near.some(({ id }) => id === chosen.id) ? [chosen, ...near] : near
+  }, [recording.kind, typed, holding, newDecisionId, draft.changes])
+  const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
-  const write = (): Promise<DecisionView> => {
+  const write = async (): Promise<DecisionView> => {
+    if (earlier?.standing === 'unconfirmed') {
+      const { answered } = await answerDecisions(projectId, { answers: [{ decisionId: earlier.id, revision: earlier.revision, answer: 'yes' }] })
+      const confirmed = answered[0]?.decision
+      if (confirmed) setRead(confirmed)
+    }
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = draft.appliesTo?.trim()
     const folder = draft.folder?.trim()
@@ -118,7 +139,7 @@ export function RecordDialog({
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),
     })
   }
-  const ready = statement !== '' && !deciderMissing(draft.decider) && isFolderChoice(draft.folder)
+  const ready = statement !== '' && (statement !== earlier?.statement || draft.appliesTo !== earlier.appliesTo) && !deciderMissing(decider) && isFolderChoice(draft.folder)
   const save = async (): Promise<void> => {
     if (!ready || busy) return
     const saved = await run(write)
@@ -127,9 +148,14 @@ export function RecordDialog({
     onClose()
   }
 
-  const willHold = isQuestion ? t('record.staysOpen') : t(`record.${holdsWhen(draft.decider, leads)}`, { name: draft.decider.kind === 'member' ? draft.decider.name : '' })
+  const willHold = isQuestion ? t('record.staysOpen') : t(`record.${holdsWhen(decider, leads)}`, { name: decider.kind === 'member' ? decider.name : '' })
+  const whoReads = (): string => {
+    if (!draft.internal) return t('record.allRead')
+    if (decider.kind === 'member' && !decider.you) return t('record.twoRead', { name: decider.name })
+    return t(holdsWhen(decider, leads) === 'holdsOnceLead' ? 'record.leadReads' : 'record.onlyYouRead')
+  }
   const decidedOnRow = <DecidedOnRow value={draft.decidedOn} onChange={(decidedOn) => set({ decidedOn })} />
-  const about = question ? question.statement : recording.kind === 'change' ? t('record.insteadOf', { statement: recording.earlier.statement }) : null
+  const about = question ? question.statement : earlier ? t('record.insteadOf', { statement: earlier.statement }) : null
   return (
     <DecisionWindow
       open={open}
@@ -145,21 +171,25 @@ export function RecordDialog({
       onClose={onClose}
     >
       <SentenceField label={t(isQuestion ? 'record.placeholderOpen' : 'record.placeholder')} value={draft.statement} onChange={(next) => set({ statement: next })} onSubmit={() => void save()} />
-      <div className="mt-8 flex flex-col">
-        <DeciderRow people={people} names={namesOutside(decisions)} value={draft.decider} onChange={(decider) => set({ decider })} mayStayOpen={recording.kind === 'new'} />
-        {draft.decider.kind === 'outside' && decidedOnRow}
-        {!answers && <FolderChoiceRow names={folders} value={draft.folder} onChange={(folder) => set({ folder, ...(recording.kind === 'new' && { changes: null }) })} />}
-        {!answers && !isQuestion && (
-          <ChangesRow
-            candidates={candidates}
-            value={changes}
-            onChange={(earlier) => set({ changes: earlier })}
+      <Arrival>
+        {beside.length > 0 && !isQuestion && (
+          <AlreadyHolds
+            beside={beside.map(({ id, ...one }) => ({ ...one, decisionId: id }))}
+            appliesTo={draft.appliesTo}
+            mayReplace
+            replaced={changes}
+            onReplace={(next) => set({ changes: next, ...(next && draft.folder === null && { folder: beside.find(({ id }) => id === next)?.folder ?? null }) })}
           />
         )}
+      </Arrival>
+      <div className="mt-8 flex flex-col">
+        <DeciderRow people={people} names={namesOutside(decisions)} value={decider} onChange={(next) => set({ decider: next })} mayStayOpen={recording.kind === 'new'} />
+        {decider.kind === 'outside' && decidedOnRow}
+        {!answers && <FolderChoiceRow names={folders} value={draft.folder} onChange={(folder) => set({ folder })} />}
         {!answers && (more || parts.length > 0 || draft.changes !== null) && <PartRow names={parts} value={draft.appliesTo} onChange={(appliesTo) => set({ appliesTo })} />}
         {more ? (
           <>
-            {!isQuestion && draft.decider.kind !== 'outside' && decidedOnRow}
+            {!isQuestion && decider.kind !== 'outside' && decidedOnRow}
             <TextRow label={t('fields.reason')} value={draft.reason} onChange={(next) => set({ reason: next })} maxLength={MAX_DECISION_REASON} testId="decision-reason" />
             {!answers && (
               <FormRow label={t('fields.internal')} htmlFor="decision-internal">
@@ -190,7 +220,7 @@ export function RecordDialog({
           )}
         </div>
         <p className="text-muted-foreground pt-4 text-sm" data-testid="decision-will-hold">
-          {t(draft.internal ? 'record.fewRead' : 'record.allRead')} {willHold} {recording.kind === 'change' && changes === null && t('record.bothHold')}
+          {whoReads()} {willHold} {earlier?.standing === 'unconfirmed' && t('record.confirmsEarlier')} {earlier && changes === null && t('record.bothHold')}
         </p>
       </div>
       <WhileOpen value={attaching || null}>
