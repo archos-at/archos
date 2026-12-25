@@ -316,12 +316,6 @@ export const collaboration: typeof en.collaboration = {
       previous: 'Vorige',
       next: 'Nächste',
     },
-    verb: {
-      answer: 'Antworten',
-      decide: 'Entscheiden',
-      settle: 'Erledigen',
-      look: 'Ansehen',
-    },
     entryMore: '+ {count} weitere',
     bell: {
       late: '{count} überfällig',

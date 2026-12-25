@@ -309,12 +309,6 @@ export const collaboration = {
       previous: 'Previous',
       next: 'Next',
     },
-    verb: {
-      answer: 'Answer',
-      decide: 'Decide',
-      settle: 'Settle',
-      look: 'Look',
-    },
     entryMore: '+ {count} more',
     bell: {
       late: '{count} overdue',
