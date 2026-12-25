@@ -55,6 +55,32 @@ describe('oib4-door-clear-width', () => {
     expect(rule.failures[0].reading).toContain('Nennbreite')
   })
 
+  const lined = (width: number, operation: string) =>
+    element({
+      ifcType: 'IfcDoor',
+      name: 'T-1',
+      quantities: { Qto_DoorBaseQuantities: { Width: width } },
+      properties: { IfcDoorType: { OperationType: operation }, IfcDoorLiningProperties: { LiningThickness: 0.05 } },
+    })
+  const judged = (width: number, operation: string) => ruleOf(runBimRules([lined(width, operation)]), 'oib4-door-clear-width')
+
+  it('compares the passage the lining leaves, not the nominal width', () => {
+    const rule = judged(0.885, 'SINGLE_SWING_LEFT')
+
+    expect(rule.failed).toBe(1)
+    expect(rule.failures[0].reading).toContain('0,785 m (aus der Zarge: 0,885 − 2 × 0,050 m)')
+    expect(judged(1.01, 'SINGLE_SWING_LEFT').passed).toBe(1)
+  })
+
+  it.each([['SLIDING_TO_LEFT'], ['REVOLVING'], ['NOTDEFINED']])('derives no passage from the lining of a %s door', (operation) => {
+    expect(judged(1.01, operation).undecidable).toBe(1)
+  })
+
+  it('does not pass a double door that only reaches the width with both leaves', () => {
+    expect(judged(1.3, 'DOUBLE_DOOR_SINGLE_SWING').undecidable).toBe(1)
+    expect(judged(1.9, 'DOUBLE_DOOR_SINGLE_SWING').passed).toBe(1)
+  })
+
   it('says which property would settle it when nothing is published', () => {
     const rule = ruleOf(runBimRules([door({})]), 'oib4-door-clear-width')
 

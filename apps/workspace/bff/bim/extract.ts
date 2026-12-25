@@ -16,7 +16,7 @@ import {
   type IfcDataStore,
   type MaterialInfo,
 } from '@ifc-lite/parser'
-import { IfcTypeEnum, type SpatialHierarchy, type SpatialNode } from '@ifc-lite/data'
+import { IfcTypeEnum, RelationshipType, type SpatialHierarchy, type SpatialNode } from '@ifc-lite/data'
 import { firstQuantity } from './schedule'
 import { validateModel } from './validate'
 import type {
@@ -284,6 +284,26 @@ function mergedQuantitySets(
   ).map((set) => ({ name: set.name, quantities: set.properties }))
 }
 
+/** What a door's passage width follows from and no property set states: its own width, operation type and lining. */
+function doorSets(store: IfcDataStore, expressId: number): BimPropertySets {
+  const related = (relation: RelationshipType) => store.relationships?.getRelated(expressId, relation, 'inverse') ?? []
+  const [typeId] = related(RelationshipType.DefinesByType)
+  const attribute = (id: number, name: string) => extractAllEntityAttributes(store, id).find((entry) => entry.name === name)?.value
+  const out: BimPropertySets = {}
+  const add = (set: string, name: string, value: unknown) => {
+    if (typeof value === 'number' || (typeof value === 'string' && value !== '')) (out[set] ??= {})[name] = value
+  }
+  add('IfcDoor', 'OverallWidth', attribute(expressId, 'OverallWidth'))
+  add('IfcDoor', 'OperationType', attribute(expressId, 'OperationType'))
+  if (typeId !== undefined) add('IfcDoorType', 'OperationType', attribute(typeId, 'OperationType'))
+  const typeSets: unknown = typeId === undefined ? undefined : store.getEntity(typeId)?.attributes?.[5]
+  for (const id of [...related(RelationshipType.DefinesByProperties), ...(Array.isArray(typeSets) ? typeSets : [])]) {
+    if (typeof id !== 'number' || store.getEntity(id)?.type.toUpperCase() !== 'IFCDOORLININGPROPERTIES') continue
+    add('IfcDoorLiningProperties', 'LiningThickness', attribute(id, 'LiningThickness'))
+  }
+  return out
+}
+
 export async function extractIfcModel(
   buffer: ArrayBuffer,
   filename: string,
@@ -393,11 +413,14 @@ export async function extractIfcModel(
         storeyName: container?.storeyName ?? null,
         materials,
         classifications: toClassifications(extractClassificationsOnDemand(store, expressId)),
-        properties: toPropertySets(mergedSets),
+        properties: {
+          ...toPropertySets(mergedSets),
+          ...(canonical.startsWith('IfcDoor') ? doorSets(store, expressId) : {}),
+        },
         quantities: toQuantitySets(mergedQuantities),
       }
 
-      for (const name of Object.keys(element.properties)) propertySetNames.add(name)
+      for (const { name } of mergedSets) if (name) propertySetNames.add(name)
       for (const name of Object.keys(element.quantities)) quantitySetNames.add(name)
       for (const name of materials) materialNames.add(name)
 

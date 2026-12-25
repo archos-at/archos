@@ -16,6 +16,7 @@ import type {
 } from './rule-types'
 import { toCentimetres, toMetres } from './length-units'
 import { decimal, measure, round } from './reading-format'
+import { judgeDoorPassage } from './door-passage'
 import { compareFireRating, FIRE_RESISTANCE_R_MINUTES } from './fire-resistance'
 import { classifyStorey, STOREY_LABEL } from './storey-position'
 import { ratedSoundReduction } from './sound-reduction'
@@ -188,45 +189,7 @@ export const BIM_RULES: RuleDefinition[] = [
     titleDe: 'Türen — lichte Durchgangsbreite',
     thresholdDe: 'lichte Durchgangsbreite ≥ 0,80 m',
     ifcTypes: ['IfcDoor'],
-    judge: (element, facts) => {
-      const clear = toMetres(
-        quantity(element, ['ClearWidth']) ?? dimensionProperty(element, ['ClearWidth']),
-        facts.lengthScale
-      )
-      if (clear !== null) {
-        return {
-          status: clear >= 0.8 ? 'pass' : 'fail',
-          reading: `Lichte Durchgangsbreite ${measure(clear, (w) => w >= 0.8)} m — Schwellwert ≥ 0,80 m`,
-        }
-      }
-
-      const nominal = toMetres(
-        quantity(element, ['Width']) ?? dimensionProperty(element, ['OverallWidth', 'Width']),
-        facts.lengthScale
-      )
-      if (nominal === null) {
-        return {
-          status: 'undecidable',
-          reading: 'Keine Breite im Modell veröffentlicht',
-          missing: 'Qto_DoorBaseQuantities.ClearWidth',
-        }
-      }
-      if (nominal < 0.8) {
-        return {
-          status: 'fail',
-          reading:
-            `Nennbreite ${measure(nominal, (w) => w >= 0.8)} m — die lichte Durchgangsbreite ist kleiner und ` +
-            'liegt damit unter dem Schwellwert von 0,80 m',
-        }
-      }
-      return {
-        status: 'undecidable',
-        reading:
-          `Nur die Nennbreite ${decimal(round(nominal), 2)} m veröffentlicht — die lichte ` +
-          'Durchgangsbreite ist um Rahmen und Anschlag kleiner und nicht daraus ableitbar',
-        missing: 'Qto_DoorBaseQuantities.ClearWidth',
-      }
-    },
+    judge: (element, facts) => judgeDoorPassage(element, facts.lengthScale, 0.8),
   },
   {
     id: 'oib3-room-height',
