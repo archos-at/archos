@@ -39,7 +39,6 @@ import type { AttachmentCase, AttachmentNote } from '../lib/attachment-case'
 import { indexChange } from '../lib/plan-index'
 import { revisionChoiceOf, type AttachmentDraft, type FolderOption, type RevisionChoice } from '../lib/draft'
 import type { QuickPick } from '../lib/filing-plan'
-import { readSuggestion } from '../lib/suggestion'
 import { AttachmentTargetDialog } from './attachment-target-dialog'
 import { AttachmentThumbnail } from './attachment-thumbnail'
 import { FiledTo } from './filed-to'
@@ -91,8 +90,8 @@ export function AttachmentRow({
   const changeRef = useRef<HTMLButtonElement>(null)
   const { part, status, selectable } = entry
   const name = part.filedAs?.name ?? part.filename ?? draft.name
-  const suggestion = useMemo(() => readSuggestion(part.suggestion), [part.suggestion])
-  const anySuggested = draft.suggested.folder || draft.suggested.documentType || draft.suggested.name
+  const suggestion = part.suggestion
+  const anySuggested = draft.suggested.folder || draft.suggested.documentType
   const revision = part.revisionCandidate
   const threeWay = entry.unsureRevision && revision !== null
   const index = revision ? indexChange(part.filename, revision.name) : null
