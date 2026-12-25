@@ -1,10 +1,12 @@
 'use client'
 
-import { useCallback, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 
 import type { DocumentHit, SearchHit, SearchKind, SearchScopeQuery } from '@/lib/search/search-wire'
+import { isPickKey, pickerKeyDown } from '@/shared/utils/picker-key-down'
 import type { ComposerSearchPickerAria, ComposerSearchPickerHandle } from '../components/composer-search-picker'
 import { COMPOSER_PICKER_HITS } from '../components/composer-search-picker'
+import { paletteHits } from '../components/palette-search'
 import { findDocumentReferenceQuery, insertDocumentReference, type DocumentReferenceQuery } from '../lib/document-reference'
 import { usePaletteSearch, type PaletteSearch } from './use-palette-search'
 
@@ -61,33 +63,44 @@ export function useDocumentReference({ text, enabled, scope, onReplaceText, onPi
     [range, text, onReplaceText, onPick]
   )
 
+  const dismiss = useCallback(() => setDismissed(true), [])
+
+  const words = range?.query.trim() ?? ''
+  const answersTheWords = search.answered === words
+  const awaitingAnswer = open && words !== '' && !search.failed && (search.loading || !answersTheWords)
+  const movedByReader = useRef(false)
+  useEffect(() => {
+    movedByReader.current = false
+  }, [words])
+
+  const [heldPick, setHeldPick] = useState<{ text: string; withoutHit: () => void } | null>(null)
+  useEffect(() => {
+    if (heldPick === null || (awaitingAnswer && heldPick.text === text)) return
+    setHeldPick(null)
+    if (!open || search.failed || heldPick.text !== text) return
+    const [first] = paletteHits(search.response, COMPOSER_PICKER_HITS)
+    if (first) select(first)
+    else heldPick.withoutHit()
+  }, [heldPick, awaitingAnswer, text, open, search.failed, search.response, select])
+
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>, onSubmit: () => void): boolean => {
       if (!open) return false
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        movedByReader.current = true
+        setHeldPick(null)
+      }
+      const rowsAreOfOtherWords = !answersTheWords && !movedByReader.current
+      if (awaitingAnswer && rowsAreOfOtherWords && isPickKey(event)) {
         event.preventDefault()
-        pickerRef.current?.move(event.key === 'ArrowDown' ? 1 : -1)
+        const submit = event.key === 'Enter' ? onSubmit : () => undefined
+        setHeldPick({ text, withoutHit: () => (dismiss(), submit()) })
         return true
       }
-      if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey)) {
-        event.preventDefault()
-        if (pickerRef.current?.selectActive()) return true
-        setDismissed(true)
-        if (event.key === 'Enter') onSubmit()
-        return true
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        setDismissed(true)
-        return true
-      }
-      return false
+      return pickerKeyDown(event, rowsAreOfOtherWords ? null : pickerRef.current, { dismiss, submit: onSubmit })
     },
-    [open]
+    [open, text, answersTheWords, awaitingAnswer, dismiss]
   )
-
-  const dismiss = useCallback(() => setDismissed(true), [])
 
   return { open, query: range?.query ?? '', search, pickerRef, aria, onAriaChange: setAria, syncQuery, select, handleKeyDown, dismiss }
 }

@@ -82,6 +82,33 @@ describe('the composer’s / invocation', () => {
     expect(picker).toHaveTextContent('Bei Anfragen zu Fluchtwegen.')
   })
 
+  test('lists the skills after a slash was deleted before the first answer came', async () => {
+    listInvocableSkills.mockImplementationOnce(() => new Promise(() => undefined))
+    const user = userEvent.setup()
+    render(<InputArea isAuthenticated connectionMode="sse" />)
+
+    await user.type(composer(), '/{Backspace}')
+    await waitFor(() => expect(screen.queryByTestId('slash-command-picker')).not.toBeInTheDocument())
+    await user.type(composer(), '/')
+
+    await waitFor(async () => expect(await option('oib-brandschutz')).toBeInTheDocument())
+  })
+
+  test('asks again at the next slash when the skills could not be read', async () => {
+    listInvocableSkills.mockRejectedValueOnce(new Error('503'))
+    const user = userEvent.setup()
+    render(<InputArea isAuthenticated connectionMode="sse" />)
+
+    await user.type(composer(), '/')
+    await waitFor(() => expect(screen.queryByTestId('slash-command-picker')).not.toBeInTheDocument())
+    await user.type(composer(), 'o')
+    expect(listInvocableSkills).toHaveBeenCalledTimes(1)
+    await user.clear(composer())
+    await user.type(composer(), '/')
+
+    await waitFor(async () => expect(await option('oib-brandschutz')).toBeInTheDocument())
+  })
+
   test('does not open mid-sentence — slashes are ordinary punctuation here', async () => {
     const user = userEvent.setup()
     render(<InputArea isAuthenticated connectionMode="sse" />)
