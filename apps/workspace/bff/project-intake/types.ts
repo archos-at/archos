@@ -173,6 +173,9 @@ export const unreadableSourceSchema = z.object({
 })
 export type UnreadableSource = z.infer<typeof unreadableSourceSchema>
 
+/** A longer answer is shown cut; the value beside it is whole. */
+export const MAX_DISPLAY_LENGTH = 1000
+
 export const needSchema = z.object({
   key,
   baseKey: key,
@@ -185,7 +188,7 @@ export const needSchema = z.object({
   foundIn: z.array(z.string().min(1).max(100)).max(20),
   sourceDocuments: z.array(z.enum(SOURCE_DOCUMENT_KINDS)).max(20).optional(),
   unreadable: z.array(unreadableSourceSchema).max(MAX_UNREADABLE_SOURCES).optional(),
-  display: z.string().max(1000).optional(),
+  display: z.string().max(MAX_DISPLAY_LENGTH).optional(),
   decisive: z.boolean(),
   state: z.enum(NEED_STATES),
 })
@@ -197,7 +200,7 @@ export const suggestionSchema = z.object({
   buildingId: z.string().min(1).max(32).nullable(),
   label: z.string().min(1).max(300),
   value: ProjectPrimitiveValueSchema,
-  display: z.string().max(1000),
+  display: z.string().max(MAX_DISPLAY_LENGTH),
   state: z.enum(SUGGESTION_STATES),
   evidence: z.array(profileEvidenceSchema).max(MAX_PROFILE_EVIDENCE),
   alternatives: z.array(profileAlternativeSchema).max(MAX_PROFILE_ALTERNATIVES),

@@ -1,6 +1,7 @@
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import { formatIntakeAnswer, labelForProfileKey } from '@/lib/project-profile/intake-vocabulary'
 import type { ProjectAssumption, ProjectFact, ProjectProfile } from '@/lib/project-profile/types'
+import { truncateGraphemes } from '@/lib/text/graphemes'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
 import { gateNamesLaw, type ProjectLaw } from '@/lib/base-knowledge/wire/project-law'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
@@ -14,6 +15,7 @@ import { profileKeyParts } from './profile-edits'
 import { procedureDateKey, procedureDateOf, type ProcedureDateKey } from '@/lib/project-profile/intake-stages/project-basis'
 import {
   MAX_INTAKE_NEEDS,
+  MAX_DISPLAY_LENGTH,
   type DerivationReview,
   type IntakeCounts,
   type IntakeStart,
@@ -57,7 +59,7 @@ export function keyHomes(definition: ProjectIntakeDefinition): Map<string, KeyHo
 function displayOf(home: KeyHome, value: ProjectFact['value']): string {
   const { question } = home
   if (question?.derives === BUILDING_CLASS_RULE) return `GK ${String(value)}`
-  return question ? formatIntakeAnswer(question, value) : String(value)
+  return truncateGraphemes(question ? formatIntakeAnswer(question, value) : String(value), MAX_DISPLAY_LENGTH, '…')
 }
 
 /** Who looks at the view, and the names of the office for whoever else confirmed a value. */
