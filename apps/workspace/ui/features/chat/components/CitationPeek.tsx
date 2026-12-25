@@ -129,7 +129,7 @@ const VersionMarker: FC<{
   onOpen?: () => void
 }> = ({ citation, standing, supersededBy, onOpen }) => {
   const t = useTranslations(chatCopy)
-  const openCurrent = useOpenCurrentRevision()
+  const openCurrent = useOpenCurrentRevision(documentProjectId(citation.document, useChatStore((s) => s.projectId)))
   const { cited, newerThanCited, draftCited, citedNumber, currentNumber } = standing
   const quoted = cited !== null && citedNumber !== null
 

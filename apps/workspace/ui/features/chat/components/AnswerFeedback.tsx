@@ -170,8 +170,9 @@ export const AnswerFeedbackReasons: FC<AnswerFeedbackReasonsProps> = ({
   const t = useTranslations(chatCopy)
   const [comment, setComment] = useState('')
   const [expected, setExpected] = useState('')
+  const [unsaved, setUnsaved] = useState(false)
   const reason = state?.reason ?? null
-  const showNote = state?.verdict === 'down' && !state?.comment && !state?.expectedAnswer
+  const showNote = state?.verdict === 'down' && (unsaved || (!state.comment && !state.expectedAnswer))
   const promptId = `answer-feedback-reason-${messageId}`
   const commentId = `answer-feedback-comment-${messageId}`
   const expectedId = `answer-feedback-expected-${messageId}`
@@ -194,12 +195,14 @@ export const AnswerFeedbackReasons: FC<AnswerFeedbackReasonsProps> = ({
       const nextComment = comment.trim()
       const nextExpected = expected.trim()
       if (!nextComment && !nextExpected) return
+      setUnsaved(false)
       void setFeedback({
         verdict: 'down',
         reason,
         comment: nextComment || null,
         expectedAnswer: nextExpected || null,
       }).then((saved) => {
+        setUnsaved(!saved)
         if (!saved) {
           toast.error(t('feedback.noteNotSaved'))
           return

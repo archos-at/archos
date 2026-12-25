@@ -533,7 +533,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const copy = (await carry())!
     expect(copy.number).toBe(source.number)
     await inOrg(ORG, () =>
-      db.execute(sql`update document_annotations set carry_place = 'placed', done_by = ${USER}, done_at = now(), done_how = 'changed' where id = ${copy.id}::uuid`)
+      db.execute(sql`update document_annotations set carry_place = 'placed', done_by = ${USER}, done_at = now(), done_how = 'changed', delegated_by = ${USER}, delegated_at = now() where id = ${copy.id}::uuid`)
     )
     await inOrg(ORG, () => repo.insertAnnotationReply({ organizationId: ORG, annotationId: copy.id, authorKind: 'person', body: 'Passt so.', createdBy: USER }))
 

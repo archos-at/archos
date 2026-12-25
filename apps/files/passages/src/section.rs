@@ -1,5 +1,5 @@
-use super::clause::{REPEATED_ON, repeated_margins};
 use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
+use super::running::{Reach, running_lines};
 use super::split::Budget;
 use super::table::{self, Home, Stretch};
 use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
@@ -17,6 +17,7 @@ const MAX_BOLD_HEADING_CHARS: usize = 90;
 const MAX_PLAIN_TITLE_WORDS: usize = 8;
 const LARGER: f64 = 1.15;
 const SMALLER: f64 = 0.95;
+const FURNITURE: Reach = Reach { edge_lines: 2, fewest_pages: 3, whole_page: true };
 const CHAPTER_WORDS: [&str; 6] = ["Kapitel", "Abschnitt", "Teil", "Anhang", "Anlage", "Beilage"];
 const FINITE_VERBS: [&str; 25] = [
     "ist", "sind", "war", "waren", "wird", "werden", "wurde", "wurden", "hat", "haben", "hatte", "muss", "müssen", "darf", "dürfen", "kann", "können", "soll",
@@ -77,7 +78,7 @@ pub(super) fn cut(leaves: &[&Leaf<'_>]) -> Option<Cut> {
 }
 
 fn body_lines<'a>(leaves: &[&'a Leaf<'a>]) -> Vec<Line<'a>> {
-    let repeated = repeated_margins(leaves, REPEATED_ON);
+    let repeated = running_lines(leaves, FURNITURE);
     let body = |leaf: &&'a Leaf<'a>| -> Vec<Line<'a>> {
         leaf.lines.iter().enumerate().filter(|(at, _)| !repeated.contains(&(leaf.number, *at))).map(|(_, line)| *line).collect()
     };
@@ -267,7 +268,7 @@ fn sections<'a>(lines: &'a [Line<'a>], headings: Vec<(usize, Head)>) -> Vec<Sect
         while stack.last().is_some_and(|(level, _, _)| *level >= head.level) {
             stack.pop();
         }
-        stack.push((head.level, head.label(), head.title.clone()));
+        stack.push((head.level, head.label(), if head.title.is_empty() { head.label() } else { head.title.clone() }));
         let nearest: Vec<&str> = stack.iter().rev().take(2).rev().map(|(_, _, title)| title.as_str()).collect();
         let base = if head.number.is_empty() { nearest.join(PATH_SEPARATOR) } else { head.number.clone() };
         let mut locator = base.clone();
