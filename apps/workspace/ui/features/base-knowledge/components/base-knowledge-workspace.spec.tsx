@@ -27,8 +27,10 @@ vi.mock('@/shared/context', () => ({
 }))
 
 const shelfUpload = vi.hoisted(() => ({ stored: [] as { documentId: string; fileName: string }[], collections: [] as (string | undefined)[], asNorm: [] as (boolean | undefined)[] }))
+const layout = vi.hoisted(() => ({ phone: false }))
 vi.mock('@/features/documents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/documents')>()),
+  usePhoneLayout: () => layout.phone,
   useOfficeShelfDocuments: (options: { collectionName?: string; asNorm?: boolean; onStored?: (uploads: { documentId: string; fileName: string }[]) => void }) => {
     shelfUpload.collections.push(options.collectionName)
     shelfUpload.asNorm.push(options.asNorm)
@@ -145,6 +147,7 @@ afterEach(() => {
   navigation.replace.mockReset()
   navigation.back.mockReset()
   navigation.search = ''
+  layout.phone = false
   useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false, handoff: false, keepsSubject: false, viewerTarget: null, context: {} })
 })
 
@@ -301,6 +304,40 @@ describe('BaseKnowledgeWorkspace', () => {
     const recognize = fetchMock.mock.calls.find(([url]) => url === '/api/base-knowledge/recognize')
     expect(JSON.parse(String(recognize?.[1]?.body))).toEqual({ documentIds: ['doc-norm'], asNorm: true })
     expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/base-knowledge' && init?.method === 'POST')).toBe(false)
+  })
+
+  it('loads the list of the filter chosen meanwhile when an upload ends', async () => {
+    shelfUpload.stored = [{ documentId: 'doc-plan', fileName: 'Plankopf_Vorlage_A0.pdf' }]
+    const calls = stubFetch(listOf())
+    const fetchMock = vi.mocked(fetch)
+    const answer = fetchMock.getMockImplementation()!
+    const recognition = Promise.withResolvers<Response>()
+    fetchMock.mockImplementation(async (input, init) => (String(input) === '/api/base-knowledge/recognize' ? recognition.promise : answer(input, init)))
+    renderWorkspace()
+    const filters = await screen.findByTestId('base-knowledge-attention')
+    await userEvent.upload(screen.getByTestId('project-upload-input'), [new File(['a'], 'a.pdf', { type: 'application/pdf' })])
+    await userEvent.click(within(filters).getByRole('button', { name: /Prüfung fällig/ }))
+    const lists = () => calls.map((call) => call.url).filter((url) => url.startsWith('/api/base-knowledge?'))
+    await waitFor(() => expect(lists().at(-1)).toContain('attention=check_due'))
+    const before = lists().length
+
+    recognition.resolve(Response.json({ ...RECOGNITION, proposals: [] }))
+
+    await waitFor(() => expect(lists().length).toBeGreaterThan(before))
+    expect(lists().at(-1)).toContain('attention=check_due')
+  })
+
+  it('creates a topic beside the open one on a phone, as on a desk', async () => {
+    layout.phone = true
+    navigation.search = 'folder=00000000-0000-4000-8000-000000000002'
+    const calls = stubFetch(listOf())
+    renderWorkspace()
+    await screen.findAllByTestId('base-knowledge-row')
+    await userEvent.click(screen.getByTestId('base-knowledge-more'))
+    await userEvent.click(await screen.findByTestId('base-knowledge-new-topic'))
+    await userEvent.type(within(await screen.findByRole('dialog', { name: 'Thema anlegen' })).getByRole('textbox'), 'Brandschutz{Enter}')
+    await waitFor(() => expect(calls.some((call) => call.init?.method === 'POST')).toBe(true))
+    expect(JSON.parse(String(calls.find((call) => call.init?.method === 'POST')?.init?.body))).toEqual({ name: 'Brandschutz' })
   })
 
   it('renames and deletes the chosen topic behind ⋯, as its tile’s menu did', async () => {

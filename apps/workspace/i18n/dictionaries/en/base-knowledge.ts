@@ -195,7 +195,7 @@ export const baseKnowledge = {
     territoryIdsHint: 'Where the directive or law applies: the state or city whose authority decides.',
     territoryIdsHintStandard: 'Usually leave empty: a standard applies where a law or guideline refers to it. Only set it when it explicitly applies in one place.',
     authority: 'Authority',
-    authorityHint: 'The building authority whose practice the directive describes, e.g. MA 37.',
+    authorityHint: 'The building authority whose practice the directive describes, e.g. MA 37. Separate several with a semicolon.',
     authorityNeedsTerritory: 'First choose under “Applies in” where the directive applies.',
   },
   kind: {
@@ -249,6 +249,7 @@ export const baseKnowledge = {
     noNorms: '{count} files filed in Folders. No standard among them.',
     knownOne: '1 file filed in {place}. {productName} already knows this guideline, so it stays an ordinary file.',
     known: '{productName} already knows {count} of these guidelines, so they stay ordinary files.',
+    alreadyNorm: 'This file is already under Standards & guidelines.',
     recognizeFailed: 'The recognised standards could not be shown. They wait under “To confirm” in Standards & guidelines; all other files are in their folder.',
     asNormFailed: 'The file could not be taken as a standard and stays in its folder. Please try again.',
     result: {

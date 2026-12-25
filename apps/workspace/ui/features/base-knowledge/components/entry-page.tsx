@@ -162,7 +162,8 @@ function LicenceSection({
 }): JSX.Element | null {
   const t = useTranslations(baseKnowledgeCopy)
   if (!ASK_FOR_LICENCE) return null
-  if (values.licenceClass !== 'licensed') {
+  const { licenceClass } = entry.status === 'proposed' ? values : entry.values
+  if (licenceClass !== 'licensed') {
     return entry.status === 'confirmed' && canManage ? <BoughtAfterAll entry={entry} busy={busy} run={run} /> : null
   }
   const aiAllowed = entry.textUse === 'used'
@@ -569,8 +570,7 @@ export function EntryPage({
         )}
       </header>
       <Editions entry={entry} onOpen={onOpenEdition} />
-      {/* Keyed by id and state, so a saved change or another entry starts a fresh form. */}
-      <SheetBody key={`${entry.id}:${entry.status}:${entry.freshness.lastCheck?.checkedAt ?? ''}:${entry.textUse}:${entry.values.licenceClass}`} entry={entry} {...rest} />
+      <SheetBody key={`${entry.id}:${entry.status}`} entry={entry} {...rest} />
     </article>
   )
 }

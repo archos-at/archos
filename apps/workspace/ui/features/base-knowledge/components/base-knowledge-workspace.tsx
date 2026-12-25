@@ -260,8 +260,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
   const [topicEdit, setTopicEdit] = useState<'rename' | 'delete' | null>(null)
   const topics = (folders?.folders ?? []).map((folder) => ({ id: folder.id, name: folder.name }))
   const chosenTopic = topics.find((topic) => topic.id === filters.folderId) ?? null
-  const createTopic = (name: string) =>
-    folderAction(() => createBaseKnowledgeFolder({ name, ...(filters.folderId ? { parentId: filters.folderId } : {}) }))
+  const createTopic = (name: string) => folderAction(() => createBaseKnowledgeFolder({ name }))
   const upload = canManage ? <ShelfUploadControl onUpload={uploadFiles} isUploading={shelfUpload.isUploading} glyphOnly={phone} /> : undefined
   const toolRow = (
     <NormsToolRow
@@ -366,7 +365,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
           onNavigate={navigate}
           rootLabel={t('folders.all')}
           newFolderLabel={t('folders.newTopic')}
-          onCreateFolder={canManage ? (name, parentId) => folderAction(() => createBaseKnowledgeFolder({ name, ...(parentId ? { parentId } : {}) })) : undefined}
+          onCreateFolder={canManage ? createTopic : undefined}
           itemCount={list.counts.all}
           rootToolsElsewhere={phone}
         />
@@ -414,7 +413,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
           void reload()
         }}
       />
-      <ShelfPickerDialog open={picking} onOpenChange={setPicking} recorded={new Set(entries.map((entry) => entry.documentId))} onPick={(documentId) => recognize([documentId], { source: 'folder_migration', asNorm: true }).then(() => reload())} />
+      <ShelfPickerDialog open={picking} onOpenChange={setPicking} onPick={(documentId) => recognize([documentId], { source: 'folder_migration', asNorm: true }).then(() => reload())} />
       <ConfirmDialog
         open={removing}
         onOpenChange={setRemoving}
