@@ -10,6 +10,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { useDocumentReview, type ReviewRevision } from '../../hooks/use-document-review'
 import type { RoomTransport } from '../../hooks/use-document-room'
 import { DocumentReviewMode } from './document-review'
+import { GuestAccessProvider } from './guests/guest-access'
 import { useDraftWritten } from './thread-card/draft-written'
 import { REVIEW_TOASTER } from './review-toaster'
 import { useChatStore } from '@/features/chat/store'
@@ -717,5 +718,29 @@ describe('a draft the person has written in', () => {
     await waitFor(() => expect(written.result.current).toBe(true))
     await userEvent.clear(body)
     await waitFor(() => expect(written.result.current).toBe(false))
+  })
+})
+
+describe('the review page of a guest', () => {
+  const session = {
+    guest: { id: 'guest_lena', name: 'Lena Gruber', label: null },
+    document: { id: 'doc_1', name: 'Ground floor', picture: false },
+    reviewOpen: true,
+    expiresAt: '2026-12-05T09:00:00.000Z',
+  }
+
+  it('offers no cursor chat and no export, which would reach nobody', async () => {
+    serve([view({})])
+    render(
+      <GuestAccessProvider session={session}>
+        <Host />
+      </GuestAccessProvider>
+    )
+    await screen.findByTestId('review-row')
+
+    expect(screen.queryByTestId('review-tool-chat')).toBeNull()
+    expect(screen.queryByTestId('review-export')).toBeNull()
+    fireEvent.keyDown(window, { key: '/' })
+    expect(screen.queryByTestId('cursor-chat')).toBeNull()
   })
 })

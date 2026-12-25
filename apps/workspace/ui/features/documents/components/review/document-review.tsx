@@ -43,6 +43,7 @@ import { useRevisionsInReview } from './document-review/revisions-in-review'
 import { useCopyLink } from './document-review/copy-link'
 import { reviewMenuView, type SheetMenuHost } from './review-page-layer/sheet-menu'
 import { useRoundControls } from './document-review/round-controls'
+import { useGuestAccess } from './guests/guest-access'
 import { MeasureStack } from './measure/measure-stack'
 import { ScaleControl } from './measure/scale-control'
 import { CalibrationPageLayer } from './calibration-page-layer'
@@ -76,6 +77,7 @@ export function DocumentReviewMode({
   projectId = null,
 }: DocumentReviewModeProps): JSX.Element {
   const t = useTranslations(filesCopy)
+  const guest = useGuestAccess()
   const calibration = useReviewCalibration(review, { eager: review.tape.available })
   const { refresh } = review.tape
   useEffect(() => {
@@ -310,7 +312,7 @@ export function DocumentReviewMode({
     const key = event.key.toLowerCase()
     if (measureKey(key, review)) event.preventDefault()
     else if (event.key === '?') round.toggleKey()
-    else if (key === '/') openChat(true)
+    else if (key === '/' && !guest) openChat(true)
     else if (key === 'v') setTool('select')
     else if ((key === 'c' || key === 'r') && review.canAnnotate) {
       setTool(key === 'c' ? 'point' : 'region')
@@ -398,7 +400,10 @@ export function DocumentReviewMode({
       onAim={startAim}
     />
   )
-  const exportMenu = exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null)
+  // A guest has no export: the route asks for an office session.
+  const exportMenuIn = (inMenu: boolean) =>
+    guest ? null : exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null, { inMenu })
+  const exportMenu = exportMenuIn(false)
   const checkFixed = useCheckFixed(review, { documentName, revisionLabel: null })
 
   return (
@@ -428,7 +433,7 @@ export function DocumentReviewMode({
               agent={agent}
               sheet={sheet}
               agentOffered={agent.available && review.canAnnotate}
-              exportMenu={exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null, { inMenu: true })}
+              exportMenu={exportMenuIn(true)}
               popoutHref={popoutHref}
               popout={popout}
               copyText={copyText}
@@ -587,6 +592,7 @@ export function DocumentReviewMode({
             openFromList={openFromList}
             walkProposals={walkProposals}
             checkFixed={checkFixed}
+            meeting={meeting.panel}
             older={revisions.panel}
           />
         )}
