@@ -44,10 +44,12 @@ if (project.status !== 201 || typeof project.body?.id !== 'string') {
 }
 console.log(`smoke-ask: project ${project.body.id} (${elapsed()})`)
 
-// `next dev` compiles a route on its first call, which took longer than the 5 s the agent host waits for this one.
-const compiled = await call('POST', '/api/internal/turn-context')
-if (compiled.status !== 403) fail(`the internal turn context answered a caller without a token HTTP ${compiled.status}`, compiled.body)
-console.log(`smoke-ask: the turn context is ready (${elapsed()})`)
+async function compileTurnContextFirst() {
+  const compiled = await call('POST', '/api/internal/turn-context')
+  if (compiled.status !== 403) fail(`the internal turn context answered a caller without a token HTTP ${compiled.status}`, compiled.body)
+  console.log(`smoke-ask: the turn context is ready (${elapsed()})`)
+}
+await compileTurnContextFirst()
 
 const created = await call('POST', '/api/agent-asks', {
   question: 'Reply with one short sentence: does the chat path work?',
