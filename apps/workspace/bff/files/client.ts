@@ -59,6 +59,8 @@ export const FILES_PATIENCE_MS = {
 
 const TRANSPORT_CODE = /^(E[A-Z]+|EAI_[A-Z]+|UND_ERR_[A-Z_]+)$/
 
+export const transportCode = (error: unknown): string | undefined => findCauseCode(error, (code) => TRANSPORT_CODE.test(code))
+
 const TIMED_OUT = 'TIMEOUT'
 
 const ANSWERED_IN_BYTES: ReadonlySet<Route> = new Set<Route>(['bytes', 'thumbnail', 'picture', 'pdf', 'zip'])
@@ -118,7 +120,7 @@ async function ask(organizationId: string, route: Route, asked: Asked = {}): Pro
     clearTimeout(timer)
     if (asked.signal?.aborted) throw error
     if (patience.signal.aborted) throw new FilesUnreachable(route, TIMED_OUT, error)
-    const transport = findCauseCode(error, (code) => TRANSPORT_CODE.test(code))
+    const transport = transportCode(error)
     if (transport) throw new FilesUnreachable(route, transport, error)
     throw error
   }

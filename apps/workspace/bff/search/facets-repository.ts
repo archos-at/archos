@@ -1,10 +1,11 @@
 import 'server-only'
 import { and, asc, count, eq, getTableColumns, gt, inArray, isNull, lt, max, or, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
-import { isUuid } from '@/lib/ids'
 import { documentSearchFacets, documentSearchShelves, type DocumentSearchShelfRow, type NewDocumentSearchFacetsRow } from '@/lib/db/schema/document-search'
 import { documents } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
+import { personFactKey } from '@/lib/documents/person-facts'
 import { documentShelf, shelfDocumentWhere, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
 
 export { shelfKey }
@@ -87,6 +88,38 @@ export async function listShelfDocumentsForProjection(
       .orderBy(asc(documents.id))
       .limit(PROJECTION_PAGE_SIZE)
   ) as Promise<ProjectionDocument[]>
+}
+
+export interface ReplacedDocument {
+  id: string
+  projectId: string | null
+  folderId: string | null
+  replacedBy: { id: string; folderId: string | null }
+}
+
+export async function listReplacedDocuments(organizationId: string, newerIds: readonly string[]): Promise<ReplacedDocument[]> {
+  if (newerIds.length === 0) return []
+  const newer = alias(documents, 'newer')
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({
+        id: documents.id,
+        projectId: documents.projectId,
+        folderId: documents.folderId,
+        replacedBy: { id: newer.id, folderId: newer.folderId },
+      })
+      .from(documents)
+      .innerJoin(
+        newer,
+        and(
+          eq(newer.organizationId, documents.organizationId),
+          eq(newer.collectionName, documents.collectionName),
+          sql`${newer.id}::text = ${documents.metadata} ->> ${personFactKey.supersededBy}::text`
+        )
+      )
+      .where(and(eq(documents.organizationId, organizationId), inArray(newer.id, [...newerIds])))
+      .orderBy(asc(documents.createdAt), asc(documents.id))
+  )
 }
 
 export async function shelfSourceFingerprints(
@@ -200,33 +233,4 @@ export async function markShelvesStale(organizationId: string, shelves: readonly
         )
       )
   )
-}
-
-export async function listCollectionDocumentsForProjection(
-  organizationId: string,
-  collectionName: string,
-  references: readonly string[]
-): Promise<ProjectionDocument[]> {
-  if (references.length === 0) return []
-  const ids = references.filter(isUuid)
-  return withTenant({ organizationId }, () =>
-    getDb()
-      .select({
-        id: documents.id,
-        filename: documents.filename,
-        collectionName: documents.collectionName,
-        authoredBy: documents.authoredBy,
-        authoredByProducer: documents.authoredByProducer,
-        publishedVersionId: documents.publishedVersionId,
-      })
-      .from(documents)
-      .where(
-        and(
-          eq(documents.organizationId, organizationId),
-          eq(documents.collectionName, collectionName),
-          or(inArray(documents.filename, [...references]), ids.length > 0 ? inArray(documents.id, ids) : undefined)
-        )
-      )
-      .limit(PROJECTION_PAGE_SIZE)
-  ) as Promise<ProjectionDocument[]>
 }

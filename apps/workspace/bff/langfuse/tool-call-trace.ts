@@ -1,9 +1,8 @@
 import 'server-only'
 
-import { LangfuseClient } from '@langfuse/client'
 import { configuredAppHost } from '@/lib/app-origin'
 import { deploymentName } from '@/lib/boot'
-import { type LangfuseApiConfig, langfuseApiConfig } from './config'
+import { langfuseApiConfig } from './config'
 import { type LangfuseSpan, type SpanAttribute, randomSpanId, randomTraceId, sendSpans } from './export'
 
 export const TOOL_CALL_TRACE_NAME = 'agent-tool-call'
@@ -155,19 +154,6 @@ export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): Langfu
     },
     ...(call.status >= 500 ? { failed: `HTTP ${call.status}` } : {}),
   }
-}
-
-let cached: { key: string; client: LangfuseClient } | null = null
-
-export function clientFor(config: LangfuseApiConfig): LangfuseClient {
-  const key = `${config.baseUrl}\u0000${config.publicKey}\u0000${config.secretKey}`
-  if (cached?.key !== key) {
-    cached = {
-      key,
-      client: new LangfuseClient({ publicKey: config.publicKey, secretKey: config.secretKey, baseUrl: config.baseUrl }),
-    }
-  }
-  return cached.client
 }
 
 export async function recordToolCallTrace(call: ToolCallRecord): Promise<void> {

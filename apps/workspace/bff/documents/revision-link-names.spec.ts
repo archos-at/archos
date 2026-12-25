@@ -87,6 +87,24 @@ describe('readRevisionLinkNames', () => {
     await expect(readRevisionLinkNames(refOf('proj_down', 'Plan.pdf', 'doc-1'))).resolves.toMatchObject({ supersededBy: 'Neu.pdf' })
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
+
+  it('lets a listing go once it is out of date and another collection is read', async () => {
+    vi.useFakeTimers()
+    try {
+      const start = Date.now()
+      fetchMock.mockImplementation(async () => listing([{ file_name: 'A.pdf', document_id: 'doc-a' }]))
+      await readCollectionDocuments('proj_first')
+      vi.setSystemTime(start + 16_000)
+      await readCollectionDocuments('proj_second')
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      vi.setSystemTime(start + 1_000)
+      await readCollectionDocuments('proj_first')
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('refreshRevisionLinkNames', () => {
@@ -103,6 +121,10 @@ describe('refreshRevisionLinkNames', () => {
 
   it('says so when the document service could not be read, so a caller does not take an unread list for no link', async () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }))
+    await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
+
+    const withoutLinks = new Response(JSON.stringify([{ file_name: 'Plan.pdf', document_id: 'doc-1' }]), { headers: { 'x-reading-unavailable': '1' } })
+    fetchMock.mockResolvedValueOnce(withoutLinks)
     await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
 
     fetchMock.mockRejectedValueOnce(new DOMException('The operation timed out.', 'TimeoutError'))

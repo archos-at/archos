@@ -31,7 +31,6 @@ hosts:
   www.dsb.gv.at: a link to the Austrian data protection authority, shown to people
   app.example.at: an example address in a comment
   piloti.at: our own domain
-  ec.europa.eu: a link on the legal page (the EU complaint platform)
   errors.pydantic.dev: a link inside pydantic error text
   json-schema.org: a JSON Schema dialect identifier, never fetched
   static.modelcontextprotocol.io: the schema identifier an MCP server card carries, never fetched

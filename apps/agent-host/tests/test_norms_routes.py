@@ -122,14 +122,10 @@ async def test_a_put_the_database_refused_is_503_not_a_conflict(app, configured_
 
 
 @pytest.mark.asyncio
-async def test_put_get_roundtrips_profile_overrides(app, monkeypatch):
+async def test_put_get_roundtrips_the_states(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
     body = _valid_body(entry_id="fed-overrides")
-    body["registry"]["doctrine"] = "Custom Normenhierarchie doctrine"
     body["registry"]["states"] = {"vienna": "Wien", "outside_austria": None}
-    body["registry"]["language"] = "de-AT"
-    body["registry"]["parcel_tags"] = ["Bebauungsplan", "Flächenwidmungsplan"]
-    body["registry"]["corpus_note"] = "Korpus-Hinweis"
 
     async with _client(app) as client:
         put = await client.put("/v1/admin/norms", json=body)
@@ -137,12 +133,7 @@ async def test_put_get_roundtrips_profile_overrides(app, monkeypatch):
         get = await client.get("/v1/admin/norms")
 
     assert get.status_code == 200
-    registry = get.json()["registry"]
-    assert registry["doctrine"] == "Custom Normenhierarchie doctrine"
-    assert registry["states"] == {"vienna": "Wien", "outside_austria": None}
-    assert registry["language"] == "de-AT"
-    assert registry["parcel_tags"] == ["Bebauungsplan", "Flächenwidmungsplan"]
-    assert registry["corpus_note"] == "Korpus-Hinweis"
+    assert get.json()["registry"]["states"] == {"vienna": "Wien", "outside_austria": None}
 
 
 @pytest.mark.asyncio

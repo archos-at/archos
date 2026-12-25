@@ -1,3 +1,5 @@
+import { isUuid } from '@/lib/ids'
+
 export function documentNameKey(name: string): string {
   return name.normalize('NFC').trim()
 }
@@ -22,14 +24,8 @@ export function documentNameVariants(name: string): string[] {
   return decomposed === key ? [key] : [key, decomposed]
 }
 
-export function documentAliasKey(name: string): string {
-  return documentNameMatchKey(name)
-}
-
-export function originBaseName(path: string | null | undefined): string | null {
-  if (!path) return null
-  const segments = path.split(/[\\/]+/).filter(Boolean)
-  return segments.length > 0 ? segments[segments.length - 1] : null
+export function revisionReferenceKey(reference: string): string {
+  return isUuid(reference) ? reference : documentNameKey(reference)
 }
 
 export function revisionCounterpartOf<T extends { id: string; filename: string }>(rows: readonly T[], reference: string): T | null {

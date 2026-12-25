@@ -68,11 +68,8 @@ async function assertNoHold(tx, entry) {
  * Ask the backend to erase one Chroma collection (and the summaries, job rows
  * and checkpoints that hang off it), throwing on anything short of success.
  *
- * Extracted because the project's own collection is no longer the only one a
- * project purge has to erase: every chat inside it may hold a private
- * `s_<conversationId>` collection of its own (ADR-0047 Phase 2). The endpoint
- * takes an arbitrary collection name, so nothing about it is project-specific
- * except its name.
+ * Besides the project's own collection, a chat inside the project may hold a
+ * private `s_<conversationId>` collection of its own (ADR-0047 Phase 2).
  *
  * The two failure shapes are both retryable and both must throw: a non-2xx, and
  * a 200 whose body says `status: "failed"` — the endpoint answers 200 when the
@@ -192,6 +189,9 @@ async function purgeProject(tx, entry, deps) {
   await tx`DELETE FROM inbox_items WHERE resource_type = 'conversation' AND resource_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
   await tx`DELETE FROM mention_requests WHERE resource_type = 'conversation' AND resource_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
   await tx`DELETE FROM resource_shares WHERE resource_type = 'conversation' AND resource_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
+  await tx`DELETE FROM answer_contexts WHERE organization_id = ${orgId} AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
+  await tx`DELETE FROM conversation_restricted_folders WHERE organization_id = ${orgId} AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
+  await tx`DELETE FROM conversation_source_projects WHERE organization_id = ${orgId} AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
   await tx`DELETE FROM inbox_items WHERE resource_type = 'document' AND resource_id IN (SELECT id::text FROM documents WHERE project_id = ${projectId})`
   await tx`DELETE FROM inbox_items WHERE resource_type = 'project' AND resource_id = ${projectId}`
   await tx`DELETE FROM mention_requests WHERE resource_type = 'document' AND resource_id IN (SELECT id::text FROM documents WHERE project_id = ${projectId})`

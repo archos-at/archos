@@ -29,33 +29,9 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { formatCredits, formatDate, formatUsd } from '@/lib/format'
+import type { PricingView } from '@/lib/pricing/service'
 import { formatDecimalInput, parseDecimalInput } from '@/lib/text/parse-decimal'
 import { cn } from '@/lib/utils'
-
-interface PricingVersionDto {
-  id: string
-  marginMultiplier: number
-  usdPerCredit: number
-  defaultOrgDailyCredits: number | null
-  defaultOrgMonthlyCredits: number | null
-  note: string | null
-  createdByEmail: string | null
-  createdAt: string
-  status: 'active' | 'superseded'
-}
-
-interface PricingDto {
-  versionId: string | null
-  marginMultiplier: number
-  usdPerCredit: number
-  defaultOrgDailyCredits: number | null
-  defaultOrgMonthlyCredits: number | null
-  explicit: boolean
-  note: string | null
-  updatedByEmail: string | null
-  updatedAt: string | null
-  history: PricingVersionDto[]
-}
 
 type Bounds = { min: number; max: number }
 
@@ -66,7 +42,7 @@ interface BoundsDto {
 }
 
 interface PayloadDto {
-  pricing: PricingDto
+  pricing: PricingView
   bounds: BoundsDto
 }
 
@@ -148,7 +124,7 @@ export function readPricingDraft(inputs: Inputs, bounds: BoundsDto, locale: stri
   return draft
 }
 
-const inputsFrom = (pricing: PricingDto, locale: string): Inputs => ({
+const inputsFrom = (pricing: PricingView, locale: string): Inputs => ({
   marginMultiplier: formatDecimalInput(pricing.marginMultiplier, locale),
   usdPerCredit: formatDecimalInput(pricing.usdPerCredit, locale),
   defaultOrgDailyCredits: formatDecimalInput(pricing.defaultOrgDailyCredits, locale),
@@ -245,7 +221,7 @@ export const PlatformPricingCard: FC<{ onSaved?: () => void }> = ({ onSaved }) =
         return
       }
       if (!res.ok) throw new Error(String(res.status))
-      const body = (await res.json()) as { pricing: PricingDto }
+      const body = (await res.json()) as { pricing: PricingView }
       setPayload((current) => (current ? { ...current, pricing: body.pricing } : current))
       setInputs(inputsFrom(body.pricing, locale))
       setNote('')

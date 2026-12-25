@@ -232,6 +232,17 @@ describe('the profile a resolution writes', () => {
     expect(Object.keys(adds)).toEqual(['/assumptions/site_address', '/assumptions/country'])
     expect(adds['/assumptions/country']).toMatchObject({ value: 'de', status: 'unconfirmed' })
   })
+
+  it('keeps every stated country, with the Land beside it where the postcode names one', () => {
+    const placed = (typed: string) =>
+      Object.fromEntries(
+        siteProfileOperations({ status: 'unverified', typed, reason: 'no_register_hit', statedCountry: 'AT', candidates: [] }, 'user_1', now, NO_SITE)
+          .filter((operation) => operation.op === 'add' && operation.path !== '/assumptions/site_address')
+          .map((operation) => [operation.path, (operation.value as { value: string }).value]),
+      )
+    expect(placed('Dorfstraße 5, Seefeld, Österreich')).toEqual({ '/assumptions/country': 'at' })
+    expect(placed('Herrengasse 999, A-8010 Graz')).toEqual({ '/assumptions/country': 'at', '/assumptions/federal_state': 'styria' })
+  })
 })
 
 const competence = (rows: { municipality: string; authorityId: string }[]): StoredRuleset => ({

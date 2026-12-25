@@ -22,9 +22,6 @@ vi.mock('@/lib/authz/folder-access', () => ({
 
 import {
   AuditEmitError,
-  DOCUMENT_NAME_ACTIONS,
-  DOCUMENT_NAME_KEYS,
-  UNRESTRICTED_NAME_ACTIONS,
   auditLogsEnabled,
   generateAuditPortalLink,
   recordAuditEvent,
@@ -32,6 +29,7 @@ import {
   trustedAppOrigin,
   type AuditAction,
 } from './service'
+import { DOCUMENT_NAME_ACTIONS, DOCUMENT_NAME_KEYS, UNRESTRICTED_NAME_ACTIONS } from './document-names'
 import { AUDIT_SCHEMAS } from './schemas.mjs'
 
 interface EmittedEvent {
@@ -86,6 +84,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
       actor: { userId: 'user_1' },
       action: 'org.settings.updated',
       targetType: 'organization',
+      targetId: null,
     })
     const [, event] = createEvent.mock.calls[0]
     expect(event.targets).toEqual([{ type: 'organization', id: 'org_1' }])
@@ -109,7 +108,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
     expect(event.occurredAt).toEqual(decidedAt)
     expect(options).toEqual({ idempotencyKey: 'document.quarantined:decision_1' })
 
-    await recordAuditEvent({ organizationId: 'org_1', actor: { userId: 'u' }, action: 'org.settings.updated', targetType: 'organization' })
+    await recordAuditEvent({ organizationId: 'org_1', actor: { userId: 'u' }, action: 'org.settings.updated', targetType: 'organization', targetId: null })
     expect(createEvent.mock.calls[1][2]).toBeUndefined()
   })
 
@@ -139,6 +138,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
         actor: { userId: 'user_1' },
         action: 'org.created',
         targetType: 'organization',
+        targetId: null,
       }),
     ).resolves.toBeUndefined()
     expect(consoleError).toHaveBeenCalled()
@@ -161,6 +161,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
         actor: { userId: 'user_1' },
         action: 'org.created',
         targetType: 'organization',
+        targetId: null,
       })
 
       expect(createEvent).not.toHaveBeenCalled()

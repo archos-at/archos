@@ -43,8 +43,6 @@ export const startDocumentBinRunSchema = z
   .refine((input) => input.documentIds.length + input.folderIds.length > 0, { message: 'Name at least one file or folder.' })
 export type StartDocumentBinRun = z.input<typeof startDocumentBinRunSchema>
 
-export const documentBinRunParamsSchema = z.object({ runId: z.guid() })
-
 const refusalSchema = z.object({ documentId: z.string(), reason: z.enum(DOCUMENT_BIN_REFUSALS) })
 const folderRefusalSchema = z.object({ folderId: z.string(), reason: z.enum(DOCUMENT_BIN_REFUSALS) })
 

@@ -116,7 +116,6 @@
   "apps/workspace/bff/db/schema/piloti-asks.ts": 1,
   "apps/workspace/bff/db/schema/piloti-changes.ts": 4,
   "apps/workspace/bff/db/tenant-isolation.integration.spec.ts": 1,
-  "apps/workspace/bff/diagrams/svg.ts": 1,
   "apps/workspace/bff/documents/collection-file-ref.spec.ts": 2,
   "apps/workspace/bff/documents/document-visibility.spec.ts": 5,
   "apps/workspace/bff/documents/lifecycle.spec.ts": 1,

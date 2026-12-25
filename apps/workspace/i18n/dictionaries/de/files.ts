@@ -147,6 +147,8 @@ export const files: typeof en.files = {
       'Für diesen Dateityp gibt es keine Inline-Vorschau. Laden Sie die Datei herunter, um das vollständige Dokument anzusehen.',
     textTruncated:
       'Es wird nur der Anfang dieser Datei angezeigt. Laden Sie die Datei herunter, um den vollständigen Inhalt zu lesen.',
+    rowsTruncated:
+      'Es werden nur die ersten {count} Zeilen dieser Tabelle angezeigt. Laden Sie die Datei herunter, um alle Zeilen zu sehen.',
     passageMissing: 'Textstelle nicht mehr gefunden:',
     citedMissing: 'Die zitierte Stelle steht nicht mehr in diesem Text.',
     status: 'Status',
@@ -1272,7 +1274,6 @@ export const files: typeof en.files = {
     uploadFailed: 'Das Hochladen ist fehlgeschlagen.',
     uploadNetwork: 'Keine Verbindung beim Hochladen. Bitte erneut versuchen.',
     uploadStalled: 'Die Verbindung hat nichts mehr übertragen, das Hochladen wurde abgebrochen.',
-    uploadTimeout: 'Das Hochladen hat zu lange gedauert.',
     uploadTooLarge: '„{name}“ ist größer, als Ihr Büro hochladen darf.',
     uploadTooLargeLimit: '„{name}“ ist größer, als Ihr Büro hochladen darf: höchstens {limit} pro Datei.',
     uploadStorageFull: 'Der Speicher Ihres Büros ist voll. Es wurde nichts hochgeladen.',

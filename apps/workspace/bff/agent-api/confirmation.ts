@@ -31,6 +31,7 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { ApiError } from '@/lib/api/errors'
 import { problemFailure, problemOf } from './door-problem'
 import { NOT_ALLOWED } from './first-words'
+import { isRecord } from './json-record'
 
 export const CONFIRM_INPUT = 'confirm'
 
@@ -88,10 +89,6 @@ export function confirmationFor(principal: AgentPrincipal, key: Uint8Array | nul
     bind: (ctx) => `${ctx.mcpReq.method}\0${bindingOf(principal)}`,
   })
   return { codec }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export function declaresFormElicitation(req: ServerContext): boolean {

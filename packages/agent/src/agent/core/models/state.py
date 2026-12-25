@@ -28,7 +28,6 @@ class ResearchAgentState(BaseModel):
     project_context: str | None = None
     platform_lessons: str | None = None
     org_instructions: str | None = None
-    reference_projects: str | None = None
     workspace_block: str | None = None
     focus_file_name: str | None = None
     focus_shelf: str | None = None

@@ -976,7 +976,7 @@
         "projectId": {
           "type": "string",
           "format": "uuid",
-          "description": "The project to read: an id from project-list `list: other-projects`, a hit or the reference projects."
+          "description": "The project to read: an id from project-list `list: other-projects` or a hit."
         }
       },
       "required": [

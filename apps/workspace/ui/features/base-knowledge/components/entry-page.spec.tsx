@@ -149,22 +149,13 @@ describe('EntryPage', () => {
     expect(screen.queryByRole('button', { name: 'Ist doch gekauft' })).toBeNull()
   })
 
-  it.each([
-    ['complete', { removed: true, stores: { search: 'removed', objects: 'removed', caches: 'removed' } }, null],
-    ['partial', { removed: false, stores: { search: 'failed', objects: 'removed', caches: 'failed' } }, 'Suchindex, Zwischenspeicher'],
-  ])('closes after a %s removal and says only what is true of it', async (_, receipt, left) => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(receipt)))
+  it('closes after a removal and says so', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ removed: true })))
     const onChanged = renderSheet(CONFIRMED)
     await userEvent.click(await screen.findByRole('button', { name: 'Norm entfernen' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Norm entfernen' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith(null))
-    if (left === null) {
-      expect(toast.success).toHaveBeenCalledWith('Norm entfernt.')
-      expect(toast.warning).not.toHaveBeenCalled()
-    } else {
-      expect(toast.success).not.toHaveBeenCalled()
-      expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining(left))
-    }
+    expect(toast.success).toHaveBeenCalledWith('Norm entfernt.')
   })
 
   it('takes a confirmed entry off the norms at once, keeps its file, and brings it back as it was through the toast’s Rückgängig', async () => {

@@ -9,6 +9,7 @@ import { isAgentKind } from '@/lib/agent-kind'
 import { PERSON, requireWritableDocument, type AnnotationActor } from './annotation-access'
 import { announce, markEvent } from './annotation-events'
 import { conflict } from './annotation-errors'
+import { traceReopened, traceSettled } from './annotation-notifications'
 import { directoryNames, viewOf } from './annotation-views'
 import { placeOnNewer, type CarriedPlace } from './carry-place'
 import type { FindingState } from './finding'
@@ -57,6 +58,7 @@ export async function setAsideFinding(
   })
   if (!row) throw conflict()
   announce(session, doc.id, [annotationId], 'updated', actor)
+  traceSettled(session, annotationId, true)
   markEvent(session, 'annotation_closed', doc.id, {
     status: 'dismissed',
     by: actor.kind,
@@ -83,6 +85,7 @@ export async function undoSetAside(
   const row = await unmarkSetAside({ organizationId: session.organizationId, documentId: doc.id, annotationId, to, at: new Date() })
   if (!row) throw conflict()
   announce(session, doc.id, [annotationId], 'updated', actor)
+  if (existing.closedAt) traceReopened(session, annotationId, existing.closedAt)
   markEvent(session, 'annotation_reopened', doc.id, { status: to, by: actor.kind, author_kind: existing.authorKind, was: 'dismissed' })
   return { annotation: await viewOf(session, doc, annotationId) }
 }

@@ -51,7 +51,6 @@ vi.mock('@/lib/conversations/repository', () => ({
   lastProjectActivityByUser: vi.fn(),
   listConversationIdsForProject: vi.fn(),
 }))
-vi.mock('@/lib/documents/repository', () => ({ countDocumentsByProject: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({}))
 vi.mock('./overview-query', () => ({ getProjectOverviewData: vi.fn() }))
 vi.mock('./memory-service', () => ({}))

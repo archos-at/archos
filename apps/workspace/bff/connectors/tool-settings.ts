@@ -1,12 +1,10 @@
 import type { ConnectorTool, ToolGroup, ToolSetting, ToolSettings } from './vocabulary'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export interface LabelledTool {
   readonly annotations?: { readonly readOnlyHint?: boolean; readonly destructiveHint?: boolean }
   readonly _meta?: Readonly<Record<string, unknown>>
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function opensItsOwnScreen(meta: LabelledTool['_meta']): boolean {
   const ui = meta?.ui

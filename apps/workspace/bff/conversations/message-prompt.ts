@@ -1,3 +1,6 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+import { cappedText } from './metadata-values'
+
 export interface StoredPromptOption {
   id: string
   label: string
@@ -48,18 +51,12 @@ const MAX_FACE_CHARS = 64
 const FAMILY_NAME = /^[\p{L}\p{N} .-]+$/u
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const cap = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.length > 0 ? value.slice(0, max) : undefined
-
 export function sanitizePromptOptions(input: unknown): StoredPromptOption[] | undefined {
   if (!Array.isArray(input)) return undefined
   const options = input.slice(0, MAX_PROMPT_OPTIONS).flatMap((option): StoredPromptOption[] => {
     if (!isRecord(option)) return []
-    const id = cap(option.id, MAX_ID_CHARS)
-    const label = cap(option.label, MAX_OPTION_CHARS)
+    const id = cappedText(option.id, MAX_ID_CHARS)
+    const label = cappedText(option.label, MAX_OPTION_CHARS)
     return id && label ? [{ id, label }] : []
   })
   return options.length > 0 ? options : undefined
@@ -67,13 +64,13 @@ export function sanitizePromptOptions(input: unknown): StoredPromptOption[] | un
 
 const questionOption = (input: unknown): StoredQuestionOption[] => {
   if (!isRecord(input)) return []
-  const label = cap(input.label, MAX_OPTION_CHARS)
+  const label = cappedText(input.label, MAX_OPTION_CHARS)
   if (!label) return []
-  const description = cap(input.description, MAX_OPTION_CHARS)
+  const description = cappedText(input.description, MAX_OPTION_CHARS)
   const colors = (Array.isArray(input.colors) ? input.colors : [])
     .filter((color): color is string => typeof color === 'string' && HEX_COLOR.test(color))
     .slice(0, MAX_QUESTION_OPTIONS)
-  const face = cap(input.face, MAX_FACE_CHARS)
+  const face = cappedText(input.face, MAX_FACE_CHARS)
   return [
     {
       label,
@@ -90,9 +87,9 @@ export function sanitizeQuestions(input: unknown): StoredQuestion[] | undefined 
   if (!Array.isArray(input)) return undefined
   const questions = input.slice(0, MAX_QUESTIONS).flatMap((asked): StoredQuestion[] => {
     if (!isRecord(asked)) return []
-    const question = cap(asked.question, MAX_OPTION_CHARS)
+    const question = cappedText(asked.question, MAX_OPTION_CHARS)
     if (!question) return []
-    const header = cap(asked.header, MAX_ID_CHARS)
+    const header = cappedText(asked.header, MAX_ID_CHARS)
     const options = (Array.isArray(asked.options) ? asked.options : [])
       .slice(0, MAX_QUESTION_OPTIONS)
       .flatMap(questionOption)
@@ -113,18 +110,18 @@ export function sanitizePromptDetail(input: unknown): StoredPromptDetail | null 
   if (!isRecord(input)) return null
   const out: StoredPromptDetail = {}
 
-  const id = cap(input.promptId, MAX_ID_CHARS)
+  const id = cappedText(input.promptId, MAX_ID_CHARS)
   if (id) out.promptId = id
-  const parentId = cap(input.promptParentId, MAX_ID_CHARS)
+  const parentId = cappedText(input.promptParentId, MAX_ID_CHARS)
   if (parentId) out.promptParentId = parentId
   if (input.promptInputType === 'text' || input.promptInputType === 'choice') {
     out.promptInputType = input.promptInputType
   }
-  const placeholder = cap(input.promptPlaceholder, MAX_PLACEHOLDER_CHARS)
+  const placeholder = cappedText(input.promptPlaceholder, MAX_PLACEHOLDER_CHARS)
   if (placeholder) out.promptPlaceholder = placeholder
-  const proposalId = cap(input.promptProposalId, MAX_ID_CHARS)
+  const proposalId = cappedText(input.promptProposalId, MAX_ID_CHARS)
   if (proposalId) out.promptProposalId = proposalId
-  const promptFor = cap(input.promptFor, MAX_ID_CHARS)
+  const promptFor = cappedText(input.promptFor, MAX_ID_CHARS)
   if (promptFor) out.promptFor = promptFor
 
   const options = sanitizePromptOptions(input.promptOptions)
@@ -137,7 +134,7 @@ export function sanitizePromptDetail(input: unknown): StoredPromptDetail | null 
 
 export function sanitizePromptState(input: unknown): StoredPromptState | null {
   if (!isRecord(input)) return null
-  const response = cap(input.response, MAX_RESPONSE_CHARS)
+  const response = cappedText(input.response, MAX_RESPONSE_CHARS)
   if (response === undefined) return null
   return { response, respondedAt: new Date().toISOString() }
 }

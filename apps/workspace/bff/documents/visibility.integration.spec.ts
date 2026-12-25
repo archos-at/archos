@@ -595,14 +595,15 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     })
   })
 
-  describe('the ingest pipeline asking whether its document is still there', () => {
-    it('is told an archived document is gone, so a job that outlived the archive keeps no chunks', async () => {
-      const doc = await insert({ scope: 'project', status: 'pending', outcome: null, authoredBy: 'user', createdBy: OTHER })
-      await expect(repo.documentExistsInCollection(doc.id, COLLECTION, ORG)).resolves.toBe(true)
+  describe('the file of an archived document', () => {
+    it('is found by nobody until the document is active again', async () => {
+      const doc = await insert({ scope: 'project', status: 'completed', outcome: 'clean', authoredBy: 'user', createdBy: OTHER })
+      const file = () => repo.findReadableStoredFileById(doc.id, COLLECTION, ORG)
+      await expect(file()).resolves.toMatchObject({ id: doc.id })
       await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'archived' WHERE id = ${doc.id}::uuid`))
-      await expect(repo.documentExistsInCollection(doc.id, COLLECTION, ORG)).resolves.toBe(false)
+      await expect(file()).resolves.toBeNull()
       await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'active' WHERE id = ${doc.id}::uuid`))
-      await expect(repo.documentExistsInCollection(doc.id, COLLECTION, ORG)).resolves.toBe(true)
+      await expect(file()).resolves.toMatchObject({ id: doc.id })
     })
   })
 

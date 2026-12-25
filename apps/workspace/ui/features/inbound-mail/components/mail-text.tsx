@@ -13,7 +13,7 @@ import { Quote } from '@/components/ui/quote'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations } from '@/i18n'
 import type { InboundMailTextView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { formatAbsoluteTime, formatCalendarDate } from '@/lib/format'
+import { formatAbsoluteTime, formatDate } from '@/lib/format'
 import { textPreview, textRuns, tidyText } from '../lib/mail-text'
 import { FactLine, QuietPanel } from './inbound-mail-atoms'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
@@ -112,7 +112,7 @@ export function MailText({ state, onRetry }: { state: MailTextState; onRetry: ()
             {event.start && (
               <p className="text-muted-foreground pl-5 tabular-nums">
                 {event.allDay
-                  ? t('text.calendarAllDay', { date: formatCalendarDate(event.start, locale) })
+                  ? t('text.calendarAllDay', { date: formatDate(event.start, locale) })
                   : t('text.calendarWhen', {
                       start: formatAbsoluteTime(event.start, locale),
                       end: event.end ? formatAbsoluteTime(event.end, locale) : '…',

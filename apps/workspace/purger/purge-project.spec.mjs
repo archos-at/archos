@@ -273,6 +273,24 @@ describe('purgeProject', () => {
     expect(deps.eraseConversationTraces.mock.calls).toEqual([['s_a']])
   })
 
+  it.each(['answer_contexts', 'conversation_restricted_folders', 'conversation_source_projects'])(
+    'erases what %s holds of the project’s chats, before the chats it finds them by',
+    async (table) => {
+      const { tx, executed } = makeTx({
+        projectRow: { id: 'p1', collection_name: 'proj_abc' },
+        conversationRows: [{ id: 's_a' }],
+      })
+
+      await purgeProject(tx, entry, makeDeps())
+
+      const erased = executed.findIndex((q) => q.text.startsWith(`DELETE FROM ${table} `))
+      const chats = executed.findIndex((q) => q.text.startsWith('DELETE FROM conversations '))
+      expect(erased).toBeGreaterThan(-1)
+      expect(erased).toBeLessThan(chats)
+      expect(executed[erased].values).toEqual(['org1', 'p1'])
+    },
+  )
+
   it('treats an already-deleted WorkOS resource as success (idempotency)', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },

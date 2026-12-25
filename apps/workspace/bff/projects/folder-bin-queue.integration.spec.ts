@@ -129,6 +129,8 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       await expect(bin.purgeFolderFromBinNow(manager, { shelf: projectShelf(projectId), folderId: folder.plans })).rejects.toThrow('object store down')
 
       expect(await attemptsOf(folder.plans)).toEqual({ status: 'pending', attempts: 1 })
+      const [listed] = (await bin.listFolderBin(manager, projectShelf(projectId))).entries
+      expect(listed).toMatchObject({ folderId: folder.plans, canRestore: false, restoreBlocked: null })
       await withPlatformAccess('test: the backoff is over', () =>
         db.execute(sql`UPDATE deletion_queue SET claimed_at = now() - interval '2 hours', purge_after = now() - interval '1 minute'
                        WHERE entity_type = 'folder' AND entity_id = ${folder.plans}`)

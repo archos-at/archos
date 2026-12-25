@@ -30,6 +30,7 @@ const NO_SETUPS: OpenSetups = {}
 
 export interface AppShellChromeProps {
   projects: OverviewProject[]
+  projectsFailed?: boolean
   projectActivity?: Record<string, string>
   openSetups?: OpenSetups
   /** What the project overview shows under its projects („Kürzlich gelöscht“). */
@@ -127,6 +128,7 @@ export function AppShellChrome({
       <React.Suspense fallback={null}>
         <ProjectOverviewWindow
           projects={chrome.projects}
+          failed={chrome.projectsFailed}
           viewerActivity={chrome.projectActivity ?? EMPTY_ACTIVITY}
           officeCountry={chrome.officeCountry}
           after={chrome.projectOverviewAfter}

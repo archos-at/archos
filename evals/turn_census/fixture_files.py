@@ -260,7 +260,6 @@ class FilesWorkspace:
                 "projectMemory": None,
                 "orgInstructions": None,
                 "drewOnOtherProjects": False,
-                "referenceProjects": None,
             }
         }
 

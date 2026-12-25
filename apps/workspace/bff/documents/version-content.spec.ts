@@ -21,7 +21,6 @@ vi.mock('./version-ingest', () => ({
   ingestPublishedUpload: vi.fn(),
   purgeSupersededChunks: vi.fn(),
   agentProvenance: vi.fn(),
-  redispatchPublishedVersion: vi.fn(),
 }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
@@ -72,10 +71,19 @@ describe('archiveDocument', () => {
   it('declares the document again after the row says archived, so the service only keeps it and it stops answering', async () => {
     await archiveDocument(session, 'doc_1')
 
-    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], {})
     expect(vi.mocked(setDocumentLifecycle).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(declareDocuments).mock.invocationCallOrder[0],
     )
+  })
+
+  it('archives while the file service is away, and still audits it', async () => {
+    vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('file service unreachable'))
+
+    await expect(archiveDocument(session, 'doc_1')).resolves.toEqual({ documentId: 'doc_1', lifecycle: 'archived' })
+
+    expect(markDocumentNotIndexed).toHaveBeenCalledWith('doc_1', 'org_1')
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.archived' }))
   })
 
   it('stops saying the document was read, so it no longer shows as citable', async () => {

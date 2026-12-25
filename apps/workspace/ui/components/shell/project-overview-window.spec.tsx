@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { makeProject } from '@/test-utils/db-fixtures'
 import { toOverviewProject } from '@/lib/projects/overview-project'
-import { AppShellChrome } from './app-shell-chrome'
+import { AppShellChrome, type AppShellChromeProps } from './app-shell-chrome'
 import { FIRST_PLACE } from './landing'
 import { openProjectOverview, overviewLinkClick, useProjectOverview } from './project-overview-entry'
 
@@ -45,7 +45,7 @@ function PageUnderneath(): JSX.Element {
   )
 }
 
-const shell = (): JSX.Element => (
+const shell = (over: Partial<AppShellChromeProps> = {}): JSX.Element => (
   <AppShellChrome
     projects={PROJECTS}
     projectActivity={{}}
@@ -60,6 +60,7 @@ const shell = (): JSX.Element => (
     showModels={false}
     tours={{ welcome: false, project: false }}
     overlay={null}
+    {...over}
   >
     <PageUnderneath />
   </AppShellChrome>
@@ -93,6 +94,12 @@ describe('the project overview is a window of the shell, as search is', () => {
     expect(push).not.toHaveBeenCalled()
     expect(replace).not.toHaveBeenCalled()
     expect(mounts).toBe(1)
+  })
+
+  test('it says when the shell could not read the projects', async () => {
+    render(shell({ projects: [], projectsFailed: true }))
+    act(() => openProjectOverview())
+    expect(await screen.findByTestId('load-error-retry')).toBeInTheDocument()
   })
 
   test('a modified click on the link is left to the browser, for a new tab', () => {

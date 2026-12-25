@@ -17,8 +17,6 @@ export type ProjectIntakeQuestionType =
 
 export type IntakeAnswerMode = 'value' | 'estimated' | 'open'
 
-export type YesNoOpen = 'yes' | 'no' | 'open'
-
 export type ProjectIntakeScope = 'project' | 'plot' | 'building'
 
 export interface ProjectIntakeOption {
@@ -45,7 +43,6 @@ export interface ProjectIntakeQuestion {
   role?: DocumentRole
   group?: string
   core?: boolean
-  kernset?: boolean
   placeholder?: string
   options?: ProjectIntakeOption[]
   conditions?: ProjectIntakeCondition[]
@@ -66,7 +63,6 @@ export interface ProjectIntakeStage {
   title: string
   description?: string
   scope: ProjectIntakeScope
-  repeatable?: boolean
   questions: ProjectIntakeQuestion[]
   zoneCommon?: ProjectIntakeQuestion[]
   zoneDefinitions?: Record<string, ProjectIntakeZoneDefinition>

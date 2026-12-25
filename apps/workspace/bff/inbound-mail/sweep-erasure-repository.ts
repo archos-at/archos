@@ -2,7 +2,7 @@ import 'server-only'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboundMailParts, inboundMails, type InboundMailRow } from '@/lib/db/schema/inbound-mail'
-import { ignoredCounts } from './filing-repository'
+import { settledMailFields } from './filing-repository'
 import { DAY_MS, mailErasable, select } from './sweep-sql'
 
 export const RESTORE_WINDOW_MS = 7 * DAY_MS
@@ -81,34 +81,13 @@ export async function findMailsToSettle(now: Date, limit: number): Promise<MailT
      LIMIT ${limit}`)
 }
 
-export async function findMailRow(mailId: string): Promise<InboundMailRow | null> {
-  const [row] = await getDb().select().from(inboundMails).where(eq(inboundMails.id, mailId)).limit(1)
-  return row ?? null
-}
-
 const noHoldOnMail = sql`NOT legal_hold_blocks('project', ${inboundMails.projectId}::text, ${inboundMails.organizationId})
   AND (${inboundMails.senderUserId} IS NULL OR NOT legal_hold_blocks('user', ${inboundMails.senderUserId}, ${inboundMails.organizationId}))`
 
 export async function settleEndedMail(mail: InboundMailRow, erasureDeferred: boolean, now: Date): Promise<boolean> {
   const rows = await getDb()
     .update(inboundMails)
-    .set({
-      status: 'settled',
-      settledAt: now,
-      senderAddress: null,
-      senderName: null,
-      subject: null,
-      baseSubject: null,
-      envelopeFrom: null,
-      participants: [],
-      participantDomains: [],
-      notStaged: [],
-      ignored: ignoredCounts(mail.notStaged, mail.ignored),
-      ...(erasureDeferred
-        ? { erasureDeferredAt: now }
-        : { readFileId: null, ...(mail.originalMovePendingAt ? {} : { rawFileId: null }) }),
-      updatedAt: now,
-    })
+    .set(settledMailFields(mail, erasureDeferred, now))
     .where(
       and(
         eq(inboundMails.id, mail.id),

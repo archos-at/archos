@@ -1,4 +1,4 @@
-import type { ZodType } from 'zod'
+import { postJson, requestAs } from '@/lib/projects/run-client'
 import {
   copyTargetListSchema,
   documentCopyRunSchema,
@@ -11,25 +11,6 @@ import {
 export const DOCUMENT_COPY_RUNS_PATH = '/api/documents/copy-runs'
 
 const runPath = (runId: string) => `${DOCUMENT_COPY_RUNS_PATH}/${encodeURIComponent(runId)}`
-
-export class DocumentCopyRunRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`Request failed with ${status}`)
-    this.name = 'DocumentCopyRunRequestError'
-  }
-}
-
-async function requestAs<T>(schema: ZodType<T, unknown>, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
-  if (!response.ok) throw new DocumentCopyRunRequestError(response.status)
-  return schema.parse(await response.json())
-}
-
-const postJson = (body: unknown): RequestInit => ({
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
-})
 
 export interface CopySelection {
   documentIds: readonly string[]

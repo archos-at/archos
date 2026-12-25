@@ -947,6 +947,7 @@ export const platform = {
       alwaysConfirm: 'Always deliver',
       categoryLabel: 'Category',
       noCategory: 'No category',
+      categoriesError: 'The categories could not be loaded.',
       metaError: 'The setting could not be saved.',
       staleTitle: 'Someone else saved this skill',
       staleDescription:

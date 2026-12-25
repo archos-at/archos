@@ -7,6 +7,7 @@ from typing import Any
 GUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 READY = "ready"
+FAILED = "failed"
 
 PROJECT_SHELF = "project"
 
@@ -16,7 +17,14 @@ _STILL_PROCESSING = (
     "Für dieses Projekt wird derzeit ein IFC-Modell verarbeitet. Es steht noch nicht zur Abfrage bereit."
 )
 
+_NONE_READABLE = (
+    "Für dieses Projekt konnte kein IFC-Modell gelesen werden. "
+    "Die Datei muss neu exportiert und noch einmal hochgeladen werden."
+)
+
 _OWN_PENDING = "This project has an IFC model that is still being processed. It is not ready to query yet."
+
+_OWN_FAILED = "This project has an IFC model that could not be read. The file has to be exported and uploaded again."
 
 _NO_OWN_MODEL = (
     "This project has no IFC model of its own. The office shelf holds models that belong to no project; "
@@ -105,10 +113,14 @@ def _scoped(models: list[dict[str, Any]], name: str) -> tuple[list[dict[str, Any
     return [model for model in models if model.get("shelf") == shelf], rest.strip()
 
 
+def _all_failed(models: list[dict[str, Any]]) -> bool:
+    return all(model.get("status") == FAILED for model in models)
+
+
 def _not_ready(model: dict[str, Any]) -> dict[str, Any]:
     message = (
         "Dieses IFC-Modell konnte nicht gelesen werden."
-        if model.get("status") == "failed"
+        if model.get("status") == FAILED
         else "Dieses IFC-Modell wird derzeit verarbeitet. Es steht noch nicht zur Abfrage bereit."
     )
     return unresolved("not_ready", message, [model])
@@ -133,7 +145,7 @@ def _named(ready: list[dict[str, Any]], name: str) -> Selected | dict[str, Any]:
 def _without_own_model(models: list[dict[str, Any]], ready: list[dict[str, Any]]) -> dict[str, Any]:
     pending = _owned(models)
     if pending:
-        return unresolved("not_ready", _OWN_PENDING, pending)
+        return unresolved("not_ready", _OWN_FAILED if _all_failed(pending) else _OWN_PENDING, pending)
     return unresolved("no_own_model", _NO_OWN_MODEL, ready)
 
 
@@ -145,7 +157,7 @@ def _default(models: list[dict[str, Any]], ready: list[dict[str, Any]]) -> Selec
         return _without_own_model(models, ready)
     if not ready:
         reason, message = (
-            ("not_ready", _STILL_PROCESSING)
+            ("not_ready", _NONE_READABLE if _all_failed(models) else _STILL_PROCESSING)
             if models
             else ("no_models", "Für dieses Projekt ist kein IFC-Modell hinterlegt.")
         )

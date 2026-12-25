@@ -194,6 +194,7 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'document.fire_rating_changed': { icon: 'shield-alert', i18nKey: 'documentFireRatingChanged', tone: 'warning' },
   'drawing_review.response_requested': { icon: 'layers', i18nKey: 'drawingReviewRequested', tone: 'request' },
   'drawing_review.responded': { icon: 'check-circle', i18nKey: 'drawingReviewResponded', tone: 'info' },
+  'drawing_review.minutes_sent': { icon: 'layers', i18nKey: 'drawingReviewMinutesSent', tone: 'info' },
   'document.review_decided': { icon: 'check-circle', i18nKey: 'documentReviewDecided', tone: 'info' },
   'document.mentioned': { icon: 'at-sign', i18nKey: 'documentMentioned', tone: 'request' },
   'annotation.looks_done': { icon: 'check-circle', i18nKey: 'annotationLooksDone', tone: 'info', anchor: 'mark' },

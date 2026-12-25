@@ -24,7 +24,6 @@ DROPPED = {
     "card_shapes_block": "decide.turn is gone; the card index is in the static prompt",
     "already_read_block": "the history is append-only and says what was read",
     "drafting_enabled": "write_file is always bound and refuses without a conversation",
-    "reference_projects": "cross-project-search ranks the office's projects itself",
     "deep_research_enabled": "the deep-research subagent's gate answers a disallowed call",
     "available_documents": "ls and glob list the shelves; only the names attached to this chat stand in the note",
 }
@@ -75,7 +74,6 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         user_info={"name": "Anna Weber"},
         focus_file_name="Grundriss_EG.pdf",
         workspace_block="project: p-1",
-        reference_projects="- Wohnbau Graz (id p1): 2019",
         in_flight_documents=["Schnitt_AA.pdf"],
         still_reading_documents=["Ansicht_Nord.pdf"],
     )
@@ -101,7 +99,7 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
     system = content_to_text(blocks)
     assert "Kurz antworten." not in sent and system.count("Kurz antworten.") == 1
     assert blocks[0]["text"] == "STATIC" and blocks[1]["text"].startswith("<office_instructions>")
-    for text in ("Wohnbau Graz", "restricted_conversation", "deep_research_off"):
+    for text in ("restricted_conversation", "deep_research_off"):
         assert text not in sent, text
 
 

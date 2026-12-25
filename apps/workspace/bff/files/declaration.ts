@@ -120,7 +120,7 @@ async function factsOf(organizationId: string, planned: Planned, projects: Map<s
   if (filed?.mailThread) facts.mail_thread = filed.mailThread
   if (filed?.mailOrigin) facts.mail_origin = filed.mailOrigin
   if (document.scope === 'office_shelf') {
-    const mark = await copyMarkForIngest(organizationId, document.id).catch(() => null)
+    const mark = await copyMarkForIngest(organizationId, document.id)
     if (mark) {
       facts.licence = mark.licenceClass
       facts.quote_limit = mark.quoteMaxChars

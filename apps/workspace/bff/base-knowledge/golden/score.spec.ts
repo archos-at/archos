@@ -17,19 +17,18 @@ import { expectGenerated } from '@/test-utils/generated-file'
 import { graphFromProposals } from '../chain/from-proposals'
 import { resolveChain } from '../chain/resolve'
 import { recordIdOf } from '../platform/records'
+import { packRecords } from '../platform/testing/packs'
 import { validateProposal, type KnownRecord } from '../platform/validate'
 import { proposedRecordSchema, type ProposedRecord } from '../platform/wire'
 import type { GoldenAnswer, GoldenCase, GoldenCheck } from '../wire/golden-case'
 import { holdsPhrase, scoreGoldenCase, scoreGoldenConversation, scoreGoldenTurn, turnsOf } from './score'
 
 const ROOT = join(process.cwd(), '..', '..')
-const pack = (name: string): ProposedRecord[] =>
-  proposedRecordSchema.array().parse(JSON.parse(readFileSync(join(ROOT, 'configs', 'knowledge-packs', name), 'utf8')).records)
 const PARITY = join(ROOT, 'tests', 'fixtures', 'golden', 'scoring_parity.json')
 
 type GoldenRecord = Extract<ProposedRecord, { type: 'golden_case' }>
-const lawRecords = [...pack('eu.json'), ...pack('at.json')]
-const goldenRecords = pack('at-golden-cases.json') as GoldenRecord[]
+const lawRecords = [...packRecords('eu.json'), ...packRecords('at.json')]
+const goldenRecords = packRecords('at-golden-cases.json') as GoldenRecord[]
 const TODAY = '2026-11-11'
 
 const base: GoldenCase = {

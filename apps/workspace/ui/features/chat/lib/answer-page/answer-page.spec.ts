@@ -74,6 +74,13 @@ describe('an answer as a page of its own', () => {
     expect(markdown).toContain('- **Location**: Roof terrace')
   })
 
+  it('keeps the points of a list in a card under the point they belong to', async () => {
+    const text = '1. Fluchtweg\n   - max. 40 m\n2. Brandabschnitt\n   - max. 1200 m²'
+    const card = { type: 'surface', title: 'Prüfung', components: [{ id: 'root', component: 'Text', text }] } as unknown as AnswerCard
+    const { markdown } = await answerAsPage(keptAnswer({ body: '[[card:1]]', cards: [card] }))
+    expect(markdown).toContain('1. Fluchtweg\n   - max. 40 m\n2. Brandabschnitt\n   - max. 1200 m²')
+  })
+
   it('puts each source behind the words it proves, with the document or address, and no list at the end', async () => {
     const { markdown } = await answerAsPage(keptAnswer({ body: 'Die Treppe braucht 1,20 m [1], so das Gesetz [2].', documents: citedDocuments(plan, law) }))
     expect(headings(markdown)).toEqual([])

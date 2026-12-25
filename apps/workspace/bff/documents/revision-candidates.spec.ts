@@ -124,6 +124,18 @@ describe('revisionCandidatesOnShelf', () => {
       ['Schnitt_AA_Index_2.pdf', 's'],
     ])
   })
+
+  it('offers every sheet of a plan set its predecessor, however many are dropped at once', async () => {
+    const letters = [...'abcdefghijklmnop']
+    const sheets = letters.flatMap((first) => letters.map((second) => `Geschoss${first}${second}`))
+    vi.mocked(findRevisionSeriesRows).mockImplementation(async (_shelf, _organizationId, words) =>
+      sheets.filter((sheet) => words.includes(sheet.toLowerCase())).map((sheet) => row(sheet, `${sheet}_Index_B.pdf`)),
+    )
+
+    const offers = await ask(sheets.map((sheet) => `${sheet}_Index_C.pdf`))
+
+    expect(offers.map((offer) => offer.candidates[0].id)).toEqual(sheets)
+  })
 })
 
 describe('a name that differs by its date only', () => {

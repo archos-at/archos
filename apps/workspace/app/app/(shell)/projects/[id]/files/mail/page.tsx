@@ -7,7 +7,7 @@ import { loadInboundMailPage } from './_page-data'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
 interface InboundMailPageProps {
-  params: Promise<{ id: string }>
+  params: Promise<{ id: string; mailId?: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
@@ -18,8 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function InboundMailPage({ params, searchParams }: InboundMailPageProps): Promise<JSX.Element> {
   return withPageSession(async (session) => {
-    const { id } = await params
-    const data = await loadInboundMailPage(session, id, await searchParams, null)
+    const { id, mailId = null } = await params
+    const data = await loadInboundMailPage(session, id, await searchParams, mailId)
     return (
       <InboundMailWorkspace
         projectId={id}
@@ -32,8 +32,8 @@ export default async function InboundMailPage({ params, searchParams }: InboundM
         initialList={data.list}
         initialAddress={data.address}
         initialListFailed={data.list === null}
-        mailId={null}
-        initialMail={null}
+        mailId={mailId}
+        initialMail={data.mail}
       />
     )
   })

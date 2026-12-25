@@ -7,6 +7,7 @@ import { cardsBlocks } from './cards'
 import { findingsBlocks } from './findings'
 import { answerReferences, type ReferenceEntry } from './citations'
 import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
+import { OFFICE_TIME_ZONE } from '@/lib/format'
 import { markdownToBlocks } from './markdown'
 
 const CAPPED_REASON_COPY = {
@@ -39,9 +40,13 @@ export interface AnswerDocumentInput {
   quoteStamps?: readonly QuoteStamp[]
   findings?: unknown
   confidence?: AnswerConfidence | null
+  timeZone?: string
+  diagramPlaceholder?: string
+}
+
+export interface AnswerSectionsInput extends AnswerDocumentInput {
   // The printed notice only; the machine-readable marking is on every export (Art. 50(2) AI Act; the Commission's Art. 50 guidelines, 2026-11-05, points 90-91, exempt only standard editing).
   agentAuthored?: boolean
-  diagramPlaceholder?: string
 }
 
 export const aiNoticeText = (t: Translator): { title: string; body: string } => ({
@@ -49,13 +54,10 @@ export const aiNoticeText = (t: Translator): { title: string; body: string } => 
   body: t('aiNotice.body'),
 })
 
-export const agentNotice = (t: Translator): DocBlock => {
-  const { title, body } = aiNoticeText(t)
-  return {
-    kind: 'table',
-    rows: [[[{ text: `${title}\n`, bold: true }, { text: body }]]],
-  }
-}
+export const createdFact = (createdAt: Date, t: Translator, locale: Locale, timeZone: string = OFFICE_TIME_ZONE): DocumentFact => ({
+  label: t('createdAt'),
+  value: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone }).format(createdAt),
+})
 
 export const referenceParagraph = (entry: ReferenceEntry): DocBlock => {
   const runs: DocRun[] = [
@@ -106,7 +108,7 @@ export interface AnswerSections {
 }
 
 export function buildAnswerSections(
-  input: AnswerDocumentInput,
+  input: AnswerSectionsInput,
   t: Translator,
   locale: Locale
 ): AnswerSections {
@@ -123,14 +125,7 @@ export function buildAnswerSections(
   const projectName = input.projectName?.trim()
   const facts: DocumentFact[] = [
     ...(projectName ? [{ label: t('project'), value: projectName }] : []),
-    ...(input.createdAt
-      ? [
-          {
-            label: t('createdAt'),
-            value: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(input.createdAt),
-          },
-        ]
-      : []),
+    ...(input.createdAt ? [createdFact(input.createdAt, t, locale, input.timeZone)] : []),
   ]
 
   const question = input.question?.trim()
@@ -141,7 +136,7 @@ export function buildAnswerSections(
       ]
     : []
 
-  const prose = markdownToBlocks(body, { diagramPlaceholder: input.diagramPlaceholder })
+  const prose = markdownToBlocks(body, t, { diagramPlaceholder: input.diagramPlaceholder })
   const answerSection: (DocBlock | null)[] =
     prose.length > 0 ? [{ kind: 'heading', level: 2, text: t('answer') }, ...prose] : []
 
@@ -180,9 +175,8 @@ export function buildAnswerDocument(
   t: Translator,
   locale: Locale
 ): DocBlock[] {
-  const { title, facts, notice, body } = buildAnswerSections(input, t, locale)
+  const { title, facts, body } = buildAnswerSections(input, t, locale)
   return compact([
-    ...(notice ? [agentNotice(t)] : []),
     { kind: 'heading', level: 1, text: title },
     ...facts.map((fact) => labelled(fact.label, fact.value)),
     ...body,

@@ -47,6 +47,8 @@ export interface InternalModelQuery {
   modelName?: string
 }
 
+const allFailed = (models: readonly BimModelHeader[]) => models.every((model) => model.status === 'failed')
+
 export async function resolveInternalModel(
   input: InternalModelQuery
 ): Promise<ResolvedModel | UnresolvedModel> {
@@ -107,7 +109,9 @@ export async function resolveInternalModel(
       return {
         resolved: false,
         reason: 'not_ready',
-        message: 'This project has an IFC model that is still being processed. It is not ready to query yet.',
+        message: allFailed(ownPending)
+          ? 'This project has an IFC model that could not be read. The file has to be exported and uploaded again.'
+          : 'This project has an IFC model that is still being processed. It is not ready to query yet.',
         models: ownPending.map(describeModel),
       }
     }
@@ -121,14 +125,17 @@ export async function resolveInternalModel(
     }
   }
 
+  if (candidates.length === 0) {
+    return { resolved: false, reason: 'no_models', message: 'Für dieses Projekt ist kein IFC-Modell hinterlegt.', models: [] }
+  }
+
   if (readable.length === 0) {
     return {
       resolved: false,
-      reason: candidates.length > 0 ? 'not_ready' : 'no_models',
-      message:
-        candidates.length > 0
-          ? 'Für dieses Projekt wird derzeit ein IFC-Modell verarbeitet. Es steht noch nicht zur Abfrage bereit.'
-          : 'Für dieses Projekt ist kein IFC-Modell hinterlegt.',
+      reason: 'not_ready',
+      message: allFailed(candidates)
+        ? 'Für dieses Projekt konnte kein IFC-Modell gelesen werden. Die Datei muss neu exportiert und noch einmal hochgeladen werden.'
+        : 'Für dieses Projekt wird derzeit ein IFC-Modell verarbeitet. Es steht noch nicht zur Abfrage bereit.',
       models: candidates.map(describeModel),
     }
   }

@@ -8,7 +8,7 @@ import { photoFilesOf, preparePhoto } from '../lib/annotation-photo'
 
 export type PhotoProblem = PhotoRefusal | 'too-many' | 'failed'
 
-/** Where a writer's photos go: the office's routes by default, a guest's own through the guest session. */
+/** Where a writer's photos go: the document's routes by default, which a guest's page sends on to its own. */
 export interface PhotoTransport {
   upload: (upload: PhotoUpload) => Promise<AnnotationPhotoView>
   remove: (photoId: string) => Promise<unknown>

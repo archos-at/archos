@@ -471,7 +471,6 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
                 ...(messageFiles.length > 0 ? { messageFiles } : {}),
                 ...(options.answerExcerpt ? { answerExcerpt: options.answerExcerpt } : {}),
               },
-              createdAt: new Date().toISOString(),
               mentions: mentions.map((mention) => ({ targetId: mention.targetId })),
               ...(options.mentionNote ? { mentionNote: options.mentionNote } : {}),
             }),

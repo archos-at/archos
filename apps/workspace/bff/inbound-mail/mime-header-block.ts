@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { asciiLower } from './address'
+import { asciiLower } from './mail-domain'
 
 export const MAX_HEADER_BLOCK_BYTES = 2 * 1024 * 1024
 

@@ -6,10 +6,9 @@ import {
   isIntakeAnswerProvided,
 } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { answersFromProfile } from './intake-profile'
 import { formatIntakeAnswer } from './intake-vocabulary'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
-import type { ProjectPrimitiveValue, ProjectProfile } from './types'
+import type { ProjectPrimitiveValue } from './types'
 
 export type ConsistencySeverity = 'warning' | 'inconsistency'
 
@@ -76,14 +75,6 @@ export function checkIntakeConsistencyFromAnswers(
   definition: ProjectIntakeDefinition = projectIntakeDefinitionV1
 ): DeterministicConsistencyFinding[] {
   return [...checkFossilNewBuildConflict(answers, definition)]
-}
-
-export function checkIntakeConsistency(
-  profile: ProjectProfile,
-  definition: ProjectIntakeDefinition = projectIntakeDefinitionV1
-): DeterministicConsistencyFinding[] {
-  const { answers } = answersFromProfile(profile, definition)
-  return checkIntakeConsistencyFromAnswers(answers, definition)
 }
 
 function isFreeText(question: ProjectIntakeQuestion): boolean {

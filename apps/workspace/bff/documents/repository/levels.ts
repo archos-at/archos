@@ -8,13 +8,13 @@ import { documentVersions } from '@/lib/db/schema/document-versions'
 import { pages } from '@/lib/db/schema/pages'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { isPageRow } from '@/lib/pages/page-rows'
-import { shelfFolderWhere, type DocumentShelf } from '../shelf'
-import { CURSOR_TIMESTAMP_FORMAT, type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
+import { projectShelf, shelfFolderWhere, type DocumentShelf } from '../shelf'
+import { CURSOR_TIMESTAMP_FORMAT, type DocumentLevelCursor, type DocumentLevelSort, type DocumentListCursor } from '../list-cursor'
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
 import { nameKey } from '@/lib/search/query-syntax'
-import { boundListLimit, cursorCreatedAtColumn, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
+import { boundListLimit, cursorCreatedAtColumn, DOCUMENT_LIST_LIMIT, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 
 export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 'includeArchived' | 'hiddenFolderIds' | 'reader'>
 
@@ -214,4 +214,22 @@ export async function listDocumentLevelPage(
       .limit(bounded + 1),
   )
   return readDocumentLevelPage(fetched, level, bounded)
+}
+
+export interface DocumentListPage {
+  rows: DocumentListRow[]
+  nextCursor: DocumentListCursor | null
+}
+
+export async function listProjectDocumentPage(
+  projectId: string,
+  organizationId: string,
+  { limit = DOCUMENT_LIST_LIMIT, cursor, ...filters }: ShelfReadFilters & { limit?: number; cursor?: DocumentListCursor },
+): Promise<DocumentListPage> {
+  const newestFirst = { sort: 'added', dir: 'desc' } as const
+  const { rows, nextCursor } = await listDocumentLevelPage(projectShelf(projectId), organizationId, {
+    ...filters,
+    level: { ...newestFirst, limit, cursor: cursor && { ...newestFirst, value: cursor.createdAt, id: cursor.id } },
+  })
+  return { rows, nextCursor: nextCursor && { createdAt: nextCursor.value, id: nextCursor.id } }
 }

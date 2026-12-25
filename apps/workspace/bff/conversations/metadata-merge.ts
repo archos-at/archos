@@ -1,5 +1,4 @@
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export function mergeMetadataEntries(
   current: Record<string, unknown>,
@@ -10,7 +9,7 @@ export function mergeMetadataEntries(
   for (const key of deepMergeKeys) {
     const before = current[key]
     const after = entries[key]
-    if (isPlainObject(before) && isPlainObject(after)) {
+    if (isRecord(before) && isRecord(after)) {
       merged[key] = { ...before, ...after }
     }
   }

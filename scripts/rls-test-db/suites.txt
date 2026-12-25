@@ -151,6 +151,8 @@ run          bff/projects/folder-service.bin.integration.spec.ts
 run          bff/projects/office-shelf-bin.integration.spec.ts
 run          bff/personal-shelf/personal-shelf-bin.integration.spec.ts
 run          bff/organizations/deleted-folder-content-service.integration.spec.ts
+run          bff/organizations/repository.integration.spec.ts
+run          bff/projects/run-store.integration.spec.ts
 not-yet-run  bff/model-config/bootstrap-defaults.integration.spec.ts
 not-yet-run  bff/model-config/platform-defaults.integration.spec.ts
 not-yet-run  bff/model-config/service.integration.spec.ts
@@ -161,3 +163,4 @@ run          bff/db/predicates.integration.spec.ts
 run          bff/connectors/connectors.integration.spec.ts
 run          bff/connectors/chat-use.integration.spec.ts
 run          bff/connectors/directory/directory.integration.spec.ts
+run          bff/user-preferences/user-preferences.integration.spec.ts

@@ -46,7 +46,7 @@ vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
 }))
 
-vi.mock('./working-directory', () => ({ discardConversationDrafts: vi.fn() }))
+vi.mock('./working-directory', () => ({ discardConversationDrafts: vi.fn(async () => true) }))
 
 vi.mock('@/lib/collaboration/cleanup', () => ({ purgeConversationCollaboration: vi.fn() }))
 
@@ -236,6 +236,15 @@ describe('a chat erasure the request could not finish is retried', () => {
 
   it('leaves the queued retry open when the agent service is down', async () => {
     vi.mocked(deleteSessionCollection).mockResolvedValue({ ok: false, reason: 'fetch failed' })
+
+    await expect(deleteConversation(session, CONVERSATION_ID)).rejects.toBeInstanceOf(UpstreamError)
+
+    expect(recordConversationErased).not.toHaveBeenCalled()
+    expect(deleteConversationInOrg).not.toHaveBeenCalled()
+  })
+
+  it('leaves the queued retry open while the chat’s drafts are still in the agent’s store', async () => {
+    vi.mocked(discardConversationDrafts).mockResolvedValueOnce(false)
 
     await expect(deleteConversation(session, CONVERSATION_ID)).rejects.toBeInstanceOf(UpstreamError)
 

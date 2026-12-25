@@ -20,7 +20,7 @@ import type {
 import { findFiledVias, findFollowDeciders, findMailParts } from './repository'
 import { withReviewDefaults, type InboundMailPartBase } from './review-defaults'
 import { onlySenderReleases, ownClaimedMail, senderWaitReason } from './sender-class'
-import { NO_FALLBACK, senderMemoryAddress, senderMemoryFallback, type SenderMemoryFallback } from './sender-memory'
+import { NO_FALLBACK, SENDER_FOLDERS_SHOWN, senderMemoryAddress, senderMemoryFallback, type SenderMemoryFallback } from './sender-memory'
 import { findSenderFolders } from './sender-memory-repository'
 import { readSuggestion, suggestionSkipReason } from './suggest'
 import { filedTo, suggestedPlaces } from './suggested-places'
@@ -137,7 +137,7 @@ function mailView(
     threadCandidates: threads.shown,
     hiddenThreadCandidates: threads.hidden,
     followedBy: context.followedBy,
-    senderFolders: context.memory.folders,
+    senderFolders: context.memory.folders.slice(0, SENDER_FOLDERS_SHOWN),
     updatedAt: new Date(mail.updatedAt).toISOString(),
   })
 }

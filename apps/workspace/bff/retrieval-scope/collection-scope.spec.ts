@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { buildCollectionScopeHeader, computeCollectionScope, isBaseCorpusCollection } from './collection-scope'
+import { computeCollectionScope, isBaseCorpusCollection } from './collection-scope'
 
 describe('computeCollectionScope', () => {
   it('always includes the base corpus first', () => {
@@ -23,11 +23,9 @@ describe('computeCollectionScope', () => {
     expect(scope).toEqual(['base_corpus', 'proj_p1'])
   })
 
-  it('de-duplicates and round-trips through the header encoding', () => {
+  it('puts the chat’s own collection last', () => {
     const scope = computeCollectionScope(null, { officeShelfCollectionName: 'archiv_org-1', conversationId: 'c1' })
     expect(scope).toEqual(['base_corpus', 'archiv_org-1', 's_c1'])
-    const decoded = JSON.parse(Buffer.from(buildCollectionScopeHeader(scope), 'base64url').toString())
-    expect(decoded).toEqual(scope)
   })
 })
 

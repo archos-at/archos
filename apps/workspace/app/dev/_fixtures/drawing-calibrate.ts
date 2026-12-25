@@ -1,4 +1,5 @@
-import { CalibrationRequestError, type CalibrationClient } from '@/lib/drawing-calibrations/client'
+import { RequestError } from '@/lib/api/json-client'
+import type { CalibrationClient } from '@/lib/drawing-calibrations/client'
 import { REGION_OVERLAPS, regionRelation, type CalibrationView } from '@/lib/drawing-calibrations/wire'
 
 export const SHEET = { width: 2383.94, height: 1683.78 }
@@ -70,7 +71,7 @@ export function fixtureClient(initial: readonly CalibrationView[], canCalibrate 
       const everyPage = input.scope === 'document'
       const among = held.filter((entry) => (everyPage ? entry.scope === 'document' : entry.scope === 'page' && entry.page === input.page))
       const crossing = everyPage ? undefined : among.find((entry) => regionRelation(input.region, entry.region) === 'overlaps')
-      if (crossing) throw new CalibrationRequestError(409, REGION_OVERLAPS, 'overlaps', crossing.id)
+      if (crossing) throw new RequestError(409, REGION_OVERLAPS, 'overlaps', null, { overlapping: crossing.id })
       const replaced = among.filter((entry) => everyPage || regionRelation(input.region, entry.region) === 'same')
       const made = view({ ...rest, referenceSize: pageSize ?? null, id: crypto.randomUUID(), createdBy: 'user_me', createdAt: new Date().toISOString() })
       held = [...held.filter((entry) => !replaced.includes(entry)), made]

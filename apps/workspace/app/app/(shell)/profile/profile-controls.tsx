@@ -3,11 +3,10 @@
 import { type FC, useCallback } from 'react'
 import { Monitor, Moon, Sun, Globe, Palette, ShieldCheck, LogOut, ListTree } from 'lucide-react'
 
+import { PreferenceSwitchCard } from '@/components/settings/preference-switch-card'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -38,16 +37,14 @@ const THEME_ICONS: Record<ThemeMode, FC<{ className?: string }>> = {
 interface ProfileControlsProps {
   authRequired: boolean
   email?: string | null
-  shortcutsAvailable?: boolean
-  analyticsAvailable?: boolean
-  releaseNoticeEnabled?: boolean
+  analyticsAvailable: boolean
+  releaseNoticeEnabled: boolean
 }
 
 export const ProfileControls: FC<ProfileControlsProps> = ({
   authRequired,
   email,
-  shortcutsAvailable = false,
-  analyticsAvailable = false,
+  analyticsAvailable,
   releaseNoticeEnabled,
 }) => {
   const t = useTranslations(profileCopy)
@@ -126,44 +123,26 @@ export const ProfileControls: FC<ProfileControlsProps> = ({
         </CardContent>
       </Card>
 
-      {releaseNoticeEnabled !== undefined && <WhatsNewNoticeSettings initialEnabled={releaseNoticeEnabled} />}
+      <WhatsNewNoticeSettings initialEnabled={releaseNoticeEnabled} />
 
       {/* Reasoning trace (Herleitung) — technical steps are a per-user opt-in */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ListTree className="size-4 text-muted-foreground" aria-hidden />
-            {t('reasoning.title')}
-          </CardTitle>
-          <CardDescription>{t('reasoning.description')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <Label htmlFor="technical-reasoning-toggle" className="text-sm font-medium">
-                {t('reasoning.label')}
-              </Label>
-              <p className="mt-1 text-xs text-muted-foreground">{t('reasoning.hint')}</p>
-            </div>
-            <Switch
-              id="technical-reasoning-toggle"
-              checked={showTechnicalReasoning}
-              onCheckedChange={setShowTechnicalReasoning}
-              aria-label={t('reasoning.label')}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <PreferenceSwitchCard
+        icon={ListTree}
+        id="technical-reasoning-toggle"
+        title={t('reasoning.title')}
+        description={t('reasoning.description')}
+        label={t('reasoning.label')}
+        hint={t('reasoning.hint')}
+        checked={showTechnicalReasoning}
+        onChange={setShowTechnicalReasoning}
+      />
 
-      {/* Keyboard shortcuts (an organization is the outer gate; toggle is per-user) */}
       {/* Shown only where a keyboard can be: on a phone the card toggles
           shortcuts nothing there can press. `any-pointer-fine` keeps it on an
           iPad with a trackpad or keyboard, which a plain coarse check would not. */}
-      {shortcutsAvailable && (
-        <div className="hidden any-pointer-fine:block">
-          <ShortcutSettings />
-        </div>
-      )}
+      <div className="hidden any-pointer-fine:block">
+        <ShortcutSettings />
+      </div>
 
       {/* Whether the agent opens the places it cites beside the chat (ADR-0144): per browser, like the row's switch */}
       <ViewerActionsSettings />
