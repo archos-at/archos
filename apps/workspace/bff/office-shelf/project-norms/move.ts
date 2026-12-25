@@ -56,7 +56,7 @@ export interface MoveNormInput {
   confirm?: boolean
 }
 
-const placed = (documentId: string, rest: Partial<NormPlacement> & Pick<NormPlacement, 'outcome'>): NormPlacement => ({
+export const placed = (documentId: string, rest: Partial<NormPlacement> & Pick<NormPlacement, 'outcome'>): NormPlacement => ({
   documentId,
   officeDocumentId: null,
   entryId: null,
@@ -76,7 +76,7 @@ async function fileInOfficeShelf(
 ): Promise<BaseKnowledgeEntry> {
   const file = await storedFileOf(document, name)
   return placement.kind === 'edition'
-    ? addBaseKnowledgeEdition(session, placement.of.entry.editionId, file, request)
+    ? addBaseKnowledgeEdition(session, placement.of.entry.editionId, file, request, input.values)
     : uploadBaseKnowledge(session, file, request, input.values ?? {})
 }
 
@@ -183,6 +183,14 @@ export async function moveNormsToOfficeShelf(
   return placements
 }
 
+function suggestedValues({ kind, designation, editionLabel }: OfficeShelfNormPayload['documents'][number]): Partial<EntryValues> {
+  return {
+    ...(kind ? { kind } : {}),
+    ...(designation ? { designation } : {}),
+    ...(editionLabel ? { editionLabel } : {}),
+  }
+}
+
 export async function applyOfficeShelfNorm(
   payload: OfficeShelfNormPayload,
   context: { session: AuthorizedSession; projectId: string; request: Request; norms?: readonly ConfirmedNorm[] }
@@ -193,7 +201,9 @@ export async function applyOfficeShelfNorm(
     context.projectId,
     payload.documents.map((document) => {
       const values = confirmedValues.get(document.id)
-      return values ? { documentId: document.id, values, confirm: true } : { documentId: document.id }
+      return values
+        ? { documentId: document.id, values, confirm: true }
+        : { documentId: document.id, values: suggestedValues(document) }
     }),
     context.request
   )

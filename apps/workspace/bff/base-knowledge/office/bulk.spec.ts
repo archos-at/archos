@@ -111,4 +111,16 @@ describe('a newer edition', () => {
     expect(recordBaseKnowledgeCheck).toHaveBeenCalledWith(MANAGER, 'work_1', { result: 'newer_known', note: 'ÖNORM B 1600_2023.pdf' })
     expect(removeBaseKnowledge).not.toHaveBeenCalled()
   })
+
+  it('is stored with the values it was given beside its work', async () => {
+    const stored = { workId: 'work_1', editionId: 'work_1' }
+    vi.mocked(storedEntryOf).mockResolvedValue({ stored, entry: ENTRY } as unknown as Awaited<ReturnType<typeof storedEntryOf>>)
+    const file = new File(['%PDF'], 'ÖNORM B 1600.pdf')
+    await addBaseKnowledgeEdition(MANAGER, 'work_1', file, request, { editionLabel: '2023-02-01' })
+    expect(uploadBaseKnowledge).toHaveBeenCalledWith(MANAGER, file, request, {
+      editionLabel: '2023-02-01',
+      folderId: 'folder-brandschutz',
+      editionOf: stored,
+    })
+  })
 })
