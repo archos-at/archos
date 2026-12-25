@@ -175,7 +175,7 @@ async def bind_request(request: JobRequest, fn_config: Any) -> RunContext:
     _inject_scope_headers(state, request, fn_config)
     bind_knowledge(request)
     user_info = await _inject_identity_headers(state, request)
-    memory_digest = await _inject_memory_header(state, request)
+    memory_digest = await _live_memory_digest(request)
     return RunContext(
         state=state,
         context=Context(state),
@@ -226,7 +226,7 @@ async def _inject_identity_headers(state: Any, request: JobRequest) -> dict | No
     return _run_user_info(request.user_info, envelope_headers)
 
 
-async def _inject_memory_header(state: Any, request: JobRequest) -> str | None:
+async def _live_memory_digest(request: JobRequest) -> str | None:
     identity = request.identity
     digest = request.project_memory
     if identity.get("project_id") or identity.get("organization_id"):
@@ -245,8 +245,6 @@ async def _inject_memory_header(state: Any, request: JobRequest) -> str | None:
                 request.job_id,
                 exc_info=True,
             )
-    if digest:
-        _inject_worker_headers(state, {"x-project-memory": _b64url_encode_text(digest)})
     return digest
 
 

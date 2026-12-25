@@ -13,7 +13,6 @@ import pytest
 from agent.common.model_overrides import MODEL_OVERRIDES_HEADER
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent.project_context import PROJECT_ID_HEADER
-from agent.project_context import PROJECT_MEMORY_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import USER_ID_HEADER
@@ -228,14 +227,8 @@ async def test_the_identity_and_envelope_headers_go_under_their_names(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_the_project_memory_goes_under_its_name(monkeypatch):
-    injected: dict[str, str] = {}
-    monkeypatch.setattr(agent_job_setup, "_inject_worker_headers", lambda _state, headers: injected.update(headers))
-    encoded = base64.urlsafe_b64encode(b"Notiz").decode().rstrip("=")
-
-    await agent_job_setup._inject_memory_header(object(), _request(project_memory="Notiz"))
-
-    assert injected == {PROJECT_MEMORY_HEADER: encoded}
+async def test_a_run_without_a_project_keeps_the_memory_it_was_submitted_with():
+    assert await agent_job_setup._live_memory_digest(_request(project_memory="Notiz")) == "Notiz"
 
 
 class _Store:

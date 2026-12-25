@@ -15,7 +15,6 @@ from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import set_turn_knowledge_context
 
 NO_PAGE_CHUNKS = {"chunking": {"$ne": "page"}}
-AUSTRIAN = "PROJECT_CONTEXT v1\n\nconfirmed:\n- country=at\n- federal_state=tyrol\n"
 
 
 @pytest.fixture(autouse=True)
@@ -38,11 +37,8 @@ def _config() -> KnowledgeRetrievalConfig:
     )
 
 
-def _scope(context: str | None) -> list[str]:
-    with (
-        patch("agent.knowledge.scoping.get_scoped_collections_from_context", return_value=None),
-        patch("agent.project_context.get_profile_context_from_context", return_value=context),
-    ):
+def _scope() -> list[str]:
+    with patch("agent.knowledge.scoping.get_scoped_collections_from_context", return_value=None):
         return [entry.collection for entry in scoped_collections_for_site(_config(), "s_1")]
 
 
@@ -102,14 +98,14 @@ def test_a_base_entry_with_no_countries_or_an_empty_list_reads_nothing(monkeypat
     assert base_corpus_readable() is readable
 
 
-def test_a_gate_that_reads_no_country_drops_the_base_corpus_even_for_an_austrian_site():
+def test_a_gate_that_reads_no_country_drops_the_base_corpus():
     set_turn_knowledge_context(KnowledgeContext(gate="not_entitled"))
-    assert _scope(AUSTRIAN) == ["s_1", "proj_1"]
+    assert _scope() == ["s_1", "proj_1"]
 
 
 def test_a_gate_that_reads_a_country_keeps_the_base_corpus_for_its_filter():
     _bind("DE")
-    assert _scope("PROJECT_CONTEXT v1\n\nconfirmed:\n- country=de\n")[0] == "base_corpus"
+    assert _scope()[0] == "base_corpus"
 
 
 def test_exists_translates_to_qdrant_is_empty():
