@@ -148,10 +148,6 @@ def render_feature_events(registry: dict) -> str:
     )
 
 
-def _click_branch(click: str, clicks: list[tuple[str, str]]) -> str:
-    return "    UNION ALL\n" + _branch(_transform(click, clicks), "click", click, "e.event = '$autocapture'")
-
-
 def _branch(feature: str, depth: str, signal: str, where: str) -> str:
     return (
         "    SELECT\n"
