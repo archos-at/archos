@@ -4,7 +4,6 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-
 const url = process.env.TEST_DATABASE_URL
 
 describe.skipIf(!url)('platform retrieval settings against live Postgres', () => {
@@ -24,8 +23,8 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       savePlatformRetrievalSettings,
     } = await import('./service')
 
-    const { RETRIEVAL_SETTING_KEYS, retrievalSettingDefaults } = await import('./catalog')
-    const defaults = retrievalSettingDefaults()
+    const { RETRIEVAL_SETTING_KEYS, RETRIEVAL_SETTINGS } = await import('./catalog')
+    const defaults = Object.fromEntries(RETRIEVAL_SETTINGS.map((setting) => [setting.key, setting.defaultValue]))
     const actor = { actorUserId: 'user_test', actorEmail: 'owner@example.test' }
 
     await savePlatformRetrievalSettings({ settings: {}, note: null, ...actor })
