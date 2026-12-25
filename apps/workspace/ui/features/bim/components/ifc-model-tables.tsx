@@ -19,6 +19,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import type { BimProfileSuggestion } from '@/lib/bim/profile'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { saveBlob } from '@/lib/browser-download'
 import {
   BIM_TAKEOFF_DIMENSION,
   BIM_TAKEOFF_QUANTITIES,
@@ -32,12 +33,7 @@ const baseName = (filename: string): string => filename.replace(/\.(ifc|ifczip)$
 
 /** A BOM up front, so Excel reads the umlauts as UTF-8. */
 function saveCsv(csv: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name
-  anchor.click()
-  URL.revokeObjectURL(url)
+  saveBlob(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }), name)
 }
 
 function PanelError({ text, onRetry }: { text: string; onRetry?: () => void }): JSX.Element {
