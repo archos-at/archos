@@ -125,10 +125,11 @@ describe('a question asked outside the composer', () => {
     await waitFor(() => expect(result.current).toBe(QUESTION))
   })
 
-  it('is held like a typed one when it names personal data', async () => {
-    composer({ screenChat: (text) => ({ text, findings: [{}] }) as unknown as MaskedText })
+  it('is held like a typed one, in the composer, when it names personal data', async () => {
+    const { result } = composer({ screenChat: (text) => ({ text, findings: [{}] }) as unknown as MaskedText })
     await ask()
     expect(sendMessage).not.toHaveBeenCalled()
-    expect(setScreeningHold).toHaveBeenCalledWith(expect.objectContaining({ original: QUESTION }))
+    expect(result.current).toBe(QUESTION)
+    expect(setScreeningHold).toHaveBeenCalledWith({ masked: { text: QUESTION, findings: [{}] } })
   })
 })

@@ -115,6 +115,7 @@ export function useComposerSubmit({
         if (lost.length > 0) setComposerMentions(chatId, [...lost, ...kept])
       }
       if (!chatId || chatId === currentConversation?.id) setMessage(both)
+      return both
     },
     [setMessage, setComposerDraft]
   )
@@ -131,8 +132,9 @@ export function useComposerSubmit({
       if (maskedText === undefined) {
         const screened = screenChat(currentMessage)
         if (screened.findings.length > 0) {
-          setScreeningHold({ original: currentMessage, masked: screened, held: heldMessage })
-          return
+          if (!heldMessage || heldMessage.reply) return setScreeningHold({ masked: screened, held: heldMessage })
+          const standing = restoreUnsent(currentMessage, heldMessage.mentions, currentConversationId, (draft) => draft.trim() !== currentMessage)
+          return setScreeningHold({ masked: screenChat(standing) })
         }
       }
       const submittingSessionId = currentConversationId
@@ -269,7 +271,7 @@ export function useComposerSubmit({
   const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
   useEffect(() => {
     if (asked === null || arriving || filesComing || consumeComposerPrefill() === null) return
-    if (disabled || isResponseMode || (asked.aboutFiles && uploadFailed)) return restoreUnsent(asked.text, [], currentConversationId, () => true)
+    if (disabled || isResponseMode || (asked.aboutFiles && uploadFailed)) return void restoreUnsent(asked.text, [], currentConversationId, () => true)
     if (pendingCount > 0) return holdForUpload({ text: asked.text, mentions: [] })
     void handleSubmit({ text: asked.text, mentions: [] })
   }, [asked, arriving, filesComing, consumeComposerPrefill, disabled, isResponseMode, uploadFailed, pendingCount, holdForUpload, restoreUnsent, currentConversationId, handleSubmit])
@@ -284,9 +286,8 @@ export function useComposerSubmit({
     if (screeningHold === null) return
     setScreeningHold(null)
     if (screeningHold.held?.reply) questions?.goToWords((own) => screenChat(own).findings.length > 0)
-    else if (screeningHold.held !== undefined && !message.trim()) setMessage(screeningHold.original)
     textareaRef.current?.focus()
-  }, [screeningHold, setScreeningHold, message, questions, screenChat])
+  }, [screeningHold, setScreeningHold, questions, screenChat])
 
   const sendHeldNow = useCallback(() => {
     if (held === null || (disabled && !steering)) return
