@@ -119,7 +119,7 @@ describe('the menu a slash opens', () => {
 describe('the menu an at sign opens', () => {
   beforeEach(() => {
     postSearch.mockResolvedValue({
-      sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Brandschutz', filename: 'Brandschutz.md', title: null, projectName: 'Schule' }] }, project: { hits: [{ kind: 'project', id: 'p2', name: 'Brandner Haus' }] } },
+      sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Brandschutz', filename: 'Brandschutz.md', isPage: true, title: null, projectName: 'Schule' }] }, project: { hits: [{ kind: 'project', id: 'p2', name: 'Brandner Haus' }] } },
     })
     listAssignmentCandidates.mockResolvedValue([{ userId: 'user_1', name: 'Brigitte Brand', profilePictureUrl: null }])
   })
@@ -133,7 +133,7 @@ describe('the menu an at sign opens', () => {
   })
 
   it('finds the pages of one’s own shelf from a page there, and asks for no private ones on a shared shelf', async () => {
-    const own = { kind: 'document', id: DOC, name: 'Bauherrengespräch', filename: 'Bauherrengespräch.md', title: null, projectName: null, shelf: 'personal' }
+    const own = { kind: 'document', id: DOC, name: 'Bauherrengespräch', filename: 'Bauherrengespräch.md', isPage: true, title: null, projectName: null, shelf: 'personal' }
     postSearch.mockImplementation(async ({ scope }: { scope: string }) => ({ sections: scope === 'personal' ? { document: { hits: [own] } } : {} }))
     const { write, press, written } = open('', 'link', { scope: 'personal', projectId: null })
     await write('@Bauherren')
@@ -149,7 +149,7 @@ describe('the menu an at sign opens', () => {
   })
 
   it('says that the search failed, and keeps what the shelf that answered found', async () => {
-    const own = { kind: 'document', id: DOC, name: 'Bauherrengespräch', filename: 'Bauherrengespräch.md', title: null, projectName: null, shelf: 'personal' }
+    const own = { kind: 'document', id: DOC, name: 'Bauherrengespräch', filename: 'Bauherrengespräch.md', isPage: true, title: null, projectName: null, shelf: 'personal' }
     postSearch.mockImplementation(async ({ scope }: { scope: string }) => {
       if (scope === 'office') throw new Error('429')
       return { sections: { document: { hits: [own] } } }
@@ -170,7 +170,7 @@ describe('the menu an at sign opens', () => {
 })
 
 describe('Enter before anything was found', () => {
-  const found = { sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Brandschutz', filename: 'Brandschutz.md', title: null, projectName: 'Schule' }] } } }
+  const found = { sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Brandschutz', filename: 'Brandschutz.md', isPage: true, title: null, projectName: 'Schule' }] } } }
   const lines = (made: Editor): string[] => made.state.doc.children.map((line) => line.textContent)
 
   async function searching() {
@@ -286,7 +286,7 @@ it.each([
 })
 
 it('keeps both ends of a long name, where the numbers stand that tell two apart', async () => {
-  const minutes = (count: number) => ({ kind: 'document', id: `d${count}`, name: `Baustellenbesprechung ${count}.md`, filename: `Baustellenbesprechung ${count}.md`, title: null, projectName: 'Schule' })
+  const minutes = (count: number) => ({ kind: 'document', id: `d${count}`, name: `Baustellenbesprechung ${count}.md`, filename: `Baustellenbesprechung ${count}.md`, isPage: true, title: null, projectName: 'Schule' })
   postSearch.mockResolvedValue({ sections: { document: { hits: [minutes(7), minutes(8)] } } })
   const { write } = open('')
   await write('[[Baustellen')

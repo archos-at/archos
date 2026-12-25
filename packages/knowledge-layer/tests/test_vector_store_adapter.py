@@ -68,7 +68,7 @@ async def test_retrieve_applies_the_callers_filter(retriever):
     _ingest(
         retriever,
         "base_corpus",
-        [_row("Punkt eins", "rl2.pdf", punkt_id="1"), _row("Seite", "rl2.pdf", chunking="page")],
+        [_row("Punkt eins", "rl2.pdf", clause_id="1"), _row("Seite", "rl2.pdf", chunking="page")],
     )
     result = await retriever.retrieve("Punkt", "base_corpus", top_k=5, filters={"chunking": {"$ne": "page"}})
     assert [chunk.content for chunk in result.chunks] == ["Punkt eins"]
@@ -215,6 +215,19 @@ async def test_search_grouped_ranks_projects_in_one_query(retriever):
 
     assert {scope for scope, _ in groups} == {"proj_a", "proj_b"}  # proj_c was not asked for
     assert all(chunk.metadata.get("file_name") for _, chunks in groups for chunk in chunks)
+
+
+async def test_search_grouped_says_when_a_document_lost_its_place_to_another_documents_passages(retriever):
+    _ingest(
+        retriever,
+        "proj_a",
+        [_row("Fluchttreppe", "a.pdf"), _row("Fluchttreppe aus Holz", "a.pdf"), _row("Fassade", "b.pdf")],
+    )
+
+    cut = await retriever.search_grouped("Fluchttreppe", ["proj_a"], groups=5, group_size=2)
+    whole = await retriever.search_grouped("Fluchttreppe", ["proj_a"], groups=5, group_size=3)
+
+    assert cut.passage_limit_reached and not whole.passage_limit_reached
 
 
 NUMBERED = [

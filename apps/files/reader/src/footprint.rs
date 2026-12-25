@@ -452,7 +452,7 @@ impl<'a> Device<'a> for Measuring<'_> {
 
     fn pop_clip(&mut self) {}
 
-    fn push_transparency_group(&mut self, _: f32, mask: Option<SoftMask<'a>>, _: BlendMode) {
+    fn push_transparency_group(&mut self, _: f32, mask: Option<SoftMask<'a>>, _: BlendMode, _: bool, _: bool) {
         self.masked(mask.as_ref());
     }
 

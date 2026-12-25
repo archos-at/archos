@@ -68,8 +68,7 @@ SCAN_READS_AS: frozenset[str] = frozenset({"uncalibrated", "none_in_reach"})
 
 
 def _symbol(kind: str | None) -> dict[str, Any] | None:
-    # `sure` and `meaning` are constants the web app of the release before still requires; drop them next release
-    return {"kind": kind, "sure": 1.0, "meaning": None} if kind else None
+    return {"kind": kind} if kind else None
 
 
 def count_record(found: Count) -> dict[str, Any]:

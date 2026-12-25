@@ -313,7 +313,7 @@ export const anmerkungRows = () =>
   and(ne(documentAnnotations.kind, 'change'), notInArray(documentAnnotations.shape, [...MEASURE_SHAPES]))
 
 /** The highest Anmerkung number a document gave, or keeps as its floor: numbers below it are never given again. */
-export const highestAnmerkungNumber = (documentId: string) =>
+const highestAnmerkungNumber = (documentId: string) =>
   sql<number | string | null>`greatest(max(${documentAnnotations.number}) filter (where ${documentAnnotations.number} < ${CHANGE_NUMBERS_FROM}), (${floorOf([documentId])}))`
 
 export const numbersTakenOf = (documentId: string) => ({

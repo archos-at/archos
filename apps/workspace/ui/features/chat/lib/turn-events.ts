@@ -1,6 +1,5 @@
 import {
   ANSWER_DEGRADED_REASONS,
-  LEGACY_DEGRADED_REASON,
   type AnswerDegradedReason,
   type StoredAction,
   type StoredThinkingStep,
@@ -94,12 +93,14 @@ export const deepResearchCutoff = (steps: readonly StatusRow[]): DeepResearchCut
   }
 }
 
+const STORED_STEP_REASON: Readonly<Record<string, AnswerDegradedReason>> = { grundlage_unread: 'basis_unread' }
+
 export const answerDegradations = (steps: readonly StatusRow[]): AnswerDegradedReason[] => {
   const detail = lastStatusDetail(steps, ['degraded'])
   if (detail?.degraded !== true) return []
   const out: AnswerDegradedReason[] = []
   for (const token of stringsOf(detail.reasons)) {
-    const reason = (LEGACY_DEGRADED_REASON[token] ?? token) as AnswerDegradedReason
+    const reason = (STORED_STEP_REASON[token] ?? token) as AnswerDegradedReason
     if (ANSWER_DEGRADED_REASONS.includes(reason) && !out.includes(reason)) out.push(reason)
   }
   return out

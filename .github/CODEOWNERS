@@ -1,2 +1,12 @@
 # Either owner can approve any path in the repository.
 * @matthiasbigl @thom-ba
+
+# What a dependency update edits names nobody: the update merges itself, and
+# dependabot-auto-merge.yml asks the first owner above when one needs a person.
+package.json
+bun.lock
+pyproject.toml
+uv.lock
+Cargo.toml
+Cargo.lock
+Dockerfile
