@@ -1,15 +1,10 @@
 import { VERIFIED_SENDER_TRUSTS, type SenderTrust } from '@/lib/inbound-mail/inbound-mail-vocabulary'
-import { type ThreadMatchHeader, type ThreadMatchStrength } from './mail-thread-vocabulary'
+import type { ThreadMatch, ThreadMatchHeader, ThreadMatchStrength } from './mail-thread-vocabulary'
 import { isPublicMailDomain } from './public-mail-domains'
 
 export { SENDER_TRUSTS, VERIFIED_SENDER_TRUSTS, type SenderTrust } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 
-export {
-  THREAD_MATCH_HEADERS,
-  THREAD_MATCH_STRENGTHS,
-  type ThreadMatchHeader,
-  type ThreadMatchStrength,
-} from './mail-thread-vocabulary'
+export type { ThreadMatch, ThreadMatchHeader, ThreadMatchStrength } from './mail-thread-vocabulary'
 
 // Threading follows RFC 8621 §3 and RFC 5256 §2.1; no maintained JS implementation of JWZ or JMAP threading existed on 2026-10-22.
 export const PRESELECTABLE_STRENGTHS: readonly ThreadMatchStrength[] = ['reference', 'thread_index']
@@ -121,12 +116,6 @@ export interface ThreadCandidate {
   referencedIds: readonly string[]
   participants: readonly string[]
   lastEntryAt: Date | null
-}
-
-export interface ThreadMatch {
-  threadId: string
-  strength: ThreadMatchStrength
-  headers: ThreadMatchHeader[]
 }
 
 const STRENGTH_RANK: Readonly<Record<ThreadMatchStrength, number>> = {

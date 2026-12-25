@@ -98,7 +98,6 @@ function thread(id: string, overrides: Partial<MailThreadRow> = {}): MailThreadR
     baseSubject: 'statik',
     threadIndexGuid: null,
     participantDomains: [],
-    continuesThreadId: null,
     entryCount: 2,
     renderedBytes: 100,
     lastEntryAt: AT,

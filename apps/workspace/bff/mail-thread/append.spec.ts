@@ -53,19 +53,17 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import {
   answeredEntryOf,
   appendInboundMessage,
-  attachmentRowsOf,
   cutToBytes,
   entryIdOf,
   filingFailureOf,
   inboundEntryOf,
   newThreadIdOf,
-  readableWithThread,
   renderEntryOf,
   threadDocumentFilename,
   threadTitleOf,
   type AppendRequest,
-  type AttachmentFact,
 } from './append'
+import { attachmentRowsOf, readableWithThread, type AttachmentFact } from './attachment-rows'
 import { rematchAfterWrite } from './rematch'
 import { renderMailThread } from './render'
 import {
@@ -157,7 +155,6 @@ function threadRow(overrides: Partial<MailThreadRow> = {}): MailThreadRow {
     baseSubject: 'statik einreichung',
     threadIndexGuid: null,
     participantDomains: ['example.test'],
-    continuesThreadId: null,
     entryCount: 1,
     renderedBytes: 100,
     lastEntryAt: AT,
@@ -565,7 +562,6 @@ describe('appending to a thread', () => {
     const before = renderMailThread({
       title: 'Statik Einreichung',
       locale: 'de',
-      continues: null,
       entries: [renderEntryOf(earlierRow(), [])],
     })
     for (const section of before.markdown.split(/\n(?=## )/).slice(1))

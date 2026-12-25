@@ -20,12 +20,11 @@ import { exclusionsByTerm } from '@/lib/upload-screening/name-stop'
 import { recordJobUploadExclusions } from '@/lib/upload-batches/service'
 import {
   appendArchiveEntry,
-  archiveMessageOf,
   FolderTree,
-  type ArchiveAttachmentOutcome,
   type ArchiveFiling,
   type ArchiveMailFolder,
 } from '@/lib/mail-thread/archive'
+import { archiveMessageOf, type ArchiveAttachmentOutcome } from '@/lib/mail-thread/archive-entry'
 import { mailOriginIngestFacts, type MailOriginIngestFacts } from '@/lib/mail-thread/ingest-facts'
 import type { MailThreadLocale } from '@/lib/mail-thread/mail-thread-vocabulary'
 import {
