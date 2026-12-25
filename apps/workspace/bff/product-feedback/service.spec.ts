@@ -525,6 +525,19 @@ describe('the triage list reads PostHog', () => {
     expect(list.reports[0]?.ticket).toBeNull()
     expect(repository.listProductFeedback).toHaveBeenCalledWith(expect.objectContaining({ before: undefined }))
   })
+
+  it('goes on in the local log with the cursor it handed out while PostHog stays unreadable', async () => {
+    vi.mocked(listFeedbackTickets).mockRejectedValue(new PosthogSupportUnavailableError('down', 502))
+    vi.mocked(repository.listProductFeedback).mockResolvedValue([stored()])
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const first = await listProductFeedbackForPlatform(session, { limit: 1 })
+    await listProductFeedbackForPlatform(session, { limit: 1, cursor: first.nextCursor ?? undefined })
+
+    expect(repository.listProductFeedback).toHaveBeenLastCalledWith(
+      expect.objectContaining({ before: { createdAt: at, id: REPORT_ID } })
+    )
+  })
 })
 
 describe('the active support cases', () => {

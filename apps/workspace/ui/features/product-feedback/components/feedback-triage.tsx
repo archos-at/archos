@@ -165,7 +165,7 @@ export function FeedbackTriage({
       const next = await client.list({ ...filters, cursor: data.nextCursor })
       if (id !== requestId.current) return
       setData((current) =>
-        current
+        current && current.source === next.source
           ? { ...next, reports: [...current.reports, ...next.reports], unticketed: current.unticketed }
           : next
       )

@@ -118,7 +118,7 @@ export async function listProductFeedbackForPlatform(
     } catch (error) {
       if (!(error instanceof PosthogSupportUnavailableError)) throw error
       console.warn('[product-feedback] PostHog Support unreadable; listing the local log:', error.message)
-      return listLocal({ ...query, cursor: undefined }, config)
+      return listLocal(query, config)
     }
   })
 }

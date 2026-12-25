@@ -103,6 +103,20 @@ describe('FeedbackTriage', () => {
     })
   })
 
+  test('starts over with the other source when it changes between two pages, instead of listing reports twice', async () => {
+    client.list.mockResolvedValueOnce(list({ nextCursor: 'o:50' }))
+    client.list.mockResolvedValueOnce(
+      list({ source: 'local', reports: [report({ ticket: null }), report({ id: 'r2', ticket: null })], counts: null })
+    )
+    render(<FeedbackTriage canTriage client={client} />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+
+    await screen.findByTestId('feedback-local-source')
+    const rows = screen.getAllByTestId('feedback-report')
+    expect(rows.map((row) => row.dataset.reportId)).toEqual(['r1', 'r2'])
+  })
+
   test('offers the reply link only to a reporter who agreed to be contacted', async () => {
     client.list.mockResolvedValue(
       list({
