@@ -7,7 +7,7 @@ from typing import Literal
 
 from agent.common import turn_status
 from agent.common.door_operations import as_handled
-from agent.common.estate_paths import reaches_scratch
+from agent.common.estate_paths import reaches_platform_files
 from agent.common.source_kinds import canonical_shelf_value
 from agent.common.status_keys import KEY_CITATIONS
 from agent.common.status_keys import KEY_DOCUMENTS_PREFIX
@@ -21,7 +21,6 @@ from agent.common.tool_calls import CHECKPOINT_FROM_NONE
 from agent.common.tool_calls import LOCATOR_TOOL_BASENAMES
 from agent.common.tool_calls import action_status_key
 from agent.common.tool_calls import call_corpus
-from agent.common.tool_calls import is_skill_read
 from agent.common.tool_calls import locator_line
 from agent.common.tool_calls import query_text
 from agent.common.tool_calls import resolve_conclusion
@@ -112,7 +111,7 @@ def _describe_calls(calls: list[dict[str, Any]]) -> dict[str, Any]:
     for given in calls:
         call = as_handled(given)
         base = tool_basename(str(call.get("name") or ""))
-        if not base or is_skill_read(call) or reaches_scratch(base, call.get("args")):
+        if not base or reaches_platform_files(base, call.get("args")):
             continue
         tools.append(base)
         corpus = call_corpus(base, call.get("args"))
