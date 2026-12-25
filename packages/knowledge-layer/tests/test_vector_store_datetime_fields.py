@@ -1,32 +1,16 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import as_rfc3339
-from knowledge_layer.vector_store import build_payload
 from knowledge_layer.vector_store import chunk_metadata
 from knowledge_layer.vector_store import coerce_field
-from knowledge_layer.vector_store import document_facts
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import translate
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import build_payload
 from qdrant_client import models
-
-
-def _document(**overrides):
-    base = {
-        "tags": [],
-        "topics": [],
-        "superseded_by": None,
-        "doc_class": None,
-        "folder_path": None,
-        "revision_facts": None,
-        "capture": None,
-        "added_at": None,
-    }
-    return SimpleNamespace(**{**base, **overrides})
 
 
 class TestSchema:
@@ -68,42 +52,7 @@ class TestCoercion:
         assert payload["added_at"] == "2026-02-01T00:00:00Z"
 
 
-class TestFacts:
-    def test_title_block_date_beats_capture_date(self):
-        facts = document_facts(
-            _document(
-                revision_facts={"revision_date": "2026-03-05"},
-                capture={"captured_at": "2025-07-01T09:00:00", "latitude": 48.2},
-                added_at="2026-04-01",
-            )
-        )
-
-        assert facts["document_date"] == "2026-03-05T00:00:00Z"
-        assert facts["added_at"] == "2026-04-01T00:00:00Z"
-
-    def test_a_photo_falls_back_to_its_capture_time(self):
-        facts = document_facts(_document(capture={"captured_at": "2025-07-01T09:00:00"}))
-
-        assert facts["document_date"] == "2025-07-01T09:00:00Z"
-
-    def test_a_mail_thread_is_dated_by_its_newest_message(self):
-        facts = document_facts(_document(mail_thread={"latest_sent_at": "2026-05-14T14:40:00Z", "message_count": 5}))
-
-        assert facts["document_date"] == "2026-05-14T14:40:00Z"
-
-    def test_a_file_that_came_with_a_mail_keeps_its_own_date(self):
-        origin = {"sent_at": "2026-05-04T06:30:00Z", "sender_trust": "external_verified"}
-
-        assert document_facts(_document(mail_origin=origin))["document_date"] is None
-        dated = document_facts(_document(mail_origin=origin, revision_facts={"revision_date": "2026-03-05"}))
-        assert dated["document_date"] == "2026-03-05T00:00:00Z"
-
-    def test_an_unknown_date_is_stated_as_none_so_a_removed_one_is_cleared(self):
-        facts = document_facts(_document(revision_facts={"revision_date": "unleserlich"}))
-
-        assert facts["document_date"] is None
-        assert facts["added_at"] is None
-
+class TestTheChunk:
     def test_the_dates_are_the_stores_not_the_chunks(self):
         record = ChunkRecord("c1", "Text", [0.1], {"file_name": "a.pdf"})
         enriched = build_payload("proj_a", record, {"document_date": "2026-03-05", "added_at": "2026-04-01"})

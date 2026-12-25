@@ -92,7 +92,6 @@
   "apps/workspace/bff/annotations/wake-repository.ts": 50,
   "apps/workspace/bff/annotations/wake.spec.ts": 3,
   "apps/workspace/bff/annotations/wake.ts": 1,
-  "apps/workspace/bff/answer-export/docx.ts": 1,
   "apps/workspace/bff/authz/catalog.ts": 3,
   "apps/workspace/bff/authz/platform.ts": 1,
   "apps/workspace/bff/bim/compare.spec.ts": 8,
@@ -345,7 +344,6 @@
   "packages/ifc-spatial-py/tests/test_daylight.py": 1,
   "packages/ifc-spatial-py/tests/test_review_regressions.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/schema.py": 2,
-  "packages/knowledge-layer/tests/test_vector_store_adapter.py": 1,
   "packages/knowledge-layer/tests/test_vector_store_datetime_fields.py": 1,
   "packages/knowledge-layer/tests/test_vector_store_metadata_prefix.py": 7,
   "packages/knowledge-layer/tests/test_vector_store_store.py": 2,
@@ -353,6 +351,5 @@
   "tests/fixtures/north_star/north_star_questions.yaml": 1,
   "tests/fixtures/skills_door/search_payload.json": 7,
   "tests/knowledge_layer_tests/test_trace_lanes.py": 1,
-  "tests/knowledge_layer_tests/test_vector_store_reading_payload.py": 1,
   "tests/test_image_inputs.py": 1
 }

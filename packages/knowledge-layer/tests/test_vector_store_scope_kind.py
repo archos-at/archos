@@ -112,7 +112,7 @@ class TestNoChunkReadSeesAFolder:
     def test_counts_and_facets(self, placed):
         assert placed.count(PROJECT) == 2
         assert placed.file_counts(PROJECT) == {"BS.pdf": 1, "Statik.pdf": 1}
-        assert placed.facet_counts(PROJECT, "folder_path") == {"Gutachten/Brandschutz": 1, "Gutachten": 1}
+        assert placed.facet_counts(PROJECT, "folder_ancestors") == {"gutachten/brandschutz": 1, "gutachten": 2}
         assert placed.scope_counts(schema.Physical.OFFICE) == {PROJECT: 2, RESTRICTED: 1}
 
     def test_the_chunk_id_listings(self, placed):

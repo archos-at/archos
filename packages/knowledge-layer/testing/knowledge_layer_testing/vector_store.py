@@ -10,12 +10,13 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import store as store_module
-from knowledge_layer.vector_store import writes
 from qdrant_client import models
+
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 
 DIM = 8
 IDENTITY = {"embed_fingerprint": "test-fp", "embed_model": "test-model"}
@@ -56,8 +57,8 @@ def record(text: str, file_name: str, *, chunk_id: str | None = None, **metadata
     )
 
 
-def write(scope: str, records: Sequence[ChunkRecord], config: Mapping[str, Any] | None = None) -> int:
-    return store_module.get_store(IDENTITY).upsert(scope, records, writes.enrichment(scope, config))
+def write(scope: str, records: Sequence[ChunkRecord], document: Mapping[str, Any] | None = None) -> int:
+    return upsert(store_module.get_store(IDENTITY), scope, records, document)
 
 
 def chunk_texts(scope: str, filters: dict[str, Any] | None = None) -> dict[str, str]:

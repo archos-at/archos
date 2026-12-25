@@ -5,12 +5,13 @@ import random
 import uuid
 
 import pytest
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import folders
 from knowledge_layer.vector_store import hybrid_search
 from knowledge_layer.vector_store import rebuild
 from knowledge_layer.vector_store import schema
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 from knowledge_layer_testing.vector_store import folder_cards
 
 pytestmark = pytest.mark.usefixtures("few_payload_indexes")
@@ -88,7 +89,7 @@ class TestTheArithmetic:
 
 class TestOnQdrant:
     def test_a_new_collection_records_nothing_and_writes_with_the_defaults(self, store):
-        store.upsert(SCOPE, _records([40]))
+        upsert(store, SCOPE, _records([40]))
         alias = schema.ALIASES[schema.Physical.OFFICE]
 
         metadata = store.client.get_collection(alias).config.metadata
@@ -99,7 +100,7 @@ class TestOnQdrant:
 
     def test_the_rebuild_measures_records_and_recomputes(self, store):
         records = _records([60, 80, 100, 120])
-        store.upsert(SCOPE, records)
+        upsert(store, SCOPE, records)
         alias = schema.ALIASES[schema.Physical.OFFICE]
         before = _weights(store, alias + schema.FIRST_VERSION, records[0].chunk_id)
 
@@ -117,14 +118,14 @@ class TestOnQdrant:
     def test_after_the_switch_writes_and_searches_use_the_new_length(self, store):
         records = _records([60, 80, 100, 120])
         records[1].text = "Sprinkleranlage " + records[1].text
-        store.upsert(SCOPE, records)
+        upsert(store, SCOPE, records)
         alias = schema.ALIASES[schema.Physical.OFFICE]
         rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2")
         rebuild.switch_alias(store.client, schema.Physical.OFFICE, alias + "_v2")
         fresh = QdrantStore(store.client, IDENTITY)
 
         [late] = _records([60])
-        fresh.upsert(SCOPE, [late])
+        upsert(fresh, SCOPE, [late])
         hits = hybrid_search(
             fresh, [SCOPE], vector=records[1].embedding, lexical_text="Sprinkleranlage", limit=2, office_id="org_test"
         )
@@ -137,7 +138,7 @@ class TestOnQdrant:
 
     def test_a_length_within_the_tolerance_is_copied_as_stored(self, store):
         records = _records([250, 260])
-        store.upsert(SCOPE, records)
+        upsert(store, SCOPE, records)
         alias = schema.ALIASES[schema.Physical.OFFICE]
 
         report = rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2")
@@ -149,7 +150,7 @@ class TestOnQdrant:
         )
 
     def test_keep_and_explicit_values(self, store):
-        store.upsert(SCOPE, _records([40, 50]))
+        upsert(store, SCOPE, _records([40, 50]))
         alias = schema.ALIASES[schema.Physical.OFFICE]
 
         kept = rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2", retune_bm25=False)
@@ -161,7 +162,7 @@ class TestOnQdrant:
         assert given.relexed and given.bm25_length == {"k": 1.5, "b": 0.75, "avg_len": 300.0}
 
     def test_a_rebuild_carries_the_folder_card_points(self, store):
-        store.upsert(SCOPE, _records([60, 80]))
+        upsert(store, SCOPE, _records([60, 80]))
         folders.upsert_folder_card(
             store, SCOPE, {"folder_path": "Gutachten", "abstract": "Gutachten.", "key_facts": []}, [0.1] * DIM
         )

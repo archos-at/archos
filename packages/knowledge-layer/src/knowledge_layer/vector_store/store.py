@@ -20,17 +20,12 @@ from qdrant_client.http.exceptions import UnexpectedResponse
 from .config import REQUEST_TIMEOUT_SECONDS
 from .config import qdrant_api_key
 from .config import qdrant_url
-from .payload import ChunkRecord
-from .payload import build_payload
-from .payload import point_id
 from .schema import ALIASES
 from .schema import BM25_FOLDED_STOPWORDS
 from .schema import BM25_MODEL
 from .schema import BM25_OPTIONS
 from .schema import CHUNK_ID_FIELD
-from .schema import DENSE
 from .schema import DOCUMENT_ID_FIELD
-from .schema import LEXICAL
 from .schema import SCOPE_FIELD
 from .schema import TEXT_FIELD
 from .schema import Physical
@@ -45,7 +40,6 @@ from .scope import scope_filter
 
 logger = logging.getLogger(__name__)
 
-UPSERT_BATCH = 64
 SCROLL_PAGE = 256
 FACET_LIMIT = 100_000
 DELETE_BATCH = 1024
@@ -218,37 +212,6 @@ class QdrantStore:
         if mismatch:
             raise RuntimeError(f"{ALIASES[physical]}: {mismatch}")
         self._verified.add(physical)
-
-    def upsert(
-        self,
-        scope: str,
-        records: Sequence[ChunkRecord],
-        enrichment: Mapping[str, Any] | None = None,
-    ) -> int:
-        usable = [record for record in records if record.embedding is not None and len(record.embedding)]
-        if not usable:
-            return 0
-        alias = self.ensure(scope, len(usable[0].embedding))
-        length = self.bm25_length(scope)
-        for start in range(0, len(usable), UPSERT_BATCH):
-            batch = usable[start : start + UPSERT_BATCH]
-            points = [self._point(scope, record, enrichment, length) for record in batch]
-            with_retry(f"upsert into {scope}", lambda: self.client.upsert(alias, points, wait=True))
-        return len(usable)
-
-    @staticmethod
-    def _point(
-        scope: str,
-        record: ChunkRecord,
-        enrichment: Mapping[str, Any] | None,
-        length: Mapping[str, float] | None = None,
-    ) -> models.PointStruct:
-        vector: dict[str, Any] = {DENSE: [float(value) for value in record.embedding]}
-        if (record.text or "").strip():
-            vector[LEXICAL] = bm25(record.text, length)
-        return models.PointStruct(
-            id=point_id(record.chunk_id), vector=vector, payload=build_payload(scope, record, enrichment)
-        )
 
     def _delete(self, scope: str, *conditions: models.Condition) -> None:
         if not self.exists(scope):
