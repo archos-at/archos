@@ -422,6 +422,7 @@ export const chat = {
     renameAria: 'Rename session — click to edit the title',
     renameTitled: 'Rename “{title}”',
     renameInputAria: 'Session title',
+    renameFailed: 'The new title was not saved.',
   },
   cards: {
     askAbout: {

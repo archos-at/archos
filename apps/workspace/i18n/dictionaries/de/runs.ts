@@ -18,7 +18,6 @@ export const runs: typeof en.runs = {
     interrupted: 'Unterbrochen',
   },
   line: {
-    filing: 'Ergebnis kommt ins Projekt',
     waiting: 'Antworten Sie unten im Verlauf',
     doneFiled: 'Bericht abgelegt in Projekt › Berichte',
     doneInline: 'Der Bericht liegt hier im Verlauf',
@@ -49,15 +48,12 @@ export const runs: typeof en.runs = {
     findings: '{count, plural, one {# Befund} other {# Befunde}}',
   },
   action: {
-    answer: 'Antworten',
-    review: 'Prüfen',
-    openReport: 'Bericht öffnen',
     openInProject: 'Im Projekt anzeigen',
-    retry: 'Erneut starten',
     openInThread: 'Im Verlauf öffnen',
     cancel: 'Abbrechen',
   },
   documents: {
+    listFailed: 'Die Dokumente konnten nicht geladen werden. Versuchen Sie es noch einmal.',
     receiptLabel: 'Für diesen Lauf benannte Unterlagen',
     receipt: '{read} von {total} benannten Unterlagen gelesen',
     unread: 'nicht gelesen',
@@ -71,7 +67,6 @@ export const runs: typeof en.runs = {
     keep: 'Weiterlaufen lassen',
   },
   review: {
-    accepted: 'Angenommen von {name}',
     acceptedAnon: 'Angenommen',
     rejected: 'Zurückgeschickt: {reason}',
     rejectedAnon: 'Zurückgeschickt',

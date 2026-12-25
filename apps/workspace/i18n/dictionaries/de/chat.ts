@@ -427,6 +427,7 @@ export const chat: typeof en.chat = {
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
     renameTitled: '„{title}“ umbenennen',
     renameInputAria: 'Sitzungstitel',
+    renameFailed: 'Der neue Titel wurde nicht gespeichert.',
   },
   cards: {
     askAbout: {

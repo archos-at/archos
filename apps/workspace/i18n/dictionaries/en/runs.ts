@@ -16,7 +16,6 @@ export const runs = {
     interrupted: 'Interrupted',
   },
   line: {
-    filing: 'result goes to the project',
     waiting: 'answer below in the thread',
     doneFiled: 'report filed in Project › Reports',
     doneInline: 'the report is here in the thread',
@@ -47,11 +46,7 @@ export const runs = {
     findings: '{count, plural, one {# finding} other {# findings}}',
   },
   action: {
-    answer: 'Answer',
-    review: 'Review',
-    openReport: 'Open report',
     openInProject: 'Show in project',
-    retry: 'Start again',
     openInThread: 'Open in thread',
     cancel: 'Stop',
   },
@@ -59,6 +54,7 @@ export const runs = {
     receiptLabel: 'Documents named for this task',
     receipt: '{read} of {total} named documents read',
     unread: 'not read',
+    listFailed: 'The documents could not be loaded. Try again.',
     open: 'Open {name}',
   },
   cancel: {
@@ -69,7 +65,6 @@ export const runs = {
     keep: 'Keep running',
   },
   review: {
-    accepted: 'Accepted by {name}',
     acceptedAnon: 'Accepted',
     rejected: 'Sent back: {reason}',
     rejectedAnon: 'Sent back',

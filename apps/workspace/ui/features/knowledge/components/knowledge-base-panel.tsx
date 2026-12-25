@@ -185,9 +185,7 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
     const corpusRequest = getKnowledgeBase()
     const documentsRequest = fetchListingPages<ProjectDocument>(
       `/api/documents?projectId=${encodeURIComponent(projectId)}`
-    )
-      .then(({ documents }) => documents)
-      .catch(() => [] as ProjectDocument[])
+    ).then(({ documents }) => documents)
 
     return Promise.all([corpusRequest, documentsRequest])
       .then(([corpus, docs]) => {

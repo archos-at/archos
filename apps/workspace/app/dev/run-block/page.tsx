@@ -132,28 +132,25 @@ export default function RunBlockPreview(): JSX.Element {
 
             <Panel
               title="Wartet auf Sie"
-              note={PRODUCT_NAME + " hat eine Rückfrage. Der Block öffnet sich von selbst, die Zeile sagt, wo geantwortet wird, „Antworten“ ist die eine Aktion im Stand und „Abbrechen“ steht leise daneben. Die Uhr läuft weiter: gewartet wird auf die Person, nicht auf " + PRODUCT_NAME + "."}
+              note={PRODUCT_NAME + " hat eine Rückfrage. Der Block öffnet sich von selbst, die Zeile sagt, wo geantwortet wird, und „Abbrechen“ steht leise im Stand. Die Uhr läuft weiter: gewartet wird auf die Person, nicht auf " + PRODUCT_NAME + "."}
             >
               <RunBlock
                 ledger={RUN_WAITING}
                 title="Stellplatznachweis für die Einreichung"
                 projectId={PROJECT}
-                onAnswer={() => {}}
                 onCancel={() => {}}
               />
             </Panel>
 
             <Panel
-              title="Fertig, aufgeklappt — mit Datei und Freigabe"
-              note="Die Spur ist voll und grün, die Zeile sagt in vier Wörtern, wo der Bericht liegt. Darunter die Akte jeder Phase mit ihrer Dauer und, in den Worten der Prüferin, wer ihn angenommen hat. „Bericht öffnen“ ist die Aktion, weil schon beurteilt wurde."
+              title="Fertig — angenommen"
+              note="Die Spur ist voll und grün, die Zeile sagt in vier Wörtern, wo der Bericht liegt. Darunter, dass er angenommen wurde; aufgeklappt die Akte jeder Phase mit ihrer Dauer."
             >
               <RunBlock
                 ledger={RUN_DONE}
                 title={TITLE}
                 projectId={PROJECT}
-                defaultOpen
-                review={{ decision: 'accepted', by: 'Anna Berger' }}
-                reportHref="#bericht"
+                review={{ decision: 'accepted' }}
               />
             </Panel>
 
@@ -167,10 +164,8 @@ export default function RunBlockPreview(): JSX.Element {
                 projectId={PROJECT}
                 review={{
                   decision: 'rejected',
-                  by: 'Maria Huber',
                   reason: 'Die Fluchtweglänge im Atrium fehlt; OIB 2.3 gilt hier, nicht 2.',
                 }}
-                reportHref="#bericht"
               />
             </Panel>
 
@@ -178,7 +173,7 @@ export default function RunBlockPreview(): JSX.Element {
               title="Fehlgeschlagen"
               note="Der Grund steht in der Statuszeile selbst, rot gedämpft — ein Fehlschlag, den man erst aufklappen muss, wird nicht gelesen. Die Spur hält an: das nächste Segment ist gestrichelt statt gefüllt, in derselben Farbe. Was bis dahin fertig war, steht im Block, damit niemand die Recherche ein zweites Mal beauftragt."
             >
-              <RunBlock ledger={RUN_FAILED} title={TITLE} projectId={PROJECT} onRetry={() => {}} />
+              <RunBlock ledger={RUN_FAILED} title={TITLE} projectId={PROJECT} />
             </Panel>
 
             <Panel
@@ -200,8 +195,6 @@ export default function RunBlockPreview(): JSX.Element {
                 ledger={RUN_INTERRUPTED}
                 title={TITLE}
                 projectId={PROJECT}
-                defaultOpen
-                reviewHref="#pruefen"
               />
             </Panel>
 

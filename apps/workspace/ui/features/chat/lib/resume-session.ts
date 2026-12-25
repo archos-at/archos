@@ -46,7 +46,7 @@ export interface ArrivalState {
   lastChatBySide: Readonly<Record<string, string>>
 }
 
-export function openOnSide(
+function openOnSide(
   state: Pick<ArrivalState, 'currentConversation' | 'currentUserId'>,
   side: string | null | undefined
 ): string | null {

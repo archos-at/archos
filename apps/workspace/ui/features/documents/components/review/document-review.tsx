@@ -525,7 +525,6 @@ export function DocumentReviewMode({
                 focus={focus}
                 onViewport={onViewport}
                 toolbarLead={touch ? undefined : (meeting.bar ?? (sheet.drawing ? toolsPalette('icons') : round.withKey(toolsPalette(intro ? 'intro' : 'icons'))))}
-                toolbarLeadFirst={sheet.drawing}
                 controls={sheet.drawing ? 'compact' : 'full'}
                 toolbarZoomLead={sheet.drawing && !touch ? <ScaleControl chip calibration={calibration} page={viewPage ?? 1} estimatedRatio={pageWideRatio(review.tape.scaleOf(viewPage ?? 1))} /> : undefined}
                 toolbarTrail={sheet.drawing && !touch && !meeting.bar ? round.keyButton : undefined}
