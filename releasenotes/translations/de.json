@@ -9564,6 +9564,10 @@
     "de": "Die Konformitätsprüfung nimmt Anforderungen jetzt nur aus den Richtlinien und Nachweise nur aus Ihren eigenen Unterlagen, einschließlich des Büroarchivs. Eine Anforderung gilt nicht mehr als nachgewiesen, bloß weil die Richtlinie sie nennt."
   },
   {
+    "en": "The confidence shown with an answer no longer claims that a 3D model was not read when ARCHOS had read it for this answer or earlier in the conversation.",
+    "de": "Die bei einer Antwort angezeigte Konfidenz zeigt nicht mehr an, dass ein 3D-Modell nicht eingelesen wurde, wenn ARCHOS es für diese Antwort oder bereits früher im Gespräch eingelesen hat."
+  },
+  {
     "en": "The confidence under an answer is now a check of the whole answer against everything Piloti read for it, and the chip names the statements nothing backs or a source contradicts. A listing of your files or an answer drawn from the project details no longer shows low confidence for a suggested next step.",
     "de": "Die Konfidenz unter einer Antwort prüft jetzt die gesamte Antwort anhand aller Inhalte, die Piloti dafür gelesen hat. Der Chip kennzeichnet Aussagen, die unbelegt sind oder denen eine Quelle widerspricht. Eine Dateiliste oder eine Antwort auf Basis der Projektdetails zeigt bei einem vorgeschlagenen nächsten Schritt nicht mehr eine niedrige Konfidenz an."
   },
@@ -11034,6 +11038,10 @@
   {
     "en": "The website shows sharp photos and screenshots in their true colours, a new film about how the workspace finds your office's knowledge, and calmer motion as you scroll. The blog is sorted into product features, practice and technology, and every article has its own cover drawing.",
     "de": "Die Website zeigt scharfe Fotos und Screenshots in ihren Originalfarben, einen neuen Film darüber, wie der Workspace das Wissen Ihres Büros findet, und ruhigere Animationen beim Scrollen. Der Blog ist in Produktfunktionen, Praxis und Technologie gegliedert, und jeder Artikel hat eine eigene Titelillustration."
+  },
+  {
+    "en": "The website's comparison has a tenth task, rooms and dimensions: which programs measure in a plan or a model. It leads with the six tasks only ARCHOS covers together and says how ARCHOS reads a whole project.",
+    "de": "Der Vergleich auf der Website umfasst eine zehnte Aufgabe: Räume und Maße – welche Programme in einem Plan oder Modell messen. Er stellt die sechs Aufgaben in den Vordergrund, die nur ARCHOS gemeinsam abdeckt, und zeigt, wie ARCHOS ein ganzes Projekt ausliest."
   },
   {
     "en": "The website's home page follows the new design more closely: two-column introductions, headlines that break evenly, a calmer header without the scroll line, and call-to-action buttons that sit side by side on most phones.",
