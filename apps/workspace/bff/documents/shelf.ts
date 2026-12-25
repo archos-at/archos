@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { documents } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 
@@ -79,6 +79,15 @@ export function outsideTheBin(): SQL {
 
 export function shelfDocumentWhere(shelf: DocumentShelf, organizationId: string): SQL {
   return and(shelfDocumentsOf(shelf, organizationId), outsideTheBin()) as SQL
+}
+
+export function documentsOnShelves(shelves: readonly DocumentShelf[], organizationId: string): SQL {
+  const projectIds = shelves.flatMap((shelf) => (shelf.kind === 'project' ? [shelf.projectId] : []))
+  const onOne = or(
+    projectIds.length > 0 ? and(eq(documents.scope, 'project'), inArray(documents.projectId, projectIds)) : undefined,
+    ...shelves.filter((shelf) => shelf.kind !== 'project').map((shelf) => shelfDocumentsOf(shelf, organizationId)),
+  )
+  return and(eq(documents.organizationId, organizationId), onOne ?? sql`false`, outsideTheBin()) as SQL
 }
 
 export function shelfFoldersOf(shelf: DocumentShelf, organizationId: string): SQL {

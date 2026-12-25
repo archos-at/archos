@@ -4,16 +4,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('./test-operations')
-  return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, fakeCatalog } = await import('./test-operations')
+  return fakeCatalog(FAKE_OPERATIONS)
 })
 
+import { BACKEND_OPERATIONS } from './backend-operations'
 import { FAKE_OPERATIONS } from './test-operations'
 import {
   RENAMED_BACKEND_OPERATIONS,
+  backendInputOf,
   SENSITIVE_SCOPE,
   SENSITIVE_SCOPE_ENFORCED_BY_WORKOS,
   callDecision,
@@ -27,6 +26,7 @@ import {
   visibleOperations,
 } from './policy'
 import type { AgentPrincipal } from './principal'
+import { earnedGrant } from './sensitive-grant'
 
 const session = {
   userId: 'user_1',
@@ -40,8 +40,8 @@ const session = {
   featureFlags: null,
 }
 
-const person = (scopes: string[] = []): AgentPrincipal => ({ actor: 'external_agent', session, clientId: 'c', scopes })
-const inProduct: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
+const person = (scopes: string[] = []): AgentPrincipal => ({ actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes })
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [] }
 const op = (name: string) => FAKE_OPERATIONS.find((candidate) => candidate.name === name)!
 
 describe('callDecision', () => {
@@ -58,6 +58,22 @@ describe('callDecision', () => {
     expect(callDecision(inProduct, op('project-member-add'))).toBe('propose')
     expect(callDecision(inProduct, op('project-delete'))).toBe('propose')
     expect(callDecision(inProduct, op('project-folder-access-set'))).toBe('propose')
+  })
+
+  it('runs a write the exposure config lets the in-product agent make directly (agentWrites: direct)', () => {
+    const mark = { ...op('project-member-add'), name: 'annotation-create' }
+    expect(callDecision(inProduct, mark)).toBe('run')
+    expect(callDecision(person(), mark)).toBe('run')
+    expect(callDecision(inProduct, { ...mark, name: 'task-create' })).toBe('propose')
+  })
+
+  it('lets the in-product agent fork a draft and replace its text, and leaves filing and review to the person', () => {
+    const write = op('project-member-add')
+    expect(callDecision(inProduct, { ...write, name: 'document-version-fork' })).toBe('run')
+    expect(callDecision(inProduct, { ...write, name: 'document-version-content-replace' })).toBe('run')
+    for (const name of ['document-version-publish', 'document-version-submit', 'document-version-approve', 'document-revision-upload']) {
+      expect(callDecision(inProduct, { ...write, name }), name).toBe('propose')
+    }
   })
 })
 
@@ -124,48 +140,92 @@ describe('visibleOperations', () => {
   })
 })
 
-describe('the guards on a sensitive operation (ADR-0122)', () => {
-  const optedIn = (sensitiveOptIns: AgentPrincipal['sensitiveOptIns'], scopes = [SENSITIVE_SCOPE]): AgentPrincipal => ({
-    ...person(scopes),
-    sensitiveOptIns,
+describe('the guards on a sensitive operation (ADR-0122, ADR-0225)', () => {
+  const granted = (sensitiveGrant: AgentPrincipal['sensitiveGrant']): AgentPrincipal => ({ ...person([SENSITIVE_SCOPE]), sensitiveGrant })
+
+  it('earns a class only from the organization’s opt-in, the scope, and the scope enforced', () => {
+    expect(earnedGrant(['access'], [SENSITIVE_SCOPE], true)).toEqual(['access'])
+    expect(earnedGrant(['access', 'secret'], [SENSITIVE_SCOPE], true)).toEqual(['access', 'secret'])
+    expect(earnedGrant([], [SENSITIVE_SCOPE], true)).toEqual([])
+    expect(earnedGrant(['access'], [], true)).toEqual([])
+    expect(earnedGrant(['access'], [SENSITIVE_SCOPE], false)).toEqual([])
   })
 
-  it('needs the organization’s opt-in for that class, the scope, and the scope enforced', () => {
-    expect(maySeeSensitive(optedIn(['access']), 'access', true)).toBe(true)
-    expect(maySeeSensitive(optedIn(['access']), 'secret', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(['secret']), 'secret', true)).toBe(true)
-    expect(maySeeSensitive(optedIn([]), 'access', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(undefined), 'access', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(['access'], []), 'access', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(['access']), 'access', false)).toBe(false)
+  it('is off by default: an opted-in organization’s token with the scope earns nothing until WorkOS enforces it', () => {
+    expect(earnedGrant(['access', 'secret'], [SENSITIVE_SCOPE])).toEqual([])
   })
 
-  it('is off by default: an opted-in organization’s agent with the scope sees nothing until WorkOS enforces it', () => {
-    expect(canSee(optedIn(['access', 'secret']), op('project-folder-access-set'))).toBe(false)
+  it('shows a sensitive operation only to a call that earned its class', () => {
+    expect(maySeeSensitive(granted(['access']), 'access')).toBe(true)
+    expect(maySeeSensitive(granted(['access']), 'secret')).toBe(false)
+    expect(maySeeSensitive(granted([]), 'access')).toBe(false)
+    expect(maySeeSensitive(granted(undefined), 'access')).toBe(false)
+    expect(canSee(granted(['access', 'secret']), op('project-folder-access-set'))).toBe(true)
+    expect(canSee(person([SENSITIVE_SCOPE]), op('project-folder-access-set'))).toBe(false)
   })
 
-  it('never lets the in-product agent see one, whatever its principal claims', () => {
-    const claiming: AgentPrincipal = { ...inProduct, scopes: [SENSITIVE_SCOPE], sensitiveOptIns: ['access', 'secret'] }
-    expect(maySeeSensitive(claiming, 'access', true)).toBe(false)
-    expect(canSee(claiming, op('project-folder-access-set'))).toBe(false)
+  it('gives a turn credential no grant, so the in-product agent sees none', () => {
+    expect(inProduct.sensitiveGrant).toBeUndefined()
+    expect(canSee(inProduct, op('project-folder-access-set'))).toBe(false)
   })
 })
 
 describe('backend operations', () => {
-  it('are shown to a person and hidden from the in-product agent, which has them as native tools', () => {
-    expect(visibleBackendOperations(person()).map((o) => o.name)).toContain('knowledge-search')
-    expect(findVisibleBackendOperation(person(), 'knowledge-search')?.name).toBe('knowledge-search')
-    expect(visibleBackendOperations(inProduct)).toEqual([])
-    expect(findVisibleBackendOperation(inProduct, 'knowledge-search')).toBeUndefined()
+  it('offer the in-product agent every one, since it holds none as a native tool', () => {
+    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual([
+      'knowledge-search',
+      'passage-read',
+      'files-browse',
+      'document-look',
+      'ifc-measure',
+      'dxf-measure',
+      'law-lookup',
+    ])
+    expect(findVisibleBackendOperation(inProduct, 'law-lookup')?.name).toBe('law-lookup')
   })
 
   it('answer to a renamed one’s old name for one release, without listing it under that name', () => {
     expect(findVisibleBackendOperation(person(), 'knowledge-image-view')?.name).toBe('document-look')
     expect(visibleBackendOperations(person()).map((o) => o.name)).not.toContain('knowledge-image-view')
-    expect(findVisibleBackendOperation(inProduct, 'knowledge-image-view')).toBeUndefined()
+    expect(findVisibleBackendOperation(inProduct, 'knowledge-image-view')?.name).toBe('document-look')
+    expect(findVisibleBackendOperation(person(), 'files-list')?.name).toBe('files-browse')
     for (const current of Object.values(RENAMED_BACKEND_OPERATIONS)) {
       expect(visibleBackendOperations(person()).map((o) => o.name)).toContain(current)
     }
+  })
+
+  it('take their arguments in the parts every other operation has, or beside them', () => {
+    const flat = { query: 'OIB 2', shelf: 'base', excerpts: 8 }
+    expect(backendInputOf('knowledge-search', { body: flat })).toEqual(flat)
+    expect(backendInputOf('knowledge-search', { query: flat })).toEqual(flat)
+    expect(backendInputOf('knowledge-search', { body: { query: 'OIB 2', excerpts: 1 }, shelf: 'base', excerpts: 8 })).toEqual(flat)
+    expect(backendInputOf('knowledge-search', flat)).toEqual(flat)
+    expect(backendInputOf('files-list', { body: { folder: 'Pläne' } })).toEqual(backendInputOf('files-list', { folder: 'Pläne' }))
+  })
+
+  it('name no argument of their own that is an object called params, query or body', () => {
+    for (const op of BACKEND_OPERATIONS) {
+      const properties = (op.inputSchema.properties ?? {}) as Record<string, { type?: unknown }>
+      for (const part of ['params', 'query', 'body']) expect(properties[part]?.type ?? 'string', `${op.name}.${part}`).toBe('string')
+    }
+  })
+
+  it('carry an old files-list input to the files-browse value that does the same', () => {
+    expect(backendInputOf('files-list', { view: 'tree', folder: 'Einreichung/', depth: 3 })).toEqual({ how: 'tree', path: 'Einreichung', depth: 3 })
+    expect(backendInputOf('files-list', { revisions_of: 'EP-01.pdf', compare_to: 'previous' })).toEqual({
+      how: 'revisions',
+      path: 'EP-01.pdf',
+      compare_to: 'previous',
+    })
+    expect(backendInputOf('files-list', { revisions_of: 'EP-01.pdf', folder: 'Pläne' })).toEqual({ how: 'revisions', path: 'Pläne/EP-01.pdf' })
+    expect(backendInputOf('files-list', { name_contains: 'Grundriss', sort: 'newest' })).toEqual({
+      offset: 0,
+      name_contains: 'Grundriss',
+      sort: 'newest',
+      how: 'list',
+    })
+    expect(backendInputOf('files-list', {})).toEqual({ offset: 0, how: 'list' })
+    expect(backendInputOf('files-browse', { how: 'list' })).toEqual({ how: 'list' })
   })
 
   it('are not on the platform door: they read an office’s workspace', () => {

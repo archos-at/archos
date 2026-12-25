@@ -22,10 +22,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"
@@ -58,10 +61,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "policy"
@@ -98,10 +104,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "policy"
@@ -127,7 +136,26 @@
         },
         "sheet": null,
         "document": null,
-        "permit": null
+        "permit": null,
+        "references": [
+          {
+            "kind": "norm",
+            "key": "oib-rl 2",
+            "label": "OIB-Richtlinie 2",
+            "pages": [
+              1,
+              3
+            ]
+          }
+        ],
+        "capture": {
+          "captured_at": "2026-08-27T10:15:30+02:00",
+          "position": {
+            "latitude": 48.208367,
+            "longitude": 16.366667
+          },
+          "camera": "Apple iPhone 15"
+        }
       },
       "searchable_passages": 7,
       "progress": null,
@@ -155,10 +183,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "released"
@@ -195,10 +226,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"
@@ -231,10 +265,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "policy"
@@ -286,10 +323,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"
@@ -324,10 +364,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"
@@ -362,10 +405,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"
@@ -400,10 +446,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"
@@ -438,10 +487,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"
@@ -476,10 +528,13 @@
           "project": null,
           "written_by_agent": null,
           "filed_mail": false,
+          "mail_thread": null,
+          "mail_origin": null,
           "tags": null,
           "topics": null,
           "type_tag": null,
-          "superseded": false
+          "superseded": false,
+          "added": null
         },
         "screening": {
           "check": "off"

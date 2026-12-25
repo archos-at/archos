@@ -1,0 +1,13 @@
+---
+# area: projects
+# date: 2026-12-22
+improvements:
+  - >
+    A colleague who is not in a project yet now reads that the office already
+    works on projects and whom to ask to be added.
+  - >
+    The inbox tells you when you were added to a project or your role in it
+    changed, with a link to the project and what you may do there.
+  - >
+    When you add a member, the form shows what the chosen role can and cannot
+    do, above all that a viewer cannot ask ARCHOS.

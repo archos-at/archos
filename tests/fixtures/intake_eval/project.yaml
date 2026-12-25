@@ -1,4 +1,4 @@
-# The intake eval's fixture project (scripts/intake_eval, `task be:eval:intake`).
+# The intake eval's fixture project (evals/intake, `task be:eval:intake`).
 #
 # An Aufstockung of a Gründerzeit-Wohnhaus in Wien-Ottakring, as the folder an
 # office would drop on the setup page: ten documents, each as the reading

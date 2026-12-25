@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { diffBimCompliance } from './compliance-diff'
+import { diffBimCompliance, renderBimComplianceDiff } from './compliance-diff'
 import { runBimRules, element, STOREYS } from './rules.fixtures'
 
 describe('diffBimCompliance', () => {
@@ -54,8 +55,17 @@ describe('diffBimCompliance', () => {
     ).toBe('undecidable')
   })
 
-  it('says nothing about the rules that did not move', () => {
-    expect(diffBimCompliance(runOn('REI 90'), runOn('REI 90'))).toEqual([])
+  it('says a rule with its first elements cannot be decided, not that a value was lost', () => {
+    const changes = diffBimCompliance(runBimRules([], facts), runOn(null))
+    const fire = changes.find((change) => change.ruleId === 'oib2-fire-resistance-load-bearing')
+    expect(fire?.trend).toBe('undecidable')
+    expect(renderBimComplianceDiff(changes)).not.toContain('entfallen')
+  })
+
+  it('reports a rule whose elements the revision removed', () => {
+    const changes = diffBimCompliance(runOn('REI 30'), runBimRules([], facts))
+    expect(changes.find((change) => change.ruleId === 'oib2-fire-resistance-load-bearing')?.trend).toBe('gone')
+    expect(renderBimComplianceDiff(changes)).toContain('nichts mehr zu prüfen (0/1/0 → 0/0/0')
   })
 
   it('surfaces a change of scale within the same verdict', () => {

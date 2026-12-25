@@ -4,38 +4,35 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
 import type { RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
+import type { Document } from '@/lib/db/schema/documents'
+import { withTenant } from '@/lib/db/tenant-context'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { AWAITING_DECLARATION, IN_FLIGHT_DOCUMENT_STATUSES } from '@/lib/documents/document-status'
+import { findOpenJobId } from '@/lib/jobs-queue/repository'
+import { storedFilingChoice } from '@/lib/documents/filing-choice'
+import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
+import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
-import { planRevisionChanges, queueRevisionChanges } from './changes-queue'
+import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
+import { planRevisionChanges, queueRevisionChanges, type RevisionChangesRequest } from './changes-queue'
 import {
   alignByPointsRequestSchema,
   comparisonReasonSchema,
+  WORTH_ANOTHER_RUN,
   type AlignByPointsResponse,
   type AnswerView,
   type ChangeView,
+  type CompareAgainResponse,
+  type ComparisonStatus,
   type ComparisonView,
   type RevisionChangesResponse,
   type RevisionFactsView,
 } from './changes-wire'
-import { listComparisons, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
+import { findComparison, findCurrentPair, listPairComparisons, listShownPages, pickComparisonPoints, releasePickedPages, type ComparisonPair } from './comparisons-repository'
 import { listChanges } from './revision-changes-repository'
 import { listBulkNotes } from './repository'
 import { bulkNoteView } from './service'
-
-const pairKey = (row: RevisionComparisonRow): string =>
-  `${row.versionId ?? ''}:${row.olderDocumentId}:${row.olderVersionId ?? ''}`
-
-/** The pages of the newest comparison of the sheet as it is now: one pair of revisions, every page of it. */
-export function currentComparisons(
-  rows: readonly RevisionComparisonRow[],
-  publishedVersionId: string | null
-): RevisionComparisonRow[] {
-  const ofNow = publishedVersionId ? rows.filter((row) => row.versionId === publishedVersionId) : [...rows]
-  const newest = [...ofNow].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
-  if (!newest) return []
-  return ofNow.filter((row) => pairKey(row) === pairKey(newest)).sort((a, b) => a.page - b.page)
-}
 
 export function comparisonView(row: RevisionComparisonRow): ComparisonView {
   return {
@@ -127,29 +124,107 @@ async function revisionFacts(
   }
 }
 
+export function unlistedOf(rows: readonly RevisionComparisonRow[], changes: readonly ChangeView[]): number {
+  const listed = new Map<string, number>()
+  for (const change of changes) listed.set(change.comparisonId, (listed.get(change.comparisonId) ?? 0) + 1)
+  return rows
+    .filter((row) => row.state === 'aligned')
+    .reduce((sum, row) => sum + Math.max(0, row.differences - row.leftOut - (listed.get(row.id) ?? 0)), 0)
+}
+
+export const ASK_AGAIN_SECONDS: Record<ComparisonStatus, number | null> = { compared: null, none: null, comparing: 30, reading: 60 }
+
+export function comparisonStatus(facts: { compared: boolean; comparing: boolean; reading: boolean }): ComparisonStatus {
+  if (facts.comparing) return 'comparing'
+  if (facts.compared) return 'compared'
+  return facts.reading ? 'reading' : 'none'
+}
+
+async function comparisonRunning(organizationId: string, doc: Document): Promise<boolean> {
+  const matching = { documentId: doc.id, ...(doc.publishedVersionId ? { versionId: doc.publishedVersionId } : {}) }
+  return (await withTenant({ organizationId }, () => findOpenJobId({ kind: 'revision_changes', organizationId, matching }))) !== null
+}
+
+async function awaitsReading(organizationId: string, doc: Document): Promise<boolean> {
+  const unread = doc.status === AWAITING_DECLARATION || IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status)
+  if (!unread) return false
+  if (storedFilingChoice(doc)?.revisionOfId) return true
+  if (!doc.publishedVersionId) return false
+  const version = await findDocumentVersion(doc.publishedVersionId, doc.id, organizationId)
+  return (version?.versionNumber ?? 1) > 1
+}
+
+export interface ComparedRevision {
+  status: ComparisonStatus
+  askAgainInSeconds: number | null
+  current: RevisionComparisonRow[]
+  changes: ChangeView[]
+  unlisted: number
+  pagesCut: boolean
+}
+
+export async function comparedRevision(organizationId: string, doc: Document): Promise<ComparedRevision> {
+  const pair = await findCurrentPair(organizationId, doc.id, doc.publishedVersionId ?? null)
+  const { pages: current, cut: pagesCut } = pair ? await listShownPages(pair) : { pages: [], cut: false }
+  const [changes, comparing, reading] = await Promise.all([
+    changesOf(organizationId, current),
+    comparisonRunning(organizationId, doc),
+    current.length > 0 ? false : awaitsReading(organizationId, doc),
+  ])
+  const status = comparisonStatus({ compared: current.length > 0, comparing, reading })
+  return { status, askAgainInSeconds: ASK_AGAIN_SECONDS[status], current, changes, unlisted: unlistedOf(current, changes), pagesCut }
+}
+
 export async function readRevisionChanges(session: AuthorizedSession, documentId: string): Promise<RevisionChangesResponse> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  const [rows, bulkNotes] = await Promise.all([
-    listComparisons(session.organizationId, doc.id),
+  const [compared, bulkNotes] = await Promise.all([
+    comparedRevision(session.organizationId, doc),
     listBulkNotes(session.organizationId, doc.id),
   ])
-  const current = currentComparisons(rows, doc.publishedVersionId ?? null)
+  const { current } = compared
   return {
+    status: compared.status,
+    askAgainInSeconds: compared.askAgainInSeconds,
+    unlisted: compared.unlisted,
+    pagesCut: compared.pagesCut,
     comparisons: current.map(comparisonView),
-    changes: await changesOf(session.organizationId, current),
+    changes: compared.changes,
     answers: answersOf(current),
     revision: await revisionFacts(session, doc.id, current[0]),
     bulkNotes: bulkNotes.map(bulkNoteView),
   }
 }
 
+type Older = Pick<RevisionChangesRequest, 'olderDocumentId' | 'olderVersionId'>
+
+async function olderSideOf(session: AuthorizedSession, doc: Document, pair: ComparisonPair | null): Promise<Older | null> {
+  if (pair) return { olderDocumentId: pair.olderDocumentId, olderVersionId: pair.olderVersionId }
+  const version = doc.publishedVersionId ? await findDocumentVersion(doc.publishedVersionId, doc.id, session.organizationId) : null
+  if (version && version.versionNumber > 1) return { olderDocumentId: doc.id }
+  const [older] = (await loadRevisionLinks(session, [doc], await shelfReaderFor(session, doc))).get(doc.id)?.supersedes ?? []
+  return older ? { olderDocumentId: older.id } : null
+}
+
+/** A comparison that broke off or never came is asked for again; one that ended with an answer is not. */
+export async function compareAgain(session: AuthorizedSession, documentId: string): Promise<CompareAgainResponse> {
+  const { organizationId, userId, email } = session
+  const doc = await requireWritableDocument(session, documentId)
+  const pair = await findCurrentPair(organizationId, doc.id, doc.publishedVersionId ?? null)
+  const broke = pair !== null && (await listPairComparisons(pair)).some((row) => row.state === 'failed' && comparisonView(row).reasons.some(({ reason }) => WORTH_ANOTHER_RUN.has(reason)))
+  if (pair && !broke) throw new ConflictError('This comparison has ended; another run would find the same.')
+  const older = await olderSideOf(session, doc, pair)
+  const job = older && planRevisionChanges({ organizationId, actorUserId: userId, actorEmail: email ?? null, documentId: doc.id, versionId: doc.publishedVersionId ?? null, ...older })
+  if (!job) throw new ConflictError('There is no earlier revision to compare this drawing with.')
+  return { queued: await queueRevisionChanges({ ...job, priority: BFF_JOB_PRIORITY.interactive }) }
+}
+
 /** A page the comparison could not align: the two grid points a person picked on each revision, and the job runs again. */
 export async function alignByPoints(session: AuthorizedSession, documentId: string, body: unknown): Promise<AlignByPointsResponse> {
   const parsed = alignByPointsRequestSchema.parse(body)
   const doc = await requireWritableDocument(session, documentId)
-  const current = currentComparisons(await listComparisons(session.organizationId, doc.id), doc.publishedVersionId ?? null)
-  const page = current.find((row) => row.page === parsed.page)
-  if (!page || page.state !== 'failed') throw new ConflictError('This page is not waiting for points to align it.')
+  const pair = await findCurrentPair(session.organizationId, doc.id, doc.publishedVersionId ?? null)
+  const page = pair && (await findComparison(pair, parsed.page))
+  if (!pair || page?.state !== 'failed') throw new ConflictError('This page is not waiting for points to align it.')
   const points = { older: parsed.older, newer: parsed.newer }
   const picked = await pickComparisonPoints({
     organizationId: session.organizationId,
@@ -158,13 +233,6 @@ export async function alignByPoints(session: AuthorizedSession, documentId: stri
     pointsBy: session.userId,
   })
   if (!picked) throw new ConflictError('The comparison changed in the meantime.')
-  const pair = {
-    organizationId: session.organizationId,
-    documentId: doc.id,
-    versionId: picked.versionId,
-    olderDocumentId: picked.olderDocumentId,
-    olderVersionId: picked.olderVersionId,
-  }
   const job = planRevisionChanges({ ...pair, actorUserId: session.userId, actorEmail: session.email ?? null }, { page: parsed.page, points })
   let queued = false
   try {

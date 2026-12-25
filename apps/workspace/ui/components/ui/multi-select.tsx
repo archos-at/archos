@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Check, ChevronDown, X } from 'lucide-react'
 
+import { PresentChips } from '@/components/motion/presence-list'
 import { cn } from '@/lib/utils'
 import { Chip } from '@/components/ui/chip'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -109,26 +110,28 @@ function MultiSelect({
             className
           )}
         >
-          {shown.map((entry) => {
-            const name = nameOf(entry)
-            return (
-              <Chip key={entry} variant="secondary" className="max-w-full gap-0.5 pr-0.5" data-slot="multi-select-chip">
-                <span className="truncate">{name}</span>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => remove(entry)}
-                  aria-label={removeLabel(name)}
-                  className={cn(
-                    'text-muted-foreground hover:bg-hover hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control outline-none',
-                    FOCUS_RING
-                  )}
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
-              </Chip>
-            )
-          })}
+          <PresentChips>
+            {shown.map((entry) => {
+              const name = nameOf(entry)
+              return (
+                <Chip key={entry} variant="secondary" className="max-w-full gap-0.5 pr-0.5" data-slot="multi-select-chip">
+                  <span className="truncate">{name}</span>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => remove(entry)}
+                    aria-label={removeLabel(name)}
+                    className={cn(
+                      'text-muted-foreground hover:bg-hover hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control',
+                      FOCUS_RING
+                    )}
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </Chip>
+              )
+            })}
+          </PresentChips>
           {hidden > 0 ? (
             <Chip asChild variant="muted" interactive>
               <button type="button" disabled={disabled} onClick={() => setOpen(true)}>
@@ -148,7 +151,7 @@ function MultiSelect({
               aria-haspopup="listbox"
               aria-label={label}
               className={cn(
-                'text-muted-foreground flex min-h-7 flex-1 items-center justify-between gap-2 rounded-control px-1.5 text-left outline-none disabled:cursor-not-allowed',
+                'text-muted-foreground flex min-h-7 flex-1 items-center justify-between gap-2 rounded-control px-1.5 text-left disabled:cursor-not-allowed',
                 value.length === 0 ? 'min-w-16' : 'min-w-6 justify-end',
                 'pointer-coarse:min-h-11'
               )}
@@ -160,6 +163,7 @@ function MultiSelect({
         </div>
       </PopoverAnchor>
       <PopoverContent
+        anchoredOnPhone
         align="start"
         className="w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-2rem)] rounded-surface p-0"
         collisionPadding={16}

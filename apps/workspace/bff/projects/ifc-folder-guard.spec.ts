@@ -23,7 +23,6 @@ import {
   assertFolderMoveKeepsIfcOpen,
   assertIfcMayBeFiledIn,
   assertRestrictionKeepsIfcOpen,
-  subtreeOf,
 } from './ifc-folder-guard'
 
 const TREE: AccessFolder[] = [
@@ -115,12 +114,5 @@ describe('assertFolderMoveKeepsIfcOpen', () => {
     vi.mocked(projectHasCustomFolders).mockResolvedValue(false)
     await expect(assertFolderMoveKeepsIfcOpen('org-1', 'proj-1', 'modelle', 'plaene')).resolves.toBeUndefined()
     expect(listProjectFolderTree).not.toHaveBeenCalled()
-  })
-})
-
-describe('subtreeOf', () => {
-  it('is the folder and everything below it', () => {
-    expect(subtreeOf(TREE, 'modelle').sort()).toEqual(['modelle', 'modelle-archiv'])
-    expect(subtreeOf(TREE, 'plaene')).toEqual(['plaene'])
   })
 })

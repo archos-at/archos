@@ -17,8 +17,8 @@ RAN: list[str] = []
 
 
 @tool(description="Search the web.")
-def web_search_tool(query: str) -> str:
-    RAN.append(f"web_search_tool:{query}")
+def web_search(query: str) -> str:
+    RAN.append(f"web_search:{query}")
     return f"Web-Treffer zu: {query}"
 
 
@@ -34,7 +34,7 @@ def emit_card(kind: str) -> str:
     return "Karte erstellt"
 
 
-_TOOLS = [web_search_tool, knowledge_search, emit_card]
+_TOOLS = [web_search, knowledge_search, emit_card]
 
 _ANSWER = AIMessage(content="Die Antwort [1].")
 
@@ -44,7 +44,7 @@ def _registry():
     reset_registry()
     populate_from_config(
         [
-            {"id": "web_search", "name": "Web-Suche", "description": "Search the web.", "tools": ["web_search_tool"]},
+            {"id": "web_search", "name": "Web-Suche", "description": "Search the web.", "tools": ["web_search"]},
             {
                 "id": "knowledge_layer",
                 "name": "Wissensbasis",
@@ -54,10 +54,8 @@ def _registry():
         ]
     )
     RAN.clear()
-    turn_status._retrieval_round.set(None)
     yield
     reset_registry()
-    turn_status._retrieval_round.set(None)
 
 
 def _rounds(*script: AIMessage) -> tuple[DeepRounds, ScriptedChatModel]:
@@ -67,20 +65,22 @@ def _rounds(*script: AIMessage) -> tuple[DeepRounds, ScriptedChatModel]:
 
 class TestTheCallIsRefusedNotRemoved:
     async def test_a_call_to_a_switched_off_source_does_not_run_and_the_tool_stays_bound(self):
-        rounds, model = _rounds(batch(call("web_search_tool", "w", query="OIB 2")), _ANSWER)
+        rounds, model = _rounds(batch(call("web_search", "w", query="OIB 2")), _ANSWER)
 
         run = await rounds.turn(disabled={"web_search"})
 
         assert RAN == []
-        assert model.calls[0]["bound_tools"] == ["web_search_tool", "knowledge_search", "emit_card"]
+        assert model.calls[0]["bound_tools"] == ["web_search", "knowledge_search", "emit_card"]
         answer = run.answer_for("w")
         assert "Web-Suche" in answer
         assert "switched off" in answer
         assert "was not consulted" in answer
+        assert "not switched off still run" in answer, "the refusal stops this source, not the research"
+        assert "what you already have" not in answer
 
     async def test_the_rest_of_the_round_still_runs(self):
         rounds, _ = _rounds(
-            batch(call("web_search_tool", "w", query="OIB 2"), call("knowledge_search", "k", query="OIB 2")), _ANSWER
+            batch(call("web_search", "w", query="OIB 2"), call("knowledge_search", "k", query="OIB 2")), _ANSWER
         )
 
         run = await rounds.turn(disabled={"web_search"})
@@ -111,7 +111,7 @@ class TestTheCallIsRefusedNotRemoved:
 
 class TestTheRecord:
     async def test_a_refused_round_announces_no_retrieval(self, emitted):
-        rounds, _ = _rounds(batch(call("web_search_tool", "w", query="OIB 2")), _ANSWER)
+        rounds, _ = _rounds(batch(call("web_search", "w", query="OIB 2")), _ANSWER)
 
         run = await rounds.turn(disabled={"web_search"})
 
@@ -120,7 +120,7 @@ class TestTheRecord:
 
     async def test_the_refusal_is_its_own_technical_record(self, emitted):
         rounds, _ = _rounds(
-            batch(call("web_search_tool", "w", query="OIB 2"), call("knowledge_search", "k", query="OIB 2")), _ANSWER
+            batch(call("web_search", "w", query="OIB 2"), call("knowledge_search", "k", query="OIB 2")), _ANSWER
         )
 
         await rounds.turn(disabled={"web_search"})
@@ -129,4 +129,4 @@ class TestTheRecord:
         assert record.id == "status:refused:0"
         assert (record.detail["round"], record.detail["withheld"]) == (0, 1)
         assert record.channel == turn_status.CHANNEL_TECHNICAL
-        assert "key" not in record
+        assert record.key is None

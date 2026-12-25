@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { sinceLastVisit, visitDay } from './review-since'

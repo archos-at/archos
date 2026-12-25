@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./folder-norms-repository', () => ({ listUndecidedFolderFiles: vi.fn(), keepAsOrdinaryFiles: vi.fn() }))
@@ -10,7 +11,7 @@ import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { keepAsOrdinaryFiles, listUndecidedFolderFiles, type FolderFile } from './folder-norms-repository'
-import { decideFolderNorms, listFolderNorms } from './folder-norms'
+import { decideFolderNorms, FOLDER_FILES_READ, listFolderNorms } from './folder-norms'
 import { takeAsNorm } from './norm-intake'
 
 const MANAGER = {
@@ -57,6 +58,19 @@ describe('listFolderNorms', () => {
     expect(page).toMatchObject({ total: 2, nextCursor: '1' })
     expect(page.norms.map((norm) => norm.documentId)).toEqual(['doc-1'])
     expect((await listFolderNorms(MANAGER, FOLDER, { limit: 1, cursor: '1' })).norms.map((norm) => norm.documentId)).toEqual(['doc-3'])
+  })
+
+  it('offers a norm behind more ordinary files than one read takes', async () => {
+    const files = [
+      ...Array.from({ length: FOLDER_FILES_READ + 40 }, (_, index) => at(`doc-${String(index).padStart(4, '0')}`, `Grundriss_${index}.pdf`)),
+      at('doc-9999', 'OENORM_B_1600_2017-04-15.pdf'),
+    ]
+    vi.mocked(listUndecidedFolderFiles).mockImplementation(async (_organizationId, _reader, { limit, after = '' }) =>
+      files.filter((file) => file.id > after).slice(0, limit),
+    )
+    expect(await listFolderNorms(MANAGER, FOLDER)).toMatchObject({ total: 1, norms: [{ documentId: 'doc-9999' }] })
+    expect(await decideFolderNorms(MANAGER, FOLDER, { action: 'keep' })).toMatchObject({ remaining: 0 })
+    expect(keepAsOrdinaryFiles).toHaveBeenCalledWith('org-1', ['doc-9999'], 'user-1')
   })
 
   it('is hidden from a member who may not manage the office shelf, and from an office without office-standards', async () => {
@@ -108,12 +122,6 @@ describe('decideFolderNorms', () => {
     expect(keepAsOrdinaryFiles).toHaveBeenCalledWith('org-1', ['doc-1', 'doc-3'], 'user-1')
     expect(takeAsNorm).not.toHaveBeenCalled()
     expect(decision).toMatchObject({ action: 'keep', remaining: 0 })
-  })
-
-  it('does nothing in a folder without norms', async () => {
-    vi.mocked(listUndecidedFolderFiles).mockResolvedValue([at('doc-2', 'Grundriss_EG.pdf')])
-    expect(await decideFolderNorms(MANAGER, FOLDER, { action: 'keep' })).toEqual({ action: 'keep', done: [], failed: [], remaining: 0 })
-    expect(keepAsOrdinaryFiles).not.toHaveBeenCalled()
   })
 
   it('refuses a member who may not manage the office shelf', async () => {

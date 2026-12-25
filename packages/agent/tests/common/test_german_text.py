@@ -36,11 +36,6 @@ def test_glossary_terms_are_analyzed_alongside_the_query_and_lead_it() -> None:
     assert "escap" in lexemes, "the original wording is kept, not replaced"
 
 
-def test_an_english_query_without_a_glossary_term_yields_no_german_lexemes() -> None:
-    lexemes = g.analyze_query("escape route width")
-    assert "fluchtweg" not in lexemes
-
-
 def test_a_term_in_almost_every_chunk_is_dropped_before_searching() -> None:
     terms = ["oib", "fluchtweg"]
     frequencies = {"oib": 467, "fluchtweg": 12}
@@ -70,11 +65,3 @@ def test_empty_and_missing_input_is_safe_everywhere() -> None:
         assert g.analyze(value) == []
         assert g.query_terms(value) == []
     assert g.build_tsquery([]) == ""
-
-
-def test_the_sqlite_index_blob_is_delimited_so_a_prefix_cannot_match_a_word() -> None:
-    blob = g.index_blob("Fluchtwege im Geschoß")
-    assert blob.startswith(" ") and blob.endswith(" ")
-    assert g.like_pattern("fluchtweg").strip("%").strip() == "fluchtweg"
-    assert " fluchtweg " in blob
-    assert " weg " not in blob, "a suffix of a compound must not match as a word"

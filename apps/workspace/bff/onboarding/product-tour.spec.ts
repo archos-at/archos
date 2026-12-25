@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { onboarding as de } from '@/i18n/dictionaries/de/onboarding'
 import { onboarding as en } from '@/i18n/dictionaries/en/onboarding'
@@ -5,11 +6,11 @@ import {
   ARRIVAL_ANCHOR,
   TOURS,
   TOUR_HOME,
-  TOUR_START_URL,
   TOUR_ANCHORS,
-  cardShift,
   cardShiftY,
   cardSide,
+  isSetupPage,
+  toursWithoutFirstSteps,
   placeStops,
   tourAnchorSelector,
   tourForPath,
@@ -59,7 +60,6 @@ describe('welcome tour', () => {
 
   it('lives on the personal chat, where a new person lands, never over the project overview window', () => {
     expect(TOUR_HOME).toBe('/app/personal/chat')
-    expect(new URL(TOUR_START_URL, 'http://x').pathname).toBe(TOUR_HOME)
     expect(tourForPath('/app/projects')).toBeNull()
     expect(ARRIVAL_ANCHOR.welcome).toEqual([TOUR_ANCHORS.sides, TOUR_ANCHORS.menu])
   })
@@ -140,10 +140,6 @@ describe('cardSide', () => {
     expect(cardSide({ left: 16, right: 224, top: 8, bottom: 52 }, PHONE, 'below')).toBe('bottom-left')
   })
 
-  it('the element overrides the stop: a tab says "above" even for a stop written for the rail', () => {
-    expect(cardSide({ left: 81, right: 158, top: 760, bottom: 812, placement: 'above' }, PHONE, 'beside')).toBe('top')
-  })
-
   it('beside a rail item, centres on it wherever it is — `right-top` / `right-bottom` flip the wrong way in nextstepjs', () => {
     expect(cardSide({ left: 12, right: 224, top: 150, bottom: 186 }, DESKTOP, 'beside')).toBe('right')
     expect(cardSide({ left: 12, right: 224, top: 776, bottom: 804 }, DESKTOP, 'beside')).toBe('right')
@@ -158,17 +154,6 @@ describe('cardShiftY', () => {
   it('moves a card beside the switch down below the top gutter, and one beside the bell up above the foot', () => {
     expect(cardShiftY(74, 240, DESKTOP.height)).toBe(62)
     expect(cardShiftY(790, 240, DESKTOP.height)).toBe(-106)
-  })
-})
-
-describe('cardShift', () => {
-  it('leaves a card that fits where NextStep centred it', () => {
-    expect(cardShift({ left: 158, right: 235, top: 760, bottom: 812 }, PHONE)).toBe(0)
-  })
-
-  it('slides a card over the second tab back inside the left gutter, and one over the last tab inside the right', () => {
-    expect(cardShift({ left: 81, right: 158, top: 760, bottom: 812 }, PHONE)).toBe(72.5)
-    expect(cardShift({ left: 312, right: 389, top: 760, bottom: 812 }, PHONE)).toBe(-152.5)
   })
 })
 
@@ -188,5 +173,23 @@ describe('the joiner', () => {
 
   it('is told projects arrive as colleagues add them', () => {
     expect(ids(placeStops(TOURS.welcome, joiner, everywhere, DESKTOP))).toContain('projectsJoined')
+  })
+})
+
+describe('the tour waits while the setup is open', () => {
+  it('the setup sheet over the chat counts as a setup page, the chat alone does not', () => {
+    expect(isSetupPage('/app/projects/p1/chat', 'setup=filing')).toBe(true)
+    expect(isSetupPage('/app/projects/p1/chat', 'session=s1')).toBe(false)
+  })
+
+  it('the address a new project opens its setup from counts too', () => {
+    expect(isSetupPage('/app/projects/p1/setup')).toBe(true)
+  })
+
+  it('no tour covers the first steps, nor a project its reader set up; a colleague who joins one is shown around', () => {
+    const both = { welcome: true, project: true }
+    expect(toursWithoutFirstSteps(both, { seesProjects: false, createdProject: false })).toEqual({ welcome: false, project: true })
+    expect(toursWithoutFirstSteps(both, { seesProjects: true, createdProject: true })).toEqual({ welcome: true, project: false })
+    expect(toursWithoutFirstSteps(both, { seesProjects: true, createdProject: false })).toEqual(both)
   })
 })

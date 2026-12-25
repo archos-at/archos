@@ -145,7 +145,7 @@ const DOC_ID = '11111111-1111-4111-8111-111111111111'
 const MARK_ID = '22222222-2222-4222-8222-222222222222'
 const REPLY_ID = '33333333-3333-4333-8333-333333333333'
 
-const DOC = { id: DOC_ID, organizationId: 'org_1', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
+const DOC = { id: DOC_ID, organizationId: 'org_1', filename: 'Plan.pdf', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
 
 const MARK: AnnotationRecord = {
   ...noRoundFacts(),
@@ -240,7 +240,7 @@ afterEach(() => {
 
 describe('a reply that wakes the agent', () => {
   it('enqueues exactly one wake, in the reply’s transaction, under the id of the reply, and says the server answers', async () => {
-    const result = await replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesPiloti: true }, { run })
+    const result = await replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesAgent: true }, { run })
 
     expect(result.wake).toBe('queued')
     expect(result.replyId).toBe(REPLY_ID)
@@ -289,7 +289,7 @@ describe('a reply that wakes the agent', () => {
     writable = false
 
     await expect(
-      replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesPiloti: true }, { run })
+      replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesAgent: true }, { run })
     ).rejects.toMatchObject({ status: 403 })
     expect(insertAnnotationReply).not.toHaveBeenCalled()
     expect(enqueueJob).not.toHaveBeenCalled()
@@ -298,7 +298,7 @@ describe('a reply that wakes the agent', () => {
   it('answers `off` and enqueues nothing while the organization’s switch is off', async () => {
     session.featureFlags = []
 
-    const result = await replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesPiloti: true }, { run })
+    const result = await replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesAgent: true }, { run })
 
     expect(result.wake).toBe('off')
     expect(insertAnnotationReply).toHaveBeenCalledWith(expect.objectContaining({ addressesAgent: true }), undefined)
@@ -306,10 +306,16 @@ describe('a reply that wakes the agent', () => {
     await expect(listAnnotations(DOC_ID, run)).resolves.toMatchObject({ pilotiWakes: false })
   })
 
+  it('offers a wake on Meine Ablage as on a project, since the thread of a file there reads it', async () => {
+    const wakes = (listed: object) => Object.entries(listed).flatMap(([key, on]) => (key.endsWith('Wakes') ? [on] : []))
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, scope: 'personal', projectId: null })
+    expect(wakes(await listAnnotations(DOC_ID, run))).toEqual([true])
+  })
+
   it('answers `suppressed` when a cap holds the wake, records it, and puts it in the audit trail', async () => {
     vi.mocked(countWakes).mockImplementation(async (_tx, query) => (query.annotationId ? 6 : 0))
 
-    const result = await replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesPiloti: true }, { run })
+    const result = await replyToAnnotation(DOC_ID, MARK_ID, { body: 'Stimmt das?', addressesAgent: true }, { run })
 
     expect(result.wake).toBe('suppressed')
     expect(enqueueJob).not.toHaveBeenCalled()
@@ -326,7 +332,7 @@ describe('a reply that wakes the agent', () => {
 
 describe('a delegation to the agent', () => {
   it('keeps the assignee, records who delegated, and enqueues one wake in the change’s transaction', async () => {
-    const result = await updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToPiloti: true }, { run })
+    const result = await updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToAgent: true }, { run })
 
     expect(result.wake).toBe('queued')
     const changes = vi.mocked(updateDocumentAnnotation).mock.calls[0][4]
@@ -344,7 +350,7 @@ describe('a delegation to the agent', () => {
   it('is not a second event when the mark is already delegated', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, delegatedBy: 'user_1', delegatedAt: new Date() })
 
-    const result = await updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToPiloti: true }, { run })
+    const result = await updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToAgent: true }, { run })
 
     expect(result.wake).toBeUndefined()
     expect(enqueueJob).not.toHaveBeenCalled()
@@ -353,7 +359,7 @@ describe('a delegation to the agent', () => {
   it('takes the work back without waking the agent', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, delegatedBy: 'user_1', delegatedAt: new Date() })
 
-    await updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToPiloti: false }, { run })
+    await updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToAgent: false }, { run })
 
     expect(vi.mocked(updateDocumentAnnotation).mock.calls[0][4].delegation).toEqual({ delegatedBy: null, delegatedAt: null })
     expect(enqueueJob).not.toHaveBeenCalled()
@@ -361,13 +367,13 @@ describe('a delegation to the agent', () => {
 
   it('is refused on a mark that is not open, and while the switch is off', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, authorKind: 'piloti', status: 'proposed' })
-    await expect(updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToPiloti: true }, { run })).rejects.toMatchObject({
+    await expect(updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToAgent: true }, { run })).rejects.toMatchObject({
       status: 422,
     })
 
     vi.mocked(findDocumentAnnotation).mockResolvedValue(MARK)
     session.featureFlags = []
-    await expect(updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToPiloti: true }, { run })).rejects.toMatchObject({
+    await expect(updateAnnotationWithWake(DOC_ID, MARK_ID, { delegateToAgent: true }, { run })).rejects.toMatchObject({
       status: 403,
     })
     expect(enqueueJob).not.toHaveBeenCalled()
@@ -429,7 +435,7 @@ describe('a reply of the agent’s on a delegated mark', () => {
 
 describe('taking a mark back from the agent', () => {
   const takeBackBy = {
-    'clearing the delegation': () => updateAnnotation(DOC_ID, MARK_ID, { delegateToPiloti: false }, { run }),
+    'clearing the delegation': () => updateAnnotation(DOC_ID, MARK_ID, { delegateToAgent: false }, { run }),
     'resolving the mark': () => updateAnnotation(DOC_ID, MARK_ID, { status: 'resolved' }, { run }),
   }
 
@@ -485,7 +491,7 @@ describe('taking a mark back from the agent', () => {
     vi.mocked(findLiveDelegationWake).mockResolvedValueOnce(liveWake('queued')).mockResolvedValueOnce(liveWake('started'))
     vi.mocked(settleWake).mockResolvedValue(false)
 
-    await updateAnnotation(DOC_ID, MARK_ID, { delegateToPiloti: false }, { run })
+    await updateAnnotation(DOC_ID, MARK_ID, { delegateToAgent: false }, { run })
 
     expect(stopJobs()).toHaveLength(1)
     expect(stopJobs()[0][1]).toBe(TX_DB)
@@ -762,7 +768,7 @@ describe('the audit trail of a wake taken back', () => {
   it('records one agent.wake.stopped for a queued wake, as the person who took it back', async () => {
     vi.mocked(findLiveDelegationWake).mockResolvedValue(liveWake('queued', 'user_3'))
 
-    await updateAnnotation(DOC_ID, MARK_ID, { delegateToPiloti: false }, { run })
+    await updateAnnotation(DOC_ID, MARK_ID, { delegateToAgent: false }, { run })
 
     expect(stopped()).toEqual([
       {
@@ -794,17 +800,17 @@ describe('the audit trail of a wake taken back', () => {
     vi.mocked(findLiveDelegationWake).mockResolvedValueOnce(liveWake('queued')).mockResolvedValueOnce(liveWake('started'))
     vi.mocked(settleWake).mockResolvedValue(false)
 
-    await updateAnnotation(DOC_ID, MARK_ID, { delegateToPiloti: false }, { run })
+    await updateAnnotation(DOC_ID, MARK_ID, { delegateToAgent: false }, { run })
 
     expect(stopped()).toHaveLength(1)
     expect(stopped()[0].metadata).toMatchObject({ wakeStatus: 'started' })
   })
 
   it('records nothing when there is no live wake, or the wake ended before the settle', async () => {
-    await updateAnnotation(DOC_ID, MARK_ID, { delegateToPiloti: false }, { run })
+    await updateAnnotation(DOC_ID, MARK_ID, { delegateToAgent: false }, { run })
     vi.mocked(findLiveDelegationWake).mockResolvedValueOnce(liveWake('queued')).mockResolvedValueOnce(null)
     vi.mocked(settleWake).mockResolvedValue(false)
-    await updateAnnotation(DOC_ID, MARK_ID, { delegateToPiloti: false }, { run })
+    await updateAnnotation(DOC_ID, MARK_ID, { delegateToAgent: false }, { run })
 
     expect(stopped()).toEqual([])
   })
@@ -840,7 +846,7 @@ describe('the audit trail of a wake taken back', () => {
     const response = await run(`/api/documents/${DOC_ID}/annotations/${MARK_ID}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ delegateToPiloti: false }),
+      body: JSON.stringify({ delegateToAgent: false }),
     })
 
     expect(response.status).toBe(200)

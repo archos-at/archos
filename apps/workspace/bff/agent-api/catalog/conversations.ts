@@ -25,6 +25,7 @@ import {
   replyToProductFeedbackSchema,
   submitProductFeedbackSchema,
 } from '@/lib/product-feedback/types'
+import { passageCheckSchema } from '@/lib/passage-check/wire'
 import { similarPassagesRequestSchema } from '@/lib/similar-passages/types'
 import { answerAnnotationQuerySchema, answerAnnotationRequestSchema } from '@/lib/annotations/answer-annotation-wire'
 import type { AgentOperation } from '../operation'
@@ -32,16 +33,16 @@ import { generatedRows } from '../ai-generated-meta'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const conversationParams = z.object({
-  id: z.string().describe('The conversation id (`s_` plus a UUID with underscores), from conversation-list.'),
+  id: z.string().describe('The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`.'),
 })
 
 const feedbackReportParams = z.object({
-  reportId: z.guid().describe('The feedback report id (a UUID), from feedback-report-list.'),
+  reportId: z.guid().describe('The feedback report id (a UUID), from feedback-get `view: mine`.'),
 })
 
 const messageParams = z.object({
-  id: z.string().describe('The conversation id, from conversation-list.'),
-  messageId: z.string().describe('The message id (a UUID), from conversation-message-list.'),
+  id: z.string().describe('The conversation id, from conversation-get `view: list`.'),
+  messageId: z.string().describe('The message id (a UUID), from conversation-get `view: messages`.'),
 })
 
 export const conversationsOperations = [
@@ -53,7 +54,7 @@ export const conversationsOperations = [
     description:
       'The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and ' +
       'unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
-      'Its ids feed conversation-get and conversation-message-list.',
+      'Its ids feed conversation-get `view: one` and `view: messages`.',
     method: 'GET',
     path: '/api/conversations',
     query: listConversationsQuerySchema,
@@ -80,7 +81,7 @@ export const conversationsOperations = [
     links: 'conversation',
     summary: 'Read one conversation',
     description:
-      'One conversation: title, project, visibility, engagement mode (when ' + PRODUCT_NAME + ' answers) and the person’s role. Messages: conversation-message-list.',
+      'One conversation: title, project, visibility, engagement mode (when ' + PRODUCT_NAME + ' answers) and the person’s role. Messages: conversation-get `view: messages`.',
     method: 'GET',
     path: '/api/conversations/[id]',
     params: conversationParams,
@@ -133,7 +134,7 @@ export const conversationsOperations = [
     description:
       'The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has' +
       ' id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project' +
-      ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-message-changes. ' +
+      ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-get `view: message-changes`. ' +
       '`withheldFrom`, when present, is the first message left out; it and every later one are withheld, because ' +
       'from that turn the chat rests on a source the person may not open.',
     method: 'GET',
@@ -163,12 +164,13 @@ export const conversationsOperations = [
     summary: 'Store a message in a conversation',
     description:
       'Appends one message, or an array of them, to a thread the person may write in; you supply each id. `mentions` ' +
-      '(ids from conversation-mention-candidate-list) address colleagues, who get an inbox item. Stores only: it opens no ' +
+      '(ids from people-list `of: mention-candidates`) address colleagues, who get an inbox item. Stores only: it opens no ' +
       'turn with ' + PRODUCT_NAME + '. Returns the stored rows.',
     method: 'POST',
     path: '/api/conversations/[id]/messages',
     params: conversationParams,
     body: createMessagesSchema,
+    flatNames: { 'body.id': 'messageId' },
     load: () => import('@/app/api/conversations/[id]/messages/route'),
   },
   {
@@ -240,7 +242,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read an unfiled draft ' + PRODUCT_NAME + ' wrote',
     description:
-      'One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-draft-file.',
+      'One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. `filing` says where it is filed, null when nowhere. To keep it: conversation-message-change `act: draft-file`.',
     method: 'GET',
     path: '/api/conversations/[id]/draft',
     params: conversationParams,
@@ -291,9 +293,10 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'File a draft into the project, or update what was filed from it',
     description:
-      'Files a draft (path from its card) into the project, into `folderId` under `name`; again after a change, it updates ' +
-      'the filed document. 409 `same-name`: `force` after the person confirmed. 409 `changed-in-project`: only the person ' +
-      'decides `overChanges`.',
+      'Files a draft (path from its card) into the project at once, as made by the agent, not proposed: into `folderId` or ' +
+      'the folder named `folder`, under `name`; again after a change, it updates the filed document. 409 `same-name`: ' +
+      '`force` once the person confirmed. 409 `changed-in-project`: a person edited the filed copy; only they decide ' +
+      '`overChanges`.',
     method: 'POST',
     path: '/api/conversations/[id]/draft/file',
     params: conversationParams,
@@ -316,7 +319,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Draft an annotation from an answer',
     description:
-      'What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: ' +
+      'What issue-import `from: answer` would set for one answer (messageId from conversation-get `view: messages`) on one document: ' +
       'the text (the answer’s point and its sources, naming only the document itself, building law and the web), the ' +
       'first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet ' +
       'once it is set there. Changes nothing; show it to the person to edit.',
@@ -332,7 +335,7 @@ export const conversationsOperations = [
     summary: 'Set an answer as an annotation on a document',
     description:
       'Sets one answer once as an annotation on the document’s current version, visible to everyone who may open it, and ' +
-      'returns it with its number. Omitted body and place come from answer-annotation-draft. Refused: 422 no_place or ' +
+      'returns it with its number. Omitted body and place come from issue-get `view: answer-draft`. Refused: 422 no_place or ' +
       'no_text, 409 already_set (with its id) or version_changed.',
     method: 'POST',
     path: '/api/conversations/[id]/messages/[messageId]/annotation',
@@ -345,7 +348,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read the person’s votes in a conversation',
     description:
-      'The person’s own thumbs-up and thumbs-down votes on answers in one conversation (conversationId from conversation-list).',
+      'The person’s own thumbs-up and thumbs-down votes on answers in one conversation (conversationId from conversation-get `view: list`).',
     method: 'GET',
     path: '/api/feedback/answers',
     query: conversationFeedbackQuerySchema,
@@ -356,7 +359,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Vote on an answer',
     description:
-      'Votes on one answer (messageId from conversation-message-list); voting again replaces the vote. A down-vote feeds ' + PRODUCT_NAME + '’s failure learning: add the reason.',
+      'Votes on one answer (messageId from conversation-get `view: messages`); voting again replaces the vote. A down-vote feeds ' + PRODUCT_NAME + '’s failure learning: add the reason.',
     method: 'POST',
     path: '/api/feedback/answers',
     body: upsertAnswerFeedbackSchema,
@@ -368,7 +371,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Take back a vote on an answer',
     description:
-      'Removes the person’s vote on one answer (messageId from answer-feedback-list). Nothing happens if there ' +
+      'Removes the person’s vote on one answer (messageId from conversation-get `view: votes`). Nothing happens if there ' +
       'is no vote.',
     method: 'DELETE',
     path: '/api/feedback/answers',
@@ -381,7 +384,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Send product feedback to the ' + PRODUCT_NAME + ' team',
     description:
-      'Sends a bug report, idea, praise or question to the ' + PRODUCT_NAME + ' team and opens a ticket. Not an answer vote (that is answer-feedback-submit).',
+      'Sends a bug report, idea, praise or question to the ' + PRODUCT_NAME + ' team and opens a ticket. Not an answer vote (that is conversation-message-change `act: vote`).',
     method: 'POST',
     path: '/api/feedback/reports',
     body: submitProductFeedbackSchema,
@@ -395,7 +398,7 @@ export const conversationsOperations = [
       'The person’s own product feedback reports, newest first, each with its ticket status (`resolved` is done, every other ' +
       'status is an active case), ticket number, last activity, and `hasUpdate` when the ' + PRODUCT_NAME + ' team replied or changed the ' +
       'status since the person last read the thread; `updatedCount` counts those on the page. `canViewOffice` says whether ' +
-      'feedback-office-report-list is open to them. Page with `nextCursor`. Threads: feedback-thread-get.',
+      '`view: office` is open to them. Page with `nextCursor`. Threads: `view: thread`.',
     method: 'GET',
     path: '/api/feedback/reports',
     query: listOwnProductFeedbackQuerySchema,
@@ -409,7 +412,7 @@ export const conversationsOperations = [
       'Every product feedback report filed by anyone in the organization, newest first, with the reporter’s name, ticket ' +
       'status (`resolved` is done, every other status is an active case), ticket number and last activity. Needs ' +
       '`org:settings:manage` (403 otherwise). `mine: false` marks a colleague’s report: its thread reads with ' +
-      'feedback-thread-get but only the reporter can answer it. Page with `nextCursor`.',
+      '`view: thread` but only the reporter can answer it. Page with `nextCursor`.',
     method: 'GET',
     path: '/api/feedback/office-reports',
     query: listOfficeProductFeedbackQuerySchema,
@@ -435,7 +438,7 @@ export const conversationsOperations = [
     summary: 'Answer the ' + PRODUCT_NAME + ' team on a feedback report',
     description:
       'Posts the person’s answer on one of their own feedback reports; the ' + PRODUCT_NAME + ' team sees it on the ticket. Refused (409) when ' +
-      'the report has no ticket to answer on (`canReply: false` in feedback-report-list). Returns the updated thread.',
+      'the report has no ticket to answer on (`canReply: false` in feedback-get `view: mine`). Returns the updated thread.',
     method: 'POST',
     path: '/api/feedback/reports/[reportId]/messages',
     params: feedbackReportParams,
@@ -486,11 +489,36 @@ export const conversationsOperations = [
     load: () => import('@/app/api/passages/similar/route'),
   },
   {
+    name: 'passage-check',
+    domain: 'conversations',
+    summary: 'Check that quotes stand in the documents they are taken from, and show the answer with them',
+    description:
+      'Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), ' +
+      '`absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is ' +
+      'searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer ' +
+      'drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support ' +
+      'the answer. Stores nothing.',
+    method: 'POST',
+    path: '/api/passages/check',
+    body: passageCheckSchema,
+    readOnly: true,
+    examples: [
+      {
+        body: {
+          question: 'How wide must the main stair be?',
+          answer: 'The fire concept asks for a clear width of 1.20 m [1].',
+          quotes: [{ number: 1, documentId: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e', page: 3, quote: 'The clear width of the main stair is at least 1.20 m.' }],
+        },
+      },
+    ],
+    load: () => import('@/app/api/passages/check/route'),
+  },
+  {
     name: 'conversation-message-export',
     domain: 'conversations',
     summary: 'Export one saved answer as a Word document',
     description:
-      'One answer from ' + PRODUCT_NAME + ' as a .docx with its sources, an attached resource (base64 `blob`) up to 5 MiB. Message ids: conversation-message-list.',
+      'One answer from ' + PRODUCT_NAME + ' as a .docx with its sources, an attached resource (base64 `blob`) up to 5 MiB. Message ids: conversation-get `view: messages`.',
     method: 'GET',
     path: '/api/conversations/[id]/messages/[messageId]/export',
     params: messageParams,

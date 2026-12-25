@@ -1,30 +1,36 @@
 'use client'
 
-import { useMemo } from 'react'
+import { type Ref, useMemo } from 'react'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
+import { mediaTypeOf } from '@/lib/documents/preview-types'
+import { PASSAGE_SOURCE_ATTRIBUTE } from '../lib/selected-passage'
 import { parseDelimited } from '@/lib/text/delimited'
 import { cn } from '@/lib/utils'
-
-export const TEXT_PAGE_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown', 'text/csv']
-
-export function isTextPageType(contentType: string | null | undefined): boolean {
-  return TEXT_PAGE_TYPES.includes(contentType ?? '')
-}
 
 export function FileTextPage({
   text,
   truncated,
   contentType,
   truncatedLabel,
+  passageSource,
+  sourceRef,
   className,
 }: {
   text: string
   truncated: boolean
   contentType: string | null | undefined
   truncatedLabel: string
+  passageSource?: string
+  sourceRef?: Ref<HTMLDivElement>
   className?: string
 }) {
-  const kind = contentType === 'text/csv' ? 'csv' : contentType === 'text/plain' ? 'plain' : 'markdown'
+  const type = mediaTypeOf(contentType)
+  const kind = type === 'text/csv' ? 'csv' : type === 'text/plain' ? 'plain' : 'markdown'
+  const t = useTranslations(filesCopy)
+  const table = useMemo(() => (kind === 'csv' ? parseDelimited(text) : null), [kind, text])
+  const cut = table?.truncated ? t('preview.rowsTruncated', { count: table.rows.length }) : truncated ? truncatedLabel : null
 
   return (
     <div
@@ -33,9 +39,9 @@ export function FileTextPage({
         className
       )}
     >
-      <div className="overflow-x-auto p-4 @2xl:p-6">
-        {kind === 'csv' ? (
-          <DelimitedTable text={text} />
+      <div ref={sourceRef} className="overflow-x-auto p-4 @2xl:p-6" {...(passageSource ? { [PASSAGE_SOURCE_ATTRIBUTE]: passageSource } : {})}>
+        {table ? (
+          <DelimitedTable rows={table.rows} />
         ) : kind === 'plain' ? (
           <pre className="text-foreground whitespace-pre-wrap break-words font-mono text-[13px] leading-relaxed">
             {text}
@@ -44,17 +50,16 @@ export function FileTextPage({
           <MarkdownRenderer content={text} />
         )}
       </div>
-      {truncated && (
+      {cut !== null && (
         <p className="text-muted-foreground border-hairline border-t px-6 py-2.5 text-xs leading-relaxed" /* on the sheet: a hairline, no grey band */>
-          {truncatedLabel}
+          {cut}
         </p>
       )}
     </div>
   )
 }
 
-function DelimitedTable({ text }: { text: string }) {
-  const { rows } = useMemo(() => parseDelimited(text), [text])
+function DelimitedTable({ rows }: { rows: string[][] }) {
   if (rows.length === 0) return null
 
   const [head, ...body] = rows

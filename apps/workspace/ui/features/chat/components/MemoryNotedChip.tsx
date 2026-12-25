@@ -150,7 +150,7 @@ function NoteOutcome({
   if (!onRemove || !mayRemove(item, projectId, shelf, officeIds)) return null
   return (
     <p className="mt-1 flex flex-wrap items-center gap-x-1.5">
-      {removal === 'failed' ? <span role="alert">{t('memory.removeFailed')}</span> : null}
+      {removal === 'failed' ? <span role="alert" className="arrives">{t('memory.removeFailed')}</span> : null}
       <Button
         variant="inline"
         className="touch-target"
@@ -204,7 +204,7 @@ export const MemoryNotedChipView: FC<MemoryNotedChipViewProps> = ({
           variant="info"
           size="sm"
           interactive
-          className={cn(!presentAtMount && 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none')}
+          className={cn('phone:touch-target', !presentAtMount && 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none')}
           data-testid="memory-chip"
           data-state-kind={updated ? 'updated' : 'added'}
           aria-label={
@@ -215,8 +215,10 @@ export const MemoryNotedChipView: FC<MemoryNotedChipViewProps> = ({
         >
           <button type="button">
             <ChipIcon aria-hidden="true" />
-            {updated ? t('memory.updated') : t('memory.noted')}
-            <ChipCount count={items.length} />
+            <span className="phone:hidden contents">
+              {updated ? t('memory.updated') : t('memory.noted')}
+              <ChipCount count={items.length} />
+            </span>
           </button>
         </Chip>
       </PopoverTrigger>

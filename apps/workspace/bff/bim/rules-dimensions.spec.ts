@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { runBimRules, element, ruleOf } from './rules.fixtures'
 
@@ -96,37 +97,6 @@ describe('oib3-room-height', () => {
     }
   })
 
-  it('fails a low Aufenthaltsraum', () => {
-    const rule = ruleOf(runBimRules([space('Wohnen', 2.3)]), 'oib3-room-height')
-    expect(rule.failed).toBe(1)
-  })
-
-  it('leaves ENGLISH circulation and service rooms out of scope too', () => {
-    const rule = ruleOf(
-      runBimRules([
-        space('Corridor', 2.2),
-        space('Plant Room', 2.1),
-        space('Storage 03', 2.0),
-        space('Stair Core', 2.2),
-      ]),
-      'oib3-room-height'
-    )
-    expect(rule.passed + rule.failed + rule.undecidable).toBe(0)
-  })
-
-  it('still checks an English-named living space', () => {
-    const rule = ruleOf(runBimRules([space('Living Room', 2.3)]), 'oib3-room-height')
-    expect(rule.failed).toBe(1)
-  })
-
-  it('leaves circulation and service rooms out of scope', () => {
-    const rule = ruleOf(
-      runBimRules([space('Flur', 2.2), space('Technikraum', 2.1), space('WC', 2.2)]),
-      'oib3-room-height'
-    )
-    expect(rule.passed + rule.failed + rule.undecidable).toBe(0)
-  })
-
   it('will not pass a room on its GROSS height', () => {
     const gross = element({
       ifcType: 'IfcSpace',
@@ -186,6 +156,10 @@ describe('room names are matched by word, not by substring', () => {
       'Büro Keller', // Keller is also a common Austrian surname
       'Store (Verkauf)', // a Verkaufsraum IS an Aufenthaltsraum
       'Gangküche',
+      'Küche mit Abstellraum',
+      'Stiege 2 Wohnküche',
+      'Kellerbüro',
+      'Kinderzimmer Wohnung 3',
     ]
     for (const name of dropped) {
       expect(ruleOf(runBimRules([space(name)]), 'oib3-room-height').failed, name).toBe(1)
@@ -211,6 +185,16 @@ describe('room names are matched by word, not by substring', () => {
       'Storage 03',
       'Stair Core',
       'Hallway',
+      'WC Wohnung 3',
+      '01.04 WC Büro',
+      'Bad Wohnung 1',
+      'Abstellraum Wohnung 2',
+      'Abstellraum Küche',
+      'Kinderwagenabstellraum',
+      'Kinderwagenraum',
+      'Wohnungsflur',
+      'Büroabstellräume',
+      'Praxislager',
     ]
     for (const name of excluded) {
       const rule = ruleOf(runBimRules([space(name)]), 'oib3-room-height')

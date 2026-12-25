@@ -38,7 +38,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('./audience-reach', () => ({
-  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7, ownProjectId: null })),
+  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7 })),
 }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   recordCrossProjectHandOut: vi.fn(
@@ -322,6 +322,22 @@ describe('the permit records other projects went through', () => {
       expect.objectContaining({ collection: 'proj_2__vertrag', restricted: true }),
     ])
     expect(state.recorded).toEqual([{ projectIds: [one.id, two.id], folderIds: ['folder-vertrag'] }])
+  })
+
+  it('name the collections they hand out, and restrict for a running project or a restricted folder alone', async () => {
+    const [one, two] = state.reachable
+    state.permits = [permit(one.id), permit(two.id, { collectionName: 'proj_2__vertrag', restrictedFolderIds: ['folder-vertrag'] })]
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({
+      collections: ['proj_1', 'proj_2__vertrag'],
+      restricting: true,
+    })
+
+    state.reachable = state.reachable.map((reached) => ({ ...reached, status: 'closed' }))
+    state.permits = [permit(one.id)]
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({ collections: ['proj_1'], restricting: false })
+
+    state.permits = [permit(two.id, { collectionName: 'proj_2__vertrag', restrictedFolderIds: ['folder-vertrag'] })]
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({ collections: ['proj_2__vertrag'], restricting: true })
   })
 
   it('record a running project and a restricted folder even when nothing else was found', async () => {

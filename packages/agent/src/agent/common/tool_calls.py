@@ -1,18 +1,20 @@
 from __future__ import annotations
 
-import json
 import logging
 import re
 from functools import cache
 from typing import Any
 
-from agent.common.status_keys import KEY_ACTION_ANNOTATIONS_SET
+from agent.common.door_operations import LEGAL_DATABASE
+from agent.common.door_operations import WORKSPACE_CALL
+from agent.common.door_operations import as_handled
+from agent.common.door_operations import member_named
+from agent.common.merged_routes import route_of
 from agent.common.status_keys import KEY_ACTION_CARD
-from agent.common.status_keys import KEY_ACTION_HISTORY_READ
-from agent.common.status_keys import KEY_ACTION_RESULTS_READ
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
 from agent.common.status_keys import KEY_RETRIEVAL_PAGE
 from agent.common.status_keys import KEY_RETRIEVAL_READ
+from agent.common.status_keys import OPERATION_STATUS_KEYS
 from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
 from agent.common.tool_declaration import declared_tools
@@ -29,8 +31,6 @@ READ_PASSAGE_TOOL = "read_passage"
 READ_FILE_TOOL = "read_file"
 
 
-LEGAL_DATABASE = "ris"
-
 _UNBOUND_SEARCH_CORPORA: tuple[tuple[str, str], ...] = (
     ("ris_", LEGAL_DATABASE),
     ("advanced_web_search", "web"),
@@ -45,26 +45,21 @@ def _search_prefixes() -> tuple[tuple[str, str], ...]:
     declared = tuple(
         (declaration.name, declaration.corpus) for declaration in declared_tools() if declaration.corpus is not None
     )
-    return (*declared, *_UNBOUND_SEARCH_CORPORA)
-
-
-_AGENT_FILE_READ_KEYS = {"results": KEY_ACTION_RESULTS_READ, "history": KEY_ACTION_HISTORY_READ}
-
-
-def _flag(args: Any, name: str) -> bool:
-    return isinstance(args, dict) and str(args.get(name)).strip().lower() == "true"
+    members = tuple(
+        (member.name, member.corpus)
+        for declaration in declared_tools()
+        for member in declaration.members
+        if member.corpus is not None
+    )
+    return (*declared, *members, *_UNBOUND_SEARCH_CORPORA)
 
 
 def action_status_key(base: str, args: Any, name: str = "") -> str | None:
-    if base == "mark" and _flag(args, "open"):
-        return KEY_ACTION_ANNOTATIONS_SET
-    if base in FILESYSTEM_READ_TOOLS:
-        from agent.common.estate_paths import call_mount
-
-        key = _AGENT_FILE_READ_KEYS.get(str(call_mount(base, args)))
+    if base == WORKSPACE_CALL and isinstance(args, dict):
+        key = OPERATION_STATUS_KEYS.get(route_of(str(args.get("name") or "").strip(), args.get("input")))
         if key is not None:
             return key
-    member = declared_member(name)
+    member = declared_member(name) or member_named(base)
     if member is not None:
         return member.status
     tool = declared_tool(base)
@@ -116,7 +111,7 @@ def tool_basename(tool_name: str) -> str:
 
 
 def _search_corpus(base: str) -> str | None:
-    tool = declared_tool(base)
+    tool = declared_tool(base) or declared_member(base) or member_named(base)
     if tool is not None:
         return tool.corpus
     for prefix, corpus in _search_prefixes():
@@ -160,6 +155,7 @@ def is_skill_read(call: Any) -> bool:
 def is_search_call(call: Any) -> bool:
     if not isinstance(call, dict):
         return False
+    call = as_handled(call)
     base = tool_basename(str(call.get("name") or ""))
     if base in FILESYSTEM_READ_TOOLS:
         return call_corpus(base, call.get("args")) is not None
@@ -170,116 +166,16 @@ def is_retrieval_round(tool_calls: list[dict[str, Any]] | None) -> bool:
     return any(is_search_call(call) for call in tool_calls or ())
 
 
-_SIGNATURE_SEPARATOR = "\x1f"
-
-
-def _argument_text(args: dict[str, Any], name: str, *, fold_case: bool = False) -> str:
+def _argument_text(args: dict[str, Any], name: str) -> str:
     value = args.get(name)
-    text = str(value).strip() if value is not None else ""
-    return text.casefold() if fold_case else text
-
-
-def _page_text(value: Any) -> str:
-    text = str(value).strip() if value is not None else ""
-    if not text:
-        return ""
-    try:
-        return str(int(text))
-    except ValueError:
-        return text
-
-
-def _pages_text(value: Any) -> str:
-    text = str(value).strip() if value is not None else ""
-    return "".join(text.replace("\u2013", "-").replace("\u2014", "-").lower().split())
-
-
-def _search_signature(args: dict[str, Any]) -> str:
-    filters = args.get("filters")
-    canonical = (
-        json.dumps(filters, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str) if filters else ""
-    )
-    parts = [
-        "knowledge_search",
-        " ".join(str(args.get("query") or "").split()).casefold(),
-        _argument_text(args, "doc_class"),
-        _argument_text(args, "title_contains"),
-        _argument_text(args, "file_name", fold_case=True),
-        _argument_text(args, "folder"),
-        canonical,
-    ]
-    if str(args.get("match") or "").strip().lower() == "exact":
-        parts.append("exact")
-    return _SIGNATURE_SEPARATOR.join(parts)
+    return str(value).strip() if value is not None else ""
 
 
 def _clause_argument(args: dict[str, Any]) -> str:
     return _argument_text(args, "clause") or _argument_text(args, "punkt")
 
 
-def _passage_signature(args: dict[str, Any]) -> str:
-    return _SIGNATURE_SEPARATOR.join(
-        [
-            "read_passage",
-            _argument_text(args, "document", fold_case=True),
-            _clause_argument(args).strip("."),
-            _page_text(args.get("page")),
-            _pages_text(args.get("pages")),
-            str(args.get("cursor") or "").strip(),
-        ]
-    )
-
-
 FETCH_FAILED_MARKER = "[fetch failed]"
-
-
-def fetch_signature(call: Any) -> str | None:
-    if not isinstance(call, dict):
-        return None
-    args = call.get("args")
-    if not isinstance(args, dict):
-        return None
-    base = tool_basename(str(call.get("name") or ""))
-    if base == "knowledge_search":
-        return _search_signature(args)
-    if base == "read_passage":
-        return _passage_signature(args)
-    if base in (READ_FILE_TOOL, "grep"):
-        return _filesystem_signature(base, args)
-    return None
-
-
-def _filesystem_signature(base: str, args: dict[str, Any]) -> str | None:
-    from agent.common.estate_paths import nfc
-    from agent.common.estate_paths import reaches_agent_files_only
-
-    if reaches_agent_files_only(base, args):
-        return None
-    if base == READ_FILE_TOOL and not _argument_text(args, "file_path"):
-        return None
-    if base == READ_FILE_TOOL:
-        parts = [
-            READ_FILE_TOOL,
-            nfc(_argument_text(args, "file_path", fold_case=True)),
-            _pages_text(args.get("pages")),
-            _clause_argument(args).strip("."),
-            _page_text(args.get("offset")),
-            _page_text(args.get("limit")),
-        ]
-        return _SIGNATURE_SEPARATOR.join(parts)
-    return _SIGNATURE_SEPARATOR.join(
-        [
-            "grep",
-            " ".join(str(args.get("pattern") or "").split()).casefold(),
-            nfc(_argument_text(args, "path", fold_case=True)),
-            _argument_text(args, "glob", fold_case=True),
-            _argument_text(args, "output_mode") or "files_with_matches",
-            _argument_text(args, "mode") or "exact",
-            _argument_text(args, "stemmed", fold_case=True),
-            _argument_text(args, "context"),
-            _argument_text(args, "max_count"),
-        ]
-    )
 
 
 def locator_line(args: Any) -> tuple[str, dict[str, str]] | None:
@@ -362,7 +258,7 @@ def query_text(args: Any) -> str | None:
 
 def _conclusion_argument(calls: list[dict[str, Any]]) -> str | None:
     for call in calls:
-        args = call.get("args")
+        args = as_handled(call).get("args")
         if not isinstance(args, dict):
             continue
         value = args.get(CONCLUSION_ARG)

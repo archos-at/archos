@@ -9,11 +9,12 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { calleeName, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
-import { AGENT_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo } from './catalog'
-import { isOnDoor } from './exposure'
-import { EXPOSURE, type Exposure, type WithheldCategory } from './exposure.config'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo, variantOfRoute } from './catalog'
+import { exposureOf, isOnDoor, isRouteOnPlatform, rowOfferedTo } from './exposure'
+import { PROXY_ROUTES } from '@/lib/proxy/v1-allowlist'
+import type { Exposure, WithheldCategory } from './exposure.config'
 import { validateOperationInput } from './dispatch'
-import { type Sensitivity, pathParams, withInputDefaults } from './operation'
+import { type AgentOperation, type Sensitivity, descriptionOf, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf, withInputDefaults } from './operation'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const API_DIR = join(HERE, '../../app/api')
@@ -29,6 +30,14 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'PUT /api/documents/[id]/page': {
+    category: 'ui-state',
+    reason: 'the whole text the page editor saves while a person types; an agent changes the same page by exact edits through wiki-edit',
+  },
+  'POST /api/documents/[id]/page/decision': {
+    category: 'other',
+    reason: 'a person takes back what an agent wrote in a page, or brings it back; the agent changes the page again with wiki-edit instead',
+  },
   'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
     category: 'ui-state',
     reason: 'the picture the model viewer renders in the person’s browser as they set a view on a mark; an agent sets no view in a browser, and a BCF file brings its pictures through model-marks-bcf-import',
@@ -40,6 +49,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'GET /api/feedback/team-images/[mediaId]': {
     category: 'other',
     reason: 'the bytes of an image the team put in a PostHog reply, for an <img> in the thread; feedback-thread-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/connectors/[id]/icon': {
+    category: 'other',
+    reason: 'the bytes of a connected service’s own picture, for an <img>; connector-overview-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/connectors/directory/icon': {
+    category: 'other',
+    reason: 'the bytes of a listed service’s public picture, for an <img>; connector-directory-search names it by its path, and an agent reads no pixels through the API',
   },
   'GET /api/feedback/images/[mediaId]': {
     category: 'other',
@@ -55,43 +72,11 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'GET /api/documents/copy-targets': {
     category: 'other',
-    reason: 'the shelves the „Kopieren nach …“ picker offers a person; an agent names the shelf in document-copy-run-start’s `target`, finds projects through project-list, and the run checks the write itself',
+    reason: 'the shelves the „Kopieren nach …“ picker offers a person; an agent names the shelf in the `target` of file-run-start `kind: copy`, finds projects through project-list, and the run checks the write itself',
   },
   'POST /api/proposals/apply-many': {
     category: 'other',
     reason: '„Alle übernehmen“ on one answer’s cards: it walks the proposals the person picked through applyProposal and adds no capability; an agent applies each with proposal-apply, which the person decides',
-  },
-  'GET /api/personal-shelf/folders': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'POST /api/personal-shelf/folders': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'PATCH /api/personal-shelf/folders/[folderId]': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'DELETE /api/personal-shelf/folders/[folderId]': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'POST /api/personal-shelf/folders/ensure': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'GET /api/personal-shelf/bin': {
-    category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
-  },
-  'POST /api/personal-shelf/bin/[folderId]/restore': {
-    category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
-  },
-  'DELETE /api/personal-shelf/bin/[folderId]': {
-    category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
   },
   'GET /api/ris/document': {
     category: 'external-service',
@@ -100,6 +85,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/auth/callback': {
     category: 'other',
     reason: 'the AuthKit OAuth callback; it creates the browser session an agent does not have',
+  },
+  'GET /api/connectors/callback': {
+    category: 'other',
+    reason: 'where a connected service sends the person’s browser back after its consent page; an agent has no browser session to finish the sign-in with',
   },
   '* /api/auth/signin': {
     category: 'other',
@@ -113,6 +102,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'diagnoses the browser’s own connection to AuthKit; meaningless for an agent',
   },
+  'GET /api/user/session': {
+    category: 'other',
+    reason: 'tells a signed-out browser tab whether the same person is back; an agent has no browser session',
+  },
   '* /api/stream': {
     category: 'other',
     reason: 'the browser’s server-sent event stream; an agent reads state through operations instead',
@@ -124,6 +117,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/realtime/send': {
     category: 'ui-state',
     reason: 'the browser’s live channel (presence, typing); transport, not an act',
+  },
+  'GET /api/sites/search': {
+    category: 'ui-state',
+    reason: 'suggestions for one address field while the person types; an agent resolves a whole line through knowledge-get `view: site`',
   },
   'PUT /api/projects/[id]/intake/step': {
     category: 'ui-state',
@@ -187,11 +184,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   '* /api/v1/[...path]': {
     category: 'other',
-    reason: 'transport proxy to the backend; the capabilities behind it are catalogued at their own routes',
-  },
-  '* /api/jobs/async/[...path]': {
-    category: 'other',
-    reason: 'transport proxy to the job API; starting and steering runs is catalogued at the task routes',
+    reason: 'transport proxy to the backend; each path it forwards (PROXY_ROUTES) stands in PROXIED_BACKEND_PATHS with its own reason',
   },
   '* /api/dictation': {
     category: 'model-compute',
@@ -199,11 +192,30 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'POST /api/base-knowledge/[entryId]/relist': {
     category: 'ui-state',
-    reason: 'the „Rückgängig“ of the toast after „Nicht mehr als Norm führen“, seconds after the person took the norm off; an agent proposes the file again (base-knowledge-propose) and the person confirms it',
+    reason: 'the „Rückgängig“ of the toast after „Nicht mehr als Norm führen“, seconds after the person took the norm off; an agent proposes the file again (base-knowledge-change `act: propose`) and the person confirms it',
+  },
+  'POST /api/organization/memory': {
+    category: 'other',
+    reason: 'the organization memory panel’s own add form; an agent keeps a note at every scope through memory-change `act: create`, whose route is /api/memory/notes',
+  },
+  'POST /api/projects/[id]/memory': {
+    category: 'other',
+    reason: 'the project memory panel’s own add form; an agent keeps a note at every scope through memory-change `act: create`, whose route is /api/memory/notes',
+  },
+  'POST /api/user/memory': {
+    category: 'other',
+    reason: 'the personal memory panel’s own add form; an agent keeps a note at every scope through memory-change `act: create`, whose route is /api/memory/notes',
   },
   '* /api/openapi': {
     category: 'other',
     reason: 'the machine-readable description of these operations; an agent reads it through describe-operation instead',
+  },
+}
+
+const PROXIED_BACKEND_PATHS: Record<string, Exemption> = {
+  'GET /api/v1/data_sources': {
+    category: 'ui-state',
+    reason: 'the sources the person’s chat composer offers to switch on for their next question, and whether it reads pictures; an agent switches no composer, and reads what those sources hold through workspace-search and law-lookup',
   },
 }
 
@@ -213,6 +225,8 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
+  'POST /api/organization/invitations': 'access',
+  'POST /api/connectors': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',
   'DELETE /api/organization/roles/[slug]': 'access',
@@ -236,6 +250,9 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/organization/download-log/retention': 'control',
   'PUT /api/organization/deleted-folder-content': 'control',
   'PUT /api/organization/confidential-release': 'control',
+  'PUT /api/organization/connectors': 'control',
+  'PUT /api/connectors/[id]/settings': 'control',
+  'PUT /api/conversations/[id]/connectors': 'control',
   'PUT /api/organization/web-search': 'control',
   'POST /api/projects/[id]/mail-threads/[threadId]/follow': 'control',
 }
@@ -252,6 +269,7 @@ const CONFIG_PATH_PREFIXES = [
   '/api/projects/[id]/upload-screening',
   '/api/organization/deleted-folder-content',
   '/api/organization/confidential-release',
+  '/api/organization/connectors',
   '/api/organization/download-log/retention',
   '/api/organization/audit-portal',
   '/api/skills/curated',
@@ -350,8 +368,7 @@ describe('every person-facing route is agent-reachable (ADR-0122)', () => {
   it('every route has an operation or a stated exemption', () => {
     expect(
       UNCOVERED,
-      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY. ' +
-        'See docs/architecture/agent-surface.md.',
+      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY.',
     ).toEqual([])
   })
 
@@ -375,8 +392,95 @@ describe('every person-facing route is agent-reachable (ADR-0122)', () => {
   })
 })
 
+describe('every UI action is a door value, or the person’s alone for every agent alike (ADR-0122, ADR-0225)', () => {
+  const operationOf = new Map(AGENT_OPERATIONS.map((op) => [`${op.method} ${op.path}`, op]))
+  const stated = (text: string | undefined): boolean => (text ?? '').length > 30
+  const onTheDoor = (name: string, entry: Exposure): boolean =>
+    rowOfferedTo('person', entry) ||
+    rowOfferedTo('turn', entry) ||
+    isRouteOnPlatform(name)
+  const personsAlone = (entry: Exposure): boolean =>
+    stated(entry.withheld?.reason) || (entry.office === false && entry.platform !== true && stated(entry.reason))
+
+  it('reaches every route a person calls through the door, or says why it is the person’s alone', () => {
+    const neither = ROUTES.filter((route) => !isExempt(route)).flatMap((route) => {
+      const op = operationOf.get(route.key)
+      const entry = op && exposureOf(op.name)
+      if (!op || !entry) return [route.key]
+      return onTheDoor(op.name, entry) || personsAlone(entry) ? [] : [`${route.key} (${op.name})`]
+    })
+    expect(
+      neither,
+      'Offer its operation (or the variant that runs it) in exposure.config.ts, or withhold it with a category and a reason, ' +
+        'or take it off the office door (`office: false`) with the reason only a person decides it.',
+    ).toEqual([])
+  })
+
+  it('refuses a route that is the person’s alone to every agent alike: no token and no turn is offered it', () => {
+    for (const op of AGENT_OPERATIONS) {
+      const entry = exposureOf(op.name) as Exposure
+      if (!personsAlone(entry)) continue
+      expect([rowOfferedTo('person', entry), rowOfferedTo('turn', entry)], op.name).toEqual([false, false])
+    }
+  })
+
+  it('states every backend path the UI reaches through the /api/v1 proxy, with its reason', () => {
+    const forwarded = PROXY_ROUTES.map((route) => `${route.method} /api/v1/${route.shape.join('/')}`).sort()
+    expect(forwarded, 'Give the path its entry in PROXIED_BACKEND_PATHS, or a route and an operation of its own.').toEqual(
+      Object.keys(PROXIED_BACKEND_PATHS).sort(),
+    )
+    for (const [key, { reason }] of Object.entries(PROXIED_BACKEND_PATHS)) expect(stated(reason), key).toBe(true)
+  })
+})
+
+describe('every person-facing route method is exactly one variant of one agent operation (ADR-0223)', () => {
+  const doorRoutes = new Set(DOOR_OPERATIONS.filter((op) => !isMerged(op)).map((op) => op.name))
+
+  it('a catalog operation is either an operation of the door or one variant of one merged operation, never both', () => {
+    for (const op of AGENT_OPERATIONS) {
+      expect(doorRoutes.has(op.name) !== (variantOfRoute(op.name) !== undefined), op.name).toBe(true)
+    }
+  })
+
+  it('a merged operation runs only catalog operations, each one route method', () => {
+    const catalog = new Set(AGENT_OPERATIONS)
+    for (const merged of MERGED_OPERATIONS) {
+      for (const routes of Object.values(merged.variants)) {
+        for (const route of routesOf(routes)) expect(catalog.has(route), `${merged.name}: ${route.name}`).toBe(true)
+      }
+    }
+  })
+
+  it('the shelves of a variant take one input and are judged alike', () => {
+    const judged = (op: AgentOperation) => ({
+      readOnly: op.readOnly ?? op.method === 'GET',
+      destructive: op.destructive ?? op.method === 'DELETE',
+      sensitivity: op.sensitivity,
+      feature: op.feature,
+      personDecides: op.personDecides,
+      confirms: op.requiresPersonConfirmation !== undefined,
+      body: op.body !== undefined,
+    })
+    for (const merged of MERGED_OPERATIONS) {
+      for (const [value, routes] of Object.entries(merged.variants)) {
+        if (!isShelfRoutes(routes)) continue
+        const label = `${merged.name} ${value}`
+        expect(routes.project.path.startsWith('/api/projects/[id]'), label).toBe(true)
+        expect(Object.keys(routes.project.params?.shape ?? {}).filter((key) => key !== 'id').sort(), label).toEqual(
+          Object.keys(routes.office.params?.shape ?? {}).sort(),
+        )
+        expect(judged(routes.office), label).toEqual(judged(routes.project))
+        if (!routes.personal) continue
+        expect(servesOwnShelf(routes.personal), label).toBe(true)
+        expect(Object.keys(routes.personal.params?.shape ?? {}).sort(), label).toEqual(Object.keys(routes.office.params?.shape ?? {}).sort())
+        expect(judged(routes.personal), label).toEqual(judged(routes.office))
+      }
+    }
+  })
+})
+
 describe('what the door offers (ADR-0122, amendments of 2026-10-21)', () => {
-  const entry = (name: string): Exposure => (EXPOSURE as Readonly<Record<string, Exposure>>)[name] as Exposure
+  const entry = (name: string): Exposure => exposureOf(name) as Exposure
   const offered = AGENT_OPERATIONS.filter((op) => isOnDoor(op.name))
 
   it('withholds an operation only with a category and a reason of its own', () => {
@@ -404,12 +508,24 @@ describe('what the door offers (ADR-0122, amendments of 2026-10-21)', () => {
     expect(AGENT_OPERATIONS.filter((op) => op.domain === 'platform' && isOnDoor(op.name, 'office')).map((op) => op.name)).toEqual([])
   })
 
+  it('lets the in-product agent write directly only on an office door operation (ADR-0221)', () => {
+    const named = AGENT_OPERATIONS.filter((op) => entry(op.name).agentWrites === 'direct')
+    expect(named.length).toBeGreaterThan(0)
+    for (const op of named) {
+      expect(isOnDoor(op.name, 'office'), op.name).toBe(true)
+      expect(op.domain, op.name).not.toBe('platform')
+    }
+  })
+
   it('never sends an agent to a withheld operation: no offered text names one', () => {
     const withheld = AGENT_OPERATIONS.filter((op) => entry(op.name).withheld).map((op) => op.name)
-    for (const op of offered) {
-      const text = [op.summary, op.description, ...[op.params, op.query, op.body].map((schema) => (schema ? JSON.stringify(toJsonSchema(schema)) : ''))].join(' ')
-      const named = withheld.filter((name) => new RegExp(`(^|[^a-z-])${name}($|[^a-z-])`).test(text))
-      expect(named, op.name).toEqual([])
+    const texts = [
+      ...offered.map((op) => [op.name, [op.summary, op.description, ...[op.params, op.query, op.body].map((schema) => (schema ? JSON.stringify(toJsonSchema(schema)) : ''))].join(' ')] as const),
+      ...MERGED_OPERATIONS.map((op) => [op.name, [op.summary, descriptionOf(op, Object.keys(op.variants)), ...Object.values(op.variants).map((routes) => routes.summary)].join(' ')] as const),
+    ]
+    for (const [name, text] of texts) {
+      const named = withheld.filter((withheldName) => new RegExp(`(^|[^a-z-])${withheldName}($|[^a-z-])`).test(text))
+      expect(named, name).toEqual([])
     }
   })
 })
@@ -446,7 +562,8 @@ describe('the catalog is well formed', () => {
   const loads = loadedRoutes()
 
   it('names are unique kebab-case <entity>-<verb>, at most 52 characters', () => {
-    const names = AGENT_OPERATIONS.map((op) => op.name)
+    const holdsItsOwnName = (op: (typeof MERGED_OPERATIONS)[number]) => variantOfRoute(op.name)?.operation === op.name
+    const names = [...AGENT_OPERATIONS, ...MERGED_OPERATIONS.filter((op) => !holdsItsOwnName(op))].map((op) => op.name)
     expect(new Set(names).size).toBe(names.length)
     for (const name of names) {
       expect(name, name).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)+$/)
@@ -497,7 +614,7 @@ describe('the catalog is well formed', () => {
 
 describe('renamed operations (one release)', () => {
   it('lead from a name no operation has to one that exists, and resolve to it', () => {
-    const names = new Set(AGENT_OPERATIONS.map((op) => op.name))
+    const names = new Set([...AGENT_OPERATIONS, ...MERGED_OPERATIONS].map((op) => op.name))
     for (const old of Object.keys(RENAMED_OPERATIONS)) {
       const current = renamedTo(old) ?? ''
       expect(names.has(current), `${old} -> ${current}`).toBe(true)

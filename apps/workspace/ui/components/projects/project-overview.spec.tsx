@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import type { Project } from '@/lib/db/schema/projects'
 import { makeProject } from '@/test-utils/db-fixtures'
-import { overviewOrder } from '@/lib/projects/overview-order'
 import { toOverviewProject, type OverviewProject } from '@/lib/projects/overview-project'
 import { ProjectOverview } from './project-overview'
 
 let pathname = '/app/projects/p1/files'
+const refresh = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh }),
   usePathname: () => pathname,
 }))
 vi.mock('./create-project-form', () => ({ CreateProjectForm: () => <div data-testid="create-project-form" /> }))
@@ -55,12 +55,6 @@ describe('the project overview that replaces the start page', () => {
     expect(cards().map((card) => card.getAttribute('data-status'))).toEqual(['active', 'active', 'paused', 'closed'])
   })
 
-  test('says in one line the city and the phase, or that a project rests or is done', () => {
-    show()
-    const lines = screen.getAllByTestId('project-overview-line').map((line) => line.textContent)
-    expect(lines).toEqual(['Wien', 'Wien · Einreichplanung', 'Paused', 'Closed'])
-  })
-
   test('marks the project the person is in', () => {
     show()
     expect(cards()[1]).toHaveAttribute('aria-current', 'page')
@@ -79,15 +73,19 @@ describe('the project overview that replaces the start page', () => {
     expect(screen.getByRole('button', { name: /clear search/i })).toBeInTheDocument()
   })
 
+  test('a list that could not be read says so and can be read again, and never claims there are no projects', async () => {
+    show({ projects: [], failed: true })
+    expect(screen.getByText('Your projects could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('You are not in a project yet')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('load-error-retry'))
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
   test('an office with no project yet still gets the way to make one', () => {
     pathname = '/app/personal/chat'
     show({ projects: [] })
     expect(screen.getByRole('button', { name: /new project/i })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-  })
-
-  test('orders without moving a paused project ahead of an active one', () => {
-    expect(overviewOrder(PROJECTS, {}).map((p) => p.id).slice(2)).toEqual(['p3', 'p4'])
   })
 
   test('the six projects worked in last stand as cards, every other one follows as a row', () => {

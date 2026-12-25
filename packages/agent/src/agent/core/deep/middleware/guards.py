@@ -19,25 +19,32 @@ from langgraph.types import Command
 from agent.common import nested_calls
 from agent.common.data_sources import disabled_source_notice
 from agent.common.data_sources import unavailable_source_ids
+from agent.common.door_operations import handle_of
+from agent.common.grounding_block import get_grounding_block
+from agent.common.grounding_block import record_grounding_block
 from agent.common.law_gate import law_sources_withheld
 from agent.common.model_vision import chat_model_scope
 from agent.common.model_vision import model_name_of
 from agent.common.steering import HELD_FOR_STEER
 from agent.common.steering import current_steer_inbox
 from agent.common.steering import is_write_call
+from agent.common.tool_call_scope import tool_call_scope
 from agent.common.tool_errors import render_tool_error
+from agent.common.turn_budget import turn_budget_line
 from agent.common.turn_notices import emit_refused_source
 from agent.common.turn_notices import emit_steered_writes
 from agent.common.turn_status import retrieval_round_scope
+from agent.core.answer_pipeline import this_turn
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.stack import BuildContext
 from agent.core.models.conversation import ConversationState
-from agent.knowledge.restricted_use import report_collections_read
 from agent.skills.runtime import bound_skills
 
 from ..head import turn_skills
+from .rounds import DEFAULT_MAX_INPUT_TOKENS_PER_TURN
 from .rounds import RoundState
 from .rounds import round_of
+from .rounds import turn_input_tokens
 from .turn import turn_model
 
 logger = logging.getLogger(__name__)
@@ -62,7 +69,9 @@ def refusal_for(context: ChatTurnContext | None) -> Callable[[dict[str, Any]], s
 
     def refusal(call: dict[str, Any]) -> str | None:
         name = str(call.get("name") or "")
-        return out_of_scope.get(name) or disabled_source_notice(name, disabled, call.get("args"))
+        return out_of_scope.get(handle_of(name, call.get("args"))) or disabled_source_notice(
+            name, disabled, call.get("args")
+        )
 
     return refusal
 
@@ -85,8 +94,39 @@ def withheld_answers(calls: list[dict[str, Any]], context: ChatTurnContext | Non
     return answers, refused
 
 
+def closes_its_round(messages: list[Any], call_id: str | None) -> bool:
+    response, answered = round_of(messages)
+    if response is None:
+        return False
+    running = [call.get("id") for call in response.tool_calls if call.get("id") not in answered]
+    return bool(running) and running[-1] == call_id
+
+
+def calls_this_turn(messages: list[Any]) -> int:
+    return sum(len(getattr(message, "tool_calls", None) or ()) for message in this_turn(messages))
+
+
+def with_line(result: ToolMessage, line: str) -> ToolMessage:
+    if isinstance(result.content, str):
+        shown = result.content + line
+        if (block := get_grounding_block(result.content)) is not None:
+            record_grounding_block(block, shown)
+        return result.model_copy(update={"content": shown})
+    return result.model_copy(update={"content": [*result.content, {"type": "text", "text": line.strip()}]})
+
+
 class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
     state_schema = RoundState
+
+    def __init__(
+        self,
+        *,
+        max_tool_calls: int = DEFAULT_MAX_TOOL_CALLS_PER_TURN,
+        max_input_tokens: int = DEFAULT_MAX_INPUT_TOKENS_PER_TURN,
+    ) -> None:
+        super().__init__()
+        self.max_tool_calls = max_tool_calls
+        self.max_input_tokens = max_input_tokens
 
     async def aafter_model(self, state: RoundState, runtime: Runtime[ChatTurnContext]) -> dict[str, Any] | None:
         response, answered = round_of(state["messages"])
@@ -121,9 +161,23 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             retrieval_round_scope(executing),
             chat_model_scope(model_name_of(turn_model(request.runtime.context))),
             bound_skills(turn_skills(request.runtime.context)),
+            tool_call_scope(request.tool_call.get("id")),
             nested_calls.refusing(lambda name, args: refusal({"name": name, "args": args})),
         ):
-            return await report_collections_read(request, handler)
+            result = await handler(request)
+        return self._with_budget(request, result)
+
+    def _with_budget(self, request: ToolCallRequest, result: ToolMessage | Command) -> ToolMessage | Command:
+        messages = list(request.state.get("messages") or [])
+        if not isinstance(result, ToolMessage) or not closes_its_round(messages, request.tool_call.get("id")):
+            return result
+        line = turn_budget_line(
+            calls_used=calls_this_turn(messages),
+            max_calls=self.max_tool_calls,
+            input_spent=turn_input_tokens(),
+            max_input=self.max_input_tokens,
+        )
+        return with_line(result, line) if line else result
 
 
 def _tool_error(exc: Exception, request: ToolCallRequest) -> str:
@@ -144,9 +198,6 @@ class BoundToolsMiddleware(AgentMiddleware):
         theirs = [tool for name, tool in present.items() if name not in ours]
         return request.override(tools=[*theirs, *(present.get(tool.name, tool) for tool in self._bound)])
 
-    def wrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
-        return handler(self._with_bound(request))
-
     async def awrap_model_call(
         self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
     ) -> ModelResponse:
@@ -155,9 +206,10 @@ class BoundToolsMiddleware(AgentMiddleware):
 
 def middleware(build: BuildContext) -> list[Any]:
     limit = getattr(build.config, "max_tool_calls_per_turn", DEFAULT_MAX_TOOL_CALLS_PER_TURN)
+    max_input = getattr(build.config, "max_input_tokens_per_turn", DEFAULT_MAX_INPUT_TOKENS_PER_TURN)
     return [
         BoundToolsMiddleware(build.tools),
-        ToolGuardMiddleware(),
+        ToolGuardMiddleware(max_tool_calls=limit, max_input_tokens=max_input),
         ToolCallLimitMiddleware(run_limit=limit, exit_behavior="continue"),
         ToolErrorMiddleware(on_error=_tool_error),
     ]

@@ -4,17 +4,18 @@
 
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { decisionOf, signDecision } from '@/lib/conversation-context/wire'
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
+import { SignJWT, createLocalJWKSet, errors as joseErrors, exportJWK, generateKeyPair } from 'jose'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn(), resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn(), resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 
-import { resolveMemberSession, resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolveMemberSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { MEMBERSHIP_TTL_MS } from '@/lib/authz/project-membership'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
+import { protectedResourceMetadata } from './mcp-config'
 import {
   ANSWER_MESSAGE_HEADER,
   type AgentPrincipal,
@@ -79,7 +80,7 @@ beforeEach(() => {
   vi.stubEnv('MCP_FORMER_ORIGINS', undefined)
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.mocked(resolveMemberSession).mockResolvedValue(session)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
 })
 
@@ -89,20 +90,24 @@ describe('external agent (bearer token)', () => {
 
     expect(result).toEqual({
       actor: 'external_agent',
+      credential: 'person',
       session,
       clientId: 'client_claude',
       scopes: ['openid', 'profile'],
-      sensitiveOptIns: ['access', 'secret', 'control'],
+      sensitiveGrant: [],
     })
     expect(resolveMemberSession).toHaveBeenCalledWith({ userId: 'user_1', email: null, organizationId: 'org_1' })
     expect(MEMBERSHIP_TTL_MS).toBeLessThanOrEqual(60_000)
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', 'org_1')
   })
 
-  it('reads the organization’s opt-in per sensitivity class, each on its own', async () => {
+  it('earns the classes the organization opted into, each on its own, once the sensitive scope is enforced', async () => {
     vi.mocked(isOrgFeatureEnabled).mockImplementation(async (flag) => flag !== 'agent-mcp-secrets')
-    const result = (await resolvePrincipal(bearer(await token()), { jwks })) as AgentPrincipal
-    expect(result.sensitiveOptIns).toEqual(['access', 'control'])
+    const scoped = await token({ scope: 'openid documents:sensitive' })
+    const enforced = (await resolvePrincipal(bearer(scoped), { jwks, sensitiveScopeEnforced: true })) as AgentPrincipal
+    expect(enforced.sensitiveGrant).toEqual(['access', 'control'])
+    const unenforced = (await resolvePrincipal(bearer(scoped), { jwks })) as AgentPrincipal
+    expect(unenforced.sensitiveGrant).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-access', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-secrets', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-controls', 'org_1')
@@ -120,6 +125,24 @@ describe('external agent (bearer token)', () => {
     expect(response.headers.get('www-authenticate')).toContain(
       'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/mcp"',
     )
+  })
+
+  it('names in the challenge the scopes its metadata lists, on every door, so a client asks for the same ones either way', async () => {
+    const PLATFORM_RESOURCE = 'https://app.example.test/api/platform/mcp'
+    for (const [url, door] of [[RESOURCE, 'mcp'], [A2A_RESOURCE, 'a2a'], [PLATFORM_RESOURCE, 'platform']] as const) {
+      const listed = protectedResourceMetadata(process.env, door)?.scopes_supported?.join(' ')
+      expect(listed, door).toBeTruthy()
+      for (const request of [new Request(url, { method: 'POST' }), bearerAt(url, 'not-a-token')]) {
+        const { response } = challengeOf(await resolvePrincipal(request, { jwks }))
+        expect(response.status, door).toBe(401)
+        expect(response.headers.get('www-authenticate'), door).toContain(`scope="${listed}"`)
+      }
+    }
+  })
+
+  it('names those scopes without demanding them: a token that carries none of them still opens the door', async () => {
+    const result = await resolvePrincipal(bearer(await token({ scope: undefined })), { jwks })
+    expect(isChallenge(result) ? null : result.scopes).toEqual([])
   })
 
   it('refuses a token minted for another audience', async () => {
@@ -246,6 +269,15 @@ describe('external agent (bearer token)', () => {
     expect(response.status).toBe(401)
   })
 
+  it.each([
+    ['no answer in time', new joseErrors.JWKSTimeout()],
+    ['a bad answer', new joseErrors.JOSEError('Expected 200 OK from the JSON Web Key Set HTTP response')],
+    ['no connection', new TypeError('fetch failed')],
+  ])('says try again, not that the token is bad, when the signing keys cannot be fetched: %s', async (_label, failure) => {
+    const keysDown = async () => Promise.reject(failure)
+    await expect(resolvePrincipal(bearer(await token()), { jwks: keysDown })).rejects.toMatchObject({ status: 503 })
+  })
+
   it('answers 403 with a clear message when the token has no organization', async () => {
     const { response } = challengeOf(await resolvePrincipal(bearer(await token({ org_id: undefined })), { jwks }))
     expect(response.status).toBe(403)
@@ -291,12 +323,14 @@ describe('The in-product agent (internal token and envelope)', () => {
   }
 
   const inProduct = (headers: Record<string, string>) =>
-    new Request(RESOURCE, { method: 'POST', headers: { 'x-grid-internal-token': SECRET, ...headers } })
+    new Request(RESOURCE, { method: 'POST', headers: { 'x-internal-token': SECRET, ...headers } })
 
   it('resolves a verified envelope to the in-product agent, with its conversation and project', async () => {
-    const result = await resolvePrincipal(inProduct(envelope()), { jwks })
+    const headers = envelope()
+    const result = await resolvePrincipal(inProduct(headers), { jwks })
     expect(result).toEqual({
       actor: 'agent',
+      credential: 'turn',
       session,
       clientId: null,
       scopes: [],
@@ -304,6 +338,13 @@ describe('The in-product agent (internal token and envelope)', () => {
       projectId: 'proj_1',
       answerMessageId: null,
       decision: null,
+      signedTurn: {
+        envelope: {
+          header: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT],
+          signature: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG],
+        },
+        decision: null,
+      },
     })
     expect(isOrgFeatureEnabled).not.toHaveBeenCalled()
   })
@@ -322,7 +363,11 @@ describe('The in-product agent (internal token and envelope)', () => {
       inProduct({ ...envelope(), 'x-turn-decision': decided.header, 'x-turn-decision-signature': decided.signature }),
       { jwks },
     )
-    expect(carried).toMatchObject({ actor: 'agent', decision: { conversationId: 'conv_1', kind: 'chat' } })
+    expect(carried).toMatchObject({
+      actor: 'agent',
+      decision: { conversationId: 'conv_1', kind: 'chat' },
+      signedTurn: { decision: { header: decided.header, signature: decided.signature } },
+    })
 
     const forged = signDecision(decisionOf(closedContext('chat', 'conv_1'), { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), 'forged')
     const { response } = challengeOf(
@@ -342,7 +387,7 @@ describe('The in-product agent (internal token and envelope)', () => {
   it('refuses a wrong service token', async () => {
     const request = new Request(RESOURCE, {
       method: 'POST',
-      headers: { 'x-grid-internal-token': 'nope', ...envelope() },
+      headers: { 'x-internal-token': 'nope', ...envelope() },
     })
     const { response } = challengeOf(await resolvePrincipal(request, { jwks }))
     expect(response.status).toBe(403)
@@ -354,8 +399,13 @@ describe('The in-product agent (internal token and envelope)', () => {
     expect(response.status).toBe(401)
   })
 
+  it('resolves nobody while the membership cannot be read', async () => {
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValue(new Error('WorkOS 503'))
+    await expect(resolvePrincipal(inProduct(envelope()), { jwks })).rejects.toThrow('WorkOS 503')
+  })
+
   it('refuses an envelope whose person has left', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
     const { response } = challengeOf(await resolvePrincipal(inProduct(envelope()), { jwks }))
     expect(response.status).toBe(403)
   })

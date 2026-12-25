@@ -12,6 +12,7 @@ from deepagents.backends.protocol import EditResult
 from deepagents.backends.protocol import FileInfo
 from deepagents.backends.protocol import FileUploadResponse
 from deepagents.backends.protocol import GlobResult
+from deepagents.backends.protocol import GrepResult
 from deepagents.backends.protocol import LsResult
 from deepagents.backends.protocol import ReadResult
 from deepagents.backends.protocol import WriteResult
@@ -145,8 +146,19 @@ class SkillsBackend(StateBackend):
             self._on_read(skill)
         return result
 
+    def _full_document(self, skill: Skill) -> dict[str, Any]:
+        held = skill_path(skill.name)
+        if skill.body or held in self._fetched:
+            return self._fetched.get(held, self._documents[held])
+        file_data = create_file_data(self._folders.document(skill))
+        self._fetched[held] = file_data
+        return file_data
+
     def _read_document(self, skill: Skill, offset: int, limit: int) -> ReadResult:
-        file_data = self._documents[skill_path(skill.name)]
+        try:
+            file_data = self._full_document(skill)
+        except SkillFilesUnavailable as exc:
+            return ReadResult(error=f"{mounted_path(skill.name)} could not be read: {exc}. Continue without it.")
         suffix = self._read_suffix(skill) if self._read_suffix else None
         if suffix:
             file_data = create_file_data(f"{file_data['content']}\n{suffix}\n")
@@ -204,6 +216,24 @@ class SkillsBackend(StateBackend):
                 FileInfo(path=p, is_dir=False, size=sizes.get(p, 0), modified_at="") for p in sorted(found.split("\n"))
             ]
         )
+
+    def grep(
+        self, pattern: str, path: str | None = None, glob: str | None = None, *, max_count: int | None = None
+    ) -> GrepResult:
+        under = (path or "/").rstrip("/")
+        unread: list[str] = []
+        for name, skill in self._by_name.items():
+            document = skill_path(name)
+            if document != under and not document.startswith(under + "/"):
+                continue
+            try:
+                self._full_document(skill)
+            except SkillFilesUnavailable:
+                unread.append(name)
+        found = super().grep(pattern, path, glob, max_count=max_count)
+        if unread and not found.error and not found.matches:
+            return GrepResult(error=f"No match, but these skills could not be searched: {', '.join(sorted(unread))}.")
+        return found
 
     def write(self, file_path: str, content: str) -> WriteResult:  # noqa: ARG002 - the protocol's shape
         return WriteResult(error=f"Cannot write to {file_path}: {_READ_ONLY}.")

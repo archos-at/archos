@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { keepNumbersAboveReplaced } from '@/lib/annotations/repository'
 import { BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -8,16 +9,17 @@ import type { Document } from '@/lib/db/schema/documents'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
-import { getAccessibleDocument } from './access'
 import { collectionFileRef } from './collection-file-ref'
+import { loadForRevisions } from './revision-access'
 import { hasPassedScreening, internalRead } from './document-reader'
 import { changeSummaryAgainst, type RevisionBasis, type RevisionLinks } from './revision-links'
-import { loadRevisionLinks } from './revision-links-loader'
+import { loadShownRevisionLinks } from './shown-revision-links'
 import {
   markLikelyPredecessor,
   markRevisionLinked,
   readRevisionLinkNames,
   refreshRevisionLinkNames,
+  type LinkActor,
   type RevisionLinkFrom,
 } from './revision-link-names'
 import { announceChosenRevision, announceNewRevision } from './revision-notify'
@@ -40,25 +42,12 @@ export interface RevisionLinkResult {
 const revisionUrl = (backendUrl: string, collectionName: string): string =>
   `${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/revision`
 
-async function loadForLinking(session: AuthorizedSession, documentId: string): Promise<Document> {
-  const doc = await getAccessibleDocument(session, documentId, 'write')
-  if (!hasPassedScreening(doc)) throw new NotFoundError()
-  if (doc.scope === 'session') throw new BadRequestError('A chat attachment has no Fassungen', { reason: 'session_document' })
-  if (doc.lifecycle !== 'active') throw new BadRequestError('An archived document has no Fassungen', { reason: 'archived' })
-  return doc
-}
-
-interface LinkActor {
-  organizationId: string
-  userId: string
-}
-
-async function putLink(actor: LinkActor, newer: Document, older: Document, linked: boolean): Promise<void> {
+async function putLink(actor: LinkActor, newer: Document, older: Document, linked: boolean, reopen = false): Promise<void> {
   if (!collectionFileRef(newer) || !collectionFileRef(older)) throw new NotFoundError()
 
   let res: Response
   try {
-    res = await fetch(revisionUrl(getBackendUrl(), newer.collectionName), {
+    res = await agentHostFetch(revisionUrl(getBackendUrl(), newer.collectionName), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -66,7 +55,7 @@ async function putLink(actor: LinkActor, newer: Document, older: Document, linke
         'x-organization-id': actor.organizationId,
         'x-user-id': actor.userId,
       },
-      body: JSON.stringify({ newer: newer.filename, older: older.filename, newer_id: newer.id, older_id: older.id, linked }),
+      body: JSON.stringify({ newer: newer.filename, older: older.filename, newer_id: newer.id, older_id: older.id, linked, ...(reopen ? { reopen } : {}) }),
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     })
   } catch {
@@ -86,17 +75,18 @@ export async function setRevisionLink(
   linked: boolean,
   request: Request,
   from: RevisionLinkFrom = 'details',
+  reopen = false,
 ): Promise<RevisionLinkResult> {
   if (newerId === olderId) throw new BadRequestError('A document is not its own earlier Fassung', { reason: 'same_document' })
 
-  const newer = await loadForLinking(session, newerId)
-  const older = await loadForLinking(session, olderId)
+  const newer = await loadForRevisions(session, newerId, 'write')
+  const older = await loadForRevisions(session, olderId, 'write')
   if (newer.collectionName !== older.collectionName) {
     throw new BadRequestError('Both documents must be in the same collection', { reason: 'different_collection' })
   }
 
   const likely = linked && (await suggestedBasis(newer, older)) !== null
-  await putLink(session, newer, older, linked)
+  await putLink(session, newer, older, linked, reopen && !linked)
   await markSuperseded(session.organizationId, newer, older, linked)
   await settleChosenRevision(session.organizationId, newer, older, linked)
   if (linked) markRevisionLinked(session, newer.id, from, likely)
@@ -107,13 +97,13 @@ export async function setRevisionLink(
     action: 'document.revision_changed',
     targetType: 'document',
     targetId: newer.id,
-    metadata: { olderDocumentId: older.id, linked, collectionName: newer.collectionName },
+    metadata: { olderDocumentId: older.id, linked, ...(reopen && !linked ? { reopened: true } : {}), collectionName: newer.collectionName },
     request,
   })
 
   const reader = await shelfReaderFor(session, newer)
   const [facts] = await Promise.all([
-    loadRevisionLinks(session, [newer, older], reader, { fresh: true }),
+    loadShownRevisionLinks(session, [newer, older], reader, { fresh: true }),
     refreshSearchRows(session.organizationId, [newer, older]),
   ])
   const newerRevision = facts.get(newer.id) ?? null

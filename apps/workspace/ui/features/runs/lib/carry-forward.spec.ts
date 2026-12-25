@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '@/features/chat/types'
 import type { Findings } from '@/lib/conversations/message-findings'

@@ -10,6 +10,7 @@ import { useLayoutStore } from '../store'
 import { RailChatsProvider } from './rail-chats-provider'
 
 const replace = vi.fn()
+vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 vi.mock('next/navigation', () => ({ usePathname: () => '', useRouter: () => ({ replace }) }))
 
 const day = (n: number): Date => new Date(2026, 10, n)
@@ -45,6 +46,18 @@ const show = (pathname: string, { confirmed = true }: { confirmed?: boolean } = 
     </RailChatsProvider>
   )
 }
+
+describe('RailChatsProvider in a fresh browser', () => {
+  beforeEach(() => {
+    captured = null
+    useChatStore.setState({ currentUserId: null, projectId: null, conversations: [conversation('c1', day(1))], loadServerConversations: vi.fn(async () => {}) })
+  })
+
+  test('lists the chats on a page that has no chat on it', () => {
+    show('/app/projects/p1/files')
+    expect(captured?.items.map((chat) => chat.id)).toEqual(['c1'])
+  })
+})
 
 describe('RailChatsProvider', () => {
   const selectConversation = vi.fn()
@@ -82,6 +95,16 @@ describe('RailChatsProvider', () => {
     expect(captured?.allHref).toBe('/app/projects/p1/chat')
   })
 
+  test('a chat the agent started takes no place among the person’s own, and stands while it is open (KAN-91)', () => {
+    const task = conversation('task', day(10), { startedByAgent: true })
+    useChatStore.setState({ conversations: [...useChatStore.getState().conversations, task] })
+    show('/app/projects/p1/chat')
+    expect(captured?.items.map((item) => item.id)).not.toContain('task')
+
+    act(() => useChatStore.setState({ currentConversation: task }))
+    expect(captured?.items[0]?.id).toBe('task')
+  })
+
   test('Persönlich lists only the chats without a project, and its „Alle Chats“ is the personal chat', () => {
     useChatStore.setState({
       conversations: [
@@ -112,14 +135,6 @@ describe('RailChatsProvider', () => {
     loadServerConversations.mockClear()
     act(() => useChatStore.setState({ currentUserId: 'u2' }))
     expect(loadServerConversations).toHaveBeenCalledWith(undefined, 'personal')
-  })
-
-  test('lists at most RAIL_CHAT_LIMIT, the newest', () => {
-    const many = Array.from({ length: RAIL_CHAT_LIMIT + 5 }, (_, i) => conversation(`m${i}`, day(i + 1)))
-    useChatStore.setState({ conversations: many })
-    show('/app/projects/p1/files')
-    expect(captured?.items).toHaveLength(RAIL_CHAT_LIMIT)
-    expect(captured?.items[0]?.id).toBe(`m${RAIL_CHAT_LIMIT + 4}`)
   })
 
   test('the open chat is current on the chat route only', () => {

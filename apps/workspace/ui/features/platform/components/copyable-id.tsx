@@ -2,8 +2,9 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -65,11 +66,9 @@ export function CopyableId({
             aria-label={copyLabel}
             onClick={copy}
           >
-            {copied ? (
-              <Check className="size-3.5" aria-hidden />
-            ) : (
+            <ReceiptGlyph done={copied} checkClassName="size-3.5">
               <Copy className="size-3.5" aria-hidden />
-            )}
+            </ReceiptGlyph>
           </Button>
         </TooltipTrigger>
         <TooltipContent>

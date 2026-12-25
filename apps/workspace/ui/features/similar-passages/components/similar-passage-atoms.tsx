@@ -19,7 +19,7 @@ export function SimilarRail({
     <section
       aria-label={label}
       data-testid="similar-passages"
-      className={cn('flex max-h-[40dvh] min-h-0 max-w-full shrink-0 flex-col gap-3 md:max-h-none md:w-80', className)}
+      className={cn('border-base bg-card flex max-h-[40dvh] min-h-0 max-w-full shrink-0 flex-col gap-3 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[320px] md:border-t-0 md:border-l', className)}
     >
       {children}
     </section>
@@ -73,7 +73,7 @@ export const SimilarPassageButton = forwardRef<
       aria-current={current ? 'true' : undefined}
       data-similar-passage=""
       className={cn(
-        'group/passage flex w-full flex-col gap-1.5 rounded-md border px-3 py-1.5 text-left outline-none',
+        'group/passage flex w-full flex-col gap-1.5 rounded-md border px-3 py-1.5 text-left',
         'transition-colors duration-quick ease-out motion-reduce:transition-none',
         FOCUS_RING,
         current

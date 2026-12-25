@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    Einpassen and switching into 3D now frame the building from the south-east so that it fills the free space with a small margin, a sixth larger than before. Long infrastructure models such as railways keep the view along their length.

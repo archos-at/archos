@@ -6,9 +6,11 @@ import type {
 } from '@/features/chat/lib/viewer-actions'
 import { buildModelHref, buildOfficeShelfModelHref } from '@/features/bim/lib/model-link'
 import { placeRegions } from '@/features/knowledge/lib/page-place'
+import { isTextFile } from '@/lib/documents/preview-types'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { CompareFile } from '../components/revision-compare/types'
 import { toFileItem, type DocumentWireRow } from './file-item'
+import { useChatStore } from '@/features/chat/store'
 import { openFilePeek } from './open-file-peek'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 
@@ -81,11 +83,12 @@ function openAtPlace(call: ViewerActionCall, row: ReadRow, room: boolean): Viewe
     presentation: room ? 'peek' : 'modal',
   })
   const { page, passage } = call.args
+  const isTextual = isTextFile(row)
   useFilePreviewStore.getState().setViewerTarget({
     fileId: row.id,
-    page: page ?? null,
+    page: isTextual ? null : (page ?? null),
     passage: call.tool_call_name === 'highlight_passage' ? passage : null,
-    regions: call.tool_call_name === 'highlight_region' ? regionsOf(call) : null,
+    regions: call.tool_call_name === 'highlight_region' && !isTextual ? regionsOf(call) : null,
     key: call.tool_call_id,
   })
   const undo = (): boolean => {
@@ -115,7 +118,11 @@ export function createViewerActionRunner(deps: ViewerActionRunnerDeps): ViewerAc
   const begin = (): (() => boolean) => {
     const turn = ++latest
     const opened = useFilePreviewStore.getState().file?.id
-    return () => turn === latest && useFilePreviewStore.getState().file?.id === opened
+    const chat = useChatStore.getState().currentConversation?.id
+    return () =>
+      turn === latest &&
+      useFilePreviewStore.getState().file?.id === opened &&
+      useChatStore.getState().currentConversation?.id === chat
   }
 
   const compare = async (call: ViewerActionCall, current: () => boolean): Promise<ViewerActionOutcome> => {

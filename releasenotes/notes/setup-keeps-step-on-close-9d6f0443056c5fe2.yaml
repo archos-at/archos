@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-13
+fixes:
+  - >
+    Closing the project setup with "Continue later" no longer sends it back to
+    an earlier step: it now reopens on the step you were last on, for everyone
+    in the project.

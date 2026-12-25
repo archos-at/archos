@@ -3,9 +3,7 @@ type Listener = (event: unknown) => void
 export class FakeXhrRequest {
   method = ''
   url = ''
-  headers: Record<string, string> = {}
   body: unknown = null
-  timeout = 0
   status = 0
   responseText = ''
   responseHeaders: Record<string, string> = {}
@@ -24,10 +22,6 @@ export class FakeXhrRequest {
   open(method: string, url: string): void {
     this.method = method
     this.url = url
-  }
-
-  setRequestHeader(name: string, value: string): void {
-    this.headers[name] = value
   }
 
   addEventListener(type: string, listener: Listener): void {
@@ -62,10 +56,6 @@ export class FakeXhrRequest {
 
   failNetwork(): void {
     this.dispatch(this.listeners, 'error', {})
-  }
-
-  timeOut(): void {
-    this.dispatch(this.listeners, 'timeout', {})
   }
 
   private add(map: Map<string, Listener[]>, type: string, listener: Listener): void {

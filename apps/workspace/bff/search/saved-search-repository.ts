@@ -4,7 +4,8 @@ import { getDb } from '@/lib/db'
 import { savedSearches, type SavedSearchRow } from '@/lib/db/schema/saved-searches'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { OffsetPage } from '@/lib/api/offset-page'
-import type { SearchBody, SearchScopeQuery } from './search-wire'
+import type { StoredSearchQuery } from './saved-search-wire'
+import type { SearchScopeQuery } from './search-wire'
 
 export interface SavedSearchOwner {
   organizationId: string
@@ -40,7 +41,7 @@ export async function countOwnedSavedSearches(owner: SavedSearchOwner): Promise<
 
 export async function insertSavedSearch(
   owner: SavedSearchOwner,
-  values: { name: string; scope: SearchScopeQuery; query: SearchBody; shared: boolean }
+  values: { name: string; scope: SearchScopeQuery; query: StoredSearchQuery; shared: boolean }
 ): Promise<SavedSearchRow> {
   const [row] = await withTenant({ organizationId: owner.organizationId }, () =>
     getDb()

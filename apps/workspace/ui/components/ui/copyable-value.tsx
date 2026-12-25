@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Copy } from 'lucide-react'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
@@ -34,7 +35,7 @@ export function CopyableValue({ value, className, onCopied, children }: Copyable
         onClick={copy}
         aria-label={t('copyableValue.copy', { value })}
         className={cn(
-          'hover:bg-hover rounded-control -mx-1 inline-flex max-w-full items-start gap-1.5 px-1 text-right text-xs outline-none',
+          'hover:bg-hover rounded-control -mx-1 inline-flex max-w-full items-start gap-1.5 px-1 text-right text-xs',
           PRESSABLE,
           FOCUS_RING,
           children === undefined ? 'break-all' : '[overflow-wrap:anywhere]',
@@ -43,14 +44,9 @@ export function CopyableValue({ value, className, onCopied, children }: Copyable
         )}
       >
         <span>{children ?? value}</span>
-        {copied ? (
-          <Check className="pointer-coarse:mt-0 mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        ) : (
-          <Copy
-            className="text-muted-foreground pointer-coarse:mt-0 mt-0.5 size-3.5 shrink-0"
-            aria-hidden="true"
-          />
-        )}
+        <ReceiptGlyph done={copied} checkClassName="size-3.5" className="pointer-coarse:mt-0 mt-0.5">
+          <Copy className="text-muted-foreground size-3.5" aria-hidden="true" />
+        </ReceiptGlyph>
       </button>
       <span className="sr-only" role="status" aria-live="polite">
         {copied ? t('copyableValue.copied') : ''}

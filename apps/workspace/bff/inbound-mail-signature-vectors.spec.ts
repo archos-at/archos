@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/inbound-mail-contract.json, ../../contracts/inbound-mail-signature.json, ../contracts/inbound-mail-contract.json, ../contracts/inbound-mail-signature.json, contracts/inbound-mail-contract.json, contracts/inbound-mail-signature.json
 /**
  * @vitest-environment node
  */

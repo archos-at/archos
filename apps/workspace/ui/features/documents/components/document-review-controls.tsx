@@ -1,11 +1,12 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DateInput, everyFieldReads } from '@/components/ui/date-input'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -36,7 +37,9 @@ const ACTION_LABEL: Record<DocumentLifecycleGesture, string> = {
   request_changes: 'lifecycle.actions.requestChanges',
   [DELEGATE_REVISION]: 'lifecycle.actions.delegateRevision',
   reject: 'lifecycle.actions.reject',
-  publish: 'lifecycle.actions.publish',
+  withdraw: 'lifecycle.actions.withdraw',
+  discard: 'lifecycle.actions.discard',
+  file: 'lifecycle.actions.publish',
   archive: 'lifecycle.actions.archive',
 }
 
@@ -47,6 +50,8 @@ const PRIMARY_ACTION: Partial<Record<DocumentLifecycleGesture, true>> = {
 const OVERFLOW_ACTION: Partial<Record<DocumentLifecycleGesture, true>> = {
   [DELEGATE_REVISION]: true,
   reject: true,
+  withdraw: true,
+  discard: true,
 }
 
 export interface ReviewerOption {
@@ -70,11 +75,10 @@ export interface DocumentReviewControlsProps {
       orderMessage?: string
       dueAt?: string
     },
-  ) => void
+  ) => void | Promise<boolean>
   reviewers?: readonly ReviewerOption[]
   actingName?: string | null
   revisionNumber?: number
-  publishBare?: boolean
   openMarks?: OpenMarksAtApproval | null
   className?: string
 }
@@ -93,7 +97,6 @@ export function DocumentReviewControls({
   reviewers = [],
   actingName = null,
   revisionNumber,
-  publishBare = false,
   openMarks = null,
   className,
 }: DocumentReviewControlsProps): JSX.Element | null {
@@ -104,6 +107,9 @@ export function DocumentReviewControls({
   const [reviewer, setReviewer] = useState<string>('')
   const [order, setOrder] = useState('')
   const [due, setDue] = useState('')
+  const submission = useRef<HTMLDivElement>(null)
+  const shownVersionId = useRef(version?.id)
+  shownVersionId.current = version?.id
   const [approving, setApproving] = useState(false)
   const [approvedChecked, setApprovedChecked] = useState(false)
 
@@ -139,26 +145,29 @@ export function DocumentReviewControls({
       setTyping(gesture)
       return
     }
-    onAct(gesture)
+    void onAct(gesture)
   }
 
-  const send = () => {
+  const send = async () => {
     if (!typing || comment.trim() === '') return
-    onAct(typing, { comment: comment.trim() })
+    const reasonFor = version?.id
     setTyping(null)
     setComment('')
+    if ((await onAct(typing, { comment: comment.trim() })) !== false || shownVersionId.current !== reasonFor) return
+    setTyping(typing)
+    setComment(comment)
   }
 
   const confirmApprove = () => {
     if (!approvedChecked) return
-    onAct('approve')
+    void onAct('approve')
     setApproving(false)
     setApprovedChecked(false)
   }
 
   const offersSubmit = gestures.includes('submit')
-  const offersPublish = gestures.includes('publish')
-  const rowGestures = gestures.filter((gesture) => gesture !== 'submit' && gesture !== 'publish')
+  const offersPublish = gestures.includes('file')
+  const rowGestures = gestures.filter((gesture) => gesture !== 'submit' && gesture !== 'file')
   const visibleGestures = rowGestures.filter((gesture) => !OVERFLOW_ACTION[gesture])
   const overflow: ActionMenuEntry[] = rowGestures
     .filter((gesture) => OVERFLOW_ACTION[gesture])
@@ -166,7 +175,7 @@ export function DocumentReviewControls({
       type: 'item',
       id: gesture,
       label: t(ACTION_LABEL[gesture]),
-      variant: gesture === 'reject' ? 'destructive' : 'default',
+      variant: gesture === 'reject' || gesture === 'discard' ? 'destructive' : 'default',
       disabled: pending !== null,
       onSelect: () => start(gesture),
       testId: `document-lifecycle-${gesture}`,
@@ -197,14 +206,14 @@ export function DocumentReviewControls({
   const submitReady = reviewerSet && orderSet
 
   const submitNow = () => {
-    if (!submitReady || pending !== null) return
+    if (!submitReady || pending !== null || !everyFieldReads(submission.current)) return
     const orderMessage = order.trim()
     const dueAt = due.trim() !== '' ? due.trim() : undefined
     if (reviewer === '') {
-      onAct('submit', dueAt === undefined ? { orderMessage } : { orderMessage, dueAt })
+      void onAct('submit', dueAt === undefined ? { orderMessage } : { orderMessage, dueAt })
       return
     }
-    onAct(
+    void onAct(
       'submit',
       dueAt === undefined
         ? { reviewerUserIds: [reviewer], orderMessage }
@@ -217,7 +226,7 @@ export function DocumentReviewControls({
   return (
     <div className={cn('space-y-2', className)} data-testid="document-review-controls">
       {offersSubmit && (
-        <div className="space-y-2 rounded-surface border p-2.5" data-testid="document-review-submit">
+        <div ref={submission} className="space-y-2 rounded-surface border p-2.5" data-testid="document-review-submit">
           {needsReviewerChoice ? (
             <div className="space-y-1">
               <label
@@ -274,11 +283,11 @@ export function DocumentReviewControls({
             >
               {t('lifecycle.submit.dueLabel')}
             </label>
-            <Input
+            <DateInput
               id="document-review-due-input"
-              type="date"
               value={due}
-              onChange={(event) => setDue(event.target.value)}
+              year="next"
+              onChange={setDue}
               className="h-8"
               data-testid="document-review-due"
             />
@@ -468,7 +477,7 @@ export function DocumentReviewControls({
               className="h-8"
               disabled={comment.trim() === '' || pending !== null}
               data-testid="document-review-comment-send"
-              onClick={send}
+              onClick={() => void send()}
             >
               {t(ACTION_LABEL[typing])}
             </Button>
@@ -477,26 +486,18 @@ export function DocumentReviewControls({
       )}
 
       {offersPublish && version && (
-        <div className={cn('space-y-1.5', !publishBare && 'border-t pt-3')} data-testid="document-review-publish">
-          {!publishBare && (
-            <>
-              <p className="text-xs font-medium">{t('lifecycle.publishSection.heading')}</p>
-              <p className="text-muted-foreground text-xs">
-                {t('lifecycle.publishSection.blurb', { number: shownNumber })}
-              </p>
-            </>
-          )}
+        <div data-testid="document-review-publish">
           <div>
             <Button
               type="button"
               size="sm"
               className="h-8"
               disabled={pending !== null}
-              aria-busy={pending === 'publish'}
+              aria-busy={pending === 'file'}
               data-testid="document-lifecycle-publish"
-              onClick={() => start('publish')}
+              onClick={() => start('file')}
             >
-              {t(ACTION_LABEL.publish)}
+              {t(ACTION_LABEL.file)}
             </Button>
           </div>
         </div>

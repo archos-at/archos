@@ -1,6 +1,6 @@
 import type { ChatMessage } from '../types'
+import { SAID_MESSAGE_TYPES } from './turn-selectors'
 
-const MEANINGFUL_MESSAGE_TYPES = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
 
 export const ownsUnansweredTurnIn = (
   messages: ChatMessage[] | undefined,
@@ -9,7 +9,7 @@ export const ownsUnansweredTurnIn = (
   if (!messages?.length) return false
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]
-    if (!MEANINGFUL_MESSAGE_TYPES.has(message.messageType ?? '')) continue
+    if (!SAID_MESSAGE_TYPES.has(message.messageType ?? '')) continue
     if (message.messageType === 'prompt') return !message.isPromptResponded
     if (message.messageType === 'user') {
       return !message.authorUserId || message.authorUserId === currentUserId

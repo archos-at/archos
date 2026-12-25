@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import type { ReactElement } from 'react'
 import { render as renderPlain, screen, within } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
@@ -21,7 +22,9 @@ import { placedLookIds, workRounds } from '../../lib/work-list'
 import { ReasoningFlow } from './ReasoningFlow'
 import { planFan } from './flow/flow-layout'
 import { buildGraph } from './flow/build-graph'
-import { RoundCalls, placeOfAction } from './WorkList'
+import { draftPictureUrl, placeFileUrl } from '@/features/knowledge/lib/page-place'
+import { workParts, workPartsText } from '../../lib/work-sentence'
+import { RoundCalls, draftLooks, placeOfAction } from './WorkList'
 import { citedPlaceOf } from '@/features/knowledge/lib/page-place'
 
 const state = vi.hoisted((): FakePdfState => ({
@@ -33,7 +36,7 @@ vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
 
 const render = (ui: ReactElement) =>
   renderPlain(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
@@ -211,7 +214,7 @@ describe('RoundCalls', () => {
     await userEvent.click(button)
     expect(onSelect).toHaveBeenCalledWith({ key: 'call:c1', callIds: ['call:c1'] })
     rerender(
-      <I18nProvider initialLocale="de" fixedLocale>
+      <I18nProvider initialLocale="de">
         <RoundCalls
           round={first}
           linking={{ selection: { key: 'call:c1', callIds: ['call:c1'] }, onSelect }}
@@ -265,7 +268,8 @@ describe('the calls inside the graph', () => {
         citations={mockupCitations()}
       />
     )
-    const read = screen.getByRole('button', { name: /^Liest Einreichplan EG, S\./ })
+    await userEvent.click(screen.getAllByTestId('work-round-gist')[1]!)
+    const read = screen.getAllByTestId('work-row-link').find((row) => /^Liest Einreichplan EG/.test(row.getAttribute('aria-label') ?? ''))!
     await userEvent.click(read)
     const cards = screen
       .getAllByRole('listitem')
@@ -280,7 +284,7 @@ describe('the calls inside the graph', () => {
     restore()
   })
 
-  test('tapping a card lights up the row of the call that returned it', async () => {
+  test('tapping a card opens the step that read it and lights up its row; the other step stays folded', async () => {
     const restore = installLayoutObservers()
     render(
       <ReasoningFlow
@@ -300,11 +304,77 @@ describe('the calls inside the graph', () => {
       'aria-pressed',
       'true'
     )
-    expect(screen.getByRole('button', { name: /^Liest Einreichplan/ })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(screen.getAllByTestId('work-round-gist')[1]).toHaveAttribute('aria-expanded', 'false')
     restore()
+  })
+})
+
+describe('a look at a file of this chat', () => {
+  const look = { verb: 'look', status: 'ok', target: '/drafts/Deck.pptx', pages: '1-8' } as const
+
+  test('is named by its file and its slides', () => {
+    const t = translatorFor(chatCopy, 'de')
+    expect(workPartsText(workParts(t, look))).toBe('Betrachtet Deck.pptx, Folien\u00A01–8')
+    expect(workPartsText(workParts(t, { ...look, pages: '3' }))).toBe('Betrachtet Deck.pptx, Folie\u00A03')
+  })
+
+  test('shows the slides it saw, from the chat that holds the file, and at most six', () => {
+    const place = placeOfAction(look, 'chat-1')
+    expect(place).toMatchObject({ document: { id: 'chat-1', name: '/drafts/Deck.pptx', shelf: 'draft' }, page: 1 })
+    expect(draftLooks('row', look, place)?.looks.map(({ place }) => place.page)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(placeOfAction(look)).toBeNull()
+  })
+})
+
+describe('a row says which file, whatever its kind', () => {
+  const t = translatorFor(chatCopy, 'de')
+  const opening = ['read', 'look', 'measure', 'model'] as const
+
+  test.each(['Bericht.docx', 'Raumbuch.xlsx', 'Schnitt.pdf', 'Skizze.png', 'Deck.pptx', 'Lageplan.dxf', 'Haus.ifc'])(
+    '%s',
+    (target) => {
+      for (const verb of opening) {
+        for (const status of ['running', 'ok', 'empty', 'error'] as const) {
+          expect(workParts(t, { verb, status, target }, { running: status === 'running' }).object).toContain(target.split('.')[0])
+        }
+      }
+    }
+  )
+
+  test.each([
+    ['Bericht.docx', 'pages'],
+    ['Raumbuch.xlsx', 'pages'],
+    ['Schnitt.pdf', 'pages'],
+    ['Deck.pptx', 'pages'],
+    ['Skizze.png', 'picture'],
+  ])('a look at the made file %s has its picture', (name, kind) => {
+    const place = placeOfAction({ verb: 'look', status: 'ok', target: `/drafts/${name}`, pages: '1' }, 'chat-1')!
+    expect(place.document.shelf).toBe('draft')
+    expect(kind === 'pages' ? placeFileUrl(place) : draftPictureUrl(place)).toBe(
+      `/api/conversations/chat-1/draft/${kind === 'pages' ? 'rendition' : 'download'}?path=${encodeURIComponent(`/drafts/${name}`)}`
+    )
+  })
+})
+
+describe('what a search says', () => {
+  const t = translatorFor(chatCopy, 'de')
+
+  test('the words are not said twice when they are the thing found', () => {
+    const law = { verb: 'law', status: 'ok', target: 'WBTV 2023', query: 'WBTV 2023' } as const
+    expect(workParts(t, law).detail).toBeUndefined()
+    expect(workParts(t, { ...law, query: 'Stellplätze' }).detail).toBe('„Stellplätze“')
+  })
+})
+
+describe('a settled step names what it did', () => {
+  test('one call stands as its row, several lead with the first', () => {
+    const [round] = rounds(foldScene(mockupScene())).slice(1)
+    const { unmount } = render(<RoundCalls round={{ ...round!, rows: round!.rows.slice(0, 1), more: [] }} foldable leads />)
+    expect(screen.queryByTestId('work-round-gist')).toBeNull()
+    expect(screen.getByTestId('work-row')).toHaveTextContent(/^Liest Einreichplan EG/)
+    unmount()
+    render(<RoundCalls round={round!} foldable leads />)
+    expect(screen.getByTestId('work-round-gist')).toHaveTextContent(/^Liest Einreichplan EG, S\.\s2–3\s· \+1\sweitere$/)
   })
 })
 

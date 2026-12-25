@@ -5,20 +5,22 @@ import { LIVE_ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { lockedConversationIds } from '@/lib/conversations/restricted-use'
 import { CONVERSATION_TAG_KEYS, LEGACY_CONVERSATION_TAG_KEYS } from '@/lib/conversations/tags'
 import { withTenant } from '@/lib/db/tenant-context'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { excerptAround } from '@/lib/text/excerpt'
 import {
+  findsAnnotationOnSuperseded,
   searchAnnotationRows,
   searchConversationRows,
   searchFolderRows,
   SEARCH_TOTAL_CAP,
+  type AnnotationQuery,
   type ConversationReach,
   type ProviderPage,
 } from './providers-repository'
 import type { DocumentQuery } from './document-repository'
 import type { ReachedProject, SearchReach } from './reach'
-import { hidesShelfChatFromAgent } from '@/lib/conversations/shelf-titles'
+import { hidesPersonalUseFromAgent } from '@/lib/conversations/shelf-titles'
 import {
   SEARCH_LIMIT_MAX,
   type AnnotationFilters,
@@ -34,9 +36,12 @@ export const EXCERPT_MAX = 200
 interface Found<T> {
   hits: T[]
   total: number
+  totalIsLowerBound?: boolean
+  olderHidden?: boolean
 }
 
 const pageOf = (page: ProviderPage) => ({
+  ...(page.nearProjectId ? { nearProjectId: page.nearProjectId } : {}),
   limit: Math.min(Math.max(1, Math.trunc(page.limit)), SEARCH_LIMIT_MAX),
   offset: Math.max(0, Math.trunc(page.offset)),
 })
@@ -51,25 +56,25 @@ export async function searchAnnotations(
   page: ProviderPage
 ): Promise<Found<AnnotationHit>> {
   const term = text?.trim() ? text.trim() : null
-  const { rows, total } = await searchAnnotationRows(
-    reach,
-    {
-      text: term,
-      statuses: filters.statuses?.length ? filters.statuses : LIVE_ANNOTATION_STATUSES,
-      kinds: filters.kinds?.length ? filters.kinds : null,
-      assigneeUserId: filters.assignedToMe ? reach.userId : null,
-      createdBy: filters.createdByMe ? reach.userId : null,
-      documents,
-    },
-    pageOf(page)
-  )
+  const query: AnnotationQuery = {
+    text: term,
+    statuses: filters.statuses?.length ? filters.statuses : LIVE_ANNOTATION_STATUSES,
+    kinds: filters.kinds?.length ? filters.kinds : null,
+    assigneeUserId: filters.assignedToMe ? reach.userId : null,
+    createdBy: filters.createdByMe ? reach.userId : null,
+    documents,
+  }
+  const [{ rows, ...counted }, olderHidden] = await Promise.all([
+    searchAnnotationRows(reach, query, pageOf(page)),
+    documents.filters.currentOnly && page.offset === 0 ? findsAnnotationOnSuperseded(reach, query) : false,
+  ])
   const hits = rows.map((row): AnnotationHit => {
     const inBody = term === null || fold(row.body).includes(fold(term))
     return {
       kind: 'annotation',
       id: row.id,
       documentId: row.documentId,
-      documentName: documentDisplayName(row),
+      documentName: documentTitle(row),
       shelf: searchShelfOf(row.scope),
       projectId: row.projectId,
       projectName: row.projectName,
@@ -84,7 +89,7 @@ export async function searchAnnotations(
       createdAt: row.createdAt.toISOString(),
     }
   })
-  return { hits, total }
+  return { hits, ...counted, ...(olderHidden ? { olderHidden } : {}) }
 }
 
 export async function searchFolders(
@@ -94,7 +99,7 @@ export async function searchFolders(
 ): Promise<Found<FolderHit>> {
   const term = text.trim()
   if (!term) return { hits: [], total: 0 }
-  const { rows, total } = await searchFolderRows(reach, term, pageOf(page))
+  const { rows, ...counted } = await searchFolderRows(reach, term, pageOf(page))
   const hits = rows.map((row): FolderHit => ({
     kind: 'folder',
     id: row.id,
@@ -104,7 +109,7 @@ export async function searchFolders(
     projectName: row.projectName,
     excerpt: row.description ? excerptAround(row.description, term, EXCERPT_MAX) : null,
   }))
-  return { hits, total }
+  return { hits, ...counted }
 }
 
 export function projectAddress(project: ReachedProject['project']): string | null {
@@ -138,7 +143,7 @@ export function searchProjects(
     status: project.status,
     excerpt: address,
   }))
-  return { hits, total: Math.min(matched.length, SEARCH_TOTAL_CAP) }
+  return { hits, total: matched.length }
 }
 
 export function conversationTagsNamedBy(text: string): string[] {
@@ -199,16 +204,19 @@ export async function searchConversations(
         candidates.map((row) => ({ id: row.id, projectId: row.projectId }))
       )
   )
-  const readable = candidates.filter((row) => !locked.has(row.id) && !hidesShelfChatFromAgent(row, reach.userId))
+  const seen = candidates.filter((row) => !locked.has(row.id) && !hidesPersonalUseFromAgent(row, reach.userId))
+  const inNear = (row: { projectId: string | null }): boolean => page.nearProjectId !== undefined && row.projectId === page.nearProjectId
+  const readable = [...seen.filter(inNear), ...seen.filter((row) => !inNear(row))]
   const names = new Map(reach.projects.map((reached) => [reached.project.id, reached.project.name]))
   const { limit, offset } = pageOf(page)
   const hits = readable.slice(offset, offset + limit).map((row): ConversationHit => ({
     kind: 'conversation',
     id: row.id,
     title: row.title ?? '',
+    excerpt: row.matchedMessage ? excerptAround(row.matchedMessage, term, EXCERPT_MAX) : null,
     projectId: row.projectId,
     projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
     updatedAt: row.updatedAt.toISOString(),
   }))
-  return { hits, total: readable.length }
+  return { hits, total: readable.length, ...(candidates.length >= SEARCH_TOTAL_CAP ? { totalIsLowerBound: true } : {}) }
 }

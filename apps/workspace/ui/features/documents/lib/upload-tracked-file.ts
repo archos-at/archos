@@ -5,6 +5,7 @@ import type { DocumentsActions, TrackedFile } from '../types'
 import { mapUploadResponseStatus } from '../utils'
 import { shouldEmitProgress } from './upload-progress'
 import { sendWaitingOutRateLimit } from './upload-queue'
+import { isUploadDiscarded } from './running-uploads'
 import { mayRetryRefusal, uploadRefusalOf } from './upload-refusal'
 import { UploadFailureSentence, uploadFailureSentence, type UploadFailureCopy } from './upload-failure'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
@@ -14,11 +15,13 @@ interface UploadDocumentResponse {
   documentId?: string
   status?: string
   unchanged?: boolean
+  replaced?: boolean
 }
 
 interface UploadEntry {
   file: File
   tracked: TrackedFile
+  controller: AbortController
 }
 
 
@@ -48,16 +51,16 @@ export interface UploadTrackedFileContext
   asksAboutConflicts: boolean
   asNorm?: boolean
   screeningReleased: (file: File) => boolean | undefined
-  abortControllers: Map<string, AbortController>
   failureCopy: UploadFailureCopy
   outcome: UploadOutcome
+  deleteStored: (file: TrackedFile, documentId: string) => Promise<void>
 }
 
 export const isAbort = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
 
 export async function uploadTrackedFile(
-  { file, tracked }: UploadEntry,
+  { file, tracked, controller }: UploadEntry,
   {
     shelf,
     uploadUrl,
@@ -71,17 +74,19 @@ export async function uploadTrackedFile(
     asksAboutConflicts,
     asNorm = false,
     screeningReleased,
-    abortControllers,
     failureCopy,
     outcome,
     updateTrackedFile,
     setUploadProgress,
     removeRecentlyDeletedIds,
     dismissTrackedFiles,
+    deleteStored,
   }: UploadTrackedFileContext
-): Promise<void> {
-  const controller = new AbortController()
-  abortControllers.set(tracked.id, controller)
+): Promise<boolean> {
+  if (controller.signal.aborted) {
+    updateTrackedFile(tracked.id, { status: 'canceled' })
+    return false
+  }
   updateTrackedFile(tracked.id, { uploadStartedAt: Date.now() })
 
   const formData = new FormData()
@@ -128,18 +133,26 @@ export async function uploadTrackedFile(
 
     const result = JSON.parse(responseText) as UploadDocumentResponse
     if (result.unchanged) outcome.unchangedCount += 1
-    if (result.documentId) removeRecentlyDeletedIds([result.documentId])
-    updateTrackedFile(tracked.id, {
+    const stored: Partial<TrackedFile> = {
       status: mapUploadResponseStatus(result.status, result.unchanged === true),
       serverFileId: result.documentId,
       ...(result.unchanged ? { unchanged: true } : {}),
       bytesUploaded: file.size,
-    })
+    }
+    if (isUploadDiscarded(tracked.id)) {
+      const heldBefore = result.unchanged || result.replaced
+      if (result.documentId && !heldBefore) await deleteStored({ ...tracked, ...stored }, result.documentId)
+      return false
+    }
+    if (result.documentId) removeRecentlyDeletedIds([result.documentId])
+    updateTrackedFile(tracked.id, stored)
     outcome.uploadedTypes.push(fileExtensionLabel(file.name).toLowerCase() || 'unknown')
+    return result.unchanged !== true
   } catch (err) {
+    if (isUploadDiscarded(tracked.id)) return false
     if (isAbort(err)) {
       updateTrackedFile(tracked.id, { status: 'canceled' })
-      return
+      return false
     }
     const refusal = uploadRefusalOf(err)
     if (refusal?.kind === 'held-replace') {
@@ -151,17 +164,17 @@ export async function uploadTrackedFile(
         replacesHeld: { documentId: refusal.documentId, ownUpload: refusal.ownUpload },
       })
       outcome.heldReplaced.push(sentence)
-      return
+      return false
     }
     if (refusal?.kind === 'name-conflict' && asksAboutConflicts) {
       dismissTrackedFiles([tracked.id])
       outcome.nameConflicts.push({ file, conflict: refusal.conflict })
-      return
+      return false
     }
     if (refusal?.kind === 'name-stop') {
       dismissTrackedFiles([tracked.id])
       outcome.serverStopped.push({ file, matches: refusal.matches })
-      return
+      return false
     }
     const message = uploadFailureSentence(err, failureCopy, file.name)
     updateTrackedFile(tracked.id, {
@@ -171,7 +184,5 @@ export async function uploadTrackedFile(
     })
     console.warn('[upload] %s was not uploaded:', file.name, err)
     throw new UploadFailureSentence(message, { cause: err })
-  } finally {
-    abortControllers.delete(tracked.id)
   }
 }

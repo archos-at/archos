@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    While ARCHOS works on a task, its run shows as running. Until now it looked as if it had not started, until the
+    answer was there.
+  - >
+    If an Outlook archive is damaged, the import says at once that it cannot be read. Until now it kept trying for
+    hours.
+  - >
+    A mail from an Outlook archive no longer arrives without its text when the storage fails for a moment: the import
+    reads it again.
+  - >
+    The clean-up of a project with very many files now brings suggestions. Until now there were none when the list
+    grew too long.
+  - >
+    The search finds both files when two in a project have the same name, such as a „Grundriss.pdf“ in two folders.
+    Until now only one of them came up.

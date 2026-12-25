@@ -135,13 +135,13 @@ LAW_MIRRORS = (
         url="https://gesetzefinden.at/landesrecht/landesgesetze/wgarg-2008/para-50",
         title="§ 50 Umfang der Stellplatzverpflichtung: Regelbedarf — WGarG ...",
         source_type="generic",
-        tool_name="web_search_tool",
+        tool_name="web_search",
     ),
     SourceEntry(
         url="https://www.jusline.at/gesetz/wgarg_2008/paragraf/50a",
         title="§ 50a WGarG 2008 (Wiener Garagengesetz 2008) - JUSLINE Österreich",
         source_type="generic",
-        tool_name="web_search_tool",
+        tool_name="web_search",
     ),
 )
 GUIDELINE_PASSAGE = SourceEntry(
@@ -179,7 +179,7 @@ CHAMBER_NEWSLETTER = SourceEntry(
     url="https://ost.zt.at/newsletter-w-noe-bgl/archiv-2024/zt-sondernewsletter-2302-wiener-bautechnikverordnung-2023-tritt-heute-in-kraft",
     title="Newsletter Kammer der Architekten und Ingenieurkonsulenten für Wien, Niederösterreich und Burgenland",
     source_type="generic",
-    tool_name="web_search_tool",
+    tool_name="web_search",
 )
 OIB_RL_4 = HeldWork(
     designation="OIB-Richtlinie 4", where="knowledge_base", names=web_sources._names("OIB-Richtlinie 4")

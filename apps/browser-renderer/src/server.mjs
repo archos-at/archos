@@ -160,13 +160,6 @@ export async function startRenderer({ port, host, chrome, sessions: maxSessions 
 
   return {
     port: server.address().port,
-    get sessions() {
-      return sessions.size;
-    },
-    get proxyRefused() {
-      return proxy.refused;
-    },
-    sessionList: () => [...sessions.values()],
     async close() {
       await Promise.all([...sessions.values()].map((session) => end(session, "shutdown")));
       await new Promise((resolve) => server.close(resolve));

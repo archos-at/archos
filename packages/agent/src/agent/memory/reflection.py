@@ -18,13 +18,14 @@ from agent.common.bff_http import SignedEnvelope
 from agent.common.json_utils import extract_json
 from agent.common.structured_reply import structured_reply
 from agent.knowledge.personal_memory import VALID_PERSONAL_KINDS
-from agent.knowledge.personal_memory import forget_personal_memory_item
-from agent.knowledge.personal_memory import insert_personal_memory_item
 from agent.knowledge.project_memory import VALID_CONFIDENCES
-from agent.knowledge.project_memory import insert_memory_item
 from agent.knowledge.project_memory import looks_like_personal_data
 from agent.knowledge.project_memory import looks_like_secret
 from agent.knowledge.project_memory import memory_topic
+from agent.memory.notes import NoteRefused
+from agent.memory.notes import forget_personal_memory_item
+from agent.memory.notes import insert_memory_item
+from agent.memory.notes import insert_personal_memory_item
 from agent.memory.reflection_prompt import MAX_NEW_ITEMS
 from agent.memory.reflection_prompt import REFLECTION_SYSTEM_PROMPT
 from agent.memory.restriction import RestrictionDecision
@@ -186,14 +187,17 @@ def _digest_entry_contents(memory_digest: str | None) -> frozenset[str]:
     return frozenset(filter(None, (_normalize(match.group(1)) for match in matches if match)))
 
 
-def _content_in_digest(content: str, normalized_digest: str) -> bool:
-    normalized_content = _normalize(content)
-    return bool(normalized_content) and normalized_content in normalized_digest
+def _already_noted(finding: _ReflectionFinding, *normalized_digests: str) -> bool:
+    content = _normalize(finding.content)
+    if finding.supersedes:
+        return content == _normalize(finding.supersedes)
+    return bool(content) and any(content in digest for digest in normalized_digests)
 
 
 def _person_finding(
     finding: _ReflectionFinding,
     *,
+    normalized_digest: str,
     normalized_personal: str,
     can_write_personal: bool,
     personal_entries: frozenset[str] = frozenset(),
@@ -206,7 +210,7 @@ def _person_finding(
         finding = finding.model_copy(update={"supersedes": ""})
     if not finding.content:
         return finding if finding.supersedes else None
-    if _content_in_digest(finding.content, normalized_personal):
+    if _already_noted(finding, normalized_digest, normalized_personal):
         return None
     if looks_like_secret(finding.content):
         logger.warning("Memory reflection: dropped a personal %s finding matching a secret pattern", finding.kind)
@@ -228,27 +232,26 @@ def _finding_from_entry(
     except ValidationError:
         return None
     if finding.about == "person":
-        if finding.content and _content_in_digest(finding.content, normalized_digest):
-            return None
         return _person_finding(
             finding,
+            normalized_digest=normalized_digest,
             normalized_personal=normalized_personal,
             can_write_personal=can_write_personal,
             personal_entries=personal_entries,
         )
     if not finding.content:
         return None
-    if _content_in_digest(finding.content, normalized_digest):
+    if finding.supersedes and _normalize(finding.supersedes) not in digest_entries:
+        logger.info("Memory reflection: ignoring a supersedes quote that is not a shown digest entry")
+        finding = finding.model_copy(update={"supersedes": ""})
+    if _already_noted(finding, normalized_digest):
         return None
     if finding.kind == "profile":
         return None
     if looks_like_personal_data(finding.content):
         logger.warning("Memory reflection: dropped a %s finding matching a PII/secret pattern", finding.kind)
         return None
-    if not finding.supersedes or _normalize(finding.supersedes) in digest_entries:
-        return finding
-    logger.info("Memory reflection: ignoring a supersedes quote that is not a shown digest entry")
-    return finding.model_copy(update={"supersedes": ""})
+    return finding
 
 
 def _sanitize_findings(
@@ -272,54 +275,57 @@ def _sanitize_findings(
     return [finding for finding in proposed if finding is not None][:MAX_NEW_ITEMS]
 
 
-async def _write_personal_finding(
-    finding: _ReflectionFinding, *, envelope: SignedEnvelope | None, conversation_id: str | None
-) -> dict[str, str] | None:
-    if envelope is None:
-        return None
-    if finding.supersedes:
-        forgot = await asyncio.to_thread(forget_personal_memory_item, envelope=envelope, content=finding.supersedes)
-        if forgot.removed_id is None:
-            logger.info("Memory reflection: a personal correction was not written; its note was %s", forgot.refused)
-            return None
-        logger.info("Memory reflection: removed personal note %s", forgot.removed_id)
+async def _write_personal_finding(finding: _ReflectionFinding, *, envelope: SignedEnvelope) -> dict[str, str] | None:
     if not finding.content:
+        await _forget_personal_note(finding.supersedes, envelope=envelope)
         return None
-    written = await asyncio.to_thread(
-        insert_personal_memory_item,
-        envelope=envelope,
-        kind=finding.kind,
-        content=finding.content,
-        conversation_id=conversation_id,
-        provenance_type="distillation",
-        topic=finding.topic,
-    )
+    try:
+        written = await asyncio.to_thread(
+            insert_personal_memory_item,
+            envelope=envelope,
+            kind=finding.kind,
+            content=finding.content,
+            provenance_type="distillation",
+            topic=finding.topic,
+            supersedes_content=finding.supersedes or None,
+        )
+    except NoteRefused as refused:
+        if not finding.supersedes or refused.status not in (404, 409):
+            raise
+        logger.info("Memory reflection: a personal correction was not written; its note cannot be replaced")
+        return None
     if written is None:
         return None
     return {"id": written.id, "kind": finding.kind, "content": finding.content, "about": "person"}
+
+
+async def _forget_personal_note(quoted: str, *, envelope: SignedEnvelope) -> None:
+    forgot = await asyncio.to_thread(forget_personal_memory_item, envelope=envelope, content=quoted)
+    logger.info("Memory reflection: personal note %s", forgot.removed_id or f"kept, {forgot.refused}")
 
 
 async def _write_finding(
     finding: _ReflectionFinding,
     *,
     project_id: str | None,
-    organization_id: str | None,
-    conversation_id: str | None,
     decision: RestrictionDecision | None = None,
     envelope: SignedEnvelope | None = None,
 ) -> dict[str, str] | None:
+    if envelope is None:
+        logger.info("Memory reflection: dropped a finding; no envelope names the person or the office")
+        return None
     if finding.about == "person":
-        return await _write_personal_finding(finding, envelope=envelope, conversation_id=conversation_id)
+        return await _write_personal_finding(finding, envelope=envelope)
+    if not project_id:
+        return None
     decision = decision or RestrictionDecision(None)
     item_id = await asyncio.to_thread(
         insert_memory_item,
-        scope="project",
+        envelope=envelope,
         project_id=project_id,
-        organization_id=organization_id,
         kind=finding.kind,
         content=finding.content,
         confidence=finding.confidence,
-        conversation_id=conversation_id,
         provenance_type="distillation",
         salience=round(finding.importance / 10.0, 2),
         supersedes_content=finding.supersedes or None,
@@ -338,8 +344,6 @@ async def _record_findings(
     findings: list[_ReflectionFinding],
     *,
     project_id: str | None,
-    organization_id: str | None,
-    conversation_id: str | None,
     decisions: list[RestrictionDecision] | None = None,
     envelope: SignedEnvelope | None = None,
 ) -> list[dict[str, str]]:
@@ -349,8 +353,6 @@ async def _record_findings(
             _write_finding(
                 finding,
                 project_id=project_id,
-                organization_id=organization_id,
-                conversation_id=conversation_id,
                 decision=decision,
                 envelope=envelope,
             )
@@ -387,13 +389,14 @@ async def run_memory_reflection(
     query: str,
     answer: str,
     project_id: str | None,
-    organization_id: str | None,
-    conversation_id: str | None,
     memory_digest: str | None,
     restriction: RestrictionEvidence | None = None,
     personal_memory: str | None = None,
     envelope: SignedEnvelope | None = None,
 ) -> list[dict[str, str]]:
+    if envelope is None:
+        logger.info("Memory reflection: no signed envelope names the person, so nothing can be written")
+        return []
     messages = [
         SystemMessage(content=REFLECTION_SYSTEM_PROMPT),
         HumanMessage(content=_build_user_prompt(query, answer, memory_digest, personal_memory)),
@@ -404,7 +407,7 @@ async def run_memory_reflection(
         has_project=bool(project_id),
         memory_digest=memory_digest,
         personal_memory=personal_memory,
-        can_write_personal=envelope is not None,
+        can_write_personal=True,
     )
     if not findings:
         logger.info("Memory reflection: no new durable findings for this turn")
@@ -413,8 +416,6 @@ async def run_memory_reflection(
     recorded = await _record_findings(
         findings,
         project_id=project_id,
-        organization_id=organization_id,
-        conversation_id=conversation_id,
         decisions=await _project_restrictions(findings, restriction, llm),
         envelope=envelope,
     )

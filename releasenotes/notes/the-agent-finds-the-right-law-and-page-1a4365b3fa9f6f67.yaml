@@ -1,0 +1,32 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    When you give the agent the document number of a law of one of the federal states, it now opens that law. It used
+    to read some other law.
+  - >
+    Ask how a law stood on a past day and give a link, and the agent now reads that very law. If a number or a link
+    does not tell it which law is meant, it asks for the title instead of reading another one.
+  - >
+    The short descriptions of folders no longer stop in the middle of a sentence after a floor number or a date such
+    as "3. Obergeschoss". They also cover documents that were filed while the description was being written.
+  - >
+    The agent no longer offers folders that have been deleted, or renamed folders under their old name.
+  - >
+    When you ask for page 2 of a text file that has only one page, the agent now says how many pages there are.
+    Pictures with curly brackets in their file name can be looked at again.
+  - >
+    A search with a pattern that takes too long now says so. It used to report that the words occur nowhere.
+  - >
+    A successful comparison of two versions of a document no longer shows as failed among the agent's steps.
+  - >
+    When the documents of a project cannot be read for a moment, you now see an error instead of an empty list.
+security:
+  - >
+    The description of a folder leaves the search once the folder is restricted. Until now members without access
+    could still come across it.
+operators:
+  - >
+    The source record at-ris has gained the number prefixes of the nine federal states. Release it again on the
+    platform, because until then such a number is only searched for as a title.

@@ -29,7 +29,7 @@ vi.mock('../budgets/ingest-allowance', () => ({ ingestAllowanceSpent: vi.fn().mo
 vi.mock('../cross-project/project-facts-mirror', () => ({ projectFactsForIngest: vi.fn().mockResolvedValue(null) }))
 vi.mock('../documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn().mockResolvedValue('Pläne') }))
 vi.mock('../documents/version-ingest', () => ({ agentProvenance: vi.fn() }))
-vi.mock('../documents/version-repository', () => ({ findPublishedVersion: vi.fn() }))
+vi.mock('../documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findPublishedVersion: vi.fn() }))
 vi.mock('../jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job-ifc' }) }))
 vi.mock('../jobs-queue/repository', () => ({ findOpenJobId: vi.fn().mockResolvedValue(null) }))
 vi.mock('../upload-screening/service', () => ({ filesScreeningFor: vi.fn().mockResolvedValue({ check: 'off' }) }))
@@ -37,7 +37,7 @@ vi.mock('../upload-screening/service', () => ({ filesScreeningFor: vi.fn().mockR
 import type { Document } from '@/lib/db/schema/documents'
 import type { FilesDeclaredAs } from '@/lib/files-contract/types.generated'
 import { makeDocument } from '@/test-utils/db-fixtures'
-import { heldAmong } from '../base-knowledge/text-guard'
+import { copyMarkForIngest, heldAmong } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
 import { announceIngestStarted } from '../analytics/ingest-events'
@@ -57,6 +57,8 @@ const ORG = 'org-1'
 const DIGEST = '00000000-0000-4000-8000-0000000000d1'
 const PUBLISHED = '00000000-0000-4000-8000-0000000000e1'
 
+const ADDED = '2026-10-19T10:49:00.000Z'
+
 function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument, 'document'>> = {}): DeclarableDocument {
   return {
     document: makeDocument({
@@ -67,11 +69,13 @@ function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument
       status: 'uploaded',
       contentHash: 'sha256:aa',
       authoredBy: 'user',
+      createdAt: new Date(ADDED),
       ...document,
     }),
     inTheBin: false,
     publishedFileId: null,
     publishedContentHash: null,
+    publishedByAgent: false,
     digestFileId: null,
     ...extra,
   }
@@ -105,7 +109,7 @@ describe('declareDocuments', () => {
         folder: 'Pläne',
         wanted: 'searchable',
         round: 0,
-        reading: { priority: 'normal', facts: { filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
+        reading: { priority: 'normal', facts: { added: ADDED, filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
       },
     ])
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [
@@ -183,6 +187,25 @@ describe('declareDocuments', () => {
       { id: 'held', wanted: 'kept' },
       { id: 'stopped', wanted: 'searchable' },
     ])
+  })
+
+  it('declares an office shelf text with the terms its licence sets', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ scope: 'office_shelf', status: 'completed' })])
+    vi.mocked(copyMarkForIngest).mockResolvedValueOnce({ licenceClass: 'licensed', quoteMaxChars: 300, aiProcessingAttested: true, editionId: 'edition-1' })
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0]?.reading.facts).toMatchObject({ licence: 'licensed', quote_limit: 300, ai_processing_attested: true, edition: 'edition-1' })
+  })
+
+  it('declares no office shelf text while its licence cannot be read, so it never goes out as free of one', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ scope: 'office_shelf', status: 'completed' })])
+    vi.mocked(copyMarkForIngest).mockRejectedValueOnce(new Error('the database is away'))
+
+    await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow('the database is away')
+
+    expect(files.declareMany).not.toHaveBeenCalled()
+    expect(stampDeclarations).not.toHaveBeenCalled()
   })
 
   it('raises the round to read a document again, and only then', async () => {
@@ -333,6 +356,30 @@ describe('declareDocuments', () => {
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [expect.objectContaining({ metadata: expect.objectContaining({ ingestContentHash: 'sha256:pub' }) })])
   })
 
+  describe('a page', () => {
+    const authorshipOfPage = async (document: Partial<Document>, publishedByAgent: boolean, approvedBy: string | null = null) => {
+      vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ filename: 'Bauablauf.md', contentType: 'text/markdown', ...document }, { publishedFileId: PUBLISHED, publishedByAgent })])
+      vi.mocked(findPublishedVersion).mockResolvedValue({ id: 'ver-2', approvedBy } as Awaited<ReturnType<typeof findPublishedVersion>>)
+      vi.mocked(agentProvenance).mockResolvedValue({ approved_by: 'Maria Huber', approved_at: '2026-12-01T00:00:00.000Z', producer: null })
+      await declareDocuments(ORG, ['doc-1'])
+      return declared()[0].reading.facts?.written_by_agent
+    }
+
+    it('whose current text the agent wrote is told as written by it and approved by nobody', async () => {
+      expect(await authorshipOfPage({}, true)).toEqual({ approved_by: null, approved_at: null, producer: null })
+    })
+
+    it('that a person approved in a review names them', async () => {
+      expect(await authorshipOfPage({}, true, 'user_maria')).toMatchObject({ approved_by: 'Maria Huber' })
+    })
+
+    it('that a person edited since is theirs, and so is an uploaded file an agent revised', async () => {
+      expect(await authorshipOfPage({}, false)).toBeUndefined()
+      vi.mocked(files.declareMany).mockClear()
+      expect(await authorshipOfPage({ filename: 'plan.pdf', contentType: 'application/pdf' }, true)).toBeUndefined()
+    })
+  })
+
   it('tells the service a document was filed from a mail, and the facts of its project', async () => {
     vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ projectId: 'proj-1', metadata: { filingChoice: { mailOrigin: { messageId: 'm-1' } } } })])
     const project = {
@@ -343,7 +390,19 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['doc-1'])
 
-    expect(declared()[0].reading.facts).toEqual({ filed_mail: true, superseded: false, project })
+    expect(declared()[0].reading.facts).toEqual({ added: ADDED, filed_mail: true, superseded: false, project })
+  })
+
+  it.each([
+    ['mail_origin', 'mailOrigin', { sent_at: '2026-10-19T08:12:00Z', from_name: 'Maria Huber', from_domain: 'example.com', sender_trust: 'external_unverified', locale: 'de' }],
+    ['mail_thread', 'mailThread', { latest_sent_at: '2026-10-19T08:12:00Z', message_count: 3, locale: 'de' }],
+  ] as const)('passes on the %s its filing kept', async (told, kept, facts) => {
+    const metadata = { ingestContentHash: 'sha256:aa', filingChoice: { [kept]: facts } }
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ metadata })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0].reading.facts).toMatchObject({ filed_mail: true, [told]: facts })
   })
 
   it('tells the service what a person decided: tags, topics, the chosen Dokumentart and that a newer Fassung replaced it', async () => {

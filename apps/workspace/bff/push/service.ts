@@ -5,6 +5,7 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import type { PushSubscriptionRow } from '@/lib/db/schema/push-subscriptions'
 import {
   applyPushPreferencesPatch,
+  INBOX_RULES_KEY,
   resolvePushPreferences,
   type PushPreferences,
   type PushPreferencesPatch,
@@ -24,7 +25,7 @@ import {
 import { isSendableEndpoint } from './sender'
 import type { PushConfigResponse, PushDeviceView, RegisterDeviceBody } from './types'
 
-export const PUSH_PREFERENCES_KEY = 'pushNotifications'
+export const PUSH_PREFERENCES_KEY = INBOX_RULES_KEY
 
 function toDeviceView(row: PushSubscriptionRow): PushDeviceView {
   return {
@@ -87,7 +88,8 @@ export async function updatePushPreferences(
   session: AuthorizedSession,
   patch: PushPreferencesPatch
 ): Promise<PushPreferences> {
-  const next = applyPushPreferencesPatch(await getPushPreferences(session), patch)
-  await mergeUserPreferences(session, { [PUSH_PREFERENCES_KEY]: next })
-  return next
+  const prefs = await mergeUserPreferences(session, (current) => ({
+    [PUSH_PREFERENCES_KEY]: applyPushPreferencesPatch(resolvePushPreferences(current[PUSH_PREFERENCES_KEY]), patch),
+  }))
+  return resolvePushPreferences(prefs[PUSH_PREFERENCES_KEY])
 }

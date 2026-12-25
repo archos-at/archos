@@ -7,14 +7,12 @@ from agent_testing.cadastre import bev_partial_dxf
 from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import stand_in_file_service
-from langchain_core.messages import ToolMessage
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
 from agent.common.stored_file import DOCUMENT_FILE_PATH
-from agent.common.workspace_records import drawing_record
-from agent.common.workspace_records import records_from_messages
-from agent.knowledge import restricted_use
+from agent.common.tool_facts import collecting_facts
+from agent.tools.door_records import recording_door_records
 from agent.tools.drawings import register
 from agent.tools.drawings import source
 from agent.tools.drawings.register import DxfMeasureInput
@@ -44,7 +42,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> StandIn:
 
     monkeypatch.setattr(source, "resolve_document", resolve)
     monkeypatch.setattr(source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     store.looked_up = looked_up  # type: ignore[attr-defined]
     yield store
     source.clear_cache()
@@ -69,24 +67,16 @@ async def test_the_lookup_echoes_the_turns_envelope_and_names_the_collection(sto
 
 
 async def test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted(store: StandIn) -> None:
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         await _run(operation="overview")
-    finally:
-        restricted_use._call_reads.reset(token)
-    assert reads == {COLLECTION}
+    assert facts.collections == [COLLECTION]
 
 
 async def test_a_refused_file_reports_nothing_and_reads_no_bytes(store: StandIn) -> None:
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         text = await _run(operation="overview", document="foreign.dxf")
-    finally:
-        restricted_use._call_reads.reset(token)
     assert text == "'foreign.dxf' is not a file this conversation may read."
-    assert reads == set()
+    assert facts.collections == []
     assert store.reads == 0
 
 
@@ -118,16 +108,14 @@ async def test_a_distance_needs_two_things(store: StandIn) -> None:
     assert "Undecidable: 'distance' needs two things." in text
 
 
-def test_an_answer_is_a_record_the_answer_check_reads_and_a_refusal_is_none() -> None:
-    answer = f"File: {FILE}\nParcel 123/4 … area 800.0 m²"
-    messages = [
-        ToolMessage(content=answer, name="dxf_measure", tool_call_id="1"),
-        ToolMessage(content="'x.pdf' is no DXF.", name="dxf_measure", tool_call_id="2"),
-        ToolMessage(content=answer, name="dxf_measure", tool_call_id="3", status="error"),
-    ]
-    (record,) = records_from_messages(messages)
-    assert (record.operation, record.outcome, record.text) == ("dxf_measure", "read", answer)
-    assert drawing_record("look", answer) is None
+async def test_an_answer_is_evidence_for_the_answer_check_and_a_refusal_is_none(store: StandIn) -> None:
+    with collecting_facts() as answered:
+        text = await _run(operation="parcel", document=FILE, parcel="123/4")
+    with collecting_facts() as refused:
+        await _run(operation="overview", document="missing.dxf")
+
+    assert answered.evidence == text.strip()
+    assert refused.evidence == ""
 
 
 async def test_a_run_without_an_envelope_reads_nothing(store: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -156,6 +144,18 @@ async def test_parallel_calls_on_one_file_parse_it_once(store: StandIn, monkeypa
 DRAFT = "bbbbbbbb-0000-4000-8000-00000000000b"
 
 
+async def test_a_drawing_that_cannot_be_parsed_leaves_no_lock_behind(
+    store: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: Any) -> Any:
+        raise source.UnreadableDrawingError("not a drawing")
+
+    monkeypatch.setattr(source, "read_dxf", broken)
+
+    assert "could not be read as DXF" in await _run(operation="overview")
+    assert source._PARSING == {}
+
+
 async def test_a_resolved_document_is_located_by_its_id_beside_its_name(
     store: StandIn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -178,7 +178,7 @@ async def test_a_name_the_bff_finds_twice_is_a_question_not_the_newest_file(
     def ambiguous(path: str, **kwargs: Any) -> dict[str, Any]:
         raise bff_http.BffRefusedError("refused", status=409, body={"details": {"reason": "ambiguous_name"}})
 
-    monkeypatch.setattr(source.bff_http, "get_json", ambiguous)
+    monkeypatch.setattr(bff_http, "get_json", ambiguous)
 
     text = await _run(operation="overview")
 
@@ -190,5 +190,14 @@ async def test_the_drawing_is_read_from_the_file_service_as_the_turns_office(sto
 
     (asked,) = store.asked
     assert (asked.route, asked.path) == ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
-    assert asked.headers["x-organization-id"] == "org_stand_in"
+    assert asked.organization == "org_stand_in"
     assert store.off_contract == []
+
+
+async def test_an_answer_hands_the_door_the_plan_a_view_draws_and_a_refusal_none(store: StandIn) -> None:
+    with recording_door_records() as recorded:
+        await _run(operation="buildable", parcel="123/4", setback_m=3)
+        assert recorded.records()["plan"]["buildable"]["areaM2"] == 476.0
+    with recording_door_records() as recorded:
+        await _run(operation="parcel", parcel="999")
+        assert "plan" not in recorded.records()

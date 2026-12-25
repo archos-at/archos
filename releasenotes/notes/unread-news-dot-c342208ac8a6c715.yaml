@@ -1,0 +1,11 @@
+---
+# area: collaboration
+# date: 2026-12-22
+improvements:
+  - >
+    A dot at the bell shows that there is news you have not read, for example an
+    answer to your question. The number beside it counts only what waits for you.
+fixes:
+  - >
+    The filing, decision and start dates in the project setup no longer drop a
+    day that does not exist without a word: the field says so.

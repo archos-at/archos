@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import { useFilePreviewStore } from '../stores/file-preview-store'
@@ -82,5 +83,21 @@ describe('a plan opened again from its status', () => {
     await openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })
 
     expect(useFilePreviewStore.getState().file).toMatchObject({ revisionFacts: null, revision: { supersededBy: null, supersedes: [] } })
+  })
+})
+
+describe('a document the content check holds, or one still being read', () => {
+  it('opens with the stored reason, not as one whose reason is unknown', async () => {
+    const quarantine = { reasons: [{ kind: 'iban', count: 1, pages: [2] }], checked: 'full' }
+    answerWith({ ...ROW, status: 'quarantined', quarantine })
+    await openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })
+    expect(useFilePreviewStore.getState().file).toMatchObject({ status: 'quarantined', quarantine })
+  })
+
+  it('says that it can be found already', async () => {
+    const inFlight = { stage: 'reading', findable: true }
+    answerWith({ ...ROW, status: 'processing', inFlight })
+    await openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })
+    expect(useFilePreviewStore.getState().file).toMatchObject({ inFlight })
   })
 })

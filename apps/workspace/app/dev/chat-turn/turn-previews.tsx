@@ -1,6 +1,7 @@
 'use client'
 
 import { type FC, type ReactNode } from 'react'
+import { MessageFiles } from '@/features/chat/components/MessageFiles'
 import { UserMessage } from '@/features/chat/components/UserMessage'
 import { ChatThinking } from '@/features/chat/components/ChatThinking'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
@@ -17,14 +18,24 @@ export function LiveTurn() {
   return (
     <div className="bg-background flex flex-col gap-5 rounded-2xl border p-5">
       <div className="text-muted-foreground font-mono text-xs">
-        ↓ LIVE — thinking, Herleitung expanded, answer absent
+        ↓ LIVE — thinking, Herleitung one live line, answer absent
       </div>
-      <UserMessage content={question} timestamp={new Date('2024-01-15T14:30:00')} />
+      <UserMessage
+        content={question}
+        timestamp={new Date('2024-01-15T14:30:00')}
+        files={
+          <MessageFiles
+            files={[
+              { id: 'f1', fileName: 'Grundriss_EG.pdf' },
+              { id: 'f2', fileName: 'Raumprogramm_Kindergarten_Bauteil_B_Stand_November.xlsx' },
+            ]}
+          />
+        }
+      />
       <div className="w-[680px] max-w-full">
         <ChatThinking
           {...commonThinking}
           isThinking
-          autoOpen
           answerConfidence="high"
           citations={citations}
         />
@@ -44,7 +55,6 @@ export function CompletedTurn() {
         <ChatThinking
           {...commonThinking}
           isThinking={false}
-          autoOpen={false}
           answerConfidence="high"
           citations={citations}
         />
@@ -103,7 +113,6 @@ export const AnswerTurn: FC<{
         {...commonThinking}
         userQuestion={question}
         isThinking={false}
-        autoOpen={false}
         answerConfidence="high"
         citations={citations}
       />

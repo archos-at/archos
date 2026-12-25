@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0033.
 --
 -- DESTRUCTIVE if per-organization buckets were ever enabled: dropping the

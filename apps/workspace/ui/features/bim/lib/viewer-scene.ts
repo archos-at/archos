@@ -9,9 +9,12 @@ export const VIEWER_CLEAR_COLOR: Record<ViewerTheme, [number, number, number, nu
 
 type Rgba = readonly [number, number, number, number]
 
+/** Ink laid over the selected element's own lit colour at this share, so a slab keeps its shape and the outline carries the selection. */
+export const SELECTION_SHARE = 0.4
+
 export const SELECTION_INK: Record<ViewerTheme, Rgba> = {
-  light: [0.045, 0.043, 0.04, 1],
-  dark: [0.8, 0.78, 0.75, 1],
+  light: [0.045, 0.043, 0.04, SELECTION_SHARE],
+  dark: [0.8, 0.78, 0.75, SELECTION_SHARE],
 }
 
 export const OUTLINE_INK: Record<ViewerTheme, Rgba> = {

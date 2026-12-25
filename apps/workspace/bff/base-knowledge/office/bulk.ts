@@ -25,10 +25,7 @@ export async function moveEntry(session: AuthorizedSession, entryId: string, fol
 }
 
 export async function removeEntry(session: AuthorizedSession, entryId: string, request: Request): Promise<void> {
-  const removal = await removeBaseKnowledge(session, entryId, request)
-  if (removal.removed) return
-  const left = Object.entries(removal.stores).flatMap(([store, state]) => (state === 'removed' || state === 'none' ? [] : [store]))
-  throw new UnprocessableError(`Removed and no longer quoted, but ${left.join(', ')} could not be cleared right away.`)
+  await removeBaseKnowledge(session, entryId, request)
 }
 
 export async function bulkBaseKnowledge(
@@ -39,7 +36,7 @@ export async function bulkBaseKnowledge(
   if (!canManageOfficeShelf(session)) throw new ForbiddenError()
   const { action } = body
   if (action.type === 'move' && !(await isStandardsFolder(session, action.folderId))) {
-    throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-folder-list.')
+    throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`.')
   }
   const ids = [...new Set(body.entryIds)]
   const results: BulkEntryResult[] = []

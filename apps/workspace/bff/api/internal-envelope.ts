@@ -1,16 +1,26 @@
 import 'server-only'
 
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { readHeader } from '@/lib/http/legacy-header-names'
-import { verifyRequestContextEnvelope, type VerifiedRequestContext } from '@/lib/request-context'
+import {
+  REQUEST_CONTEXT_MAX_AGE_MS,
+  verifyRequestContextEnvelope,
+  type VerifiedRequestContext,
+} from '@/lib/request-context'
 
-export function requireVerifiedContext(request: Request): VerifiedRequestContext {
+export const FINISHED_ANSWER_CONTEXT_MAX_AGE_MS = 2 * REQUEST_CONTEXT_MAX_AGE_MS
+
+export function requireVerifiedContext(
+  request: Request,
+  maxAgeMs: number = REQUEST_CONTEXT_MAX_AGE_MS,
+): VerifiedRequestContext {
   const context = verifyRequestContextEnvelope(
-    readHeader(request.headers, 'X-Request-Context'),
-    readHeader(request.headers, 'X-Request-Context-Sig'),
+    request.headers.get('X-Request-Context'),
+    request.headers.get('X-Request-Context-Sig'),
     process.env.INTERNAL_API_TOKEN,
+    Date.now(),
+    maxAgeMs,
   )
   if (!context) throw new UnauthorizedError('Missing or invalid request context envelope')
   return context
@@ -30,7 +40,7 @@ export function requireEnvelopeProject(
 export async function requirePinnedSession(
   context: VerifiedRequestContext,
 ): Promise<AuthorizedSession> {
-  const session = await resolvePinnedRequesterSession({
+  const session = await resolvePinnedRequesterSessionStrict({
     userId: context.userId,
     email: null,
     organizationId: context.organizationId,

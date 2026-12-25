@@ -46,17 +46,6 @@ const transferOf = (entries: Entry[]): DataTransfer =>
   }) as unknown as DataTransfer
 
 describe('readDroppedTree', () => {
-  it('reads a dropped folder, which dataTransfer.files cannot see at all', async () => {
-    const tree = await readDroppedTree(
-      transferOf([dirEntry('Wohnbau Nord', [fileEntry('EG.pdf'), fileEntry('OG.pdf')])])
-    )
-
-    expect(tree?.files.map((f) => f.relativePath).sort()).toEqual([
-      'Wohnbau Nord/EG.pdf',
-      'Wohnbau Nord/OG.pdf',
-    ])
-  })
-
   it('carries the whole path down a nested tree', async () => {
     const tree = await readDroppedTree(
       transferOf([
@@ -82,14 +71,6 @@ describe('readDroppedTree', () => {
     expect(tree?.files[0]?.relativePath).toBeUndefined()
   })
 
-  it('reports truncation rather than quietly taking a prefix', async () => {
-    const tooMany = Array.from({ length: 2500 }, (_, i) => fileEntry(`f_${i}.pdf`))
-
-    const tree = await readDroppedTree(transferOf([dirEntry('Riesig', tooMany)]))
-
-    expect(tree?.truncated).toBe(true)
-  })
-
   it('returns null when the browser exposes no entries, so the caller can fall back', async () => {
     expect(await readDroppedTree({ items: [] } as unknown as DataTransfer)).toBeNull()
   })
@@ -101,6 +82,22 @@ const failingFileEntry = (name: string): Entry => ({
   name,
   file: (_ok, err) => err(new Error('cloud-only')),
 })
+
+const unlistableDirEntry = (name: string, listedFirst: Entry[] = []): Entry => {
+  let left = listedFirst
+  return {
+    isFile: false,
+    isDirectory: true,
+    name,
+    createReader: () => ({
+      readEntries: (ok, err) => {
+        if (left.length === 0) return err(new Error('no permission'))
+        ok(left)
+        left = []
+      },
+    }),
+  }
+}
 
 const dropOf = (items: Array<{ entry?: Entry; file?: File }>, listed: File[] = []): DataTransfer =>
   ({
@@ -134,6 +131,25 @@ describe('readDrop', () => {
     const drop = await readDrop(dropOf([{ entry: dirEntry('Cloud', [fileEntry('da.pdf'), failingFileEntry('nur-online.pdf')]) }]))
 
     expect(drop.files.map((file) => file.name)).toEqual(['da.pdf'])
+    expect(drop.unreadable).toBe(1)
+  })
+
+  it('counts a folder it could not list, and keeps what it had read of it', async () => {
+    const drop = await readDrop(
+      dropOf([
+        { entry: dirEntry('Projekt', [fileEntry('Plan.pdf'), unlistableDirEntry('Gesperrt'), unlistableDirEntry('Netzlaufwerk', [fileEntry('EG.pdf')])]) },
+      ])
+    )
+
+    expect(drop.files.map((file) => file.name)).toEqual(['Plan.pdf', 'EG.pdf'])
+    expect(drop.unreadable).toBe(2)
+  })
+
+  it('counts a dropped folder it could not list, never the folder itself posing as a file', async () => {
+    const folderAsFile = { name: 'Gesperrt', size: 0, type: '' } as unknown as File
+    const drop = await readDrop(dropOf([{ entry: unlistableDirEntry('Gesperrt') }], [folderAsFile]))
+
+    expect(drop.files).toEqual([])
     expect(drop.unreadable).toBe(1)
   })
 

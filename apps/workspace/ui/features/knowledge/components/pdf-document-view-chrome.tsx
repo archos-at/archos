@@ -1,22 +1,17 @@
-import { useState, type FC, type JSX, type ReactNode } from 'react'
+import { useState, type FC } from 'react'
 
 import { AlertTriangle, Check, ExternalLink, LockKeyhole, Quote, RotateCcw, TextSearch } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 
 import { Input } from '@/components/ui/input'
-
-import { cn } from '@/lib/utils'
 
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 
 import { QuoteSelection } from './pdf-document-view-helpers'
-
-export function HostGround({ className, children }: { className?: string; children?: ReactNode }): JSX.Element {
-  return <div className={cn('relative min-h-0 min-w-0', className)}>{children}</div>
-}
 
 export const PdfFailure: FC<{ href: string; onRetry: () => void }> = ({ href, onRetry }) => {
   const t = useTranslations(knowledgeCopy)
@@ -84,11 +79,13 @@ export const PdfPasswordPrompt: FC<{ incorrect: boolean; onSubmit: (password: st
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
-          {incorrect && (
-            <p id="pdf-password-error" role="alert" className="text-destructive text-left text-xs">
-              {t('viewer.passwordIncorrect')}
-            </p>
-          )}
+          <Arrival>
+            {incorrect && (
+              <p id="pdf-password-error" role="alert" className="text-destructive text-left text-xs">
+                {t('viewer.passwordIncorrect')}
+              </p>
+            )}
+          </Arrival>
           <Button type="submit" size="sm" disabled={!value}>
             {t('viewer.passwordSubmit')}
           </Button>
@@ -114,7 +111,7 @@ export const QuoteBar: FC<{
   return (
     <div
       data-testid="pdf-quote-bar"
-      className="absolute z-10 -translate-y-full pb-1.5"
+      className="arrives absolute z-10 -translate-y-full pb-1.5"
       style={{ left: Math.max(0, selection.x), top: selection.y }}
     >
       <span className="flex items-center gap-1.5">

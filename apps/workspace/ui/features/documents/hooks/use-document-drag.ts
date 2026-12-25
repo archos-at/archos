@@ -3,7 +3,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { readDrop } from '../lib/dropped-entries'
-import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import { useDragEnd } from './use-drag-end'
 import { documentIdsOf, documentKey, folderIdsOf, folderKey, isSelectionKey, type SelectionKey } from '../lib/selection-key'
 
@@ -11,8 +10,6 @@ export const DOCUMENT_DRAG_TYPE = 'application/x-document-id'
 export const DOCUMENT_IDS_DRAG_TYPE = 'application/x-document-ids'
 export const FOLDER_DRAG_TYPE = 'application/x-folder-id'
 export const SELECTION_DRAG_TYPE = 'application/x-selection-keys'
-
-const FOLDER_DRAG_TYPES = [FOLDER_DRAG_TYPE, LEGACY_FOLDER_DRAG_TYPE]
 
 const dragTypes = (dataTransfer: DataTransfer | null): string[] =>
   dataTransfer ? Array.from(dataTransfer.types ?? []) : []
@@ -23,12 +20,9 @@ export function isExternalFileDrag(dataTransfer: DataTransfer | null): boolean {
 
 export function draggedFolderId(dataTransfer: DataTransfer | null): string | null {
   const types = dragTypes(dataTransfer)
-  for (const folderType of FOLDER_DRAG_TYPES) {
-    const prefix = `${folderType}:`
-    const carrier = types.find((type) => type.startsWith(prefix))
-    if (carrier) return carrier.slice(prefix.length)
-  }
-  return null
+  const prefix = `${FOLDER_DRAG_TYPE}:`
+  const carrier = types.find((type) => type.startsWith(prefix))
+  return carrier ? carrier.slice(prefix.length) : null
 }
 
 export type DropHow = 'move' | 'copy'
@@ -270,7 +264,7 @@ export function useFolderDropTarget({
         if (canAcceptFolder && carriedFolders.some((carriedId) => canAcceptFolder(carriedId, folderId) === false)) return null
         return 'document'
       }
-      if (!onDropFolder || !FOLDER_DRAG_TYPES.some((folderType) => types.includes(folderType))) return null
+      if (!onDropFolder || !types.includes(FOLDER_DRAG_TYPE)) return null
       const dragged = draggedFolderId(event.dataTransfer)
       if (!dragged) return null
       const verdict = canAcceptFolder ? canAcceptFolder(dragged, folderId) : true
@@ -342,8 +336,7 @@ export function useFolderDropTarget({
           if (items.length > 0) onDropDocument(items, folderId, how)
           return
         }
-        const dragged =
-          event.dataTransfer.getData(FOLDER_DRAG_TYPE) || event.dataTransfer.getData(LEGACY_FOLDER_DRAG_TYPE)
+        const dragged = event.dataTransfer.getData(FOLDER_DRAG_TYPE)
         if (dragged && how === 'copy') onDropDocument([folderKey(dragged)], folderId, 'copy')
         else if (dragged) onDropFolder?.(dragged, folderId)
       },

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { ServiceUnavailableError, UpstreamError } from '@/lib/api/errors'
 import type { DocumentRoomCorrectionRow, DocumentRoomRow } from '@/lib/db/schema/document-rooms'

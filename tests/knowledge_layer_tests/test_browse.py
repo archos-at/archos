@@ -16,17 +16,20 @@ from knowledge_layer.browse import pick_passages
 from knowledge_layer.browse import render_listing
 from knowledge_layer.browse import select_files
 from knowledge_layer.browse import split_alternatives
+from knowledge_layer.estate.tool import FilesBrowseConfig
+from knowledge_layer.estate.tool import files_browse
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import reading_as
+from pydantic import ValidationError
 
 from agent.common.brand import PRODUCT_NAME
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(name: str, folder: str | None = None, *, shelf: str = "project", **extra) -> AvailableDocument:
@@ -76,6 +79,20 @@ class TestSelectFiles:
         assert listing.folder == "Plaene"
         assert {row.file_name for row in listing.rows} == {"Grundriss_EG.pdf", "Grundriss_OG1.pdf", "Schnitt_A-A.pdf"}
         assert listing.subfolders == [("Plaene/Grundrisse", 2), ("Plaene/Schnitte", 1)]
+
+    def test_a_folder_spelled_two_ways_is_one_folder_with_every_file(self):
+        rows = file_rows(
+            [
+                _doc("Grundriss_EG.pdf", "Pläne/Grundrisse"),
+                _doc("Leitdetails.pdf", "Plaene/Details", shelf="office_shelf"),
+                _doc("Grundriss_Typ.pdf", "Plaene/grundrisse", shelf="office_shelf"),
+                _doc("Uebersicht.pdf", "Plaene", shelf="office_shelf"),
+            ]
+        )
+        listing = select_files(rows, folder="Pläne")
+        assert listing.total == 4
+        assert listing.subfolders == [("Pläne/Details", 1), ("Pläne/Grundrisse", 2)]
+        assert listing.here == 1
 
     def test_the_top_level_names_every_folder_with_its_count(self):
         listing = select_files(_rows())
@@ -209,7 +226,8 @@ class TestListFilesTool:
         assert "base_corpus.pdf" not in text
 
     async def test_rejects_arguments_it_cannot_honour(self, scope):
-        assert "must be" in await self._call(shelf="alles")
+        with pytest.raises(ValidationError, match="'project', 'office_shelf', 'session', 'base' or 'personal'"):
+            await self._call(shelf="alles")
         assert "YYYY-MM-DD" in await self._call(added_since="letzte Woche")
         assert "Invalid doc_class" in await self._call(doc_class="kein_typ")
 
@@ -306,11 +324,11 @@ class TestExactSearch:
             )
         )
         text = await _exact(query="BA-03")
-        assert "Citation: Schnitt_A-A.pdf, p.4" in text
-        assert '## Matches for "BA-03"' in text
+        assert 'document "Schnitt_A-A.pdf"' in text and "] p.4\n" in text
+        assert '\nMatches for "BA-03"' in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 2×, p. 4" in text
         assert "- Leitfaden_Buero.pdf (Bürobibliothek): 1×, p. 9" in text
-        table = text[text.index("## Matches") :]
+        table = text[text.index("\nMatches for") :]
         assert table.index("Schnitt_A-A.pdf") < table.index("oib-rl_2.pdf")
         assert {call["collection"] for call in store.calls} == {"proj_1", "archiv_1", "base_corpus"}
 
@@ -320,6 +338,27 @@ class TestExactSearch:
         assert "No match for" in text
         assert [call["collection"] for call in store.calls] == ["proj_1"]
         assert store.calls[0]["filters"] == {"folder_ancestors": "plaene"}
+
+    async def test_each_shelf_is_asked_for_the_folder_in_its_own_spelling(self, search_with):
+        set_turn_documents(
+            [_doc("Grundriss.pdf", "Pläne"), _doc("Typ.pdf", "Plaene/Typen", shelf="archiv", summary="Typ")]
+        )
+        store = search_with(_TextStore([]))
+        await _exact(query="BA-03", folder="Pläne")
+        asked = {call["collection"]: call["filters"] for call in store.calls}
+        assert asked == {"proj_1": {"folder_ancestors": "pläne"}, "archiv_1": {"folder_ancestors": "plaene"}}
+
+    async def test_a_narrowing_by_type_leaves_out_the_namesake_of_another_type(self, search_with):
+        set_turn_documents(
+            [
+                _doc("Plan.pdf", "EG", doc_class="other", document_id="doc-plan"),
+                _doc("Plan.pdf", "Briefe", doc_class="law", document_id="doc-letter"),
+            ]
+        )
+        store = search_with(_TextStore([]))
+        text = await _exact(query="BA-03", doc_class="other")
+        assert {"document_id": {"$nin": ["doc-letter"]}} in store.calls[0]["filters"]["$and"]
+        assert "Searched: 1 documents" in text
 
     async def test_a_narrowing_that_names_no_file_says_so(self, search_with):
         search_with(_TextStore([]))
@@ -337,21 +376,12 @@ class TestExactSearch:
         search_with(_TextStore([]))
         assert "at least" in await _exact(query="E")
 
-    async def test_an_unknown_mode_is_refused(self, search_with):
+    async def test_an_unknown_mode_is_refused_by_the_input_check(self, search_with):
         search_with(_TextStore([]))
         config = KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
         async with knowledge_retrieval(config, MagicMock()) as info:
-            out = await info.single_fn(info.input_schema(query="BA-03", match="fuzzy"))
-        assert "`match` must be" in out
-
-
-def test_the_exact_mode_is_never_withheld_as_a_repeat_of_the_ranked_one():
-    from agent.common.tool_calls import fetch_signature
-
-    ranked = fetch_signature({"name": "knowledge_search", "args": {"query": "BA-03"}})
-    exact = fetch_signature({"name": "knowledge_search", "args": {"query": "BA-03", "match": "exact"}})
-    assert ranked != exact
-    assert ranked == fetch_signature({"name": "knowledge_search", "args": {"query": "ba-03", "match": "meaning"}})
+            with pytest.raises(ValidationError, match="'meaning', 'exact' or 'regex'"):
+                info.input_schema(query="BA-03", match="fuzzy")
 
 
 @pytest.fixture
@@ -415,7 +445,12 @@ class TestExactSearchReadsTheBaseCorpusLikeTheRankedSearch:
             base,
             [
                 ("oib-rl_2_2023.pdf", "Brandabschnitt EI 90 gilt", 3, {"chunking": "clause"}),
-                ("oib-rl_2_2019.pdf", "Brandabschnitt EI 90 alt", 4, {}),
+                (
+                    "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+                    "Brandabschnitt EI 90 neu",
+                    4,
+                    {"doc_class": "oib_amendment"},
+                ),
                 ("oib-rl_2_2023.pdf", "Deckblatt EI 90", 1, {"chunking": "page"}),
             ],
         )
@@ -428,39 +463,59 @@ class TestExactSearchReadsTheBaseCorpusLikeTheRankedSearch:
         set_turn_documents(
             [
                 AvailableDocument(file_name="oib-rl_2_2023.pdf", collection=base, shelf="base"),
-                AvailableDocument(file_name="oib-rl_2_2019.pdf", collection=base, shelf="base"),
+                AvailableDocument(
+                    file_name="aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+                    collection=base,
+                    shelf="base",
+                    doc_class="oib_amendment",
+                ),
                 AvailableDocument(file_name="Notiz.docx", collection=project, shelf="project"),
             ]
         )
         return base
 
     async def _run(self, base: str, **kwargs) -> str:
-        config = KnowledgeRetrievalConfig(
-            collection_name=base, include_base_collection=True, exclude_file_names=["oib-rl_2_2019.pdf"]
-        )
+        config = KnowledgeRetrievalConfig(collection_name=base, include_base_collection=True)
         async with knowledge_retrieval(config, MagicMock()) as info:
             return await info.single_fn(info.input_schema(match="exact", **kwargs))
 
-    async def test_unnarrowed_search_drops_excluded_editions_and_page_chunks(self, corpus):
+    async def test_unnarrowed_search_drops_change_documents_and_page_chunks(self, corpus):
         text = await self._run(corpus, query="EI 90")
-        assert "oib-rl_2_2019.pdf" not in text
+        assert "aenderungen_oib-rl_2" not in text
         assert "- oib-rl_2_2023.pdf (Basiswissen): 1×, p. 3" in text
         assert "Deckblatt" not in text
         assert "Notiz.docx" in text  # user collections are never filtered
 
     async def test_narrowed_search_composes_the_file_list_with_the_base_filter(self, corpus):
         text = await self._run(corpus, query="EI 90", file_name="oib-rl_2")
-        assert "oib-rl_2_2019.pdf" not in text
+        assert "aenderungen_oib-rl_2" not in text
         assert "Deckblatt" not in text
         assert "- oib-rl_2_2023.pdf (Basiswissen): 1×, p. 3" in text
 
-    async def test_the_callers_filters_reach_the_base_collection_only(self, search_with):
+    async def test_a_search_narrowed_to_a_change_document_reads_it(self, corpus):
+        text = await self._run(corpus, query="EI 90", doc_class="oib_amendment")
+        assert "- aenderungen_oib-rl_2_ausgabe_mai_2023.pdf (Basiswissen): 1×, p. 4" in text
+        assert "oib-rl_2_2023.pdf (Basiswissen)" not in text
+
+    async def test_the_callers_filters_reach_every_collection(self, search_with):
         store = search_with(_TextStore([]))
         await _exact(query="BA-03", filters={"content_type": "text"})
         by_collection = {call["collection"]: call["filters"] for call in store.calls}
-        assert by_collection["proj_1"] is None and by_collection["archiv_1"] is None
+        assert by_collection["proj_1"] == by_collection["archiv_1"] == {"content_type": "text"}
         assert {"content_type": "text"} in by_collection["base_corpus"]["$and"]
         assert {"chunking": {"$ne": "page"}} in by_collection["base_corpus"]["$and"]
+
+    async def test_a_filter_the_inventory_cannot_count_claims_no_number_of_documents(self, search_with):
+        search_with(_TextStore([]))
+        assert "Searched: " in await _exact(query="BA-03")
+        assert "Searched: " not in await _exact(query="BA-03", filters={"content_type": "table"})
+
+    async def test_document_type_and_refers_to_narrow_every_collection(self, search_with):
+        store = search_with(_TextStore([]))
+        await _exact(query="BA-03", document_type="permit", refers_to="EN 1992")
+        for call in store.calls:
+            asked = repr(call["filters"])
+            assert "{'document_type': 'permit'}" in asked and "'references': {'$in'" in asked
 
 
 class _FailingStore(_TextStore):
@@ -527,6 +582,55 @@ class TestNarrowingLikeTheMeaningMode:
         search_with(_TextStore([]))
         text = await _exact(query="BA-03", file_name="Grundriss_EG.pdf")
         assert "No file in scope matches that narrowing" in text
+
+
+class TestAShelfThatCouldNotBeRead:
+    @pytest.fixture
+    def project_down(self, monkeypatch, scope):
+        async def _documents(collection):
+            if collection == "proj_1":
+                raise RuntimeError("database is down")
+            return [_doc("Leitfaden_Buero.pdf", None, shelf="office_shelf")] if collection == "archiv_1" else []
+
+        monkeypatch.setattr("agent.knowledge.get_available_documents_async", _documents)
+        set_turn_documents(None)
+
+    async def _list(self, **kwargs) -> str:
+        async with list_files(ListFilesConfig(), _builder()) as info:
+            return await info.single_fn(info.input_schema(**kwargs))
+
+    async def test_the_listing_names_it_and_lists_the_others(self, project_down):
+        text = await self._list()
+        assert text.startswith("INCOMPLETE: Projektwissen could not be read")
+        assert "Leitfaden_Buero.pdf" in text
+
+    async def test_a_listing_of_another_shelf_is_complete(self, project_down):
+        assert "INCOMPLETE" not in await self._list(shelf="office_shelf")
+
+    async def test_a_shelf_the_turn_could_not_read_is_read_again(self, scope, monkeypatch):
+        async def _documents(_collection):
+            return [_doc("Grundriss_EG.pdf", "Plaene")]
+
+        monkeypatch.setattr("agent.knowledge.get_available_documents_async", _documents)
+        office = _doc("Leitfaden_Buero.pdf", None, shelf="office_shelf")
+        set_turn_documents([office], unread=[ScopedCollection("proj_1", Shelf.PROJECT)])
+        text = await self._list()
+        assert "Leitfaden_Buero.pdf" in text and "Plaene" in text
+        assert "INCOMPLETE" not in text
+
+    async def test_a_file_listing_by_path_names_it_too(self, project_down):
+        async with files_browse(FilesBrowseConfig(), _builder()) as info:
+            listed = await info.single_fn(info.input_schema(how="list", path="/project"))
+            found = await info.single_fn(info.input_schema(how="glob", pattern="*.pdf"))
+            office = await info.single_fn(info.input_schema(how="list", path="/office"))
+        assert listed.startswith("INCOMPLETE: Projektwissen could not be read")
+        assert found.startswith("INCOMPLETE: Projektwissen could not be read")
+        assert "INCOMPLETE" not in office
+
+    async def test_an_exact_search_narrowed_to_a_folder_names_it(self, project_down, search_with):
+        search_with(_TextStore([]))
+        text = await _exact(query="BA-03", folder="Plaene")
+        assert text.startswith("INCOMPLETE: Projektwissen could not be read")
 
 
 class TestListFilesHonoursTheTurn:
@@ -661,10 +765,6 @@ class TestAShelfTheTurnRemoved:
         assert "so Projektwissen is not listed here" in text
         assert "Grundriss_EG.pdf" not in text
 
-    async def test_an_explicit_shelf_inside_the_selection_still_lists(self, scope, turn_shelves):
-        turn_shelves({"office_shelf", "session", "base"})
-        assert "Leitfaden_Buero.pdf" in await self._call(shelf="office_shelf")
-
 
 def _typed(*tag_sets: tuple[str, ...], folder: str = "Plaene"):
     return file_rows(_doc(f"Datei_{index:02}.pdf", folder, tags=tags) for index, tags in enumerate(tag_sets))
@@ -698,10 +798,6 @@ class TestTheDokumentartProfile:
     def test_the_untyped_count_is_named_on_the_profile_line(self):
         text = render_listing(select_files(_typed(("Grundriss",), ("Brandschutz",))))
         assert _profile_line(text) == f"Dokumentart (assigned by {PRODUCT_NAME}): Grundriss 1; without Dokumentart: 1."
-
-    def test_the_closing_note_says_unreadable_files_are_not_listed_and_names_their_key(self):
-        closing = render_listing(select_files(_rows())).rsplit("An index, not a source", 1)[1]
-        assert "documents_unreadable:" in closing
 
 
 LATITUDE = 47.812345

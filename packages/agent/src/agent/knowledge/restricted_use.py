@@ -13,7 +13,11 @@ from dataclasses import field
 from typing import Any
 
 from agent.common import bff_http
+from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import noted_facts
 from agent.common.turn_decision import TurnDecision
+from agent.knowledge.restricted_collections import is_personal_shelf_collection
 from agent.knowledge.restricted_collections import is_restricted_collection
 
 logger = logging.getLogger(__name__)
@@ -36,6 +40,7 @@ class RestrictedUse:
     confined: bool = False
     admitted: set[str] = field(default_factory=set)
     answer_message_id: str | None = None
+    envelope: SignedEnvelope | None = field(default=None, repr=False)
 
     def allows(self, collection: str) -> bool:
         return collection in self.drawable
@@ -100,11 +105,26 @@ def note_cross_project_hand_out(collections: Iterable[str | None], *, restrictin
     turn.admitted.update(name for name in collections if isinstance(name, str) and name)
 
 
+def reads_without_a_chat(collection: str | None) -> bool:
+    """A person's own shelf, in a call that no chat stands behind and that was signed for that shelf."""
+    from agent.knowledge.scoping import get_collection_scope_from_context
+    from agent.knowledge.scoping import turn_scope_is_bound
+
+    if not is_personal_shelf_collection(collection) or current_restricted_use() is not None or turn_scope_is_bound():
+        return False
+    return collection in (get_collection_scope_from_context() or ())
+
+
 def without_restricted(entries: Sequence[Any]) -> list[Any]:
-    return [entry for entry in entries if not is_restricted_collection(getattr(entry, "collection", None))]
+    collections = {getattr(entry, "collection", None) for entry in entries}
+    shut = {name for name in collections if is_restricted_collection(name) and not reads_without_a_chat(name)}
+    return [entry for entry in entries if getattr(entry, "collection", None) not in shut]
 
 
 def _post(use: RestrictedUse, body: dict[str, Any]) -> dict[str, Any] | None:
+    if use.envelope is None:
+        logger.warning("Restricted use for %s not checked: the turn carries no signed envelope", use.conversation_id)
+        return None
     payload = {"organizationId": use.organization_id, "userId": use.user_id, **body}
     if use.project_id:
         payload["projectId"] = use.project_id
@@ -113,7 +133,10 @@ def _post(use: RestrictedUse, body: dict[str, Any]) -> dict[str, Any] | None:
     conversation = urllib.parse.quote(use.conversation_id, safe="")
     try:
         parsed = bff_http.post_json(
-            f"/api/internal/conversations/{conversation}/restricted-use", payload, timeout=_TIMEOUT_SECONDS
+            f"/api/internal/conversations/{conversation}/restricted-use",
+            payload,
+            timeout=_TIMEOUT_SECONDS,
+            headers=use.envelope.headers(),
         )
     except bff_http.BffNotConfiguredError:
         logger.warning("Restricted use for %s not checked: INTERNAL_API_TOKEN is not set", use.conversation_id)
@@ -159,6 +182,7 @@ def restricted_use_from_decision(
         drawable=set(decision.restricted_collections),
         confined=decision.recorded_restricted,
         answer_message_id=answer_message_id,
+        envelope=getattr(request, "signed_envelope", None),
     )
 
 
@@ -172,50 +196,13 @@ def nothing_drawable(
         project_id=getattr(request, "project_id", None),
         confined=True,
         answer_message_id=answer_message_id,
+        envelope=getattr(request, "signed_envelope", None),
     )
 
 
-COLLECTIONS_READ_KEY = "grid_collections_read"
-
-_call_reads: contextvars.ContextVar[set[str] | None] = contextvars.ContextVar("grid_collections_read", default=None)
-
-
 def note_collections_read(collections: Iterable[str | None]) -> None:
-    reads = _call_reads.get()
-    if reads is None:
-        return
-    reads.update(name for name in collections if isinstance(name, str) and name)
-
-
-async def report_collections_read(request: Any, execute: Any) -> Any:
-    reads: set[str] = set()
-    token = _call_reads.set(reads)
-    try:
-        result = await execute(request)
-    finally:
-        _call_reads.reset(token)
-    return _stamped(result, reads)
-
-
-def _stamped(result: Any, reads: set[str]) -> Any:
-    if not reads:
-        return result
-    if isinstance(result, list):
-        return [_stamped(item, reads) for item in result]
-    metadata = getattr(result, "response_metadata", None)
-    if not isinstance(metadata, dict):
-        return result
-    try:
-        return result.model_copy(update={"response_metadata": {**metadata, COLLECTIONS_READ_KEY: sorted(reads)}})
-    except Exception:  # noqa: BLE001 - the text backstop still sees a result we could not stamp
-        logger.warning("Could not stamp the collections a tool call read", exc_info=True)
-        return result
-
-
-def collections_read(message: Any) -> set[str]:
-    metadata = getattr(message, "response_metadata", None)
-    value = metadata.get(COLLECTIONS_READ_KEY) if isinstance(metadata, dict) else None
-    return set(_names(value))
+    read = noted_facts().collections
+    read.extend(name for name in dict.fromkeys(collections) if isinstance(name, str) and name and name not in read)
 
 
 _RESTRICTED_IN_TEXT = re.compile(r"(?<![\w-])(?i:proj_[\w-]+?_r[0-9a-f]{12})(?![\w-])")
@@ -233,7 +220,7 @@ def _text_of(message: Any) -> str:
 
 
 def _carried(message: Any) -> set[str]:
-    reported = {name for name in collections_read(message) if is_restricted_collection(name)}
+    reported = {name for name in facts_of(message).collections if is_restricted_collection(name)}
     text = _text_of(message)
     named = {match.group(0) for pattern in (_RESTRICTED_IN_TEXT, _PERSONAL_IN_TEXT) for match in pattern.finditer(text)}
     return reported | {name for name in named if is_restricted_collection(name)}
@@ -265,7 +252,8 @@ def may_name(collection: str | None) -> bool:
         return True
     use = current_restricted_use()
     cross = current_cross_project_turn()
-    return (use is not None and collection in use.admitted) or (cross is not None and collection in cross.admitted)
+    admitted = (use is not None and collection in use.admitted) or (cross is not None and collection in cross.admitted)
+    return admitted or reads_without_a_chat(collection)
 
 
 def _withheld(message: Any) -> Any:

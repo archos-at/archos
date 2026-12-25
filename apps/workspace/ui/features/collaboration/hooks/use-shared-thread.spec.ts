@@ -25,12 +25,13 @@ import {
   bumpThreadRevision,
   getThreadSharing,
   resetThreadSharing,
+  useTurnActor,
 } from '@/shared/collaboration/thread-sharing'
 import {
   markConversationMinted,
   markConversationOnServer,
   resetConversationsOnServer,
-} from '@/features/chat/lib/conversation-on-server'
+} from '@/features/chat/conversation-on-server'
 import { useSharedThread } from './use-shared-thread'
 
 const CONVERSATION_ID = 's_conv_shared'
@@ -437,6 +438,45 @@ describe('useSharedThread — reconciliation', () => {
     expect(result.current.lastArrival?.authorName).toBe('Anna Berger')
   })
 
+  test('coming back to the window announces what arrived meanwhile, never what was already there', async () => {
+    routes.messages = [row('m1', { authorUserId: ANNA, createdAt: at(2) })]
+    const { result } = renderHook(() =>
+      useSharedThread({ conversationId: CONVERSATION_ID, enabled: true, currentUserId: ME })
+    )
+    await waitFor(() => expect(storedMessages()).toHaveLength(1))
+    const comeBack = async () => {
+      const reads = requested().filter((url) => url.includes('/messages')).length
+      act(() => void window.dispatchEvent(new Event('focus')))
+      await waitFor(() => expect(requested().filter((url) => url.includes('/messages')).length).toBeGreaterThan(reads))
+      await act(async () => {})
+    }
+
+    await comeBack()
+    expect(result.current.lastArrival).toBeNull()
+
+    routes.messages = [...routes.messages, row('m2', { authorUserId: ANNA, createdAt: at(3) })]
+    await comeBack()
+    await waitFor(() => expect(result.current.lastArrival?.messageId).toBe('m2'))
+  })
+
+  test.each([
+    ['a colleague the member list names', ANNA, { name: 'Anna Berger' }],
+    ['a colleague it does not name', 'user_tobias', { name: null }],
+    ['the reader', ME, null],
+  ])('publishes whose turn is running for the composer: %s', async (_, actorUserId, actor) => {
+    const { result } = renderHook(() => ({
+      thread: useSharedThread({ conversationId: CONVERSATION_ID, enabled: true, currentUserId: ME }),
+      actor: useTurnActor(CONVERSATION_ID),
+    }))
+    await waitFor(() => expect(result.current.thread.participants.length).toBeGreaterThan(0))
+
+    await emit({ kind: 'conversation.turn', conversationId: CONVERSATION_ID, phase: 'started', actorUserId })
+    expect(result.current.actor).toEqual(actor)
+
+    await emit({ kind: 'conversation.turn', conversationId: CONVERSATION_ID, phase: 'ended', actorUserId })
+    await waitFor(() => expect(result.current.actor).toBeNull())
+  })
+
   test('exposes who the agent is working for, and clears it when the turn ends', async () => {
     const { result } = renderHook(() =>
       useSharedThread({ conversationId: CONVERSATION_ID, enabled: true, currentUserId: ME })
@@ -763,6 +803,29 @@ describe('useSharedThread — read state', () => {
     }
   })
 
+  test('marks what arrived behind another tab read once the reader is back on this one', async () => {
+    vi.useFakeTimers()
+    const tab = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const reads = () => requested().filter((url) => url === `/api/conversations/${CONVERSATION_ID}/read`)
+    try {
+      renderHook(() => useSharedThread({ conversationId: CONVERSATION_ID, enabled: true, currentUserId: ME }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_000)
+      })
+      expect(reads()).toHaveLength(0)
+
+      tab.mockReturnValue('visible')
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(3_000)
+      })
+      expect(reads()).toHaveLength(1)
+    } finally {
+      tab.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   test('does not mark read while the thread is not on screen', async () => {
     vi.useFakeTimers()
     try {
@@ -981,6 +1044,15 @@ describe('useSharedThread — composing presence', () => {
     await waitFor(() => expect(result.current.typists).toHaveLength(1))
     expect(result.current.typists[0].userId).toBe(ANNA)
     expect(result.current.typists[0].name).toBeTruthy()
+  })
+
+  test('says that somebody composes whom the roster does not name', async () => {
+    const { result } = await mountShared()
+
+    await emit(typing('user_tobias', true))
+
+    await waitFor(() => expect(result.current.typists).toHaveLength(1))
+    expect(result.current.typists[0]).toMatchObject({ userId: 'user_tobias', name: null })
   })
 
   test('a withdrawal clears the claim immediately', async () => {

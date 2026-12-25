@@ -4,9 +4,9 @@ import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { getPlatformOrganizationId, hasPlatformPermission } from '@/lib/authz/platform'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { withTenant } from '@/lib/db/tenant-context'
-import { countInboxFilters, countPendingInboxItems } from './repository'
+import { countInboxFilters, countInboxBadge, countRequestsByWork, type RequestsByWork } from './repository'
 import { PLATFORM_INBOX_PERMISSION, platformInboxTypes, visibleInboxTypes } from './registry'
-import type { InboxListResponse } from './types'
+import type { InboxBadgeCounts, InboxCounts } from './types'
 
 function typesVisibleTo(session: Pick<UserSession, 'featureFlags'>): InboxItemType[] {
   return visibleInboxTypes(isCollaborationEnabled(session))
@@ -36,13 +36,11 @@ export function inLane<T>(session: AuthorizedSession, lane: InboxLane, fn: () =>
   return withTenant({ organizationId: lane.organizationId, userId: session.userId }, fn)
 }
 
-export async function countPendingAcross(session: AuthorizedSession, lanes: readonly InboxLane[]): Promise<number> {
+export async function countBadgeAcross(session: AuthorizedSession, lanes: readonly InboxLane[]): Promise<InboxBadgeCounts> {
   const counts = await Promise.all(
-    lanes.map((lane) =>
-      inLane(session, lane, () => countPendingInboxItems(lane.organizationId, session.userId, lane.types)),
-    ),
+    lanes.map((lane) => inLane(session, lane, () => countInboxBadge(lane.organizationId, session.userId, lane.types))),
   )
-  return counts.reduce((sum, value) => sum + value, 0)
+  return counts.reduce((sum, value) => ({ pending: sum.pending + value.pending, unread: sum.unread + value.unread }), { pending: 0, unread: 0 })
 }
 
 export async function mutateAcross(
@@ -57,14 +55,27 @@ export async function mutateAcross(
 export async function countFiltersAcross(
   session: AuthorizedSession,
   lanes: readonly InboxLane[],
-): Promise<InboxListResponse['counts']> {
+): Promise<InboxCounts> {
   const counts = await Promise.all(
     lanes.map((lane) =>
       inLane(session, lane, () => countInboxFilters(lane.organizationId, session.userId, lane.types)),
     ),
   )
   return counts.reduce(
-    (sum, value) => ({ requests: sum.requests + value.requests, unread: sum.unread + value.unread }),
-    { requests: 0, unread: 0 },
+    (sum, value) => ({ requests: sum.requests + value.requests, news: sum.news + value.news, unread: sum.unread + value.unread, later: sum.later + value.later }),
+    { requests: 0, news: 0, unread: 0, later: 0 },
   )
+}
+
+export async function countRequestsAcross(session: AuthorizedSession, projectId?: string): Promise<RequestsByWork> {
+  const counts = await Promise.all(
+    (await lanesFor(session)).map((lane) =>
+      inLane(session, lane, () => countRequestsByWork(lane.organizationId, session.userId, { types: lane.types, projectId })),
+    ),
+  )
+  return counts.reduce((sum, value) => ({
+    reviews: sum.reviews + value.reviews,
+    taskRuns: sum.taskRuns + value.taskRuns,
+    otherRequests: sum.otherRequests + value.otherRequests,
+  }))
 }

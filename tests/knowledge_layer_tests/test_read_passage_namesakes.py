@@ -90,8 +90,8 @@ class TestReadingOneOfTwoDocumentsOfOneName:
 
         assert "Inhalt von" not in text
         assert "names 2 different documents" in text
-        assert "- A/Plan.md (Document-ID: doc-a)" in text
-        assert "- B/Plan.md (Document-ID: doc-b)" in text
+        assert "- A/Plan.md (id doc-a)" in text
+        assert "- B/Plan.md (id doc-b)" in text
 
     async def test_the_outline_of_the_bare_name_is_refused_too(self, two_plans):
         text = await _read(document=PLAN)
@@ -127,6 +127,28 @@ class TestReadingOneOfTwoDocumentsOfOneName:
         text = await _read(document=PLAN, page=1)
 
         assert "Inhalt von A" in text
+
+
+class TestOpeningADocumentByWhatIsPrintedForIt:
+    FILED = "generated/5316fa68-501b-4593-b9d7-5cf0debf6f6e/Vermerk.md"
+
+    @pytest.mark.parametrize(
+        "document", ["/project/Berichte/Vermerk.md", "Berichte/Vermerk.md", f"Berichte/{FILED}", FILED, "Vermerk.md"]
+    )
+    async def test_every_printed_path_and_name_opens_it(self, two_plans, monkeypatch, document):
+        filed = _document("doc-filed", "Berichte")
+        filed.file_name = self.FILED
+        two_plans[:] = [filed, _document("doc-a", "A")]
+        passage = _chunk("doc-filed", "Inhalt des Vermerks").model_copy(update={"file_name": self.FILED})
+        monkeypatch.setattr("agent.knowledge.factory.get_active_retriever", lambda: _Retriever([passage]))
+
+        assert "Inhalt des Vermerks" in await _read(document=document, page=1)
+
+    async def test_the_printed_path_tells_two_documents_of_one_name_apart(self, two_plans):
+        text = await _read(document="/project/B/Plan.md", page=1)
+
+        assert "Inhalt von B" in text
+        assert "Inhalt von A" not in text
 
 
 class TestGuessingADocumentWhoseNamesakeElsewhereIsLive:
@@ -175,7 +197,7 @@ class TestADocumentIdThatReadsNothing:
         for outline in (True, False):
             text = await _read(document=document) if outline else await _read(document=document, page=1)
 
-            assert text.startswith("No document readable this turn has the Document-ID")
+            assert text.startswith("No document readable this turn has the id")
             assert "in the bin" in text
             assert "is named" not in text
             assert "document(s) are readable" not in text

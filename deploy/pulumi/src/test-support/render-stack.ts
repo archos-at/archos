@@ -6,7 +6,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { SIGNING_KEYS } from "./app-zone-config";
 import { baseStackConfig, langfuseStackConfig } from "./stack-config";
 
-export type Rendered = { type: string; name: string; inputs: Record<string, unknown> };
+export type Rendered = { type: string; name: string; inputs: Record<string, any> };
 
 const ROOT = join(__dirname, "..", "..");
 
@@ -48,7 +48,7 @@ function zoneNames(): Record<string, string> {
   return names;
 }
 
-export function captureResources(): Rendered[] {
+export function captureResources(stackName: "dev" | "test" = "test"): Rendered[] {
   const resources: Rendered[] = [];
   const zones = zoneNames();
   const operators = (["dev", "prod"] as const)
@@ -74,7 +74,7 @@ export function captureResources(): Rendered[] {
       },
     },
     "grid-oib",
-    "test",
+    stackName,
     false,
   );
   return resources;

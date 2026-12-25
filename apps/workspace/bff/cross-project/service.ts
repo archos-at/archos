@@ -1,28 +1,32 @@
 import 'server-only'
+import { LEGACY_AGENT_KIND } from '@/lib/legacy-agent-kind'
 import { decisionOriginOf } from './decision-origin'
 import { BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { actingDoor, actingTurn } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { clearanceOf, readableFolderIdsFor } from '@/lib/authz/folder-access'
-import { recordCrossProjectHandOut, type HandOutParty } from '@/lib/conversations/cross-project-use'
+import { recordCrossProjectHandOut, type CrossProjectHandOut } from '@/lib/conversations/cross-project-use'
 import type { Project } from '@/lib/db/schema/projects'
 import type { ListedDocument } from '@/lib/documents/document-listing'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, hydrateProjectHits, planProjectSearch, projectsWithinCollectionCap, type GroupedSearchFilters, type ProjectSearchPlan, type SearchedDocument } from '@/lib/documents/semantic-search'
 import { similarityBoostOf } from './project-facts-mirror'
+import { withoutSettledSpellings } from '@/lib/project-intake/same-statement'
 import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { audienceReach, type AudienceReach } from './audience-reach'
+import { askedInProject, audienceReach, personReach, type AudienceReach } from './audience-reach'
 import { searchProjectDecisions, type DecisionScope, type FoundDecision } from './decisions-repository'
 import { liveFolderAccess } from '@/lib/permits/live-access'
 import { searchPermitRequirements, type FoundPermitRecord } from '@/lib/permits/repository'
 import { federalStateOf, rankBySimilarity, similarityFacts } from './similarity'
 import { closingOf, toProjectStatus } from '@/lib/projects/project-status'
-import type { VerifiedRequestContext } from '@/lib/request-context'
+import { inPool } from '@/lib/utils/in-pool'
 import {
   CROSS_PROJECT_PAGE_PROJECTS,
   type CrossProjectBriefRequest,
   type CrossProjectBriefResponse,
   type CrossProjectDecision,
   type CrossProjectFacts,
+  type CrossProjectHandOutNote,
   type CrossProjectHit,
   type CrossProjectListed,
   type CrossProjectRef,
@@ -40,31 +44,49 @@ export const CROSS_PROJECT_SNIPPET_CHARS = 900
 
 export interface CrossProjectCaller {
   session: AuthorizedSession
-  conversationId: string
+  conversationId: string | null
   currentProjectId: string | null
   answerMessageId?: string | null
 }
 
-export function crossProjectCaller(
-  context: Pick<VerifiedRequestContext, 'conversationId' | 'projectId'>,
-  session: AuthorizedSession,
-  answerMessageId?: string | null
-): CrossProjectCaller {
-  if (!context.conversationId) throw new BadRequestError('A cross-project lookup needs the conversation it was asked in')
-  return {
-    session,
-    conversationId: context.conversationId,
-    currentProjectId: context.projectId ?? null,
-    answerMessageId: answerMessageId ?? null,
+export async function lookupCallerOf(session: AuthorizedSession): Promise<CrossProjectCaller> {
+  const turn = actingTurn()
+  if (turn) {
+    return {
+      session,
+      conversationId: turn.conversationId,
+      currentProjectId: await askedInProject(session.organizationId, turn.conversationId),
+      answerMessageId: turn.answerMessageId,
+    }
   }
+  if (actingDoor()?.door === LEGACY_AGENT_KIND) {
+    throw new BadRequestError('A cross-project lookup by the agent needs the conversation it was asked in')
+  }
+  return { session, conversationId: null, currentProjectId: null, answerMessageId: null }
 }
 
-function party(caller: CrossProjectCaller): HandOutParty {
+function reachOf(caller: CrossProjectCaller): Promise<AudienceReach> {
+  return caller.conversationId ? audienceReach(caller.session, caller.conversationId) : personReach(caller.session)
+}
+
+async function recordHandOut(caller: CrossProjectCaller, handOut: CrossProjectHandOut, version: number | null): Promise<void> {
+  if (!caller.conversationId) return
+  await recordCrossProjectHandOut(
+    {
+      organizationId: caller.session.organizationId,
+      userId: caller.session.userId,
+      conversationId: caller.conversationId,
+      answerMessageId: caller.answerMessageId,
+    },
+    handOut,
+    version
+  )
+}
+
+function handOutNote(handedOut: ReadonlyArray<{ collection: string; status: ProjectStatus; restricted: boolean }>): CrossProjectHandOutNote {
   return {
-    organizationId: caller.session.organizationId,
-    userId: caller.session.userId,
-    conversationId: caller.conversationId,
-    answerMessageId: caller.answerMessageId,
+    collections: [...new Set(handedOut.map((item) => item.collection))],
+    restricting: handedOut.some((item) => item.status !== 'closed' || item.restricted),
   }
 }
 
@@ -177,7 +199,7 @@ export async function listLookupProjects(
   caller: CrossProjectCaller,
   request: CrossProjectListRequest
 ): Promise<CrossProjectListResponse> {
-  const reach = await audienceReach(caller.session, caller.conversationId)
+  const reach = await reachOf(caller)
   const needle = request.query?.toLocaleLowerCase('de') ?? ''
   const matching = reach.projects.filter((project) => {
     if (request.status && projectStatusOf(project) !== request.status) return false
@@ -188,46 +210,38 @@ export async function listLookupProjects(
     return haystack.includes(needle)
   })
   const projects = matching.slice(0, request.limit).map((project) => listed(project, caller.currentProjectId))
-  await recordCrossProjectHandOut(
-    party(caller),
-    { projectIds: projects.filter((project) => !project.current).map((project) => project.id), folderIds: [] },
-    reach.version
-  )
-  return { projects, total: matching.length }
+  const others = projects.filter((project) => !project.current)
+  await recordHandOut(caller, { projectIds: others.map((project) => project.id), folderIds: [] }, reach.version)
+  return {
+    projects,
+    total: matching.length,
+    handOut: handOutNote(others.map((project) => ({ ...project, restricted: false }))),
+  }
 }
 
 export async function readProjectBrief(
   caller: CrossProjectCaller,
   request: CrossProjectBriefRequest
 ): Promise<CrossProjectBriefResponse> {
-  const reach = await audienceReach(caller.session, caller.conversationId)
+  const reach = await reachOf(caller)
   const project =
     reach.projects.find((candidate) => candidate.id === request.projectId) ??
     (request.projectId === caller.currentProjectId ? await currentProjectOf(caller) : null)
   if (!project) throw new NotFoundError()
   let facts = ''
   try {
-    facts = buildProjectPromptView(project.profile)
+    facts = buildProjectPromptView(withoutSettledSpellings(project.profile))
   } catch {
     // A profile that does not parse has no facts to tell; the name and summary still do.
   }
-  const brief = {
-    project: listed(project, caller.currentProjectId),
+  const read = listed(project, caller.currentProjectId)
+  if (!read.current) await recordHandOut(caller, { projectIds: [project.id], folderIds: [] }, reach.version)
+  return {
+    project: read,
     summary: project.profileDisplay?.summary?.trim() || null,
     facts,
+    handOut: handOutNote(read.current ? [] : [{ ...read, restricted: false }]),
   }
-  if (!brief.project.current) {
-    await recordCrossProjectHandOut(party(caller), { projectIds: [project.id], folderIds: [] }, reach.version)
-  }
-  return brief
-}
-
-async function mapBounded<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = []
-  for (let start = 0; start < items.length; start += limit) {
-    results.push(...(await Promise.all(items.slice(start, start + limit).map(work))))
-  }
-  return results
 }
 
 export function matchesTags(
@@ -283,7 +297,8 @@ async function foundHitsOf(
 
 interface SearchedPage {
   found: FoundHit[]
-  searched: number
+  covered: number
+  searched: Project[]
 }
 
 async function searchPage(
@@ -293,7 +308,7 @@ async function searchPage(
   reach: Pick<AudienceReach, 'restrictedFolders'>,
   current: Pick<Project, 'profile'> | null
 ): Promise<SearchedPage> {
-  const planned = await mapBounded(page, SEARCH_CONCURRENCY, (project) =>
+  const planned = await inPool(page, SEARCH_CONCURRENCY, (project) =>
     planProjectSearch(session, project.id).catch(() => null)
   )
   if (page.length > 0 && planned.every((plan) => plan === null)) {
@@ -301,8 +316,8 @@ async function searchPage(
   }
   const collectionsOf = (plan: ProjectSearchPlan) =>
     reach.restrictedFolders ? plan.collections : [plan.project.collectionName]
-  const searched = projectsWithinCollectionCap(planned.map((plan) => (plan ? collectionsOf(plan).length : 0)))
-  const plans = planned.slice(0, searched).filter((plan): plan is ProjectSearchPlan => plan !== null)
+  const covered = projectsWithinCollectionCap(planned.map((plan) => (plan ? collectionsOf(plan).length : 0)))
+  const plans = planned.slice(0, covered).filter((plan): plan is ProjectSearchPlan => plan !== null)
   const hits = await fetchGroupedSemanticHits(
     session.organizationId,
     plans.flatMap(collectionsOf).slice(0, BACKEND_SEARCH_MAX_COLLECTIONS),
@@ -311,7 +326,7 @@ async function searchPage(
     CROSS_PROJECT_SNIPPET_CHARS,
     { filters: tagFiltersOf(request), boost: current ? similarityBoostOf(current.profile) : null }
   )
-  const perProject = await mapBounded(plans, SEARCH_CONCURRENCY, async (plan) => {
+  const perProject = await inPool(plans, SEARCH_CONCURRENCY, async (plan) => {
     const own = new Set(collectionsOf(plan))
     const projectHits = hits.filter((hit) => own.has(hit.collection))
     if (projectHits.length === 0) return []
@@ -323,7 +338,7 @@ async function searchPage(
     })
     return foundHitsOf(plan.project, found, request, reach, async () => plan.access)
   })
-  return { found: perProject.flat(), searched }
+  return { found: perProject.flat(), covered, searched: page.slice(0, covered).filter((_, at) => planned[at] !== null) }
 }
 
 function tagFiltersOf(request: CrossProjectSearchRequest): GroupedSearchFilters | undefined {
@@ -345,7 +360,7 @@ async function decisionScopes(
   reach: Pick<AudienceReach, 'restrictedFolders'>
 ): Promise<DecisionScope[]> {
   if (!reach.restrictedFolders) return projects.map((project) => ({ projectId: project.id, readableFolderIds: [] }))
-  return mapBounded(projects, SEARCH_CONCURRENCY, async (project) => ({
+  return inPool(projects, SEARCH_CONCURRENCY, async (project) => ({
     projectId: project.id,
     readableFolderIds: await readableFolderIdsFor(
       session.organizationId,
@@ -394,7 +409,7 @@ export async function searchAcrossProjects(
   request: CrossProjectSearchRequest
 ): Promise<CrossProjectSearchResponse> {
   const [audience, current] = await Promise.all([
-    audienceReach(caller.session, caller.conversationId),
+    reachOf(caller),
     request.scope === 'similar' || request.scope === 'closed' ? currentProjectOf(caller) : Promise.resolve(null),
   ])
   const reach = request.openFoldersOnly ? { ...audience, restrictedFolders: false } : audience
@@ -403,16 +418,15 @@ export async function searchAcrossProjects(
     request,
     current ?? (caller.currentProjectId ? { id: caller.currentProjectId, profile: null } : null)
   )
-  const candidates = scope.slice(request.offset, request.offset + CROSS_PROJECT_PAGE_PROJECTS)
-  const { found: documents, searched } = await searchPage(caller.session, candidates, request, reach, current)
-  const page = candidates.slice(0, searched)
-  const memoryScopes = decisionScopes(caller.session, page, reach)
+  const page = scope.slice(request.offset, request.offset + CROSS_PROJECT_PAGE_PROJECTS)
+  const { found: documents, covered, searched } = await searchPage(caller.session, page, request, reach, current)
+  const memoryScopes = decisionScopes(caller.session, searched, reach)
   const [decided, permitted] = await Promise.all([
     memoryScopes.then((scopes) => searchProjectDecisions(caller.session.organizationId, scopes, request.query)),
     memoryScopes.then(async (scopes) =>
       searchPermitRequirements(
         caller.session.organizationId,
-        await mapBounded(scopes, SEARCH_CONCURRENCY, async (scope) => ({
+        await inPool(scopes, SEARCH_CONCURRENCY, async (scope) => ({
           projectId: scope.projectId,
           access: await liveFolderAccess(caller.session.organizationId, scope.projectId, scope.readableFolderIds),
         })),
@@ -420,7 +434,7 @@ export async function searchAcrossProjects(
       )
     ),
   ])
-  const byId = new Map(page.map((project) => [project.id, project]))
+  const byId = new Map(searched.map((project) => [project.id, project]))
   const decisions = decided.flatMap((found) => {
     const decision = asDecision(found, byId)
     return decision ? [{ decision, folderIds: found.restrictedFolderIds ?? [] }] : []
@@ -430,8 +444,8 @@ export async function searchAcrossProjects(
     return permit ? [{ permit, folderIds: found.restrictedFolderIds ?? [] }] : []
   })
   const kept = [...documents].sort(byRelevance).slice(0, request.limit)
-  await recordCrossProjectHandOut(
-    party(caller),
+  await recordHandOut(
+    caller,
     {
       projectIds: [
         ...kept.map((found) => found.hit.project.id),
@@ -446,13 +460,18 @@ export async function searchAcrossProjects(
     },
     reach.version
   )
-  const next = request.offset + page.length
+  const next = request.offset + covered
   return {
     decisions: decisions.map(({ decision }) => decision),
     permits: permits.map(({ permit }) => permit),
     hits: kept.map((found) => found.hit),
     projectsInScope: scope.length,
-    projectsSearched: page.length,
+    projectsSearched: searched.length,
     nextOffset: next < scope.length ? next : null,
+    handOut: handOutNote([
+      ...decisions.map(({ decision }) => ({ ...decision, status: decision.project.status })),
+      ...permits.map(({ permit }) => ({ ...permit, status: permit.project.status })),
+      ...kept.map((found) => ({ ...found.hit, status: found.hit.project.status, restricted: found.folderId !== null })),
+    ]),
   }
 }

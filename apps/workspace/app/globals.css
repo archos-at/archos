@@ -3,11 +3,14 @@
    so preflight's `border: 0 solid` (currentColor) would override our base
    border-color and render black borders.
    React Flow's own `xyflow` layer is named last: its rules were unlayered
-   until v13 and beat preflight and the utilities, and must still. */
+   until v13 and beat preflight and the utilities, and must still.
+   The UI SDK's layer comes before all of them, so every class here wins over it. */
+@import '@ui-sdk/core/layer.css';
 @layer theme, base, components, utilities, xyflow;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities);
+@import './page-behind.css';
 
 /* Design tokens — shadcn vars + legacy semantic vars (see tokens.css). */
 /* The corporate design's tokens (--ds-*, from packages/brand via sync.mjs); tokens.css maps onto them. */
@@ -17,6 +20,17 @@
 /* The status screens' line drawing (not found, no access, an error): ui/components/brand/status-drawing.tsx. */
 @import '../ui/styles/status-drawing.css' layer(components);
 @import 'tw-animate-css';
+
+/* A bare `animate-in` / `animate-out` lands on the house clock instead of the package's `150ms ease`, as a bare
+   `transition-*` does (`--default-transition-duration`, tokens.css). After the import, which declares both. */
+@theme inline {
+  --animate-in: enter var(--tw-animation-duration, var(--tw-duration, var(--motion-quick)))
+    var(--tw-ease, var(--ease-entrance)) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1)
+    var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+  --animate-out: exit var(--tw-animation-duration, var(--tw-duration, var(--motion-quick)))
+    var(--tw-ease, var(--ease-exit)) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1)
+    var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+}
 
 /* The wordmark's face (packages/brand: the logo is the one element set in
    Switzer Semibold). A browser fetches an @font-face file only when text in
@@ -34,7 +48,7 @@
 /* KaTeX math typesetting (rehype-katex output in MarkdownRenderer). Kept
    UNLAYERED on purpose so its rules win over Tailwind preflight (layer(base)) —
    preflight's resets would otherwise flatten KaTeX's fraction/superscript
-   layout. Version must track the `katex` dep that `rehype-katex` renders with. */
+   layout. rehype-plugins.spec.ts holds its version to the one that draws. */
 @import 'katex/dist/katex.min.css';
 
 /* Bind the `dark:` variant to the theme mechanism: providers.tsx toggles the
@@ -69,8 +83,8 @@
 
    The same three queries are exported from `ui/hooks/use-is-mobile.ts` for the
    decisions CSS cannot make, and `breakpoints.spec.ts` holds the two copies to
-   one string. Change them together. Which axis answers which question:
-   docs/design/design-language.md, "Breakpoints". */
+   one string. `md:` asks for room for the desktop shell, `phone:` for a phone,
+   `pointer-coarse:` for a finger, `@md:` for this component's own width. */
 @custom-variant md {
   @media (width >= 48rem) {
     @media not all and (pointer: coarse) and (height <= 31.25rem) and (width < 64rem) {
@@ -99,6 +113,36 @@
   ::backdrop,
   ::file-selector-button {
     border-color: var(--border);
+  }
+
+  /* What an element moves is what it names. CSS starts `transition-property` at `all`, so a `duration-*` that only times
+     an `animate-in` also eased the element's width, max-height and transform-origin: every menu re-laid itself out for
+     240 ms while Radix was still placing it. The outline waits in the ring's colour, because `transition-colors` lists
+     `outline-color` and faded each focus ring in from ink; a ring is there at once. */
+  *,
+  ::after,
+  ::before {
+    transition-property: none;
+    outline-color: var(--ring);
+  }
+
+  /* A control that turns ink or takes a fill under the pointer eases there, also where its author wrote only the
+     `hover:` half. */
+  a[href],
+  button,
+  summary,
+  [role='button'] {
+    transition: color var(--motion-snap) var(--ease-out), background-color var(--motion-snap) var(--ease-out),
+      border-color var(--motion-snap) var(--ease-out);
+  }
+
+  [data-slot='collapsible-content'] {
+    display: flow-root;
+  }
+
+  /* The theme turns in one step: with every control easing its own colours, the page went dark in patches. */
+  html[data-theme-turning] :is(*, ::before, ::after) {
+    transition-duration: 0s !important;
   }
 }
 
@@ -167,11 +211,9 @@ body {
   background-color: color-mix(in oklch, var(--primary) 22%, transparent);
 }
 
-/* Smooth scrolling — only when user has no motion preference */
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
+/* Radix Themes gives its first Theme on a page the window's height, whatever box a widget sits in. */
+:root .radix-themes[data-is-root-theme='true'] {
+  min-height: 0;
 }
 
 /* Reduced motion: framer-motion is handled globally via <MotionConfig
@@ -474,7 +516,7 @@ body {
     pointer-events: none;
     background: linear-gradient(to bottom, var(--background), transparent);
     opacity: 0;
-    transition: opacity 150ms ease-out;
+    transition: opacity var(--motion-quick) var(--ease-out);
   }
   @container sticky-head scroll-state(stuck: top) {
     &::after {
@@ -502,6 +544,55 @@ body {
 /* Drawing paper: a dot every 16px in faint ink. Mixed from the foreground so
    one rule reads in both themes, and kept under 10% so it is a texture the eye
    registers as "a surface to put things on", never as content. */
+/* A PAGE ARRIVING. What a navigation puts into a `page-slot` fades in: the page,
+   and before it the skeleton, which starts slowly (`ease-move`), so a page that is
+   there at once never flashes one. The old page does not linger under the new one:
+   two texts in one place read as one garbled text.
+   `@starting-style` and not a keyframe, because it applies only to what is newly
+   there; opacity and nothing else, because a transform would hold every `fixed`
+   descendant. `data-painted` (`PageArrivals`) keeps the first paint of a visit out of
+   it: that is what the person waits for. `arrives` is the same for one element, and keeps
+   what a control moves under the pointer: its colours and its press. Reduced motion: the global rule above. */
+@utility page-slot {
+  html[data-painted] & > * {
+    transition: opacity var(--motion-quick) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  html[data-painted] & > [aria-busy='true'] {
+    transition-timing-function: var(--ease-move);
+  }
+}
+
+@utility arrives {
+  html[data-painted] & {
+    transition:
+      opacity var(--motion-quick) var(--ease-out),
+      color var(--motion-quick) var(--ease-out),
+      background-color var(--motion-quick) var(--ease-out),
+      border-color var(--motion-quick) var(--ease-out),
+      scale var(--motion-snap) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+/* What a tab or a view switch puts in the old one's place, fading in where it stands. Opacity only, as for a page. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility animate-arrive {
+  animation: arrive var(--motion-quick) var(--ease-out);
+}
+
 @utility bg-drafting-grid {
   background-image: radial-gradient(
     circle at 1px 1px,
@@ -622,7 +713,7 @@ body {
 
 .reasoning-flow-edge-live {
   stroke-dasharray: 5;
-  animation: reasoning-flow-dash 0.5s linear infinite;
+  animation: reasoning-flow-dash var(--motion-ambient) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -845,7 +936,7 @@ body {
 }
 
 /* =============================================================================
-   The card type ramp — `docs/design/answer-card-charter.md` §A2
+   The card type ramp
 
    Six steps and one figure, for `ui/features/cards/**`. The audit that
    produced the charter counted THIRTEEN distinct sizes across the card set,
@@ -885,7 +976,7 @@ body {
      readable — on sentence-case text it reads as a rendering fault. */
   .card-eyebrow {
     /* 12px, the ramp's caption step: at 10.5px a section label was the smallest type on screen and
-       read as fine print, not as the name of what follows it (design-language.md, „Type ramp“). */
+       read as fine print, not as the name of what follows it. */
     font-size: 12px;
     line-height: 16px; /* the label step of the type scale, 12/16/500 (paper on a desk) */
     font-weight: 500;
@@ -1068,7 +1159,7 @@ body {
   }
 }
 
-/* The folded rail opening over the page under the pointer: the whole rail is
+/* The folded rail opening, over the page under the pointer or into its own room on a press: the whole rail is
    laid out at once and uncovered from its strip, so nothing in it or beside it
    is laid out twice. Callers add `motion-reduce:animate-none`. */
 @utility animate-rail-peek {
@@ -1158,7 +1249,7 @@ body {
      legible between beats and when motion is off entirely. */
   outline: 1.5px solid color-mix(in oklch, var(--citation-pulse, var(--ring)) 45%, transparent);
   outline-offset: 1px;
-  animation: citation-pulse 1.1s cubic-bezier(0.16, 1, 0.3, 1) 2;
+  animation: citation-pulse var(--motion-pointing) var(--ease-entrance) 2;
 }
 
 /* =============================================================================
@@ -1243,7 +1334,7 @@ body {
 }
 
 @utility animate-passage-ping {
-  animation: passage-ping 1.15s cubic-bezier(0.16, 1, 0.3, 1) 2 both;
+  animation: passage-ping var(--motion-pointing) var(--ease-entrance) 2 both;
 }
 
 /* A region: the box around a depiction on a plan or photo that a cited
@@ -1318,6 +1409,22 @@ body {
   }
 }
 
+/* The words an Anmerkung on a text file quotes, in the wash of a search hit;
+   the one whose thread is open stronger, a closed one fainter. Its sheet
+   follows the theme, unlike a plan's paper, so the ink does too. */
+::highlight(passage-marks) {
+  background-color: color-mix(in oklch, var(--foreground) 14%, transparent);
+}
+
+::highlight(passage-marks-closed) {
+  background-color: color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+
+::highlight(passage-mark-shown),
+::highlight(passage-cited) {
+  background-color: color-mix(in oklch, var(--foreground) 26%, transparent);
+}
+
 /* What a new Fassung changed, on the paper: a soft wash with a thin edge in
    ink, the paper's error red only for a Brandschutz change; the earlier ink dashed
    and faint where the change was opened. */
@@ -1376,7 +1483,7 @@ body {
    an answer's places, the region a source was read at) is one evidence ink:
    the paper's ink at 2 px, with a paper halo so it reads off
    the drawing's own lines. The ink is neutral by the design's rule, „colour is
-   a verdict“ (docs/design/document-workspace.md). */
+   a verdict“. */
 :root {
   --evidence-ink: var(--paper-ink);
   --evidence-halo: color-mix(in oklch, var(--paper-ink-foreground) 85%, transparent);
@@ -1650,31 +1757,43 @@ body {
    APPENDED block; nothing above this line was touched.
    ============================================================================= */
 
-/* The collapsible body's open/close pair, owned by `components/ui/collapsible.tsx`.
-   Opacity-only keyframes (see that file for why grid-rows transitions cannot
-   work here: Radix Presence suspends unmount for animations, never for
-   transitions, and several consumers lay multi-child flex/padded content
-   directly on the node a grid transition would need to own).
-   Unlayered AND after the tw-animate-css import on purpose: several consumers
-   carry their own ad-hoc `animate-in fade-in-0` (also unlayered), and the
-   shorthand conflict has to resolve to exactly one `animation` — the
-   higher-specificity `[data-slot][data-state]` rule below, so every instance
-   opens and closes the same way. Transform/opacity only, no travel. */
+/* The collapsible body's open/close pair, owned by `components/ui/collapsible.tsx`: more of this row, in place. The body
+   grows out of its trigger and what stands below travels with its edge. Opacity alone left the rows below to jump: at
+   once on opening, and on closing only after the body had faded, over an empty hole. Keyframes and not a transition,
+   because Radix Presence holds the unmount for an animation and never for a transition.
+
+   The closed frame takes no room at all: a body brings its own padding, margin and rule, and the gap of the stack it
+   stands in (`--collapsible-gap`), and any of them left in would be the last pixels of the jump. Only the block axis is
+   clipped, so a row that bleeds to the sides stays whole while it moves. A body that was never open has nothing to fold
+   (`data-opened`). Unlayered, so every instance opens the same way whatever `animate-in` its caller still carries. */
 @keyframes collapsible-open {
   from {
+    height: 0;
+    margin-block: calc(-1 * var(--collapsible-gap, 0px)) 0;
+    padding-block: 0;
+    border-block-width: 0;
     opacity: 0;
+    overflow-y: clip;
   }
   to {
-    opacity: 1;
+    height: var(--radix-collapsible-content-height);
+    overflow-y: clip;
   }
 }
 
 @keyframes collapsible-closed {
   from {
-    opacity: 1;
+    height: var(--radix-collapsible-content-height);
+    overflow-y: clip;
+    visibility: visible;
   }
   to {
+    height: 0;
+    margin-block: calc(-1 * var(--collapsible-gap, 0px)) 0;
+    padding-block: 0;
+    border-block-width: 0;
     opacity: 0;
+    overflow-y: clip;
   }
 }
 
@@ -1682,8 +1801,39 @@ body {
   animation: collapsible-open var(--motion-base) var(--ease-entrance);
 }
 
-[data-slot='collapsible-content'][data-state='closed'] {
-  animation: collapsible-closed var(--motion-quick) var(--ease-exit);
+[data-slot='collapsible-content'][data-state='closed'][data-opened] {
+  animation: collapsible-closed var(--motion-quick) var(--ease-exit) forwards;
+}
+
+@media print {
+  [data-slot='collapsible-content'] {
+    animation: none !important;
+  }
+}
+
+/* The platform's own disclosure, moving as the collapsible does. Where a browser cannot size to `auto` it opens at once. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+
+    details::details-content {
+      height: 0;
+      opacity: 0;
+      overflow-y: clip;
+      transition: height var(--motion-quick) var(--ease-exit), opacity var(--motion-quick) var(--ease-exit),
+        content-visibility var(--motion-quick) allow-discrete;
+    }
+
+    details[open]::details-content {
+      height: auto;
+      opacity: 1;
+      overflow-y: visible;
+      transition: height var(--motion-base) var(--ease-entrance), opacity var(--motion-base) var(--ease-entrance),
+        content-visibility var(--motion-base) allow-discrete, overflow-y 0s var(--motion-base) allow-discrete;
+    }
+  }
 }
 
 /* Sonner toasts (`components/ui/sonner.tsx`): its own motion, on our clock.
@@ -1739,17 +1889,87 @@ body {
 }
 
 /* =============================================================================
-   ANSWER TABLES ON A PHONE (`MarkdownRenderer/table-shape.ts`).
-   A table of three or more columns (`data-stack`) stacks each row below 30rem
-   of its OWN container, the answer column or a tab, not the viewport: a row
-   becomes a block whose first cell is its title and whose other cells name
-   their column from `data-label`. Scrolling a four-column check sideways hid
-   the Status and the Fundstelle, the two cells a reader came for.
-   Unlayered on purpose: the cells carry Tailwind padding utilities, and only
-   an unlayered rule outranks the utilities layer on a phone without an
-   `!important` on every line.
+   ANSWER TABLES ON A PHONE (`MarkdownRenderer/table-shape.ts`), below 30rem of
+   the table's OWN container, not the viewport.
+   A table stays a table: the reader compares down a column, which a row taken
+   apart into label and value cannot show. Compact type and word-wise wrapping
+   make most of them fit; a wider one scrolls sideways under a pinned first
+   column, so a row never loses its name. Only sentences in several columns
+   (`data-stack`) become a list, since nobody reads a sentence sideways.
+   Unlayered on purpose: the cells carry Tailwind utilities, and only an
+   unlayered rule outranks the utilities layer without an `!important`.
    ============================================================================= */
 @container answer-table (max-width: 30rem) {
+  table:not([data-stack]) {
+    --hold-columns-from: first-row;
+  }
+  :has(> * > table:not([data-stack])) {
+    --scroll-fade-start: 0px;
+  }
+  table:not([data-stack]) > * > tr > * {
+    padding: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+  table:not([data-stack]) > thead > tr > * {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    vertical-align: bottom;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="text"] {
+    min-width: 4.5rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="status"] {
+    min-width: 6rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="sentence"] {
+    min-width: 11rem;
+  }
+  table:not([data-stack], [data-columns="held"]) > tbody > tr > [data-width="value"] {
+    white-space: nowrap;
+  }
+
+  table:not([data-stack]) > tbody > tr {
+    background-color: var(--card);
+  }
+  table:not([data-stack]) > tbody > tr:nth-child(even) {
+    background-color: color-mix(in oklab, var(--muted) 30%, var(--card));
+  }
+  table:not([data-stack]) > tbody > tr[data-active] {
+    background-color: var(--background-color-feedback-success-subtle);
+  }
+  table:not([data-stack]) > tbody > tr[data-conflict] {
+    background-color: var(--background-color-feedback-warning-subtle);
+  }
+  table:not([data-stack]) > thead > tr {
+    background-color: color-mix(in oklab, var(--foreground) 8%, var(--card));
+  }
+  table:not([data-stack]) > * > tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 45cqi;
+    background-color: inherit;
+  }
+  table:not([data-stack]) > tbody > tr > :first-child {
+    font-weight: 500;
+  }
+  table:not([data-stack]) > tbody > tr > :first-child:not([data-width="value"]) {
+    min-width: 6rem;
+  }
+  /* A cell of a collapsed-border table draws no box-shadow: the edge of the
+     pinned column, once something is under it, is a strip of its own. */
+  [data-overflow-start] table:not([data-stack]) > * > tr > :first-child::after {
+    content: "";
+    position: absolute;
+    inset: 0 -0.5rem 0 100%;
+    border-left: 1px solid var(--edge);
+    background: linear-gradient(to right, rgb(15 14 13 / 0.08), transparent);
+    pointer-events: none;
+  }
+
   table[data-stack] {
     display: block;
   }
@@ -1761,41 +1981,53 @@ body {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  table[data-stack] > tbody,
+  table[data-stack] > :is(tbody, caption),
   table[data-stack] > tbody > tr {
     display: block;
   }
   table[data-stack] > tbody > tr {
-    padding: 0.5rem 0.75rem;
+    position: relative;
+    padding: 0.75rem 0.875rem;
   }
   table[data-stack] > tbody > tr > td {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    padding: 0.125rem 0;
+    display: flow-root;
+    padding: 0.125rem 0 0.125rem 6.5rem;
     text-align: left;
   }
   table[data-stack] > tbody > tr > td::before {
     content: attr(data-label);
-    flex: 0 0 38%;
+    float: left;
+    width: 6rem;
+    margin-left: -6.5rem;
     color: var(--muted-foreground);
     font-size: 0.75rem;
+    line-height: 1.25rem;
   }
-  table[data-stack] > tbody > tr > td:first-child {
+  table[data-stack] > tbody > tr > :is(:first-child, [data-width="sentence"]) {
+    padding-left: 0;
+  }
+  table[data-stack] > tbody > tr > [data-width="sentence"]::before {
+    float: none;
+    display: block;
+    margin-left: 0;
+    width: auto;
+  }
+  table[data-stack] > tbody > tr > :first-child {
     font-weight: 500;
-    padding-bottom: 0.25rem;
   }
-  table[data-stack] > tbody > tr > td:first-child::before {
+  table[data-stack] > tbody > tr > :is(:first-child, [data-cell])::before {
     display: none;
   }
-  table[data-stack] > caption {
-    display: block;
+  table[data-stack] > tbody > tr > [data-cell] {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: auto;
+    padding: 0;
   }
-  table[data-stack][data-labels="above"] > tbody > tr > td {
-    display: block;
-  }
-  table[data-stack][data-labels="above"] > tbody > tr > td:not(:first-child)::before {
-    display: block;
+  table[data-stack] > tbody > tr:has(> [data-cell] > *) > :first-child {
+    min-height: 2.25rem;
+    padding-right: 8rem;
   }
 }
 
@@ -1870,6 +2102,9 @@ table[data-stack="always"] > caption {
   overflow-x: auto;
   overflow-y: hidden;
 }
+.markdown-content .katex-display > .katex {
+  padding-block: 0.2em;
+}
 .markdown-content > :first-child {
   margin-top: 0;
 }
@@ -1893,4 +2128,78 @@ table[data-stack="always"] > caption {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+}
+
+/* A sheet that is on its way out no longer stands between the finger and the page.
+   The sheet's own inline style is what `!important` overrules. */
+[data-slot$='-viewport']:has(> [data-presentation='sheet'][data-closed]) {
+  pointer-events: none !important;
+
+  &::backdrop {
+    pointer-events: none;
+  }
+}
+
+/* A menu, select or popover on a phone: a sheet at the bottom edge, in the thumb's
+   reach, over a dimmed page (`ui/components/ui/phone-sheet.ts`). Popper's inline
+   position is what `!important` overrules. */
+[data-radix-popper-content-wrapper]:has(> [data-phone-sheet]) {
+  @variant phone {
+    position: fixed !important;
+    inset: auto 0 calc(100dvh - var(--visual-viewport-bottom, 100dvh)) 0 !important;
+    transform: none !important;
+    will-change: auto !important;
+    width: auto !important;
+    max-width: 36rem;
+    min-width: 0 !important;
+    margin-inline: auto;
+  }
+}
+
+[data-phone-sheet] {
+  @variant phone {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 100% !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-y: 100% !important;
+    --tw-exit-scale: 1 !important;
+    --tw-animation-duration: var(--motion-deliberate) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: min(80dvh, calc(var(--visual-viewport-bottom, 100dvh) - 4rem)) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    translate: none !important;
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+    box-shadow: 0 0 0 100vmax var(--overlay) !important;
+
+    &[data-state='closed'] {
+      --tw-animation-duration: var(--motion-base) !important;
+    }
+
+    &::before {
+      content: '';
+      display: block;
+      flex: none;
+      width: 2.25rem;
+      height: 0.25rem;
+      margin: 0.5rem auto 0.75rem;
+      border-radius: 1rem;
+      background: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+    }
+
+    :is([role^='menuitem'], [role='option']) {
+      min-height: 3rem;
+      font-size: 1rem;
+    }
+  }
+}
+
+/* The identity provider's widgets (organization access, profile) bring a skeleton pulse of their own; it breathes on the
+   ambient loop like every other placeholder. */
+.radix-themes .rt-Skeleton {
+  animation-duration: var(--motion-ambient);
+  animation-timing-function: var(--ease-cycle);
 }

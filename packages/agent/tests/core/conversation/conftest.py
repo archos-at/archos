@@ -52,7 +52,7 @@ class _Builder:
 
     def get_function_config(self, name):
         assert name == "deep_research_agent"
-        return SimpleNamespace(tools=["web_search_tool"], exclude_tools=None)
+        return SimpleNamespace(tools=["web_search"], exclude_tools=None)
 
     async def get_tools(self, tool_names, wrapper_type):
         return []
@@ -64,7 +64,7 @@ async def _never(_state):  # pragma: no cover - the turn never escalates here
 
 @pytest.fixture
 def workflow_harness(monkeypatch):
-    seen: dict = {"scheduled": [], "from_context": 0, "spans": [], "config": {}}
+    seen: dict = {"scheduled": [], "from_context": 0, "spans": []}
 
     monkeypatch.setattr(profiler_mod, "_post_profiler_spans", lambda payload: seen["spans"].extend(payload["spans"]))
 
@@ -92,7 +92,7 @@ def workflow_harness(monkeypatch):
     monkeypatch.setattr(RequestContext, "from_context", classmethod(counting))
 
     async def workflow(shallow):
-        config = ChatDeepResearcherConfig(**seen["config"])
+        config = ChatDeepResearcherConfig()
         gen = chat_deepresearcher_agent.__wrapped__(config, _Builder(shallow))
         return gen, await gen.__anext__()
 

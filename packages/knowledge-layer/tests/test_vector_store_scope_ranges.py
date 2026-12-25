@@ -6,7 +6,6 @@ import pytest
 from knowledge_layer.vector_store import reading_as as vector_store_reading_as
 from knowledge_layer.vector_store import reads
 from knowledge_layer.vector_store import schema
-from knowledge_layer.vector_store import scope as scope_module
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import translate
 from qdrant_client import models
@@ -40,25 +39,12 @@ class TestRangeOperators:
         assert [condition.range for condition in _conditions(flt)] == [models.Range(gte=4), models.Range(lte=6)]
 
     def test_a_range_on_a_keyword_field_raises(self):
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"file_name": {"$gte": "a"}})
-
-    def test_a_range_on_a_boolean_field_raises(self):
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
-            translate({"superseded": {"$lt": 1}})
 
     def test_a_range_needs_a_number(self):
         with pytest.raises(ValueError, match="needs a number"):
             translate({"reading_order": {"$gte": "vier"}})
-
-    def test_a_datetime_field_compiles_to_a_datetime_range(self, monkeypatch):
-        monkeypatch.setattr(schema, "DATETIME_FIELDS", ("indexed_on",))
-        monkeypatch.setattr(scope_module, "DATETIME_FIELDS", ("indexed_on",))
-        monkeypatch.setattr(scope_module, "INDEXED_FIELDS", scope_module.INDEXED_FIELDS | {"indexed_on"})
-
-        (condition,) = _conditions(translate({"indexed_on": {"$gte": "2026-01-01T00:00:00Z"}}))
-
-        assert condition.range == models.DatetimeRange(gte="2026-01-01T00:00:00Z")
 
     def test_two_operators_in_one_condition_stay_refused(self):
         with pytest.raises(ValueError, match="Unsupported metadata filter condition"):
@@ -77,7 +63,7 @@ class TestTenancy:
     def test_a_range_cannot_stand_in_for_the_scope(self):
         with pytest.raises(ValueError, match="at least one non-empty scope"):
             scope_filter([], {"reading_order": {"$gte": 0}})
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"scope": {"$gte": 0}})
 
 
@@ -167,19 +153,23 @@ def _place(payload: dict[str, Any], **structure: int) -> dict[str, Any]:
     return {**payload, **structure}
 
 
-def test_fetch_from_compares_the_key_it_sorts_by_so_a_table_part_out_of_ordinal_order_is_kept(monkeypatch):
+def test_two_tables_of_one_page_are_read_one_after_the_other_where_they_stand(monkeypatch):
     records = [
-        _Record("proj_a", _payload("t4", 5, 4)),
-        _Record("proj_a", _payload("t5", 5, 5)),
-        _Record("proj_a", _place(_payload("table", 5, 3), table_part=2)),
+        _Record("proj_a", _payload("clause", 5, 3)),
+        _Record("proj_a", _place(_payload("first-1", 5, 4), table_part=1)),
+        _Record("proj_a", _place(_payload("first-2", 5, 5), table_part=2)),
+        _Record("proj_a", _payload("next clause", 5, 6)),
+        _Record("proj_a", _place(_payload("second-1", 5, 7), table_part=1)),
+        _Record("proj_a", _place(_payload("second-2", 5, 8), table_part=2)),
     ]
     monkeypatch.setattr(reads, "get_store", lambda: _Store(records))
-    ordered = reads.in_document_order([reads._hit(record) for record in records])
-    assert [hit.chunk_id for hit in ordered] == ["t4", "t5", "table"]
+    ordered = reads.in_document_order([reads._hit(record) for record in reversed(records)])
+    names = ["clause", "first-1", "first-2", "next clause", "second-1", "second-2"]
+    assert [hit.chunk_id for hit in ordered] == names
 
-    hits = reads.fetch_from("proj_a", None, reads._document_key(ordered[0]), 10)
+    hits = reads.fetch_from("proj_a", None, reads._document_key(ordered[2]), 10)
 
-    assert [hit.chunk_id for hit in hits] == ["t5", "table"]
+    assert [hit.chunk_id for hit in hits] == names[3:]
 
 
 def test_fetch_from_does_not_end_a_read_at_an_unnumbered_chunk_of_an_earlier_section(monkeypatch):

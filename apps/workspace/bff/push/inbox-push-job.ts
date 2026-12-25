@@ -6,7 +6,9 @@ import { resolvePushPreferences } from '@/lib/inbox/push-categories'
 import { isPushStillDue, isPushWanted, pushCategoryOf, pushPolicyFor, PUSH_TTL_SECONDS } from '@/lib/inbox/push-policy'
 import { findInboxItemForRecipient } from '@/lib/inbox/repository'
 import { viewInboxItemAs } from '@/lib/inbox/service'
-import type { JobAttempt } from '@/lib/jobs-queue/types'
+import { isLastAttempt } from '@/lib/jobs-queue/attempts'
+import { retryDelaySeconds } from '@/lib/jobs-queue/task'
+import type { JobAttempt, JobSliceResult } from '@/lib/jobs-queue/types'
 import { findUserPreferences } from '@/lib/user-preferences/repository'
 import { webPushConfig } from './config'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -30,11 +32,13 @@ export interface InboxPushPayload {
   itemId: string
   recipientUserId: string
   stamp: string
+  pending?: string[]
+  tries?: number
 }
 
 export type InboxPushResult =
   | { sent: false; reason: string }
-  | { sent: true; delivered: number; gone: number; rejected: number; transient: number }
+  | { sent: true; delivered: number; gone: number; rejected: number; transient: number; retry?: string[] }
 
 function localeOf(prefs: Record<string, unknown> | null): Locale {
   return prefs?.locale === 'en' ? 'en' : 'de'
@@ -126,13 +130,15 @@ export async function runInboxPush(
     buildPushMessage(view, view.id === row.id ? row.groupKey : (burstKeyOf(burst, view.id) ?? row.groupKey), preferences, locale)
   if (!message) return { sent: false, reason: 'no-address' }
 
-  const devices = await listSubscriptions(organizationId, userId)
+  const subscribed = await listSubscriptions(organizationId, userId)
+  const devices = payload.pending ? subscribed.filter((device) => payload.pending?.includes(device.id)) : subscribed
   if (devices.length === 0) return { sent: false, reason: 'no-devices' }
 
   const urgency = policy?.urgency ?? 'normal'
   const body = JSON.stringify(message)
   const send = sender ?? createWebPushSender(config)
   const tally: Tally = { delivered: 0, gone: 0, rejected: 0, transient: 0 }
+  const unreached: string[] = []
   await Promise.all(
     devices.map(async (device) => {
       const outcome = await send.send(device, body, {
@@ -140,6 +146,7 @@ export async function runInboxPush(
         urgency,
         topic: message.tag,
       })
+      if (outcome.kind === 'transient') unreached.push(device.id)
       await settle(device.id, outcome, attempt, tally)
     })
   )
@@ -160,8 +167,21 @@ export async function runInboxPush(
       ...tally,
     },
   })
-  if (tally.transient > 0 && !attempt.last) {
-    throw new Error(`[push] ${tally.transient} of ${devices.length} devices could not be reached; trying again`)
+  return { sent: true, ...tally, ...(unreached.length > 0 && !attempt.last ? { retry: unreached } : {}) }
+}
+
+export async function runInboxPushSlice(
+  organizationId: string,
+  payload: InboxPushPayload,
+  attempts: number,
+  sender?: PushSender
+): Promise<JobSliceResult<InboxPushPayload>> {
+  const tries = (payload.tries ?? 0) + attempts
+  const result = await runInboxPush(organizationId, payload, { last: isLastAttempt(tries) }, sender)
+  if (!result.sent || !result.retry) return { done: true, payload }
+  return {
+    done: false,
+    payload: { ...payload, pending: result.retry, tries },
+    notBefore: new Date(Date.now() + retryDelaySeconds(tries) * 1000),
   }
-  return { sent: true, ...tally }
 }

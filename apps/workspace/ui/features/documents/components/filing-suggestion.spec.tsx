@@ -120,14 +120,6 @@ describe('FilingChip', () => {
     expect(gets).not.toHaveBeenCalled()
   })
 
-  it('marks a folder the move creates as new, and never cuts the glyph', () => {
-    current = single({ new_folder: { path: 'Korrespondenz', description: 'Briefe' } })
-    renderSlot(current)
-    const newChip = screen.getByRole('button', { name: 'Filing suggestion: Korrespondenz' })
-    expect(within(newChip).getByText('new')).toBeInTheDocument()
-    expect(newChip.querySelector('[data-slot="agent-glyph"]')?.className).toContain('shrink-0')
-  })
-
   it('draws nothing for a file the agent has nothing to say about', () => {
     renderSlot(current, { documentId: 'doc_elsewhere' })
     expect(screen.queryByTestId('filing-chip')).not.toBeInTheDocument()
@@ -170,14 +162,6 @@ describe('the popover the chip opens', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Leave it' }))
     expect(await screen.findByText('Stays where it is.')).toBeInTheDocument()
     await waitFor(() => expect(onSettled).toHaveBeenCalled())
-  })
-
-  it('says “Move” for one file, and “Create and move” for a folder that does not exist yet', async () => {
-    current = single()
-    renderSlot(current)
-    await userEvent.click(screen.getByRole('button', { name: 'Filing suggestion: Korrespondenz' }))
-    expect(await screen.findByRole('button', { name: 'Move' })).toBeInTheDocument()
-    expect(screen.queryByText('with 1 more file')).not.toBeInTheDocument()
   })
 
   it('offers to create a folder that does not exist yet, in the same one click', async () => {

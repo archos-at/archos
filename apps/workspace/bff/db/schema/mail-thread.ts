@@ -39,7 +39,6 @@ export const mailThreads = pgTable(
     baseSubject: text('base_subject').notNull(),
     threadIndexGuid: uuid('thread_index_guid'),
     participantDomains: text('participant_domains').array().notNull().default(sql`'{}'::text[]`),
-    continuesThreadId: uuid('continues_thread_id'),
     entryCount: integer('entry_count').notNull().default(0),
     renderedBytes: integer('rendered_bytes').notNull().default(0),
     lastEntryAt: timestamp('last_entry_at', { withTimezone: true }),
@@ -247,6 +246,5 @@ export type MailThreadFollowRow = typeof mailThreadFollows.$inferSelect
 export type NewMailThreadFollowRow = typeof mailThreadFollows.$inferInsert
 export type MailThreadEntryRow = typeof mailThreadEntries.$inferSelect
 export type NewMailThreadEntryRow = typeof mailThreadEntries.$inferInsert
-export type MailThreadMessageIdRow = typeof mailThreadMessageIds.$inferSelect
 export type MailThreadEntryAttachmentRow = typeof mailThreadEntryAttachments.$inferSelect
 export type NewMailThreadEntryAttachmentRow = typeof mailThreadEntryAttachments.$inferInsert

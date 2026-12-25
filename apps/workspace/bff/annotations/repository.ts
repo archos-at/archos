@@ -43,6 +43,7 @@ import { latestViewpoints } from './viewpoint-repository'
 import { numbersAfter } from './anmerkung-numbers'
 import { listNotes, listReplies } from './thread-reads'
 import { requireStillCurrent } from './version-guard'
+import { keptByCarry } from './carry-kept'
 
 export interface CarryLink {
   annotationId: string
@@ -247,7 +248,8 @@ export async function findDocumentAnnotation(
   return record ?? null
 }
 
-export interface NewAnnotationValues extends Partial<Pick<DocumentAnnotationRow, 'answerMessageId'>> {
+export interface NewAnnotationValues
+  extends Partial<Pick<DocumentAnnotationRow, 'answerMessageId' | 'passageExact' | 'passagePrefix' | 'passageSuffix'>> {
   page: number
   shape: AnnotationShape
   x: number
@@ -287,6 +289,7 @@ export interface NewAnnotationsInput {
   acceptedBy?: string | null
   marks: readonly NewAnnotationValues[]
   checkedVersionId?: string | null
+  stampCurrentVersion?: boolean
 }
 
 export class AnnotationLimitReachedError extends Error {}
@@ -302,14 +305,11 @@ export async function insertDocumentAnnotations(
   return withTenant({ organizationId: input.organizationId }, () =>
     db.transaction(async (tx) => {
       await lockNumbersOf(tx, input.documentId)
-      if (input.checkedVersionId !== undefined) {
-        const [doc] = await tx
-          .select({ current: documents.publishedVersionId })
-          .from(documents)
-          .where(and(eq(documents.id, input.documentId), eq(documents.organizationId, input.organizationId)))
-          .for('share')
-        requireStillCurrent(doc?.current ?? null, input.checkedVersionId)
-      }
+      const current =
+        input.stampCurrentVersion || input.checkedVersionId !== undefined
+          ? await currentVersionHeld(tx, input.organizationId, input.documentId)
+          : null
+      if (input.checkedVersionId !== undefined) requireStillCurrent(current, input.checkedVersionId)
       const taken = await numbersTakenIn(tx, input.organizationId, input.documentId)
       const numberOf = numbersAfter(taken, input.marks, MAX_ANNOTATIONS_PER_DOCUMENT)
       if (numberOf === 'limit') throw new AnnotationLimitReachedError()
@@ -320,7 +320,7 @@ export async function insertDocumentAnnotations(
             ...mark,
             organizationId: input.organizationId,
             documentId: input.documentId,
-            versionId: input.versionId,
+            versionId: input.stampCurrentVersion ? current : input.versionId,
             authorKind: input.authorKind,
             createdBy: input.createdBy,
             ...(isChangeItem(mark) ? { status: 'open' as const } : { status, ...acceptance }),
@@ -336,6 +336,15 @@ export async function insertDocumentAnnotations(
 
 const lockNumbersOf = (tx: DbTransaction, documentId: string) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`document_annotations:${documentId}`}, 0))`)
+
+async function currentVersionHeld(tx: DbTransaction, organizationId: string, documentId: string): Promise<string | null> {
+  const [doc] = await tx
+    .select({ current: documents.publishedVersionId })
+    .from(documents)
+    .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
+    .for('share')
+  return doc?.current ?? null
+}
 
 async function numbersTakenIn(tx: DbTransaction, organizationId: string, documentId: string, carried = 0) {
   const [taken] = await tx
@@ -410,26 +419,11 @@ export async function carryAnnotationToDocument(input: {
             versionId: target.versionId,
             number: taken?.carriedTaken ? numberOf(source) : source.number,
             ...(input.place ?? { page: source.page, x: source.x, y: source.y, w: source.w, h: source.h }),
-            shape: source.shape,
-            anchor: source.anchor,
-            kind: source.kind,
-            body: source.body,
+            ...keptByCarry(source),
             mentions: input.values.mentions ?? [],
-            basis: source.basis,
-            finding: source.finding,
-            findingGroupId: source.findingGroupId,
-            findingSubject: source.findingSubject,
-            authorKind: source.authorKind,
             status: 'open',
             assigneeUserId: input.values.assigneeUserId,
-            dueOn: source.dueOn,
-            createdBy: source.createdBy,
-            acceptedBy: source.acceptedBy,
-            acceptedAt: source.acceptedAt,
             carriedFromId: source.id,
-            sourceAuthor: source.sourceAuthor,
-            sourceDate: source.sourceDate,
-            sourceWords: source.sourceWords,
             ...topic,
           })
           .returning()

@@ -312,6 +312,14 @@ describe('ensureFolderResource', () => {
     })
   })
 
+  it('registers a folder name longer than WorkOS takes shortened', async () => {
+    workos.getResourceByExternalId.mockRejectedValue(notFound())
+
+    await ensureFolderResource(ORG, PROJECT, 'f-1', 'x'.repeat(49))
+
+    expect(workos.createResource).toHaveBeenCalledWith(expect.objectContaining({ name: `${'x'.repeat(47)}…` }))
+  })
+
   it('creates nothing, and throws, when the lookup fails for another reason', async () => {
     workos.getResourceByExternalId.mockRejectedValue(serverError())
 
@@ -451,6 +459,16 @@ describe('a list change against levels read before or while it ran', () => {
 
     expect(assignments.get('F')?.has('om_a') ?? false).toBe(false)
     expect(await heldFolderLevels(ORG, 'om_a', PROJECT)).toEqual({})
+  })
+
+  it('holds nothing when WorkOS could not be asked, or throws for a caller that asks strictly', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    assign('F', 'om_a', 'folder-editor')
+    workos.listResourcesForMembership.mockRejectedValueOnce(serverError())
+    expect(await heldFolderLevels(ORG, 'om_a', PROJECT)).toEqual({})
+
+    workos.listResourcesForMembership.mockRejectedValueOnce(serverError())
+    await expect(heldFolderLevels(ORG, 'om_a', PROJECT, { strict: true })).rejects.toThrow('Internal Server Error')
   })
 
   it('starts a new generation when the resource could not be removed, too', async () => {

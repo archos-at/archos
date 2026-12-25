@@ -27,7 +27,7 @@ def _use_by_id(uses: tuple[EditionUse, ...], entry: SourceEntry) -> EditionUse |
 
 
 def _use_by_corpus_file(uses: tuple[EditionUse, ...], entry: SourceEntry) -> EditionUse | None:
-    if not entry.citation_key or entry_shelf(entry) is not Shelf.BASE:
+    if not entry.citation_key or entry_shelf(entry) != Shelf.BASE:
         return None
     file_name, _page = parse_citation_key(entry.citation_key)
     base_name = file_name.rsplit("/", 1)[-1].lower()
@@ -46,13 +46,15 @@ def use_for_entry(entry: SourceEntry) -> EditionUse | None:
 
 
 def binding_status_for(use: EditionUse) -> str:
+    if use.role == "interpretation":
+        return "interpretive"
     if use.scope_unsettled:
         return "unknown"
     if use.role == "binding":
         return "binding" if use.via == "territory" else "declared_binding"
     if use.role == "authority_practice":
         return "declared_binding"
-    if use.role in ("guidance", "interpretation"):
+    if use.role == "guidance":
         return "interpretive"
     return "unknown"
 

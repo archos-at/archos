@@ -1,7 +1,9 @@
 import 'server-only'
-import { and, eq, inArray, isNotNull, isNull, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { documents } from '@/lib/db/schema/documents'
+import { isNotTrue } from '@/lib/db/predicates'
 import { IN_FLIGHT_DOCUMENT_STATUSES, columnStatuses } from './document-status'
+import { NAMESPACED_AGENT_PRODUCERS } from './agent-namespace'
 import {
   SCREENING_PASSED_OUTCOMES,
   UNSCREENED_SETTLED_STATUSES,
@@ -14,6 +16,7 @@ export {
   memberReader,
   REVIEWER_READER,
   SCREENED_ONLY,
+  screenedFor,
   type DocumentReader,
   type InternalDocumentRead,
   type ShelfReader,
@@ -22,21 +25,17 @@ export {
 function passedScreening(): SQL {
   return and(
     ne(documents.status, 'quarantined'),
+    sql`${documents.screenedHash} IS NOT DISTINCT FROM ${documents.contentHash}`,
     or(
       ne(documents.authoredBy, 'user'),
-      and(
-        sql`${documents.screenedHash} IS NOT DISTINCT FROM ${documents.contentHash}`,
-        or(
-          and(isNotNull(documents.screeningOutcome), inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES])),
-          and(isNull(documents.screeningOutcome), inArray(documents.status, [...UNSCREENED_SETTLED_STATUSES])),
-        ),
-      ),
+      inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES]),
+      and(isNull(documents.screeningOutcome), inArray(documents.status, [...UNSCREENED_SETTLED_STATUSES])),
     ),
   ) as SQL
 }
 
 export function heldAtRest(): SQL {
-  return and(not(passedScreening()), notInArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))) as SQL
+  return and(isNotTrue(passedScreening()), notInArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))) as SQL
 }
 
 function heldRowFor(reader: ShelfReader): SQL {
@@ -79,4 +78,9 @@ function screenedRowsFor(reader: DocumentReader): SQL | undefined {
     case 'screened-only':
       return passedScreening()
   }
+}
+
+/** The rows `uniq_documents_live_name_per_collection` keeps one name each for: a name lookup that reads fewer misses the row an insert then collides with. */
+export function underLiveNameIndex(): SQL {
+  return or(eq(documents.authoredBy, 'user'), inArray(documents.authoredByProducer, [...NAMESPACED_AGENT_PRODUCERS])) as SQL
 }

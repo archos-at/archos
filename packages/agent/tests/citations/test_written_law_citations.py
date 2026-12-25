@@ -4,7 +4,6 @@ from agent.citations.entries import SourceEntry
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.citations.registry import SourceRegistry
 from agent.citations.verification import verify_citations
-from agent.common.data_sources import source_id_for_call
 
 NBSP = " "
 WEB_URL = "https://www.wien.gv.at/wohnen/bauantraege-formulare"
@@ -12,14 +11,13 @@ WEB_URL = "https://www.wien.gv.at/wohnen/bauantraege-formulare"
 
 def _hit(number: int, work: str, locus: str, text: str) -> str:
     return (
-        f"--- Result {number} ---\nSource: {work}\nCollection: ris/LrKons/Wien\nShelf: base\n"
-        f"Dokumentart: law — Gesetz / Bauordnung\nPunkt: {locus}\nCitation: {work}, {locus}\n"
-        f"Content Type: text\nRelevance Score: 1.00\n\n<document_content>\n{text}\n</document_content>\n"
+        f"## {work}\nDokumentart: law — Gesetz / Bauordnung\nShelf: base\n\n"
+        f"### [{number}] {locus} · `{work}, {locus}`\n<document_content>\n{text}\n</document_content>\n"
     )
 
 
 def _law_lookup(*hits: str) -> str:
-    return f"Found {len(hits)} relevant passage(s) in 1 document(s):\n\n" + "\n".join(hits)
+    return f"Found {len(hits)} passages in 1 document, best first:\n\n" + "\n".join(hits)
 
 
 @pytest.fixture
@@ -31,14 +29,14 @@ def registry() -> SourceRegistry:
         _hit(3, "Wiener Bautechnikverordnung 2023", "§ 1", "§ 1. Den bautechnischen Vorschriften ..."),
         _hit(4, "Wiener Bautechnikverordnung 2023", "§ 2", "§ 2. Von den Richtlinien kann abgewichen werden."),
     )
-    for entry in extract_sources_from_tool_result("law_lookup", result, source_id=source_id_for_call("law_lookup")):
+    for entry in extract_sources_from_tool_result("law_lookup", result):
         registry.add(entry)
     registry.add(
         SourceEntry(
             url=WEB_URL,
             title="Formulare Bauansuchen - Stadt Wien",
             source_type="generic",
-            tool_name="web_search_tool",
+            tool_name="web_search",
         )
     )
     return registry
@@ -154,20 +152,17 @@ VIENNESE_ORDINANCE_2020 = "Wiener Bautechnikverordnung 2020 – WBTV 2020"
 
 def _ris_hit(number: int, work: str, locus: str | None, state: str = "Wien") -> str:
     version = "2020-09-01" if state == "Steiermark" else "2020-02-01"
-    locus_line = f"Punkt: {locus}\n" if locus else ""
+    printed = f"{locus} · " if locus else ""
     key = f"{work}, {locus} (Fassung {version})" if locus else f"{work} (Fassung {version})"
     return (
-        f"--- Result {number} ---\nSource: {work}\nCollection: ris/LrKons/{state}\nShelf: base\n"
-        f"Dokumentart: law — Gesetz / Bauordnung\n{locus_line}Citation: {key}\n"
-        f"Content Type: text\nRelevance Score: 1.00\n\n<document_content>\n{work}\n</document_content>\n"
+        f"## {work}\nDokumentart: law — Gesetz / Bauordnung\nShelf: base\n\n"
+        f"### [{number}] {printed}`{key}`\n<document_content>\n{work}\n</document_content>\n"
     )
 
 
 def _registry_of(*hits: str) -> SourceRegistry:
     registry = SourceRegistry()
-    found = extract_sources_from_tool_result(
-        "law_lookup", _law_lookup(*hits), source_id=source_id_for_call("law_lookup")
-    )
+    found = extract_sources_from_tool_result("law_lookup", _law_lookup(*hits))
     for entry in found:
         registry.add(entry)
     return registry
@@ -214,6 +209,25 @@ class TestALawLineWrittenInTheReadersWordsResolves:
             f"Text. [1]\n\n**Quellen:**\n- [1] Steiermärkische Bautechnikverordnung 2020, {locus}", registry
         )
         assert result.valid_citations == []
+
+    @pytest.mark.parametrize(
+        ("written", "found"),
+        [
+            ("§ 63", ["§ 63 Abs 1"]),
+            ("§ 63, Fassung vom 01.02.2020", ["§ 63 Abs 1"]),
+            ("§ 63 Abs. 1", ["§ 63 Abs 1"]),
+            ("§ 63 Abs. 3", []),
+            ("§ 6", []),
+        ],
+    )
+    def test_a_line_naming_the_whole_section_resolves_to_the_part_of_it_that_was_read(self, written, found):
+        registry = _registry_of(
+            _ris_hit(1, "Bauordnung für Wien", "§ 63 Abs 1"), _ris_hit(2, "Bauordnung für Wien", "§ 64")
+        )
+        result = _verify(
+            f"Baupläne sind vorzulegen. [1]\n\n**Quellen:**\n- [1] Bauordnung für Wien, {written}", registry
+        )
+        assert _keys(result) == [f"Bauordnung für Wien, {locus} (Fassung 2020-02-01)" for locus in found]
 
 
 SALZBURG_KEY = "Salzburger Bautechnikverordnung, § 1 (Fassung 2026-09-01)"

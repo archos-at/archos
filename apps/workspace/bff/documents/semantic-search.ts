@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getBackendUrl } from '@/lib/backend-proxy'
@@ -10,7 +11,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Project } from '@/lib/db/schema/projects'
 import { toListedDocuments, type ListedDocument } from './shelf-listing'
 import { findProjectDocumentsByFilenames, findProjectDocumentsByIds } from './repository'
-import { hitDocumentId } from './legacy-search-hit'
 import { SCREENED_ONLY } from './document-reader'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { signedScopeEntries } from '@/lib/retrieval-scope/base-entry'
@@ -25,7 +25,6 @@ export interface BackendSearchHit {
   collection: string
   rank?: number
   document_id?: string
-  grid_document_id?: string
   lexical?: boolean | null
 }
 
@@ -52,7 +51,7 @@ export async function fetchGroupedSemanticHits(
   )
   let res: Response
   try {
-    res = await fetch(`${getBackendUrl()}/v1/collections/search`, {
+    res = await agentHostFetch(`${getBackendUrl()}/v1/collections/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...scopeHeaders },
       body: JSON.stringify({
@@ -127,7 +126,7 @@ export function joinHitsToFiles<
     byName.set(key, [...(byName.get(key) ?? []), file])
   }
   const fileOf = (hit: BackendSearchHit): T | undefined => {
-    const id = hitDocumentId(hit)
+    const id = hit.document_id
     if (id) {
       const file = byId.get(id)
       return file && file.collectionName === hit.collection ? file : undefined
@@ -156,8 +155,8 @@ export async function findHitDocuments<T extends { id: string }>(
   byIds: (ids: readonly string[]) => Promise<T[]>,
   byNames: (names: readonly string[]) => Promise<T[]>
 ): Promise<T[]> {
-  const ids = [...new Set(hits.flatMap((hit) => hitDocumentId(hit) ?? []))]
-  const names = [...new Set(hits.filter((hit) => !hitDocumentId(hit)).map((hit) => hit.file_name))]
+  const ids = [...new Set(hits.flatMap((hit) => hit.document_id ?? []))]
+  const names = [...new Set(hits.filter((hit) => !hit.document_id).map((hit) => hit.file_name))]
   const [identified, named] = await Promise.all([
     ids.length > 0 ? byIds(ids) : Promise.resolve([]),
     names.length > 0 ? byNames(names) : Promise.resolve([]),

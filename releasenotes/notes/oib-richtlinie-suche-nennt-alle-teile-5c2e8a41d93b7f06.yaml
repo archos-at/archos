@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    Asking for a whole OIB-Richtlinie, for example „OIB 2“, now lists every
+    part of it (2, 2.1, 2.2, 2.3) with its Geltungsbereich and Gliederung.
+    Before, the search returned only headings and passages of other
+    Richtlinien.

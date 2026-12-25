@@ -46,7 +46,7 @@ export function PaletteGroupHeading({ children, count }: { children: ReactNode; 
   return (
     <span className="flex items-baseline justify-between gap-3">
       <span>{children}</span>
-      {count ? <span className="tabular-nums text-muted-foreground/80">{count}</span> : null}
+      {count ? <span className="tabular-nums text-muted-foreground">{count}</span> : null}
     </span>
   )
 }
@@ -87,15 +87,6 @@ export function PaletteLabel({ children, hint, hintTestId }: { children: ReactNo
       <span className="text-pretty text-xs text-muted-foreground" data-testid={hintTestId}>
         {hint}
       </span>
-    </span>
-  )
-}
-
-export function PaletteAside({ children, busy = false, testId }: { children: ReactNode; busy?: boolean; testId?: string }): JSX.Element {
-  return (
-    <span className="ml-auto flex min-w-0 max-w-[45%] items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite" data-testid={testId}>
-      {busy ? <Spinner className="size-3 shrink-0" /> : null}
-      <span className="truncate">{children}</span>
     </span>
   )
 }

@@ -166,6 +166,7 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
       hits: [
         {
           kind: 'conversation',
+          excerpt: null,
           id: 'c0000000-0000-4000-8000-000000000001',
           title: 'Fluchtweglängen nach OIB-RL 2 für GK 4',
           projectId: PROJECT_LAKE_TOWN,
@@ -219,7 +220,8 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
     ],
   },
   setAside: {},
-  unread: 3,
+  withoutDetails: 3,
+  stillReading: 0,
   building: ['office_shelf'],
   contentPartial: false,
 }

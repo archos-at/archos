@@ -110,4 +110,36 @@ describe('askAboutFile', () => {
       '/app/projects/proj-1/chat?new=1&doc=doc-9&file=Brandschutz.pdf',
     )
   })
+
+  const FILE = {
+    id: 'doc-7',
+    filename: 'Hausordnung.pdf',
+    displayName: null,
+    fileSize: 1,
+    contentType: 'application/pdf',
+    status: 'completed',
+    folderId: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    errorMessage: null,
+    summary: null,
+    pageCount: 1,
+    chunkCount: 1,
+    contentTypes: null,
+    tags: null,
+    topics: null,
+    capture: null,
+  }
+
+  it.each([
+    ['the Bürobibliothek', 'office_shelf', { scope: 'officeShelf', shelf: 'office_shelf' }],
+    ['Meine Ablage', 'personal', { scope: 'personal', shelf: null }],
+  ] as const)('a file in %s lands on a new personal chat that names it on its shelf', (_place, shelf, context) => {
+    const navigate = vi.fn()
+    askAboutFile({ projectId: null, shelf, file: FILE, navigate })
+
+    expect(open).toHaveBeenCalledWith(FILE, 'peek', expect.objectContaining({ ...context, projectId: undefined }))
+    expect(startNewSessionDraft).toHaveBeenCalled()
+    expect(setComposerPrefill).toHaveBeenCalledWith('', undefined, expect.objectContaining({ resourceId: 'doc-7', filename: 'Hausordnung.pdf', shelf }))
+    expect(navigate).toHaveBeenCalledWith(`/app/personal/chat?new=1&doc=doc-7&file=Hausordnung.pdf&shelf=${shelf}`)
+  })
 })

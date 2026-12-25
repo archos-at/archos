@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Any
 
-from agent.common.citation_collector import note_citations
 from agent.common.estate_paths import action_place
+from agent.common.quoted_lines import one_line
 from knowledge_layer import stored_pages
 
 from .files import EstateFile
@@ -19,6 +19,11 @@ if TYPE_CHECKING:
 
 
 def _settle_listing(row: Any, listing: Listing) -> None:
+    from agent.knowledge.unread_shelves import anything_unread
+
+    if anything_unread() and not (listing.files or listing.folders):
+        row.finish("error")
+        return
     if listing.error:
         row.finish("empty", missing=True)
         return
@@ -74,28 +79,38 @@ def _directory_message(path: str) -> str:
 def _model_message(file: EstateFile) -> str:
     return (
         f"{file.path} is a building model (IFC), not a text: its numbers are measured, not read. "
-        f'`ifc_query` and `ifc_measure` answer from it (document="{file.row.file_name}").'
+        "`bim-model-query` and `ifc-measure`, through `call_operation`, answer from it "
+        f'(document="{file.row.file_name}").'
     )
 
 
 def _empty_message(file: EstateFile) -> str:
     return (
         f"{file.path} holds no readable text yet: it may still be being read, or nothing could be read from it. "
-        "Not readable here is not the same as not in the project; say it could not be read."
+        "Not readable here is not the same as not there; say it could not be read."
     )
+
+
+def _no_such_pages(file: EstateFile, text: stored_pages.PageText, wanted: Sequence[int]) -> str:
+    if text.page_count and max(wanted) > text.page_count:
+        return f"{file.path} has {text.page_count} page(s); page(s) {pages_label(wanted)} do not exist."
+    return f"Page(s) {pages_label(wanted)} of {file.path} hold no text."
 
 
 def _rebuilt_line(text: stored_pages.PageText) -> str:
     if not text.rebuilt:
         return ""
-    return "Rebuilt from the index; page breaks inside a passage are approximate."
+    return (
+        "Rebuilt from the search index, because the stored file could not be read now: this is the current version "
+        "as last indexed, and page breaks inside a passage are approximate."
+    )
 
 
 def _read_preamble(file: EstateFile, text: stored_pages.PageText, served: Sequence[stored_pages.Page]) -> str:
     numbers = [page.number for page in served]
     what = f"page {numbers[0]}" if len(numbers) == 1 else f"pages {pages_label(numbers)}"
     count = f" of {text.page_count}" if text.page_count else ""
-    lines = [f"{file.path}, {what}{count}. Each block is one citable passage; cite its Citation line."]
+    lines = [f"{one_line(file.path)}, {what}{count}."]
     if rebuilt := _rebuilt_line(text):
         lines.append(rebuilt)
     scans = [page.number for page in served if page.source == stored_pages.SOURCE_OCR]
@@ -134,17 +149,29 @@ def _read_trailer(
     if outline:
         lines.append(outline)
     elif not text.rebuilt and len(numbers) == 1 and len(wanted) == 1 and file.paged:
-        lines.append("pages= reads further; clause= reads one Punkt.")
+        lines.append("pages= reads further; clause= reads one clause.")
     return "\n".join(lines)
+
+
+def _window_trailer(text: stored_pages.PageText, wanted: Sequence[int] | None, next_line: int | None) -> str:
+    part = pages_label(sorted(text.by_number)) if wanted and len(text.by_number) < text.page_count else ""
+    if next_line is not None:
+        return f'Next: pages="{part}", offset={next_line}.' if part else f"Next: offset={next_line}."
+    if part:
+        return f"That is page(s) {part} of {text.page_count}. Read without `pages` for all of it."
+    return "That is the whole file."
 
 
 def _older_revision_notice(file: EstateFile) -> str:
     from agent.knowledge.restricted_use import may_name
     from knowledge_layer.read_passage import older_revision_line
+    from knowledge_layer.read_passage import unconfirmed_revision_line
 
     current = file.row.superseded_by
-    if not current or not may_name(file.row.collection):
+    if not may_name(file.row.collection):
         return ""
+    if not current:
+        return unconfirmed_revision_line(file.row.file_name, file.row.newer_read).strip()
     return older_revision_line(file.row.file_name, current).strip()
 
 
@@ -168,22 +195,13 @@ def document_licence(collection: str, file_name: str, *, unindexed: Any = None, 
     fields = [LICENCE_CLASS_KEY, QUOTE_MAX_CHARS_KEY, AI_PROCESSING_KEY, EDITION_KEY]
     try:
         records = list(get_store().scroll(collection, document_chunks(file_name, document_id), limit=1, fields=fields))
-    except Exception:  # noqa: BLE001 - fails closed, see the docstring
+    except Exception:  # noqa: BLE001 - fails closed: an unreadable licence counts as licensed
         return LicenceTerms(licence_class=LICENSED)
     return licence_from_metadata(records[0].payload or {}) if records else unindexed
 
 
 def file_licence(row: Any) -> Any:
-    from agent.common.licensed_text import licence_from_metadata
-
-    stated = licence_from_metadata(
-        {
-            "licence_class": row.licence_class,
-            "quote_max_chars": row.quote_max_chars,
-            "ai_processing_attested": row.ai_processing_attested,
-        }
-    )
-    return stated or document_licence(row.collection, row.file_name, document_id=row.document_id)
+    return document_licence(row.collection, row.file_name, document_id=row.document_id)
 
 
 _RECALL_POINTS = 4000
@@ -210,7 +228,9 @@ def licensed_passage_sources(
     return terms, [text for text in texts if text]
 
 
-def _page_hit(file: EstateFile, page: stored_pages.Page, *, budget: int, paged: bool = True) -> Any:
+def _page_hit(
+    file: EstateFile, page: stored_pages.Page, *, budget: int, paged: bool = True, version: Any = None
+) -> Any:
     from agent.common.grounding_block import GroundingHit
     from agent.common.source_kinds import parse_shelf
     from knowledge_layer.search import _citation_key_for
@@ -238,7 +258,8 @@ def _page_hit(file: EstateFile, page: stored_pages.Page, *, budget: int, paged: 
         body=body[:budget] if truncated else body,
         body_truncated=truncated,
         path=file.path,
-        licence=file_licence(file.row),
+        licence=file.licence,
+        version=version,
     )
 
 
@@ -246,9 +267,11 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
     from agent.common.grounding_block import GroundingHit
     from agent.common.licensed_text import licence_from_metadata
     from agent.common.source_kinds import parse_shelf
+    from agent.common.source_records import SourceVersion
     from knowledge_layer.search import _CHUNK_TRUNCATE_CHARS
     from knowledge_layer.search import _citation_key_for
     from knowledge_layer.search import _hit_provenance
+    from knowledge_layer.search import cut_at_word
 
     shelf = parse_shelf(file.row.shelf)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
@@ -271,10 +294,11 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
         provenance=_hit_provenance(chunk),
         stored_image_index=None,
         status_note=None,
-        body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
+        body=cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if truncated else content,
         body_truncated=truncated,
         path=file.path,
-        licence=licence_from_metadata(chunk.metadata) or file_licence(file.row),
+        licence=licence_from_metadata(chunk.metadata) or file.licence,
+        version=SourceVersion.indexed(chunk.metadata, shelf),
     )
 
 
@@ -294,5 +318,4 @@ def _render(hits: tuple[Any, ...], *, preamble: str, notices: Sequence[str], tra
             trailer=trailer,
         )
     )
-    note_citations(hits)
     return ToolOutput(text=text, hits=hits, status="ok")

@@ -60,7 +60,7 @@ class MemoryReflectionItem(BaseModel):
     kind: str = Field(description="decision | constraint | open_question | derived_fact | preference.")
     content: str = Field(description="The finding, verbatim as it was written.")
     provenance: Literal["agent"] | None = Field(
-        default=None, description="'agent': the remember tool wrote it during the answer. Absent: this stage did."
+        default=None, description="'agent': a memory operation wrote it during the answer. Absent: this stage did."
     )
     scope: Literal["organization"] | None = Field(
         default=None, description="'organization': everyone in the office reads it. Absent: the project's members."
@@ -87,8 +87,6 @@ def _gate(facts: TurnFacts) -> GateDecision:
 def _reflection_gate(facts: TurnFacts) -> GateDecision:
     if facts.temporary:
         return GateDecision.skip("temporary_conversation")
-    if facts.run_id:
-        return GateDecision.skip("commissioned_run")
     if not facts.project_id:
         return GateDecision.skip("no_project")
     text = (facts.answer or "").strip()
@@ -125,8 +123,6 @@ async def _reflected_items(ctx: StageContext) -> tuple[list[dict[str, Any]], str
             query=facts.query,
             answer=facts.answer,
             project_id=facts.project_id,
-            organization_id=facts.organization_id,
-            conversation_id=facts.conversation_id,
             memory_digest=digest_with_turn_writes(facts.memory_digest, facts.remembered_this_turn),
             restriction=facts.restriction,
             personal_memory=facts.personal_memory,

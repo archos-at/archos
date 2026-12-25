@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { unzipSync, zipSync, type Zippable } from 'fflate'
+import { zipSync, type Zippable } from 'fflate'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { UnprocessableError } from '@/lib/api/errors'
+import { unzipNamed, type ZipMember } from '@/shared/utils/unzip-named'
 import { countryHits } from './country-check'
 import {
   MAX_SKILL_BODY_LENGTH,
@@ -167,13 +168,19 @@ export function parseSkillMd(text: string): { frontmatter: SkillFrontmatter; bod
   return problems.length > 0 ? { problems } : { frontmatter, body }
 }
 
-export function serialiseSkillMd(frontmatter: SkillFrontmatter, body: string): string {
-  const fields: Record<string, unknown> = { name: frontmatter.name, description: frontmatter.description }
+export type SkillMdFields = { name: string; description: string } & Record<string, unknown>
+
+export function skillMdFields(frontmatter: SkillFrontmatter): SkillMdFields {
+  const fields: SkillMdFields = { name: frontmatter.name, description: frontmatter.description }
   if (frontmatter.license) fields.license = frontmatter.license
   if (frontmatter.compatibility) fields.compatibility = frontmatter.compatibility
   if (Object.keys(frontmatter.metadata).length > 0) fields.metadata = { ...frontmatter.metadata }
   if (frontmatter.allowedTools) fields['allowed-tools'] = frontmatter.allowedTools
-  return `---\n${stringifyYaml(fields, { lineWidth: 0 })}---\n\n${body.trim()}\n`
+  return fields
+}
+
+export function serialiseSkillMd(frontmatter: SkillFrontmatter, body: string): string {
+  return `---\n${stringifyYaml(skillMdFields(frontmatter), { lineWidth: 0 })}---\n\n${body.trim()}\n`
 }
 
 function pathProblem(path: string): string | null {
@@ -316,16 +323,14 @@ export function folderFromZip(zip: Uint8Array, options: { name?: string } = {}):
   let declared = 0
   let entries = 0
   let tooLarge = false
-  let unzipped: Record<string, Uint8Array>
+  let unzipped: ZipMember[]
   try {
-    unzipped = unzipSync(zip, {
-      filter: (file) => {
-        if (file.name.endsWith('/') || ZIP_JUNK.test(file.name)) return false
-        entries += 1
-        declared += file.originalSize
-        if (entries > MAX_SKILL_FILES || declared > MAX_SKILL_FOLDER_BYTES) tooLarge = true
-        return !tooLarge
-      },
+    unzipped = unzipNamed(zip, (file) => {
+      if (file.name.endsWith('/') || ZIP_JUNK.test(file.name)) return false
+      entries += 1
+      declared += file.originalSize
+      if (entries > MAX_SKILL_FILES || declared > MAX_SKILL_FOLDER_BYTES) tooLarge = true
+      return !tooLarge
     })
   } catch (error) {
     throw invalidZip(`The zip cannot be read: ${error instanceof Error ? error.message : 'unreadable'}.`)
@@ -333,7 +338,7 @@ export function folderFromZip(zip: Uint8Array, options: { name?: string } = {}):
   if (tooLarge) {
     throw invalidZip(`A skill is at most ${MAX_SKILL_FILES} files and ${MAX_SKILL_FOLDER_BYTES / 1024 / 1024} MiB unpacked.`)
   }
-  const files = Object.entries(unzipped).map(([path, bytes]) => ({ path, bytes }))
+  const files = unzipped.map(({ name: path, bytes }) => ({ path, bytes }))
   if (files.length === 0) throw invalidZip('The zip holds no files.')
 
   const tops = new Set(files.map(({ path }) => path.split('/')[0]!))

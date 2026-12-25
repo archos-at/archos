@@ -40,7 +40,7 @@ const MODEL: BimModelHeaderView = {
   elementCount: 15,
   errorMessage: null,
   summary: null,
-  updatedAt: '2026-12-01T09:30:00.000Z',
+  arrivedAt: '2026-12-01T09:30:00.000Z',
 }
 
 const FILE: FileItem = {
@@ -51,7 +51,7 @@ const FILE: FileItem = {
   contentType: 'application/octet-stream',
   status: 'completed',
   folderId: null,
-  createdAt: MODEL.updatedAt,
+  createdAt: MODEL.arrivedAt,
   errorMessage: null,
   summary: null,
   pageCount: null,
@@ -522,7 +522,7 @@ function useSnapshotStandIn(): void {
 export default function ModelMarksDevPage(): JSX.Element {
   useSnapshotStandIn()
   return (
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <PersonInks inks={INKS} />
       <Suspense fallback={null}>
         <FilePreviewDialog file={FILE} projectId={PROJECT_ID} canManage canCollaborate={!READ_ONLY} onClose={() => {}} />

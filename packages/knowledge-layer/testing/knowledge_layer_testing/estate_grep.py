@@ -17,8 +17,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
 
-REPO_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "scripts" / "turn_census").is_dir())
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+REPO_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "evals" / "turn_census").is_dir())
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import fixture_files  # noqa: E402
 
@@ -95,7 +95,7 @@ def _backend(retriever: Retriever, rows=None, stored=None) -> EstateBackend:
     backend.entries = lambda: [ScopedCollection(COLLECTION, "project"), ScopedCollection(OFFICE, "office_shelf")]
     backend._restricted_search_loader = none
 
-    async def reader(collection, file_name, *, wanted=None):
+    async def reader(collection, file_name, *, wanted=None, document_id=None, version=None):
         return stored(collection, file_name) if stored else None
 
     backend._stored_reader = reader

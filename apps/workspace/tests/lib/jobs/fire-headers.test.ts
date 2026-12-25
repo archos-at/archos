@@ -1,4 +1,4 @@
-// @disk-inputs: bff/jobs/background-run.ts, bff/jobs/service.ts, bff/jobs/run-context.ts, bff/jobs/backend-client.ts, bff/request-context.ts
+// @disk-inputs: bff/jobs/backend-client.ts, bff/jobs/background-run.ts, bff/jobs/run-context.ts, bff/jobs/service.ts, bff/request-context.ts
 /**
  * @vitest-environment node
  *
@@ -47,7 +47,7 @@ vi.mock('@/lib/jobs/background-run', async (importOriginal) => {
 })
 
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
+  resolvePinnedRequesterSessionStrict: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
 }))
 
 vi.mock('@/lib/jobs/run-context', async (importOriginal) => {
@@ -113,7 +113,6 @@ const PAYLOAD: JobSubmitPayload = {
   data_sources: ['knowledge_layer'],
   project_context: CONTEXT_INPUT.projectContext ?? null,
   project_memory: CONTEXT_INPUT.projectMemory ?? null,
-  memory_reflection_enabled: true,
   organization_id: 'org_123',
   user_id: 'user_456',
   project_id: 'proj_789',
@@ -204,8 +203,7 @@ describe('the headers the BFF puts on a job fire', () => {
   it('spells the worker identity headers the way the worker synthesises them', async () => {
     const sent = await capturedFireHeaders()
 
-    const onTheWire = (name: string) => name.replace(/^x-grid-/, 'x-')
-    expect(lower(fixture.workerIdentityHeaders).filter((name) => !(onTheWire(name) in sent))).toEqual([])
+    expect(lower(fixture.workerIdentityHeaders).filter((name) => !(name in sent))).toEqual([])
     expect(sent['x-organization-id']).toBe('org_123')
     expect(sent['x-project-id']).toBe('proj_789')
     expect(sent['x-user-id']).toBe('user_456')
@@ -221,8 +219,8 @@ describe('the headers the BFF puts on a job fire', () => {
     })
 
     expect(lower(fixture.requiredOnEveryFire).filter((name) => !(name in sent))).toEqual([])
-    expect(sent['x-grid-model-overrides']).toBeUndefined()
-    expect(sent['x-grid-budget']).toBeUndefined()
+    expect(sent['x-model-overrides']).toBeUndefined()
+    expect(sent['x-budget']).toBeUndefined()
   })
 
   it('refuses to fire at all rather than sending an unauthenticated submit', async () => {

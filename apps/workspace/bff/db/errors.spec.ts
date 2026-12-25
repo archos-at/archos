@@ -7,6 +7,7 @@ import {
   FOREIGN_KEY_VIOLATION,
   isForeignKeyViolation,
   isUniqueViolation,
+  refusesTheValues,
   UNIQUE_VIOLATION,
 } from './errors'
 
@@ -65,4 +66,12 @@ describe('isForeignKeyViolation', () => {
     expect(isForeignKeyViolation(drizzleFailure(UNIQUE_VIOLATION, 'x'))).toBe(false)
     expect(isUniqueViolation(drizzleFailure(FOREIGN_KEY_VIOLATION, 'x'))).toBe(false)
   })
+})
+
+describe('refusesTheValues', () => {
+  it.each(['22P05', '23514', UNIQUE_VIOLATION, '54000'])('knows %s', (code) => expect(refusesTheValues(drizzleFailure(code))).toBe(true))
+
+  it.each(['42501', '42P01', '57014', '08006', 'ECONNREFUSED'])('is no answer to %s, which any values meet', (code) =>
+    expect(refusesTheValues(drizzleFailure(code))).toBe(false),
+  )
 })

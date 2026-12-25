@@ -61,7 +61,7 @@ vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
 vi.mock('./folder-path', () => ({ resolveDocumentFolderPath: vi.fn().mockResolvedValue('Modelle') }))
 vi.mock('./version-ingest', () => ({ agentProvenance: vi.fn() }))
-vi.mock('./version-repository', () => ({ findPublishedVersion: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findPublishedVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
 vi.mock('./repository/failing', () => ({ markDocumentIngestFailed: vi.fn(), markDocumentWithoutFile: vi.fn() }))
 vi.mock('./repository/ingest-state', () => ({ listDeclarableDocuments: vi.fn(), stampDeclarations: vi.fn(), markDocumentCancelled: vi.fn() }))
@@ -121,7 +121,7 @@ beforeEach(() => {
   vi.mocked(getAccessibleDocument).mockReset().mockImplementation(async () => model())
   vi.mocked(findDocumentInOrg).mockReset().mockImplementation(async () => model())
   vi.mocked(listDeclarableDocuments).mockReset().mockImplementation(async () => [
-    { document: model(), inTheBin: false, publishedFileId: null, publishedContentHash: null, digestFileId: row.digest },
+    { document: model(), inTheBin: false, publishedFileId: null, publishedContentHash: null, publishedByAgent: false, digestFileId: row.digest },
   ])
   vi.mocked(stampDeclarations).mockReset().mockResolvedValue(new Map())
   vi.mocked(files.declareMany).mockReset().mockImplementation(async (_organizationId, documents) =>

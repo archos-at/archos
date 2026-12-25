@@ -4,15 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import type { ReviewCalibration } from '../../hooks/use-review-calibration'
 import { readDocumentLocus } from '../../lib/document-locus'
+import type { FileTool } from '../../lib/file-view-machine'
 import { hrefWithParams, readReviewParams, setReviewParams, type ReviewParams } from '../../lib/open-review'
-import { tapeInHand } from '../review/measure/measure-keys'
-import { draftInTheWay, useDraftWritten } from '../review/thread-card/draft-written'
-
-export type PlanTool = 'point' | 'measure' | 'room' | 'ask'
-/** Where a step back was asked for: on the plan, or in the empty chat field beside it, which leaves a written draft alone. */
-export type StepFrom = 'plan' | 'chat'
 
 const keyOf = (link: Pick<ReviewParams, 'annotationId' | 'tool' | 'spot'>): string =>
   [link.annotationId, link.tool, link.spot && `${link.spot.page}:${link.spot.x}:${link.spot.y}`].join('|')
@@ -30,9 +24,7 @@ export interface PlanMarks {
   focus: PlanFocus | null
   bring: (annotationId: string) => void
   look: (spot: Omit<PlanFocus, 'key'>, key: string) => void
-  arm: (tool: PlanTool) => void
-  inHand: PlanTool | null
-  stepBack: (from?: StepFrom) => boolean
+  arm: (tool: FileTool | null) => void
   measureKey: (key: string) => boolean
   linkedLocus: ReturnType<typeof readDocumentLocus>
   linkedMark: string | null
@@ -42,20 +34,21 @@ export interface PlanMarks {
 export function usePlanMarks({
   documentId,
   review,
-  calibration,
   enabled,
   addressedWithoutDocument,
   measures,
 }: {
   documentId: string
   review: DocumentReview
-  calibration: Pick<ReviewCalibration, 'setting' | 'back'>
   enabled: boolean
   addressedWithoutDocument: boolean
   measures: boolean
 }): PlanMarks {
-  const [focus, setFocus] = useState<PlanFocus | null>(null)
-  const { annotations, draft, load, select, selectedId, setDraft, setTool, tape, tool } = review
+  const [focused, setFocused] = useState<{ documentId: string; focus: PlanFocus } | null>(null)
+  if (focused && focused.documentId !== documentId) setFocused(null)
+  const focus = focused?.documentId === documentId ? focused.focus : null
+  const setFocus = useCallback((next: PlanFocus) => setFocused({ documentId, focus: next }), [documentId])
+  const { annotations, load, select, selectedId, setDraft, setTool, tape, tool } = review
 
   const show = useCallback(
     (annotation: AnnotationView) => {
@@ -65,7 +58,7 @@ export function usePlanMarks({
         setFocus({ page: annotation.page, y: annotation.y + (annotation.h ?? 0) / 2, key: `${annotation.id}:${Date.now()}` })
       }
     },
-    [documentId, select, setDraft]
+    [documentId, select, setDraft, setFocus]
   )
   const bring = useCallback(
     (annotationId: string) => {
@@ -74,41 +67,18 @@ export function usePlanMarks({
     },
     [annotations, show]
   )
-  const look = useCallback((spot: Omit<PlanFocus, 'key'>, key: string) => setFocus({ ...spot, key: `${key}:${Date.now()}` }), [])
+  const look = useCallback((spot: Omit<PlanFocus, 'key'>, key: string) => setFocus({ ...spot, key: `${key}:${Date.now()}` }), [setFocus])
 
-  const { setMode, clear, canFinish, finish, points, undo } = tape
-  const inHand: PlanTool | null =
-    tool === 'measure' ? (tape.mode === 'room' ? 'room' : 'measure') : tool === 'point' || tool === 'ask' ? tool : null
+  const { setMode, canFinish, finish, points, undo } = tape
   const arm = useCallback(
-    (next: PlanTool) => {
+    (next: FileTool | null) => {
       setDraft(null)
       select(null)
-      if (inHand === next) {
-        setTool('select')
-        return
-      }
-      if (next === 'point' || next === 'ask') {
-        setTool(next)
-        return
-      }
-      setMode(next === 'room' ? 'room' : 'drawn')
-      setTool('measure')
+      if (next === 'measure' || next === 'room') setMode(next === 'room' ? 'room' : 'drawn')
+      setTool(next === 'room' ? 'measure' : (next ?? 'select'))
     },
-    [inHand, select, setDraft, setMode, setTool]
+    [select, setDraft, setMode, setTool]
   )
-
-  const { setting, back } = calibration
-  const written = useDraftWritten(documentId)
-  const stepBack = useCallback((from: StepFrom = 'plan'): boolean => {
-    if (setting) back()
-    else if (from === 'chat' && draftInTheWay(draft, written, null)) return false
-    else if (draft) setDraft(null)
-    else if (tapeInHand(review)) clear()
-    else if (tool !== 'select') setTool('select')
-    else if (selectedId && annotations.some((annotation) => annotation.id === selectedId)) select(null)
-    else return false
-    return true
-  }, [annotations, back, clear, draft, review, select, selectedId, setDraft, setTool, setting, tool, written])
 
   const measureKey = useCallback(
     (key: string): boolean => {
@@ -154,7 +124,7 @@ export function usePlanMarks({
     if (link.spot) setFocus({ page: link.spot.page, x: link.spot.x, y: link.spot.y, key: `spot:${linkKey}` })
     if (link.tool === 'point' || link.tool === 'region') setTool(link.tool)
     else if (link.tool === 'measure' && measures) arm('measure')
-  }, [enabled, linkKey, link.annotationId, link.spot, link.tool, load, bring, setTool, arm, measures])
+  }, [enabled, linkKey, link.annotationId, link.spot, link.tool, load, bring, setFocus, setTool, arm, measures])
 
   const router = useRouter()
   const pathname = usePathname()
@@ -175,5 +145,5 @@ export function usePlanMarks({
 
   const linkedMark = addressed ? link.annotationId : null
   const linkedChanges = addressed && link.changes
-  return { focus, bring, look, arm, inHand, stepBack, measureKey, linkedLocus, linkedMark, linkedChanges }
+  return { focus, bring, look, arm, measureKey, linkedLocus, linkedMark, linkedChanges }
 }

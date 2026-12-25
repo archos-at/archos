@@ -20,7 +20,6 @@ export const bim = {
     title: 'No IFC model yet',
     description:
       'Upload an .ifc file under Documents. {productName} reads its structure, makes the building queryable in chat, and shows it here in 3D.',
-    action: 'Go to files',
   },
   status: {
     pending: 'Queued',
@@ -50,6 +49,8 @@ export const bim = {
   health: {
     title: 'Model check',
     score: 'Model quality {score}/100',
+    scoreRule:
+      'Below {errorFreeMinimum} points at least one error is open. The more elements a finding affects, the more points it costs.',
     clean:
       'No findings in these checks. Of the elements checked, every one is placed, uniquely identified and named.',
     showElements: 'Show elements',
@@ -110,7 +111,6 @@ export const bim = {
     unnamed: '(unnamed)',
   },
   properties: {
-    none: 'Select an element to see its properties.',
     identity: 'Identity',
     globalId: 'GlobalId',
     ifcType: 'IFC type',
@@ -120,6 +120,7 @@ export const bim = {
     storey: 'Storey',
     materials: 'Materials',
     classifications: 'Classifications',
+    quantities: 'Quantities',
     loadFailed: 'The element could not be loaded.',
   },
   compare: {
@@ -178,6 +179,7 @@ export const bim = {
     },
     confirmed: {
       by: 'Confirmed by {who} on {when}',
+      byUnknown: 'Confirmed on {when}',
       stale: 'Older revision',
       staleHint:
         'This confirmation was made against an earlier revision of the model. It stays on the record, but it does not apply to the current revision.',
@@ -228,8 +230,9 @@ export const bim = {
       '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} met/not met/not decidable',
     trend: {
       broken: 'newly not met',
-      undecidable: 'no longer decidable (the value is gone from the model)',
+      undecidable: 'now not decidable',
       moved: 'still not met, different count',
+      gone: 'nothing left to check',
       decidable: 'now decidable and met',
       resolved: 'now met',
     },
@@ -277,10 +280,16 @@ export const bim = {
       Length: 'Length',
       Width: 'Width',
       Height: 'Height',
+      GrossArea: 'Gross area',
+      NetArea: 'Net area',
+      Perimeter: 'Perimeter',
+      Depth: 'Depth',
+      Thickness: 'Thickness',
     },
     elements: 'Elements',
     missing: 'Elements with no published value for this quantity: {count}.',
     rowMissing: '({count} without value)',
+    withoutValue: 'Without a value',
     empty: 'No element carries this quantity.',
     failed: 'The take-off could not be computed.',
   },
@@ -310,6 +319,7 @@ export const bim = {
     revision: 'Revision {index}',
     latest: 'Current',
     compare: 'Compare with {previous}',
+    openErrors: '{count, plural, one {# open error} other {# open errors}}',
     noDelta: 'No comparable figures for this revision.',
     delta: {
       elements: 'Elements',
@@ -328,6 +338,11 @@ export const bim = {
     failed: 'The link could not be copied',
   },
   stage: {
+    isolatedClass: 'Only {class} ({count})',
+    isolatedOne: 'Only {name}',
+    isolatedSome: 'Only {count} elements',
+    isolatedClear: 'Show the rest again',
+    boxed: 'Box around {name}',
     home: 'Fit the whole model',
     back: 'Undo the last change',
     views: 'View',
@@ -359,6 +374,10 @@ export const bim = {
           'The model was not fully loaded and nothing was saved on this device. You can load it again at any time, ideally with better reception.',
       },
     },
+    picks: {
+      count: '{count} components',
+      clear: 'Clear the selection',
+    },
     selection: {
       close: 'Close',
       loading: 'Loading…',
@@ -372,10 +391,10 @@ export const bim = {
   viewer: {
     canvasLabel: '3D view of the IFC model',
     keyboardHint:
-      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model. While measuring, Enter places a point and Escape cancels. Every element is also listed as text under Details.',
+      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model, the context-menu key or Shift with F10 opens the actions for the selected element. While measuring, Enter places a point and Escape cancels. With a mouse, Shift-click selects more elements, and dragging with Command or Ctrl held selects everything inside a box. Every element is also listed as text under Details.',
     xray: 'See through',
     xrayHint: 'Select an element or open a highlighted answer first',
-    xrayNeedsTarget: 'See through — select an element or open a highlighted answer first',
+    xrayNeedsTarget: 'Select an element first',
     view: {
       iso: 'Free',
       top: 'Top view',
@@ -384,8 +403,30 @@ export const bim = {
       east: 'East',
       west: 'West',
     },
+    north: {
+      letter: 'N',
+      true: 'North arrow, true north',
+      project: 'North arrow, project north',
+    },
+    cube: {
+      top: 'Top',
+      north: 'N',
+      south: 'S',
+      east: 'E',
+      west: 'W',
+    },
     projection: {
       parallel: 'Parallel',
+    },
+    planExport: {
+      pdf: 'Save floor plan as PDF',
+      action: 'Save floor plan as DXF',
+      failed: 'The floor plan could not be drawn',
+    },
+    sectionExport: {
+      pdf: 'Save section as PDF',
+      dxf: 'Save section as DXF',
+      failed: 'The section could not be drawn',
     },
     capture: {
       action: 'Save image',
@@ -394,21 +435,35 @@ export const bim = {
     section: {
       toggle: 'Section',
       height: 'Cut at',
+      depth: 'Section depth',
       metres: '{value} m',
+      aboveFloor: 'Cut {value}',
+      aboveFloorLong: 'Cut {value} m above the floor',
       down: 'Looking down',
       up: 'Looking up',
+    },
+    walk: {
+      start: 'Click a floor to stand there',
+      startTouch: 'Tap a floor to stand there',
+      standing: 'Drag to look around · W A S D to walk · Esc ends',
+      map: 'Map of the storey · click to walk there',
     },
     measure: {
       toggle: 'Measure',
       horizontal: 'horizontal',
       vertical: 'vertical',
       first: 'Click the first point',
-      second: 'Click the second point · Esc cancels',
+      second: 'Click the next point · the first point closes an area · Esc ends',
       firstTouch: 'Tap the first point',
-      secondTouch: 'Tap the second point — Measure ends the measurement',
+      secondTouch: 'Tap the next point · the first closes an area · Measure ends',
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',
+      total: 'Total {value}',
+      chip: {
+        first: 'Click the first point',
+        second: 'Click the next point',
+      },
     },
     unavailable: {
       title: 'The 3D view could not be loaded',
@@ -466,13 +521,59 @@ export const bim = {
     failed: 'The models for this project could not be loaded.',
     openAria: 'Open the model {name}',
   },
+  search: {
+    open: 'Search',
+    placeholder: 'Search components, rooms, storeys or tags…',
+    empty: 'Nothing found.',
+    isolateAll: 'Isolate all {count}',
+    more: '{count} more – narrow the search',
+  },
+  classes: {
+    Wall: 'walls',
+    Door: 'doors',
+    Window: 'windows',
+    Slab: 'slabs',
+    Column: 'columns',
+    Beam: 'beams',
+    Stair: 'stairs',
+    Railing: 'railings',
+    Roof: 'roofs',
+    Space: 'rooms',
+    Covering: 'coverings',
+    CurtainWall: 'curtain walls',
+    FurnishingElement: 'furniture',
+    Member: 'members',
+    Plate: 'plates',
+    other: 'elements of type {type}',
+  },
+  menu: {
+    selectClass: 'Select all {class} ({count})',
+    focus: 'Zoom to',
+    unisolate: 'Show the rest again',
+    cutHere: 'Cut at this height',
+    removeSection: 'Remove the section',
+    box: 'Box around selection',
+    removeBox: 'Remove the box',
+    stopMeasuring: 'Stop measuring',
+  },
   view: {
-    tools: 'Measure, section and annotate',
+    tools: 'Measure, section, walk and annotate',
     place: 'View of the model',
     measure: 'Measure',
     section: 'Section',
     annotate: 'Annotation',
+    walk: 'Walk',
+    hint: {
+      measure: 'Distances and areas on the model, point by point',
+      section: 'Cut the building horizontally',
+      walk: 'Walk through the building at eye height',
+      annotate: 'Put an annotation on the model',
+    },
+    ask: 'Ask',
     properties: 'Properties',
+    mode: 'Floor plan or 3D',
+    plan: 'Floor plan',
+    model: '3D',
   },
   details: {
     structure: 'Structure',
@@ -572,6 +673,8 @@ export const bim = {
       selectionCut: 'More elements were selected than an annotation holds; the first 500 are kept.',
       visibilityDropped:
         'Too many elements were hidden or isolated to keep; the annotation shows the whole model.',
+      boxDropped:
+        'The annotation does not keep the box; opened later, it shows the model around it as well.',
       noSnapshot: 'No picture could be taken of this view; the annotation is set without one.',
       loadFailed: 'The annotations could not be loaded.',
     },

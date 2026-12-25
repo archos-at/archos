@@ -30,7 +30,6 @@ pub fn content(asked: &Value) -> String {
         "depiction" => depiction_answer().to_string(),
         "permit_record" => json!({ "record": { "kind": "approval", "authority": "Bauamt", "municipality": null, "issued_on": "03.07.2024", "reference": "B-17/24",
             "requirements": [{ "kind": "condition", "content": "Der Prüfbericht ist vor Baubeginn vorzulegen.", "evidence": "Prüfbericht", "legal_basis": null, "page": 2 }] } }).to_string(),
-        "fassung" => json!({ "of": "Lageplan_alt.pdf", "confidence": 0.9, "reason": "Gleicher Lageplan mit neuem Stand.", "changes": ["- Stellplätze von 12 auf 14 erhöht"] }).to_string(),
         _ => "# Baubeschreibung\n\nDas Gebäude hat drei Geschosse.".to_owned(),
     }
 }

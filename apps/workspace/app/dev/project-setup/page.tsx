@@ -10,6 +10,7 @@ import {
   PROCEDURE_FIXTURES,
   type IntakeFixtureName,
 } from '@/app/dev/_fixtures/project-intake'
+import { installFixtureAddresses } from './fixture-addresses'
 import { installFixtureDocuments } from './fixture-documents'
 import { installFixtureMailAddress } from './fixture-mail-address'
 import { IntakeSetupView } from '@/features/project-intake/components/intake-setup-view'
@@ -24,9 +25,10 @@ import {
 import { QUESTIONS_FIXTURES } from '@/app/dev/_fixtures/project-setup-questions'
 import { READING_FIXTURES } from '@/app/dev/_fixtures/project-setup-reading'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
-import type { BuildingOperation, IntakeDecision } from '@/lib/project-intake/types'
+import type { BuildingRequestOperation, IntakeDecision } from '@/lib/project-intake/types'
 
 installFixtureDocuments(INTAKE_FIXTURES.ready)
+installFixtureAddresses()
 installFixtureMailAddress()
 
 const FIXTURE_PROJECT_NAME = 'Aufstockung Lacknergasse'
@@ -102,7 +104,7 @@ export default function ProjectSetupPreviewPage({
           setSent(`decide: ${JSON.stringify(decisions)}`)
           return true
         }}
-        onChangeBuilding={async (operation: BuildingOperation) => {
+        onChangeBuilding={async (operation: BuildingRequestOperation) => {
           setSent(`building: ${JSON.stringify(operation)}`)
           return 'buildingId' in operation ? operation.buildingId : null
         }}

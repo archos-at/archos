@@ -16,7 +16,6 @@ import { errorsCopy } from '@/i18n/namespaces/errors'
 const SERVER_ERROR = Object.assign(new Error('An error occurred in the Server Components render.'), {
   digest: '3812047752',
 })
-const ACCESS_ERROR = new Error('Not found')
 
 function NotFoundScreen(): JSX.Element {
   const t = useTranslations(errorsCopy)
@@ -37,8 +36,8 @@ function NotFoundScreen(): JSX.Element {
 
 function Overview(): JSX.Element {
   return (
-    <div className="grid min-h-dvh place-content-center gap-6 bg-background p-6 sm:grid-cols-3">
-      {(['missing', 'closed', 'fault'] as const).map((kind) => (
+    <div className="grid min-h-dvh place-content-center gap-6 bg-background p-6 sm:grid-cols-2">
+      {(['missing', 'fault'] as const).map((kind) => (
         <figure key={kind} className="m-0 w-72" data-preview={kind}>
           <StatusDrawing kind={kind} />
           <figcaption className="mt-2 text-xs text-muted-foreground">{kind}</figcaption>
@@ -50,8 +49,7 @@ function Overview(): JSX.Element {
 
 function Screen({ screen, locale }: { screen: string | null; locale: Locale }): JSX.Element {
   if (screen === 'not-found') return <NotFoundScreen />
-  if (screen === 'access') return <RouteError error={ACCESS_ERROR} reset={() => {}} />
-  if (screen === 'error') return <RouteError error={SERVER_ERROR} reset={() => {}} />
+  if (screen === 'error') return <RouteError error={SERVER_ERROR} retry={() => {}} />
   if (screen === 'global') return <GlobalErrorScreen locale={locale} retry={() => {}} digest={SERVER_ERROR.digest} />
   return <Overview />
 }
@@ -61,7 +59,7 @@ function Preview(): JSX.Element {
   const lang = params?.get('lang') ?? 'de'
   const locale: Locale = isLocale(lang) ? lang : 'de'
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <div data-testid="status-screens-preview">
         <Screen screen={params?.get('screen') ?? null} locale={locale} />
       </div>

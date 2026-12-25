@@ -146,7 +146,7 @@ describe('source chips mount their peek lazily', () => {
 
     await user.pointer([{ keys: '[TouchA]', target: chip }])
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Project document')).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Brandschutzkonzept' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/preview')
   })
 

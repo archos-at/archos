@@ -3,7 +3,7 @@ import { createAnnotation, json, request, type AnnotationFetch, type WriteOption
 import {
   answerAnnotationDraftSchema,
   type AnswerAnnotationDraftView,
-  type AnswerAnnotationRequest,
+  type AnswerAnnotationSent,
 } from './answer-annotation-wire'
 import { annotationResponseSchema, type AnnotationView, type CreateAnnotationRequest } from './types'
 
@@ -27,15 +27,15 @@ export function readAnswerAnnotationDraft(
   return request(run, path, { method: 'GET' }, (value) => answerAnnotationDraftSchema.parse(value).draft)
 }
 
-function answerRequestOf(documentId: string, versionId: string | null, mark: CreateAnnotationRequest): AnswerAnnotationRequest {
-  const { page, shape, x, y, w = null, h = null, kind, body, mentions, title, assigneeUserId, dueOn, photoIds, sharedWith } = mark
+function answerRequestOf(documentId: string, versionId: string | null, mark: CreateAnnotationRequest): AnswerAnnotationSent {
+  const { page, shape, x, y, w = null, h = null, passage, kind, body, mentions, title, assigneeUserId, dueOn, photoIds, sharedWith } = mark
   if (shape !== 'point' && shape !== 'region') throw new Error(`An answer is set as a point or a region, not a ${shape}.`)
   if (sharedWith && sharedWith.length > 0) throw new Error('An answer is set for everyone who may open the document; it shares with no one apart.')
   return {
     documentId,
     ...(versionId ? { versionId } : {}),
     body,
-    place: { page, shape, x, y, w, h },
+    ...(passage ? { passage } : { place: { page, shape, x, y, w, h } }),
     kind,
     ...(mentions && mentions.length > 0 ? { mentions } : {}),
     ...(title ? { title } : {}),

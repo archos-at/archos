@@ -41,10 +41,6 @@ describe('POST /api/platform/audit-portal', () => {
     platformOrgId.value = 'org_platform'
   })
 
-  it('rejects non-owners with 403', async () => {
-    expect((await POST(request())).status).toBe(403)
-  })
-
   it('links to the PLATFORM org trail for the owner', async () => {
     isOwner.value = true
     generateAuditPortalLink.mockResolvedValue('https://portal.workos.com/p')

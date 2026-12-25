@@ -29,6 +29,11 @@ export function NewFolderDialog({ open, onOpenChange, onCreate, label, initialNa
   const t = useTranslations(filesCopy)
   const action = label ?? t('folders.newFolder')
   const [name, setName] = useState(initialName)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setName(initialName)
+  }
   const [isCreating, setIsCreating] = useState(false)
 
   const commit = async (): Promise<void> => {
@@ -37,10 +42,7 @@ export function NewFolderDialog({ open, onOpenChange, onCreate, label, initialNa
     setIsCreating(true)
     const ok = await onCreate(trimmed)
     setIsCreating(false)
-    if (ok) {
-      setName('')
-      onOpenChange(false)
-    }
+    if (ok) onOpenChange(false)
   }
 
   return (

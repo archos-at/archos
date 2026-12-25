@@ -3,7 +3,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from agent_testing.deep_chat import ScriptedChatModel
-from agent_testing.deep_chat import web_search_tool
+from agent_testing.deep_chat import web_search
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 
@@ -34,9 +34,8 @@ async def test_a_task_run_offers_the_skills_a_chat_turn_by_the_same_person_in_th
             job = _create_agent_instance(
                 agent_cls=agent_cls,
                 llm_provider=provider,
-                llm=model,
-                tools=[web_search_tool],
-                fn_config=ResearchAgentConfig(llm="research_llm", tools=["web_search_tool"]),
+                tools=[web_search],
+                fn_config=ResearchAgentConfig(llm="research_llm", tools=["web_search"]),
                 verbose=False,
                 callbacks=[],
             )

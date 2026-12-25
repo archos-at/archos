@@ -10,7 +10,11 @@ const PROCESS_ID = randomUUID()
 interface Topic {
   listeners: Set<HubListener>
   remote: Promise<(() => Promise<void>) | null>
+  retry?: ReturnType<typeof setTimeout>
 }
+
+export const RESUBSCRIBE_FIRST_MS = 1_000
+const RESUBSCRIBE_MAX_MS = 30_000
 
 const topics = new Map<string, Topic>()
 const releasing = new Map<string, Promise<void>>()
@@ -62,23 +66,29 @@ export async function publish(topic: string, payload: unknown): Promise<void> {
   }
 }
 
+function subscribeRemote(name: string, topic: Topic, transport: EventTransport, after: Promise<void>, delayMs = RESUBSCRIBE_FIRST_MS): void {
+  topic.remote = after
+    .then(() => transport.subscribe(name, (raw) => onRemote(name, raw)))
+    .catch((error: unknown) => {
+      console.warn('[realtime] subscribe failed, this replica hears only itself until it is retried:', error)
+      if (topics.get(name) !== topic) return null
+      topic.retry = setTimeout(
+        () => subscribeRemote(name, topic, transport, Promise.resolve(), Math.min(delayMs * 2, RESUBSCRIBE_MAX_MS)),
+        delayMs,
+      )
+      topic.retry.unref?.()
+      return null
+    })
+}
+
 export function subscribe(name: string, listener: HubListener): () => void {
   let topic = topics.get(name)
   if (!topic) {
     const transport = getRemote()
     const after = releasing.get(name) ?? Promise.resolve()
-    topic = {
-      listeners: new Set(),
-      remote: transport
-        ? after
-            .then(() => transport.subscribe(name, (raw) => onRemote(name, raw)))
-            .catch((error: unknown) => {
-              console.warn('[realtime] subscribe failed, this replica hears only itself:', error)
-              return null
-            })
-        : Promise.resolve(null),
-    }
+    topic = { listeners: new Set(), remote: Promise.resolve(null) }
     topics.set(name, topic)
+    if (transport) subscribeRemote(name, topic, transport, after)
   }
   const own = topic
   own.listeners.add(listener)
@@ -89,6 +99,7 @@ export function subscribe(name: string, listener: HubListener): () => void {
     own.listeners.delete(listener)
     if (own.listeners.size > 0 || topics.get(name) !== own) return
     topics.delete(name)
+    clearTimeout(own.retry)
     const done = own.remote
       .then((release) => release?.())
       .catch((error: unknown) => console.warn('[realtime] unsubscribe failed:', error))

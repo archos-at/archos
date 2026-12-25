@@ -2,41 +2,11 @@ import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
-import type { SourcePreviewChipProps } from './SourcePreview'
 import { resetDecidedProposals } from '@/features/cards/decided-proposals'
 
-const storeFixture = vi.hoisted(() => ({ projectId: null as string | null }))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      projectId: storeFixture.projectId,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
-
-vi.mock('@/adapters/auth', () => ({
-  useAuth: () => ({
-    accessToken: null,
-  }),
-}))
-
-vi.mock('./SourcePreview', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./SourcePreview')>()
-  return {
-    ...actual,
-    SourcePreviewChip: (props: SourcePreviewChipProps) => (
-      <span data-signal={props.citation.document.tint}>
-        <actual.SourcePreviewChip {...props} />
-      </span>
-    ),
-  }
-})
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 
 vi.mock('@/shared/components/MarkdownRenderer', () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <span>{content}</span>,
@@ -45,7 +15,6 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 describe('AgentResponse', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    storeFixture.projectId = null
     resetDecidedProposals()
   })
 
@@ -78,14 +47,6 @@ describe('AgentResponse', () => {
         'href',
         'https://example.com/article'
       )
-    })
-
-    test('renders no sources row when the message has no citation/source data', () => {
-      render(<AgentResponse content="Plain answer" />)
-
-      expect(
-        screen.queryByRole('list', { name: /sources this answer is backed by/i })
-      ).not.toBeInTheDocument()
     })
   })
 

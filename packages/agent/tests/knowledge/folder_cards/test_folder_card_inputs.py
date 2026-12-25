@@ -41,11 +41,6 @@ class TestInputs:
 
         assert (child.abstract, child.abstract_hash, child.documents) == ("Bescheide der Behörde.", "h1", ())
 
-    def test_the_persons_description_is_an_input(self):
-        cards = {"Gutachten": {"folder_description": "  Alle   Gutachten  "}}
-
-        assert _inputs(cards=cards).description == "Alle Gutachten"
-
     def test_tiny_and_empty(self):
         assert _inputs(path="Pläne").tiny
         assert _inputs(path="Leer").empty

@@ -17,6 +17,8 @@ const FRESHNESS_SPEC = 'apps/workspace/bff/base-knowledge/office/freshness.spec.
 const TEXT_USE_SPEC = 'apps/workspace/bff/base-knowledge/office/text-use.spec.ts'
 const OFFICE_FILTER_SPEC = 'packages/knowledge-layer/tests/test_vector_store_office_filter.py'
 const INDEX_SPEC = 'apps/files/service/src/outside/index/against_stores.rs'
+const LICENCE = 'packages/agent/src/agent/common/licensed_text.py'
+const LICENCE_SPEC = 'packages/agent/tests/common/test_licensed_seam.py'
 
 const ISOLATION = { file: STORE_SPEC, name: 'reads a proposal back to its office, and to no other office' }
 const HEADS = { file: STORE_SPEC, name: 'moves the heads on confirmation, records the first check, and keeps the proposal in the history' }
@@ -173,7 +175,8 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_edition_revisions.in_force_from', consumer: TIME_READ, test: TIME_READ_TEST },
   { element: 'knowledge_edition_revisions.in_force_to', consumer: TIME_READ, test: TIME_READ_TEST },
   { element: 'knowledge_edition_revisions.transition', consumer: TIME_READ, test: TIME_READ_TEST },
-  { element: 'knowledge_edition_revisions.applies_when', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads an edition’s scope and the page its text opens at (0221, ADR-0178)' } },
+  { element: 'knowledge_edition_revisions.applies_when', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads an edition’s scope, its scope words and the page its text opens at (0221, 0348, ADR-0178)' } },
+  { element: 'knowledge_edition_revisions.scope_terms', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads an edition’s scope, its scope words and the page its text opens at (0221, 0348, ADR-0178)' } },
   { element: 'knowledge_edition_revisions.outline', awaits: 'S8: clause anchors from the masthead outline' },
   { element: 'knowledge_manifestation_revisions.revision_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_manifestation_revisions.record_id', consumer: STORE, test: HEADS },
@@ -208,8 +211,8 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_manifestation_revisions.licence_class=public_restricted', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'uses a public copy’s text without any statement' } },
   { element: 'point.office_id', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/scope.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_office_a_never_reads_office_bs_point_in_a_shared_scope' } },
   { element: 'point.licence_class', consumer: 'apps/files/service/src/outside/index.rs', test: { file: INDEX_SPEC, name: 'index_marks_law_and_licence_as_the_readers_filter_them' } },
-  { element: 'point.ai_processing_attested', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/schema.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_the_seams_attestation_and_quote_cap_ride_along' } },
-  { element: 'point.quote_max_chars', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/writes.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_a_cap_that_is_no_positive_count_is_left_out' } },
+  { element: 'point.ai_processing_attested', consumer: LICENCE, test: { file: LICENCE_SPEC, name: 'test_the_attestation_counts_only_when_it_is_true' } },
+  { element: 'point.quote_max_chars', consumer: LICENCE, test: { file: LICENCE_SPEC, name: 'test_the_mark_fails_closed' } },
   { element: 'point.knowledge_edition_id', consumer: 'apps/files/service/src/outside/index.rs', test: { file: INDEX_SPEC, name: 'index_marks_law_and_licence_as_the_readers_filter_them' } },
   { element: 'knowledge_records.country_id', consumer: RECORD_VISIBILITY, test: LISTING },
   { element: 'knowledge_revisions.change_request_id', consumer: PLATFORM_STORE, test: ROUND_TRIP },
@@ -239,6 +242,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_relation_revisions.provision', consumer: CHAIN_TEXT, test: ROUTE_WBTV },
   { element: 'knowledge_relation_revisions.valid_from', consumer: CHAIN_RESOLVE, test: ASOF_VIENNA },
   { element: 'knowledge_relation_revisions.valid_to', consumer: CHAIN_RESOLVE, test: RELATION_GUARDS },
+  { element: 'knowledge_relation_revisions.transition', consumer: 'apps/workspace/bff/base-knowledge/context/periods.ts', test: { file: 'apps/workspace/bff/base-knowledge/context/periods.spec.ts', name: 'carries what the relation that started an edition says of pending procedures, on every later day of its run' } },
   { element: 'knowledge_territory_revisions.aliases', awaits: ADDRESS },
   { element: 'knowledge_territory_revisions.valid_from', awaits: TIME },
   { element: 'knowledge_territory_revisions.valid_to', awaits: TIME },

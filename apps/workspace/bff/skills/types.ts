@@ -11,32 +11,7 @@ export const MAX_SKILL_NAME_LENGTH = 64
 export const MAX_SKILL_DESCRIPTION_LENGTH = 1024
 export const MAX_SKILL_BODY_LENGTH = 32000
 
-export const METADATA_AGENTS = 'agents'
-
 export const METADATA_CARDS = 'cards'
-
-export const METADATA_HIDDEN = 'hidden'
-
-const HIDDEN_TRUE: ReadonlySet<string> = new Set(['true', '1', 'yes'])
-
-export function isHiddenSkill(metadata: Record<string, string>): boolean {
-  return HIDDEN_TRUE.has((readMetadata(metadata, METADATA_HIDDEN) ?? '').trim().toLowerCase())
-}
-
-export const METADATA_AUTO_INVOKE = 'auto-invoke'
-
-export const KNOWN_SKILL_AGENTS = ['researcher', 'deep_researcher'] as const
-export type KnownSkillAgent = (typeof KNOWN_SKILL_AGENTS)[number]
-
-export const CHAT_SKILL_AGENT: KnownSkillAgent = 'researcher'
-
-const SKILL_AGENT_ALIASES: Record<string, KnownSkillAgent> = {
-  shallow_researcher: 'researcher',
-}
-
-export function canonicalSkillAgent(name: string): string {
-  return SKILL_AGENT_ALIASES[name] ?? name
-}
 
 export function preferredCardsOf(metadata: Record<string, string>): string[] {
   return parsePreferredCardTypes(readMetadata(metadata, METADATA_CARDS))
@@ -130,6 +105,18 @@ export const skillReachQuerySchema = z.object({
 })
 export type SkillReachQuery = z.infer<typeof skillReachQuerySchema>
 
+export const MAX_SKILL_FILE_PATH_LENGTH = 300
+
+export const skillReadQuerySchema = skillReachQuerySchema.extend({
+  file: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_SKILL_FILE_PATH_LENGTH)
+    .optional()
+    .describe('One of the skill’s `files` (`SKILL.md`, `scripts/…`, `references/…`): answers that file, as `text` or `base64`, instead of the skill.'),
+})
+
 export const createSkillSchema = z.object({
   scope: skillScopeSchema.default('organization'),
   projectId: projectIdSchema.optional().describe('The project a `project` skill belongs to.'),
@@ -203,8 +190,6 @@ export const curatedSkillActivationSchema = z.object({
   enabled: z.boolean(),
 })
 
-export type CuratedSkillActivationInput = z.infer<typeof curatedSkillActivationSchema>
-
 export const platformSkillDeliverySchema = z
   .enum(PLATFORM_SKILL_DELIVERIES)
   .describe('`offer`: each office switches it on. `always`: every agent of every office has it; set only in the console.')
@@ -256,8 +241,6 @@ export const skillFileInputSchema = z
   })
   .refine((file) => (file.text === undefined) !== (file.base64 === undefined), 'Give a file either `text` or `base64`.')
 
-export type SkillFileInput = z.infer<typeof skillFileInputSchema>
-
 export const putPlatformSkillFilesSchema = z.object({
   revision: skillRevisionSchema,
   files: z
@@ -282,22 +265,13 @@ export const importPlatformSkillSchema = z.object({
 
 export type ImportPlatformSkillInput = z.infer<typeof importPlatformSkillSchema>
 
-export const resolveQuerySchema = z.object({
-  organization_id: z.string().trim().min(1).optional(),
-  project_id: z.string().trim().guid().optional(),
-  user_id: z.string().trim().min(1).optional(),
-  agent: z.string().trim().min(1).optional(),
-})
-
-export type ResolveQuery = z.infer<typeof resolveQuerySchema>
-
 export const reviewSkillSchema = z.object({
   name: z.string().max(MAX_SKILL_NAME_LENGTH).default(''),
   description: z.string().max(MAX_SKILL_DESCRIPTION_LENGTH).default(''),
   body: z.string().max(MAX_SKILL_BODY_LENGTH).default(''),
 })
 
-export const SKILL_SEARCH_MAX = 25
+export const SKILL_SEARCH_MAX = 100
 
 export const MAX_SKILL_SEARCH_QUERY_LENGTH = 200
 
@@ -316,5 +290,3 @@ export const skillSearchQuerySchema = z.object({
     .describe(`Most hits (default 10, most ${SKILL_SEARCH_MAX}).`),
   projectId: skillReachQuerySchema.shape.projectId,
 })
-
-export type SkillSearchQuery = z.infer<typeof skillSearchQuerySchema>

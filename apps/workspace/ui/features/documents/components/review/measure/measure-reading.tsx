@@ -12,13 +12,6 @@ import { RoomJudgements } from './room-judgements'
 export type ShownReading = Pick<TapeMeasurement, 'value' | 'unit' | 'low' | 'high' | 'provenance'> &
   Partial<Pick<TapeMeasurement, 'scaleRatio' | 'printed' | 'printedCheck' | 'perimeter' | 'room' | 'judgements'>>
 
-export function useReadingValue(): (
-  reading: Pick<ShownReading, 'value' | 'unit' | 'low' | 'high'>
-) => string {
-  const { locale } = useLocale()
-  return (reading) => formatRounded(reading, locale)
-}
-
 function useBasis(): (reading: ShownReading) => string {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()

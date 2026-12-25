@@ -1,14 +1,7 @@
+import { countryName } from '@/lib/format'
 import { SITE_SUBDIVISIONS } from '@/lib/project-profile/intake-stages/project-basis'
 
 const SUBDIVISIONS: ReadonlyMap<string, string> = new Map(SITE_SUBDIVISIONS.options.map((option) => [option.territoryId, option.label]))
-
-export function countryName(countryId: string, locale: string): string {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(countryId) ?? countryId
-  } catch {
-    return countryId
-  }
-}
 
 export function territoryName(territoryId: string, locale: string): string | null {
   const subdivision = SUBDIVISIONS.get(territoryId)
@@ -18,6 +11,14 @@ export function territoryName(territoryId: string, locale: string): string | nul
     return name === territoryId ? null : name
   }
   return null
+}
+
+export const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return url
+  }
 }
 
 export const CLAIM_FIELDS = [

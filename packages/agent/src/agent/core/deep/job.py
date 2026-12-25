@@ -9,7 +9,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 
 from agent.common import LLMProvider
-from agent.common import LLMRole
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
 from agent.turn.context_parts import split_composite
@@ -17,6 +16,7 @@ from agent.turn.context_parts import split_composite
 from .build import DeepChat
 from .build import compose_deep_chat
 from .harness import ANSWER_LIFTS
+from .harness import STATE_KEYS
 from .harness import DeepChatHarness
 
 JOB_THREAD_PREFIX = "job"
@@ -39,7 +39,8 @@ def _conversation(state: ResearchAgentState) -> ConversationState:
 def _research(final: ConversationState) -> ResearchAgentState:
     fields = ResearchAgentState.model_fields
     lifted = {source: getattr(final, field) for source, field in ANSWER_LIFTS if source in fields}
-    return ResearchAgentState(**{**lifted, "messages": list(final.messages)})
+    kept = {name: getattr(final, name) for name in STATE_KEYS}
+    return ResearchAgentState(**{**lifted, **kept, "messages": list(final.messages)})
 
 
 class DeepChatJob:
@@ -49,19 +50,18 @@ class DeepChatJob:
         self,
         llm_provider: LLMProvider,
         tools: Sequence[BaseTool],
-        verbose: bool = False,  # noqa: FBT001, FBT002 - the job worker's construction convention
-        callbacks: list[Any] | None = None,
         research_config: Any = None,
     ) -> None:
-        graph, bound, backend = compose_deep_chat(
-            model=llm_provider.get(LLMRole.RESEARCHER),
+        graph, bound = compose_deep_chat(
+            model=llm_provider.get(),
             tools=list(tools),
             store=InMemoryStore(),
             checkpointer=InMemorySaver(),
             research_config=research_config,
         )
         self.harness = DeepChatHarness(
-            DeepChat(graph=graph, provider=llm_provider, tools=bound, backend=backend, research_config=research_config)
+            DeepChat(graph=graph, provider=llm_provider, tools=bound, research_config=research_config),
+            raises_failures=True,
         )
 
     async def run(self, state: ResearchAgentState) -> ResearchAgentState:

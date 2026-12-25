@@ -150,7 +150,4 @@ export const llmUsageRollups = pgTable(
 )
 
 export type BudgetPolicy = typeof budgetPolicies.$inferSelect
-export type NewBudgetPolicy = typeof budgetPolicies.$inferInsert
-export type LlmUsageEvent = typeof llmUsageEvents.$inferSelect
 export type NewLlmUsageEvent = typeof llmUsageEvents.$inferInsert
-export type LlmUsageRollup = typeof llmUsageRollups.$inferSelect

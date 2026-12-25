@@ -55,19 +55,19 @@ describe('InboxEntry', () => {
     expect(screen.getByTestId('inbox-entry-project').textContent).toBe(place)
   })
 
-  test('says who it is from: the reason, else the sentence an excerpt took the place of, else who did it', () => {
+  test('says who it is from: the reason, else what was said', () => {
     const { unmount } = render(<InboxEntry item={row('a')} onPick={vi.fn()} />)
     expect(screen.getByTestId('inbox-entry-from').textContent).toBe('Assigned by Anna Weber · Annotation 4')
     unmount()
 
     const news = { type: 'annotation.activity', actionable: false, answerIn: null } as const
     const { unmount: away } = render(<InboxEntry item={row('b', { ...news, excerpt: 'Ist bestellt.' })} onPick={vi.fn()} />)
-    expect(screen.getByTestId('inbox-entry-title').textContent).toBe('Ist bestellt.')
-    expect(screen.getByTestId('inbox-entry-from').textContent).toBe('Anna Weber replied on annotation 4 in “Ground floor plan”')
+    expect(screen.getByTestId('inbox-entry-title').textContent).toBe('Anna Weber replied on annotation 4 in “Ground floor plan”')
+    expect(screen.getByTestId('inbox-entry-from').textContent).toBe('Ist bestellt.')
     away()
 
     render(<InboxEntry item={row('c', { ...news, excerpt: null })} onPick={vi.fn()} />)
     expect(screen.getByTestId('inbox-entry-title').textContent).toBe('Anna Weber replied on annotation 4 in “Ground floor plan”')
-    expect(screen.getByTestId('inbox-entry-from').textContent).toBe('Anna Weber')
+    expect(screen.queryByTestId('inbox-entry-from')).toBeNull()
   })
 })

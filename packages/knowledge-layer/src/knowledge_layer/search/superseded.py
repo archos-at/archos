@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from agent.common.quoted_lines import named
+
 logger = logging.getLogger(__name__)
 
 
@@ -22,13 +24,9 @@ class Replaced:
         return bool(self.by_name or self.by_id)
 
     def hides(self, chunk: Any) -> bool:
-        from knowledge_layer import vector_store
-
         document_id = (getattr(chunk, "metadata", None) or {}).get("document_id")
-        if document_id and str(document_id) in self.by_id:
-            return True
-        if document_id and vector_store.NAMES_SKIP_IDENTIFIED_POINTS:
-            return False
+        if document_id:
+            return str(document_id) in self.by_id
         return getattr(chunk, "file_name", None) in self.by_name
 
     def older_names(self) -> set[str]:
@@ -109,10 +107,13 @@ def named_older_revision_notice(file_name: str | None, superseded: dict[str, Rep
 
 
 def hidden_revisions_notice(superseded: dict[str, Replaced]) -> str:
-    names = sorted({name for replaced in superseded.values() for name in replaced.older_names()})
+    from agent.knowledge.restricted_use import may_name
+
+    named_here = (replaced for collection, replaced in superseded.items() if may_name(collection))
+    names = sorted({name for replaced in named_here for name in replaced.older_names()})
     if not names:
         return ""
-    shown = ", ".join(names[:_HIDDEN_REVISIONS_NAMED])
+    shown = ", ".join(named(name) for name in names[:_HIDDEN_REVISIONS_NAMED])
     rest = len(names) - _HIDDEN_REVISIONS_NAMED
     tail = f" and {rest} more" if rest > 0 else ""
-    return f"Older Fassungen left out: {shown}{tail}; each is readable when it is named.\n\n"
+    return f"Older versions left out: {shown}{tail}; each is readable when it is named.\n\n"

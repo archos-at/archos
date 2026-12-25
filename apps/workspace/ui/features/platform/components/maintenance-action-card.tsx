@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, Lock, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,6 +31,8 @@ import {
 import { usePlatformCan } from '@/features/platform/platform-access'
 import { useLocale } from '@/i18n'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
+
+const LEFT_PAGE = 'left-page'
 
 export interface MaintenanceMeasure {
   key: string
@@ -112,7 +115,7 @@ export function MaintenanceActionCard<R>({
   const [hasFailed, setHasFailed] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
 
-  useEffect(() => () => controllerRef.current?.abort(), [])
+  useEffect(() => () => controllerRef.current?.abort(LEFT_PAGE), [])
 
   const handleRun = useCallback(async () => {
     setIsRunning(true)
@@ -129,6 +132,7 @@ export function MaintenanceActionCard<R>({
       const failed = failures(result)
       if (failed.length > 0) toast.warning(copy.failuresTitle(failed.length))
     } catch {
+      if (controller.signal.reason === LEFT_PAGE) return
       setLastResult(null)
       setHasFailed(true)
       toast.error(copy.failed)
@@ -206,13 +210,15 @@ export function MaintenanceActionCard<R>({
               <span className="text-muted-foreground text-xs">{copy.lastRunHint}</span>
             </div>
 
-            {hasFailed ? (
-              <Alert variant="destructive" data-testid={`${idPrefix}-error`}>
-                <AlertTriangle aria-hidden />
-                <AlertTitle>{copy.failed}</AlertTitle>
-                <AlertDescription>{copy.failedHint}</AlertDescription>
-              </Alert>
-            ) : null}
+            <Arrival>
+              {hasFailed ? (
+                <Alert variant="destructive" data-testid={`${idPrefix}-error`}>
+                  <AlertTriangle aria-hidden />
+                  <AlertTitle>{copy.failed}</AlertTitle>
+                  <AlertDescription>{copy.failedHint}</AlertDescription>
+                </Alert>
+              ) : null}
+            </Arrival>
 
             {lastResult && resultOutcome ? (
               <div className="flex flex-col gap-3" data-testid={`${idPrefix}-result`}>

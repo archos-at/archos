@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState, type FC, type FormEvent } from 'react'
 import { AlertTriangle, Check, HardDrive, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -31,34 +32,11 @@ import {
   type QuotaDraft,
   type UploadLimitDraft,
 } from '@/lib/storage/contract'
+import type { OrganizationStorageRow, PlatformStorageOverview } from '@/lib/storage/platform-service'
 import { formatDecimalInput, parseDecimalInput } from '@/lib/text/parse-decimal'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { cn } from '@/lib/utils'
-
-interface OrganizationStorageRow {
-  organizationId: string
-  displayName: string | null
-  usedBytes: number
-  documents: number
-  quotaBytes: number | null
-  inherited: boolean
-  maxUploadFileBytes: number | null
-  effectiveMaxUploadFileBytes: number
-}
-
-interface UploadLimitBounds {
-  defaultBytes: number
-  minBytes: number
-  ceilingBytes: number
-}
-
-export interface PlatformStorageResponse {
-  organizations: OrganizationStorageRow[]
-  totals: { usedBytes: number; documents: number; organizations: number }
-  truncated?: boolean
-  uploadLimit: UploadLimitBounds
-}
 
 interface LimitDrafts {
   quotaGb: string
@@ -147,7 +125,7 @@ export const PlatformStorageTable: FC = () => {
   const t = useTranslations(platformCopy)
   const { locale } = useLocale()
   const canManage = usePlatformCan(PLATFORM_PERMISSIONS.organizationsManage)
-  const [data, setData] = useState<PlatformStorageResponse | null>(null)
+  const [data, setData] = useState<PlatformStorageOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -162,7 +140,7 @@ export const PlatformStorageTable: FC = () => {
     try {
       const res = await fetch('/api/platform/storage')
       if (!res.ok) throw new Error(String(res.status))
-      const body = (await res.json()) as PlatformStorageResponse
+      const body = (await res.json()) as PlatformStorageOverview
       if (id !== request.current) return
       setData(body)
       setLoadFailed(false)
@@ -604,10 +582,14 @@ const LimitsEditor: FC<{
           </Button>
         </div>
       </div>
-      {draftErrors.quota ? <FieldError id={`${quotaId}-error`}>{draftErrors.quota}</FieldError> : null}
-      {draftErrors.uploadLimit ? (
-        <FieldError id={`${uploadLimitId}-error`}>{draftErrors.uploadLimit}</FieldError>
-      ) : null}
+      <Arrival>
+        {draftErrors.quota ? <FieldError id={`${quotaId}-error`}>{draftErrors.quota}</FieldError> : null}
+      </Arrival>
+      <Arrival>
+        {draftErrors.uploadLimit ? (
+          <FieldError id={`${uploadLimitId}-error`}>{draftErrors.uploadLimit}</FieldError>
+        ) : null}
+      </Arrival>
     </form>
   )
 }

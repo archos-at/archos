@@ -22,10 +22,12 @@ vi.mock('./version-ingest', () => ({
   ingestPublishedUpload: vi.fn(),
   purgeSupersededChunks: vi.fn(),
   agentProvenance: vi.fn(),
-  redispatchPublishedVersion: vi.fn(),
 }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findDocumentVersionInOrg: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -114,6 +116,14 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     expect(recordDocumentAccess).toHaveBeenCalledWith(session, pdfDocument, 'version', { versionId: 'ver_1' })
   })
 
+  it('names an agent document’s version as the listing does, without the place it is kept at', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...pdfDocument, filename: 'generated/doc_1/aktenvermerk.pdf' })
+
+    const response = await streamVersionFile(session, 'doc_1', 'ver_1')
+
+    expect(response.headers.get('Content-Disposition')).toMatch(/^inline; filename="aktenvermerk\.pdf"/)
+  })
+
   it('is an attachment when asked to download, and never frames', async () => {
     const response = await streamVersionFile(session, 'doc_1', 'ver_1', { download: true })
 
@@ -140,7 +150,7 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
-  it.each(['draft', 'in_review', 'changes_requested', 'approved', 'rejected'] as const)(
+  it.each(['draft', 'in_review', 'changes_requested', 'discarded', 'rejected'] as const)(
     'refuses a %s version: unreleased work is not part of the timeline',
     async (state) => {
       vi.mocked(findDocumentVersion).mockResolvedValue(version({ state }))

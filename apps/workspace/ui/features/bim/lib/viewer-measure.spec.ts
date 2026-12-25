@@ -10,8 +10,12 @@ import {
   formatMetres,
   horizontalMetres,
   isSkew,
-  measurementId,
   verticalMetres,
+  enclosedSquareMetres,
+  formatSquareMetres,
+  isArea,
+  stepChain,
+  measuredTotals,
   type MeasureAnchor,
 } from './viewer-measure'
 
@@ -72,11 +76,6 @@ describe('closing a measurement', () => {
 })
 
 describe('the list of measurements', () => {
-  it('gives the same pair of picks the same identity', () => {
-    expect(measurementId({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 })).toBe(
-      measurementId({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 })
-    )
-  })
 
   it('does not stack a re-measurement on top of itself', () => {
     const one = completeMeasurement(at(0, 0, 0), at(2, 0, 0))
@@ -90,5 +89,64 @@ describe('the list of measurements', () => {
     const one = completeMeasurement(at(0, 0, 0), at(2, 0, 0))!
     const other = completeMeasurement(at(0, 0, 0), at(0, 3, 0))!
     expect(addMeasurement([one], other)).toHaveLength(2)
+  })
+})
+
+describe('areas', () => {
+  const room = [at(0, 0, 0), at(4, 0, 0), at(4, 0, 3), at(0, 0, 3)]
+
+  it('measures a floor and a wall by Newell, whichever way they were walked round', () => {
+    expect(enclosedSquareMetres(room.map((c) => c.point), false)).toBeCloseTo(12)
+    expect(enclosedSquareMetres([...room].reverse().map((c) => c.point), false)).toBeCloseTo(12)
+    expect(enclosedSquareMetres([at(0, 0, 0), at(5, 0, 0), at(5, 2.5, 0), at(0, 2.5, 0)].map((c) => c.point), false)).toBeCloseTo(12.5)
+  })
+
+  it('gives the Grundriss the footprint even when the corners snapped at different heights', () => {
+    const uneven = [at(0, 0, 0), at(4, 1, 0), at(4, 1, 3), at(0, 0, 3)].map((c) => c.point)
+    expect(enclosedSquareMetres(uneven, true)).toBeCloseTo(12)
+    expect(enclosedSquareMetres(uneven, false)).toBeGreaterThan(12)
+  })
+
+  it('prints square metres to the centimetre', () => {
+    expect(formatSquareMetres(51.987, 'de')).toBe('51,99 m²')
+  })
+
+  it('chains each click into a line, ends on a click on the last point, and closes an area on the first', () => {
+    const never = () => false
+    let step = stepChain(null, room[0]!, never, true)
+    expect(step).toEqual({ chain: [room[0]], done: [] })
+    step = stepChain(step.chain, room[1]!, never, true)
+    expect(step.done).toHaveLength(1)
+    expect(stepChain(step.chain, room[1]!, never, true)).toEqual({ chain: null, done: [] })
+    step = stepChain(step.chain, room[2]!, never, true)
+    step = stepChain(step.chain, room[3]!, never, true)
+    const closed = stepChain(step.chain, at(0.01, 0, 0), () => true, true)
+    expect(closed.chain).toBeNull()
+    expect(closed.done.map((measured) => (isArea(measured) ? measured.squareMetres : 'line'))).toEqual(['line', 12])
+  })
+
+  it('never closes two points into an area', () => {
+    const step = stepChain([room[0]!, room[1]!], at(0, 0, 0.001), () => true, true)
+    expect(step.chain).toHaveLength(3)
+    expect(step.done.some(isArea)).toBe(false)
+  })
+})
+
+describe('measuredTotals', () => {
+  const line = (length: number) => ({ id: `l${length}`, from: at(0, 0, 0), to: at(length, 0, 0) })
+  const area = (squareMetres: number) => ({ id: `a${squareMetres}`, corners: [], squareMetres })
+
+  it('adds lengths and areas each once there are two of a kind', () => {
+    expect(measuredTotals([line(2), line(3.5), area(12), area(13.31)], 'de-AT')).toEqual(['5,50 m', '25,31 m²'])
+  })
+
+  it('leaves out the sides of a measured area', () => {
+    const corners = [at(0, 0, 0), at(4, 0, 0), at(4, 0, 3)]
+    const sides = [{ id: 's1', from: corners[0]!, to: corners[1]! }, { id: 's2', from: corners[2]!, to: corners[1]! }]
+    expect(measuredTotals([...sides, { id: 'a', corners, squareMetres: 6 }, line(2), line(1)], 'de-AT')).toEqual(['3,00 m'])
+  })
+
+  it('leaves a single measurement to its own label', () => {
+    expect(measuredTotals([line(2), area(12)], 'de-AT')).toEqual([])
   })
 })

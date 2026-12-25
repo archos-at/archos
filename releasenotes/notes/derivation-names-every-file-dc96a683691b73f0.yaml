@@ -1,0 +1,15 @@
+---
+# area: answers
+# date: 2026-12-22
+improvements:
+  - >
+    The derivation names the file in every step: documents, plans, site plans,
+    building models and files ARCHOS made. Where ARCHOS looked at a file it
+    made, you see the pages.
+  - >
+    The derivation is easier to read. A step with a single action stands open,
+    and your question is no longer repeated above the steps.
+fixes:
+  - >
+    When an update of ARCHOS interrupts an answer, the chat says so, keeps the
+    steps already done and offers to continue. Before, it said "Stopped".

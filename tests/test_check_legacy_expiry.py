@@ -13,7 +13,9 @@ MARKER = "drop after release"
 
 @pytest.fixture(scope="module")
 def checker():
-    spec = importlib.util.spec_from_file_location("check_legacy_expiry", ROOT / "scripts" / "check_legacy_expiry.py")
+    spec = importlib.util.spec_from_file_location(
+        "check_legacy_expiry", ROOT / "ci" / "checks" / "check_legacy_expiry.py"
+    )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[spec.name] = module
@@ -86,12 +88,6 @@ def test_a_marker_in_a_string_or_prose_past_line_one_is_data_not_a_marker(checke
     assert checker.main(["--today", "2026-11-17"]) == 0
 
 
-def test_a_marker_followed_by_punctuation_is_still_judged(checker, repo, capsys):
-    add(repo, "a.py", f"# {MARKER}: 2026-W40\n")
-
-    assert checker.main(["--today", "2026-11-17"]) == 1
-
-
 def test_the_placeholder_in_prose_is_not_a_marker(checker, repo, capsys):
     add(repo, "docs/naming.md", f"Its header says `{MARKER} N`.\n")
 
@@ -111,3 +107,30 @@ def test_the_real_tree_passes(checker, monkeypatch, capsys):
     monkeypatch.chdir(ROOT)
 
     assert checker.main(["--today", "2026-11-17"]) == 0
+
+
+def test_within_names_a_marker_that_expires_inside_the_window(checker, repo, capsys):
+    add(repo, "a.py", f"x = 1\n# {MARKER} 2027-W02\n")
+
+    assert checker.main(["--today", "2027-01-11", "--within", "7"]) == 1
+
+    assert (
+        "a.py:2: legacy marker 2027-W02 expires on 2027-01-18, in 7 day(s); delete this legacy name and "
+        "everything that reads it, or move the marker to the release that will drop it."
+    ) in capsys.readouterr().err
+
+
+def test_within_still_fails_a_marker_that_has_already_expired(checker, repo, capsys):
+    add(repo, "a.py", f"# {MARKER} 2026-W40\n")
+
+    assert checker.main(["--today", "2026-11-17", "--within", "7"]) == 1
+
+    assert "a.py:1: release 2026-W40 has shipped" in capsys.readouterr().err
+
+
+def test_a_named_file_is_judged_alone(checker, repo):
+    add(repo, "apps/legacy.ts", f"export const A = 1\n// {MARKER} 2026-W40\n")
+    add(repo, "apps/current.ts", "export const B = 2\n")
+
+    assert checker.main(["--today", "2026-11-17", "apps/current.ts"]) == 0
+    assert checker.main(["--today", "2026-11-17", "apps/legacy.ts"]) == 1

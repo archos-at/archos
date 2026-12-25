@@ -1,8 +1,9 @@
 'use client'
 
-import { useId, useRef, type JSX } from 'react'
+import { useRef, type JSX } from 'react'
 import { CircleDashed, Inbox } from 'lucide-react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { LayoutGroup, motion, springGlide, useMotionToken } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
@@ -10,8 +11,6 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { SECTION_READING_COLUMN } from '@/components/shell/section-layout'
-import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { useSwapFade } from '@/hooks/use-swap-fade'
@@ -23,10 +22,9 @@ import {
   type TaskFilter,
   type TaskRunView,
 } from '../lib/task-view'
-import { TaskCard } from './task-card'
+import { TaskRunRow } from './task-run-row'
 
 export interface TaskListProps {
-  projectId: string
   tasks: readonly TaskRunView[]
   loading?: boolean
   failed?: boolean
@@ -37,7 +35,6 @@ export interface TaskListProps {
 }
 
 export function TaskList({
-  projectId,
   tasks,
   loading,
   failed,
@@ -52,13 +49,15 @@ export function TaskList({
   const groups = groupByRecency(visible)
   const swapRef = useRef<HTMLDivElement>(null)
   useSwapFade(swapRef, filter)
-  const instanceId = useId()
-  const layoutScope = `${instanceId}-${filter}`
+  const stateRef = useRef<HTMLDivElement>(null)
+  const stateKey = loading ? 'loading' : failed ? 'failed' : 'ready'
+  useSwapFade(stateRef, stateKey)
+  useHeightGlide(stateRef, stateKey)
   const glide = useMotionToken(springGlide)
 
   if (loading) {
     return (
-      <div className={cn(SECTION_READING_COLUMN, 'py-4 md:py-6')} data-testid="task-list-loading">
+      <div ref={stateRef} data-testid="task-list-loading">
         <div className="flex flex-col gap-3" aria-hidden="true">
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="bg-muted/50 rounded-lg border p-3">
@@ -74,7 +73,7 @@ export function TaskList({
 
   if (failed) {
     return (
-      <div className={cn(SECTION_READING_COLUMN, 'py-4 md:py-6')}>
+      <div ref={stateRef}>
         <EmptyState
           icon={CircleDashed}
           tone="destructive"
@@ -93,11 +92,7 @@ export function TaskList({
   }
 
   return (
-    <div className={cn(SECTION_READING_COLUMN, 'pb-4 pt-3 md:py-6')} data-testid="task-list">
-      {/* Counts on the chips, not only in the list: the number is the point of
-          `unreviewed`, and a filter a reader has to click to discover is empty
-          costs them a click to learn nothing. A zero count still renders — an
-          absent number reads as "unknown", which is a different claim. */}
+    <div ref={stateRef} data-testid="task-list">
       <ToggleGroup
         type="single"
         value={filter}
@@ -118,10 +113,12 @@ export function TaskList({
             className="shrink-0"
           >
             {t(`filters.${option}`)}
-            <CountPill
-              tone={option === 'unreviewed' && counts.unreviewed > 0 ? 'attention' : 'muted'}
-              count={counts[option]}
-            />
+            {counts[option] > 0 && (
+              <CountPill
+                tone={option === 'unreviewed' && counts.unreviewed > 0 ? 'attention' : 'muted'}
+                count={counts[option]}
+              />
+            )}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -143,11 +140,7 @@ export function TaskList({
           />
         ) : (
           <LayoutGroup key={filter}>
-            <div
-              className="flex flex-col gap-6"
-              data-testid="task-groups"
-              data-layout-scope={layoutScope}
-            >
+            <div className="flex flex-col gap-6" data-testid="task-groups">
               {groups.map((group) => (
                 <motion.section
                   key={group.bucket}
@@ -158,19 +151,11 @@ export function TaskList({
                   <SectionLabel as="h2" className="mb-2">
                     {t(`buckets.${group.bucket}`)}
                   </SectionLabel>
-                  <div className="flex flex-col gap-3">
+                  <ul className="bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="task-rows">
                     {group.tasks.map((task) => (
-                      <motion.div
-                        key={task.id}
-                        layout="position"
-                        layoutId={`${layoutScope}-${task.id}`}
-                        transition={glide}
-                        data-layout-id={`${layoutScope}-${task.id}`}
-                      >
-                        <TaskCard projectId={projectId} task={task} onSelect={onSelectTask} />
-                      </motion.div>
+                      <TaskRunRow key={task.id} task={task} onSelect={onSelectTask} />
                     ))}
-                  </div>
+                  </ul>
                 </motion.section>
               ))}
             </div>

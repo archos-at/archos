@@ -42,7 +42,8 @@ SKILL_READ_SHAPE = "read_skill"
 
 SYNTHESIS_ANCHOR = (
     "The research budget for this turn is spent; answer now from what you have and say what you could not check. "
-    "Answer in Markdown, with the citations [1], [2] and the '## References' section. No further tool calls."
+    "Answer in the usual form: cite each passage you rely on by its [S…] id inline, and write no sources list. "
+    "No further tool calls."
 )
 
 NO_TOOL_CALLS = "none"
@@ -58,6 +59,7 @@ class RoundState(AgentState):
     synthesis: NotRequired[Annotated[str | None, PrivateStateAttr]]
     executing_round: NotRequired[Annotated[int | None, PrivateStateAttr]]
     cite_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
+    empty_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
 
 
 TURN_FRESH: dict[str, Any] = {
@@ -68,6 +70,7 @@ TURN_FRESH: dict[str, Any] = {
     "synthesis": None,
     "executing_round": None,
     "cite_asked": None,
+    "empty_asked": None,
 }
 
 
@@ -83,7 +86,7 @@ def round_of(messages: list[Any]) -> tuple[AIMessage | None, set[str]]:
 
 def turn_input_tokens() -> int:
     tracker = cost_tracker_var.get()
-    return 0 if tracker is None else tracker.prompt_tokens
+    return 0 if tracker is None else tracker.prompt_tokens - tracker.cached_tokens
 
 
 def tool_call_shape(messages: list[Any], *, limit: int = 24) -> list[str]:
@@ -171,9 +174,9 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         if not ran:
             return update
         conclusion = assistant_checkpoint(response)
-        searched = emit_retrieval(ran, round_index=round_index, conclusion=conclusion)
+        announced = emit_retrieval(ran, round_index=round_index, conclusion=conclusion)
         record = record_round_announcement(round_index=round_index, calls=ran, conclusion=conclusion)
-        update["retrieval_round"] = round_index + (1 if searched else 0)
+        update["retrieval_round"] = round_index + (1 if announced else 0)
         update["executing_round"] = round_index if is_retrieval_round(ran) else None
         if record is not None:
             update["retrieval_rounds"] = [*state.get("retrieval_rounds", []), record]

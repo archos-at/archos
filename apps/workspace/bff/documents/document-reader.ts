@@ -19,9 +19,8 @@ const SETTLED: ReadonlySet<string> = new Set(UNSCREENED_SETTLED_STATUSES)
 
 export function hasPassedScreening(row: ScreeningFacts): boolean {
   if (row.status === 'quarantined') return false
-  if (row.authoredBy !== 'user') return true
   if ((row.screenedHash ?? null) !== (row.contentHash ?? null)) return false
-  return verdictPasses(row)
+  return row.authoredBy !== 'user' || verdictPasses(row)
 }
 
 export function verdictPasses(row: Pick<ScreeningFacts, 'status' | 'screeningOutcome'>): boolean {
@@ -41,10 +40,20 @@ export interface VersionScreeningFacts {
 
 export function versionBytesPassedScreening(document: ScreeningFacts, version: VersionScreeningFacts): boolean {
   if (!hasPassedScreening(document)) return false
-  if (document.authoredBy !== 'user' || !ITEM_BYTES_STATES.has(version.state)) return true
+  if (!ITEM_BYTES_STATES.has(version.state)) return true
   const held = version.contentHash ?? null
   const ownVerdict = held !== null && held === (version.screenedHash ?? null)
   return ownVerdict || held === (document.screenedHash ?? null)
+}
+
+export type BytesSupplier = 'agent' | 'person'
+
+export function screenedHashAtWrite(
+  document: Pick<ScreeningFacts, 'authoredBy'>,
+  supplier: BytesSupplier,
+  contentHash: string | null,
+): string | null {
+  return supplier === 'agent' && document.authoredBy !== 'user' ? contentHash : null
 }
 
 export function isHeldAtRest(row: ScreeningFacts): boolean {
@@ -71,12 +80,15 @@ export type DocumentReader =
       readonly reviewedProjectIds: readonly string[]
       readonly reviewsOfficeShelf?: boolean
     }
-  | { readonly kind: 'screened-only' }
+  | { readonly kind: 'screened-only'; readonly userId?: string }
   | { readonly kind: 'internal'; readonly why: InternalDocumentRead }
 
 export const memberReader = (userId: string): ShelfReader => ({ kind: 'member', userId })
 export const REVIEWER_READER: ShelfReader = { kind: 'reviewer' }
 export const SCREENED_ONLY = { kind: 'screened-only' } as const satisfies DocumentReader
+export type ScreenedReader = Extract<DocumentReader, { kind: 'screened-only' }>
+export const screenedFor = (userId: string | undefined): ScreenedReader =>
+  userId ? { kind: 'screened-only', userId } : SCREENED_ONLY
 export const internalRead = (why: InternalDocumentRead): DocumentReader => ({ kind: 'internal', why })
 
 export interface ReadableFacts extends ScreeningFacts {
@@ -110,7 +122,7 @@ export function mayReadDocument(row: ReadableFacts, reader: DocumentReader): boo
   }
 }
 
-export type ListingReader = ShelfReader | typeof SCREENED_ONLY
+export type ListingReader = ShelfReader | ScreenedReader
 
 export function keepReadable<T extends ScreeningFacts & { createdBy: string }>(rows: T[], reader: ListingReader): T[] {
   return rows.filter(

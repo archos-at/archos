@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-17
+fixes:
+  - >
+    „Offen“ in the derivation no longer lists an RIS lookup for the act that a cited source's binding record already names,
+    such as „WBTV 2023, LGBl. 14/2024“ on the OIB-Richtlinie 2.

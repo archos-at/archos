@@ -27,7 +27,7 @@ export default function InboxDevPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <NormDialogProvider dialog={NormDialog}>
       <main
         data-testid="inbox-preview"

@@ -182,11 +182,13 @@ function record(gate: string, name: string, status: Check["status"], detail: str
 function env(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
-    console.error(`${name} is not set (see the header of scripts/inbound-mail-smoke.ts).`);
+    console.error(`${name} is not set (docs/deployment/project-mail-runbook.md, section 8).`);
     process.exit(2);
   }
   return value;
 }
+
+const inRunbook = (gate: string): string => `docs/deployment/project-mail-runbook.md, section 8, gate ${gate}.`;
 
 const MANUAL: Array<[string, string]> = [
   [
@@ -199,56 +201,23 @@ const MANUAL: Array<[string, string]> = [
       "the rule INBOUND_MAIL_LOCAL_PART@INBOUND_MAIL_DOMAIN matched. A permanent 5xx here means subaddressing does not " +
       "reach the subdomain's rule: stop, and take the fallback (a dedicated mail domain with an apex catch-all, ADR-0138).",
   ],
-  [
-    "G1",
-    "From a mailbox of a domain that signs DKIM (and whose DMARC is published), send a mail with one PDF to " +
-      "INBOUND_MAIL_TEST_ADDRESS, after G4's unpause: the inbound-mail entitlement is on for the test office " +
-      "only, so no customer office has an address yet. Expect it held in the test project within a minute, with a verified sender trust " +
-      "(`*_verified`) and the signed " +
-      "headers listed in its details: DKIM survives Cloudflare into message.raw.",
-  ],
-  [
-    "G2",
-    "Cloudflare dashboard: create a throwaway Worker whose email handler is `throw new Error('gate')`, and a " +
-      "literal rule for INBOUND_MAIL_TEST_ADDRESS itself → that Worker (a literal rule for a subaddress takes " +
-      "precedence over the base rule). Send a mail to the test address; the sending server must report a temporary " +
-      "failure (4xx) and keep retrying. Delete that rule, so the address falls back to the real rule; the retry " +
-      "must arrive in the test project. Delete the throwaway Worker. Record the date.",
-  ],
-  [
-    "G3",
-    "Send a ~24 MiB mail through real SMTP (accepted) and a ~26 MiB one (refused by Cloudflare at SMTP time). " +
-      "`signed --run` covers the BFF's and the edge's limits and a truncated body.",
-  ],
+  ["G1", inRunbook("G1")],
+  ["G2", inRunbook("G2")],
+  ["G3", inRunbook("G3")],
   [
     "G4",
     "With inboundMailPaused: true promoted: `signed --run --expect-paused` (the BFF answers 503) and one real " +
       "mail (the sender reports a temporary failure). Set it false, promote, and the retried mail arrives.",
   ],
-  [
-    "G5",
-    "Send one 25 MiB mail through real SMTP. Workers → the script → Metrics: CPU time and errors for that " +
-      "invocation. An `exceededCpu` or memory error blocks launch; there is no fallback (DECISION D19).",
-  ],
-  [
-    "G6",
-    "`malware --run` posts EICAR and a limit-exceeding archive. Among the held mail the EICAR part must be " +
-      "'infected' and the archive part 'failed', never 'clean'; neither may be filed; the original download of " +
-      "the EICAR mail must be refused. Stop freshclam for 49 h on a staging clamd (or point it at an old " +
-      "database) and confirm a scan answers 'failed' (stale-signatures). Known gap: clamd scans a zip member " +
-      "only up to MaxFileSize and answers OK without an alert (ADR-0157).",
-  ],
+  ["G5", inRunbook("G5")],
+  ["G6", inRunbook("G6")],
   [
     "G7",
     "`cloudflare` checks it: the one literal rule INBOUND_MAIL_LOCAL_PART@INBOUND_MAIL_DOMAIN → the Worker, the " +
       "RFC 2142 forwards postmaster@ and abuse@ (Pulumi's, to inboundMailOperatorAddress), and no other rule on the receiving domain.",
   ],
   ["G8", "After any COMPATIBILITY_DATE bump (platform/inbound-mail.ts): G1 and G2 again."],
-  [
-    "G9",
-    "Export a pilot office's real project mail (an Outlook archive as .eml or mbox) and run `dkim-share` on it. " +
-      "Record the aligned share: it is the share of senders whose mail will carry a verified trust label and can be followed.",
-  ],
+  ["G9", inRunbook("G9")],
 ];
 
 function plan(): void {

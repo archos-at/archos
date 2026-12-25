@@ -22,7 +22,6 @@ export const bim: typeof en.bim = {
     title: 'Noch kein IFC-Modell',
     description:
       'Laden Sie in der Ablage eine .ifc-Datei hoch. {productName} liest die Struktur ein, macht das Gebäude im Chat abfragbar und zeigt es hier in 3D.',
-    action: 'Dateien öffnen',
   },
   status: {
     pending: 'In Warteschlange',
@@ -52,6 +51,8 @@ export const bim: typeof en.bim = {
   health: {
     title: 'Modellprüfung',
     score: 'Modellqualität {score}/100',
+    scoreRule:
+      'Unter {errorFreeMinimum} Punkten ist mindestens ein Fehler offen. Je mehr Bauteile ein Befund betrifft, desto mehr Punkte kostet er.',
     clean:
       'In diesen Prüfpunkten wurden keine Auffälligkeiten gefunden. Bei den geprüften Bauteilen ist jedes verortet, eindeutig identifiziert und benannt.',
     showElements: 'Bauteile zeigen',
@@ -112,7 +113,6 @@ export const bim: typeof en.bim = {
     unnamed: '(ohne Namen)',
   },
   properties: {
-    none: 'Wählen Sie ein Bauteil, um seine Eigenschaften zu sehen.',
     identity: 'Identität',
     globalId: 'GlobalId',
     ifcType: 'IFC-Typ',
@@ -122,6 +122,7 @@ export const bim: typeof en.bim = {
     storey: 'Geschoß',
     materials: 'Materialien',
     classifications: 'Klassifikationen',
+    quantities: 'Mengen',
     loadFailed: 'Das Bauteil konnte nicht geladen werden.',
   },
   compare: {
@@ -181,6 +182,7 @@ export const bim: typeof en.bim = {
     },
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
+      byUnknown: 'Bestätigt am {when}',
       stale: 'Ältere Fassung',
       staleHint:
         'Diese Bestätigung wurde gegen eine frühere Fassung des Modells abgegeben. Sie bleibt als Eintrag erhalten, gilt aber nicht für die aktuelle Fassung.',
@@ -232,8 +234,9 @@ export const bim: typeof en.bim = {
       '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} erfüllt/nicht erfüllt/nicht entscheidbar',
     trend: {
       broken: 'neu nicht erfüllt',
-      undecidable: 'nicht mehr entscheidbar (Wert im Modell entfallen)',
+      undecidable: 'jetzt nicht entscheidbar',
       moved: 'weiterhin nicht erfüllt, andere Anzahl',
+      gone: 'nichts mehr zu prüfen',
       decidable: 'jetzt entscheidbar und erfüllt',
       resolved: 'jetzt erfüllt',
     },
@@ -281,10 +284,16 @@ export const bim: typeof en.bim = {
       Length: 'Länge',
       Width: 'Breite',
       Height: 'Höhe',
+      GrossArea: 'Bruttofläche',
+      NetArea: 'Nettofläche',
+      Perimeter: 'Umfang',
+      Depth: 'Tiefe',
+      Thickness: 'Dicke',
     },
     elements: 'Bauteile',
     missing: 'Bauteile ohne Wert für diese Menge: {count}.',
     rowMissing: '({count} ohne Wert)',
+    withoutValue: 'Ohne Wert',
     empty: 'Kein Bauteil führt diese Menge.',
     failed: 'Die Massenermittlung konnte nicht berechnet werden.',
   },
@@ -314,6 +323,7 @@ export const bim: typeof en.bim = {
     revision: 'Fassung {index}',
     latest: 'Aktuell',
     compare: 'Mit {previous} vergleichen',
+    openErrors: '{count} Fehler offen',
     noDelta: 'Für diese Fassung liegen keine vergleichbaren Kennzahlen vor.',
     delta: {
       elements: 'Bauteile',
@@ -332,6 +342,11 @@ export const bim: typeof en.bim = {
     failed: 'Der Link konnte nicht kopiert werden',
   },
   stage: {
+    isolatedClass: 'Nur {class} ({count})',
+    isolatedOne: 'Nur {name}',
+    isolatedSome: 'Nur {count} Bauteile',
+    isolatedClear: 'Rest wieder zeigen',
+    boxed: 'Box um {name}',
     home: 'Ganzes Modell einpassen',
     back: 'Letzte Änderung rückgängig machen',
     views: 'Ansicht',
@@ -363,6 +378,10 @@ export const bim: typeof en.bim = {
           'Das Modell wurde nicht vollständig geladen und nicht auf dem Gerät gespeichert. Sie können es jederzeit erneut laden, am besten mit besserem Empfang.',
       },
     },
+    picks: {
+      count: '{count} Bauteile',
+      clear: 'Auswahl aufheben',
+    },
     selection: {
       close: 'Schließen',
       loading: 'Wird geladen…',
@@ -376,21 +395,42 @@ export const bim: typeof en.bim = {
   viewer: {
     canvasLabel: '3D-Ansicht des IFC-Modells',
     keyboardHint:
-      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
+      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein, die Kontextmenütaste oder Umschalt mit F10 öffnet die Aktionen für das gewählte Bauteil. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Mit der Maus wählt Umschalt-Klick weitere Bauteile, Ziehen mit gedrückter Befehls- oder Strg-Taste alles in einem Rahmen. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
     xray: 'Durchsichtig',
     xrayHint: 'Zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
-    xrayNeedsTarget:
-      'Durchsichtig — zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
+    xrayNeedsTarget: 'Erst ein Bauteil wählen',
     view: {
       iso: 'Frei',
-      top: 'Grundriss',
+      top: 'Draufsicht',
       north: 'Nord',
       south: 'Süd',
       east: 'Ost',
       west: 'West',
     },
+    north: {
+      letter: 'N',
+      true: 'Nordpfeil, geografisch Nord',
+      project: 'Nordpfeil, Projektnord',
+    },
+    cube: {
+      top: 'Oben',
+      north: 'N',
+      south: 'S',
+      east: 'O',
+      west: 'W',
+    },
     projection: {
       parallel: 'Parallel',
+    },
+    planExport: {
+      pdf: 'Grundriss als PDF speichern',
+      action: 'Grundriss als DXF speichern',
+      failed: 'Der Grundriss konnte nicht gezeichnet werden',
+    },
+    sectionExport: {
+      pdf: 'Schnitt als PDF speichern',
+      dxf: 'Schnitt als DXF speichern',
+      failed: 'Der Schnitt konnte nicht gezeichnet werden',
     },
     capture: {
       action: 'Bild speichern',
@@ -399,21 +439,35 @@ export const bim: typeof en.bim = {
     section: {
       toggle: 'Schnitt',
       height: 'Schnitthöhe',
+      depth: 'Schnitttiefe',
       metres: '{value} m',
+      aboveFloor: 'Schnitt {value}',
+      aboveFloorLong: 'Schnitt {value} m über Geschoß',
       down: 'Blick nach unten',
       up: 'Blick nach oben',
+    },
+    walk: {
+      start: 'Auf einen Boden klicken, um dort zu stehen',
+      startTouch: 'Auf einen Boden tippen, um dort zu stehen',
+      standing: 'Ziehen zum Umsehen · W A S D zum Gehen · Esc beendet',
+      map: 'Lageplan des Geschoßes · klicken, um dorthin zu gehen',
     },
     measure: {
       toggle: 'Messen',
       horizontal: 'horizontal',
       vertical: 'vertikal',
       first: 'Ersten Punkt anklicken',
-      second: 'Zweiten Punkt anklicken · Esc bricht ab',
+      second: 'Nächsten Punkt anklicken · der erste Punkt schließt die Fläche · Esc beendet',
       firstTouch: 'Ersten Punkt antippen',
-      secondTouch: 'Zweiten Punkt antippen · „Messen“ beendet',
+      secondTouch: 'Nächsten Punkt antippen · der erste schließt die Fläche · „Messen“ beendet',
       clear: 'Messungen löschen',
       count: '{count} Messungen',
       countOne: '1 Messung',
+      total: 'Summe {value}',
+      chip: {
+        first: 'Ersten Punkt anklicken',
+        second: 'Nächsten Punkt anklicken',
+      },
     },
     unavailable: {
       title: 'Die 3D-Ansicht konnte nicht geladen werden',
@@ -471,13 +525,59 @@ export const bim: typeof en.bim = {
     failed: 'Die Modelle dieses Projekts konnten nicht geladen werden.',
     openAria: 'Modell {name} öffnen',
   },
+  search: {
+    open: 'Suchen',
+    placeholder: 'Bauteil, Raum, Geschoß oder Kennzeichen suchen…',
+    empty: 'Nichts gefunden.',
+    isolateAll: 'Alle {count} isolieren',
+    more: '{count} weitere – genauer suchen',
+  },
+  classes: {
+    Wall: 'Wände',
+    Door: 'Türen',
+    Window: 'Fenster',
+    Slab: 'Decken',
+    Column: 'Stützen',
+    Beam: 'Träger',
+    Stair: 'Treppen',
+    Railing: 'Geländer',
+    Roof: 'Dächer',
+    Space: 'Räume',
+    Covering: 'Bekleidungen',
+    CurtainWall: 'Vorhangfassaden',
+    FurnishingElement: 'Möbel',
+    Member: 'Stäbe',
+    Plate: 'Platten',
+    other: 'Bauteile vom Typ {type}',
+  },
+  menu: {
+    selectClass: 'Alle {class} auswählen ({count})',
+    focus: 'Heranzoomen',
+    unisolate: 'Rest wieder zeigen',
+    cutHere: 'Auf dieser Höhe schneiden',
+    removeSection: 'Schnitt entfernen',
+    box: 'Box um Auswahl',
+    removeBox: 'Box entfernen',
+    stopMeasuring: 'Messen beenden',
+  },
   view: {
-    tools: 'Messen, schneiden und anmerken',
+    tools: 'Messen, schneiden, begehen und anmerken',
     place: 'Blick auf das Modell',
     measure: 'Messen',
     section: 'Schnitt',
     annotate: 'Anmerkung',
+    walk: 'Begehen',
+    hint: {
+      measure: 'Strecken und Flächen am Modell, Punkt für Punkt',
+      section: 'Das Gebäude waagrecht aufschneiden',
+      walk: 'In Augenhöhe durch das Gebäude gehen',
+      annotate: 'Eine Anmerkung an das Modell setzen',
+    },
+    ask: 'Fragen',
     properties: 'Eigenschaften',
+    mode: 'Grundriss oder 3D',
+    plan: 'Grundriss',
+    model: '3D',
   },
   details: {
     structure: 'Struktur',
@@ -578,6 +678,8 @@ export const bim: typeof en.bim = {
         'Es waren mehr Bauteile ausgewählt, als eine Anmerkung fasst; die ersten 500 bleiben.',
       visibilityDropped:
         'Zu viele Bauteile waren aus- oder eingeblendet; die Anmerkung zeigt das ganze Modell.',
+      boxDropped:
+        'Die Box wird mit der Anmerkung nicht gespeichert; später geöffnet zeigt sie auch das Modell rundherum.',
       noSnapshot:
         'Von dieser Ansicht ließ sich kein Bild machen; die Anmerkung ist ohne Bild gesetzt.',
       loadFailed: 'Die Anmerkungen konnten nicht geladen werden.',

@@ -1,6 +1,6 @@
 # The data-flow register
 
-Decision: [ADR-0161](../adr/0161-every-outbound-flow-is-a-row-in-one-data-flow-register.md).
+Decision: ADR-0161.
 
 Every place data leaves our cluster is one row in `configs/subprocessors/`: which
 processor, which data, for what purpose, where it is processed, on which transfer
@@ -23,7 +23,7 @@ is still open before the annex can be signed.
 
 ## The ratchet
 
-`scripts/check_data_flow_register.py` (the `data-flow-register` pre-commit hook,
+`ci/checks/check_data_flow_register.py` (the `data-flow-register` pre-commit hook,
 and `tests/test_data_flow_register.py` in the backend suite) reads every file that
 ships or deploys: the whole of `apps/`, `packages/`, `deploy/` and `configs/`
 (the website, the CMS, Helm and `ifc-spatial-py` included), plus Compose,
@@ -37,7 +37,7 @@ and that no file names:
 | A default model id (`DICTATION_MODEL = "elevenlabs/…"`, `model_name: ${DEFAULT_MODEL:-openai/…}`) | a row's `model_vendors`, or `not-flows.yaml` |
 | A `.hog` file under `deploy/posthog/` | a row's `hog_files` |
 | A destination id in `deploy/posthog/README.md`, whole or cut short (`01a15d7e…`) | a row's `posthog_destinations` (a short id is claimed by a full one it starts), or `not-flows.yaml` |
-| A direct runtime dependency (the `pyproject.toml` of the agent, its packages and `ifc-spatial-py`; the `package.json` of the workspace, the CMS and the website): an SDK reaches its vendor's default host with no URL in our code | a row's `sdks` (`py:<name>` or `js:<name>`), or `not-flows.yaml`'s `packages`, grouped under the reason it opens no flow of its own |
+| A direct runtime dependency (every `pyproject.toml`, `package.json` and `Cargo.toml` under `apps/` and `packages/`, and the root `pyproject.toml`): an SDK reaches its vendor's default host with no URL in our code | a row's `sdks` (`py:<name>`, `js:<name>` or `rs:<name>`), or `not-flows.yaml`'s `packages`, grouped under the reason it opens no flow of its own |
 | A latent row's `activation_config` pattern in a config under `configs/` | nothing: the vendor must become `active` first |
 
 Every row must name at least one thing the scan finds (`hosts`, `env`,
@@ -71,12 +71,11 @@ Serper, Jina, Weights & Biases, LangSmith, Anthropic and Gemini
 direct. Its `activation_env` names the variables that would switch it on, and
 `activation_files` the files they read.
 `agent.common.data_flow_register.assert_no_latent_vendor` runs when each Python
-process starts (both web roles, the job worker, the ingest worker) and refuses to
+process starts (both web roles, the job worker, the folder-cards worker) and refuses to
 start a deployment people sign in to (`REQUIRE_AUTH=true`) while one of them is
 set to anything but empty, `0`, `false`, `no` or `off`, or one of its files exists. To use such a vendor,
 set its row to `active` with the copy the page needs, which lists it publicly,
-and the boot passes. A latent row whose switch no process can see (Datadog's
-browser SDK, injected by an overlay) says why in `no_boot_check`.
+and the boot passes.
 
 Beside it, `agent.common.residency.assert_residency` runs in the same three
 places. With `RESIDENCY_CELL` set it refuses a cell `configs/residency/cells.yaml`
@@ -98,7 +97,6 @@ cannot ship unlisted.
 
 | Field | Values |
 |---|---|
-| `kind` | `processor` |
 | `status` | `active` (in use), `conditional` (only when an office or the operator configures it), `latent` (refused at boot) |
 | `name`, `entity_country`, `processing_countries` | the legal entity, its seat, where the data is processed (ISO 3166, or `various`/`global`) |
 | `transfer` | `eea` (no third-country transfer), `eu_storage_us_access` (stored in the EU by a US group), `third_country`. The page renders the safeguard from it |
@@ -120,9 +118,9 @@ person's review, with a release note.
 
 ## Adding a flow
 
-1. Add or extend the row; run `.venv/bin/python scripts/check_data_flow_register.py`
+1. Add or extend the row; run `.venv/bin/python ci/checks/check_data_flow_register.py`
    until it is clean.
-2. Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the
+2. Run `.venv/bin/python scripts/generate/subprocessor_pages.py` and commit the
    two generated files.
 3. If the privacy policy's own paragraphs (section 4, recipients) no longer
    describe the flow, change them in `de.ts` and `en.ts` too; the spec
@@ -132,17 +130,18 @@ person's review, with a release note.
 ## Known gaps
 
 - No run deletes an organization as a whole. The annex's last section lists each
-  store that keeps an office's text after its contract ends (design §6.6).
+  store that keeps an office's text after its contract ends.
 - Error tracking (the PostHog SDKs) and the BFF's request spans are not redacted
   like the logs are: an exception message that names a document reaches PostHog
   and, as an issue title, the error-tracking alert in Slack (`slack.yaml`).
-- `contract` is `unknown` for every processor we have a contract with: the
+- `contract` is `unknown` for every processor we have a contract
+  with, except Google Workspace (`terms`): the
   register does not yet record which DPAs are signed. `agreement` says what
   each vendor offers and how to conclude it; setting `contract` to `dpa` or
   `terms` is a person's statement that it was done.
 - The scan reads files. A recipient that exists only as data is invisible to
   it: an office's own AI endpoint is a base URL in the database
   (`byok-endpoint.yaml`, listed by hand with `no_signal`), and a tool the
-  company uses outside the product (its mailbox, CRM, accounting) is in no
+  company uses outside the product (accounting, for example) is in no
   file at all. [`vendor-audit-2026-11.md`](vendor-audit-2026-11.md) lists
   those.

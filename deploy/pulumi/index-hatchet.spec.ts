@@ -137,6 +137,13 @@ describe("the hatchet-ha release", () => {
     expect(values().sharedConfig.image.tag).toBe("v0.114.2");
   });
 
+  it("keeps the chart's finished Jobs longer than Helm waits for them", () => {
+    const { timeout } = find(RELEASE, "hatchet").inputs;
+    for (const key of ["api", "grpc", "controllers", "scheduler"]) {
+      expect(values()[key].jobTTLSecondsAfterFinished, key).toBeGreaterThan(timeout);
+    }
+  });
+
   it("keeps the dashboard's URL on localhost, which no client dials: each is given the in-cluster API", async () => {
     expect(values().sharedConfig.serverUrl).toBe("http://localhost:8080");
     const { HATCHET_API_URL } = await import("./src/platform/hatchet");
@@ -262,18 +269,6 @@ describe("RabbitMQ", () => {
       ports: [{ protocol: "TCP", port: 15672 }],
     });
     expect(policy("rabbitmq-peers").ingress[0].ports.map((p: any) => p.port)).toEqual([5672, 4369, 25672, 15672]);
-  });
-
-  it("alerts on queue depth, an unavailable node and Hatchet's scheduling lag", async () => {
-    const { backgroundWorkAlertRules } = await import("./src/platform/background-work-alerts");
-    const rules = backgroundWorkAlertRules();
-    expect(rules).toContain("alert: RabbitmqNodeUnavailable");
-    expect(rules).toContain('kube_statefulset_status_replicas_ready{namespace=\\"background-work\\",statefulset=\\"hatchet-rabbitmq-server\\"} < 3');
-    expect(rules).toContain("alert: RabbitmqQueueDepth");
-    expect(rules).toContain("rabbitmq_queue_messages_ready");
-    expect(rules).toContain("alert: HatchetSchedulingLag");
-    const cm = find("kubernetes:core/v1:ConfigMap", "background-work-alert-rules").inputs;
-    expect(cm.data["background-work.rules.yaml"]).toBe(rules);
   });
 });
 

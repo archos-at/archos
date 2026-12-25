@@ -6,7 +6,7 @@ import os
 
 from agent.common.data_flow_register import assert_no_latent_vendor
 from agent.common.residency import assert_residency
-from agent.knowledge.leader_lock import require_direct_dsns
+from agent.knowledge.leader_lock import require_direct_dsn
 
 from . import payload_crypto
 from . import run_ownership
@@ -19,7 +19,20 @@ logger = logging.getLogger(__name__)
 POISON_PAYLOAD_ERROR = "The job payload could not be decrypted or parsed and was quarantined."
 RETRIES_EXHAUSTED_ERROR = "research worker retries exhausted"
 
-RETIRED_PAYLOAD_KEYS = frozenset({"scheduler_address", "claim_owner", "collection_scope"})
+RETIRED_PAYLOAD_KEYS = frozenset(
+    {
+        "scheduler_address",
+        "claim_owner",
+        "collection_scope",
+        "auth_token",
+        "available_documents",
+        "platform_lessons",
+        "user_info",
+        "clarifier_result",
+        "memory_reflection_enabled",
+        "memory_reflection_llm",
+    }
+)
 
 
 def _replay_kwargs(payload: dict) -> dict:
@@ -108,7 +121,7 @@ async def record_exhausted_verdict(db_url: str, job_id: str) -> None:
 
 def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
-    require_direct_dsns(listen=False)
+    require_direct_dsn()
     assert_no_latent_vendor()
     assert_residency()  # no model call outside the cell's zone (ADR-0167)
     from .research_workflow import run_worker

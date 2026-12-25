@@ -1151,6 +1151,14 @@
             "string",
             "null"
           ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
@@ -1174,7 +1182,8 @@
           "ask": "waiting",
           "finish": "done",
           "fail": "failed",
-          "cancel": "cancelled"
+          "cancel": "cancelled",
+          "salvage": "interrupted"
         }
       },
       "running": {

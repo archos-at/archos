@@ -10,6 +10,9 @@ import type { PageRegion } from '@/shared/page-region'
 import { RegionMarks } from './region-marks'
 import { locatePassage, type HighlightRect } from '../lib/passage-highlight'
 
+import type { PageSize } from '../lib/named-pages'
+import { touchesPart } from '../lib/partial-paint'
+import { pageWidthWithin } from '../lib/pdf-zoom'
 import { detailCovers, detailPlan, rasterFor, sameRaster, visiblePart, type Box } from '../lib/pdf-raster'
 
 import { PageSheet } from './pdf-viewer-atoms'
@@ -32,11 +35,37 @@ function paintedHere(
   return raster !== null && raster.doc === doc && raster.pageNumber === pageNumber
 }
 
+const release = (canvas: HTMLCanvasElement): void => {
+  canvas.width = 0
+  canvas.height = 0
+}
+
+const baseCanvas = (width: number, height: number): HTMLCanvasElement => {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  canvas.setAttribute('aria-hidden', 'true')
+  canvas.dataset.testid = 'pdf-page-base'
+  Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%' })
+  return canvas
+}
+
+const showOnly = (host: HTMLElement, canvas: HTMLCanvasElement | null): void => {
+  for (const child of Array.from(host.children)) {
+    if (child instanceof HTMLCanvasElement && child !== canvas) release(child)
+  }
+  if (canvas) host.replaceChildren(canvas)
+  else host.replaceChildren()
+}
+
 interface PdfPageCanvasProps {
   doc: PDFDocumentProxy
   pageNumber: number
   label: string
+  name?: string
+  size?: PageSize
   targetWidth: number
+  zoom: number
   defaultAspect: number | null
   highlight?: string | null
   highlightColor?: string
@@ -60,7 +89,10 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   doc,
   pageNumber,
   label,
-  targetWidth,
+  name,
+  size,
+  targetWidth: columnWidth,
+  zoom,
   defaultAspect,
   highlight,
   highlightColor,
@@ -80,13 +112,16 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   moving,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const baseHostRef = useRef<HTMLDivElement | null>(null)
   const detailHostRef = useRef<HTMLDivElement | null>(null)
   const textLayerRef = useRef<HTMLDivElement | null>(null)
   const [near, setNear] = useState(false)
   const openedPage = useRef<PDFPageProxy | null>(null)
   const painted = useRef<PaintedRaster | null>(null)
-  const [base, setBase] = useState<{ width: number; height: number } | null>(null)
+  const [sizeRead, setBase] = useState<PageSize | null>(null)
+  const base = size ?? sizeRead
+  const [userUnit, setUserUnit] = useState(1)
+  const targetWidth = pageWidthWithin({ targetWidth: columnWidth, pageWidth: base?.width ?? null, zoom })
   const scale = base && targetWidth > 0 ? targetWidth / base.width : 1
   const paintRef = useRef(onPaint)
   paintRef.current = onPaint
@@ -114,12 +149,9 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   }, [])
 
   useEffect(() => {
-    const canvas = canvasRef.current
+    const host = baseHostRef.current
     if (!near || targetWidth <= 0) {
-      if (canvas) {
-        canvas.width = 0
-        canvas.height = 0
-      }
+      if (host) showOnly(host, null)
       painted.current = null
       const opened = openedPage.current
       openedPage.current = null
@@ -129,6 +161,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
 
     let cancelled = false
     let cancelRender: (() => void) | null = null
+    let offscreen: HTMLCanvasElement | null = null
 
     const run = async (): Promise<void> => {
       const pdfPage = await doc.getPage(pageNumber)
@@ -140,7 +173,8 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
           ? current
           : { width: unscaled.width, height: unscaled.height },
       )
-      if (!canvas) return
+      setUserUnit(pdfPage.userUnit)
+      if (!host) return
 
       const raster = rasterFor({
         width: targetWidth,
@@ -148,21 +182,42 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         dpr: screenRatio(),
         maxPixels: canvasBudget(),
       })
-      if (paintedHere(painted.current, doc, pageNumber) && sameRaster(painted.current, raster)) return
+      const drawn = painted.current
+      const shown = paintedHere(drawn, doc, pageNumber)
+      if (shown && sameRaster(drawn, raster)) return
       const viewport = pdfPage.getViewport({ scale: (targetWidth / unscaled.width) * raster.ratio })
-      painted.current = null
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
+      const canvas = baseCanvas(Math.floor(viewport.width), Math.floor(viewport.height))
+      if (shown) offscreen = canvas
+      else showOnly(host, canvas)
       const tally: OperatorTally | null = paintRef.current ? { operators: 0 } : null
       const started = paintClock()
-      const task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally) : undefined })
-      cancelRender = () => task.cancel()
+      const records = !pdfPage.recordedBBoxes
+      const task = pdfPage.render({
+        canvas,
+        viewport,
+        recordOperations: true,
+        operationsFilter: tally ? countingOperators(tally) : undefined,
+      })
+      cancelRender = () => {
+        task.cancel()
+        if (records) pdfPage.recordedBBoxes = null
+      }
       const finished = await task.promise.then(
         () => true,
         () => false,
       )
-      if (!finished) return
+      cancelRender = null
+      if (!finished) {
+        if (records && !cancelled) pdfPage.recordedBBoxes = null
+        return
+      }
+      if (shown) {
+        if (cancelled) return
+        offscreen = null
+        showOnly(host, canvas)
+      }
       painted.current = { doc, pageNumber, width: canvas.width, height: canvas.height }
+      viewSignal.emit()
       if (tally) {
         const pixels = canvas.width * canvas.height
         paintRef.current?.({ layer: 'base', page: pageNumber, ms: paintClock() - started, operators: tally.operators, pixels })
@@ -183,21 +238,16 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       cancelled = true
       if (timer !== null) window.clearTimeout(timer)
       cancelRender?.()
+      if (offscreen) release(offscreen)
     }
-  }, [doc, pageNumber, targetWidth, near])
+  }, [doc, pageNumber, targetWidth, near, viewSignal])
 
   useEffect(() => {
     const host = detailHostRef.current
     if (!host) return
     let drawn: { region: Box; pageWidth: number } | null = null
     const drop = (): void => {
-      for (const child of Array.from(host.children)) {
-        if (child instanceof HTMLCanvasElement) {
-          child.width = 0
-          child.height = 0
-        }
-      }
-      host.replaceChildren()
+      showOnly(host, null)
       drawn = null
     }
     if (!near || targetWidth <= 0 || !base) {
@@ -236,10 +286,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       }
       if (drawn && detailCovers({ drawn: drawn.region, drawnWidth: drawn.pageWidth, pageWidth: targetWidth, visible })) return
       task?.cancel()
-      if (pending) {
-        pending.width = 0
-        pending.height = 0
-      }
+      if (pending) release(pending)
       const { region, raster } = plan
       const canvas = document.createElement('canvas')
       pending = canvas
@@ -264,7 +311,8 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
             offsetY: -region.y * raster.ratio,
           })
           const tally: OperatorTally | null = paintRef.current ? { operators: 0 } : null
-          task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally) : undefined })
+          const inPart = touchesPart({ boxes: pdfPage.recordedBBoxes, part: region, page: { width: targetWidth, height: pageHeight } })
+          task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally, inPart) : inPart })
           await task.promise
           if (cancelled || pending !== canvas) return
           pending = null
@@ -286,8 +334,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         })
         .catch(() => {
           if (pending === canvas) pending = null
-          canvas.width = 0
-          canvas.height = 0
+          release(canvas)
         })
     }
 
@@ -296,10 +343,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       cancelled = true
       unsubscribe()
       task?.cancel()
-      if (pending) {
-        pending.width = 0
-        pending.height = 0
-      }
+      if (pending) release(pending)
     }
   }, [doc, pageNumber, near, targetWidth, base, frameRef, viewSignal, moving])
 
@@ -371,10 +415,16 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       data-page-width-pt={base?.width}
       data-page-height-pt={base?.height}
       role="group"
-      aria-label={label}
+      aria-label={name ? `${label}, ${name}` : label}
+      className={cn(name && 'mt-6 scroll-mt-6')}
       style={{ width: targetWidth || undefined, height }}
     >
-      <canvas ref={canvasRef} aria-hidden className="block h-full w-full" />
+      {name && (
+        <p aria-hidden data-testid="pdf-page-name" className="text-muted-foreground absolute bottom-full left-0 max-w-full truncate pb-1.5 text-xs font-medium">
+          {name}
+        </p>
+      )}
+      <div ref={baseHostRef} aria-hidden className="absolute inset-0" />
       {/* The sharp part, over the base it sharpens and under the text layer,
           so a selection and the marks still sit on top of it. */}
       <div ref={detailHostRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
@@ -388,7 +438,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         ref={textLayerRef}
         data-testid="pdf-text-layer"
         className="pdf-text-layer"
-        style={{ ['--total-scale-factor' as string]: scale } as CSSProperties}
+        style={{ ['--total-scale-factor' as string]: scale * userUnit } as CSSProperties}
       />
       {regions && <RegionMarks regions={regions} color={highlightColor} ping={ping} />}
       {overlay && <div className="pointer-events-none absolute inset-0 z-20">{overlay}</div>}

@@ -81,3 +81,15 @@ describe('PATCH /api/documents/[id]/folder into a folder that holds the name', (
     expect(await response.json()).toMatchObject({ details: conflict })
   })
 })
+
+describe('PATCH /api/documents/[id]/folder for a document believed to be somewhere', () => {
+  it('passes on where it is believed to be, and answers 409 moved_since when it is not there', async () => {
+    vi.mocked(moveDocumentToFolder).mockResolvedValueOnce({ ok: false, error: 'moved since', movedSince: true })
+
+    const response = await move('plan-1', null, { expectedFolderId: PLANS })
+
+    expect(moveDocumentToFolder).toHaveBeenCalledWith(expect.objectContaining({ folderId: null, expectedFolderId: PLANS }), SESSION, expect.anything())
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ details: { reason: 'moved_since' } })
+  })
+})

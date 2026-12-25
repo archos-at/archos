@@ -74,16 +74,18 @@ const captureIngestFailure = (organizationId: string, ingest: FinishedIngest, se
   if (!window || now - window.startedAt >= FAILURE_CAPTURE_WINDOW_MS) failureWindows.set(reason, { startedAt: now, count: 1 })
   else if (++window.count > FAILURE_CAPTURE_BURST) return
   try {
-    posthog.captureException(new IngestFailedError(`document ingest failed: ${reason}`), undefined, {
-      source: 'bff-ingest-reconcile',
-      organization_id: organizationId,
-      document_id: ingest.documentId,
-      error_reason: reason,
-      error_category: ingest.failureCategory ?? undefined,
-      retryable: ingest.retryable ?? undefined,
-      attempt: ingest.attempt ?? undefined,
-      file_type: fileTypeOf(ingest.filename),
-      settled_by: settledBy,
+    posthog.captureException(new IngestFailedError(`document ingest failed: ${reason}`), {
+      properties: {
+        source: 'bff-ingest-reconcile',
+        organization_id: organizationId,
+        document_id: ingest.documentId,
+        error_reason: reason,
+        error_category: ingest.failureCategory ?? undefined,
+        retryable: ingest.retryable ?? undefined,
+        attempt: ingest.attempt ?? undefined,
+        file_type: fileTypeOf(ingest.filename),
+        settled_by: settledBy,
+      },
     })
   } catch (failure) {
     console.debug('[posthog] could not queue an ingest failure', failure)

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DETAIL_VARIANTS, FOLDERS, mail, messagePart, part, thread } from '@/app/dev/inbound-mail/fixtures'
 import { initialDraft, targetForPath, updateAttachment, updateMessage, type DraftCopy } from './draft'
@@ -7,7 +8,6 @@ import {
   filingSteps,
   folderlessIds,
   keptWithoutFolder,
-  leavesParts,
   openAttachmentIds,
   planLines,
   quickPicks,
@@ -88,7 +88,6 @@ describe('what „Übersicht“ says, part by part', () => {
     expect(lines[3]).toMatchObject({ name: 'Foto_Baustelle.jpg', folder: 'Fotos', newFolder: true, documentType: 'Foto' })
     expect(lines[4]).toMatchObject({ name: 'Bescheid_alt.pdf', why: 'duplicate' })
     expect(lines[6]).toMatchObject({ name: 'Attachment 6', why: 'image' })
-    expect(leavesParts(lines)).toBe(true)
   })
 
   it('says the text stays out once unticked, and a masked text as masked', () => {

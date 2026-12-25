@@ -23,9 +23,11 @@ vi.mock('@/lib/project-intake/service', () => ({
   completeIntake: vi.fn(),
   saveSetupStep: vi.fn(),
 }))
+vi.mock('@/lib/project-intake/proposal-service', () => ({ decideProposal: vi.fn() }))
 
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
-import { createProjectIntakeClient, ProjectIntakeRequestError } from '@/lib/project-intake/client'
+import { RequestError } from '@/lib/api/json-client'
+import { createProjectIntakeClient } from '@/lib/project-intake/client'
 import {
   applyBuildingOperation,
   applyIntakeDecisions,
@@ -34,6 +36,7 @@ import {
   saveSetupStep,
   startIntakeRun,
 } from '@/lib/project-intake/service'
+import { decideProposal } from '@/lib/project-intake/proposal-service'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { GET, POST as start } from './route'
 import { POST as decide } from './decisions/route'
@@ -113,6 +116,7 @@ const VIEW: IntakeView = {
   ],
   derivations: [],
   buildings: [{ id: 'bldg1', name: 'Bauwerk 1' }],
+  proposedBuildings: [],
   canDecide: true,
   canComplete: true,
   readingProgress: {
@@ -146,7 +150,7 @@ describe('POST /api/projects/[id]/intake', () => {
   it('carries the refusal’s reason to the client', async () => {
     vi.mocked(startIntakeRun).mockRejectedValue(new ConflictError('closed', { reason: 'project-closed' }))
     const refused = client.start(PROJECT, { scope: 'new' })
-    await expect(refused).rejects.toBeInstanceOf(ProjectIntakeRequestError)
+    await expect(refused).rejects.toBeInstanceOf(RequestError)
     await expect(refused).rejects.toMatchObject({ status: 409, code: 'CONFLICT', reason: 'project-closed' })
   })
 })
@@ -178,6 +182,17 @@ describe('POST /api/projects/[id]/intake/buildings', () => {
     expect((await send({ action: 'rename', buildingId: 'bldg2', name: '   ' })).status).toBe(400)
     expect((await send({ action: 'remove', buildingId: 'storeys_above_ground' })).status).toBe(400)
     expect((await send({ action: 'merge', buildingId: 'bldg2' })).status).toBe(400)
+    expect((await send({ action: 'confirm', proposalId: 'bldg2' })).status).toBe(400)
+    expect(applyBuildingOperation).not.toHaveBeenCalled()
+    expect(decideProposal).not.toHaveBeenCalled()
+  })
+
+  it('hands a decision on a proposed building to the proposals, never to the building operations', async () => {
+    const proposalId = 'proposal-0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c'
+    vi.mocked(decideProposal).mockResolvedValue({ buildingId: null, intake: VIEW })
+
+    expect(await client.changeBuilding(PROJECT, { action: 'dismiss', proposalId })).toEqual({ buildingId: null, intake: VIEW })
+    expect(decideProposal).toHaveBeenCalledWith(SESSION, PROJECT, { action: 'dismiss', proposalId })
     expect(applyBuildingOperation).not.toHaveBeenCalled()
   })
 

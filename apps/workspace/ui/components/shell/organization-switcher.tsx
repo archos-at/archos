@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react'
 import { ArrowLeftRight, Check } from 'lucide-react'
 import { useAuth } from '@workos-inc/authkit-nextjs/components'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import {
   DropdownMenuItem,
   DropdownMenuSub,
@@ -85,11 +86,13 @@ export function OrganizationSwitcherMenu({
             )}
           </DropdownMenuItem>
         ))}
-        {failed && (
-          <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
-            {t('userMenu.switchOrganizationFailed')}
-          </p>
-        )}
+        <Arrival>
+          {failed && (
+            <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
+              {t('userMenu.switchOrganizationFailed')}
+            </p>
+          )}
+        </Arrival>
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )

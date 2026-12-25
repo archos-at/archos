@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -67,7 +68,7 @@ class TestValidate:
     def test_a_fact_that_cites_anything_but_a_direct_child_is_dropped(self, documents):
         draft = build.validate(_reply(facts=[_fact("Eine Behauptung.", *documents)]), INPUTS)
 
-        assert (draft.key_facts, draft.dropped_facts) == ((), 1)
+        assert draft.key_facts == ()
 
     def test_at_most_eight_facts(self):
         facts = [_fact(f"Fakt {n}.", "Statik.pdf") for n in range(12)]
@@ -81,6 +82,20 @@ class TestValidate:
 
         assert draft.abstract == "Gutachten z. B. zum Brandschutz. Zweiter Satz. Dritter Satz!"
 
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "Pläne für das 1. Obergeschoss, das 2. Obergeschoss und das 3. Obergeschoss des Schulbaus.",
+            "Bescheide vom 12. Mai 2024, vom 3. Juni 2024 und vom 21. Juni 2024 der Baubehörde.",
+            "Angebote für die Fa. Huber, die Fa. Maier und die Fa. Gruber.",
+        ],
+        ids=["ordinals", "dates", "companies"],
+    )
+    def test_a_full_stop_inside_a_sentence_does_not_end_it(self, sentence):
+        draft = build.validate(_reply(abstract=f"{sentence} Stand 2024. Dritter Satz. Vierter Satz."), INPUTS)
+
+        assert draft.abstract == f"{sentence} Stand 2024. Dritter Satz."
+
     def test_the_abstract_and_a_statement_stay_inside_the_contracts_bounds(self):
         draft = build.validate(_reply(abstract="Wort " * 400, facts=[_fact("lang " * 200, "Statik.pdf")]), INPUTS)
 
@@ -90,9 +105,6 @@ class TestValidate:
     def test_no_abstract_is_no_card(self):
         with pytest.raises(ValueError):
             build.validate(_reply(abstract="   "), INPUTS)
-
-    def test_the_abstract_hash_ignores_whitespace(self):
-        assert build.abstract_hash("Ein  Ordner.\n") == build.abstract_hash("Ein Ordner.")
 
 
 class TestPrompt:
@@ -156,6 +168,18 @@ class TestGenerate:
         direct_trace._provider.force_flush()
         (span,) = exporter.get_finished_spans()
         assert span.attributes["langfuse.observation.level"] == "ERROR"
+
+    async def test_a_key_fact_in_another_shape_costs_that_fact_and_not_the_card(self, exporter):
+        fact = _fact("Das Gutachten liegt vor.", "Brandschutz.pdf")
+        garbled = json.dumps({"completionState": "done", "type": "fact"})
+        model = FakeModel(
+            lambda _: {"abstract": "Gutachten.", "key_facts": [garbled, json.dumps(fact), {"statement": "?"}]}
+        )
+
+        generation = await build.generate(INPUTS, model)
+
+        assert generation.reply.abstract == "Gutachten."
+        assert [raw.model_dump() for raw in generation.reply.key_facts] == [fact]
 
     async def test_a_reply_cut_off_at_the_output_cap_is_asked_again_with_twice_the_room(self, exporter):
         model = _CutOff(fits_at=build.MAX_OUTPUT_TOKENS * 2)

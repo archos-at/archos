@@ -3,7 +3,7 @@ import { AI_GENERATOR_NAME } from '@/lib/ai-provenance'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { defaultLocale, isLocale, locales, type Locale } from '@/i18n/config'
 import { translatorFor } from '@/i18n/namespace'
-import { answerExportCopy } from '@/i18n/namespaces/answer-export'
+import { aiDisclosureCopy } from '@/i18n/namespaces/ai-disclosure'
 import { getOrgSettings } from '@/lib/organizations/service'
 
 export const ORGANIZATION_BRANDING_SETTINGS_KEY = 'documentBranding'
@@ -15,7 +15,6 @@ export interface DocumentBrandingTemplate {
   headerWithoutOrganization: string
   footer: string
   prose: string
-  filedFooter: string
   filedProse: string
   disclaimer: string
 }
@@ -45,12 +44,10 @@ export const PLATFORM_DOCUMENT_BRANDING: PlatformDocumentBranding = {
       tagline: 'Die KI-Plattform für Architektur- und Planungsbüros',
       header: 'Erstellt mit {product} für {organization}',
       headerWithoutOrganization: 'Erstellt mit {product}',
-      footer: '{product} · Entwurf, nicht freigegeben',
+      footer: 'Von {product} erstellt',
       prose:
-        'Dieses Dokument hat {product} verfasst. Es ist ein Arbeitsstand und keine ' +
-        'Freigabe: Die fachliche Verantwortung für den Inhalt trägt die Person, die ihn ' +
-        'freigibt — vorher trägt sie niemand.',
-      filedFooter: 'Von {product} erstellt',
+        'Dieses Dokument hat {product} verfasst. Die fachliche Verantwortung für den Inhalt ' +
+        'trägt die Person, die es freigibt; vorher trägt sie niemand.',
       filedProse:
         'Dieses Dokument hat {product} verfasst. Die Person, die es im Projekt abgelegt ' +
         'hat, hat es damit freigegeben und trägt die fachliche Verantwortung für den Inhalt.',
@@ -62,12 +59,10 @@ export const PLATFORM_DOCUMENT_BRANDING: PlatformDocumentBranding = {
       tagline: 'The AI platform for architecture and planning practices',
       header: 'Created with {product} for {organization}',
       headerWithoutOrganization: 'Created with {product}',
-      footer: '{product} · Draft, not approved',
+      footer: 'Created by {product}',
       prose:
-        '{product} wrote this document. It is a working draft and not an approval: ' +
-        'responsibility for its content rests with the person who approves it, and until ' +
-        'then it rests with nobody.',
-      filedFooter: 'Created by {product}',
+        '{product} wrote this document; responsibility for its content rests with the ' +
+        'person who approves it, and until then with nobody.',
       filedProse:
         '{product} wrote this document. The person who filed it in the project signed it ' +
         'off by doing so and is responsible for its content.',
@@ -83,7 +78,6 @@ const templateOverrideSchema = z.object({
   headerWithoutOrganization: z.string().optional(),
   footer: z.string().optional(),
   prose: z.string().optional(),
-  filedFooter: z.string().optional(),
   filedProse: z.string().optional(),
   disclaimer: z.string().optional(),
 })
@@ -125,6 +119,26 @@ function fillTemplate(template: string, values: TemplateValues): string {
   )
 }
 
+function aiDisclosureOf(locale: Locale, organization: string | undefined): string {
+  const disclose = translatorFor(aiDisclosureCopy, locale)
+  return organization ? disclose('withOrganization', { organization }) : disclose('withoutOrganization')
+}
+
+export type DocumentOpening = Pick<DocumentBranding, 'headerLine' | 'aiDisclosure'>
+
+export function platformOpenings(product: string, organization: string): DocumentOpening[] {
+  return locales.flatMap((locale) => {
+    const { header, headerWithoutOrganization } = PLATFORM_DOCUMENT_BRANDING.copy[locale]
+    return [
+      { template: header, named: organization },
+      { template: headerWithoutOrganization, named: undefined },
+    ].map(({ template, named }) => ({
+      headerLine: fillTemplate(template, { product, organization: named }),
+      aiDisclosure: aiDisclosureOf(locale, named).replaceAll(PRODUCT_NAME, product),
+    }))
+  })
+}
+
 interface OrganizationBrandingSettings {
   override: DocumentBrandingOverride | null
   defaultLocale: Locale | null
@@ -160,12 +174,6 @@ async function readOrganizationBrandingSettings(
   }
 }
 
-export async function loadOrganizationBrandingOverride(
-  organizationId: string | null | undefined,
-): Promise<DocumentBrandingOverride | null> {
-  return (await readOrganizationBrandingSettings(organizationId)).override
-}
-
 export interface ResolveDocumentBrandingInput {
   organizationId?: string | null
   organizationName?: string | null
@@ -182,7 +190,6 @@ export async function resolveDocumentBranding(
   const template = branding.copy[locale] ?? branding.copy[defaultLocale]
 
   const organization = input.organizationName?.trim()
-  const disclose = translatorFor(answerExportCopy, locale, 'aiDisclosure')
   const values: TemplateValues = { product: template.productName, organization }
 
   return {
@@ -192,13 +199,11 @@ export async function resolveDocumentBranding(
       organization ? template.header : template.headerWithoutOrganization,
       values,
     ),
-    footerLine: fillTemplate(input.filed ? template.filedFooter : template.footer, values),
+    footerLine: fillTemplate(template.footer, values),
     prose: fillTemplate(input.filed ? template.filedProse : template.prose, values),
     disclaimer: fillTemplate(template.disclaimer, values),
     logo: branding.logo,
     aiGeneratorName: AI_GENERATOR_NAME,
-    aiDisclosure: organization
-      ? disclose('withOrganization', { organization })
-      : disclose('withoutOrganization'),
+    aiDisclosure: aiDisclosureOf(locale, organization),
   }
 }

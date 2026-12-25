@@ -462,16 +462,6 @@ def test_a_class_set_by_a_decorator_reaches_the_awaited_work():
     assert pl.current_class() == pl.INTERACTIVE
 
 
-def test_a_job_priority_maps_to_its_class():
-    assert pl.class_for_priority("bulk") == pl.BULK
-    assert pl.class_for_priority("interactive") == pl.INTERACTIVE
-    assert pl.class_for_priority(None) == pl.INTERACTIVE
-    with pl.priority_scope("bulk"):
-        assert pl.current_class() == pl.BULK
-    with pl.provider_class(pl.BULK), pl.priority_scope(None):
-        assert pl.current_class() == pl.BULK  # a job naming no priority leaves its caller's class
-
-
 def test_acquire_without_a_class_reads_the_tasks_class(store):
     with pl.provider_class(pl.RESEARCH):
         lease = pl.acquire()

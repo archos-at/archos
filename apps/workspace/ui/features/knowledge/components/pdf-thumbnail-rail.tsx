@@ -9,11 +9,13 @@ import { PageSheet, PageThumbnailButton } from './pdf-viewer-atoms'
 
 const THUMB_WIDTH = 84
 const MAX_PIXEL_RATIO = 2
+const TALLEST_THUMB = 1.6
 const PRERENDER_MARGIN = '200% 0px'
 
 export interface PdfThumbnailRailProps {
   doc: PDFDocumentProxy
   pages: readonly number[]
+  names: readonly string[] | null
   currentPage: number
   defaultAspect: number | null
   onSelect: (page: number) => void
@@ -23,6 +25,7 @@ export interface PdfThumbnailRailProps {
 export const PdfThumbnailRail: FC<PdfThumbnailRailProps> = ({
   doc,
   pages,
+  names,
   currentPage,
   defaultAspect,
   onSelect,
@@ -57,8 +60,9 @@ export const PdfThumbnailRail: FC<PdfThumbnailRailProps> = ({
           key={number}
           data-thumb={number}
           number={number}
+          name={names?.[number - 1]}
           current={number === currentPage}
-          aria-label={t('viewer.pageLabel', { page: number })}
+          aria-label={[t('viewer.pageLabel', { page: number }), names?.[number - 1]].filter(Boolean).join(', ')}
           onClick={() => onSelect(number)}
         >
           <Thumbnail doc={doc} pageNumber={number} defaultAspect={defaultAspect} railRef={railRef} />
@@ -111,7 +115,7 @@ const Thumbnail: FC<{
       const ratio = Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
       const viewport = page.getViewport({ scale: (THUMB_WIDTH / base.width) * ratio })
       canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
+      canvas.height = Math.floor(Math.min(viewport.height, canvas.width * TALLEST_THUMB))
       const task = page.render({ canvas, viewport })
       cancelRender = () => task.cancel()
       await task.promise.catch(() => {})
@@ -123,7 +127,7 @@ const Thumbnail: FC<{
     }
   }, [doc, pageNumber, near])
 
-  const effective = aspect ?? defaultAspect ?? Math.SQRT2
+  const effective = Math.min(aspect ?? defaultAspect ?? Math.SQRT2, TALLEST_THUMB)
   return (
     <PageSheet ref={sheetRef} className="mx-auto" style={{ width: THUMB_WIDTH, height: THUMB_WIDTH * effective }}>
       <canvas ref={canvasRef} aria-hidden className="block h-full w-full" />

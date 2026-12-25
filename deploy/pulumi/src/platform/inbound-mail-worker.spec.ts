@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as workerModule from "./inbound-mail-worker.js";
 import worker, {
   BFF_TIMEOUT_MS,
   ENVELOPE_FROM_HEADER,
@@ -99,6 +100,14 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("the Worker module", () => {
+  it("exports only its handler and plain strings and numbers: Cloudflare reads any other named export as an entrypoint", () => {
+    const { default: _handler, ...named } = workerModule;
+    const entrypoints = Object.entries(named).filter(([, value]) => typeof value !== "string" && typeof value !== "number");
+    expect(entrypoints.map(([name]) => name)).toEqual([]);
+  });
 });
 
 describe("inbound mail worker: the contract file", () => {

@@ -20,14 +20,19 @@ import {
 import {
   clampCut,
   defaultCameraState,
+  defaultCut,
   type BimCameraView,
   type BimSection,
   type BimViewerCameraState,
 } from '../lib/viewer-camera'
-import { addMeasurement, type Measurement } from '../lib/viewer-measure'
+import { addMeasurement, type Measured } from '../lib/viewer-measure'
+import { modeOf } from '../lib/plan-mode'
+import { extentOf, sectionFacing, type Extent } from '../lib/section-axis'
+import { NO_PICKS, gatherPicks, togglePick, type PickStep } from '../lib/model-picks'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
+import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
 
-const EMPTY_MEASUREMENTS: readonly Measurement[] = []
+const EMPTY_MEASUREMENTS: readonly Measured[] = []
 
 export interface UseModelViewportOptions {
   sourceUrl: string | null
@@ -48,16 +53,26 @@ export interface UseModelViewportOptions {
 export interface ModelMeasuring {
   active: boolean
   pending: boolean
-  measurements: readonly Measurement[]
+  measurements: readonly Measured[]
   setActive: (active: boolean) => void
   clear: () => void
+}
+
+export interface ModelWalking {
+  active: boolean
+  standing: boolean
+  setActive: (active: boolean) => void
 }
 
 export interface ModelVisibility extends ViewerVisibility {
   edited: boolean
   hide: (expressId: number) => void
+  hideAll: (expressIds: Iterable<number>) => void
   isolate: (expressIds: readonly number[]) => void
   showEverything: () => void
+  clearIsolation: () => void
+  box: (expressId: number) => void
+  clearBox: () => void
   restore: (edits: ViewerVisibility) => void
 }
 
@@ -71,7 +86,7 @@ export interface ModelViewport {
   webGpu: boolean
   status: IfcViewerStatus
   download: ModelDownload
-  bounds: { minMetres: number; maxMetres: number } | null
+  bounds: ModelHeights | null
   section: BimSection | null
   selectedExpressId: number | null
   selectedElementExpressId: number | null
@@ -79,14 +94,28 @@ export interface ModelViewport {
   highlights: ResolvedHighlight[]
   canvasProps: IfcViewerCanvasProps | null
   setView: (view: BimCameraView) => void
+  selectInPlace: (element: BimViewerElement | null) => void
   setSection: (section: BimSection | null) => void
+  applyCamera: (camera: BimViewerCameraState) => void
   previewCut: (atMetres: number) => void
   setOrthographic: (orthographic: boolean) => void
   fit: () => void
+  focus: () => void
   defaultCut: (storeyElevation: number | null) => number
+  /** The cut the Schnitt tool opens: a building section in an elevation, else a horizontal cut at this height. */
+  cutFacing: (height: number) => BimSection
+  cutExtent: Extent | null
   measure: ModelMeasuring
+  walk: ModelWalking
   visibility: ModelVisibility
+  picks: ModelPicks
   capture: () => void
+}
+
+export interface ModelPicks {
+  ids: ReadonlySet<number>
+  clear: () => void
+  select: (expressIds: readonly number[], primary: number) => void
 }
 
 export function useModelViewport({
@@ -129,11 +158,12 @@ export function useModelViewport({
     [cancelled, sourceUrl, onReload]
   )
 
-  const [bounds, setBounds] = useState<{ minMetres: number; maxMetres: number } | null>(null)
+  const [bounds, setBounds] = useState<ModelHeights | null>(null)
 
   const [viewNonce, setViewNonce] = useState(0)
   const [fitNonce, setFitNonce] = useState(0)
   const [captureNonce, setCaptureNonce] = useState(0)
+  const [focusNonce, setFocusNonce] = useState(0)
 
   const [localCamera, setLocalCamera] = useState(defaultCameraState)
   const cameraState = camera ?? localCamera
@@ -149,15 +179,19 @@ export function useModelViewport({
 
   const [liveCut, setLiveCut] = useState<number | null>(null)
 
+  const cutExtent = useMemo(
+    () => (cameraState.section?.axis ? extentOf(bounds?.box, cameraState.section.axis) : bounds),
+    [cameraState.section?.axis, bounds]
+  )
   const section = useMemo(() => {
     if (!cameraState.section) return null
     const atMetres = liveCut ?? cameraState.section.atMetres
-    if (!bounds) return { ...cameraState.section, atMetres }
+    if (!cutExtent) return { ...cameraState.section, atMetres }
     return {
       ...cameraState.section,
-      atMetres: clampCut(atMetres, { minY: bounds.minMetres, maxY: bounds.maxMetres }),
+      atMetres: clampCut(atMetres, { minY: cutExtent.minMetres, maxY: cutExtent.maxMetres }),
     }
-  }, [cameraState.section, liveCut, bounds])
+  }, [cameraState.section, liveCut, cutExtent])
 
   useEffect(() => {
     if (liveCut === null) return
@@ -167,21 +201,29 @@ export function useModelViewport({
   const setView = useCallback(
     (view: BimCameraView) => {
       setViewNonce((n) => n + 1)
-      setCamera({ view, orthographic: view !== 'iso' })
+      const facing = cameraState.section ? sectionFacing(view, bounds?.box) : null
+      setCamera({ view, orthographic: view !== 'iso', ...(facing ? { section: facing } : {}) })
+    },
+    [setCamera, cameraState.section, bounds]
+  )
+
+  const setSection = useCallback((next: BimSection | null) => setCamera({ section: next }), [setCamera])
+  const applyCamera = useCallback(
+    (next: BimViewerCameraState) => {
+      setViewNonce((n) => n + 1)
+      setCamera(next)
     },
     [setCamera]
   )
 
-  const setSection = useCallback((next: BimSection | null) => setCamera({ section: next }), [setCamera])
-
   const previewCut = useCallback(
     (atMetres: number) =>
       setLiveCut(
-        bounds
-          ? clampCut(atMetres, { minY: bounds.minMetres, maxY: bounds.maxMetres })
+        cutExtent
+          ? clampCut(atMetres, { minY: cutExtent.minMetres, maxY: cutExtent.maxMetres })
           : atMetres
       ),
-    [bounds]
+    [cutExtent]
   )
   const setOrthographic = useCallback(
     (orthographic: boolean) => setCamera({ orthographic }),
@@ -189,29 +231,43 @@ export function useModelViewport({
   )
   const fit = useCallback(() => setFitNonce((n) => n + 1), [])
   const capture = useCallback(() => setCaptureNonce((n) => n + 1), [])
+  const focus = useCallback(() => setFocusNonce((n) => n + 1), [])
 
-  const defaultCut = useCallback(
-    (storeyElevation: number | null): number => {
-      if (storeyElevation !== null) return Math.round((storeyElevation + 1) * 100) / 100
-      if (!bounds) return 0
-      const third = bounds.minMetres + (bounds.maxMetres - bounds.minMetres) / 3
-      return Math.round(third * 100) / 100
-    },
+  const cutFor = useCallback(
+    (storeyElevation: number | null): number => defaultCut(storeyElevation, bounds),
     [bounds]
+  )
+  const cutFacing = useCallback(
+    (height: number): BimSection => sectionFacing(cameraState.view, bounds?.box) ?? { atMetres: height, flipped: false },
+    [cameraState.view, bounds]
   )
 
   const [measuring, setMeasuring] = useState(false)
   const [measurePending, setMeasurePending] = useState(false)
-  const [measurements, setMeasurements] = useState<readonly Measurement[]>(EMPTY_MEASUREMENTS)
+  const [measurements, setMeasurements] = useState<readonly Measured[]>(EMPTY_MEASUREMENTS)
 
-  const handleMeasure = useCallback((measurement: Measurement) => {
+  const handleMeasure = useCallback((measurement: Measured) => {
     setMeasurements((existing) => addMeasurement(existing, measurement))
   }, [])
 
   const setMeasureActive = useCallback((active: boolean) => {
     setMeasuring(active)
+    if (active) setWalking(false)
     if (!active) setMeasurePending(false)
   }, [])
+
+  const [walking, setWalking] = useState(false)
+  const [standing, setStanding] = useState(false)
+  const setWalkActive = useCallback((active: boolean) => {
+    setWalking(active)
+    if (active) setMeasuring(false)
+  }, [])
+  const planar = modeOf(cameraState) === 'plan'
+  useEffect(() => {
+    if (planar) setWalking(false)
+  }, [planar, sourceUrl])
+  const inside = walking && standing
+  const walk = useMemo<ModelWalking>(() => ({ active: walking, standing, setActive: setWalkActive }), [walking, standing, setWalkActive])
 
   const clearMeasurements = useCallback(() => {
     setMeasurements(EMPTY_MEASUREMENTS)
@@ -262,12 +318,16 @@ export function useModelViewport({
       ...edits,
       edited: hasVisibilityEdits(edits),
       hide: (expressId) => apply({ ...edits, hidden: new Set(edits.hidden).add(expressId) }),
+      hideAll: (expressIds) => apply({ ...edits, hidden: new Set([...edits.hidden, ...expressIds]) }),
       isolate: (expressIds) => {
         const next = new Set(expressIds)
         const pressedAgain = sameIdSet(edits.isolated, next)
         apply({ ...edits, isolated: pressedAgain ? null : next })
       },
       showEverything: () => apply(NOTHING_HIDDEN),
+      clearIsolation: () => apply({ ...edits, isolated: null }),
+      box: (expressId) => apply({ ...edits, boxed: edits.boxed === expressId ? null : expressId }),
+      clearBox: () => apply({ ...edits, boxed: null }),
       restore: (restored) => setEdits(restored),
     }
   }, [edits])
@@ -300,13 +360,40 @@ export function useModelViewport({
   }, [xray, resolved, selectedExpressId])
 
   const [clickedInCanvas, setClickedInCanvas] = useState<string | null>(null)
+  const [picks, setPicks] = useState<ReadonlySet<number>>(NO_PICKS)
+  const elementById = useMemo(() => new Map(elements.map((element) => [element.expressId, element])), [elements])
+  const applyPicks = useCallback(
+    (step: PickStep) => {
+      setPicks(step.picks)
+      const next = step.selected === null ? null : (elementById.get(step.selected) ?? null)
+      setClickedInCanvas(next?.globalId ?? null)
+      if (next?.expressId !== selectedExpressId) onSelect?.(next)
+    },
+    [onSelect, selectedExpressId, elementById]
+  )
+
   const handleCanvasSelect = useCallback(
-    (element: BimViewerElement | null) => {
+    (element: BimViewerElement | null, how?: { add: boolean }) => {
+      if (how?.add && element) {
+        applyPicks(togglePick(picks, selectedExpressId, element.expressId))
+        return
+      }
+      setPicks(NO_PICKS)
       setClickedInCanvas(element?.globalId ?? null)
       onSelect?.(element)
     },
-    [onSelect]
+    [onSelect, picks, selectedExpressId, applyPicks]
   )
+
+  const handleCanvasSelectMany = useCallback(
+    (gathered: BimViewerElement[]) =>
+      applyPicks(gatherPicks(picks, selectedExpressId, gathered.map((element) => element.expressId))),
+    [picks, selectedExpressId, applyPicks]
+  )
+
+  useEffect(() => {
+    if (!selectedGlobalId) setPicks(NO_PICKS)
+  }, [selectedGlobalId])
 
   useEffect(() => {
     if (clickedInCanvas !== null && selectedGlobalId !== clickedInCanvas) setClickedInCanvas(null)
@@ -328,26 +415,35 @@ export function useModelViewport({
       sourceUrl,
       elements,
       colorOverrides,
-      isolatedExpressIds,
+      isolatedExpressIds: inside ? resolveIsolation(null, edits.isolated) : isolatedExpressIds,
+      isolatedByPersonExpressIds: edits.isolated,
       hiddenExpressIds: edits.hidden,
+      boxedExpressId: edits.boxed ?? null,
       selectedExpressId,
       xrayKeepIds,
+      pickedExpressIds: picks.size > 0 ? picks : null,
       view: cameraState.view,
       viewNonce,
       fitNonce,
+      focusNonce,
       captureNonce,
       onCapture,
       orthographic: cameraState.orthographic,
-      section,
+      planar,
+      section: inside ? null : section,
       onBounds: setBounds,
       onSelect: handleCanvasSelect,
+      onSelectMany: handleCanvasSelectMany,
       zoomToSelection,
       compact,
       measuring,
       measurements,
       onMeasure: handleMeasure,
       onMeasurePending: setMeasurePending,
+      walking,
+      onWalkStand: setStanding,
       onStatus: handleStatus,
+      onCubeView: setView,
     }
   }, [
     webGpu,
@@ -356,12 +452,15 @@ export function useModelViewport({
     colorOverrides,
     isolatedExpressIds,
     edits.hidden,
+    edits.boxed,
     selectedExpressId,
     xrayKeepIds,
-    cameraState.view,
-    cameraState.orthographic,
+    picks,
+    cameraState,
+
     viewNonce,
     fitNonce,
+    focusNonce,
     captureNonce,
     onCapture,
     section,
@@ -371,8 +470,23 @@ export function useModelViewport({
     measuring,
     measurements,
     handleMeasure,
+    walking,
+    inside,
+    edits.isolated,
+    planar,
     handleStatus,
+    setView,
   ])
+
+  const clearPicks = useCallback(() => setPicks(NO_PICKS), [])
+  const selectPicks = useCallback(
+    (expressIds: readonly number[], primary: number) => applyPicks(gatherPicks(NO_PICKS, primary, expressIds)),
+    [applyPicks]
+  )
+  const pickState = useMemo<ModelPicks>(
+    () => ({ ids: picks, clear: clearPicks, select: selectPicks }),
+    [picks, clearPicks, selectPicks]
+  )
 
   return {
     webGpu,
@@ -386,13 +500,20 @@ export function useModelViewport({
     highlights: resolved,
     canvasProps,
     setView,
+    selectInPlace: handleCanvasSelect,
     setSection,
+    applyCamera,
     previewCut,
     setOrthographic,
     fit,
-    defaultCut,
+    focus,
+    defaultCut: cutFor,
+    cutFacing,
+    cutExtent,
     measure,
+    walk,
     visibility,
+    picks: pickState,
     capture,
   }
 }

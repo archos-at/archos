@@ -33,7 +33,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 
 export default function OrgInstructionsDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8" data-testid="org-instructions-preview">
         <Card>
           <CardHeader>

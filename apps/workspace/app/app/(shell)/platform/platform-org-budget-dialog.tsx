@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { LoadError } from '@/components/ui/load-error'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,7 +34,7 @@ import {
   defaultIngestAllowance,
   ingestAllowancePutSchema,
 } from '@/lib/budgets/ingest-allowance-contract'
-import { platformOrgBudgetPutSchema, type PlatformOrgBudget } from '@/lib/budgets/platform-contract'
+import { budgetLimitSchema, platformOrgBudgetPutSchema, type PlatformOrgBudget } from '@/lib/budgets/platform-contract'
 import { formatDecimalInput, parseDecimalInput } from '@/lib/text/parse-decimal'
 
 type LimitDraft =
@@ -44,7 +45,7 @@ const readLimit = (raw: string, locale: string): LimitDraft => {
   if (parsed.status === 'blank') return { ok: true, value: null }
   if (parsed.status === 'invalid')
     return { ok: false, message: parsed.reason === 'ambiguous' ? 'ambiguous' : 'invalid' }
-  const inRange = platformOrgBudgetPutSchema.shape.dailyLimit.safeParse(parsed.value).success
+  const inRange = budgetLimitSchema.safeParse(parsed.value).success
   return inRange ? { ok: true, value: parsed.value } : { ok: false, message: 'invalid' }
 }
 
@@ -58,11 +59,13 @@ const readIngestAllowance = (raw: string, locale: string): LimitDraft => {
 }
 
 export function PlatformOrgBudgetDialog({
+  open: stands = true,
   organization,
   onClose,
 }: {
   organization: { id: string; name: string }
   onClose: () => void
+  open?: boolean
 }): JSX.Element {
   const t = useTranslations(platformCopy)
   const tc = useTranslations(commonCopy)
@@ -202,7 +205,9 @@ export function PlatformOrgBudgetDialog({
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? `${id}-error org-budget-hint` : 'org-budget-hint'}
         />
-        {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
+        <Arrival>
+          {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
+        </Arrival>
       </Field>
     )
   }
@@ -263,7 +268,9 @@ export function PlatformOrgBudgetDialog({
               </Button>
             ) : null}
           </div>
-          {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
+          <Arrival>
+            {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
+          </Arrival>
           <FieldDescription id={`${id}-hint`}>{t('orgBudgets.ingestHint')}</FieldDescription>
         </Field>
       </section>
@@ -341,7 +348,7 @@ export function PlatformOrgBudgetDialog({
   return (
     <>
       <Dialog
-        open
+        open={stands}
         onOpenChange={(open) => {
           if (!saving) guard.onOpenChange(open)
         }}

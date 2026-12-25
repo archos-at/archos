@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0102: folders belong to projects again; the Archiv is flat.
 --
 -- ## What is lost, and why the guard

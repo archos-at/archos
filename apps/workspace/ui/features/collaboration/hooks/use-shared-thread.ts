@@ -11,7 +11,7 @@ import { mapServerMessagesToChatMessages, type ServerMessageInput } from '@/feat
 import {
   isConversationOnServer,
   useConversationOnServer,
-} from '@/features/chat/lib/conversation-on-server'
+} from '@/features/chat/conversation-on-server'
 import type { ConversationEngagement } from '@/lib/db/schema/conversations'
 import {
   publishThreadRole,
@@ -27,6 +27,7 @@ import type {
   ConversationAccessFacts,
   SharedThreadArrival,
   SharedThreadTurn,
+  Typist,
   UseSharedThreadOptions,
   UseSharedThreadResult,
 } from '../lib/shared-thread-types'
@@ -114,6 +115,7 @@ export function useSharedThread(options: UseSharedThreadOptions): UseSharedThrea
   const currentUserIdRef = useRef(currentUserId)
   currentUserIdRef.current = currentUserId
   const directoryRef = useRef<Map<string, DirectoryPerson>>(new Map())
+  const heldIdsRef = useRef<ReadonlySet<string> | null>(null)
   const seq = useRef(0)
   const unreadAnchoredRef = useRef<string | null>(null)
   const reportedReadIdRef = useRef<string | null>(null)
@@ -139,11 +141,11 @@ export function useSharedThread(options: UseSharedThreadOptions): UseSharedThrea
       setNewestMessageId(newest?.id ?? null)
 
       const me = currentUserIdRef.current
-      const foreign = replace
-        ? undefined
-        : [...mapped]
-            .reverse()
-            .find((message) => message.authorUserId && message.authorUserId !== me)
+      const held = heldIdsRef.current
+      heldIdsRef.current = new Set(mapped.map((message) => message.id))
+      const foreign = held
+        ? mapped.findLast((message) => message.authorUserId && message.authorUserId !== me && !held.has(message.id))
+        : undefined
       if (foreign) {
         setLastArrival((previous) =>
           previous?.messageId === foreign.id
@@ -173,7 +175,7 @@ export function useSharedThread(options: UseSharedThreadOptions): UseSharedThrea
       directoryRef.current = new Map(people.map((person) => [person.userId, person]))
       setParticipants(people)
     } catch {
-      // Names are a nicety; a thread with unresolved names still renders (the
+      // Names are a nicety: a thread without them still renders.
     }
   }, [])
 
@@ -319,6 +321,7 @@ export function useSharedThread(options: UseSharedThreadOptions): UseSharedThrea
   useEffect(() => {
     unreadAnchoredRef.current = null
     reportedReadIdRef.current = null
+    heldIdsRef.current = null
     setNewestMessageId(null)
     setUnreadAfterMessageId(null)
     setLastArrival(null)
@@ -480,9 +483,9 @@ export function useSharedThread(options: UseSharedThreadOptions): UseSharedThrea
 
   const typists = useMemo(
     () =>
-      Object.keys(typingUntil)
-        .map((userId) => directory.get(userId))
-        .filter((person): person is DirectoryPerson => person !== undefined),
+      Object.keys(typingUntil).map(
+        (userId): Typist => directory.get(userId) ?? { userId, name: null, profilePictureUrl: null }
+      ),
     [typingUntil, directory]
   )
 
@@ -517,10 +520,7 @@ export function useSharedThread(options: UseSharedThreadOptions): UseSharedThrea
     if (!conversationId) return
     const actorId = turnInFlight?.actorUserId ?? null
     const isSomeoneElse = actorId !== null && actorId !== currentUserId
-    publishTurnActor(
-      conversationId,
-      isSomeoneElse ? (directory.get(actorId)?.name ?? null) : null,
-    )
+    publishTurnActor(conversationId, isSomeoneElse ? { name: directory.get(actorId)?.name ?? null } : null)
   }, [conversationId, turnInFlight, currentUserId, directory])
 
   const clearTurnInFlight = useCallback(() => setTurnInFlight(null), [])

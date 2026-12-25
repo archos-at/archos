@@ -6,7 +6,6 @@ export interface UploadFailureCopy {
   failed: string
   network: string
   stalled: string
-  timeout: string
   folderReadOnly: string
   changedMeanwhile: string
   screeningUnavailable: string

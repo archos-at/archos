@@ -1,151 +1,148 @@
 from __future__ import annotations
 
 import json
+from typing import Any
+from typing import get_args
 
+import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 
-from agent.common.agent_kind import AGENT_KIND
-from agent.common.legacy_agent_kind import LEGACY_AGENT_KIND
-from agent.common.workspace_records import LISTING_MAX_CHARS
-from agent.common.workspace_records import is_workspace_call
-from agent.common.workspace_records import record_from_result
+from agent.common.action_rows import ActionRow
+from agent.common.door_operations import is_workspace_call
+from agent.common.settled_row import SettledRow
+from agent.common.tool_facts import EVIDENCE_MAX_CHARS
+from agent.common.tool_facts import FACTS_KEY
+from agent.common.tool_facts import Proposed
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import note_evidence
+from agent.common.tool_facts import with_facts
+from agent.common.wire_action import ActionFailure
+from agent.common.workspace_records import CALL_ARGUMENTS
+from agent.common.workspace_records import FAILED
+from agent.common.workspace_records import FAILURE_SAID
 from agent.common.workspace_records import records_from_messages
+from agent.common.workspace_records import refused_calls
 
 
-def _call(call_id: str, operation: str, result: str, *, tool: str = "workspace__call", **input_):
+def _answered(
+    call_id: str, tool: str, args: dict[str, Any], facts: ToolFacts | None = None, status: str = "success"
+) -> list[Any]:
     return [
-        AIMessage(content="", tool_calls=[{"id": call_id, "name": tool, "args": {"name": operation, "input": input_}}]),
-        ToolMessage(content=result, tool_call_id=call_id, name=tool),
+        AIMessage(content="", tool_calls=[{"id": call_id, "name": tool, "args": args}]),
+        ToolMessage(
+            content="x",
+            tool_call_id=call_id,
+            name=tool,
+            status=status,
+            artifact=with_facts(None, facts or ToolFacts()),
+        ),
     ]
 
 
-def test_the_qualified_name_is_matched_and_a_bare_call_is_not():
-    assert is_workspace_call("workspace__call")
-    assert is_workspace_call("piloti__workspace__call")
-    assert is_workspace_call("workspace.call")
+def _call(call_id: str, operation: str, facts: ToolFacts | None = None, **input_: Any) -> list[Any]:
+    return _answered(call_id, "call_operation", {"name": operation, "input": input_}, facts)
+
+
+def test_the_door_call_is_matched_by_the_name_the_model_calls_it():
+    assert is_workspace_call("call_operation")
     assert not is_workspace_call("call")
-    assert not is_workspace_call("canvas__update")
-    assert not is_workspace_call("workspace__search")
+    assert not is_workspace_call("annotation_list")
+    assert not is_workspace_call("search_operations")
 
 
-def test_a_read_is_the_routes_json():
-    text = '{"items": [{"status": "approved", "due": "2026-11-03"}, {"status": "approved", "due": "2026-11-04"}]}'
-    record = record_from_result("approvals-list", {}, text)
-    assert record.outcome == "read"
-    assert json.loads(record.text) == json.loads(text)
-
-
-def test_a_proposal_carries_what_was_proposed_and_a_refusal_is_no_record():
-    proposal = record_from_result(
-        "member-add",
-        {"input": {"body": {"email": "lea@buero.at"}}},
-        "Proposed — the person decides. Nothing was changed.",
-    )
-    assert proposal.outcome == "proposed" and "lea@buero.at" in proposal.text
-    assert record_from_result("member-add", {}, "Error: the workspace server refused the call (403)") is None
-    assert record_from_result("member-add", {}, "  ") is None
-
-
-def test_a_capped_answer_that_is_not_json_is_kept_as_text():
-    record = record_from_result("tasks-list", {}, '{"items": [{"title": "Statik prüfen"}\n[gekürzt: Antwort zu lang.]')
-    assert record is not None and "Statik prüfen" in record.text
-
-
-def test_records_come_from_this_turns_calls_in_order_and_other_tools_are_ignored():
+def test_records_come_from_this_turns_calls_in_order_and_carry_the_stated_evidence():
+    members = '{"members": [{"name": "Anna Berger"}]}'
     messages = [
         HumanMessage("Wer ist im Projekt?"),
-        *_call("1", "project-members-list", '{"members": [{"name": "Anna Berger"}]}'),
-        *_call("2", "search-operations", "project-members-list: …", tool="workspace__search"),
-        *_call("3", "member-add", "Proposed — the person decides. Nothing was changed.", body={"email": "x@y.at"}),
-        *_call("4", "task-get", "Error: not found"),
+        *_call("1", "project-members-list", ToolFacts(evidence=members)),
+        *_answered("2", "search_operations", {"query": "members"}, ToolFacts()),
+        *_call("3", "member-add", ToolFacts(proposed=Proposed("Anna hinzufügen")), body={"email": "x@y.at"}),
+        *_call("4", "task-get"),
     ]
-    records = records_from_messages(messages)
-    assert [(record.operation, record.outcome) for record in records] == [
-        ("project-members-list", "read"),
-        ("member-add", "proposed"),
-    ]
+    read, proposed = records_from_messages(messages)
+    assert (read.operation, read.outcome, read.text) == ("project-members-list", "read", members)
+    assert (proposed.operation, proposed.outcome) == ("member-add", "proposed")
+    assert json.loads(proposed.text) == {"body": {"email": "x@y.at"}}
 
 
-def test_a_notice_the_agent_answered_the_call_with_is_no_record():
-    from agent.common.steering import HELD_FOR_STEER
-    from agent.tools.workspace.register import RATE_LIMITED
-
-    for text in (HELD_FOR_STEER, RATE_LIMITED, "Error reaching the workspace: timeout. Nothing was changed."):
-        assert record_from_result("task-get", {}, text) is None
+def test_a_refused_call_is_no_record_whatever_it_noted():
+    facts = ToolFacts(evidence="Einreichung/  6 documents")
+    assert records_from_messages(_answered("1", "ls", {"path": "/project/X/"}, facts, status="error")) == []
 
 
-def test_a_read_keeps_the_rows_and_none_of_chat_agent_s_words():
-    record = record_from_result(
-        "comment-list",
-        {},
-        '{"total": 2, "items": [{"authoredBy": "user", "text": "Schnitt prüfen"},'
-        '{"authoredBy": "agent", "text": "Die Brüstung ist zu niedrig"}]}',
+def _in_a_run(operation: str, content: str, facts: ToolFacts | None = None, **input_: Any) -> ToolMessage:
+    return ToolMessage(
+        content=content,
+        tool_call_id="run:1",
+        name="call_operation",
+        artifact=with_facts(None, facts or ToolFacts()),
+        additional_kwargs={CALL_ARGUMENTS: {"name": operation, "input": input_}},
     )
-    assert json.loads(record.text) == {"total": 2, "items": [{"authoredBy": "user", "text": "Schnitt prüfen"}]}
 
 
-TREE = (
-    "Top level  14 documents (2 here, 12 below), 2 subfolders\n"
-    "  Dokumentart: Grundriss 5 · Schnitt 3\n"
-    "Einreichung/  6 documents (all here; 2 older Fassungen)\n"
-    "  Dokumentart: Grundriss 4\n"
-    "  Current: Einreichplan EG Index B (2026-09-30)\n"
-)
+def test_a_read_inside_a_run_is_named_by_its_operation_and_what_it_was_asked():
+    (record,) = records_from_messages([_in_a_run("inbox-get", "x", ToolFacts(evidence="[]"), filter="requests")])
+
+    assert (record.operation, record.asked, record.text) == ("inbox-get", '{"filter": "requests"}', "[]")
 
 
-def _listing(result: str, tool: str = "knowledge__list_files") -> list:
-    return [
-        AIMessage(content="", tool_calls=[{"id": "l1", "name": tool, "args": {"view": "tree"}}]),
-        ToolMessage(content=result, tool_call_id="l1", name=tool),
-    ]
+@pytest.mark.parametrize("failure", [*get_args(ActionFailure), None])
+def test_a_call_that_failed_is_named_with_the_kind_of_its_failure_and_is_no_record(failure):
+    failed = ToolFacts(from_door=True, settled=SettledRow("error", failure))
+    read = _call("2", "task-get", ToolFacts(evidence="[]"))
+    messages = [_in_a_run("issue-get", "x", failed, assignee="me"), *read]
+
+    (refused,) = refused_calls(messages)
+
+    assert (refused.operation, refused.asked) == ("issue-get", '{"assignee": "me"}')
+    assert refused.reason == (FAILURE_SAID[failure] if failure else FAILED)
+    assert [record.operation for record in records_from_messages(messages)] == ["task-get"]
 
 
-def test_a_listing_is_a_read_record_capped():
-    (record,) = records_from_messages(_listing(TREE))
-    assert (record.operation, record.outcome) == ("list_files", "read")
-    assert record.text == TREE.strip()
-    (capped,) = records_from_messages(_listing("x " * 20_000))
-    assert len(capped.text) <= LISTING_MAX_CHARS
+def test_a_failure_of_an_own_tool_is_not_a_workspace_call():
+    failed = ToolFacts(settled=SettledRow("error"))
+    assert refused_calls(_answered("1", "ls", {"path": "/x/"}, failed, status="error")) == []
 
 
-def _estate(tool: str, args: dict, result: str, status: str = "success") -> list:
-    return [
-        AIMessage(content="", tool_calls=[{"id": "e1", "name": tool, "args": args}]),
-        ToolMessage(content=result, tool_call_id="e1", name=tool, status=status),
-    ]
+def test_the_row_a_call_settles_travels_beside_the_facts_an_older_reader_knows():
+    with collecting_facts() as facts:
+        ActionRow("workspace", target="issue-get").finish("error", failure="misfit")
+        note_evidence("[]")
+
+    artifact = with_facts(None, facts)
+
+    assert artifact["settled"] == {"status": "error", "failure": "misfit"}
+    assert set(artifact[FACTS_KEY]) == {
+        "from_door",
+        "evidence",
+        "proposed",
+        "data_path",
+        "elements",
+        "measured",
+        "collections",
+    }
 
 
-def test_an_estate_ls_or_glob_is_a_listing_record_and_a_drafts_listing_is_not():
-    (record,) = records_from_messages(_estate("ls", {"path": "/project/Einreichung/"}, TREE))
-    assert (record.operation, record.outcome) == ("ls", "read")
-    (found,) = records_from_messages(_estate("glob", {"pattern": "*Index*"}, "1 file matches"))
-    assert found.operation == "glob"
-    assert records_from_messages(_estate("ls", {"path": "/drafts/"}, "/drafts/a.md")) == []
-    assert records_from_messages(_estate("ls", {"path": "/skills/"}, "/skills/x/")) == []
-    assert records_from_messages(_estate("ls", {"path": "/project/X/"}, 'No folder "X".', status="error")) == []
+def test_a_call_whose_row_settled_well_or_was_never_stored_is_not_refused():
+    read = ToolFacts(from_door=True, settled=SettledRow("empty"))
+    unstored = ToolFacts(from_door=True)
+    assert refused_calls([_in_a_run("inbox-get", "x", read), _in_a_run("task-get", "x", unstored)]) == []
 
 
-def test_a_bare_name_counts_and_a_refusal_or_an_empty_listing_is_no_record():
-    assert len(records_from_messages(_listing(TREE, tool="list_files"))) == 1
-    assert records_from_messages(_listing("`view` must be files or tree.")) == []
-    assert records_from_messages(_listing("  ")) == []
+def test_a_text_that_reads_like_a_refusal_is_none():
+    assert refused_calls([_in_a_run("mail-get", "Error: this is how the mail begins", ToolFacts(evidence="{}"))]) == []
 
 
-def test_a_row_the_agent_wrote_is_dropped_under_either_actor_kind():
-    for kind in (AGENT_KIND, LEGACY_AGENT_KIND):
-        record = record_from_result(
-            "comment-list",
-            {},
-            json.dumps(
-                {
-                    "total": 2,
-                    "items": [
-                        {"authorKind": kind, "text": "Die Brüstung ist zu niedrig"},
-                        {"authorKind": "person", "text": "Schnitt prüfen"},
-                    ],
-                }
-            ),
-        )
-        assert json.loads(record.text) == {"total": 2, "items": [{"authorKind": "person", "text": "Schnitt prüfen"}]}
+def test_a_listing_by_an_own_tool_is_named_by_its_tool():
+    facts = ToolFacts(evidence="Einreichung/  6 documents")
+    (record,) = records_from_messages(_answered("1", "ls", {"path": "/project/"}, facts))
+    assert (record.operation, record.outcome, record.text) == ("ls", "read", facts.evidence)
+
+
+def test_evidence_is_capped_where_it_is_noted_and_the_text_is_returned_whole():
+    with collecting_facts() as facts:
+        assert note_evidence("x " * 20_000) == "x " * 20_000
+    assert len(facts.evidence) == EVIDENCE_MAX_CHARS

@@ -1,7 +1,10 @@
 'use client'
 
 import { useCallback, useMemo, useState, type JSX } from 'react'
-import { BookOpenCheck, FileText, Lock } from 'lucide-react'
+import { BookOpenCheck, Clock, FileText, Lock } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { CorpusJobDialogs } from '@/features/platform/components/base-knowledge/corpus-job-dialogs'
@@ -48,7 +51,7 @@ export function BaseKnowledge(): JSX.Element {
     setDocClassOverrides,
     setDisplayTitleOverrides,
   } = useKnowledgeBaseStatus()
-  const ingest = useIngestWatch(fetchStatus, applyStatus, files)
+  const ingest = useIngestWatch(fetchStatus, applyStatus)
 
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>(ALL)
@@ -130,11 +133,6 @@ export function BaseKnowledge(): JSX.Element {
   }
 
   const hasDocuments = files.length > 0
-  const showEmpty =
-    !hasDocuments &&
-    ingest.items.length === 0 &&
-    !ingest.timedOut &&
-    ingest.missing.length === 0
 
   return (
     <div className="flex flex-col gap-6">
@@ -161,12 +159,25 @@ export function BaseKnowledge(): JSX.Element {
           setHasError(false)
           void load()
         }}
-        empty={showEmpty}
+        empty={!hasDocuments}
         emptyIcon={BookOpenCheck}
         emptyTitle={t('knowledgeAdmin.emptyTitle')}
         emptyDescription={t('knowledgeAdmin.emptyDescription')}
       >
         <div className="flex flex-col gap-4">
+          <Arrival>
+            {ingest.timedOut ? (
+              <Alert variant="info" role="status" data-testid="reingest-slow">
+                <Clock aria-hidden />
+                <AlertDescription className="text-current">
+                  {t('knowledgeAdmin.reingestSlow')}
+                  <Button data-attr="platform-reingest-check-again" variant="secondary" size="sm" onClick={() => ingest.watch([])}>
+                    {t('knowledgeAdmin.reingestCheckAgain')}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+          </Arrival>
           {hasDocuments ? (
             <KnowledgeFileToolbar
               canManage={canManage}
@@ -195,7 +206,7 @@ export function BaseKnowledge(): JSX.Element {
               icon={FileText}
               title={t('knowledge.noMatch')}
               action={
-                <Button variant="secondary" size="sm" onClick={clearFilters}>
+                <Button data-attr="platform-knowledge-clear-filters" variant="secondary" size="sm" onClick={clearFilters}>
                   {t('knowledge.clearFilters')}
                 </Button>
               }
@@ -230,13 +241,16 @@ export function BaseKnowledge(): JSX.Element {
         }}
       />
 
-      {viewerFile ? (
-        <PdfViewerDialog
-          open onOpenChange={(open) => !open && setViewerFile(null)}
-          fileName={viewerFile}
-          src={`/api/platform/knowledge/documents/${encodeURIComponent(viewerFile)}`}
-        />
-      ) : null}
+      <WhileOpen value={viewerFile}>
+        {(fileName, stands) => (
+          <PdfViewerDialog
+            open={stands}
+            onOpenChange={(open) => !open && setViewerFile(null)}
+            fileName={fileName}
+            src={`/api/platform/knowledge/documents/${encodeURIComponent(fileName)}`}
+          />
+        )}
+      </WhileOpen>
 
       <CorpusJobDialogs
         pendingReingest={pendingReingest}

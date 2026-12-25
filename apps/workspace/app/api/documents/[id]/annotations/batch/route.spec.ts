@@ -201,6 +201,18 @@ describe('POST /api/documents/[id]/annotations/batch', () => {
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
   })
 
+  it('sets a place on the words of a text file, and refuses one without them', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, filename: 'site-notes.txt', contentType: 'text/plain' })
+    const mark = { page: 1, shape: 'point' as const, x: 0, y: 0, body: 'Handrail missing' }
+
+    await createAnnotationBatch('doc_1', { annotations: [{ ...mark, passage: { exact: 'The handrail is missing' } }] }, { run })
+
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0][0].marks).toEqual([
+      expect.objectContaining({ anchor: 'passage', passageExact: 'The handrail is missing' }),
+    ])
+    await expect(createAnnotationBatch('doc_1', { annotations: [mark] }, { run })).rejects.toMatchObject({ status: 422 })
+  })
+
   it('refuses the whole batch when the document would pass its limit', async () => {
     vi.mocked(insertDocumentAnnotations).mockRejectedValue(new AnnotationLimitReachedError())
     await expect(createAnnotationBatch('doc_1', DOORS, { run })).rejects.toMatchObject({ status: 422 })

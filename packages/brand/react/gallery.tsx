@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode, TouchEvent } from 'react';
+import type { ReactNode } from 'react';
 import { joinClasses } from './join-classes';
 
 export interface GalleryItem {
@@ -17,38 +17,50 @@ export interface GalleryProps {
   className?: string;
 }
 
+function slideStarts(track: HTMLElement): number[] {
+  const slides = Array.from(track.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
+  return slides.map((slide) => slide.offsetLeft - (slides[0]?.offsetLeft ?? 0));
+}
+
 export function Gallery({ items, label, id, className }: GalleryProps) {
   const n = items.length;
   const [cur, setCur] = useState(0);
   const track = useRef<HTMLDivElement>(null);
-  const touchStart = useRef<[number, number] | null>(null);
+  const asked = useRef(false);
 
-  const go = (i: number) => setCur(((i % n) + n) % n);
+  function go(index: number) {
+    const el = track.current;
+    if (!el) return;
+    const next = (index + n) % n;
+    const left = slideStarts(el)[next];
+    if (left === undefined) return;
+    asked.current = true;
+    setCur(next);
+    el.scrollTo({ left });
+  }
 
   useEffect(() => {
-    function place() {
-      const el = track.current;
-      if (!el) return;
-      const slides = Array.from(el.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
-      const [first, second] = slides;
-      if (!first) return;
-      const step = second ? second.offsetLeft - first.offsetLeft : 0;
-      el.style.transform = `translateX(${-cur * step}px)`;
-    }
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [cur, n]);
-
-  function handleTouchEnd(e: TouchEvent<HTMLDivElement>) {
-    const start = touchStart.current;
-    if (!start) return;
-    const end = e.changedTouches[0];
-    const dx = end.clientX - start[0];
-    const dy = end.clientY - start[1];
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(cur + (dx < 0 ? 1 : -1));
-    touchStart.current = null;
-  }
+    const el = track.current;
+    if (!el) return;
+    let resting: ReturnType<typeof setTimeout> | undefined;
+    const markNearest = () => {
+      const away = slideStarts(el).map((start) => Math.abs(start - el.scrollLeft));
+      setCur(Math.max(0, away.indexOf(Math.min(...away))));
+    };
+    const onScroll = () => {
+      if (!asked.current) markNearest();
+      clearTimeout(resting);
+      resting = setTimeout(() => {
+        asked.current = false;
+        markNearest();
+      }, 120);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimeout(resting);
+      el.removeEventListener('scroll', onScroll);
+    };
+  }, [n]);
 
   return (
     <section
@@ -57,15 +69,7 @@ export function Gallery({ items, label, id, className }: GalleryProps) {
       aria-roledescription="Karussell"
       aria-label={label}
     >
-      <div
-        className="ui-gallery-track"
-        ref={track}
-        onTouchStart={(e) => {
-          const touch = e.touches[0];
-          touchStart.current = [touch.clientX, touch.clientY];
-        }}
-        onTouchEnd={handleTouchEnd}
-      >
+      <div className="ui-gallery-track" role="group" aria-label={label} tabIndex={0} ref={track}>
         {items.map((item, i) => (
           <div
             key={i}
@@ -73,7 +77,6 @@ export function Gallery({ items, label, id, className }: GalleryProps) {
             role="group"
             aria-roledescription="Folie"
             aria-label={`${i + 1} von ${n}`}
-            aria-hidden={i === cur ? undefined : 'true'}
           >
             {item.media ? <div className="ui-gallery-media">{item.media}</div> : null}
             <p className="ui-gallery-text heading-2">

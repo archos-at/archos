@@ -13,7 +13,13 @@ from public_sources.source import get_source
 
 ENV_FETCHER_URL = "PUBLIC_SOURCE_FETCHER_URL"
 REFUSED_HEADER = "x-public-source-refused"
+FINAL_URL_HEADER = "x-public-source-final-url"
 RETURNED_HEADERS = ("content-type", "etag", "last-modified")
+_FINAL_URL = "public_source_final_url"
+
+
+def final_url(response: httpx.Response) -> str:
+    return response.extensions.get(_FINAL_URL) or str(response.url)
 
 
 class _SourceCheck(httpx.AsyncBaseTransport):
@@ -66,7 +72,13 @@ class FetcherTransport(httpx.AsyncBaseTransport):
         if REFUSED_HEADER in answer.headers:
             raise EgressRefused(answer.headers[REFUSED_HEADER], request=request)
         headers = {name: answer.headers[name] for name in RETURNED_HEADERS if name in answer.headers}
-        return httpx.Response(answer.status_code, headers=headers, content=answer.content, request=request)
+        return httpx.Response(
+            answer.status_code,
+            headers=headers,
+            content=answer.content,
+            request=request,
+            extensions={_FINAL_URL: answer.headers.get(FINAL_URL_HEADER, "")},
+        )
 
     async def aclose(self) -> None:
         await self._client.aclose()

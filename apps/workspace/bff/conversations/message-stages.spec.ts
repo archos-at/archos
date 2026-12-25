@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_FOLLOW_UPS,
   MAX_MEMORY_ITEMS,
+  sanitizeConfidenceStage,
   sanitizeFollowUpsStage,
   sanitizeMemoryReflectionStage,
   sanitizeStages,
@@ -64,14 +65,6 @@ const noted = (n: number) =>
   }))
 
 describe('sanitizeMemoryReflectionStage', () => {
-  it('keeps a well-formed item whole', () => {
-    expect(
-      sanitizeMemoryReflectionStage({
-        items: [{ id: '9d2f6b41', kind: 'constraint', content: 'Das Projekt liegt in Wien.' }],
-      }),
-    ).toEqual({ items: [{ id: '9d2f6b41', kind: 'constraint', content: 'Das Projekt liegt in Wien.' }] })
-  })
-
   it('keeps what an item says about when it was written, where it went and what it replaced', () => {
     const item = { id: 'n-1', kind: 'decision', content: 'Die Bauherrschaft will ein Flachdach.' }
     expect(
@@ -148,13 +141,26 @@ describe('sanitizeMemoryReflectionStage', () => {
   })
 })
 
-describe('sanitizeStages', () => {
-  it('keeps the stages this build knows', () => {
-    expect(sanitizeStages({ followUps: { items: [{ question: 'Und bei Hanglage?' }] } })).toEqual({
-      followUps: { items: [{ question: 'Und bei Hanglage?' }] },
+describe('sanitizeConfidenceStage', () => {
+  const nothingChecked = { status: 'judged', level: 'high', findings: [], sourcesChecked: 0 }
+
+  it('drops the level of an answer nothing was checked in, also one stored as high before', () => {
+    expect(sanitizeConfidenceStage({ answerConfidence: 'high', confidenceCheck: nothingChecked })).toEqual({
+      confidenceCheck: { status: 'judged', findings: [], sourcesChecked: 0 },
     })
   })
 
+  it('keeps the level when something other than the check held it down', () => {
+    const stored = { answerConfidence: 'medium', answerConfidenceCappedReason: 'open_point', confidenceCheck: nothingChecked }
+
+    expect(sanitizeConfidenceStage(stored)).toMatchObject({
+      answerConfidence: 'medium',
+      answerConfidenceCappedReason: 'open_point',
+    })
+  })
+})
+
+describe('sanitizeStages', () => {
   it('keeps two stages side by side, under their own keys', () => {
     expect(
       sanitizeStages({

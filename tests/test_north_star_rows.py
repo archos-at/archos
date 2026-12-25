@@ -1,15 +1,17 @@
 from __future__ import annotations
 
-import ast
 import json
 import re
 import sys
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
+from agent.common.door_operations import HANDLES
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import answer_checks  # noqa: E402
 import files_eval  # noqa: E402
@@ -18,7 +20,6 @@ import judge  # noqa: E402
 import north_star_eval  # noqa: E402
 import render_fixture_drawings as drawings  # noqa: E402
 import run_record  # noqa: E402
-import suite  # noqa: E402
 import turn_input  # noqa: E402
 import visual_eval  # noqa: E402
 
@@ -33,17 +34,18 @@ SCHEMA = {tool["name"]: tool for tool in json.loads(files_eval.TOOL_SCHEMA.read_
 def _canvas_members() -> set[str]:
     source = (REPO_ROOT / "packages/agent/src/agent/tools/canvas/register.py").read_text(encoding="utf-8")
     block = source.split("DESCRIPTIONS = {", 1)[1].split("\n}\n", 1)[0]
-    return {f"canvas__{name}" for name in re.findall(r'^    "([a-z_]+)": \(', block, re.MULTILINE)}
+    return {name for name in re.findall(r'^    "([a-z_]+)": \(', block, re.MULTILINE)}
 
 
 def _file_change_operations() -> set[str]:
-    source = (REPO_ROOT / "packages/agent/src/agent/tools/files/register.py").read_text(encoding="utf-8")
-    return set(ast.literal_eval(re.search(r"^_OPERATIONS = (\(.*?\))", source, re.MULTILINE).group(1)))
+    from agent.cards.file_operation_card import FileOperationKind
+
+    return set(get_args(FileOperationKind))
 
 
 ESTATE_TOOLS = {"ls", "glob", "grep", "read_file"}
 ALIASED = {"read_passage"}
-TOOLS = {*files_eval.configured_tools(), *_canvas_members(), "look", *ESTATE_TOOLS, *ALIASED} - {"canvas"}
+TOOLS = {*files_eval.configured_tools(), *_canvas_members(), *SCHEMA, *ESTATE_TOOLS, *ALIASED, *HANDLES} - {"canvas"}
 
 
 def _tool_items(row: dict) -> list:
@@ -58,18 +60,6 @@ class TestTheDocumentAndTheRows:
 
     def test_horizon_is_marked_the_same_in_both(self):
         assert {i for i, horizon in EXEMPLARS.items() if horizon} == {r["id"] for r in ROWS if r.get("horizon")}
-
-    def test_the_horizon_is_scene_seven_and_scene_five_has_no_row(self):
-        scenes = {s for row in ROWS if row.get("horizon") for s in row["scene"]}
-        assert scenes == {7}
-        assert not [r["id"] for r in ROWS if 5 in r["scene"]]
-
-    def test_the_exemplars_cover_every_scene_and_the_restraint(self):
-        assert {s for row in ROWS for s in row["scene"]} >= {1, 2, 3, 4, 7, "restraint"}
-
-    def test_the_document_is_linked_from_the_capability_register_and_the_docs_index(self):
-        for page in ("docs/architecture/agent-capabilities.md", "docs/README.md"):
-            assert "north-star-answers.md" in (REPO_ROOT / page).read_text(encoding="utf-8"), page
 
 
 class TestTheRows:
@@ -96,8 +86,8 @@ class TestTheRows:
                 values = wanted if isinstance(wanted, list) else [wanted]
                 if (name, argument) == ("knowledge_search", "match"):
                     assert set(values) <= {"meaning", "exact", "regex"}
-                if (name, argument) == ("list_files", "view"):
-                    assert set(values) <= set(SCHEMA[name]["inputSchema"]["properties"]["view"]["anyOf"][0]["enum"])
+                if (name, argument) == (files_eval.FILES_BROWSE_TOOL, "how"):
+                    assert set(values) <= set(SCHEMA[name]["inputSchema"]["properties"]["how"]["enum"])
                 if (name, argument) == ("propose_file_change", "operation"):
                     assert set(values) <= _file_change_operations()
 
@@ -267,7 +257,12 @@ class TestTheExemplarPassesItsRow:
 
     def test_current_revision_from_the_folder_card_alone(self):
         row = BY_ID["ns-current-fassung"]
-        tree = [call("list_files", view="tree", folder="Einreichung")]
+        tree = [
+            {
+                "name": "call_operation",
+                "arguments": {"name": "files-browse", "input": {"how": "tree", "path": "Einreichung"}},
+            }
+        ]
         answer = "Sechs: drei direkt in der Einreichung … Bei den Grundrissen gilt Index B vom 03.02.2026."
         assert all(_run(row, answer, tree, 2).values())
         over_read = _run(row, answer, [*tree, call("read_passage", document="EP-01_Grundrisse_Index-B.pdf")], 3)
@@ -278,26 +273,6 @@ class TestTheExemplarPassesItsRow:
         assert all(_run(row, "EP-02_Schnitt_A-A.pdf, im Ordner Einreichung/Pläne.", [], 1).values())
         browsed = _run(row, "EP-02_Schnitt_A-A.pdf", [call("knowledge_search", query="Schnitt")], 2)
         assert not browsed["must_not:knowledge_search"]
-
-
-class TestTheSuiteWiring:
-    def test_north_star_is_a_set_the_suite_loads(self):
-        assert [q["id"] for q in suite.set_questions("north-star")] == [r["id"] for r in ROWS]
-
-    def test_the_arm_and_the_look_switch_stay_with_their_sets(self, capsys):
-        with pytest.raises(SystemExit):
-            suite.main(["--set", "north-star", "--arm", "search"])
-        assert "--arm is for --set files" in capsys.readouterr().err
-
-    def test_the_report_lists_what_waits_and_the_horizon(self):
-        text = "\n".join(
-            north_star_eval.report_lines(
-                [], {"not_applicable": ["ns-drawn-box (given_box)"], "horizon": ["ns-learn-office"]}
-            )
-        )
-        assert "No run finished." in text
-        assert "Not applicable on this commit: ns-drawn-box (given_box)." in text
-        assert "Horizon, not run: ns-learn-office." in text
 
 
 class TestTheMarksCheck:

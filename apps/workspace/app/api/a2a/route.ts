@@ -5,6 +5,7 @@ import { buildAgentCard } from '@/lib/a2a/agent-card'
 import {
   jsonRpcErrorResponse,
   jsonRpcResponse,
+  INVALID_REQUEST,
   PARSE_ERROR,
   AGENT_DOOR_REFUSAL,
   protocolVersionOf,
@@ -32,7 +33,7 @@ export const POST = tenantSlotRoute(async (request: Request): Promise<Response> 
 
   const principal = await principalOrRefusal(request, 'a2a')
   if (principal instanceof Response) return principal
-  if (principal.actor !== 'external_agent') {
+  if (principal.credential !== 'person') {
     return Response.json({ error: AGENT_DOOR_REFUSAL, code: 'FORBIDDEN' }, { status: 403 })
   }
 
@@ -51,21 +52,22 @@ export const POST = tenantSlotRoute(async (request: Request): Promise<Response> 
   } catch {
     return jsonRpcErrorResponse(PARSE_ERROR, 'The request body could not be read.')
   }
-  if (!isJson(body)) return jsonRpcErrorResponse(PARSE_ERROR, 'The request body is not JSON.')
+  const message = parsed(body)
+  if (message === undefined) return jsonRpcErrorResponse(PARSE_ERROR, 'The request body is not JSON.')
+  if (message === null) return jsonRpcErrorResponse(INVALID_REQUEST, 'The request body is not a JSON-RPC request.')
 
   const handler = new AgentA2ARequestHandler(principal, card)
   const context = new ServerCallContext({ requestedVersion: version })
   const transport =
     version === '1.0' ? new JsonRpcTransportHandler(handler) : new LegacyJsonRpcTransportHandler(handler)
-  return jsonRpcResponse(await transport.handle(body, context))
+  return jsonRpcResponse(await transport.handle(body, context), version, (message as { id?: unknown }).id ?? null)
 })
 
-function isJson(text: string): boolean {
+function parsed(text: string): unknown {
   try {
-    JSON.parse(text)
-    return true
+    return JSON.parse(text)
   } catch {
-    return false
+    return undefined
   }
 }
 

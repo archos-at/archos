@@ -4,12 +4,14 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFolderVisibleTo } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import type { OperationTargetType, OperationTargetView } from '@/lib/proposals/types'
+import { inPool } from '@/lib/utils/in-pool'
 import type { AgentOperation } from './operation'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { type TargetPlace, findFolderName, findTargetPlace, findProjectName } from './operation-targets-repository'
+import { isRecord } from './json-record'
 
 export type TargetType = OperationTargetType
 
@@ -62,15 +64,17 @@ const TYPED_TARGETS: Readonly<Record<string, TargetType>> = {
 
 const MAX_DEPTH = 4
 export const MAX_TARGETS = 50
+export const MAX_FILE_TARGETS = 500
+const CHECKED_AT_ONCE = 5
+const MOVE_RUNS_PATH = '/api/documents/move-runs'
 
 export class TooManyTargetsError extends Error {
   constructor() {
-    super(`The call names more than ${MAX_TARGETS} projects, documents, folders or conversations`)
+    super(
+      `The call names more than ${MAX_FILE_TARGETS} documents and folders, or more than ${MAX_TARGETS} projects, conversations or other records`,
+    )
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const idsOf = (value: unknown): string[] =>
   typeof value === 'string' && value.trim()
@@ -117,10 +121,29 @@ function valueTargets(value: unknown, depth: number, into: OperationTarget[]): v
   }
 }
 
-export function targetsOf(op: Pick<AgentOperation, 'path'>, input: TargetInput): OperationTarget[] {
+function movedTargets(op: Pick<AgentOperation, 'path'>, body: unknown): OperationTarget[] {
+  if (op.path !== MOVE_RUNS_PATH || !isRecord(body) || !Array.isArray(body.items)) return []
+  return body.items.flatMap((item): OperationTarget[] =>
+    isRecord(item) && (item.kind === 'document' || item.kind === 'folder') && typeof item.id === 'string'
+      ? [{ type: item.kind, id: item.id }]
+      : [],
+  )
+}
+
+const isFile = (target: OperationTarget) => target.type === 'document' || target.type === 'folder'
+
+type Targeted = Pick<AgentOperation, 'path' | 'outsideFields'>
+
+function ownBody({ outsideFields }: Targeted, body: unknown): unknown {
+  if (!outsideFields || !isRecord(body)) return body
+  return Object.fromEntries(Object.entries(body).filter(([key]) => !outsideFields.includes(key)))
+}
+
+export function targetsOf(op: Targeted, input: TargetInput): OperationTarget[] {
   const found = pathTargets(op, input.params)
   valueTargets(input.query, 0, found)
-  valueTargets(input.body, 0, found)
+  valueTargets(ownBody(op, input.body), 0, found)
+  found.push(...movedTargets(op, input.body))
   const seen = new Set<string>()
   const unique = found.filter((target) => {
     const key = `${target.type}:${target.id}`
@@ -128,7 +151,8 @@ export function targetsOf(op: Pick<AgentOperation, 'path'>, input: TargetInput):
     seen.add(key)
     return true
   })
-  if (unique.length > MAX_TARGETS) throw new TooManyTargetsError()
+  const files = unique.filter(isFile).length
+  if (files > MAX_FILE_TARGETS || unique.length - files > MAX_TARGETS) throw new TooManyTargetsError()
   return unique
 }
 
@@ -157,31 +181,33 @@ export async function placesOf(
   userId: string,
   targets: readonly OperationTarget[],
 ): Promise<(TargetPlace | null)[]> {
-  return Promise.all(targets.map((target) => findTargetPlace(organizationId, userId, target)))
+  return inPool(targets, CHECKED_AT_ONCE, (target) => findTargetPlace(organizationId, userId, target))
 }
 
 export async function requireTargetsReadable(
   session: AuthorizedSession,
   targets: readonly OperationTarget[],
 ): Promise<void> {
-  for (const target of targets) {
-    const place = await findTargetPlace(session.organizationId, session.userId, target)
-    if (!place) throw new NotFoundError(`The ${label(target.type)} ${target.id} was not found`)
-    if (target.type === 'document') {
-      await getAccessibleDocument(session, target.id, 'read')
-      continue
-    }
-    if (target.type === 'conversation') {
-      await requireResourceAccess(session, 'conversation', target.id, 'viewer')
-      continue
-    }
-    if (place.projectId) await requireProjectAccess(session, place.projectId, 'project:view')
-    if (target.type === 'folder' && place.projectId && !(await isFolderVisibleTo(session, place.projectId, target.id))) {
-      throw new NotFoundError(`The folder ${target.id} was not found`)
-    }
-    if (target.type === 'proposal' && place.conversationId) {
-      await requireResourceAccess(session, 'conversation', place.conversationId, 'viewer')
-    }
+  await inPool(targets, CHECKED_AT_ONCE, (target) => requireTargetReadable(session, target))
+}
+
+async function requireTargetReadable(session: AuthorizedSession, target: OperationTarget): Promise<void> {
+  const place = await findTargetPlace(session.organizationId, session.userId, target)
+  if (!place) throw new NotFoundError(`The ${label(target.type)} ${target.id} was not found`)
+  if (target.type === 'document') {
+    await getAccessibleDocument(session, target.id, 'read')
+    return
+  }
+  if (target.type === 'conversation') {
+    await requireResourceAccess(session, 'conversation', target.id, 'viewer')
+    return
+  }
+  if (place.projectId) await requireProjectAccess(session, place.projectId, 'project:view')
+  if (target.type === 'folder' && place.projectId && !(await isFolderVisibleTo(session, place.projectId, target.id))) {
+    throw new NotFoundError(`The folder ${target.id} was not found`)
+  }
+  if (target.type === 'proposal' && place.conversationId) {
+    await requireResourceAccess(session, 'conversation', place.conversationId, 'viewer')
   }
 }
 
@@ -192,7 +218,7 @@ async function readableName(session: AuthorizedSession, target: OperationTarget)
       await requireProjectAccess(session, target.id, 'project:view')
       return await findProjectName(session.organizationId, target.id)
     }
-    if (target.type === 'document') return documentDisplayName(await getAccessibleDocument(session, target.id, 'read'))
+    if (target.type === 'document') return documentTitle(await getAccessibleDocument(session, target.id, 'read'))
     if (target.type === 'folder') return await readableFolderName(session, target.id)
     if (target.type === 'conversation') {
       await requireResourceAccess(session, 'conversation', target.id, 'viewer')
@@ -233,20 +259,20 @@ export type PersonNames = ReadonlyMap<string, { name: string }>
 
 export async function describeTargets(
   session: AuthorizedSession,
-  op: Pick<AgentOperation, 'path'>,
+  op: Targeted,
   input: TargetInput,
   people?: PersonNames,
 ): Promise<OperationTargetView[]> {
   let targets: OperationTarget[]
   try {
-    targets = targetsOf(op, input)
+    targets = targetsOf(op, input).slice(0, MAX_TARGETS)
   } catch {
     return []
   }
   const named = await Promise.all(targets.map(async (target) => ({ ...target, name: await readableName(session, target) })))
   if (!people) return named
   const ids = new Set<string>()
-  for (const part of [input.params, input.query, input.body]) personIds(part, 0, ids)
+  for (const part of [input.params, input.query, ownBody(op, input.body)]) personIds(part, 0, ids)
   const persons = [...ids]
     .slice(0, MAX_TARGETS)
     .map((id): OperationTargetView => ({ type: 'member', id, name: people.get(id)?.name ?? null }))

@@ -1,5 +1,5 @@
 import 'server-only'
-import { BadRequestError, UnprocessableError } from '@/lib/api/errors'
+import { UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
@@ -13,6 +13,7 @@ import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 export interface AnnotationActor {
   kind: AnnotationAuthor
   peerId?: string | null
+  fromBcfFile?: boolean
 }
 
 export const PERSON: AnnotationActor = { kind: 'person' }
@@ -28,9 +29,6 @@ export function deleteRefusalOf(
   const othersWrote = record.replies.some((reply) => !isAgentKind(reply.authorKind) && reply.createdBy !== record.createdBy)
   return othersWrote ? 'discussed' : null
 }
-
-export const annotatable = (doc: Document) =>
-  doc.scope === 'project' || doc.scope === 'office_shelf' || doc.scope === 'session'
 
 export async function isAssignable(session: AuthorizedSession, doc: Document, userId: string): Promise<boolean> {
   if (userId.startsWith('guest_')) {
@@ -81,7 +79,5 @@ export async function resolveAssignee(session: AuthorizedSession, doc: Document,
 }
 
 export async function requireWritableDocument(session: AuthorizedSession, documentId: string): Promise<Document> {
-  const doc = await getAccessibleDocument(session, documentId, 'write')
-  if (!annotatable(doc)) throw new BadRequestError('This document cannot carry Anmerkungen.')
-  return doc
+  return getAccessibleDocument(session, documentId, 'write')
 }

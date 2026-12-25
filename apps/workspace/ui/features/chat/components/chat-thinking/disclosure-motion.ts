@@ -1,29 +1,19 @@
 import type { Variants } from 'motion/react'
-import { motionBase, motionInstant, motionQuickExit } from '@/components/motion'
-import type { CloseReason } from '../../lib/thinking-disclosure'
+import { motionInstant, motionQuickExit } from '@/components/motion'
+import { morphContentFrom, morphContentTo, morphContentTransition } from '@/components/motion/morph'
 
-interface ContentExit {
-  reason: CloseReason
-  reducedMotion: boolean
-}
-
+/** Opening, the content comes into focus as the box grows (`useMorph`);
+ *  closing, it folds away. */
 export const contentVariants: Variants = {
-  hidden: { opacity: 0 },
-  shown: ({ reducedMotion }: ContentExit) => ({
-    opacity: 1,
+  hidden: morphContentFrom,
+  shown: (reducedMotion: boolean) => ({
+    ...morphContentTo,
     height: 'auto',
-    transition: reducedMotion ? motionInstant : motionBase,
+    transition: reducedMotion ? motionInstant : morphContentTransition,
   }),
-  leave: ({ reason, reducedMotion }: ContentExit) => {
-    if (reducedMotion) return { opacity: 0, height: 0, transition: motionInstant }
-    if (reason === 'toggle') return { opacity: 0, height: 0, transition: motionQuickExit }
-    return {
-      opacity: 0,
-      height: 0,
-      transition: {
-        opacity: motionQuickExit,
-        height: { duration: 0, delay: motionQuickExit.duration },
-      },
-    }
-  },
+  leave: (reducedMotion: boolean) => ({
+    opacity: 0,
+    height: 0,
+    transition: reducedMotion ? motionInstant : motionQuickExit,
+  }),
 }

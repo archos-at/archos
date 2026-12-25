@@ -6,6 +6,8 @@ export const UID = {
   frontend: 1001,
   web: 1001,
   gotenberg: 1001,
+  postgres: 26,
+  nobody: 65534,
 } as const;
 
 export const PORT = {
@@ -188,6 +190,9 @@ export const KEDA_SCALER_ROLE = "keda_scaler";
 
 export const KEDA_SCALER_CONNECTION_LIMIT = 8;
 export const BACKFILL_POD = "app-backfill";
+export const VOLUME_COPY_POD = "move";
+export const RABBITMQ_CLUSTER = "hatchet-rabbitmq";
+export const volumeMoveJob = (store: string): string => `${store}-volume-move`;
 
 export const JOB_DEFAULTS = {
   backoffLimit: 10,
@@ -248,7 +253,6 @@ export const QDRANT = {
   snapshotJob: "qdrant-snapshot",
   snapshotsPath: "/qdrant/snapshots",
   aliasesPrefix: "aliases/",
-  alertRules: "qdrant-alert-rules",
   opsLabel: "qdrant-ops",
   dashboard: {
     routeName: objectName("qdrantDashboardRoute"),

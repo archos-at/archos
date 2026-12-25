@@ -8,9 +8,9 @@ import {
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
-const topicParams = projectParams.extend({ topicId: z.string().describe('From project-topics-get.') })
-const topicThreadParams = topicParams.extend({ threadId: z.string().describe('From mail-thread-list.') })
-const topicMailParams = topicParams.extend({ entryId: z.string().describe('A mail of a thread, from mail-thread-get.') })
+const topicParams = projectParams.extend({ topicId: z.string().describe('From mail-topic-get `view: topics`.') })
+const topicThreadParams = topicParams.extend({ threadId: z.string().describe('From mail-get `view: threads`.') })
+const topicMailParams = topicParams.extend({ entryId: z.string().describe('A mail of a thread, from mail-get `view: thread`.') })
 
 export const mailTopicOperations = [
   {

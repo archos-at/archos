@@ -16,12 +16,12 @@ vi.mock('./repository', () => ({
 }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job' }) }))
 vi.mock('@/lib/projects/bin-shelf', () => ({ binPolicyOf: vi.fn(() => policy) }))
-vi.mock('@/lib/projects/folder-bin', () => ({ listPurgeableBinEntries: vi.fn(), listReadableBinEntries: vi.fn() }))
+vi.mock('@/lib/projects/folder-bin', () => ({ listPurgeableBinEntries: vi.fn(), listRestorableBinEntries: vi.fn() }))
 
 import { ForbiddenError } from '@/lib/api/errors'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { binPolicyOf } from '@/lib/projects/bin-shelf'
-import { listPurgeableBinEntries, listReadableBinEntries } from '@/lib/projects/folder-bin'
+import { listPurgeableBinEntries, listRestorableBinEntries } from '@/lib/projects/folder-bin'
 import { failStalledBinEntryRun, findBinEntryRun, insertBinEntryRun, updateBinEntryRun } from './repository'
 import { binEntryRunView, getBinEntryRun, startBinEntryRun } from './service'
 
@@ -63,7 +63,7 @@ function runRow(patch: Partial<BinEntryRun> = {}): BinEntryRun {
   }
 }
 
-const root = (folderId: string) => ({ folderId, status: 'pending', documentId: null })
+const root = (folderId: string) => ({ folderId, status: 'pending', purgeStarted: false, documentId: null })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -73,10 +73,10 @@ beforeEach(() => {
 
 describe('startBinEntryRun', () => {
   it('restores only the entries still in the bin that the reader may read, and lists the rest as gone', async () => {
-    vi.mocked(listReadableBinEntries).mockResolvedValue([root(A), root(B)])
+    vi.mocked(listRestorableBinEntries).mockResolvedValue([root(A), root(B)])
     const view = await startBinEntryRun(session, { scope: 'project', projectId: PROJECT, kind: 'restore', folderIds: [A, GONE, A] })
     expect(binPolicyOf).toHaveBeenCalledWith({ kind: 'project', projectId: PROJECT })
-    expect(listReadableBinEntries).toHaveBeenCalledWith('org_1', { kind: 'project', projectId: PROJECT }, access, ['pending'])
+    expect(listRestorableBinEntries).toHaveBeenCalledWith('org_1', { kind: 'project', projectId: PROJECT }, access)
     expect(insertBinEntryRun).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'restore', entryIds: [A], refusals: [{ folderId: GONE, reason: 'gone' }], requestedBy: 'user_1' })
     )
@@ -111,7 +111,7 @@ describe('startBinEntryRun', () => {
   })
 
   it('marks the run failed when its job cannot be queued', async () => {
-    vi.mocked(listReadableBinEntries).mockResolvedValue([root(A)])
+    vi.mocked(listRestorableBinEntries).mockResolvedValue([root(A)])
     vi.mocked(enqueueJob).mockRejectedValueOnce(new Error('queue down'))
     await expect(startBinEntryRun(session, { scope: 'office_shelf', kind: 'restore', folderIds: [A] })).rejects.toThrow('queue down')
     expect(updateBinEntryRun).toHaveBeenCalledWith('org_1', 'run_1', ['running'], expect.objectContaining({ status: 'failed' }))

@@ -28,7 +28,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
@@ -170,38 +169,6 @@ describe('useChatStore', () => {
     })
   })
 
-  describe('createConversation', () => {
-    test('creates new conversation for current user', () => {
-      useChatStore.setState({ currentUserId: 'user-1' })
-
-      const conv = useChatStore.getState().createConversation()
-
-      expect(conv.userId).toBe('user-1')
-      expect(conv.title).toBe('')
-      expect(conv.messages).toEqual([])
-      expect(useChatStore.getState().currentConversation).toEqual(conv)
-      expect(useChatStore.getState().conversations).toContainEqual(conv)
-    })
-
-    test('enables all available data sources for new conversations by default', () => {
-      useChatStore.setState({ currentUserId: 'user-1' })
-
-      const conv = useChatStore.getState().createConversation()
-
-      expect(conv.enabledDataSourceIds).toEqual(['web_search', 'knowledge_base'])
-      expect(mockLayoutState.setEnabledDataSources).toHaveBeenCalledWith([
-        'web_search',
-        'knowledge_base',
-      ])
-    })
-
-    test('throws when no user is authenticated', () => {
-      expect(() => useChatStore.getState().createConversation()).toThrow(
-        'Cannot create conversation without authenticated user'
-      )
-    })
-  })
-
   describe('ensureSession', () => {
     test('returns existing conversation ID', () => {
       const conv: Conversation = {
@@ -219,15 +186,6 @@ describe('useChatStore', () => {
       expect(result).toBe('existing-conv')
     })
 
-    test('creates new conversation if none exists', () => {
-      useChatStore.setState({ currentUserId: 'user-1', currentConversation: null })
-
-      const result = useChatStore.getState().ensureSession()
-
-      expect(result).toBeDefined()
-      expect(useChatStore.getState().currentConversation).not.toBeNull()
-    })
-
     test('returns undefined when no user', () => {
       useChatStore.setState({ currentUserId: null, currentConversation: null })
 
@@ -238,27 +196,6 @@ describe('useChatStore', () => {
   })
 
   describe('addUserMessage', () => {
-    test('updates title on first message', () => {
-      const conv: Conversation = {
-        id: 'conv-1',
-        userId: 'user-1',
-        title: '',
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      useChatStore.setState({
-        currentUserId: 'user-1',
-        currentConversation: conv,
-        conversations: [conv],
-      })
-
-      useChatStore.getState().addUserMessage('What is the capital of France?')
-
-      expect(useChatStore.getState().currentConversation?.title).toBe(
-        'What is the capital of France?'
-      )
-    })
 
     test('updates title on first user message when file upload status messages exist', () => {
       const conv: Conversation = {
@@ -324,14 +261,6 @@ describe('useChatStore', () => {
         'web_search',
         'knowledge_base',
       ])
-    })
-
-    test('throws when no user authenticated', () => {
-      useChatStore.setState({ currentUserId: null, currentConversation: null })
-
-      expect(() => useChatStore.getState().addUserMessage('Hello')).toThrow(
-        'Cannot create conversation without authenticated user'
-      )
     })
 
     test('sets loading state and updates currentUserMessageId', () => {

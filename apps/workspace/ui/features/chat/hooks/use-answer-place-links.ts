@@ -19,17 +19,16 @@ const pagePlaceOf = (letter: AnswerLetter): PagePlace => ({
   label: letter.letter,
 })
 
-export interface AnswerPlaceLinksState {
-  links: AnswerPlaceLinks | undefined
-  /** A pressed letter's place on a Fassung the view does not draw it on, for the dialog. */
-  revisionPlace: PagePlace | null
-  revisionOpener: HTMLElement | null
-  closeRevisionPlace: () => void
-}
-
 interface RevisionShown {
   place: PagePlace
   opener: HTMLElement
+}
+
+export interface AnswerPlaceLinksState {
+  links: AnswerPlaceLinks | undefined
+  /** A pressed letter's place on a Fassung the view does not draw it on, for the dialog. */
+  revision: RevisionShown | null
+  closeRevisionPlace: () => void
 }
 
 export function useAnswerPlaceLinks({
@@ -69,5 +68,5 @@ export function useAnswerPlaceLinks({
       open: messageId && answeredAt ? open(messageId, answeredAt) : undefined,
     }
   }, [settled, messageId, answeredAt, letters, pointed, projectId, t])
-  return { links, revisionPlace: revision?.place ?? null, revisionOpener: revision?.opener ?? null, closeRevisionPlace }
+  return { links, revision, closeRevisionPlace }
 }

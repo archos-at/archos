@@ -1,0 +1,10 @@
+---
+# area: building-law
+# date: 2026-12-23
+fixes:
+  - >
+    A search in building law now shows the general rule first and a commentary behind the point it explains, also when
+    a figure matches best.
+  - >
+    A guideline written for certain buildings stays on a project's list while the fact that decides it is only an
+    estimate, and its commentary leaves the list together with it.

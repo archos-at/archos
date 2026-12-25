@@ -31,6 +31,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
+import { filesMeant } from '@/shared/utils/clipboard-files'
 
 export type RichTextImageRefusal = 'upload' | 'tooMany' | 'type' | 'tooLarge'
 
@@ -58,7 +59,7 @@ export interface RichTextEditorProps {
 }
 
 const EDITOR_SURFACE = cn(
-  'max-w-none px-3.5 py-2.5 text-sm leading-relaxed outline-none pointer-coarse:text-base',
+  'max-w-none px-3.5 py-2.5 text-sm leading-relaxed pointer-coarse:text-base',
   '[&_p]:my-1.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0',
   '[&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5',
   '[&_blockquote]:text-muted-foreground [&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:pl-3',
@@ -88,7 +89,7 @@ function accepts(accept: string, type: string): boolean {
     .some((entry) => entry === type || (entry.endsWith('/*') && type.startsWith(entry.slice(0, -1))))
 }
 
-function imagesOf(files: FileList | null | undefined): File[] {
+function imagesOf(files: FileList | readonly File[] | null | undefined): File[] {
   return Array.from(files ?? []).filter((file) => file.type.startsWith('image/'))
 }
 
@@ -129,6 +130,7 @@ export function RichTextEditor({
   const pending = React.useRef(0)
   const generation = React.useRef(0)
   const insertImagesRef = React.useRef<(files: File[], at?: number) => void>(() => undefined)
+  const written = React.useRef(value)
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -169,7 +171,7 @@ export function RichTextEditor({
       },
       transformPastedHTML: (html) => html.replace(/<img\b[^>]*>/gi, ''),
       handlePaste: (_view, event) => {
-        const files = imagesOf(event.clipboardData?.files)
+        const files = imagesOf(filesMeant(event.clipboardData))
         if (files.length === 0 || !latest.current.uploadImage) return false
         event.preventDefault()
         insertImagesRef.current(files)
@@ -184,7 +186,10 @@ export function RichTextEditor({
         return true
       },
     },
-    onUpdate: ({ editor: current }) => latest.current.onChange(current.getMarkdown().trimEnd()),
+    onUpdate: ({ editor: current }) => {
+      written.current = current.getMarkdown().trimEnd()
+      latest.current.onChange(written.current)
+    },
   })
 
   const settle = (delta: number): void => {
@@ -224,7 +229,7 @@ export function RichTextEditor({
 
   const previousValue = React.useRef(value)
   React.useEffect(() => {
-    if (value === '' && previousValue.current !== '') generation.current += 1
+    if (value === '' && previousValue.current !== '' && written.current !== '') generation.current += 1
     previousValue.current = value
     if (editor && value === '' && !editor.isEmpty) editor.commands.clearContent()
   }, [editor, value])
@@ -351,13 +356,24 @@ function LinkButton({ editor, active, disabled }: { editor: Editor; active: bool
   const t = useTranslations(commonCopy)
   const [open, setOpen] = React.useState(false)
   const [href, setHref] = React.useState('')
+  const [refused, setRefused] = React.useState(false)
+  const refusalId = React.useId()
 
   function apply(event: React.FormEvent): void {
     event.preventDefault()
     event.stopPropagation()
     const target = normalizedHref(href)
+    if (!target && href.trim()) return setRefused(true)
     const chain = editor.chain().focus().extendMarkRange('link')
-    ;(target ? chain.setLink({ href: target }) : chain.unsetLink()).run()
+    if (!target) chain.unsetLink()
+    else {
+      chain.command(({ tr, commands }) =>
+        tr.selection.empty
+          ? commands.insertContent({ type: 'text', text: href.trim(), marks: [{ type: 'link', attrs: { href: target } }] })
+          : commands.setLink({ href: target }),
+      )
+    }
+    chain.run()
     setOpen(false)
   }
 
@@ -366,6 +382,7 @@ function LinkButton({ editor, active, disabled }: { editor: Editor; active: bool
       open={open}
       onOpenChange={(next) => {
         if (next) setHref((editor.getAttributes('link').href as string | undefined) ?? '')
+        setRefused(false)
         setOpen(next)
       }}
     >
@@ -381,10 +398,20 @@ function LinkButton({ editor, active, disabled }: { editor: Editor; active: bool
             type="text"
             inputMode="url"
             value={href}
-            onChange={(event) => setHref(event.target.value)}
+            onChange={(event) => {
+              setHref(event.target.value)
+              setRefused(false)
+            }}
+            aria-invalid={refused || undefined}
+            aria-describedby={refused ? refusalId : undefined}
             placeholder={t('richText.linkPlaceholder')}
             aria-label={t('richText.link')}
           />
+          {refused && (
+            <p id={refusalId} role="alert" className="arrives text-destructive text-xs">
+              {t('richText.linkRefused')}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             {active && (
               <Button

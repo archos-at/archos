@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '@/lib/db/schema/conversations'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { DocumentListRow } from '@/lib/documents/repository'
@@ -26,6 +26,7 @@ vi.mock('@/lib/conversations/draft-preview', () => ({
 
 vi.mock('@/lib/conversations/draft-backend', () => ({
   recordDraftFilingInBackend: vi.fn(async () => undefined),
+  listDraftPathsInBackend: vi.fn(async () => []),
 }))
 
 vi.mock('@/lib/documents/agent-file-revision', () => ({
@@ -33,7 +34,9 @@ vi.mock('@/lib/documents/agent-file-revision', () => ({
 }))
 
 vi.mock('@/lib/documents/agent-folder', () => ({
-  folderOfSource: vi.fn(async () => 'folder-source'),
+  agentDestination: vi.fn(async (_session: unknown, _projectId: string, named: { sourceDocumentId?: string }) =>
+    named.sourceDocumentId === undefined ? undefined : 'folder-source',
+  ),
 }))
 
 vi.mock('@/lib/documents/access', () => ({
@@ -47,6 +50,9 @@ vi.mock('@/lib/documents/repository', async (importOriginal) => ({
 }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn(),
   findPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(async () => []),
@@ -64,6 +70,10 @@ vi.mock('@/lib/conversations/draft-file', () => ({
   readConversationDraftBytes: vi.fn(),
 }))
 
+vi.mock('@/lib/documents/shelf-folders', () => ({
+  findShelfFolder: vi.fn(async () => ({ id: 'folder-privat', name: 'Privat' })),
+}))
+
 vi.mock('@/lib/projects/folder-service', () => ({
   findProjectFolder: vi.fn(async (_projectId: string, folderId: string) => ({ id: folderId, name: 'Berichte' })),
   findRootProjectFolderByName: vi.fn(async () => ({ id: 'folder-berichte', name: 'Berichte' })),
@@ -71,15 +81,23 @@ vi.mock('@/lib/projects/folder-service', () => ({
 
 import { findRootProjectFolderByName } from '@/lib/projects/folder-service'
 import { findConversationInOrg } from '@/lib/conversations/repository'
-import { readConversationDraft, readDraftFacts, type DraftFacts } from '@/lib/conversations/draft-preview'
-import { recordDraftFilingInBackend } from '@/lib/conversations/draft-backend'
+import {
+  readConversationDraft,
+  readDraftFacts,
+  type ConversationDraftPreview,
+  type DraftFacts,
+  type DraftFiling,
+} from '@/lib/conversations/draft-preview'
+import { listDraftPathsInBackend, recordDraftFilingInBackend } from '@/lib/conversations/draft-backend'
 import { reviseWithAgentWork } from '@/lib/documents/agent-file-revision'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { findOpenVersion, listDocumentVersions } from '@/lib/documents/version-repository'
+import { getAccessibleDocument } from '@/lib/documents/access'
 import {
   fileConversationDraft,
   filingReference,
   normalizeDraftPath,
+  readDraftWithFiling,
 } from '@/lib/conversations/draft-filing'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { fileAgentFileDraft } from '@/lib/documents/agent-file'
@@ -119,12 +137,8 @@ const facts = (overrides: Partial<DraftFacts> = {}): DraftFacts => ({
   ...overrides,
 })
 
-beforeEach(() => {
-  vi.clearAllMocks()
-  vi.mocked(readDraftFacts).mockResolvedValue(facts())
-  requireResourceAccessMock.mockResolvedValue({ role: 'viewer' })
-  vi.mocked(findConversationInOrg).mockResolvedValue(conversation())
-  vi.mocked(readConversationDraft).mockResolvedValue({
+const preview = (overrides: Partial<ConversationDraftPreview> = {}): ConversationDraftPreview =>
+  ({
     path: 'entwuerfe/aktenvermerk.md',
     encoding: 'utf-8',
     content: '# Aktenvermerk\n',
@@ -132,7 +146,16 @@ beforeEach(() => {
     bytes: 16,
     mediaType: 'text/markdown',
     filedAtVersion: null,
-  })
+    filing: null,
+    ...overrides,
+  }) as ConversationDraftPreview
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(readDraftFacts).mockResolvedValue(facts())
+  requireResourceAccessMock.mockResolvedValue({ role: 'viewer' })
+  vi.mocked(findConversationInOrg).mockResolvedValue(conversation())
+  vi.mocked(readConversationDraft).mockResolvedValue(preview())
   vi.mocked(findDocumentAuthoredByRef).mockResolvedValue(null)
   vi.mocked(listProjectDocuments).mockResolvedValue([])
   vi.mocked(fileAgentDocumentDraft).mockResolvedValue({
@@ -162,7 +185,7 @@ describe('fileConversationDraft — one normalized path for read, title and ref'
 
     expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
       title: 'Notiz.md',
-      ref: 'conv-1-notiz',
+      ref: filingReference('conv-1', '/entwuerfe/Notiz.md'),
     })
   })
 
@@ -291,12 +314,20 @@ describe('fileConversationDraft — a file a script made', () => {
     expect(vi.mocked(fileAgentFileDraft).mock.calls[0][0]).toMatchObject({ contentType: 'image/svg+xml' })
   })
 
-  it('refuses a CSV before reading anything, and says why', async () => {
-    const failure = await fileConversationDraft(session, 'conv-1', { path: '/drafts/tabelle.csv' }).catch(
+  it.each([
+    ['tabelle.csv', 'csv', 'Excel workbook'],
+    ['plan.jpg', 'image', 'PNG'],
+    ['plan.jpeg', 'image', 'PNG'],
+  ])('refuses %s before reading anything, and says what to make instead', async (name, format, instead) => {
+    const failure = await fileConversationDraft(session, 'conv-1', { path: `/drafts/${name}` }).catch(
       (error: unknown) => error,
     )
 
-    expect(failure).toMatchObject({ status: 422, details: { reason: 'not-fileable', format: 'csv' } })
+    expect(failure).toMatchObject({
+      status: 422,
+      message: expect.stringContaining(instead),
+      details: { reason: 'not-fileable', format },
+    })
     expect(readConversationDraftBytes).not.toHaveBeenCalled()
     expect(fileAgentFileDraft).not.toHaveBeenCalled()
   })
@@ -389,6 +420,42 @@ describe('fileConversationDraft — one filing truth for the card and the agent'
       documentId: 'doc-filed',
       ifMatch: 'sha256:agent',
       ownVersionId: 'ver-1',
+    })
+  })
+
+  describe('beside another draft of the chat with the same file name', () => {
+    const NAMED_ALIKE = ['/drafts/haus-a/raumbuch.xlsx', '/drafts/haus-b/raumbuch.xlsx']
+    const authoredBy = (documents: Record<string, string>) =>
+      vi.mocked(findDocumentAuthoredByRef).mockImplementation(async (ref) =>
+        documents[ref] ? { id: documents[ref], filename: 'raumbuch.xlsx', folderId: null } : null,
+      )
+
+    beforeEach(() => {
+      vi.mocked(listDocumentVersions).mockResolvedValue([
+        { id: 'ver-1', state: 'draft', contentHash: 'sha256:agent', originConversationId: 'conv-1' },
+      ] as DocumentVersion[])
+    })
+
+    it('files the second as a document of its own, never as a version of the first', async () => {
+      await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[0] })
+      authoredBy({ [vi.mocked(fileAgentFileDraft).mock.calls[0][0].ref]: 'doc-haus-a' })
+
+      const second = await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[1], name: 'Raumbuch Haus B' })
+
+      expect(second.outcome).toBe('filed')
+      expect(vi.mocked(fileAgentFileDraft).mock.calls[1][0]).toMatchObject({ filename: 'Raumbuch Haus B.xlsx' })
+      expect(reviseWithAgentWork).not.toHaveBeenCalled()
+    })
+
+    it('takes a document filed when the file name alone was the reference only while the name tells them apart', async () => {
+      authoredBy({ 'conv-1-raumbuch-xlsx': 'doc-filed' })
+
+      vi.mocked(listDraftPathsInBackend).mockResolvedValue([NAMED_ALIKE[0], '/drafts/plan.pdf'])
+      expect((await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[0] })).outcome).toBe('updated')
+
+      vi.mocked(listDraftPathsInBackend).mockResolvedValue(NAMED_ALIKE)
+      expect((await fileConversationDraft(session, 'conv-1', { path: NAMED_ALIKE[1] })).outcome).toBe('filed')
+      expect(reviseWithAgentWork).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -516,10 +583,104 @@ describe('fileConversationDraft — a draft made from a project document', () =>
     expect(reviseWithAgentWork).not.toHaveBeenCalled()
   })
 
+  it('tells the agent to read the source again when its draft records no source version, instead of asking for an ifMatch it cannot send', async () => {
+    vi.mocked(readDraftFacts).mockResolvedValue(facts({ derivedFrom: { ...SOURCE, contentHash: null } }))
+    const failure = await fileConversationDraft(session, 'conv-1', {
+      path: '/drafts/Raumbuch.xlsx',
+      as: 'revision',
+      actingHuman: false,
+    }).catch((error: unknown) => error)
+    expect(failure).toMatchObject({
+      status: 422,
+      details: { reason: 'source-version-unknown', next: 'reread-source', documentId: 'doc-raumbuch' },
+    })
+    expect(String((failure as Error).message)).toContain('Read Raumbuch.xlsx again')
+    expect(reviseWithAgentWork).not.toHaveBeenCalled()
+  })
+
   it('refuses a new Fassung for a draft that came from no document', async () => {
     const failure = await fileConversationDraft(session, 'conv-1', { path: '/drafts/Raumbuch.xlsx', as: 'revision' }).catch(
       (error: unknown) => error,
     )
     expect(failure).toMatchObject({ status: 400, details: { reason: 'no-source-document' } })
+  })
+})
+
+describe('readDraftWithFiling — reading a draft says where it is filed and files nothing', () => {
+  const PATH = '/entwuerfe/aktenvermerk.md'
+  const recorded = (overrides: Partial<DraftFiling> = {}): DraftFiling => ({
+    documentId: 'doc-filed',
+    versionId: 'ver-filed',
+    contentHash: 'sha256:filed',
+    state: 'draft',
+    filedAtVersion: 1,
+    kind: '',
+    ...overrides,
+  })
+
+  beforeEach(() => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ id: 'doc-filed', folderId: 'folder-berichte' } as never)
+    vi.mocked(findOpenVersion).mockResolvedValue({ id: 'ver-now', state: 'draft', versionNumber: 4 } as DocumentVersion)
+  })
+
+  afterEach(() => {
+    expect(fileAgentDocumentDraft).not.toHaveBeenCalled()
+    expect(fileAgentFileDraft).not.toHaveBeenCalled()
+    expect(reviseWithAgentWork).not.toHaveBeenCalled()
+    expect(recordDraftFilingInBackend).not.toHaveBeenCalled()
+  })
+
+  it('names the document, its folder and the draft version in it, though the draft was written on since', async () => {
+    vi.mocked(readConversationDraft).mockResolvedValue(preview({ version: 3, filing: recorded() }))
+
+    const draft = await readDraftWithFiling(session, 'conv-1', PATH)
+
+    expect(draft).toMatchObject({ content: '# Aktenvermerk\n', version: 3 })
+    expect(draft.filing).toEqual({
+      documentId: 'doc-filed',
+      versionId: 'ver-now',
+      state: 'draft',
+      alreadyFiled: true,
+      folderId: 'folder-berichte',
+      folderName: 'Berichte',
+      outcome: 'unchanged',
+      versionNumber: 4,
+      draftVersion: 1,
+      revisionOf: null,
+    })
+  })
+
+  it('says a draft is filed nowhere once its document is gone or closed to the reader', async () => {
+    vi.mocked(readConversationDraft).mockResolvedValue(preview({ filing: recorded() }))
+    vi.mocked(getAccessibleDocument).mockRejectedValue(new NotFoundError())
+
+    expect(await readDraftWithFiling(session, 'conv-1', PATH)).toMatchObject({ content: '# Aktenvermerk\n', filing: null })
+  })
+
+  it('says a draft that was never filed is filed nowhere', async () => {
+    expect((await readDraftWithFiling(session, 'conv-1', PATH)).filing).toBeNull()
+  })
+
+  it('finds a filing from before filings were written back, and claims no draft version for it', async () => {
+    vi.mocked(findDocumentAuthoredByRef).mockResolvedValue({ id: 'doc-filed', filename: 'x', folderId: null })
+    vi.mocked(listDocumentVersions).mockResolvedValue([
+      { id: 'ver-1', state: 'published', contentHash: 'sha256:agent', originConversationId: 'conv-1' },
+    ] as DocumentVersion[])
+
+    const { filing } = await readDraftWithFiling(session, 'conv-1', PATH)
+
+    expect(vi.mocked(findDocumentAuthoredByRef).mock.calls[0][0]).toBe(filingReference('conv-1', PATH))
+    expect(filing).toMatchObject({ documentId: 'doc-filed', folderName: 'Berichte' })
+    expect(filing).not.toHaveProperty('draftVersion')
+  })
+
+  it('names the folder of the person’s own shelf for a chat without a project', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: null }))
+    vi.mocked(readConversationDraft).mockResolvedValue(preview({ filing: recorded({ filedAtVersion: 2 }) }))
+
+    const { filing } = await readDraftWithFiling(session, 'conv-1', PATH)
+
+    expect(filing).toMatchObject({ documentId: 'doc-filed', folderName: 'Privat', draftVersion: 2 })
+    expect(findDocumentAuthoredByRef).not.toHaveBeenCalled()
   })
 })

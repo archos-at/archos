@@ -6,16 +6,13 @@ import { CMS } from "../config/cms";
 
 const OBJECT_ACTIONS = ["Read", "Write", "List", "Tagging"] as const;
 
+export const S3_CONFIG_SECRET = "seaweedfs-s3-config"; // pragma: allowlist secret
+
 export interface S3IdentityInputs {
   platformBuckets: string[];
   tenantBucketPrefix: string;
   provisioning: boolean;
 }
-
-// The agent tier reads every file through the file service and holds no object-store key any more.
-// The identity stays in the cluster's s3.json until the store restarts for another reason: a changed
-// s3.json replaces the protected SeaweedFS StatefulSet (docs/contributing/gotchas.md). Compose has none.
-export const RETIRED_AGENT_READ_IDENTITY = "grid-backend-read";
 
 export interface S3IdentityShape {
   name: string;
@@ -23,7 +20,6 @@ export interface S3IdentityShape {
 }
 
 export function s3IdentityCatalog({
-  documentsBucket,
   platformBuckets,
   tenantBucketPrefix,
   provisioning,
@@ -31,7 +27,6 @@ export function s3IdentityCatalog({
   qdrantBucket,
   cmsBucket,
 }: {
-  documentsBucket: string;
   platformBuckets: string[];
   tenantBucketPrefix: string;
   provisioning: boolean;
@@ -54,15 +49,6 @@ export function s3IdentityCatalog({
     {
       name: "grid",
       actions: OBJECT_ACTIONS.flatMap(perBucket),
-    },
-    {
-      name: RETIRED_AGENT_READ_IDENTITY,
-      actions: [
-        ...platformBuckets
-          .filter((bucket) => bucket === documentsBucket)
-          .map((bucket) => `Read:${bucket}`),
-        ...tenantScope("Read"),
-      ],
     },
   ];
 
@@ -102,8 +88,6 @@ export function renderS3Config(
     .all([
       pulumi.output(cfg.seaweedfs.accessKey),
       cfg.seaweedfs.secretKey,
-      pulumi.output(cfg.seaweedfs.backendReadAccessKey),
-      cfg.seaweedfs.backendReadSecretKey,
       pulumi.output(cfg.seaweedfs.tenantAdminAccessKey),
       cfg.seaweedfs.tenantAdminSecretKey,
       pulumi.output(cfg.langfuse.s3AccessKey),
@@ -113,10 +97,9 @@ export function renderS3Config(
       pulumi.output(cfg.cms.s3AccessKey),
       cfg.cms.s3SecretKey,
     ])
-    .apply(([ak, sk, brak, brsk, taak, task, lfak, lfsk, qdak, qdsk, cmak, cmsk]) => {
+    .apply(([ak, sk, taak, task, lfak, lfsk, qdak, qdsk, cmak, cmsk]) => {
       const credentials: Record<string, { accessKey: string; secretKey: string }> = {
         grid: { accessKey: ak, secretKey: sk },
-        "grid-backend-read": { accessKey: brak, secretKey: brsk },
         "grid-tenant-admin": { accessKey: taak, secretKey: task },
         [LANGFUSE.s3Identity]: { accessKey: lfak, secretKey: lfsk },
         [QDRANT.s3Identity]: { accessKey: qdak, secretKey: qdsk },
@@ -124,7 +107,6 @@ export function renderS3Config(
       };
 
       const identities = s3IdentityCatalog({
-        documentsBucket: cfg.seaweedfs.bucket,
         platformBuckets,
         tenantBucketPrefix,
         provisioning,
@@ -148,9 +130,9 @@ export function s3ConfigSecret(
   inputs: S3IdentityInputs,
 ): k8s.core.v1.Secret {
   return new k8s.core.v1.Secret(
-    "seaweedfs-s3-config",
+    S3_CONFIG_SECRET,
     {
-      metadata: { name: "seaweedfs-s3-config", namespace },
+      metadata: { name: S3_CONFIG_SECRET, namespace },
       stringData: { "s3.json": renderS3Config(cfg, inputs) },
     },
     { provider },

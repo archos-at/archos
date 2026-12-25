@@ -1,0 +1,37 @@
+'use client'
+
+import type { ComponentType, JSX } from 'react'
+import { CALIBRATION_SET_OPERATION } from '@/lib/drawing-calibrations/operation'
+import { isDrawnDesign } from '@/features/design-systems'
+import { CONNECTOR_CALL_OPERATION } from '@/shared/cards/connector-call'
+import { CalibrationReceipt } from './CalibrationProposalPreview'
+import { ConnectorCallReceipt } from './ConnectorCallReceipt'
+import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'
+import { OperationReceipt } from './ProposalReceipts'
+
+export interface OperationReceiptProps {
+  proposalId: string
+  title: string
+  operation: string
+  input: Record<string, unknown>
+}
+
+/** Proposals drawn as what they do; each is decided on its own press, never in „Alle übernehmen“. */
+const OWN_RECEIPTS: Readonly<Record<string, ComponentType<OperationReceiptProps>>> = {
+  [CALIBRATION_SET_OPERATION]: CalibrationReceipt,
+  [CONNECTOR_CALL_OPERATION]: ConnectorCallReceipt,
+}
+
+const ownReceipt = (
+  operation: string,
+  input: Record<string, unknown>
+): ComponentType<OperationReceiptProps> | undefined =>
+  isDrawnDesign(operation, input) ? DesignSystemProposalReceipt : OWN_RECEIPTS[operation]
+
+export const hasOwnReceipt = (operation: string, input: Record<string, unknown>): boolean =>
+  ownReceipt(operation, input) !== undefined
+
+export function OperationProposalReceipt(props: OperationReceiptProps): JSX.Element {
+  const Receipt = ownReceipt(props.operation, props.input) ?? OperationReceipt
+  return <Receipt {...props} />
+}

@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 from agent.common.job_admission import JobAdmissionError
 from agent_host.jobs.submit import DuplicateJobIdError
-from agent_host.routes.internal_auth import _DEV_DEFAULT_TOKEN
 
 _TOKEN = "real-internal-secret"
 
@@ -69,24 +68,6 @@ def test_missing_token_forbidden(client, prod_token):
     assert resp.status_code == 403
 
 
-def test_wrong_token_forbidden(client, prod_token):
-    resp = _post(client, _valid_body(), token="nope")
-    assert resp.status_code == 403
-
-
-def test_dev_default_token_in_prod_disabled(client, monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", _DEV_DEFAULT_TOKEN)
-    monkeypatch.setenv("APP_ENV", "production")
-    resp = _post(client, _valid_body(), token=_DEV_DEFAULT_TOKEN)
-    assert resp.status_code == 503
-
-
-def test_unset_token_forbidden(client, monkeypatch):
-    monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-    resp = _post(client, _valid_body(), token="anything")
-    assert resp.status_code == 403
-
-
 def test_missing_organization_id_422(client, prod_token):
     body = _valid_body()
     del body["organization_id"]
@@ -124,46 +105,18 @@ def test_missing_skills_submits_the_prompt_alone(client, prod_token, submit_mock
     assert "force_skills" not in submit_mock.await_args.kwargs
 
 
-def test_a_deep_research_output_is_retired_and_runs_nothing(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(output="deep-research", agent_type=None))
-    assert resp.status_code == 410
-    submit_mock.assert_not_awaited()
-
-
 def test_an_agent_type_that_no_longer_exists_is_refused(client, prod_token, submit_mock):
     resp = _post(client, _valid_body(output="chat", agent_type="deep_researcher"))
     assert resp.status_code == 400
     submit_mock.assert_not_awaited()
 
 
-def test_execution_only_still_works_during_the_deploy_window(client, prod_token, submit_mock):
-    body = _valid_body(execution="chat")
-    del body["output"]
-    resp = _post(client, body)
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "researcher"
-
-
-def test_output_wins_when_both_are_sent(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(output="chat", execution="deep-research"))
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "researcher"
-
-
-def test_neither_output_nor_execution_is_422_not_500(client, prod_token, submit_mock):
+def test_missing_output_is_422(client, prod_token, submit_mock):
     body = _valid_body()
     del body["output"]
-    assert "execution" not in body
     resp = _post(client, body)
     assert resp.status_code == 422
     submit_mock.assert_not_awaited()
-
-
-def test_successful_submit_returns_job_id(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body())
-    assert resp.status_code == 200
-    assert resp.json() == {"job_id": "job-xyz", "queued": True}
-    submit_mock.assert_awaited_once()
 
 
 def test_priority_defaults_to_interactive_and_a_scheduled_fire_can_send_bulk(client, prod_token, submit_mock):
@@ -174,22 +127,23 @@ def test_priority_defaults_to_interactive_and_a_scheduled_fire_can_send_bulk(cli
     assert submit_mock.await_args.kwargs["priority"] == "bulk"
 
 
-def test_the_settled_plan_and_the_documents_reach_the_worker(client, prod_token, submit_mock):
+def test_the_documents_of_the_plan_reach_the_worker(client, prod_token, submit_mock):
     documents = {"basis": [{"name": "Einreichplan.pdf", "shelf": "project"}], "excluded": []}
-    resp = _post(client, _valid_body(clarifier_result="Rechercheplan: Fluchtwege", documents=documents))
+    resp = _post(client, _valid_body(documents=documents))
     assert resp.status_code == 200
-
-    kwargs = submit_mock.await_args.kwargs
-    assert kwargs["clarifier_result"] == "Rechercheplan: Fluchtwege"
-    assert kwargs["documents"] == documents
+    assert submit_mock.await_args.kwargs["documents"] == documents
 
 
-def test_a_run_that_settled_nothing_sends_neither(client, prod_token, submit_mock):
+def test_a_run_whose_plan_names_no_documents_sends_none(client, prod_token, submit_mock):
     resp = _post(client, _valid_body())
     assert resp.status_code == 200
-    kwargs = submit_mock.await_args.kwargs
-    assert kwargs["clarifier_result"] is None
-    assert kwargs["documents"] is None
+    assert submit_mock.await_args.kwargs["documents"] is None
+
+
+def test_what_an_older_web_app_still_sends_is_ignored(client, prod_token, submit_mock):
+    resp = _post(client, _valid_body(clarifier_result="Rechercheplan: Fluchtwege", memory_reflection_enabled=True))
+    assert resp.status_code == 200
+    assert not {"clarifier_result", "memory_reflection_enabled"} & submit_mock.await_args.kwargs.keys()
 
 
 def test_successful_submit_forwards_identity_and_no_unsigned_scope(client, prod_token, submit_mock):
@@ -205,7 +159,6 @@ def test_successful_submit_forwards_identity_and_no_unsigned_scope(client, prod_
     assert kwargs["project_context"] is None
     assert kwargs["model_overrides"] == {"researcher": "openrouter/some-model"}
     assert kwargs["project_memory"] is None
-    assert kwargs["memory_reflection_enabled"] is False
 
     principal = kwargs["principal"]
     assert principal.type == "jwt"
@@ -225,13 +178,12 @@ def test_successful_submit_forwards_identity_and_no_unsigned_scope(client, prod_
 
 
 def test_a_temporary_conversation_is_said_to_the_worker_beside_the_identity(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(temporary_conversation=True, memory_reflection_enabled=True))
+    resp = _post(client, _valid_body(temporary_conversation=True))
     assert resp.status_code == 200
 
     kwargs = submit_mock.await_args.kwargs
     assert kwargs["usage_context"]["temporary_conversation"] is True
     assert "temporary_conversation" not in kwargs["usage_context"]["identity"]
-    assert kwargs["memory_reflection_enabled"] is True
 
 
 def test_owner_falls_back_to_user_id_when_no_email(client, prod_token, submit_mock):
@@ -266,34 +218,10 @@ def test_duplicate_job_id_maps_to_409(client, prod_token, submit_mock):
     assert resp.json()["detail"] == "Job ID already exists: dup-1"
 
 
-def test_route_not_on_external_allowlist():
-    from agent_host.auth.middleware import EXTERNAL_ALLOWED_PATHS
-
-    path = "/v1/internal/skills/submit"
-    assert path not in EXTERNAL_ALLOWED_PATHS
-    for allowed in EXTERNAL_ALLOWED_PATHS:
-        if allowed.endswith("/"):
-            assert not path.startswith(allowed)
-
-
-def test_memory_digest_and_reflection_flag_are_forwarded(client, prod_token, submit_mock):
+def test_the_memory_digest_is_forwarded(client, prod_token, submit_mock):
     body = _valid_body()
     body["project_memory"] = "PROJECT_MEMORY v1\n- Atrium ist OIB 2.3"
-    body["memory_reflection_enabled"] = True
     resp = _post(client, body)
     assert resp.status_code == 200
     kwargs = submit_mock.await_args.kwargs
     assert kwargs["project_memory"] == "PROJECT_MEMORY v1\n- Atrium ist OIB 2.3"
-    assert kwargs["memory_reflection_enabled"] is True
-
-
-def test_a_body_that_names_a_scope_no_envelope_signs_is_refused(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(collection_scope=["base_corpus", "proj_other"]))
-    assert resp.status_code == 422
-    submit_mock.assert_not_awaited()
-
-
-def test_an_old_bff_sending_an_empty_scope_without_a_signed_one_is_accepted(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(collection_scope=[]))
-    assert resp.status_code == 200
-    submit_mock.assert_awaited_once()

@@ -4,8 +4,7 @@
  * Anmerkungen rows (migration 0138) against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/annotations/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/annotations/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - numbers run per document, and ten writers at once get ten numbers; a
@@ -416,8 +415,7 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     )
   })
 
-  it('counts what each Fassung brought from the changes written on it, while its items are the Anmerkungen alone', async () => {
-    const { broughtBy, revisionSpans } = await import('@/lib/documents/sheet-revision-facts')
+  it('lists a Fassung’s items as the Anmerkungen alone, never the changes a comparison wrote on it', async () => {
     const sheets = await import('@/lib/documents/sheet-revisions-repository')
     const sheet = await document(ids.project, `Fassungen_${STAMP}.pdf`)
     const older = await version(sheet, 1, 'superseded')
@@ -425,14 +423,9 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     const [anmerkung] = await insert(sheet, [mark({ body: 'Brüstung' })], { versionId: older })
     await insert(sheet, [changeAt(0), changeAt(1), changeAt(2)], { versionId: newer, authorKind: 'agent' })
 
-    const revisions = await inOrg(ORG, () => sheets.listIssuedRevisions(ORG, sheet))
     const items = await inOrg(ORG, () => sheets.listRevisionItems(ORG, sheet))
-    const changes = await inOrg(ORG, () => sheets.countRevisionChanges(ORG, sheet))
-    const brought = broughtBy(revisionSpans(revisions), items, changes)
 
     expect(items.map((row) => row.id)).toEqual([anmerkung?.id])
-    expect(changes).toEqual([{ versionId: newer, changes: 3 }])
-    expect([brought.get(older)?.changes, brought.get(newer)?.changes]).toEqual([0, 3])
   })
 
   it('carries a mark of a replaced document as a linked mark under its own number, closes the original, and refuses a second copy', async () => {
@@ -478,6 +471,26 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
     expect(orphan).toMatchObject({ carriedFromId: null, carriedFrom: null, status: 'open' })
   })
 
+  it('carries a mark with its title and whether it is done, as a carry in place keeps them', async () => {
+    const replacing = await document(ids.project, `Index_D_erledigt_${STAMP}.pdf`)
+    const [set] = await insert(ids.document, [mark({ body: 'Attika zu niedrig', title: 'Attika' })])
+    const done = { doneBy: USER, doneAt: new Date('2026-10-20T08:00:00Z'), doneHow: 'changed' as const, doneIn: 'Blatt 3', sentAt: null }
+    const source = await inOrg(ORG, () => repo.updateDocumentAnnotation(ORG, ids.document, set.id, 'open', { done }))
+    if (!source) throw new Error('the mark was not marked done')
+
+    const copy = await inOrg(ORG, () =>
+      repo.carryAnnotationToDocument({
+        organizationId: ORG,
+        source,
+        target: { documentId: replacing, versionId: null },
+        values: { mentions: [], assigneeUserId: null },
+        closedBy: USER,
+      })
+    )
+
+    expect(copy).toMatchObject({ title: 'Attika', status: 'open', ...done })
+  })
+
   it('keeps each carried number but one the replacing document gave before the link, which takes the next above both', async () => {
     const replaced = await document(ids.project, `Index_B_Nummern_${STAMP}.pdf`)
     const replacing = await document(ids.project, `Index_C_Nummern_${STAMP}.pdf`)
@@ -519,7 +532,9 @@ describe.skipIf(!url)('Anmerkungen against live Postgres', () => {
       )
     const copy = (await carry())!
     expect(copy.number).toBe(source.number)
-    await inOrg(ORG, () => db.execute(sql`update document_annotations set carry_place = 'placed' where id = ${copy.id}::uuid`))
+    await inOrg(ORG, () =>
+      db.execute(sql`update document_annotations set carry_place = 'placed', done_by = ${USER}, done_at = now(), done_how = 'changed', delegated_by = ${USER}, delegated_at = now() where id = ${copy.id}::uuid`)
+    )
     await inOrg(ORG, () => repo.insertAnnotationReply({ organizationId: ORG, annotationId: copy.id, authorKind: 'person', body: 'Passt so.', createdBy: USER }))
 
     expect(await inOrg(ORG, () => undoAcross(copy, source.id, USER))).toBe(true)

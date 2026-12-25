@@ -5,11 +5,13 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 import { toast } from 'sonner'
 import { FieldShell, useAppForm } from '@/components/form'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { Stepper } from '@/components/ui/stepper'
 import { Advanced, StepHeading } from '@/components/ui/step-form'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { skillsCopy } from '@/i18n/namespaces/skills'
 import { cn } from '@/lib/utils'
@@ -17,6 +19,7 @@ import {
   createSkill,
   deleteSkill,
   updateSkill,
+  SkillApiError,
   type CreateSkillInput,
   type SkillCategoryListItem,
   type SkillScope,
@@ -28,12 +31,6 @@ import {
   parsePreferredCardTypes,
   searchCardCatalog,
 } from '../lib/card-catalog'
-import {
-  formatAgentScope,
-  parseAgentScope,
-  SKILL_AGENTS,
-  type AgentScope,
-} from '../lib/agent-scope'
 import { renderSkillDocument, type ParsedSkillDocument } from '../lib/skill-document'
 import { MarkdownEditor, type MarkdownEditorLabels } from './MarkdownEditor'
 import { SkillRawDocumentSection } from './SkillRawDocumentSection'
@@ -44,7 +41,6 @@ import { useSkillReview, type SkillReviewField } from '../hooks/use-skill-review
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { readMetadata, writtenMetadataKey } from '@/lib/skills/legacy-names'
 import {
-  METADATA_AGENTS,
   METADATA_CARDS,
   METADATA_HIDDEN,
   readHidden,
@@ -57,7 +53,6 @@ import {
 } from '../lib/skill-editor-schema'
 import { CONTROL_ID, STEP_FOR_FIELD, STEP_KEYS, type StepKey } from '../lib/skill-editor-steps'
 import { buildMarkdownLabels } from '../lib/markdown-editor-labels'
-import type { SkillPersistence } from '../lib/skill-persistence'
 import { SkillAvailabilitySection } from './skill-editor-dialog/availability-section'
 import { SkillCategorySection } from './skill-editor-dialog/category-section'
 import { SkillPreferredCardsSection } from './skill-editor-dialog/preferred-cards-section'
@@ -65,13 +60,10 @@ import { SkillEditorFooter } from './skill-editor-dialog/footer'
 import { SkillEditorConfirmDialogs } from './skill-editor-dialog/confirm-dialogs'
 import { SkillEditorHeader } from './skill-editor-dialog/header'
 
-export type { SkillPersistence } from '../lib/skill-persistence'
-
 interface SkillEditorDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   skill: SkillListItem | null
-  persistence?: SkillPersistence
   holder?: { scope: SkillScope; projectId?: string }
   categories?: SkillCategoryListItem[]
   onSaved: () => void
@@ -81,7 +73,6 @@ export function SkillEditorDialog({
   open,
   onOpenChange,
   skill,
-  persistence,
   holder,
   categories = [],
   onSaved,
@@ -93,9 +84,6 @@ export function SkillEditorDialog({
     parsePreferredCardTypes(source ? readMetadata(source.metadata, METADATA_CARDS) : undefined),
   )
   const [cardQuery, setCardQuery] = useState('')
-  const [agents, setAgents] = useState<AgentScope>(() =>
-    parseAgentScope(source ? readMetadata(source.metadata, METADATA_AGENTS) : undefined),
-  )
   const [hidden, setHidden] = useState(() => readHidden(source?.metadata))
   const [extraMetadata, setExtraMetadata] = useState<Record<string, string>>(() =>
     source ? withoutReservedKeys(source.metadata) : {},
@@ -103,19 +91,20 @@ export function SkillEditorDialog({
 
   const buildMetadata = useCallback((): Record<string, string> => {
     const metadata: Record<string, string> = {}
-    const scope = formatAgentScope(agents)
-    if (scope) metadata[writtenMetadataKey(METADATA_AGENTS)] = scope
     if (preferredCards.length > 0) {
       metadata[writtenMetadataKey(METADATA_CARDS)] = formatPreferredCardTypes(preferredCards)
     }
     if (hidden) metadata[writtenMetadataKey(METADATA_HIDDEN)] = 'true'
     return { ...metadata, ...extraMetadata }
-  }, [agents, extraMetadata, hidden, preferredCards])
+  }, [extraMetadata, hidden, preferredCards])
   const [enabled, setEnabled] = useState(isEdit ? skill.enabled : true)
   const [categoryId, setCategoryId] = useState<string | null>(source?.categoryId ?? null)
   const [stepIndex, setStepIndex] = useState(0)
   const [furthest, setFurthest] = useState(0)
   const step: StepKey = STEP_KEYS[stepIndex] ?? 'what'
+  const stepFrameRef = useRef<HTMLDivElement>(null)
+  useSwapFade(stepFrameRef, step)
+  useHeightGlide(stepFrameRef, step)
   const goToField = useCallback((field: SkillReviewField) => {
     setStepIndex(STEP_KEYS.indexOf(STEP_FOR_FIELD[field]))
     requestAnimationFrame(() => {
@@ -130,7 +119,6 @@ export function SkillEditorDialog({
   }, [])
 
   const advancedSummary = [
-    agents.selected.length < SKILL_AGENTS.length ? t('editor.agents.heading') : null,
     hidden ? t('editor.hiddenLabel') : null,
     categoryId ? t('editor.category.heading') : null,
     preferredCards.length > 0 ? t('editor.cards.heading') : null,
@@ -160,6 +148,11 @@ export function SkillEditorDialog({
 
   const schema = useMemo(() => buildSkillEditorSchema(t), [t])
 
+  const refusalReason = (error: unknown): string | null => {
+    if (!(error instanceof SkillApiError) || error.status >= 500) return null
+    return error.status === 409 ? t('editor.nameTaken') : error.serverMessage
+  }
+
   const form = useAppForm({
     defaultValues: {
       name: source?.name ?? '',
@@ -185,14 +178,7 @@ export function SkillEditorDialog({
           : document
 
       try {
-        if (persistence) {
-          await persistence.save(payload, enabled)
-          toast.success(
-            isEdit
-              ? (persistence.successMessage?.edit ?? t('editor.updateSuccess'))
-              : (persistence.successMessage?.create ?? t('editor.createSuccess')),
-          )
-        } else if (isEdit) {
+        if (isEdit) {
           await updateSkill(skill.id!, payload)
           toast.success(t('editor.updateSuccess'))
         } else {
@@ -206,22 +192,22 @@ export function SkillEditorDialog({
           toast.success(t('editor.createSuccess'))
         }
         capturePosthog(isEdit ? 'skill_updated' : 'skill_created', {
-          scope: persistence ? 'platform' : (holder?.scope ?? skill?.scope ?? 'organization'),
+          scope: holder?.scope ?? skill?.scope ?? 'organization',
           enabled,
           hidden,
           preferred_card_count: preferredCards.length,
-          agent_count: agents.selected.length,
         })
         onSaved()
-      } catch {
-        setFormError(t('editor.saveError'))
-        toast.error(t('editor.saveError'))
+      } catch (error) {
+        const reason = refusalReason(error) ?? t('editor.saveError')
+        setFormError(reason)
+        toast.error(reason)
       }
     },
   })
 
   const fieldsChanged = useStore(form.store, (state) => !state.isDefaultValue)
-  const arrangement = JSON.stringify([preferredCards, agents, hidden, enabled, categoryId, extraMetadata])
+  const arrangement = JSON.stringify([preferredCards, hidden, enabled, categoryId, extraMetadata])
   const openedWith = useRef(arrangement)
   const dirty = fieldsChanged || arrangement !== openedWith.current
 
@@ -266,7 +252,6 @@ export function SkillEditorDialog({
       form.setFieldValue('description', parsed.description)
       form.setFieldValue('body', parsed.body)
       setPreferredCards(parsePreferredCardTypes(readMetadata(parsed.metadata, METADATA_CARDS)))
-      setAgents(parseAgentScope(readMetadata(parsed.metadata, METADATA_AGENTS)))
       setHidden(readHidden(parsed.metadata))
       setExtraMetadata(withoutReservedKeys(parsed.metadata))
       toast.success(t('editor.raw.applied'))
@@ -276,15 +261,12 @@ export function SkillEditorDialog({
 
   const markdownLabels = useMemo<MarkdownEditorLabels>(() => buildMarkdownLabels(t), [t])
 
-  const canDelete = isEdit && (persistence ? Boolean(persistence.remove) : true)
-
   const confirmDelete = async () => {
     if (!skill) return
     setDeleting(true)
     try {
-      if (persistence?.remove) await persistence.remove()
-      else await deleteSkill(skill.id!)
-      capturePosthog('skill_deleted', { scope: persistence ? 'platform' : 'organization' })
+      await deleteSkill(skill.id!)
+      capturePosthog('skill_deleted', { scope: skill.scope })
       setConfirmOpen(false)
       onSaved()
     } catch {
@@ -341,26 +323,11 @@ export function SkillEditorDialog({
           else requestClose()
         }}
       >
-        {/* A reading column, not a page.
-
-            This used to be a `sm:max-w-5xl` two-column form: the document on
-            the left, a rail of eight settings on the right, everything at once.
-            It asked an author to hold the whole skill in their head before
-            they had written a line of it, and the rail — agents, cards,
-            category, two switches — sat at the same weight as the description,
-            which is the ONE field that decides whether the skill is ever
-            picked.
-
-            It is a stepped form now, the same shape and the same `Stepper` the
-            task builder wears, because it asks the same kind of thing: a short
-            sequence of questions where knowing how many are left is what
-            decides whether somebody finishes. Everything that is not the
-            document is behind one „Erweitert" on the last step. */}
         <DialogContent
           fullScreenOnMobile
           className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 phone:pt-[env(safe-area-inset-top)] phone:pb-[env(safe-area-inset-bottom)] sm:max-w-2xl"
         >
-          <SkillEditorHeader isEdit={isEdit} persistence={persistence} />
+          <SkillEditorHeader isEdit={isEdit} />
 
           <form
             onSubmit={(event) => {
@@ -384,7 +351,7 @@ export function SkillEditorDialog({
                   })}
                 />
 
-                <div className="min-h-[24rem]">
+                <div ref={stepFrameRef} className="min-h-[24rem]">
                   {step === 'what' && (
                     <section data-testid="skill-step-what">
                       <StepHeading
@@ -409,7 +376,6 @@ export function SkillEditorDialog({
                             advice in their head. */}
                         <SkillFindingList
                           findings={review.findingsFor('name')}
-                          variant="inline"
                           stale={review.stale}
                           data-testid="skill-findings-name"
                         />
@@ -444,13 +410,8 @@ export function SkillEditorDialog({
                             </div>
                           )}
                         </form.AppField>
-                        {/* The reviewer's findings about THIS field, under it. The
-                            critique belongs beside the thing criticised: an author revising
-                            the description should not have to walk two steps back carrying the
-                            advice in their head. */}
                         <SkillFindingList
                           findings={review.findingsFor('description')}
-                          variant="inline"
                           stale={review.stale}
                           data-testid="skill-findings-description"
                         />
@@ -490,13 +451,8 @@ export function SkillEditorDialog({
                         )
                       }}
                     </form.AppField>
-                    {/* The reviewer's findings about THIS field, under it. The
-                        critique belongs beside the thing criticised: an author revising
-                        the instructions should not have to walk two steps back carrying the
-                        advice in their head. */}
                     <SkillFindingList
                       findings={review.findingsFor('body')}
-                      variant="inline"
                       stale={review.stale}
                       data-testid="skill-findings-body"
                     />
@@ -547,13 +503,10 @@ export function SkillEditorDialog({
                               data-testid="skill-advanced"
                             >
                               <SkillAvailabilitySection
-                                agents={agents}
-                                setAgents={setAgents}
                                 hidden={hidden}
                                 setHidden={setHidden}
                                 enabled={enabled}
                                 setEnabled={setEnabled}
-                                persistence={persistence}
                               />
                               <SkillCategorySection
                                 categoryId={categoryId}
@@ -583,7 +536,7 @@ export function SkillEditorDialog({
               formError={formError}
               step={step}
               stepIndex={stepIndex}
-              canDelete={canDelete}
+              canDelete={isEdit}
               reviewChecked={review.gate.checked}
               saveButton={saveButton}
               onBack={() => (stepIndex === 0 ? requestClose() : goTo(stepIndex - 1))}
@@ -605,7 +558,6 @@ export function SkillEditorDialog({
         setConfirmOpen={setConfirmOpen}
         deleting={deleting}
         skillName={skill?.name ?? ''}
-        persistence={persistence}
         onConfirmDelete={() => void confirmDelete()}
       />
     </>

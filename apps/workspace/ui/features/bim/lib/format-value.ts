@@ -1,21 +1,26 @@
+const YES_NO = { de: { yes: 'Ja', no: 'Nein' }, en: { yes: 'Yes', no: 'No' } } as const
+
 export function formatPropertyValue(
   value: string | number | boolean | null,
   locale: string
 ): string {
   if (value === null) return '—'
-  if (typeof value === 'boolean') return value ? 'Ja' : 'Nein'
-  if (typeof value === 'number') return (Math.round(value * 1000) / 1000).toLocaleString(locale)
+  if (typeof value === 'boolean') return YES_NO[locale.startsWith('de') ? 'de' : 'en'][value ? 'yes' : 'no']
+  if (typeof value === 'number') return value.toLocaleString(locale, { maximumFractionDigits: 3, signDisplay: 'negative' })
   return value
 }
 
 export function formatMeasure(value: number | null, unit: string, locale: string): string {
   if (value === null) return '—'
-  const rounded = Math.round(value * 100) / 100
-  return `${rounded.toLocaleString(locale)} ${unit}`
+  return `${value.toLocaleString(locale, { maximumFractionDigits: 2, signDisplay: 'negative' })} ${unit}`
 }
 
 export function formatMetresIn(metres: number, locale: string): string {
-  return metres.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return metres.toLocaleString(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: 'negative',
+  })
 }
 
 export function formatDownloadProgress(

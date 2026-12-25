@@ -3,10 +3,10 @@ import 'server-only'
 import { type AuthInfo, originValidationResponse } from '@modelcontextprotocol/server'
 import { errorResponse } from '@/lib/api/handler'
 import { tenantSlotRoute } from '@/lib/db/tenant-context'
-import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
+import { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { principalOrRefusal } from './door-principal'
 import { allowedOriginHostnames } from './mcp-config'
-import { createAgentDoorHandler, resolveMode } from './mcp-server'
+import { createAgentDoorHandler } from './mcp-server'
 import { type AgentDoor, doorOfPrincipal } from './policy'
 
 async function isBatch(request: Request): Promise<boolean> {
@@ -45,7 +45,7 @@ export function mcpDoorPost(door: AgentDoor, label: string) {
     }
 
     try {
-      await enforceLimit(MCP_REQUEST_LIMIT, memberSubject(principal.session))
+      await enforceLimit(principal.credential === 'turn' ? AGENT_MCP_REQUEST_LIMIT : MCP_REQUEST_LIMIT, memberSubject(principal.session))
     } catch (error) {
       return errorResponse(error, request)
     }
@@ -54,7 +54,7 @@ export function mcpDoorPost(door: AgentDoor, label: string) {
       token: '',
       clientId: principal.clientId ?? 'piloti',
       scopes: principal.scopes,
-      extra: { principal, mode: resolveMode(request) },
+      extra: { principal },
     }
     return handler.fetch(request, { authInfo })
   })

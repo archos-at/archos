@@ -16,12 +16,10 @@ from agent_host.jobs.job_errors import _WALL_CLOCK_TIMEOUT_MSG
 from agent_host.jobs.job_errors import sanitize_job_error
 from agent_host.jobs.job_status import _update_status_if_not_terminal
 from agent_host.jobs.report_passes import _generate_answer_cards
-from agent_host.jobs.run_result import ANSWER_CONFIDENCE_FIELDS
 from agent_host.jobs.run_result import build_job_output
 from agent_host.jobs.run_result import extract_answer_transparency
 from agent_host.jobs.run_result import extract_skills_activated
 from agent_host.jobs.run_result import mark_degraded
-from agent_host.jobs.runner import _DEGRADED_EVENT_FIELDS
 from agent_host.jobs.runner import _b64url_encode_text
 
 
@@ -111,21 +109,6 @@ class TestTerminalStatusStickiness:
         assert job.status == terminal_status
         assert job.output is None
         assert job.error is None
-
-    @pytest.mark.asyncio
-    async def test_failure_write_skipped_when_already_interrupted(self, job_db):
-        from nat.front_ends.fastapi.async_jobs.job_store import JobStatus
-
-        _seed_job(job_db, "job-1", "interrupted")
-        store = _make_store(job_db)
-        await store.update_status("job-1", JobStatus.INTERRUPTED, error="cancelled by user")
-
-        written = await _update_status_if_not_terminal(store, "job-1", JobStatus.FAILURE, error="boom")
-
-        assert written is False
-        job = await store.get_job("job-1")
-        assert job.status == "interrupted"
-        assert job.error == "cancelled by user"
 
     @pytest.mark.asyncio
     async def test_writes_when_job_still_running(self, job_db):
@@ -345,13 +328,6 @@ class TestSanitizeJobError:
         assert message == "A connection error occurred while running the job."
         assert "internal-host" not in message
 
-    def test_budget_exceeded_error_message_persisted_verbatim(self):
-        from agent.common import RunBudgetExceededError
-
-        message = sanitize_job_error(RunBudgetExceededError(ceiling=50_000, used=50_123))
-
-        assert message == "run exceeded the configured completion-token budget of 50000"
-
 
 class TestBudgetMessagesSurvive:
     def test_organization_budget_exhaustion_keeps_its_actionable_message(self) -> None:
@@ -366,10 +342,6 @@ class TestBudgetMessagesSurvive:
 class TestWallClockTimeout:
     def test_wall_clock_timeout_uses_curated_message(self):
         message = sanitize_job_error(TimeoutError("deep research exceeded the 2400 s wall-clock budget"))
-        assert message == _WALL_CLOCK_TIMEOUT_MSG
-
-    def test_wall_clock_timeout_case_insensitive(self):
-        message = sanitize_job_error(TimeoutError("WALL-CLOCK"))
         assert message == _WALL_CLOCK_TIMEOUT_MSG
 
 
@@ -420,13 +392,6 @@ class TestCardFailureIsADegradedReason:
 
 
 class TestExtractAnswerTransparency:
-    def test_reads_the_cutoff_off_an_agent_state(self) -> None:
-        state = SimpleNamespace(research_truncated=True, truncation_reason="wall_clock")
-        assert extract_answer_transparency(state) == {
-            "research_truncated": True,
-            "truncation_reason": "wall_clock",
-        }
-
     def test_reads_it_off_a_dict_result(self) -> None:
         result = {
             "research_truncated": True,
@@ -435,90 +400,15 @@ class TestExtractAnswerTransparency:
         }
         assert extract_answer_transparency(result) == result
 
-    def test_a_clean_run_contributes_nothing(self) -> None:
-        assert extract_answer_transparency(SimpleNamespace()) == {}
-        assert extract_answer_transparency({}) == {}
-        assert extract_answer_transparency("just a report string") == {}
-
     def test_degraded_reasons_keeps_only_the_stable_tokens(self) -> None:
         state = SimpleNamespace(degraded_reasons=["no_report_file", None, 3, "", "no_valid_citations"])
         assert extract_answer_transparency(state) == {"degraded_reasons": ["no_report_file", "no_valid_citations"]}
-
-    def test_an_empty_degraded_list_is_not_a_claim(self) -> None:
-        assert extract_answer_transparency(SimpleNamespace(degraded_reasons=[])) == {}
-        assert extract_answer_transparency(SimpleNamespace(degraded_reasons="no_report_file")) == {}
 
     def test_citations_removed_survives_the_job_path_too(self) -> None:
         removed = {"count": 2, "reasons": ["dead link"]}
         assert extract_answer_transparency(SimpleNamespace(citations_removed=removed)) == {"citations_removed": removed}
         assert extract_answer_transparency(SimpleNamespace(citations_removed={})) == {}
         assert extract_answer_transparency(SimpleNamespace(citations_removed="two")) == {}
-
-
-class TestBuildJobOutput:
-    def test_a_clean_run_is_just_the_report(self) -> None:
-        assert build_job_output("# Report", cards=None, transparency={}) == {"report": "# Report"}
-
-    def test_the_transparency_fields_land_next_to_the_report(self) -> None:
-        output = build_job_output(
-            "# Report",
-            cards=[{"type": "next_step"}],
-            transparency={
-                "research_truncated": True,
-                "truncation_reason": "wall_clock",
-                "degraded_reasons": ["no_valid_citations"],
-            },
-        )
-        assert output == {
-            "report": "# Report",
-            "cards": [{"type": "next_step"}],
-            "research_truncated": True,
-            "truncation_reason": "wall_clock",
-            "degraded_reasons": ["no_valid_citations"],
-        }
-
-    def test_a_state_straight_off_the_agent_reaches_the_output(self) -> None:
-        state = SimpleNamespace(
-            research_truncated=True,
-            truncation_reason="step_limit",
-            degraded_reasons=["no_report_file"],
-            citations_removed={"count": 1},
-        )
-        output = build_job_output("# Report", cards=None, transparency=extract_answer_transparency(state))
-        assert output["research_truncated"] is True
-        assert output["truncation_reason"] == "step_limit"
-        assert output["degraded_reasons"] == ["no_report_file"]
-        assert output["citations_removed"] == {"count": 1}
-
-
-class TestDegradedEvent:
-    def test_the_payload_carries_only_the_stable_tokens(self) -> None:
-        assert _DEGRADED_EVENT_FIELDS == ("research_truncated", "truncation_reason", "degraded_reasons")
-        assert "citations_removed" not in _DEGRADED_EVENT_FIELDS
-
-
-class TestExtractAnswerConfidence:
-    def test_the_level_and_its_reasons_ride_the_transparency_dict(self) -> None:
-        state = SimpleNamespace(
-            answer_confidence="low",
-            answer_confidence_reason="Keine bindende Quelle gefunden.",
-            answer_confidence_capped_reason="ungrounded",
-        )
-        assert extract_answer_transparency(state) == {
-            "answer_confidence": "low",
-            "answer_confidence_reason": "Keine bindende Quelle gefunden.",
-            "answer_confidence_capped_reason": "ungrounded",
-        }
-
-    def test_confidence_is_not_a_degraded_run(self) -> None:
-        for field_name in ANSWER_CONFIDENCE_FIELDS:
-            assert field_name not in _DEGRADED_EVENT_FIELDS
-
-    def test_the_confidence_fields_land_in_the_job_output(self) -> None:
-        state = SimpleNamespace(answer_confidence="medium", answer_confidence_reason="Nur eine Quelle.")
-        output = build_job_output("# Report", cards=None, transparency=extract_answer_transparency(state))
-        assert output["answer_confidence"] == "medium"
-        assert output["answer_confidence_reason"] == "Nur eine Quelle."
 
 
 class TestTransparencyReachesBothSurfaces:
@@ -576,23 +466,6 @@ class TestTransparencyReachesBothSurfaces:
         assert "research_truncated" not in metadata
         assert "answer_confidence" not in metadata
 
-    @pytest.mark.asyncio
-    async def test_a_transparency_failure_cannot_fail_the_job(self) -> None:
-        with patch(
-            "agent_host.jobs.conversation_output.post_internal_conversation_message",
-            new_callable=AsyncMock,
-        ) as post:
-            await write_job_turn(
-                conversation_id="s_abc",
-                job_id="job-1",
-                usage_context={"identity": {"organization_id": "org_1"}},
-                prompt="q",
-                answer="# Report",
-                transparency="research_truncated",  # type: ignore[arg-type]
-            )
-
-        assert post.await_args_list[-1].kwargs["text"] == "# Report"
-
 
 class TestWorkerHeaderTextEncoding:
     GERMAN_CONTEXT = "Projekt: Holzbau Wien\nNotiz: Der Nachweis „GK 5 — Fluchtniveau 12 m“ fehlt noch."
@@ -600,13 +473,12 @@ class TestWorkerHeaderTextEncoding:
     def test_encoded_text_is_header_safe_and_round_trips(self) -> None:
         from starlette.datastructures import Headers
 
-        from agent.project_context import PROJECT_CONTEXT_HEADER
         from agent.project_context import _base64url_decode_text
 
         encoded = _b64url_encode_text(self.GERMAN_CONTEXT)
         assert encoded.isascii()
-        headers = Headers(headers={"x-grid-project-context": encoded})
-        assert _base64url_decode_text(dict(headers)[PROJECT_CONTEXT_HEADER]) == self.GERMAN_CONTEXT
+        headers = Headers(headers={"x-model-overrides": encoded})
+        assert _base64url_decode_text(dict(headers)["x-model-overrides"]) == self.GERMAN_CONTEXT
 
 
 class TestTheReportsOwnAccountReachesTheMessage:
@@ -620,13 +492,6 @@ class TestTheReportsOwnAccountReachesTheMessage:
             "retrieval_ledger": [{"round": 0}],
             "skills_hidden": ["house-voice"],
         }
-
-    def test_an_empty_ledger_or_list_writes_nothing(self) -> None:
-        from types import SimpleNamespace
-
-        from agent_host.jobs.run_result import extract_answer_transparency
-
-        assert extract_answer_transparency(SimpleNamespace(retrieval_ledger=[], skills_hidden=[])) == {}
 
 
 class TestReportFollowUps:

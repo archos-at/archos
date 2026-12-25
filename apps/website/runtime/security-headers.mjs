@@ -97,7 +97,7 @@ export function securityHeaders(analytics, images = [], framers = []) {
     ['X-Content-Type-Options', 'nosniff'],
     ...(framers.length ? [] : [['X-Frame-Options', 'DENY']]),
     ['Referrer-Policy', 'strict-origin-when-cross-origin'],
-    ['Cross-Origin-Opener-Policy', 'same-origin'],
+    ['Cross-Origin-Opener-Policy', framers.length ? 'unsafe-none' : 'same-origin'],
     [
       'Permissions-Policy',
       'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), browsing-topics=()',

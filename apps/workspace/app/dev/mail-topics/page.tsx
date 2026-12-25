@@ -18,7 +18,7 @@ export default function MailTopicsDevPage({ searchParams }: { searchParams: Prom
   const variant = (VARIANTS as readonly string[]).includes(requested) ? requested : 'topic'
   const locale = params.locale === 'en' ? 'en' : 'de'
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="bg-background min-h-dvh pb-16" data-testid="mail-topics-preview">
         {variant === 'topic' && <TopicPage projectId={PROJECT_ID} initial={TOPIC_PAGE} client={fixtureTopicPageClient} />}
         {variant === 'topic-reader' && <TopicPage projectId={PROJECT_ID} initial={{ ...TOPIC_PAGE, canEdit: false }} client={fixtureTopicPageClient} />}

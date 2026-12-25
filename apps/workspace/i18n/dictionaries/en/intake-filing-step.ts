@@ -7,6 +7,8 @@ export const intakeFilingStep = {
     other: 'Choose another folder',
     uploadingTitle: 'The documents are on their way',
     uploading: 'Check in the dialog where each file goes. {productName} starts reading as soon as they have arrived.',
+    arrivedTitle: 'The documents have arrived',
+    arrived: '{productName} is preparing them for reading. You can move on in the meantime.',
     inProjectTitle: 'The documents are in the project',
     inProject:
       '{count, plural, one {# document is} other {# documents are}} in the project. You can add more folders at any time.',
@@ -20,7 +22,6 @@ export const intakeFilingStep = {
     addMore: 'Choose more folders',
     dropOverlay: 'Drop the folder here',
     unsupportedOverlay: 'This file type is not supported',
-    sent: 'The selection is on its way. Check in the dialog where each file goes.',
   },
   tree: {
     label: 'Folders of the selection',

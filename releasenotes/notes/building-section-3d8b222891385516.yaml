@@ -1,0 +1,6 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    In an elevation of an IFC model, Schnitt now cuts the building upright, as a Gebäudeschnitt through its middle.
+    The slider sets the section depth, and turning to Frei keeps the cut as a section perspective.

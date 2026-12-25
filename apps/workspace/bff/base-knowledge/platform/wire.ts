@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   APPROVAL_ROLES,
   BINDING_MODES,
+  PENDING_RULES,
   CHANGE_REQUEST_ORIGINS,
   CHANGE_REQUEST_STATUSES,
   type ChangeRequestApproval,
@@ -9,6 +10,7 @@ import {
   COVERAGE_LEVELS,
   KNOWLEDGE_WORK_KINDS,
   type KnowledgeRecordType,
+  MAX_SCOPE_TERMS,
   RELATION_END_TYPES,
   RELATION_TYPES,
   RELEASE_CHANNELS,
@@ -22,7 +24,7 @@ import {
 import { rulesetValuesSchema } from '@/lib/base-knowledge/wire/ruleset'
 import { identifierSchemeSchema, sourceRecordFields } from '@/lib/base-knowledge/wire/source'
 import { MAX_SOURCE_REFS } from '@/lib/base-knowledge/chain/source-refs'
-import { goldenCaseFields } from '@/lib/base-knowledge/wire/golden-case'
+import { goldenCaseFields, type GoldenRunOutcome } from '@/lib/base-knowledge/wire/golden-case'
 import { appliesWhenTableSchema } from '@/lib/base-knowledge/wire/applies-when'
 import { transitionTableSchema } from '@/lib/base-knowledge/wire/time'
 import { zoneSchema } from '@/lib/base-knowledge/wire/zone'
@@ -107,6 +109,8 @@ const workRecord = z.object({
   ...common,
 })
 
+const folded = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 const editionRecord = z.object({
   type: z.literal('edition'),
   key: keySchema,
@@ -125,7 +129,21 @@ const editionRecord = z.object({
     .describe(
       'Its scope: a decision table over the building facts (fact_definitions keys) with a boolean output, each row citing the scope clause it encodes. Null: every building.',
     ),
+  scopeTerms: z
+    .array(z.string().trim().min(3).max(60))
+    .max(MAX_SCOPE_TERMS)
+    .default([])
+    .describe(
+      'Words people use for its buildings ("Hochhaus"), each in a citation quote (case, umlauts aside): a question using one names it.',
+    ),
   ...common,
+}).superRefine((record, ctx) => {
+  const quoted = record.citations.map((citation) => folded(citation.quote ?? ''))
+  record.scopeTerms.forEach((term, index) => {
+    if (!quoted.some((quote) => quote.includes(folded(term)))) {
+      ctx.addIssue({ code: 'custom', path: ['scopeTerms', index], message: `no citation quotes "${term}": cite where the source uses it for these buildings` })
+    }
+  })
 })
 
 const manifestationRecord = z.object({
@@ -200,11 +218,21 @@ const relationRecord = z
     provision: z.string().trim().min(1).max(120).nullable().default(null).describe('Where the from-instrument says so, e.g. "§ 1 WBTV 2023".'),
     validFrom: isoDate.nullable().default(null),
     validTo: isoDate.nullable().default(null),
+    transition: z
+      .object({ pending: z.enum(PENDING_RULES), pendingOn: isoDate.nullable().default(null), provision: z.string().trim().min(1).max(120) })
+      .strict()
+      .nullable()
+      .default(null)
+      .describe('For a makes_binding starting an edition: what it says of procedures pending on pendingOn (else validFrom), and where.'),
     ...common,
   })
   .refine((record) => (record.mode !== null) === (record.relationType === 'makes_binding'), {
     message: 'mode is set for a makes_binding relation and only for it',
     path: ['mode'],
+  })
+  .refine((record) => record.transition === null || record.relationType === 'makes_binding', {
+    message: 'only a makes_binding carries a transitional rule',
+    path: ['transition'],
   })
   .refine((record) => record.relationType !== 'deviates_from' || record.anchors.length > 0, {
     message: 'a deviates_from names the clauses it displaces',
@@ -229,7 +257,7 @@ const authorityRecord = z.object({
 const rulesetRecord = z.object({
   type: z.literal('ruleset'),
   key: keySchema,
-  values: rulesetValuesSchema.describe('A ruleset (ADR-0166); workIds are record ids such as work:at-wien-bo.'),
+  values: rulesetValuesSchema.describe('A ruleset (ADR-0166); workIds are record ids such as work:bo-wien.'),
   ...common,
 })
 
@@ -279,19 +307,8 @@ export interface ProposalRecordResult {
   recordId: string
   status: 'valid' | 'invalid' | 'written' | 'unchanged'
   revisionId: string | null
-  problems: KitProblemView[]
+  problems: import('./validate').Problem[]
   awaiting?: string[]
-}
-
-export interface KitProblemView {
-  type: string
-  code: string
-  key: string
-  recordId: string
-  pointer: string
-  detail: string
-  hint: string
-  index?: number
 }
 
 export interface ProposalView {
@@ -305,7 +322,7 @@ export interface ValidationView {
   valid: boolean
   records: number
   checks: readonly string[]
-  problems: KitProblemView[]
+  problems: import('./validate').Problem[]
 }
 
 export const MAX_CAPTURE_TEXT_CHARS = 2_000_000
@@ -480,6 +497,7 @@ export interface ChangeRequestView extends Omit<ChangeRequestSummary, 'revisionC
   sourcesUnchecked: boolean
   warnings: import('./validate').ReleaseWarning[]
   secondReviewRoles: SecondReviewRoleView[]
+  awaiting: ApprovalRole[]
   approvals: { approver: string; role: string; decisionSource: string; decidedAt: string; overrideReason: string | null }[]
   releases: {
     seq: number
@@ -520,6 +538,7 @@ export interface CountryCoverage {
   openRequests: number
   entitledOffices: number
   overdueEditions: number
+  lastGoldenRun: GoldenRunOutcome | null
 }
 
 export interface PlatformKnowledgeOverview {

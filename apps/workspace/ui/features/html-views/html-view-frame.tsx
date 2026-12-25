@@ -12,9 +12,7 @@ import {
   linkResult,
   messageResult,
   parseFrameMessage,
-  type HtmlViewAppearance,
   type HtmlViewDisplayMode,
-  type HtmlViewTheme,
   type HtmlViewTrust,
 } from '@/lib/html-views/protocol'
 import { useTranslations } from '@/i18n'
@@ -32,7 +30,6 @@ export interface HtmlViewFrameProps {
   source: HtmlViewSource
   trust?: HtmlViewTrust
   layout?: 'inline' | 'fill'
-  appearance?: HtmlViewAppearance
   onEscape?: () => void
   onScriptError?: (message: string) => void
   onStatus?: (status: HtmlViewStatus) => void
@@ -40,7 +37,6 @@ export interface HtmlViewFrameProps {
   displayMode?: HtmlViewDisplayMode
   onAsk?: (text: string) => boolean
   onRequestDisplayMode?: (mode: HtmlViewDisplayMode) => HtmlViewDisplayMode
-  className?: string
 }
 
 const INITIAL_INLINE_HEIGHT = 160
@@ -75,7 +71,6 @@ export function HtmlViewFrame({
   source,
   trust = 'agent',
   layout = 'inline',
-  appearance,
   onEscape,
   onScriptError,
   onStatus,
@@ -83,19 +78,16 @@ export function HtmlViewFrame({
   displayMode = 'inline',
   onAsk,
   onRequestDisplayMode,
-  className,
 }: HtmlViewFrameProps) {
   const t = useTranslations(commonCopy)
   const scope = useRef<HTMLDivElement>(null)
   const [, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
-  const theme = useHtmlViewTheme(scope, appearance)
+  const theme = useHtmlViewTheme(scope)
   const frame = useRef<HTMLIFrameElement>(null)
   const heard = useRef(false)
   const silence = useRef<number | null>(null)
   const [height, setHeight] = useState(INITIAL_INLINE_HEIGHT)
-  const [firstTheme, setFirstTheme] = useState<HtmlViewTheme | null>(null)
-  if (theme && !firstTheme) setFirstTheme(theme)
   const [status, setStatus] = useState<HtmlViewStatus>('loading')
   const [pendingLink, setPendingLink] = useState<string | null>(null)
   const loads = useRef(0)
@@ -106,15 +98,15 @@ export function HtmlViewFrame({
   const src = 'src' in source ? source.src : null
   const html = 'html' in source ? source.html : null
   const address = useMemo(
-    () => (src === null || !firstTheme ? null : `${src}${htmlViewThemeFragment(firstTheme)}`),
-    [src, firstTheme]
+    () => (src === null || !theme ? null : `${src}${htmlViewThemeFragment(theme)}`),
+    [src, theme]
   )
   const srcDoc = useMemo(
     () =>
-      html === null || !firstTheme
+      html === null || !theme
         ? null
-        : composeHtmlView(html, { trust: 'agent', theme: firstTheme, embedPolicy: true }),
-    [html, firstTheme]
+        : composeHtmlView(html, { trust: 'agent', theme, embedPolicy: true }),
+    [html, theme]
   )
 
   const overflow = useEffectEvent((overflowing: boolean) => onOverflow?.(overflowing))
@@ -175,10 +167,6 @@ export function HtmlViewFrame({
   useEffect(() => report(status), [status])
 
   useEffect(() => {
-    if (theme) sendToView(frame.current?.contentWindow, hostContextMessage(theme))
-  }, [theme])
-
-  useEffect(() => {
     if (frameTrust === 'agent') sendToView(frame.current?.contentWindow, displayModeMessage(displayMode))
   }, [displayMode, frameTrust])
 
@@ -201,6 +189,7 @@ export function HtmlViewFrame({
     <div ref={scope} className="contents" data-testid="html-view-scope">
       {(address === null && srcDoc === null) || status === 'failed' ? null : (
         <iframe
+          key={theme?.appearance}
           ref={frame}
           title={t('htmlView.frameTitle', { title })}
           sandbox={HTML_VIEW_SANDBOX[frameTrust]}
@@ -211,13 +200,9 @@ export function HtmlViewFrame({
           data-display-mode={displayMode}
           {...(address !== null ? { src: address } : { srcDoc: srcDoc ?? '' })}
           onLoad={loaded}
-          className={cn(
-            'block w-full border-0 bg-transparent',
-            layout === 'fill' && 'h-full',
-            className
-          )}
+          className={cn('block w-full border-0 bg-transparent', layout === 'fill' && 'h-full')}
           style={{
-            colorScheme: firstTheme?.appearance,
+            colorScheme: theme?.appearance,
             ...(layout === 'inline' ? { height } : {}),
           }}
         />

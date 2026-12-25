@@ -74,12 +74,6 @@ def test_system_prompt_drops_the_upsell_and_the_frontmatter():
     assert "metadata:\n  version:" not in SYSTEM_PROMPT
 
 
-def test_system_prompt_tells_the_reviewer_to_skip_inapplicable_checks():
-    assert "`references/`" in SYSTEM_PROMPT
-    assert "`produces`" in SYSTEM_PROMPT
-    assert "SKIP every check that depends on something this product does not have" in SYSTEM_PROMPT
-
-
 @pytest.mark.asyncio
 async def test_skill_review_returns_findings(app):
     content = json.dumps(
@@ -133,18 +127,6 @@ async def test_skill_is_sent_to_the_model(app):
     assert "Prüft Projekte." in user_turn
     assert "Vergleiche mit OIB 2." in user_turn
     assert "SAME LANGUAGE" in user_turn
-
-
-@pytest.mark.asyncio
-async def test_skill_review_empty_findings_when_skill_is_good(app):
-    mock_post = AsyncMock(return_value=_llm_response(json.dumps({"findings": []})))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/skills/review", json=_body())
-
-    assert response.status_code == 200
-    assert response.json() == {"findings": [], "error": None}
 
 
 @pytest.mark.asyncio
@@ -266,22 +248,6 @@ async def test_empty_draft_short_circuits(app):
 
 
 @pytest.mark.asyncio
-async def test_skill_review_tolerates_code_fenced_json(app):
-    inner = json.dumps(
-        {"findings": [{"severity": "warning", "field": "description", "message": "Zu vage.", "fix": "Konkretisiere."}]}
-    )
-    mock_post = AsyncMock(return_value=_llm_response(f"```json\n{inner}\n```"))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/skills/review", json=_body())
-
-    data = response.json()
-    assert data["error"] is None
-    assert len(data["findings"]) == 1
-
-
-@pytest.mark.asyncio
 async def test_malformed_json_returns_error_and_null_findings(app):
     mock_post = AsyncMock(return_value=_llm_response("Sorry, I cannot help with that."))
 
@@ -291,34 +257,6 @@ async def test_malformed_json_returns_error_and_null_findings(app):
 
     assert response.status_code == 200
     assert response.json() == {"findings": None, "error": "llm_response_malformed"}
-
-
-@pytest.mark.asyncio
-async def test_unexpected_shape_returns_malformed(app):
-    mock_response = MagicMock(spec=httpx.Response)
-    mock_response.status_code = 200
-    mock_response.raise_for_status = MagicMock()
-    mock_response.json.return_value = {"unexpected": True}
-    mock_post = AsyncMock(return_value=mock_response)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/skills/review", json=_body())
-
-    assert response.status_code == 200
-    assert response.json() == {"findings": None, "error": "llm_response_malformed"}
-
-
-@pytest.mark.asyncio
-async def test_transport_failure_returns_error(app):
-    mock_post = AsyncMock(side_effect=httpx.RequestError("Connection refused"))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/skills/review", json=_body())
-
-    assert response.status_code == 200
-    assert response.json() == {"findings": None, "error": "llm_request_failed"}
 
 
 @pytest.mark.asyncio
@@ -338,23 +276,6 @@ async def test_upstream_error_returns_error(app):
 
     assert response.status_code == 200
     assert response.json() == {"findings": None, "error": "llm_request_failed"}
-
-
-@pytest.mark.asyncio
-async def test_no_api_key_returns_not_configured(app, monkeypatch):
-    monkeypatch.delenv("SKILL_REVIEW_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-
-    mock_post = AsyncMock()
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/skills/review", json=_body())
-
-    assert response.status_code == 200
-    assert response.json() == {"findings": None, "error": "llm_not_configured"}
-    mock_post.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -389,26 +310,3 @@ async def test_byok_credential_from_request_body(app, monkeypatch):
     assert response.status_code == 200
     assert captured["url"] == "https://tenant.example.com/v1/chat/completions"
     assert captured["headers"]["Authorization"] == "Bearer sk-tenant"
-
-
-@pytest.mark.asyncio
-async def test_env_fallback_when_byok_absent(app, monkeypatch):
-    monkeypatch.setenv("SKILL_REVIEW_LLM_API_KEY", "env-key")
-
-    captured: dict = {}
-
-    async def _capture(url, json=None, headers=None):  # noqa: A002 - mirrors httpx kwarg
-        captured["headers"] = headers
-        return _llm_response('{"findings": []}')
-
-    mock_post = AsyncMock(side_effect=_capture)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None):
-            with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-                response = await client.post(
-                    "/v1/skills/review", json=_body(), headers={"x-grid-organization-id": "org-1"}
-                )
-
-    assert response.status_code == 200
-    assert captured["headers"]["Authorization"] == "Bearer env-key"

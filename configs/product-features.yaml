@@ -1,6 +1,6 @@
 # What counts as using each feature, for PostHog's feature-usage views (deploy/posthog/README.md, "Features").
 # Held to the event unions, the catalogue and APP_ROUTE_URLS by tests/test_feature_map.py;
-# scripts/generate_feature_views.py writes the views from it.
+# scripts/generate/feature_views.py writes the views from it.
 
 areas:
   Projects: Projekte
@@ -23,7 +23,7 @@ features:
     uses:
       - event: project_created
     visits: [/app/projects, '/app/projects/[id]']
-    agent_tools: [project_lookup]
+    agent_tools: [cross_project_search, cross_project_brief, ops__cross_project_search, ops__cross_project_brief]
   - id: projects.setup
     capability: Projects
     label: Projekt einrichten
@@ -31,7 +31,7 @@ features:
     uses:
       - event: project_setup_completed
     agent_tools: [intake_needs, record_values, finish_intake]
-    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept]
+    clicks: [intake-next, intake-back, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept, intake-answer-open, setup-start-ask, setup-start-question, setup-start-profile, setup-start-leave, setup-start-back, setup-start-site-later, setup-start-site-save, profile-contested-take, profile-contested-open, profile-gaps-toggle, profile-gap-answer]
   - id: projects.settings
     capability: Projects
     label: Steckbrief, Status, ähnliche Projekte
@@ -46,6 +46,7 @@ features:
     uses:
       - event: project_member_access_changed
     visits: ['/app/projects/[id]/members', '/app/projects/[id]/settings/members']
+    clicks: [project-member-invite-office]
   - id: projects.usage
     capability: Projects
     label: Verbrauch und Budget
@@ -68,7 +69,7 @@ features:
       - /app/personal/chat
       - '/app/projects/[id]/chat'
       - '/app/projects/[id]/history'
-    clicks: [effort-dial-trigger]
+    clicks: [effort-dial-trigger, project-starter-ask, chat-question-choose, chat-question-skip, chat-question-back, chat-question-forward, chat-question-dismiss, chat-question-send]
   - id: chat.sources
     capability: Chat and answers
     label: Quellen öffnen und im Viewer zeigen
@@ -76,6 +77,7 @@ features:
       - event: citation_opened
       - event: viewer_action_outcome
       - event: viewer_actions_auto_changed
+    clicks: [citation-peek-download]
     agent_tools: [show_in_viewer, surface_documents]
   - id: chat.similar_passages
     capability: Chat and answers
@@ -95,11 +97,11 @@ features:
     uses:
       - event: report_exported
         where: {kind: [answer]}
-    clicks: [chat-download-docx, chat-copy-with-sources, chat-copy-answer, answer-share, search-export]
+    clicks: [chat-copy-with-sources, chat-copy-answer, answer-share, search-export]
   - id: chat.views
     capability: Chat and answers
     label: HTML-Ansichten ansehen
-    agent_tools: [show_view, view_guide]
+    agent_tools: [show_view]
     clicks: [html-view-fullscreen, html-view-expand, html-view-link-cancel, html-view-zoom-in, html-view-zoom-out, html-view-zoom-reset, html-view-download, html-view-link-open, html-view-mode-view, html-view-mode-source, html-code-fence-view, html-code-fence-source]
   - id: chat.attachments
     capability: Chat and answers
@@ -141,7 +143,12 @@ features:
         where: {source: [web], shelf: [project, null]}
     visits: ['/app/projects/[id]/files', '/app/projects/[id]/settings/documents', '/app/uploads/[id]']
     agent_tools: [list_files, read_file, grep, glob, ls, read_document, look]
-    clicks: [files-select, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, project-upload-trigger, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand, files-toggle-expanded, uploads-cancel-all, uploads-retry-all, uploads-dismiss-all, uploads-row-retry, uploads-row-stop, uploads-row-cancel, uploads-row-dismiss, uploads-row-open]
+    clicks: [files-select, files-sort-key, files-selection-delete, files-selection-copy, files-duplicate, files-copy-to, files-copy-shelf, files-picker-new-folder, files-picker-new-folder-create, files-add, files-new-folder, folder-upload-confirm, files-tree-column, files-tree-open, files-tree-expand, files-toggle-expanded, uploads-cancel-all, uploads-retry-all, uploads-dismiss-all, uploads-row-retry, uploads-row-stop, uploads-row-cancel, uploads-row-dismiss, uploads-row-open]
+  - id: docs.pages
+    capability: Documents and the Ablage
+    label: Seiten schreiben und verknüpfen
+    agent_tools: [ops__wiki_add, ops__wiki_edit, ops__wiki_read]
+    clicks: [answer-link-open, files-new-page, files-upload-import-pages, files-empty-new-page, listing-new-page, folder-new-page, palette-new-page, answer-page-add, answer-page-card-all, answer-page-card-list-open, answer-page-card-open, answer-page-card-retry, answer-page-more, answer-page-open, answer-page-save, page-agent-changes, page-agent-edit, page-agent-undo, page-annotate, page-ask, page-awaited-choose, page-backlink-open, page-block-add, page-block-around, page-block-menu, page-callout-tone, page-card-open, page-child-create, page-citation, page-citation-edit, page-citation-guideline, page-citation-remove, page-citation-save, page-citation-source, page-code-language, page-code-language-pick, page-contents-jump, page-file-open, page-formula-edit, page-icon-add, page-icon-change, page-icon-pick, page-icon-remove, page-import-as-files, page-import-cancel, page-import-choose, page-import-open, page-import-release, page-import-release-all, page-import-start, page-import-stop, page-in-bin-restore, page-link, page-link-address, page-link-open, page-link-copy, page-link-edit, page-link-open, page-link-page, page-link-remove, page-mention, page-menu-choose, page-open-points-all, page-parent-open, page-path-parent, page-picker-page, page-retry, page-sibling-open, page-siblings, page-source-close, page-source-edit, page-source-number, page-source-open, page-source-whole, page-start-decision, page-start-meeting, page-start-overview, page-start-visit, page-table-align, page-table-change, page-table-menu, page-table-resize, page-toggle, page-turn-into, page-undo, page-redo, page-indent, page-outdent]
   - id: docs.office_shelf
     capability: Documents and the Ablage
     label: Bürobibliothek
@@ -163,7 +170,7 @@ features:
       - event: document_opened
       - event: document_downloaded
         where: {access: [open]}
-    clicks: [document-view-back, document-view-ask, document-view-details-toggle, document-view-expand, document-view-status-details, document-download, document-read-again]
+    clicks: [project-start-documents-open, document-view-back, document-view-ask, document-view-details-toggle, document-view-expand, document-view-status-details, document-download, document-read-again]
   - id: docs.ask_on_plan
     capability: Documents and the Ablage
     label: Auf dem Plan fragen
@@ -177,14 +184,17 @@ features:
     uses:
       - event: annotation_created
       - event: annotation_closed
+      - event: project_issue_created
+      - event: project_issue_closed
+      - event: project_issue_replied
       - event: annotation_reopened
       - event: annotation_carried
       - event: annotation_carry_undone
       - event: report_exported
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
-    agent_tools: [canvas__mark, canvas__marks]
-    clicks: [inline-annotate, plan-frame-annotate, answer-as-annotation, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
+    agent_tools: [annotation_create, annotation_list, canvas__mark, canvas__marks, ops__annotation_create]
+    clicks: [project-start-points-open, inline-annotate, agent-mark-show, plan-frame-annotate, answer-as-annotation, answer-excerpt-hand-over, hand-over-submit, hand-over-cancel, hand-over-again, handed-point-open, issue-assignee, open-points-issue-open, issue-open-chat, issue-resolve, issue-dismiss, issue-reopen, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-take, review-photo-retry, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
   - id: docs.review_meetings
     capability: Documents and the Ablage
     label: Review meetings and minutes
@@ -212,7 +222,7 @@ features:
       - event: document_revision_linked
       - event: revision_change_opened
       - event: revision_change_annotated
-    clicks: [document-index-chip-changes, document-index-chip-newer, document-change-mark, document-change-row, document-changes-row-open, document-change-resolve, document-change-ask, document-change-annotate, document-change-align-open, document-change-undo-carry, revision-link-question-yes, revision-link-question-no, revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-carried-toggle, review-carried-retry]
+    clicks: [document-index-chip-changes, document-index-chip-newer, document-change-mark, document-change-row, document-changes-row-open, document-change-resolve, document-change-ask, document-change-annotate, document-change-align-open, document-change-compare-again, document-change-undo-carry, revision-link-question-yes, revision-link-question-no, revision-compare-open, revision-compare-previous, revision-compare-mode-side, revision-compare-mode-overlay, revision-compare-mode-swipe, revision-compare-changes-fold, revision-compare-changes-unfold, revision-text-compare, document-lifecycle-submit, document-lifecycle-publish, document-review-approve-send, review-revisions-open, review-revision-open, review-revision-back, review-revision-compare, review-revision-swipe, review-compare-older, review-carried-toggle, review-carried-retry]
   - id: docs.search
     capability: Documents and the Ablage
     label: Suchen
@@ -226,7 +236,7 @@ features:
       - event: report_exported
         where: {kind: [plan_list]}
     visits: [/app/search]
-    agent_tools: [knowledge_search, workspace__search]
+    agent_tools: [knowledge_search]
     clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder, files-search-clear]
   - id: docs.filing
     capability: Documents and the Ablage
@@ -253,7 +263,7 @@ features:
     uses:
       - event: document_uploaded
         where: {source: [agent]}
-    agent_tools: [file_draft]
+    agent_tools: [conversation_draft_file, ops__conversation_draft_file]
 
   - id: mail.inbox
     capability: Project mail
@@ -302,7 +312,7 @@ features:
     uses:
       - event: ifc_model_opened
     visits: ['/app/projects/[id]/model']
-    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link]
+    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link, model-cube-turn]
   - id: model.tables
     capability: The building model
     label: Raumbuch und Mengen
@@ -329,7 +339,7 @@ features:
     label: Modell im Chat
     uses:
       - event: bim_query_executed
-    agent_tools: [ifc_query, ifc_measure]
+    agent_tools: [bim_model_query, ifc_measure, ops__bim_model_query, ifc_query]
 
   - id: knowledge.office_norms
     capability: Knowledge and law
@@ -350,7 +360,7 @@ features:
   - id: knowledge.web
     capability: Knowledge and law
     label: Websuche
-    agent_tools: [tavily_search, web_search_tool]
+    agent_tools: [tavily_search, web_search, web_search_tool]
 
   - id: memory.personal
     capability: Memory
@@ -358,7 +368,7 @@ features:
     uses:
       - event: personal_memory_changed
     visits: [/app/memory]
-    agent_tools: [remember]
+    agent_tools: [ops__personal_memory_create, ops__personal_memory_forget]
     clicks: [memory-personal-add, memory-personal-add-save, memory-personal-pin, memory-personal-edit, memory-personal-delete, memory-personal-clear]
   - id: memory.project
     capability: Memory
@@ -367,6 +377,7 @@ features:
       - event: proposal_decided
         where: {kind: [memory]}
     visits: ['/app/projects/[id]/settings/memory']
+    agent_tools: [ops__memory_note_create, ops__project_memory_create, ops__organization_memory_create]
     clicks: [memory-project-add, memory-project-add-save, memory-project-pin, memory-project-confirm, memory-project-edit, memory-project-delete]
 
   - id: automation.tasks
@@ -380,8 +391,14 @@ features:
       - event: job_deleted
       - event: job_run_finished
         where: {output: [chat, null]}
-    visits: ['/app/projects/[id]/automation', '/app/projects/[id]/jobs']
-    clicks: [job-run-now, job-save, job-toggle, tasks-new, tasks-delegate, wizard-save-and-run]
+      - event: task_pinned
+      - event: task_template_saved
+      - event: task_template_edited
+      - event: task_template_deleted
+      - event: task_template_customized
+      - event: task_template_followed
+    visits: ['/app/projects/[id]/automation', '/app/projects/[id]/automation/recommended', '/app/projects/[id]/jobs']
+    clicks: [job-save, tasks-new, task-board-row, task-board-runs, task-page-back, task-runs-back, run-page-back, run-page-promote, run-ledger-row, run-result-latest, run-result-open, run-result-thread, task-page-toggle-enabled, wizard-save-and-run, template-set-up, task-board-rerun, task-page-rerun-latest, rerun-latest, rerun-exact, rerun-change, run-ledger-repeat, task-page-pin, task-page-save-template, template-manage, template-edit, template-edit-save, template-delete, task-template-customize, task-template-follow, task-page-running-follow, grounding-add, grounding-apply, grounding-norm, grounding-norm-pick]
   - id: automation.skills
     capability: Work handed to {name}
     label: Skills verwalten
@@ -410,7 +427,7 @@ features:
     capability: Working as a team
     label: Postfach
     visits: [/app/inbox]
-    clicks: [inbox-archive-all, inbox-mail-open, inbox-mail-select]
+    clicks: [inbox-pass-on, inbox-opened-later, inbox-opened-done, inbox-opened-bring-back, inbox-remind, inbox-news-finish, inbox-shelf-later, inbox-shelf-done, inbox-shelf-back, inbox-pane-back, inbox-steps-previous, inbox-steps-next, inbox-load-more, inbox-opened-go, inbox-happened-open, inbox-later-cancel, inbox-mail-open, inbox-mail-select]
   - id: team.push
     capability: Working as a team
     label: Benachrichtigungen aufs Handy
@@ -429,13 +446,22 @@ features:
       - /app/organization/access
       - /app/organization/budgets
       - /app/organization/compliance
+      - /app/organization/connectors
       - /app/organization/download-log
       - /app/organization/enterprise
       - /app/organization/models
       - /app/organization/quarantine
       - /app/organization/screening
       - /app/organization/storage
-    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save]
+    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, office-connector-remove, office-connectors-own, invitation-send]
+
+  - id: office.appearance
+    capability: The office
+    label: Erscheinungsbild der Dateien
+    visits:
+      - /app/organization/design
+      - '/app/projects/[id]/settings/design'
+    clicks: [appearance-system-create, appearance-draft-save, appearance-draft-discard, appearance-accent-pick, appearance-typeface-pick, appearance-font-change, appearance-language-pick, appearance-font-file-add, appearance-file-upload, appearance-file-remove, appearance-samples-make, appearance-letterhead-upload, appearance-offer-ask, appearance-offer-open, appearance-offer-dismiss, appearance-proposal-details, appearance-proposal-earlier, appearance-proposal-revise, appearance-applied-try, appearance-applied-open, appearance-chat-open, appearance-refusal-show, appearance-sheet-enlarge]
 
   - id: person.profile
     capability: The person
@@ -444,6 +470,12 @@ features:
       - event: whats_new_opted_out
       - event: whats_new_opted_in
     visits: [/app/profile]
+  - id: person.connectors
+    capability: The person
+    label: Konnektoren
+    visits: [/app/profile/connectors]
+    agent_tools: [ops__connector_tool_find, ops__connector_call]
+    clicks: [add-connector-open, add-connector-browse, add-connector-own, directory-entry, connector-store-own, connector-store-address, connector-store-by-hand, connector-form-submit, connector-sign-in, connector-disconnect, connector-office-manage, connector-tools-reload, connector-call-allow-always, connector-approval-allow-once, connector-approval-decline, connector-approval-go-on, connector-approval-retry, connector-approval-more, connector-call-line-toggle]
   - id: person.whats_new
     capability: The person
     label: Neuigkeiten
@@ -458,6 +490,7 @@ features:
       - event: product_tour_completed
       - event: product_tour_skipped
     visits: [/app/onboarding/organization]
+    clicks: [first-steps-project-create, first-steps-colleague-invite]
   - id: person.product_feedback
     capability: The person
     label: Rückmeldung ans Team
@@ -491,6 +524,8 @@ not_a_use:
     - {event: job_run_started, reason: the system starting a scheduled run; its finish is counted}
     - {event: annotations_migrated, reason: the one-time backfill of ADR-0218 reporting its counts}
     - {event: document_revision_likely, reason: the system guessing a predecessor; the link a person makes is counted}
+    - {event: ifc_viewer_frame_pace, reason: the viewer measuring how smoothly it draws}
+    - {event: passage_located, reason: the viewer reporting where a cited passage landed; the opening is counted as citation_opened}
     - {event: inbound_mail_refused, reason: delivery failure}
     - {event: inbound_mail_dropped, reason: delivery failure}
     - {event: inbound_mail_expired, reason: delivery housekeeping}
@@ -510,8 +545,11 @@ not_a_use:
     - {event: answer_finished, reason: door event or none is a turn nobody asked for (wakes, schedules)}
     - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
   tools:
-    - {tool: workspace__describe, reason: reads an operation's input before workspace__call runs it}
-    - {tool: workspace__call, reason: the agent's door to every workspace operation; the operation is in its input}
+    - {tool: workspace__describe, reason: read an operation's input before the door ran it; retired, search_operations shows the input now}
+    - {tool: call_operation, reason: the agent's door to every workspace operation; the operation is in its input}
+    - {tool: workspace__call, reason: call_operation's name before 2026-12-15}
+    - {tool: search_operations, reason: finds an operation for call_operation; it reads the catalog, not the office's documents}
+    - {tool: workspace__search, reason: search_operations's name before 2026-12-15}
     - {tool: execute, reason: code the agent runs for any feature; what it serves is in its input}
   routes:
     - {route: /app, reason: a redirect}

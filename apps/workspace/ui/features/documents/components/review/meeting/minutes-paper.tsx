@@ -6,6 +6,7 @@ import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
 import { formatShortDay } from '@/lib/format'
 import type { MinutesContent, MinutesItem, MinutesPerson, MinutesResponse } from '@/lib/review-meetings/wire'
 import { cn } from '@/lib/utils'
+import { CHANGE_MARK } from '../../../lib/mark-ref'
 
 const WITH_YEAR = '0000-01-01'
 
@@ -151,7 +152,7 @@ export function MinutesPaper({ content, sheetImageUrl }: { content: MinutesConte
             <tbody>
               {changes.map((change) => (
                 <tr key={change.annotationId} className="border-b border-neutral-300 align-top break-inside-avoid">
-                  <td className="py-1 pr-2 tabular-nums">{change.number}</td>
+                  <td className="py-1 pr-2 tabular-nums">{change.answers ?? CHANGE_MARK}</td>
                   <td className="py-1 pr-2">{change.title}</td>
                   <td className="py-1">
                     {change.answers !== null

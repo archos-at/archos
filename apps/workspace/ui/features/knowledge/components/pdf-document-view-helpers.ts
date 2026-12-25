@@ -1,5 +1,6 @@
 
 
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { type HighlightRect } from '../lib/passage-highlight'
 
 import { devicePixelRatioOf, maxCanvasPixels } from '../lib/pdf-raster'
@@ -126,17 +127,9 @@ export const createViewSignal = (): ViewSignal => {
   }
 }
 
-export const canvasBudget = (): number =>
-  maxCanvasPixels(typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(pointer: coarse)').matches
-    : false)
+export const canvasBudget = (): number => maxCanvasPixels(isCoarsePointer())
 
 export const screenRatio = (): number => devicePixelRatioOf(typeof window === 'undefined' ? 1 : window.devicePixelRatio)
-
-export const prefersReducedMotion = (): boolean =>
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type LoadState = 'loading' | 'ready' | 'failed' | 'locked' | 'wrong-password'
 
@@ -145,12 +138,6 @@ export const passwordState = (error: unknown): 'locked' | 'wrong-password' | nul
   const { name, code } = error as { name?: unknown; code?: unknown }
   if (name !== 'PasswordException') return null
   return code === 2 ? 'wrong-password' : 'locked'
-}
-
-export const scrollBehavior = (smooth: boolean): ScrollBehavior => {
-  if (!smooth) return 'auto'
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'smooth'
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 }
 
 export function pageShare(

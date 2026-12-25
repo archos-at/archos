@@ -46,6 +46,7 @@ import { floorOf } from './annotation-number-floors'
 import { bcfImports } from './bcf-imports'
 import { messages } from './messages'
 import { ANNOTATION_ANCHORS, type AnnotationAnchor } from '@/lib/annotations/viewpoint-wire'
+import { MAX_PASSAGE_CHARS, PASSAGE_CONTEXT_CHARS } from '@/lib/annotations/passage-wire'
 import { AGENT_KINDS } from '@/lib/agent-kind'
 
 const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(', '))
@@ -101,7 +102,7 @@ export const documentAnnotations = pgTable(
     doneIn: text('done_in'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     change: jsonb('change').$type<ChangeFacts>(),
-    /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0215). */
+    /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0218). */
     foundIn: uuid('found_in'),
     foundAt: integer('found_at'),
     carryPlace: text('carry_place').$type<CarryPlace>(),
@@ -109,6 +110,9 @@ export const documentAnnotations = pgTable(
     carryDeclinedTo: uuid('carry_declined_to'),
     carryUndone: boolean('carry_undone').notNull().default(false),
     anchor: text('anchor').$type<AnnotationAnchor>().notNull().default('page'),
+    passageExact: text('passage_exact'),
+    passagePrefix: text('passage_prefix'),
+    passageSuffix: text('passage_suffix'),
     sourceTopicGuid: uuid('source_topic_guid'),
     importId: uuid('import_id'),
     sourceAuthor: text('source_author'),
@@ -265,6 +269,18 @@ export const documentAnnotations = pgTable(
       'document_annotations_view_is_a_pin',
       sql`${table.anchor} <> 'view' OR (${table.page} = 1 AND ${table.shape} = 'point')`
     ),
+    passageIsAPin: check(
+      'document_annotations_passage_is_a_pin',
+      sql`${table.anchor} <> 'passage' OR (${table.page} = 1 AND ${table.shape} = 'point' AND ${table.finding} IS NULL)`
+    ),
+    passageQuoted: check(
+      'document_annotations_passage_quoted',
+      sql`(${table.anchor} = 'passage') = (${table.passageExact} IS NOT NULL) AND (${table.passageExact} IS NOT NULL OR (${table.passagePrefix} IS NULL AND ${table.passageSuffix} IS NULL))`
+    ),
+    passageLength: check(
+      'document_annotations_passage_length',
+      sql`(${table.passageExact} IS NULL OR char_length(${table.passageExact}) BETWEEN 1 AND ${sql.raw(String(MAX_PASSAGE_CHARS))}) AND (${table.passagePrefix} IS NULL OR char_length(${table.passagePrefix}) <= ${sql.raw(String(PASSAGE_CONTEXT_CHARS))}) AND (${table.passageSuffix} IS NULL OR char_length(${table.passageSuffix}) <= ${sql.raw(String(PASSAGE_CONTEXT_CHARS))})`
+    ),
     importComplete: check(
       'document_annotations_import_complete',
       sql`(${table.sourceTopicGuid} IS NULL) = (${table.importId} IS NULL)`
@@ -291,7 +307,6 @@ export const documentAnnotations = pgTable(
 )
 
 export type DocumentAnnotationRow = typeof documentAnnotations.$inferSelect
-export type NewDocumentAnnotationRow = typeof documentAnnotations.$inferInsert
 
 /** The rows an Anmerkungen list shows and counts: neither a measurement nor a change a comparison wrote. */
 export const anmerkungRows = () =>

@@ -1,0 +1,55 @@
+---
+/** Where the order leaves off: what each AI decided, and what the office does. Words: src/i18n/figures/three-houses.ts. */
+import copy from '../../i18n/figures/three-houses';
+import type { Locale } from '../../i18n/paths';
+
+interface Props {
+  locale: Locale;
+}
+
+const { machines, decisions } = copy[Astro.props.locale];
+---
+
+<div class="decisions-room">
+  <ol class="decisions" role="list">
+    {
+      decisions.rows.map((row) => (
+        <li>
+          <p class="decisions-question">{row.question}</p>
+          <dl>
+            {row.answers.map((answer, i) => (
+              <div>
+                <dt>{machines[i]}</dt>
+                <dd>{answer}</dd>
+              </div>
+            ))}
+            <div class="decisions-office">
+              <dt>{decisions.office}</dt>
+              <dd>{row.office}</dd>
+            </div>
+          </dl>
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style>
+  .decisions-room { container-type: inline-size; }
+  .decisions { margin: 0; padding: 0; list-style: none; border-top: var(--stroke-hairline) solid var(--ink); border-bottom: var(--stroke-hairline) solid var(--ink); }
+  .decisions > li { margin: 0; padding: var(--space-6) 0; }
+  .decisions > li + li { border-top: var(--stroke-hairline) solid var(--line); }
+  .decisions-question { margin: 0; font: var(--text-heading-3); color: var(--ink); text-wrap: balance; }
+  .decisions dl { display: grid; gap: var(--space-2); margin: var(--space-4) 0 0; font: var(--text-body); }
+  .decisions dl > div { display: grid; grid-template-columns: 5ch minmax(0, 1fr); gap: var(--space-4); }
+  .decisions dt { color: var(--ink-muted); }
+  .decisions dd { margin: 0; color: var(--ink); text-wrap: pretty; }
+  .decisions dl > .decisions-office { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); margin-top: var(--space-3); padding-left: var(--space-4); border-left: var(--stroke-strong) solid var(--ink); }
+  @container (min-width: 820px) {
+    .decisions > li { padding: var(--space-8) 0; }
+    .decisions dl { grid-template-columns: repeat(3, minmax(0, 2fr)) minmax(0, 3fr); gap: var(--space-8); margin-top: var(--space-6); }
+    .decisions dl > div { display: block; }
+    .decisions dl > .decisions-office { margin: 0; padding-left: var(--space-6); }
+    .decisions dd { margin-top: var(--space-1); }
+  }
+</style>

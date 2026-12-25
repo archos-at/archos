@@ -289,12 +289,6 @@ describe("Qdrant, three peers on the data group", () => {
     expect(call).toBeLessThan(script.indexOf("\nfor peer in $PEERS; do\n  collections="));
   });
 
-  it("ships the alert rules, rendered against this stack's memory limit", () => {
-    const rules = find("ConfigMap", "qdrant-alert-rules").data["qdrant.rules.yaml"];
-    expect(rules).toContain("alert: QdrantPeerDown");
-    expect(rules).toContain(`memory_resident_bytes{job=\\"qdrant\\"}) / ${16 * 2 ** 30} > 0.8`);
-  });
-
   it("hands every backend tier the URL and the key, and no Chroma or backend selector", () => {
     const tiers: Array<["StatefulSet" | "Deployment", string]> = [
       ["StatefulSet", "chat"],

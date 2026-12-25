@@ -1,11 +1,13 @@
 import 'server-only'
 import { and, desc, eq, sql } from 'drizzle-orm'
+import { documentTitle } from '@/lib/documents/display-name'
 import { getDb } from '@/lib/db'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
 import { inboxItems } from '@/lib/db/schema/inbox'
 import { projects } from '@/lib/db/schema/projects'
 import { documentVisibleTo, type ShelfReader } from '../visibility'
+import { inReviewCondition } from './rounds'
 
 export interface ReviewQueueRow {
   documentId: string
@@ -61,7 +63,7 @@ export async function listReviewQueue(
     .where(
       and(
         eq(documentVersions.organizationId, organizationId),
-        eq(documentVersions.state, 'in_review'),
+        inReviewCondition(),
         waiting,
         options.projectId ? eq(documents.projectId, options.projectId) : undefined,
         after,
@@ -74,7 +76,7 @@ export async function listReviewQueue(
     .then((rows) =>
       rows.map((row) => ({
         documentId: row.documentId,
-        documentName: row.documentDisplayName?.trim() ? row.documentDisplayName.trim() : row.documentFilename,
+        documentName: documentTitle({ filename: row.documentFilename, displayName: row.documentDisplayName }),
         projectId: row.projectId,
         projectName: row.projectName,
         folderId: row.folderId,

@@ -3,11 +3,10 @@ import { render, screen, waitFor } from '@/test-utils'
 import type { SitePhotoCheck, SitePhotoMark } from '@/lib/annotations/site-photo-wire'
 import { SitePhotoFindings } from './site-photo-findings'
 
-const client = vi.hoisted(() => ({ read: vi.fn(), check: vi.fn() }))
+const client = vi.hoisted(() => ({ read: vi.fn() }))
 
 vi.mock('@/lib/annotations/client', () => ({
   readSitePhotoCheck: client.read,
-  checkSitePhoto: client.check,
 }))
 
 const mark = (over: Partial<SitePhotoMark>): SitePhotoMark => ({
@@ -48,7 +47,6 @@ describe('SitePhotoFindings', () => {
 
     await screen.findByTestId('site-photo-findings')
     expect(screen.queryByRole('button')).toBeNull()
-    expect(client.check).not.toHaveBeenCalled()
   })
 
   it('says how many open marks the photo shows fixed, and names only those', async () => {

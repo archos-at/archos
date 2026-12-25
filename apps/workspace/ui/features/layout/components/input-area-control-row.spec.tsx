@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@/test-utils'
+import { act, fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
 import { InputArea } from './InputArea'
 import { resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
@@ -21,11 +22,10 @@ const mockSetComposerSubject = vi.fn((next: ComposerSubject | null) => {
   mockComposerSubject = next
 })
 let mockDrafts: Record<string, string> = {}
+let mockMentions: Record<string, DraftMention[]> = {}
 let mockIsStreaming = false
 const mockStopStreaming = vi.fn()
 const mockStartNewSessionDraft = vi.fn()
-
-const mockSaveDataSourcesToConversation = vi.fn()
 
 const mockEnsureConversationExists = vi.fn(async () => {})
 
@@ -37,7 +37,6 @@ function mockChatState() {
     conversations: mockCurrentSessionId
       ? [{ id: mockCurrentSessionId, messages: mockConversationMessages ?? [] }]
       : [],
-    saveDataSourcesToConversation: mockSaveDataSourcesToConversation,
     isStreaming: mockIsStreaming,
     stopStreaming: mockStopStreaming,
     ensureSession: vi.fn(() => {
@@ -48,6 +47,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -57,6 +58,10 @@ function mockChatState() {
     composerSubject: mockComposerSubject,
     setComposerSubject: mockSetComposerSubject,
     composerDrafts: mockDrafts,
+    composerMentions: mockMentions,
+    setComposerMentions: (id: string, mentions: DraftMention[]) => {
+      mockMentions = { ...mockMentions, [id]: mentions }
+    },
     getComposerDraft: (id: string) => mockDrafts[id] ?? '',
     setComposerDraft: (id: string, text: string) => {
       if (text === '') {
@@ -67,6 +72,7 @@ function mockChatState() {
     },
     clearComposerDraft: (id: string) => {
       delete mockDrafts[id]
+      delete mockMentions[id]
     },
   }
 }
@@ -89,30 +95,19 @@ vi.mock('@/features/chat/store', () => ({
   ),
 }))
 
-const mockSetDataSourcePanelTab = vi.fn()
-
-const mockSetDataSourcesPanelTab = vi.fn()
-const mockApplySourcePreset = vi.fn()
-let mockActiveSourcePreset: string | null = null
 let mockAvailableDataSources: Array<{ id: string; name?: string }> = [
   { id: 'source-1', name: 'Quelle eins' },
   { id: 'source-2', name: 'Quelle zwei' },
 ]
 let mockEnabledDataSourceIds: string[] = ['source-1', 'source-2']
 
-const mockToggleDataSource = vi.fn()
 const mockSetEnabledDataSources = vi.fn()
 const mockFetchDataSources = vi.fn()
 
 const mockLayoutState = () => ({
-  setDataSourcesPanelTab: mockSetDataSourcesPanelTab,
-  setDataSourcePanelTab: mockSetDataSourcePanelTab,
   enabledDataSourceIds: mockEnabledDataSourceIds,
   knowledgeLayerAvailable: true,
   availableDataSources: mockAvailableDataSources,
-  activeSourcePreset: mockActiveSourcePreset,
-  applySourcePreset: mockApplySourcePreset,
-  toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
   sourceCatalog: { phase: 'ready' as const },
@@ -140,7 +135,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -210,7 +204,7 @@ describe('InputArea', () => {
     mockComposerPrefill = null
     mockComposerSubject = null
     mockDrafts = {}
-    mockActiveSourcePreset = null
+    mockMentions = {}
     mockIsStreaming = false
     mockAvailableDataSources = [
       { id: 'source-1', name: 'Quelle eins' },
@@ -258,162 +252,6 @@ describe('InputArea', () => {
   })
 
   describe('composer control row (WS-3)', () => {
-    test('an open project file leaves the Datengrundlage as the person chose it', () => {
-      mockAvailableDataSources = [
-        { id: 'knowledge_layer', name: 'Projektunterlagen' },
-        { id: 'ris', name: 'RIS – Österreichisches Recht' },
-      ]
-      mockComposerSubject = {
-        resourceType: 'document',
-        resourceId: 'doc-1',
-        filename: 'Baubeschreibung.pdf',
-        shelf: 'project',
-      }
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(mockApplySourcePreset).not.toHaveBeenCalled()
-    })
-
-    test.skip('the trigger names the mix rather than counting it, and opens the picker', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      const trigger = screen.getByRole('button', { name: /data basis/i })
-      expect(trigger).toHaveTextContent('All sources')
-      expect(trigger).not.toHaveTextContent('2')
-
-      await user.click(trigger)
-
-      expect(
-        screen.getByText(/what it actually used is in the derivation/i)
-      ).toBeInTheDocument()
-    })
-
-    test.skip('the office preset reads "Bürobibliothek" on the trigger, never "0"', () => {
-      mockActiveSourcePreset = 'office'
-      mockEnabledDataSourceIds = []
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      const trigger = screen.getByRole('button', { name: /data basis/i })
-      expect(trigger).toHaveTextContent('Office library')
-      expect(trigger).not.toHaveTextContent('0')
-    })
-
-    test.skip('with every external source off the trigger says project knowledge only', () => {
-      mockEnabledDataSourceIds = []
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(screen.getByRole('button', { name: /data basis/i })).toHaveTextContent(
-        'Project knowledge only'
-      )
-    })
-
-    test.skip('the always-on knowledge layer is listed in the picker instead of hidden', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      await user.click(screen.getByRole('button', { name: /data basis/i }))
-
-      const alwaysOn = screen.getByRole('list', { name: /always included/i })
-      expect(within(alwaysOn).getByText('Project knowledge')).toBeInTheDocument()
-      expect(within(alwaysOn).getByText('Office library')).toBeInTheDocument()
-      expect(within(alwaysOn).getAllByText('Always on')).toHaveLength(2)
-      expect(within(alwaysOn).queryAllByRole('switch')).toHaveLength(0)
-    })
-
-    test.skip('switching a source off in the picker persists the new basis', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      await user.click(screen.getByRole('button', { name: /data basis/i }))
-      await user.click(screen.getByRole('switch', { name: /allow quelle eins/i }))
-
-      expect(mockToggleDataSource).toHaveBeenCalledWith('source-1')
-      expect(mockSaveDataSourcesToConversation).toHaveBeenCalledWith(['source-2'])
-    })
-
-    test.skip('turning the last external source off warns, where the banner stays silent', async () => {
-      const user = userEvent.setup()
-      mockEnabledDataSourceIds = []
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-      await user.click(screen.getByRole('button', { name: /data basis/i }))
-
-      expect(
-        screen.getByText(/search only your project documents/i)
-      ).toBeInTheDocument()
-    })
-
-    test.skip('the presets live in the picker permanently and apply the mapped subset', async () => {
-      const user = userEvent.setup()
-      mockAvailableDataSources = [
-        { id: 'web_search', name: 'Web Search' },
-        { id: 'ris', name: 'RIS – Österreichisches Recht' },
-      ]
-      mockEnabledDataSourceIds = ['web_search', 'ris']
-      mockConversationMessages = [
-        { id: 'msg-1', role: 'user', content: 'Hello', messageType: 'user' },
-      ]
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-      await user.click(screen.getByRole('button', { name: /data basis/i }))
-      await user.click(screen.getByRole('radio', { name: /building law & guidelines/i }))
-
-      expect(mockApplySourcePreset).toHaveBeenCalledWith('law', ['ris'])
-      expect(mockSaveDataSourcesToConversation).toHaveBeenCalledWith(['ris'])
-    })
-
-    test.skip('"All sources" makes the default all-on state a named choice', async () => {
-      const user = userEvent.setup()
-      mockActiveSourcePreset = 'law'
-      mockAvailableDataSources = [
-        { id: 'web_search', name: 'Web Search' },
-        { id: 'ris', name: 'RIS – Österreichisches Recht' },
-      ]
-      mockEnabledDataSourceIds = ['ris']
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-      await user.click(screen.getByRole('button', { name: /data basis/i }))
-      await user.click(screen.getByRole('radio', { name: /^all sources$/i }))
-
-      expect(mockApplySourcePreset).toHaveBeenCalledWith(null, ['web_search', 'ris'])
-      expect(mockSaveDataSourcesToConversation).toHaveBeenCalledWith(['web_search', 'ris'])
-    })
-
-    test('shows a stop button while streaming and cancels via stopStreaming (C1)', async () => {
-      const user = userEvent.setup()
-      mockIsStreaming = true
-      vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(screen.queryByRole('button', { name: /send message/i })).not.toBeInTheDocument()
-      const stop = screen.getByRole('button', { name: /stop response/i })
-      await user.click(stop)
-      expect(mockStopStreaming).toHaveBeenCalledTimes(1)
-    })
-
-    test('send and stop are one control: the same element changes job, label and glyph', () => {
-      const { rerender } = render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-      const send = screen.getByRole('button', { name: /send message/i })
-      expect(send.querySelector('[data-glyph="send"]')).not.toBeNull()
-      expect(send).not.toHaveAttribute('aria-keyshortcuts')
-
-      mockIsStreaming = true
-      vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
-      rerender(<InputArea isAuthenticated={true} connectionMode="sse" canCollaborate={false} />)
-
-      const stop = screen.getByRole('button', { name: /stop response/i })
-      expect(stop).toBe(send)
-      expect(stop).toHaveAttribute('aria-keyshortcuts', 'Escape')
-      expect(stop).toHaveAttribute('title', 'Stop response (Esc)')
-      expect(stop.querySelector('[data-glyph="stop"]')).not.toBeNull()
-      expect(stop).not.toHaveTextContent('...')
-    })
-
     test('Escape stops a streaming turn from <body> once the composer let go of the focus', async () => {
       const user = userEvent.setup()
       mockIsStreaming = true

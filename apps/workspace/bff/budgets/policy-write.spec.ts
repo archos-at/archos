@@ -51,7 +51,6 @@ vi.mock('./repository', () => ({
   insertPolicySuperseding: (values: unknown) => insertPolicySuperseding(values),
   supersedeActivePolicy: (...args: unknown[]) => supersedeActivePolicy(...(args as [])),
   listActivePolicies: async () => [],
-  listPolicyHistory: async () => [],
   utcDayStart: () => new Date(0),
   utcMonthStart: () => new Date(0),
   sumSpendWindows: () => ({}),
@@ -111,6 +110,17 @@ describe('setBudgetPolicy, expected unit', () => {
     })
     expect(invalidateCached).toHaveBeenCalledWith('budgetlimits:org_1:credit:organization:')
     expect(invalidateCached).toHaveBeenCalledWith('budgetlimits:org_1:token:organization:')
+  })
+
+  it('refuses a limit the column cannot hold before anything is written', async () => {
+    const { BudgetValidationError, setBudgetPolicy } = await import('./service')
+    const limits = { organizationId: 'org_1', scope: 'organization', subjectId: null, actorUserId: 'user_admin' } as const
+    await expect(
+      setBudgetPolicy({ ...limits, dailyLimit: null, monthlyLimit: 100_000_000 })
+    ).rejects.toBeInstanceOf(BudgetValidationError)
+    expect(insertPolicySuperseding).not.toHaveBeenCalled()
+    await setBudgetPolicy({ ...limits, dailyLimit: null, monthlyLimit: 99_999_999 })
+    expect(insertPolicySuperseding).toHaveBeenCalledWith(expect.objectContaining({ monthlyLimit: '99999999.0000' }))
   })
 
   it.each([

@@ -17,11 +17,12 @@ import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations
 import { keepMentions } from './mentions'
 import { isChangeItem, isOpenItem, type AnnotationView } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { surfaceOf } from '@/lib/documents/file-surface'
 import { type AnnotationActor, isAssignable, requireWritableDocument } from './annotation-access'
 import { announce, markEvent } from './annotation-events'
 import { viewOf } from './annotation-views'
 import { limitReached, conflict } from './annotation-errors'
-import { traceSettled, traceAssigned } from './annotation-notifications'
+import { traceCarried } from './annotation-notifications'
 import { carryPicture, insertCarriedView, prepareViewCarry, readyModelOf } from './viewpoint-carry'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 
@@ -105,9 +106,12 @@ async function carryAcross(
   const assignee =
     existing.assigneeUserId && (await isAssignable(session, target, existing.assigneeUserId)) ? existing.assigneeUserId : null
   const mentions = await keepMentions(session, target, existing.body, existing.mentions, { agent: false, sharedWith: existing.sharedWith })
+  if (existing.anchor === 'passage' && surfaceOf(target).kind !== 'text') {
+    throw new UnprocessableError('An Anmerkung on a passage goes on only with a text file.', { field: 'carryToCurrent', reason: 'not-a-text' })
+  }
   const model = existing.anchor === 'view' ? await readyModelOf(session, target) : null
   const prepared = model ? await prepareViewCarry(session, existing.id, model.id) : null
-  const place = model ? null : await placeOnReplacement(session, doc, target, existing)
+  const place = model || existing.anchor === 'passage' ? null : await placeOnReplacement(session, doc, target, existing)
   let carried: AnnotationViewpointRow | null = null
   const row = await carryAnnotationToDocument({
     organizationId: session.organizationId,
@@ -130,7 +134,6 @@ async function carryAcross(
   announce(session, doc.id, [existing.id], 'updated', actor)
   announce(session, target.id, [row.id], 'created', actor)
   markEvent(session, 'annotation_carried', doc.id, { way: 'across', by: actor.kind })
-  traceSettled(session, existing.id, true)
-  if (row.assigneeUserId) traceAssigned(session, target, row, null, actor)
+  traceCarried(session, existing.id, target, row, actor)
   return { annotation: await viewOf(session, target, row.id) }
 }

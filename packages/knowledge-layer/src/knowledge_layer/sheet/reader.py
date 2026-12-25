@@ -7,8 +7,9 @@ from array import array
 from contextlib import closing
 from typing import Any
 
-from knowledge_layer.pdfium_guard import pdfium_lock
-from knowledge_layer.pdfium_guard import pdfium_pause
+from agent.common.pdfium import open_pdf
+from agent.common.pdfium import pdfium_pause
+from agent.common.pdfium import pdfium_raw
 
 MAX_SEGMENTS_PER_PAGE = 2_000_000
 MAX_CHARACTERS_PER_PAGE = 400_000
@@ -196,12 +197,6 @@ def _raw_characters(raw: Any, text_page: Any) -> list[tuple]:
     return [char for index in range(count) if (char := _raw_character(raw, text_page, index)) is not None]
 
 
-def _open(source: str | bytes) -> Any:
-    import pypdfium2 as pdfium
-
-    return pdfium.PdfDocument(source)
-
-
 def _read_page(raw: Any, page: Any) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
     drawn: dict[str, Any] = {"paths": [], "points": 0, "images": 0, "objects": 0}
     frame = _frame(page)
@@ -216,9 +211,8 @@ def _read_page(raw: Any, page: Any) -> tuple[dict[str, Any], list[tuple], dict[s
 
 
 def _read_raw(source: str | bytes, page_number: int) -> tuple[dict[str, Any], list[tuple], dict[str, Any]]:
-    from pypdfium2 import raw
-
-    with pdfium_lock(), closing(_open(source)) as document:
+    raw = pdfium_raw()
+    with open_pdf(source) as document:
         if not 1 <= page_number <= len(document):
             raise ValueError(f"page {page_number} is not in the document ({len(document)} pages)")
         with closing(document[page_number - 1]) as page:

@@ -16,33 +16,29 @@ import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ProjectMemoryConfidence, ProjectMemoryItem, ProjectMemoryKind } from '@/lib/db/schema/project-memory'
 import type { Project } from '@/lib/db/schema/projects'
-import { getProjectOverviewData, type ProjectOverviewReader } from './overview-query'
+import { getProjectOverviewData } from './overview-query'
+import { projectOverviewReader } from './overview-reader'
 import {
   closingProblem,
-  canTransition,
   invalidTransition,
   isProjectClosed,
   keptWhenClosed,
   openToOrganizationWhenClosed,
+  PROJECT_LIFECYCLE,
   type ProjectOutcome,
 } from './project-status'
 import { dateToMonth, isMonth, monthToDate, type Month } from './month'
 import { AGENT_SETUP, isAgentSetup, type ProjectSetup } from './create-project-schema'
 import { seedProjectSite, startProjectIntake } from './intake-seed'
 import { undoHalfCreatedProject } from './project-creation-undo'
+import { projectToDelete } from './project-to-delete'
+import { workosResourceName } from '@/lib/workos/resource-name'
 import type { GeocodeResult } from '@/lib/geocoding/types'
 import { nextOffsetCursor, type OffsetPage } from '@/lib/api/offset-page'
-import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { memberReader } from '@/lib/documents/visibility'
 import { withServedEvidence } from './memory-evidence'
 import { syncProjectFacts } from '@/lib/cross-project/project-facts-mirror'
-import {
-  clearanceOf,
-  customFolderNames,
-  getHiddenFolderIds,
-  purgedFolderDates,
-  readableFolderIdsFor,
-} from '@/lib/authz/folder-access'
+import { clearanceOf, customFolderNames, purgedFolderDates, readableFolderIdsFor } from '@/lib/authz/folder-access'
 import {
   createProjectMemoryItem,
   deleteProjectMemoryItem,
@@ -64,13 +60,12 @@ import {
   insertProject,
   listProjectsInOrg,
   renameProjectInOrg,
-  restoreProjectIfPending,
   setProjectStatusInOrg,
   setProjectWorkosResourceId,
-  softDeleteProjectAndEnqueue,
   type ProjectProfileState,
   type ProjectStatusWrite,
 } from './repository'
+import { restoreProjectIfPending, softDeleteProjectAndEnqueue } from './deletion-repository'
 import { withOfficeTopic } from './office-memory-topics'
 
 export async function listProjects(
@@ -110,13 +105,12 @@ export async function projectsHolding<T extends Pick<Project, 'id' | 'status'>>(
   projects: readonly T[],
   permissions: readonly ProjectPermission[] = ['project:view']
 ): Promise<T[]> {
-  if (hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) return [...projects]
-
+  const administers = hasPermission(session, ORG_PERMISSIONS.projectsAdminister)
   const holds = async (project: T): Promise<boolean> => {
     const closed = isProjectClosed(project)
     const asked = closed ? keptWhenClosed(permissions) : permissions
     if (asked.length === 0) return false
-    if (closed && openToOrganizationWhenClosed(asked)) return true
+    if (administers || (closed && openToOrganizationWhenClosed(asked))) return true
     const effective = await effectiveResourcePermissions({
       organizationMembershipId: session.organizationMembershipId,
       organizationId: session.organizationId,
@@ -172,7 +166,7 @@ export async function createProject(
       resourceTypeSlug: 'project',
       externalId: inserted.id,
       organizationId: session.organizationId,
-      name: input.name,
+      name: workosResourceName(input.name),
     })
 
     await setProjectWorkosResourceId(inserted.id, session.organizationId, resource.id)
@@ -282,14 +276,7 @@ export async function deleteProject(
   confirmName: string,
   request: Request
 ): Promise<{ purgeAfter: Date }> {
-  await requireProjectAccess(session, projectId, 'project:manage', { evenWhenClosed: true })
-
-  const project = await findProjectInOrg(projectId, session.organizationId)
-  if (!project) throw new NotFoundError()
-  if (confirmName !== project.name) {
-    throw new BadRequestError('Project name does not match.')
-  }
-
+  const project = await projectToDelete(session, projectId, confirmName)
   const purgeAfter = computePurgeAfter(new Date(), projectGraceDays())
   await softDeleteProjectAndEnqueue(project, session.userId, purgeAfter)
 
@@ -331,7 +318,7 @@ export async function setProjectStatus(
   const current = await findProjectInOrg(projectId, session.organizationId)
   if (!current) throw new NotFoundError()
   const from = current.status
-  if (!canTransition(from, change.status)) {
+  if (!PROJECT_LIFECYCLE.canTransition(from, change.status)) {
     throw new ConflictError(`A ${from} project cannot become ${change.status}.`, invalidTransition(from, change.status))
   }
 
@@ -414,6 +401,8 @@ export async function restoreProject(
     )
   }
 
+  await rearmParkedOneShots(projectId, session.organizationId)
+
   await recordAuditEvent({
     organizationId: session.organizationId,
     actor: { userId: session.userId, email: session.email },
@@ -422,16 +411,6 @@ export async function restoreProject(
     targetId: projectId,
     request,
   })
-}
-
-export async function projectOverviewReader(
-  session: AuthorizedSession,
-  projectId: string
-): Promise<ProjectOverviewReader> {
-  return {
-    hiddenFolderIds: await getHiddenFolderIds(session, projectId),
-    reader: await shelfReaderFor(session, { scope: 'project', projectId }),
-  }
 }
 
 export async function getProjectOverview(session: AuthorizedSession, projectId: string) {

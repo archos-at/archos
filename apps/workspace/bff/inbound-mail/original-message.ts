@@ -2,6 +2,7 @@ import PostalMime, { type Address, type Attachment } from 'postal-mime'
 import EmailForwardParser, { type EmailForwardMailbox } from 'email-forward-parser'
 import * as chrono from 'chrono-node'
 import { OFFICE_TIME_ZONE } from '@/lib/format'
+import { wallTimeToInstant } from '@/lib/wall-time'
 
 export interface OriginalMailbox {
   name: string | null
@@ -133,28 +134,12 @@ function inline(parts: { from: OriginalMailbox | null; to: OriginalMailbox[]; cc
 export function parseForwardDate(text: string, timeZone: string = OFFICE_TIME_ZONE): Date | null {
   const stated = /(?:[+-]\d{4}|\bGMT|\bUTC)\b/u.test(text) ? validDate(new Date(text)) : null
   if (stated) return stated
-  const result = [chrono.de.parse(text)[0], chrono.parse(text)[0]].find((parsed) => parsed?.start.isCertain('day'))
+  const result = [...chrono.de.parse(text), ...chrono.parse(text)].find((parsed) => parsed.start.isCertain('day'))
   if (!result) return null
   const start = result.start
   if (start.isCertain('timezoneOffset')) return validDate(start.date())
   const wall = Date.UTC(start.get('year') ?? 0, (start.get('month') ?? 1) - 1, start.get('day') ?? 1, start.get('hour') ?? 0, start.get('minute') ?? 0, start.get('second') ?? 0)
   return validDate(new Date(wallTimeToInstant(wall, timeZone)))
-}
-
-export function wallTimeToInstant(wallUtcMs: number, timeZone: string): number {
-  let instant = wallUtcMs - offsetMs(wallUtcMs, timeZone)
-  instant = wallUtcMs - offsetMs(instant, timeZone)
-  return instant
-}
-
-function offsetMs(instant: number, timeZone: string): number {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-    .formatToParts(new Date(instant))
-    .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT'
-  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(name)
-  if (!match) return 0
-  const minutes = Number(match[2]) * 60 + Number(match[3])
-  return (match[1] === '-' ? -minutes : minutes) * 60_000
 }
 
 function validDate(date: Date): Date | null {
@@ -175,7 +160,7 @@ function mailboxesOf(address: Address): OriginalMailbox[] {
 function cleanMailbox(mailbox: EmailForwardMailbox | null | undefined): OriginalMailbox | null {
   if (!mailbox) return null
   const address = mailbox.address?.trim().toLowerCase() || null
-  const name = mailbox.name?.trim().replace(/^["']|["']$/g, '') || null
+  const name = plainName(mailbox.name ?? '')
   return address || name ? { name, address } : null
 }
 
@@ -188,9 +173,14 @@ export function parseMailbox(value: string): OriginalMailbox | null {
   const trimmed = value.trim()
   if (trimmed === '') return null
   const named = /^["']?([^"'<[]*?)["']?\s*(?:<|\[mailto:)\s*([^<>\s[\]]+@[^<>\s[\]]+)\s*(?:>|\])$/u.exec(trimmed)
-  if (named) return { name: named[1].trim() || null, address: named[2].toLowerCase() }
+  if (named) return { name: plainName(named[1]), address: named[2].toLowerCase() }
   if (/^[^\s@<>]+@[^\s@<>]+$/u.test(trimmed)) return { name: null, address: trimmed.toLowerCase() }
-  return { name: trimmed.replace(/^["']|["']$/g, ''), address: null }
+  return { name: plainName(trimmed), address: null }
+}
+
+function plainName(name: string): string | null {
+  const unmarked = name.trim().replace(/^\*{1,2}|\*{1,2}$/g, '').trim()
+  return unmarked.replace(/^["']|["']$/g, '').trim() || null
 }
 
 function splitMailboxes(value: string | undefined): OriginalMailbox[] {

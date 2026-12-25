@@ -4,18 +4,21 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
 import { Check, X } from 'lucide-react'
+import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
+import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { DerivationReview, IntakeBuilding, IntakeDecision, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
 import { usePressed } from '../../hooks/use-pressed'
 import { buildingNumber } from '../../lib/display'
+import { ContestedMark } from './contested-value'
 import { SourcePeek } from './source-peek'
 import { EditValue } from './edit-value'
-import { findings, restByTopic, shortLabel, topFindings } from './profile-review'
+import { finishDecisions, findings, restByTopic, shortLabel, topFindings, wasEntered } from './profile-review'
 
 interface Decide {
   canDecide: boolean
@@ -23,7 +26,7 @@ interface Decide {
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
 }
 
-const ROW_GRID = 'md:grid md:grid-cols-[200px_minmax(0,1fr)_200px_148px] md:items-center md:gap-3.5'
+const ROW_GRID = 'md:grid md:grid-cols-[200px_minmax(0,1fr)_200px_196px] md:items-center md:gap-3.5'
 
 export function FindingsCard({
   projectId,
@@ -32,6 +35,8 @@ export function FindingsCard({
   buildings,
   reading,
   editable,
+  marked,
+  open: workOpen = false,
   ...decide
 }: Decide & {
   projectId: string
@@ -40,12 +45,15 @@ export function FindingsCard({
   buildings: readonly IntakeBuilding[]
   reading: boolean
   editable: boolean
+  marked?: ReadonlySet<string>
+  open?: boolean
 }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const [open, setOpen] = useState(false)
-  const all = findings(groups)
-  const top = topFindings(groups, derivations)
-  const rest = restByTopic(groups, top)
+  const all = findings(groups, marked)
+  const top = topFindings(groups, derivations, undefined, marked)
+  const rest = restByTopic(groups, top, marked)
+  const suggested = workOpen && decide.canDecide ? finishDecisions({ groups, derivations }) : []
   const confirmed = all.filter((item) => item.state === 'confirmed').length
   const named = buildings.length > 1 || new Set(all.map((item) => item.buildingId).filter(Boolean)).size > 1 ? buildings : null
   const restCount = rest.reduce((sum, group) => sum + group.items.length, 0)
@@ -63,7 +71,7 @@ export function FindingsCard({
               {t('findings.heading')}
             </h2>
             <p className="text-muted-foreground mt-0.5 text-[13px]">
-              {reading ? t('findings.reading') : t('findings.description')}
+              {reading ? t('findings.reading') : t(workOpen ? 'descriptionOpen' : 'findings.description')}
             </p>
           </div>
           {all.length > 0 && (
@@ -115,6 +123,7 @@ export function FindingsCard({
               <span />
             )}
             <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+              {suggested.length > 0 && <TakeAll busy={decide.busy} onTake={() => decide.onDecide(suggested)} />}
               {editable && (
                 <Link
                   href={`/app/projects/${encodeURIComponent(projectId)}/intake`}
@@ -129,6 +138,27 @@ export function FindingsCard({
         )}
       </Collapsible>
     </section>
+  )
+}
+
+function TakeAll({ busy, onTake }: { busy: boolean; onTake: () => Promise<boolean> }): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  const tIntake = useTranslations(projectIntakeCopy)
+  const [taking, take] = usePressed()
+  return (
+    <BusyButton
+      type="button"
+      size="sm"
+      variant="secondary"
+      className="touch-target"
+      busy={taking}
+      blocked={busy}
+      busyLabel={tIntake('busy.confirm')}
+      onClick={() => take(onTake)}
+      data-testid="profile-take-all"
+    >
+      {t('takeAll')}
+    </BusyButton>
   )
 }
 
@@ -177,7 +207,7 @@ function FindingRow({
         {item.display}
       </span>
       <span className="col-span-2 flex min-w-0 items-center md:col-span-1">
-        <SourcePeek evidence={item.evidence} label={label} />
+        <SourcePeek evidence={item.evidence} label={label} enteredBy={item.confirmedBy} />
       </span>
       <span className="col-start-2 row-start-2 flex justify-end md:col-start-auto md:row-start-auto">
         <RowAction item={item} label={label} {...decide} />
@@ -186,17 +216,23 @@ function FindingRow({
   )
 }
 
+function ConfirmedMark({ item }: { item: Suggestion }): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  const by = item.confirmedBy
+  const text = by?.you ? t('findings.confirmedByYou') : by?.name ? t('findings.confirmedBy', { name: by.name }) : t('findings.confirmed')
+  return (
+    <span className="text-success flex min-w-0 items-center gap-1.5 justify-self-end text-xs" title={text}>
+      <Check className="size-3 shrink-0" strokeWidth={3} aria-hidden />
+      <span className={cn('truncate', wasEntered(item) && 'sr-only')}>{text}</span>
+    </span>
+  )
+}
+
 function RowAction({ item, label, canDecide, busy, onDecide }: Decide & { item: Suggestion; label: string }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const [dismissing, dismiss] = usePressed()
-  if (item.state === 'confirmed') {
-    return (
-      <span className="text-success flex items-center gap-1.5 justify-self-end text-xs">
-        <Check className="size-3" strokeWidth={3} aria-hidden />
-        {t('findings.byYou')}
-      </span>
-    )
-  }
+  if (item.state === 'confirmed') return <ConfirmedMark item={item} />
+  if (item.state === 'contested') return <ContestedMark item={item} label={label} canDecide={canDecide} busy={busy} onDecide={onDecide} />
   if (!canDecide) {
     return <span className="text-muted-foreground justify-self-end text-xs">{t('findings.suggestion')}</span>
   }

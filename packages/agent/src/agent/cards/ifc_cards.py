@@ -10,7 +10,7 @@ from agent.cards.card_model import CardModel
 
 class IfcPropertyMatch(CardModel):
     model_config = ConfigDict(
-        json_schema_extra={"description": "One property predicate, in ifc_query's own filter grammar."}
+        json_schema_extra={"description": "One property predicate, in the filter grammar of bim-model-query."}
     )
 
     name: str = Field(min_length=1, description="Property name, e.g. 'IsExternal' or 'FireRating'")
@@ -34,11 +34,11 @@ class IfcElementMatch(CardModel):
             "description": (
                 "The SET of elements to highlight, as a filter rather than a list of ids.\n"
                 "\n"
-                "Exactly the ``filters`` object passed to ``ifc_query`` — the browser re-runs\n"
+                "Exactly the ``filter`` object in the ``body`` of ``bim-model-query`` — the browser re-runs\n"
                 "it against the model, so the highlight covers every matching element and\n"
                 "nothing has to survive the model's context window.\n"
                 "\n"
-                "``ifc_query`` spells its filter keys in camelCase (``ifcTypes``,\n"
+                "``bim-model-query`` spells its filter keys in camelCase (``ifcTypes``,\n"
                 "``nameContains``) and this card is authored in snake_case like every other\n"
                 "card field. The agent is told to reuse the filter it already wrote, so BOTH\n"
                 "spellings are accepted and normalise to the snake_case field: without the\n"
@@ -78,18 +78,11 @@ class IfcHighlight(CardModel):
                 "One set of model elements to call out, with a verdict.\n"
                 "\n"
                 "EXACTLY ONE of ``match`` or ``global_ids`` — never both, never neither.\n"
-                "(Stated here because the rendered card catalogue lists a model's fields\n"
-                "from ``model_fields`` and never sees a ``model_validator``: both selectors\n"
-                "therefore appear as plain optionals, and the worked example — one group of\n"
-                "each kind — reads as permission to supply both. A highlight that does is\n"
-                "dropped, taking its whole card with it.)\n"
+                "A highlight with both is dropped, taking its whole card with it.\n"
                 "\n"
-                "Prefer ``match`` whenever the\n"
-                "answer is about a set rather than about elements you named. An id list has\n"
-                'to travel through the model\'s context, so "the 420 external walls" arrived\n'
-                "as whatever fitted and the card highlighted a fraction of the answer while\n"
-                "the legend claimed all of it. A filter is re-run in the browser: the whole\n"
-                "set lights up, and it costs the model a filter it has already written."
+                "Prefer ``match`` whenever the answer is about a set rather than about\n"
+                "elements you named: the filter is re-run in the browser, so the whole set\n"
+                "lights up."
             )
         }
     )
@@ -98,9 +91,9 @@ class IfcHighlight(CardModel):
         default=None,
         min_length=1,
         description=(
-            "IFC GlobalIds returned by ifc_query OR by ifc_measure. NEVER invent these — an id you did "
+            "IFC GlobalIds returned by bim-model-query or by ifc_measure. Never invent these: an id you did "
             "not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for "
-            "a set. When the answer came from a MEASUREMENT, the ids to highlight are the ones the "
+            "a set. When the answer came from a measurement, the ids to highlight are the ones the "
             "measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly "
             "the elements the number was derived from, and highlighting those shows the user the thing "
             "that was measured rather than a description of it."
@@ -109,7 +102,7 @@ class IfcHighlight(CardModel):
     match: IfcElementMatch | None = Field(
         default=None,
         description=(
-            "The ifc_query filter that selects this set. Preferred over global_ids for anything "
+            "The bim-model-query filter that selects this set. Preferred over global_ids for anything "
             "larger than a few elements — reuse the exact filters you queried with."
         ),
     )
@@ -147,7 +140,7 @@ class IfcViewerCard(CardModel):
     model_file: str | None = Field(
         default=None,
         description=(
-            "File name of the model, exactly as ifc_query reported it (e.g. 'haus-a.ifc'). "
+            "File name of the model, exactly as bim-model-query reported it (e.g. 'haus-a.ifc'). "
             "Leave empty when the project has only one model."
         ),
     )
@@ -179,7 +172,7 @@ class IfcScheduleCard(CardModel):
     title: str = Field(min_length=1, description="Short heading, e.g. 'Flächenaufstellung'")
     model_file: str | None = Field(
         default=None,
-        description="File name of the model as ifc_query reported it. Empty when the project has one model.",
+        description="File name of the model as bim-model-query reported it. Empty when the project has one model.",
     )
     storey: str | None = Field(
         default=None, description="Limit the table to one storey, e.g. 'Erdgeschoss'. Empty shows all."
@@ -214,13 +207,13 @@ class IfcComplianceCard(CardModel):
     title: str = Field(min_length=1, description="Short heading, e.g. 'Anforderungen Brandschutz'")
     model_file: str | None = Field(
         default=None,
-        description="File name of the model as ifc_query reported it. Empty when the project has one model.",
+        description="File name of the model as bim-model-query reported it. Empty when the project has one model.",
     )
     rule_ids: list[str] = Field(
         default_factory=list,
         max_length=20,
         description=(
-            "Rule ids from ifc_query operation='compliance' (e.g. 'oib2-fire-resistance-load-bearing') "
+            "Rule ids from bim-model-query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') "
             "to narrow the card to the requirements this answer is about. Empty shows all. "
             "Use ONLY ids the tool reported; the card says so when one does not resolve."
         ),
@@ -245,9 +238,7 @@ class IfcElementCard(CardModel):
     title: str = Field(min_length=1, description="Short heading, e.g. 'Aussenwand Nord'")
     global_id: str = Field(
         min_length=1,
-        description=(
-            "IFC GlobalId returned by ifc_query. NEVER invent one — an id you did not see resolves to nothing."
-        ),
+        description=("IFC GlobalId returned by bim-model-query. Never invent one: an unseen id resolves to nothing."),
     )
     model_file: str | None = Field(default=None, description="Model file name; empty when there is one model.")
     note: str | None = Field(default=None, description="Why this element matters to the answer")
@@ -268,9 +259,9 @@ class IfcDiffCard(CardModel):
 
     type: Literal["ifc_diff"]
     title: str = Field(min_length=1, description="Short heading, e.g. 'Änderungen seit Einreichung'")
-    base_model_file: str = Field(min_length=1, description="The OLDER revision's file name")
+    base_model_file: str = Field(min_length=1, description="The older revision's file name")
     model_file: str | None = Field(
-        default=None, description="The NEWER revision's file name. Empty uses the project's current model."
+        default=None, description="The newer revision's file name. Empty uses the project's current model."
     )
     note: str | None = Field(default=None, description="Optional one-line clarification")
 
@@ -282,16 +273,11 @@ class IfcModelPickerCard(CardModel):
                 "A clickable list of the project's IFC models — pick one to open in the viewer.\n"
                 "\n"
                 'Emit for "zeig mir das Modell" / "welches Modell" when the user wants to SEE\n'
-                "or OPEN the building and the project may hold several models. The old answer\n"
-                "to that was a prose bullet list of file names the user had to read and retype;\n"
-                "this card renders each model as a tile that opens the BIM viewer on click,\n"
-                "client-side, with no second turn.\n"
+                "or OPEN the building and the project may hold several models. Each model is\n"
+                "a tile that opens the BIM viewer on click.\n"
                 "\n"
-                "It carries only WHICH view to offer — never a list of file names. The renderer\n"
-                "reads the project's actual models from the live model list (the same source\n"
-                "the viewer resolves against), so the model here cannot name a file that does\n"
-                "not exist: there is nothing to invent. An empty project renders nothing and\n"
-                "the written answer stands on its own, which is the fail-open the prose gave."
+                "It carries only WHICH view to offer — never a list of file names: the\n"
+                "renderer reads the project's models itself."
             )
         }
     )

@@ -91,16 +91,15 @@ def _viewable(monkeypatch) -> StandIn:
 async def test_a_region_view_returns_the_crop_and_counts_as_a_region_look(_viewable: StandIn):
     token = image_view_budget.begin_image_view_budget()
     try:
-        result = await view.view_image("Grundriss_EG.pdf", 1, region=[0.0, 0.0, 0.25, 0.25], limits=ViewLimits())
+        result = await view.render_view("Grundriss_EG.pdf", 1, region=[0.0, 0.0, 0.25, 0.25], limits=ViewLimits())
         budget = image_view_budget.get_image_view_budget()
         assert budget is not None and budget.regions_viewed == 1 and budget.used == 1
     finally:
         image_view_budget.end_image_view_budget(token)
 
-    assert isinstance(result, list)
-    assert result[0]["text"].startswith("Region [x=0.000, y=0.000, w=0.250, h=0.250]")
-    assert "widened" not in result[0]["text"]
-    assert result[1]["type"] == "image_url"
+    assert isinstance(result, view.View)
+    assert result.text.startswith("Region [x=0.000, y=0.000, w=0.250, h=0.250]")
+    assert "widened" not in result.text
     box = {"x": "0.0", "y": "0.0", "width": "0.25", "height": "0.25"}
     assert sorted((asked.route, tuple(sorted(asked.query.items()))) for asked in _viewable.asked) == [
         ("GET /v1/files/{id}/pages/{number}/picture", tuple(sorted({**box, "long_side": "2048"}.items()))),
@@ -123,7 +122,7 @@ async def test_a_region_the_service_widened_says_so(_viewable: StandIn):
 async def test_an_invalid_region_costs_no_view():
     token = image_view_budget.begin_image_view_budget()
     try:
-        result = await view.view_image("Grundriss_EG.pdf", 1, region=[0.9, 0.1, 0.2, 0.2], tool="look")
+        result = await view.render_view("Grundriss_EG.pdf", 1, region=[0.9, 0.1, 0.2, 0.2], tool="look")
         budget = image_view_budget.get_image_view_budget()
         assert budget is not None and budget.used == 0
     finally:
@@ -133,27 +132,15 @@ async def test_an_invalid_region_costs_no_view():
     assert result.startswith("[look] Invalid region")
 
 
-@pytest.mark.usefixtures("_viewable")
-async def test_a_model_that_takes_no_images_is_told_so_instead_of_breaking_the_turn(monkeypatch):
-    monkeypatch.setattr(model_vision, "_fetch_catalog", lambda: {"some/text-model": False})
-    token = image_view_budget.begin_image_view_budget()
+async def test_whether_the_turns_model_takes_images_is_read_from_the_catalog(monkeypatch):
+    model_vision.reset_catalog_cache()
+    known = {"some/text-model": model_vision.ModelFacts(accepts_images=False)}
+    monkeypatch.setattr(model_vision, "_fetch_catalog", lambda: known)
+
     try:
         with model_vision.chat_model_scope("some/text-model"):
-            result = await view.view_image("Grundriss_EG.pdf", 1, region=[0.0, 0.0, 0.5, 0.5])
-        budget = image_view_budget.get_image_view_budget()
-        assert budget is not None and budget.used == 0
+            assert await view.turn_sees() is False
+        with model_vision.chat_model_scope("byok/own-model"):
+            assert await view.turn_sees() is None
     finally:
-        image_view_budget.end_image_view_budget(token)
-
-    assert isinstance(result, str)
-    assert "takes no images" in result
-
-
-@pytest.mark.usefixtures("_viewable")
-async def test_a_model_the_catalog_does_not_know_still_gets_the_image(monkeypatch):
-    monkeypatch.setattr(model_vision, "_fetch_catalog", lambda: {})
-
-    with model_vision.chat_model_scope("byok/own-model"):
-        result = await view.view_image("Grundriss_EG.pdf", 1, region=[0.0, 0.0, 0.5, 0.5])
-
-    assert isinstance(result, list)
+        model_vision.reset_catalog_cache()

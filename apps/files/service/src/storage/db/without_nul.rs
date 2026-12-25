@@ -32,19 +32,11 @@ impl Type<Postgres> for TextWithoutNul<'_> {
     fn type_info() -> PgTypeInfo {
         <&str as Type<Postgres>>::type_info()
     }
-
-    fn compatible(ty: &PgTypeInfo) -> bool {
-        <&str as Type<Postgres>>::compatible(ty)
-    }
 }
 
 impl PgHasArrayType for TextWithoutNul<'_> {
     fn array_type_info() -> PgTypeInfo {
         <&str as PgHasArrayType>::array_type_info()
-    }
-
-    fn array_compatible(ty: &PgTypeInfo) -> bool {
-        <&str as PgHasArrayType>::array_compatible(ty)
     }
 }
 
@@ -59,19 +51,11 @@ impl<T> Type<Postgres> for JsonWithoutNul<T> {
     fn type_info() -> PgTypeInfo {
         <Json<T> as Type<Postgres>>::type_info()
     }
-
-    fn compatible(ty: &PgTypeInfo) -> bool {
-        <Json<T> as Type<Postgres>>::compatible(ty)
-    }
 }
 
 impl<T> PgHasArrayType for JsonWithoutNul<T> {
     fn array_type_info() -> PgTypeInfo {
         <Json<T> as PgHasArrayType>::array_type_info()
-    }
-
-    fn array_compatible(ty: &PgTypeInfo) -> bool {
-        <Json<T> as PgHasArrayType>::array_compatible(ty)
     }
 }
 

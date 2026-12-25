@@ -41,7 +41,8 @@ def test_a_chat_that_may_draw_on_meine_ablage_tells_the_model_how_to_reach_it():
     paragraph = _turn_note_paragraph([COLLECTIONS[0]])
 
     assert paragraph is not None
-    assert 'list_files(shelf="personal")' in paragraph and 'knowledge_search(shelf="personal")' in paragraph
+    assert "`document-list` with `shelf: personal`" in paragraph
+    assert "`knowledge-search` with `shelf: personal`" in paragraph
 
 
 def test_a_chat_with_only_a_restricted_project_folder_hears_nothing_of_meine_ablage():
@@ -70,7 +71,7 @@ def test_a_file_open_in_a_personal_chat_is_read_from_meine_ablage_not_a_project_
     block = _open_file_block([COLLECTIONS[0]], sent_shelf)
 
     assert block is not None
-    assert "(Meine Ablage)" in block and 'knowledge_search(shelf="personal")' in block
+    assert "(Meine Ablage)" in block and "`knowledge-search` with `shelf: personal`" in block
     assert "/project" not in block
 
 

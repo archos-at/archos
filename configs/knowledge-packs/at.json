@@ -199,7 +199,7 @@
       "issuer": "Landesregierung Burgenland",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -235,7 +235,7 @@
       "issuer": "Landesregierung Kärnten",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -271,7 +271,7 @@
       "issuer": "Landesregierung Niederösterreich",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -307,7 +307,7 @@
       "issuer": "Landesregierung Oberösterreich",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -343,7 +343,7 @@
       "issuer": "Landesregierung Salzburg",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -379,7 +379,7 @@
       "issuer": "Landesregierung Steiermark",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -415,7 +415,7 @@
       "issuer": "Landesregierung Tirol",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -451,7 +451,7 @@
       "issuer": "Landesregierung Vorarlberg",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -487,7 +487,7 @@
       "issuer": "Landesregierung Wien",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -1223,11 +1223,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-1-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-1-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1246,11 +1269,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-2-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1269,11 +1315,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-2-1-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-1-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1292,11 +1361,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-2-2-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1315,11 +1407,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-2-3-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-3-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1338,11 +1453,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-3-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-3-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1361,11 +1499,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-4-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-4-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1384,11 +1545,34 @@
       },
       "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
       "validFrom": "2021-04-10",
-      "validTo": null,
+      "validTo": "2026-11-05",
       "citations": [
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-1-oib-rl-5-2019-lgbl-75-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "bgld-bauvo"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-5-2019"
+      },
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "validFrom": "2026-11-05",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1428,13 +1612,17 @@
         "type": "edition",
         "key": "oib-rl-6-2025"
       },
-      "provision": "Bgld. BauVO 2008 idF LGBl. 75/2026",
+      "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
       "validFrom": "2026-11-05",
       "validTo": null,
       "citations": [
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_BU_20261104_75/LGBLA_BU_20261104_75.xml",
           "note": "RIS LGBLA_BU_20261104_75, § 36 Abs. 1: Richtlinie 6, Energieeinsparung und Wärmeschutz, ... in der Fassung 2025; § 43 Abs. 10: treten mit dem der Kundmachung folgenden Tag in Kraft; ausgegeben am 4. November 2026. The OIB table (Stand Oktober 2026) still shows '-', read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.xml",
+          "note": "RIS LBG40029767, § 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026, in force since 2026-11-05: Richtlinien 1 bis 5 „in der Fassung 2019“ and Richtlinie 6 „in der Fassung 2025“ are declared binding, read 2026-12-19"
         }
       ]
     },
@@ -1481,8 +1669,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1527,8 +1724,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1573,8 +1779,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1619,8 +1834,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1665,8 +1889,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1711,8 +1944,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1757,8 +1999,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1803,8 +2054,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1849,8 +2109,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020015/LKT40020015.xml",
+          "note": "RIS LKT40020015, § 8 Abs. 3 K-BTV 2024: „Im Zeitpunkt des Inkrafttretens dieser Verordnung anhängige Verfahren sind nach den bisher geltenden Bestimmungen weiterzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 8 Abs. 3 K-BTV 2024"
+      }
     },
     {
       "type": "relation",
@@ -1888,10 +2157,15 @@
         "type": "edition",
         "key": "oib-rl-1-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -1899,6 +2173,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-1-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-1-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -1938,10 +2245,15 @@
         "type": "edition",
         "key": "oib-rl-2-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -1949,6 +2261,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -1988,10 +2333,15 @@
         "type": "edition",
         "key": "oib-rl-2-1-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -1999,6 +2349,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-1-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-1-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -2038,10 +2421,15 @@
         "type": "edition",
         "key": "oib-rl-2-2-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -2049,6 +2437,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -2088,10 +2509,15 @@
         "type": "edition",
         "key": "oib-rl-2-3-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -2099,6 +2525,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-3-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-3-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -2138,10 +2597,15 @@
         "type": "edition",
         "key": "oib-rl-3-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -2149,6 +2613,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-3-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-3-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -2188,10 +2685,15 @@
         "type": "edition",
         "key": "oib-rl-4-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -2199,6 +2701,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-4-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-4-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -2238,10 +2773,15 @@
         "type": "edition",
         "key": "oib-rl-5-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -2249,6 +2789,39 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-5-2023-lgbl-73-2026",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-5-2023"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html",
+          "quote": "Die Anlagen 1 bis 5 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 5, jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40088870, § 3 NÖ BTV 2014 idF LGBl. 73/2026: Inkrafttretensdatum 18.12.2026, read 2026-12-19"
         }
       ]
     },
@@ -2288,10 +2861,15 @@
         "type": "edition",
         "key": "oib-rl-6-2023"
       },
-      "provision": "NÖ BTV 2014 idF LGBl. 41/2025",
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
       "validFrom": "2025-03-20",
-      "validTo": null,
+      "validTo": "2026-12-18",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html",
+          "quote": "Die Anlagen 1 bis 6 stellen die in Niederösterreich gültigen Fassungen der OIB-Richtlinien 1 bis 6 , jeweils Ausgabe Mai 2023, dar.",
+          "note": "RIS LNO40077517, § 3 NÖ BTV 2014 idF LGBl. 41/2025: Inkrafttretensdatum 20.03.2025, Außerkrafttretensdatum 17.12.2026, read 2026-12-19"
+        },
         {
           "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20250319_41/LGBLA_NI_20250319_41.xml",
           "note": "RIS LGBLA_NI_20250319_41, Abs. (6): treten am der Kundmachung folgenden Tag in Kraft; ausgegeben am 19. März 2025; § 3 Abs. 1: OIB-Richtlinien 1 bis 6, jeweils Ausgabe Mai 2023, read 2026-11-10"
@@ -2299,8 +2877,65 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2025-03-18 (the adoption), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077557/LNO40077557.xml",
+          "note": "RIS LNO40077557, § 45 Abs. 6 NÖ BTV 2014 (added by LGBl. 41/2025): „Die an diesem Tag anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 6 NÖ BTV 2014"
+      }
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-6-2025",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-6-2025"
+      },
+      "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026, Anlage 6",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20261217_73/LGBLA_NI_20261217_73.html",
+          "quote": "Die Anlage 6 stellt die in Niederösterreich gültige Fassung der OIB-Richtlinie 6, Ausgabe September 2025, dar.",
+          "note": "LGBl. 73/2026, item 8: the new § 3 Abs. 1 NÖ BTV 2014, read 2026-12-17"
+        },
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20261217_73/LGBLA_NI_20261217_73.html",
+          "quote": "Ausgegeben am 17. Dezember 2026",
+          "note": "LGBl. 73/2026 names no day of its own, so § 11 Abs. 2 NÖ Verlautbarungsgesetz sets it, read 2026-12-17"
+        },
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40010303/LNO40010303.html",
+          "quote": "tritt eine Rechtsvorschrift mit dem der Kundmachung folgenden Tag in Kraft",
+          "note": "§ 11 Abs. 2 NÖ Verlautbarungsgesetz: in force 2026-12-18, read 2026-12-17"
+        },
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20261217_73/LGBLA_NI_20261217_73.html",
+          "quote": "anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen",
+          "note": "LGBl. 73/2026, item 16 (§ 45 Abs. 7): proceedings pending on that day end under the law before it, read 2026-12-17"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088910/LNO40088910.xml",
+          "note": "RIS LNO40088910, § 45 Abs. 7 NÖ BTV 2014 (added by LGBl. 73/2026): „Die am Tag des Inkrafttretens der Verordnung in der Fassung LGBl. Nr. 73/2026 anhängigen Verfahren sind nach der bisherigen Rechtslage zu Ende zu führen“, read 2026-12-19"
+        }
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 45 Abs. 7 NÖ BTV 2014"
+      }
     },
     {
       "type": "relation",
@@ -2345,8 +2980,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2391,8 +3035,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2437,8 +3090,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2483,8 +3145,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2529,8 +3200,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2575,8 +3255,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2621,8 +3310,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2667,8 +3365,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_OB_20250902_70/LGBLA_OB_20250902_70.xml",
+          "note": "RIS LGBLA_OB_20250902_70, Art. II LGBl. 70/2025 states only the entry into force (the first of the month after promulgation) and sets no rule for pending procedures, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "no_rule",
+        "pendingOn": null,
+        "provision": "Art. II LGBl. 70/2025"
+      }
     },
     {
       "type": "relation",
@@ -2740,8 +3447,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -2790,8 +3506,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -2840,8 +3565,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -2890,8 +3624,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -2940,8 +3683,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -2990,8 +3742,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -3040,8 +3801,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -3090,8 +3860,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10; lists 2026-08-06 (the day of publication), RIS governs where they differ"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031523/LSB40031523.xml",
+          "note": "RIS LSB40031523, § 9 Abs. 2 S.BTV 2025: „Die zu dem im Abs 1 bestimmten Zeitpunkt anhängigen baurechtlichen Verfahren sind nach den bis dahin geltenden Bestimmungen fortzuführen.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 9 Abs. 2 S.BTV 2025"
+      }
     },
     {
       "type": "relation",
@@ -3366,8 +4145,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3382,10 +4170,43 @@
         "type": "edition",
         "key": "oib-rl-2-2019"
       },
-      "provision": null,
+      "provision": "§ 38 Abs. 1 lit. b Z 1 TBV 2016 idF LGBl. 61/2020",
       "validFrom": "2020-06-01",
+      "validTo": "2022-12-21",
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html",
+          "quote": "OIB-Richtlinie 2, Brandschutz, Ausgabe April 2019",
+          "note": "RIS LTI40044339, § 38 TBV 2016 idF LGBl. 61/2020: Inkrafttretensdatum 01.06.2020, Außerkrafttretensdatum 20.12.2022, read 2026-12-19"
+        },
+        {
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+          "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2019-lgbl-102-2022",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "provision": "§ 38 Abs. 1 lit. b Z 1 TBV 2016 idF LGBl. 102/2022",
+      "validFrom": "2022-12-21",
       "validTo": "2026-07-16",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html",
+          "quote": "OIB-Richtlinie 2, Brandschutz, Ausgabe April 2019",
+          "note": "RIS LTI40048459, § 38 TBV 2016 idF LGBl. 102/2022: Inkrafttretensdatum 21.12.2022, Außerkrafttretensdatum 15.07.2026, read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3412,8 +4233,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3428,10 +4258,43 @@
         "type": "edition",
         "key": "oib-rl-2-1-2019"
       },
-      "provision": null,
+      "provision": "§ 38 Abs. 1 lit. b Z 2 TBV 2016 idF LGBl. 61/2020",
       "validFrom": "2020-06-01",
+      "validTo": "2022-12-21",
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html",
+          "quote": "OIB-Richtlinie 2.1, Brandschutz bei Betriebsbauten, Ausgabe April 2019",
+          "note": "RIS LTI40044339, § 38 TBV 2016 idF LGBl. 61/2020: Inkrafttretensdatum 01.06.2020, Außerkrafttretensdatum 20.12.2022, read 2026-12-19"
+        },
+        {
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+          "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-1-2019-lgbl-102-2022",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-1-2019"
+      },
+      "provision": "§ 38 Abs. 1 lit. b Z 2 TBV 2016 idF LGBl. 102/2022",
+      "validFrom": "2022-12-21",
       "validTo": "2026-07-16",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html",
+          "quote": "OIB-Richtlinie 2.1, Brandschutz bei Betriebsbauten, Ausgabe April 2019",
+          "note": "RIS LTI40048459, § 38 TBV 2016 idF LGBl. 102/2022: Inkrafttretensdatum 21.12.2022, Außerkrafttretensdatum 15.07.2026, read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3458,8 +4321,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3474,10 +4346,43 @@
         "type": "edition",
         "key": "oib-rl-2-2-2019"
       },
-      "provision": null,
+      "provision": "§ 38 Abs. 1 lit. b Z 3 TBV 2016 idF LGBl. 61/2020",
       "validFrom": "2020-06-01",
+      "validTo": "2022-12-21",
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html",
+          "quote": "OIB-Richtlinie 2.2, Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks, Ausgabe April 2019",
+          "note": "RIS LTI40044339, § 38 TBV 2016 idF LGBl. 61/2020: Inkrafttretensdatum 01.06.2020, Außerkrafttretensdatum 20.12.2022, read 2026-12-19"
+        },
+        {
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+          "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2-2019-lgbl-102-2022",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2019"
+      },
+      "provision": "§ 38 Abs. 1 lit. b Z 3 TBV 2016 idF LGBl. 102/2022",
+      "validFrom": "2022-12-21",
       "validTo": "2026-07-16",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html",
+          "quote": "OIB-Richtlinie 2.2, Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks, Ausgabe April 2019",
+          "note": "RIS LTI40048459, § 38 TBV 2016 idF LGBl. 102/2022: Inkrafttretensdatum 21.12.2022, Außerkrafttretensdatum 15.07.2026, read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3504,8 +4409,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3520,10 +4434,43 @@
         "type": "edition",
         "key": "oib-rl-2-3-2019"
       },
-      "provision": null,
+      "provision": "§ 38 Abs. 1 lit. b Z 4 TBV 2016 idF LGBl. 61/2020",
       "validFrom": "2020-06-01",
+      "validTo": "2022-12-21",
+      "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html",
+          "quote": "OIB-Richtlinie 2.3, Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m, Ausgabe April 2019",
+          "note": "RIS LTI40044339, § 38 TBV 2016 idF LGBl. 61/2020: Inkrafttretensdatum 01.06.2020, Außerkrafttretensdatum 20.12.2022, read 2026-12-19"
+        },
+        {
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+          "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-3-2019-lgbl-102-2022",
+      "relationType": "makes_binding",
+      "mode": "declared",
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-3-2019"
+      },
+      "provision": "§ 38 Abs. 1 lit. b Z 4 TBV 2016 idF LGBl. 102/2022",
+      "validFrom": "2022-12-21",
       "validTo": "2026-07-16",
       "citations": [
+        {
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html",
+          "quote": "OIB-Richtlinie 2.3, Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m, Ausgabe April 2019",
+          "note": "RIS LTI40048459, § 38 TBV 2016 idF LGBl. 102/2022: Inkrafttretensdatum 21.12.2022, Außerkrafttretensdatum 15.07.2026, read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3550,8 +4497,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3596,8 +4552,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3642,8 +4607,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3688,8 +4662,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3734,8 +4717,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055252/LTI40055252.xml",
+          "note": "RIS LTI40055252, § 46 Abs. 4 TBV 2026 (added by LGBl. 59/2026 Art. I Z 9): procedures pending when the Gesetz LGBl. 51/2026 entered into force (2026-07-07, Art. X Abs. 1) keep TBV 2016 idF LGBl. 102/2022, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": "2026-07-07",
+        "provision": "§ 46 Abs. 4 TBV 2026"
+      }
     },
     {
       "type": "relation",
@@ -3773,10 +4765,14 @@
         "type": "edition",
         "key": "oib-rl-2-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. a), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3796,10 +4792,14 @@
         "type": "edition",
         "key": "oib-rl-2-1-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. b), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3819,10 +4819,14 @@
         "type": "edition",
         "key": "oib-rl-2-2-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. c), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3842,10 +4846,14 @@
         "type": "edition",
         "key": "oib-rl-2-3-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. d), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3946,6 +4954,92 @@
     },
     {
       "type": "relation",
+      "key": "at-8-oib-rl-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "vbg-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_11__abs_2",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "par_11__abs_3",
+          "to": "pkt_3.1.1"
+        },
+        {
+          "from": "par_11__abs_4",
+          "to": "pkt_3.4.7"
+        },
+        {
+          "from": "par_11__abs_5",
+          "to": "pkt_3.5.3"
+        },
+        {
+          "from": "par_11__abs_6",
+          "to": "pkt_3.5.8"
+        },
+        {
+          "from": "par_11__abs_7",
+          "to": "pkt_3.12.1"
+        },
+        {
+          "from": "par_11__abs_8",
+          "to": "pkt_7.7.6"
+        }
+      ],
+      "provision": "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021",
+      "validFrom": "2022-01-01",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (2) „Abweichend von Punkt 2.2.1 in Verbindung mit Tabelle 1b, Zeile 1.2, Zeile 2.2 und Zeile 4.3 der OIB-Richtlinie 2“; (3) „Abweichend von Punkt 3.1.1“; (4) „Abweichend von Punkt 3.4.7“; (5) „Abweichend von Punkt 3.5.3 lit. a und b“; (6) „Abweichend von Punkt 3.5.8 lit. b“; (7) „Abweichend von Punkt 3.12.1 dritter Satz“; (8) „Abweichend von Punkt 7.7.6 und 6.3 der Tabelle 5 der OIB-Richtlinie 2“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-8-oib-rl-2-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "vbg-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_11__abs_9",
+          "to": "pkt_5.4.3"
+        },
+        {
+          "from": "par_11__abs_10",
+          "to": "pkt_5.5.1"
+        }
+      ],
+      "provision": "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021",
+      "validFrom": "2022-01-01",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (9) „Abweichend von Punkt 5.4.3 der OIB-Richtlinie 2.2 ist eine Schleuse erst ab 800 m² erforderlich“; (10) „Abweichend von Punkt 5.5.1 lit. b der OIB-Richtlinie 2.2 darf die Nutzfläche 800 m² betragen“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
       "key": "at-9-oib-rl-1-2019",
       "relationType": "makes_binding",
       "mode": "declared",
@@ -3987,8 +5081,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4033,8 +5136,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4079,8 +5191,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4125,8 +5246,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4171,8 +5301,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4217,8 +5356,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4263,8 +5411,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4309,8 +5466,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4355,8 +5521,17 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        },
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LWI40016789/LWI40016789.xml",
+          "note": "RIS LWI40016789, § 5 Abs. 2 WBTV 2023: „Für alle zur Zeit des Inkrafttretens dieser Verordnung anhängigen Verfahren gilt die bisherige Rechtslage.“, read 2026-12-19"
         }
-      ]
+      ],
+      "transition": {
+        "pending": "keep_earlier",
+        "pendingOn": null,
+        "provision": "§ 5 Abs. 2 WBTV 2023"
+      }
     },
     {
       "type": "relation",
@@ -4411,7 +5586,981 @@
       "validTo": null,
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-4-oib-rl-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "ooe-bautv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.7"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.8"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.4"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.5"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.6"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.7"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.8"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.9"
+        },
+        {
+          "from": "par_2__abs_2__ziff_2",
+          "to": "pkt_4.1"
+        },
+        {
+          "from": "par_2__abs_2__ziff_2",
+          "to": "pkt_4.2"
+        },
+        {
+          "from": "par_2__abs_2__ziff_2",
+          "to": "pkt_4.3"
+        },
+        {
+          "from": "par_2__abs_2__ziff_2",
+          "to": "pkt_4.4"
+        },
+        {
+          "from": "par_2__abs_2__ziff_2",
+          "to": "pkt_4.5"
+        },
+        {
+          "from": "par_2__abs_2__ziff_2",
+          "to": "pkt_4.6"
+        },
+        {
+          "from": "par_2__abs_2__ziff_3",
+          "to": "pkt_4.1"
+        },
+        {
+          "from": "par_2__abs_2__ziff_3",
+          "to": "pkt_4.3"
+        },
+        {
+          "from": "par_2__abs_2__ziff_4",
+          "to": "pkt_4.3"
+        }
+      ],
+      "provision": "§ 2 Abs. 2 Oö. BauTV 2013 idF LGBl. 66/2020",
+      "validFrom": "2020-09-01",
+      "validTo": "2025-10-01",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LOO40021326/LOO40021326.xml",
+          "note": "RIS LOO40021326: „Die im Abs. 1 Z 1 genannte Richtlinie 2 gilt mit folgender Maßgabe: 1. Die Punkte 3.7, 3.8 und 3.9.4 bis 3.9.9 gelten nicht. Die Bestimmungen der Oö. Heizungsanlagen- und Brennstoffverordnung und der Oö. Gasverordnung bleiben unberührt. 2. Die Punkte 4.1 bis 4.6 gelten auch bei nachträglicher Änderung der Eigentumsverhältnisse, soweit dadurch bestehende Gebäude in einem Abstand von weniger als 2 m zur Bauplatz- oder Nachbargrundgrenze zu liegen kommen. 3. Be …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-4-oib-rl-2-2023-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "ooe-bautv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.7"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.8"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.4"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.5"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.6"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.7"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.8"
+        },
+        {
+          "from": "par_2__abs_2__ziff_1",
+          "to": "pkt_3.9.9"
+        },
+        {
+          "from": "par_2__abs_2__ziff_2",
+          "to": "pkt_4"
+        },
+        {
+          "from": "par_2__abs_2__ziff_3",
+          "to": "pkt_4.1"
+        },
+        {
+          "from": "par_2__abs_2__ziff_3",
+          "to": "pkt_4.3"
+        },
+        {
+          "from": "par_2__abs_2__ziff_4",
+          "to": "pkt_4.3"
+        }
+      ],
+      "provision": "§ 2 Abs. 2 Oö. BauTV 2013 idF LGBl. 70/2025",
+      "validFrom": "2025-10-01",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LOO40026403/LOO40026403.xml",
+          "note": "RIS LOO40026403: „Die im Abs. 1 Z 1 genannte Richtlinie 2 gilt mit folgender Maßgabe: 1. Die Punkte 3.7, 3.8 und 3.9.4 bis 3.9.9 gelten nicht. Die Bestimmungen der Oö. Heizungsanlagen- und Brennstoffverordnung und der Oö. Gasverordnung bleiben unberührt. 2. Punkt 4 gilt auch bei nachträglicher Änderung der Eigentumsverhältnisse, soweit dadurch bestehende Gebäude in einem Abstand von weniger als 2 m zur Bauplatz- oder Nachbargrundgrenze zu liegen kommen. 3. Bei Umbauten und so …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2019-deviations-lgbl-61-2020",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "tab_1b"
+        },
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "pkt_7.6.3"
+        },
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "tab_5"
+        }
+      ],
+      "provision": "§ 38 Abs. 1 lit. b Z 1 Technische Bauvorschriften idF LGBl. 61/2020",
+      "validFrom": "2020-06-01",
+      "validTo": "2022-12-21",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.xml",
+          "note": "RIS LTI40044339: „OIB-Richtlinie 2, Brandschutz, Ausgabe April 2019, wobei abweichend von Punkt 2.2.1, Tabelle 1b, Zeilen 1.2, 2.2, 4.3 und die Fußnote (5) bei frei stehenden, bei an mindestens drei Seiten auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung von außen zugänglichen Wohngebäuden der Gebäudeklasse 5 mit nicht mehr als sechs oberirdischen Geschoßen eine Feuerwiderstandsdauer von 60 Minuten genügt und abweichend von Punkt 7.6.3 die Tabelle 5 nur mit …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2-2019-deviations-lgbl-61-2020",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_38__abs_1__lit_b__ziff_3",
+          "to": "pkt_5.5.2"
+        }
+      ],
+      "provision": "§ 38 Abs. 1 lit. b Z 3 Technische Bauvorschriften idF LGBl. 61/2020",
+      "validFrom": "2020-06-01",
+      "validTo": "2022-12-21",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.xml",
+          "note": "RIS LTI40044339: „OIB-Richtlinie 2.2, Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks, Ausgabe April 2019, wobei abweichend von Pkt. 5.5.2 auch der zusätzliche Fluchtweg nicht unabhängig sein muss und auch die beiden Fluchtwege gemeinsam verlaufen dürfen,“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2019-deviations-lgbl-102-2022",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "tab_1b"
+        },
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "pkt_7.6.3"
+        },
+        {
+          "from": "par_38__abs_1__lit_b__ziff_1",
+          "to": "tab_5"
+        }
+      ],
+      "provision": "§ 38 Abs. 1 lit. b Z 1 Technische Bauvorschriften idF LGBl. 102/2022",
+      "validFrom": "2022-12-21",
+      "validTo": "2026-07-16",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.xml",
+          "note": "RIS LTI40048459: „OIB-Richtlinie 2, Brandschutz, Ausgabe April 2019, wobei abweichend von Punkt 2.2.1, Tabelle 1b, Zeilen 1.2, 2.2, 4.3 und die Fußnote (5) bei frei stehenden, bei an mindestens drei Seiten auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung von außen zugänglichen Wohngebäuden der Gebäudeklasse 5 mit nicht mehr als sechs oberirdischen Geschoßen eine Feuerwiderstandsdauer von 60 Minuten genügt und abweichend von Punkt 7.6.3 die Tabelle 5 nur mit …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2-2019-deviations-lgbl-102-2022",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_38__abs_1__lit_b__ziff_3",
+          "to": "pkt_5.5.2"
+        }
+      ],
+      "provision": "§ 38 Abs. 1 lit. b Z 3 Technische Bauvorschriften idF LGBl. 102/2022",
+      "validFrom": "2022-12-21",
+      "validTo": "2026-07-16",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.xml",
+          "note": "RIS LTI40048459: „OIB-Richtlinie 2.2, Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks, Ausgabe April 2019, wobei abweichend von Pkt. 5.5.2 auch der zusätzliche Fluchtweg nicht unabhängig sein muss und auch die beiden Fluchtwege gemeinsam verlaufen dürfen,“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2023-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "par_43__abs_1__lit_b__ziff_1",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "par_43__abs_1__lit_b__ziff_1",
+          "to": "tab_1b"
+        },
+        {
+          "from": "par_43__abs_1__lit_b__ziff_1",
+          "to": "pkt_3.5.14"
+        },
+        {
+          "from": "par_43__abs_1__lit_b__ziff_1",
+          "to": "pkt_3.13"
+        },
+        {
+          "from": "par_43__abs_1__lit_b__ziff_1",
+          "to": "pkt_7.6.3"
+        },
+        {
+          "from": "par_43__abs_1__lit_b__ziff_1",
+          "to": "tab_5"
+        }
+      ],
+      "provision": "§ 43 Abs. 1 lit. b Z 1 TBV 2026 idF LGBl. 59/2026",
+      "validFrom": "2026-07-16",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.xml",
+          "note": "RIS LTI40055249: „OIB-Richtlinie 2, Brandschutz, Ausgabe Mai 2023, wobei abweichend von Punkt 2.2.1, Tabelle 1b, Zeilen 1.2, 2.2, 4.3 und die Fußnote (5) bei frei stehenden, bei an mindestens drei Seiten auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung von außen zugänglichen Wohngebäuden der Gebäudeklasse 5 mit nicht mehr als sechs oberirdischen Geschoßen eine Feuerwiderstandsdauer von 60 Minuten genügt und 3.5.14, 3.13 und abweichend von Punkt 7.6.3 die Tab …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-7-oib-rl-2-2-2023-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "tirol-tbv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "par_43__abs_1__lit_b__ziff_3",
+          "to": "pkt_5.5.2"
+        }
+      ],
+      "provision": "§ 43 Abs. 1 lit. b Z 3 TBV 2026 idF LGBl. 59/2026",
+      "validFrom": "2026-07-16",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.xml",
+          "note": "RIS LTI40055249: „OIB-Richtlinie 2.2, Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks, Ausgabe Mai 2023, wobei abweichend von Pkt. 5.5.2 auch der zusätzliche Fluchtweg nicht unabhängig sein muss und auch die beiden Fluchtwege gemeinsam verlaufen dürfen,“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-5-oib-rl-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "sbg-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "anl_1__teil_a",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "anl_1__teil_a",
+          "to": "tab_1b"
+        },
+        {
+          "from": "anl_1__teil_a",
+          "to": "pkt_5.3.1"
+        },
+        {
+          "from": "anl_1__teil_a",
+          "to": "pkt_5.3.5"
+        }
+      ],
+      "provision": "Anlage 1 Teil A S.BTV idF LGBl. 78/2021",
+      "validFrom": "2021-10-01",
+      "validTo": "2026-09-01",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40025335/Anlage_1.pdf",
+          "note": "RIS LSB40025335: „Teil A: Abweichungen zur OIB-Richtlinie 2 „Brandschutz“ Abweichend von Pkt 2.2.1, Tabelle 1b, Zeile 1.2, Zeile 2.2 und Zeile 4.3 sowie abweichend von den Pkt 5.3.1 und 5.3.5, genügt bei freistehenden, an mindestens drei Seiten auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung von außen zugänglichen Wohnbauten der Gebäudeklasse 5 mit nicht mehr als sechs oberirdischen Geschossen eine Feuerwiderstandsdauer von 60 Minuten.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-5-oib-rl-2-2023-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "sbg-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_1__teil_a",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "anl_1__teil_a",
+          "to": "tab_1b"
+        },
+        {
+          "from": "anl_1__teil_a",
+          "to": "pkt_5.3.1"
+        },
+        {
+          "from": "anl_1__teil_a",
+          "to": "pkt_5.3.5"
+        }
+      ],
+      "provision": "Anlage 1 Teil A S.BTV 2025, LGBl. 83/2026",
+      "validFrom": "2026-09-01",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031525/Anlage_1.pdf",
+          "note": "RIS LSB40031525: „Teil A: Abweichungen zur OIB-Richtlinie 2 „Brandschutz“ Abweichend von Pkt 2.2.1, Tabelle 1b, Zeile 1.2, Zeile 2.2 und Zeile 4.3 sowie abweichend von den Pkt 5.3.1 und 5.3.5, genügt bei freistehenden, an mindestens drei Seiten auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung von außen zugänglichen Wohnbauten der Gebäudeklasse 5 mit nicht mehr als sechs oberirdischen Geschossen eine Feuerwiderstandsdauer von 60 Minuten.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-2-oib-rl-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "ktn-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_2__abs_1",
+          "to": "tab_1a"
+        },
+        {
+          "from": "par_2__abs_2",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "par_2__abs_2",
+          "to": "tab_1b"
+        }
+      ],
+      "provision": "§ 2 Abs. 1 und 2 K-BTV 2019, LGBl. 74/2020",
+      "validFrom": "2020-09-12",
+      "validTo": "2024-12-31",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40014894/LKT40014894.xml",
+          "note": "RIS LKT40014894: „(1) Eine Abweichung von der OIB-Richtlinie 2, Brandschutz, Ausgabe: April 2019; OIB-330.2-012/19, Tabelle 1a, Zeile 4.1 ist zulässig, wenn für die Errichtung einer baulichen Anlage in der freien Landschaft aus Gründen des Landschaftsbildes eine Dacheindeckung aus Holz vorgesehen wird und bei baulichen Anlagen mit einer oder mehreren Feuerstätten, geeignete Maßnahmen gegen den Funkenflug getroffen werden. (2) Abweichend von Pkt. 2.2.1, Tabelle 1b, Zeile 1.2, …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-2-oib-rl-2-2023-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "ktn-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "par_5__abs_1",
+          "to": "tab_1a"
+        },
+        {
+          "from": "par_5__abs_2",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "par_5__abs_2",
+          "to": "tab_1b"
+        },
+        {
+          "from": "par_5__abs_3",
+          "to": "tab_1a"
+        }
+      ],
+      "provision": "§ 5 Abs. 1 bis 3 K-BTV 2024, LGBl. 105/2024",
+      "validFrom": "2024-12-31",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020012/LKT40020012.xml",
+          "note": "RIS LKT40020012: „(1) Eine Abweichung von der OIB-Richtlinie 2, Brandschutz, Ausgabe: Mai 2023; OIB-330.2-029/23, Tabelle 1a, Zeile 4.1 ist zulässig, wenn für die Errichtung einer baulichen Anlage in der freien Landschaft aus Gründen des Landschaftsbildes eine Dacheindeckung aus Holz vorgesehen wird und bei baulichen Anlagen mit einer oder mehreren Feuerstätten, geeignete Maßnahmen gegen den Funkenflug getroffen werden. (2) Abweichend von der OIB-Richtlinie 2, Brandschutz, Au …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-2-oib-rl-2-1-2023-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "ktn-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-1-2023"
+      },
+      "anchors": [
+        {
+          "from": "par_5__abs_3",
+          "to": "pkt_3.10.1"
+        },
+        {
+          "from": "par_5__abs_3",
+          "to": "pkt_3.7"
+        }
+      ],
+      "provision": "§ 5 Abs. 3 K-BTV 2024, LGBl. 105/2024",
+      "validFrom": "2024-12-31",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020012/LKT40020012.xml",
+          "note": "RIS LKT40020012: „(3) Bei baulichen Anlagen mit einer Bruttofläche von nicht mehr als 1.200 m², die als Zelthalle oder in gleicher Art und Weise ausgeführt sind, für Lagerzwecke genutzt werden und keine Räume mit erhöhter Brandgefahr beinhalten, sind Abweichungen zu den Anforderungen laut Tabelle 1a, Zeile 4.1 der OIB-Richtlinie 2, Brandschutz, Ausgabe: Mai 2023, OIB-330.2-029/23 und laut Punkt 3.10.1 der OIB-Richtlinie 2.1, Brandschutz bei Betriebsbauten, Ausgabe: Mai 2023, …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-6-oib-rl-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "stmk-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_3__abs_1",
+          "to": "tab_1b"
+        },
+        {
+          "from": "par_3__abs_2",
+          "to": "pkt_3.9"
+        }
+      ],
+      "provision": "§ 3 Abs. 1 und 2 StBTV 2020, LGBl. 73/2020",
+      "validFrom": "2020-09-01",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LST40026365/LST40026365.xml",
+          "note": "RIS LST40026365: „(1) Folgende Anforderungen der OIB-Richtlinie 2 sind bei an zumindest drei Seiten auf eigenem Grund oder von Verkehrsflächen für die Brandbekämpfung von außen zugänglichen Wohngebäuden nicht anzuwenden: Punkte 1.2, 2.2, 4.3 und die Fußnote (5) zu Punkt 1.1 und 2.1 der Tabelle 1b in der Spalte Gebäudeklasse 5 (≤ 6 oberirdische Geschoße). An deren Stelle treten bei Punkt 1.2 die Anforderung R 60, bei Punkt 2.2 die Anforderung REI 60 bzw. EI 60 und bei Punkt 4. …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "anl_2__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+      "validFrom": "2021-07-01",
+      "validTo": "2025-03-20",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056848/LNO40056848.xml",
+          "note": "RIS LNO40056848: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bauordnung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-1-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-1-2019"
+      },
+      "anchors": [
+        {
+          "from": "anl_2a__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2.1 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+      "validFrom": "2021-07-01",
+      "validTo": "2025-03-20",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056849/LNO40056849.xml",
+          "note": "RIS LNO40056849: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bauordnung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "anl_2b__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2.2 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+      "validFrom": "2021-07-01",
+      "validTo": "2025-03-20",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056850/LNO40056850.xml",
+          "note": "RIS LNO40056850: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bauordnung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-3-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-3-2019"
+      },
+      "anchors": [
+        {
+          "from": "anl_2c__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2.3 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+      "validFrom": "2021-07-01",
+      "validTo": "2025-03-20",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056851/LNO40056851.xml",
+          "note": "RIS LNO40056851: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bautechnikverordenung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2023-deviations-lgbl-41-2025",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+      "validFrom": "2025-03-20",
+      "validTo": "2026-12-18",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077559/LNO40077559.xml",
+          "note": "RIS LNO40077559: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bauordnung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-1-2023-deviations-lgbl-41-2025",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-1-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2a__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2.1 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+      "validFrom": "2025-03-20",
+      "validTo": "2026-12-18",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077560/LNO40077560.xml",
+          "note": "RIS LNO40077560: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bauordnung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2-2023-deviations-lgbl-41-2025",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2b__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2.2 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+      "validFrom": "2025-03-20",
+      "validTo": "2026-12-18",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077561/LNO40077561.xml",
+          "note": "RIS LNO40077561: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bauordnung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-3-2023-deviations-lgbl-41-2025",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-3-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2c__pkt_1",
+          "to": "pkt_1"
+        }
+      ],
+      "provision": "Anlage 2.3 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+      "validFrom": "2025-03-20",
+      "validTo": "2026-12-18",
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077562/LNO40077562.xml",
+          "note": "RIS LNO40077562: „Es gelten die Begriffsbestimmungen aus § 4 der NÖ Bautechnikverordnung 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“.“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2023-deviations-lgbl-73-2026",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2__pkt_1",
+          "to": "pkt_1"
+        },
+        {
+          "from": "anl_2__pkt_12",
+          "to": "pkt_12"
+        }
+      ],
+      "provision": "Anlage 2 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 12",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088912/LNO40088912.xml",
+          "note": "RIS LNO40088912: „Es gelten die Begriffsbestimmungen aus § 4 NÖ BO 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“. … Bei Änderungen an bestehenden Bauwerken mit Auswirkungen auf bestehende Bauwerksteile, welche von § 48a NÖ BO 2014 nicht umfasst sind, sind für die bestehenden Bauwerksteile Abweichungen von den aktuellen Anforderungen dieser Anlage (OIB-Richtlinie) zulässig, wenn das ursprüngliche Anforderungsniveau des rechtmä …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-1-2023-deviations-lgbl-73-2026",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-1-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2a__pkt_1",
+          "to": "pkt_1"
+        },
+        {
+          "from": "anl_2a__pkt_6",
+          "to": "pkt_6"
+        }
+      ],
+      "provision": "Anlage 2.1 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 6",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20261217_73/Anlage_A02_1.pdf",
+          "note": "RIS LGBLA_NI_20261217_73: „Es gelten die Begriffsbestimmungen aus § 4 NÖ BO 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“. … Bei Änderungen an bestehenden Bauwerken mit Auswirkungen auf bestehende Bauwerksteile, welche von § 48a NÖ BO 2014 nicht umfasst sind, sind für die bestehenden Bauwerksteile Abweichungen von den aktuellen Anforderungen dieser Anlage (OIB-Richtlinie) zulässig, wenn das ursprüngliche Anforderungsniveau de …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-2-2023-deviations-lgbl-73-2026",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2b__pkt_1",
+          "to": "pkt_1"
+        },
+        {
+          "from": "anl_2b__pkt_12",
+          "to": "pkt_12"
+        }
+      ],
+      "provision": "Anlage 2.2 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 12",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088914/LNO40088914.xml",
+          "note": "RIS LNO40088914: „Es gelten die Begriffsbestimmungen aus § 4 NÖ BO 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“. … Bei Änderungen an bestehenden Bauwerken mit Auswirkungen auf bestehende Bauwerksteile, welche von § 48a NÖ BO 2014 nicht umfasst sind, sind für die bestehenden Bauwerksteile Abweichungen von den aktuellen Anforderungen dieser Anlage (OIB-Richtlinie) zulässig, wenn das ursprüngliche Anforderungsniveau des rechtmä …“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-3-oib-rl-2-3-2023-deviations-lgbl-73-2026",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "noe-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-3-2023"
+      },
+      "anchors": [
+        {
+          "from": "anl_2c__pkt_1",
+          "to": "pkt_1"
+        },
+        {
+          "from": "anl_2c__pkt_6",
+          "to": "pkt_6"
+        }
+      ],
+      "provision": "Anlage 2.3 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 6",
+      "validFrom": "2026-12-18",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088915/LNO40088915.xml",
+          "note": "RIS LNO40088915: „Es gelten die Begriffsbestimmungen aus § 4 NÖ BO 2014 und aus Anlage 7 [durchgestrichen: des Dokumentes] „OIB-Richtlinien – Begriffsbestimmungen“. … Bei Änderungen an bestehenden Bauwerken mit Auswirkungen auf bestehende Bauwerksteile, welche von § 48a NÖ BO 2014 nicht umfasst sind, sind für die bestehenden Bauwerksteile Abweichungen von den aktuellen Anforderungen dieser Anlage (OIB-Richtlinie) zulässig, wenn das ursprüngliche Anforderungsniveau des rechtmä …“, read 2026-12-19"
         }
       ]
     }

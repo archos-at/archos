@@ -5,8 +5,7 @@
  * amendment) against a REAL Postgres, through the service the routes and the
  * door call:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/golden/golden-run.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/golden/golden-run.integration.spec.ts
  *
  * The outcomes, each with its control:
  * - a golden case is a platform record: proposed, reviewed, published, and read
@@ -96,6 +95,7 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
   let wire: typeof import('../platform/wire')
   let release: typeof import('../platform/release')
   let entitlements: typeof import('../platform/entitlements')
+  let service: typeof import('../platform/service')
   let context: typeof import('@/lib/db/tenant-context')
   let db: ReturnType<typeof import('@/lib/db').getDb>
 
@@ -128,6 +128,8 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     })
   }
 
+  const overview = async () => (await service.platformKnowledgeOverview(viewer)).countries.find((country) => country.countryId === COUNTRY)!
+
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     context = await import('@/lib/db/tenant-context')
@@ -137,6 +139,7 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     wire = await import('../platform/wire')
     release = await import('../platform/release')
     entitlements = await import('../platform/entitlements')
+    service = await import('../platform/service')
     await publishedRequest(
       {
         title: `Golden cases ${RUN}`,
@@ -206,6 +209,7 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     expect(settled(CLASS).result?.checks.filter((check) => !check.passed).map((check) => `${check.kind}:${check.id}`)).toEqual(['citation:Fire Code', 'must_not:confident-with-gap'])
 
     expect((await run.getGoldenRun(viewer, started.runId)).summary.passed).toBe(1)
+    expect(await overview()).toMatchObject({ released: { golden_case: 2 }, lastGoldenRun: { startedAt: done.startedAt, finishedAt: done.finishedAt, inPreview: false, cases: 2, settled: 2, passed: 1 } })
     await expect(run.advanceGoldenRun(expert, started.runId, 0)).rejects.toMatchObject({ status: 403 })
     expect((await run.advanceGoldenRun(operator, started.runId, 0)).summary).toEqual(done.summary)
     await expect(run.getGoldenRun(viewer, 'not-a-run')).rejects.toMatchObject({ status: 404 })
@@ -235,6 +239,7 @@ describe.skipIf(!url)('golden cases as records, and the golden run', () => {
     const preview = await run.startGoldenRun(operator, { countryId: COUNTRY, changeRequestId: id })
     expect(preview.changeRequestId).toBe(id)
     expect(preview.cases.map((entry) => entry.key)).toEqual([DRAFTED])
+    expect((await overview()).lastGoldenRun).toEqual({ startedAt: preview.startedAt, finishedAt: null, inPreview: true, cases: 1, settled: 0, passed: 0 })
   })
 
   it('refuses a caller outside the platform organization, and one without the permission', async () => {

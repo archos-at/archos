@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel
@@ -8,10 +7,13 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_validator
 
+from agent.common.document_names import name_key
+
 MAX_PLAN_DOCUMENTS = 20
 MAX_DOCUMENT_NAME_CHARS = 256
 MAX_DOCUMENT_TITLE_CHARS = 256
 MAX_SHELF_CHARS = 64
+MAX_ID_CHARS = 64
 
 
 LEGACY_PLAN_DOCUMENT_KEYS = {"grundlage": "basis", "ausgeschlossen": "excluded"}
@@ -24,6 +26,8 @@ class PlanDocument(BaseModel):
     name: str = Field(min_length=1, max_length=MAX_DOCUMENT_NAME_CHARS)
     title: str | None = Field(default=None, max_length=MAX_DOCUMENT_TITLE_CHARS)
     shelf: str | None = Field(default=None, max_length=MAX_SHELF_CHARS)
+    document_id: str | None = Field(default=None, max_length=MAX_ID_CHARS)
+    version_id: str | None = Field(default=None, max_length=MAX_ID_CHARS)
 
     @property
     def label(self) -> str:
@@ -50,12 +54,9 @@ class PlanDocuments(BaseModel):
     def is_empty(self) -> bool:
         return not self.basis and not self.excluded
 
-    def excluded_names(self) -> set[str]:
-        return {_fold(doc.name) for doc in self.excluded}
-
 
 def _fold(name: str) -> str:
-    return name.strip().casefold()
+    return name_key(name)
 
 
 def _clip(value: Any, limit: int) -> str | None:
@@ -99,60 +100,6 @@ def _document_from(row: Any) -> PlanDocument | None:
         name=name,
         title=_clip(row.get("title") or row.get("display_title"), MAX_DOCUMENT_TITLE_CHARS),
         shelf=_clip(row.get("shelf"), MAX_SHELF_CHARS),
+        document_id=_clip(row.get("documentId") or row.get("document_id"), MAX_ID_CHARS),
+        version_id=_clip(row.get("versionId") or row.get("version_id"), MAX_ID_CHARS),
     )
-
-
-def resolve_documents(names: list[Any], inventory: list[dict[str, Any]] | None) -> list[PlanDocument]:
-    rows = inventory or []
-    by_key: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        for key in (row.get("file_name"), row.get("display_title")):
-            if isinstance(key, str) and key.strip():
-                by_key.setdefault(_fold(key), row)
-    out: list[PlanDocument] = []
-    seen: set[str] = set()
-    for name in names:
-        if not isinstance(name, str) or not name.strip():
-            continue
-        row = by_key.get(_fold(name))
-        if row is None:
-            continue
-        file_name = str(row.get("file_name") or "").strip()
-        if not file_name or _fold(file_name) in seen or len(out) >= MAX_PLAN_DOCUMENTS:
-            continue
-        seen.add(_fold(file_name))
-        out.append(
-            PlanDocument(
-                name=file_name[:MAX_DOCUMENT_NAME_CHARS],
-                title=_clip(row.get("display_title"), MAX_DOCUMENT_TITLE_CHARS),
-                shelf=_clip(row.get("shelf"), MAX_SHELF_CHARS),
-            )
-        )
-    return out
-
-
-def documents_from_plan(
-    basis: list[str], excluded: list[str], inventory: list[dict[str, Any]] | None
-) -> PlanDocuments | None:
-    resolved_excluded = resolve_documents(excluded, inventory)
-    excluded_keys = {_fold(doc.name) for doc in resolved_excluded}
-    read = [doc for doc in resolve_documents(basis, inventory) if _fold(doc.name) not in excluded_keys]
-    docs = PlanDocuments(basis=read, excluded=resolved_excluded)
-    return None if docs.is_empty() else docs
-
-
-def unread_basis(
-    documents: PlanDocuments | None, read_names: set[str], added: Sequence[PlanDocument] = ()
-) -> list[PlanDocument]:
-    basis = [*(documents.basis if documents is not None else ()), *added]
-    seen = {_fold(name) for name in read_names}
-    unread: list[PlanDocument] = []
-    for doc in basis:
-        key = _fold(doc.name)
-        if key in seen:
-            continue
-        seen.add(key)
-        unread.append(doc)
-    return unread

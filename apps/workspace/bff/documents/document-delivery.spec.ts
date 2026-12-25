@@ -10,6 +10,11 @@ vi.mock('@/lib/files/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/files/client')>()),
   files: { link: vi.fn(), bytes: vi.fn(), thumbnail: vi.fn() },
 }))
+vi.mock('@/lib/bim/model-picture-store', () => ({
+  MODEL_PICTURE_TYPE: 'image/webp',
+  pictureOfDocument: vi.fn(),
+  queueModelPicture: vi.fn(async () => undefined),
+}))
 vi.mock('./repository', () => ({
   folderIsInBin: vi.fn(async () => false),
   findDocumentInOrg: vi.fn(),
@@ -17,7 +22,9 @@ vi.mock('./repository', () => ({
 
 import { ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { pictureOfDocument, queueModelPicture } from '@/lib/bim/model-picture-store'
 import type { Document } from '@/lib/db/schema/documents'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { files, FilesRefusal } from '@/lib/files/client'
@@ -61,6 +68,9 @@ const stored = (overrides: Partial<Document> = {}): Document =>
   })
 
 const holds = (doc: Document): void => void vi.mocked(findDocumentInOrg).mockResolvedValue(doc)
+
+const signed = (variant: 'thumb' | 'original') =>
+  new URL(buildDocumentImageUrl('org-1', 'user-1', 'doc-1', variant) as string, 'https://grid.test').searchParams
 
 const refusal = (route: 'link' | 'bytes' | 'thumbnail', status: number, error: FilesRefusalCode): FilesRefusal =>
   new FilesRefusal(route, status, { error, message: error })
@@ -243,6 +253,13 @@ describe('getDocumentTextPreview', () => {
     })
   })
 
+  it('reads a text type with a charset as that text type', async () => {
+    holds(text('text/csv; charset=utf-8'))
+    bytesOf('a;b\n')
+
+    await expect(getDocumentTextPreview(session, 'doc-text')).resolves.toMatchObject({ text: 'a;b\n' })
+  })
+
   it('refuses a content type it is not for, without asking for the file', async () => {
     holds(text('application/pdf'))
 
@@ -348,9 +365,6 @@ describe('getDocumentThumbnail', () => {
 })
 
 describe('streamDocumentImage', () => {
-  const signed = (variant: 'thumb' | 'original') =>
-    new URL(buildDocumentImageUrl('org-1', 'user-1', 'doc-1', variant) as string, 'https://grid.test').searchParams
-
   it('404s an empty thumbnail', async () => {
     vi.mocked(files.thumbnail).mockResolvedValue(new Response(null, { headers: { 'content-length': '0' } }))
 
@@ -362,6 +376,65 @@ describe('streamDocumentImage', () => {
     bytesOf(null, { 'content-length': '0' })
 
     await expect(streamDocumentImage('doc-1', signed('original'))).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('the thumbnail of a building model', () => {
+  const PICTURE = '00000000-0000-4000-8000-0000000000f2'
+  const TO_DRAW = { state: 'to_draw', modelId: 'model-1', runId: 'run-1' } as const
+  const withModels = { ...session, featureFlags: [FEATURE_FLAGS.ifcModels] } as unknown as AuthorizedSession
+  const model = (overrides: Partial<Document> = {}) => stored({ filename: 'Haus.IFC', contentType: 'application/x-step', ...overrides })
+
+  beforeEach(() => {
+    holds(model())
+    vi.mocked(pictureOfDocument).mockResolvedValue({ state: 'drawn', fileId: PICTURE })
+  })
+
+  it('is the signed URL of its picture once that is drawn', async () => {
+    const { url, pending } = await getDocumentThumbnail(withModels, 'doc-1')
+
+    expect(url).toContain('/api/documents/doc-1/image')
+    expect(pending).toBeUndefined()
+    expect(queueModelPicture).not.toHaveBeenCalled()
+  })
+
+  it('is asked for and announced while there is none yet', async () => {
+    vi.mocked(pictureOfDocument).mockResolvedValue(TO_DRAW)
+
+    expect(await getDocumentThumbnail(withModels, 'doc-1')).toEqual({ url: null, pending: true })
+    expect(queueModelPicture).toHaveBeenCalledWith('org-1', 'doc-1', TO_DRAW)
+  })
+
+  it('is none, and nothing to wait for, when the model has no picture', async () => {
+    vi.mocked(pictureOfDocument).mockResolvedValue({ state: 'none' })
+
+    expect(await getDocumentThumbnail(withModels, 'doc-1')).toEqual({ url: null })
+    expect(queueModelPicture).not.toHaveBeenCalled()
+  })
+
+  it('is not asked for without the models feature, or before the file passed screening', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    expect(await getDocumentThumbnail({ ...withModels, featureFlags: [] }, 'doc-1')).toEqual({ url: null })
+    holds(model({ status: 'quarantined' }))
+    expect(await getDocumentThumbnail(withModels, 'doc-1')).toEqual({ url: null })
+    expect(pictureOfDocument).not.toHaveBeenCalled()
+  })
+
+  it('streams the picture, never the model', async () => {
+    bytesOf('webp', { 'content-length': '4' })
+
+    const response = await streamDocumentImage('doc-1', signed('thumb'))
+
+    expect(response.headers.get('content-type')).toBe('image/webp')
+    expect(await response.text()).toBe('webp')
+    expect(vi.mocked(files.bytes).mock.calls.map(([, fileId]) => fileId)).toEqual([PICTURE])
+    expect(files.thumbnail).not.toHaveBeenCalled()
+  })
+
+  it('404s a picture that is gone since its URL was signed', async () => {
+    vi.mocked(pictureOfDocument).mockResolvedValue({ state: 'none' })
+
+    await expect(streamDocumentImage('doc-1', signed('thumb'))).rejects.toBeInstanceOf(NotFoundError)
   })
 })
 

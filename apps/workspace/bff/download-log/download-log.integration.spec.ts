@@ -4,8 +4,7 @@
  * The download log against a REAL Postgres with every migration applied, as the
  * restricted runtime role (migration 0114, ADR-0088):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/download-log/download-log.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/download-log/download-log.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -347,8 +346,24 @@ describe.skipIf(!url)('the download log against Postgres', () => {
       expect(await read({ document: wanted })).toEqual(['Werkvertrag 100%.pdf'])
       expect(await read({ document: '100%' })).toEqual(['Werkvertrag 100%.pdf'])
       expect(await read({ document: 'werkvertrag' })).toEqual(['Werkvertrag 100x.pdf', 'Werkvertrag 100%.pdf'])
-      expect(await read({ from: new Date('2026-09-10T00:00:00Z'), to: new Date('2026-09-30T00:00:00Z') })).toEqual(['Werkvertrag 100x.pdf'])
+      expect(await read({ from: '2026-09-10', to: '2026-09-30' })).toEqual(['Werkvertrag 100x.pdf'])
       expect(await read({ kind: 'pdf' })).toEqual(['Lageplan.pdf'])
+    })
+
+    it('cuts both days at midnight in the office, not at midnight UTC', async () => {
+      await clear()
+      await insertRaw({ at: '2026-07-04T21:30:00Z', user: USER, name: '4 July, 23:30.pdf' })
+      await insertRaw({ at: '2026-07-04T22:30:00Z', user: USER, name: '5 July, 00:30.pdf' })
+      await insertRaw({ at: '2026-07-05T21:30:00Z', user: USER, name: '5 July, 23:30.pdf' })
+      await insertRaw({ at: '2026-07-05T23:30:00Z', user: USER, name: '6 July, 01:30.pdf' })
+
+      const page = await service.listDownloadLog(
+        session({ permissions: ['org:downloads:view'] }),
+        { from: '2026-07-05', to: '2026-07-05' },
+        new Request('http://x')
+      )
+
+      expect(page.entries.map((entry) => entry.documentName)).toEqual(['5 July, 23:30.pdf', '5 July, 00:30.pdf'])
     })
 
     it('narrows a name filter in the query, so a hit in a folder the viewer may not read takes no slot and no cursor', async () => {

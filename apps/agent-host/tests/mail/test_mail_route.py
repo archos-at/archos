@@ -5,7 +5,6 @@ from pathlib import Path
 import httpx
 import pytest
 from agent_testing.file_service import FILE_ID
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import stand_in_file_service
 from fastapi import APIRouter
@@ -17,6 +16,7 @@ from agent_host.mail.read import read_message
 from agent_host.routes import mail as route
 
 OFFICE = "org_01HZX"
+TOKEN = "internal-token"
 MESSAGE = {"organization_id": OFFICE, "file_id": FILE_ID}
 RAW = (Path(__file__).parent / "fixtures" / "outlook-reply-de.eml").read_bytes()
 
@@ -82,8 +82,7 @@ def test_the_message_is_read_from_the_file_service_as_the_office_that_owns_it(cl
     assert response.status_code == 200
     (asked,) = service.asked
     assert (asked.route, asked.path, asked.query) == ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes", {})
-    assert asked.headers["x-internal-token"] == TOKEN
-    assert asked.headers["x-organization-id"] == OFFICE
+    assert asked.organization == OFFICE
     assert service.off_contract == []
 
 
@@ -118,7 +117,7 @@ def test_a_message_of_another_office_is_not_read(client, service):
     response = post(client, {**MESSAGE, "organization_id": "org_other"})
 
     assert response.status_code == 502
-    assert [asked.headers["x-organization-id"] for asked in service.asked] == ["org_other"]
+    assert [asked.organization for asked in service.asked] == ["org_other"]
 
 
 @pytest.mark.parametrize(

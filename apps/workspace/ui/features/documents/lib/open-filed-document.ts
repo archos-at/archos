@@ -1,8 +1,11 @@
 'use client'
 
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
+import type { InFlight } from '@/lib/documents/in-flight'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
+import { readQuarantineVerdict, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
+import type { FilePreviewMode } from '../stores/file-preview-store'
 import { fileItemFromStatus } from './document-question'
 import { openFilePeek } from './open-file-peek'
 
@@ -12,9 +15,12 @@ export interface DocumentStatusRow {
   displayName: string | null
   fileSize: number | null
   contentType: string | null
+  contentHash: string | null
   status: string | null
   createdAt: string
   errorMessage: string | null
+  quarantine: QuarantineVerdict | null
+  inFlight: InFlight | null
   summary: string | null
   pageCount: number | null
   chunkCount: number | null
@@ -67,9 +73,12 @@ function statusRow(body: unknown): DocumentStatusRow | null {
     displayName: text('displayName'),
     fileSize: count('fileSize'),
     contentType: text('contentType'),
+    contentHash: text('contentHash'),
     status: text('status'),
     createdAt: text('createdAt') ?? new Date().toISOString(),
     errorMessage: text('errorMessage'),
+    quarantine: readQuarantineVerdict(row.quarantine),
+    inFlight: record(row.inFlight) as InFlight | null,
     summary: text('summary'),
     pageCount: count('pageCount'),
     chunkCount: count('chunkCount'),
@@ -86,26 +95,29 @@ function statusRow(body: unknown): DocumentStatusRow | null {
 
 export interface DocumentPeekTarget {
   documentId: string
-  source: 'project' | 'office' | 'session'
+  source: 'project' | 'office' | 'personal' | 'session'
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
+  presentation?: FilePreviewMode
   stillWanted?: () => boolean
   /** False when the caller shows the document another way once it is read: the peek stays closed. */
   beforeOpen?: (row: DocumentStatusRow) => boolean
 }
 
-export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
-  let body: unknown = null
+export async function readDocumentStatus(documentId: string): Promise<DocumentStatusRow | null> {
   try {
-    const response = await fetch(`/api/documents/${encodeURIComponent(target.documentId)}/status`)
-    if (!response.ok) return false
-    body = await response.json()
+    const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/status`)
+    if (!response.ok) return null
+    return statusRow(await response.json())
   } catch (error) {
     console.debug('[documents] could not read the document to open', error)
-    return false
+    return null
   }
-  const row = statusRow(body)
+}
+
+export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
+  const row = await readDocumentStatus(target.documentId)
   if (!row) return false
   if (target.stillWanted && !target.stillWanted()) return true
   if (target.beforeOpen && !target.beforeOpen(row)) return true
@@ -117,6 +129,7 @@ export async function openDocumentPeek(target: DocumentPeekTarget): Promise<bool
     projectId: target.projectId,
     projectName: target.projectName,
     canCollaborate: target.canCollaborate,
+    presentation: target.presentation,
     bindComposerSubject: false,
   })
   return true

@@ -1,38 +1,22 @@
 import logging
-from contextlib import nullcontext
 
-from agent.common.wire_v2 import TraceLane
-from agent.common.wire_v2 import TraceLaneSource
+from agent.common.wire_steps import TraceLane
+from agent.common.wire_steps import TraceLaneSource
 from knowledge_layer.search.grounding_hits import grounding_hit
-from knowledge_layer.search.hit_metadata import resolve_display_titles
-from knowledge_layer.search.hit_metadata import resolve_doc_classes
 
 logger = logging.getLogger(__name__)
 
 
-def _trace_lanes_for_chunks(
-    chunks,
-    resolved: dict[tuple[str, str], str] | None = None,
-    resolved_titles: dict[tuple[str, str], str] | None = None,
-) -> tuple[TraceLane, ...]:
-    if resolved is None:
-        resolved = resolve_doc_classes(chunks)
-    if resolved_titles is None:
-        resolved_titles = resolve_display_titles(chunks)
-    hits = [
-        grounding_hit(
-            chunk,
-            resolved=resolved,
-            resolved_titles=resolved_titles,
-            resolved_folders={},
-            ambiguous=set(),
-        )
-        for chunk in chunks
-    ]
-    return trace_lanes_for_hits(hits)
+def trace_lanes_for_chunks(chunks) -> tuple[TraceLane, ...]:
+    return trace_lanes_for_hits(
+        [
+            grounding_hit(chunk, resolved={}, resolved_titles={}, resolved_folders={}, ambiguous=set())
+            for chunk in chunks
+        ]
+    )
 
 
-def trace_lanes_for_hits(hits, opened_files: frozenset[str] = frozenset()) -> tuple[TraceLane, ...]:
+def trace_lanes_for_hits(hits) -> tuple[TraceLane, ...]:
     from agent.common.norm_registry import lane_for_knowledge_hit
     from agent.common.source_kinds import kind_for_lane
 
@@ -53,7 +37,7 @@ def trace_lanes_for_hits(hits, opened_files: frozenset[str] = frozenset()) -> tu
             label=label,
             kind=kind_for_lane(key),
             hit_count=len(members),
-            sources=_lane_sources(members, opened_files),
+            sources=_lane_sources(members),
         )
         for key, (label, members) in lanes.items()
     )
@@ -66,7 +50,7 @@ def _lane_detail(hit) -> str | None:
     return f"Pkt. {hit.clause} {page}".strip()
 
 
-def _lane_sources(hits, opened_files: frozenset[str]) -> list[TraceLaneSource]:
+def _lane_sources(hits) -> list[TraceLaneSource]:
     sources: list[TraceLaneSource] = []
     seen: set[tuple[str, str]] = set()
     for hit in hits:
@@ -74,15 +58,13 @@ def _lane_sources(hits, opened_files: frozenset[str]) -> list[TraceLaneSource]:
         if not hit.file_name or (hit.file_name, detail or "") in seen:
             continue
         seen.add((hit.file_name, detail or ""))
-        sources.append(_lane_source(hit, detail, opened=hit.file_name in opened_files))
+        sources.append(_lane_source(hit, detail))
     return sources
 
 
-def _lane_source(hit, detail: str | None, *, opened: bool) -> TraceLaneSource:
+def _lane_source(hit, detail: str | None) -> TraceLaneSource:
     from agent.common.provenance import provenance_metadata
-    from agent.common.tool_calls import READ_PASSAGE_TOOL
     from agent.common.turn_status import current_retrieval_round
-    from agent.common.turn_status import lane_tool_scope
     from agent.common.turn_status import record_lane_hit
 
     source = TraceLaneSource(
@@ -93,9 +75,5 @@ def _lane_source(hit, detail: str | None, *, opened: bool) -> TraceLaneSource:
         round=current_retrieval_round(),
         provenance=provenance_metadata(hit.provenance) if hit.provenance is not None else None,
     )
-    with lane_tool_scope(READ_PASSAGE_TOOL) if opened else nullcontext():
-        record_lane_hit(source.name, title=source.title, detail=source.detail, shelf=source.shelf)
+    record_lane_hit(source.name, title=source.title, detail=source.detail, shelf=source.shelf)
     return source
-
-
-trace_lanes_for_chunks = _trace_lanes_for_chunks

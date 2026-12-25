@@ -14,7 +14,7 @@ from agent.common import image_view_budget
 from agent.common import turn_status
 from agent.common.focus_file import set_turn_intent
 from agent.common.stored_file import StoredFile
-from agent.common.wire_v2 import LookStep
+from agent.common.wire_steps import LookStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.tools.canvas.register import run_highlight
 from agent.tools.canvas.register import run_point
@@ -100,7 +100,7 @@ class TestALookIsSeen:
     async def test_a_look_records_the_revision_it_read(self, registry, steps, monkeypatch) -> None:
         import knowledge_layer.view_image as view
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             return StoredFile(ORGANISATION, FILE_ID, {"versionId": "version-7"}) if collection == "proj_1" else None
 
         monkeypatch.setattr(view, "locate", locate)

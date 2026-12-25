@@ -7,6 +7,7 @@ import {
   Gauge,
   GitCompareArrows,
   LayoutDashboard,
+  Palette,
   Sparkles,
   Users,
   type LucideIcon,
@@ -27,6 +28,7 @@ const ICONS: Record<ProjectSettingsSectionKey, LucideIcon> = {
   skills: Sparkles,
   usage: Gauge,
   documents: FileStack,
+  design: Palette,
   references: GitCompareArrows,
 }
 
@@ -56,7 +58,7 @@ export function ProjectSettingsNav({
       pillId="project-settings-nav-pill"
       orientation="tabs"
       track
-      compactOnPhone
+      wordsOnPhone
       data-testid="project-settings-nav"
     />
   )

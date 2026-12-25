@@ -3,6 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
 import { Check } from 'lucide-react'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
@@ -68,22 +69,33 @@ export function Branch({ children }: { children: ReactNode }): JSX.Element {
   return <div className="ml-5 border-l pl-4 max-sm:ml-2 max-sm:pl-3">{children}</div>
 }
 
+export function Opening({ open, id, className, row, children }: { open: boolean; id?: string; className?: string; row: ReactNode; children: ReactNode }): JSX.Element {
+  return (
+    <Collapsible id={id} open={open} className={className}>
+      {row}
+      <CollapsibleContent>{children}</CollapsibleContent>
+    </Collapsible>
+  )
+}
+
 export function Unfold({ children }: { children: ReactNode }): JSX.Element {
   return <div className="bg-muted my-2 flex flex-col gap-3 rounded-lg px-5 py-4 text-sm">{children}</div>
 }
 
-export function SourceQuote({ url, quote, note }: { url: string; quote: string | null; note: string | null }): JSX.Element {
-  let host = url
+export const hostOf = (url: string): string => {
   try {
-    host = new URL(url).hostname
+    return new URL(url).hostname
   } catch {
-    // keep the address as given
+    return url
   }
+}
+
+export function SourceQuote({ url, quote, note }: { url: string; quote: string | null; note: string | null }): JSX.Element {
   return (
     <div className="text-muted-foreground border-l-2 border-current/40 py-0.5 pl-3">
       {quote ? <q className="text-foreground block">{quote}</q> : null}
       <a href={url} target="_blank" rel="noreferrer" className="text-xs underline underline-offset-2">
-        {host}
+        {hostOf(url)}
       </a>
       {note ? <span className="text-xs"> · {note}</span> : null}
     </div>

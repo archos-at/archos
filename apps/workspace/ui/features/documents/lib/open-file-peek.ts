@@ -1,6 +1,7 @@
+import { undoable } from '@/components/ui/undo-toast'
 import { toast } from 'sonner'
 import { useChatStore } from '@/features/chat/store'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { FileItem } from '../components/project-file-workspace'
 import { useFilePreviewStore, type FilePreviewMode } from '../stores/file-preview-store'
 
@@ -27,7 +28,7 @@ const ensureCloseClearsSubject = (): void => {
 
 export interface OpenFilePeekOptions {
   file: FileItem
-  source: 'project' | 'office' | 'session' | null
+  source: 'project' | 'office' | 'personal' | 'session' | null
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
@@ -40,12 +41,13 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
   ensureCloseClearsSubject()
   const shelf =
     options.source === 'office' ? 'office_shelf' : options.source === 'session' ? 'session' : options.source === 'project' ? 'project' : undefined
+  const subjectShelf = shelf ?? (options.source === 'personal' ? 'personal' : undefined)
 
   useFilePreviewStore.getState().open(options.file, options.presentation ?? 'peek', {
     projectId: options.source === 'project' ? (options.projectId ?? undefined) : undefined,
     projectName: options.projectName ?? undefined,
-    scope: options.source === 'office' ? 'officeShelf' : 'files',
-    ...(shelf ? { shelf } : {}),
+    scope: options.source === 'office' ? 'officeShelf' : options.source === 'personal' ? 'personal' : 'files',
+    shelf,
     canManage: false,
     canCollaborate: options.canCollaborate,
   })
@@ -56,9 +58,9 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
   useChatStore.getState().setComposerSubject({
     resourceType: 'document',
     resourceId: options.file.id,
-    title: documentDisplayName(options.file),
+    title: documentTitle(options.file),
     filename: options.file.filename,
-    ...(shelf ? { shelf } : {}),
+    ...(subjectShelf ? { shelf: subjectShelf } : {}),
   })
 }
 
@@ -69,22 +71,19 @@ export function dropFileSubject(labels: { cleared: string; undo: string }): void
     mode: preview.mode,
     context: preview.context,
     subject: useChatStore.getState().composerSubject,
+    chatId: useChatStore.getState().currentConversation?.id,
   }
 
   useChatStore.getState().setComposerSubject(null)
   preview.close()
 
-  toast(labels.cleared, {
-    action: {
-      label: labels.undo,
-      onClick: () => {
-        if (previous.file) {
-          useFilePreviewStore.getState().open(previous.file, previous.mode, previous.context)
-        }
-        if (previous.subject) useChatStore.getState().setComposerSubject(previous.subject)
-      },
-    },
-  })
+  toast(labels.cleared, undoable(labels.undo, () => {
+    if (useChatStore.getState().currentConversation?.id !== previous.chatId) return
+    if (previous.file) {
+      useFilePreviewStore.getState().open(previous.file, previous.mode, previous.context)
+    }
+    if (previous.subject) useChatStore.getState().setComposerSubject(previous.subject)
+  }))
 }
 
 export const resetFilePeekBinding = (): void => {

@@ -1,8 +1,10 @@
+// @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { describe, expect, it } from 'vitest'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectProfile } from '@/lib/project-profile/types'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
-import type { Need } from './types'
+import { MAX_DISPLAY_LENGTH, suggestionGroupSchema, type Need } from './types'
 import { buildIntakeView, readingDocumentProgress, readingSite } from './view'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 
@@ -27,6 +29,7 @@ const row = {
   documentsRead: [{ documentId: '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c', contentHash: 'sha256:a' }],
   dismissed: [],
   readingFiles: [],
+  proposedBuildings: [],
   setupStep: null,
   counts: null,
   summary: 'Gelesen.',
@@ -107,6 +110,32 @@ describe('buildIntakeView', () => {
     expect(JSON.stringify(groups)).not.toContain('nicht_im_assistenten')
   })
 
+  it('shows a long answer cut, within what the view may carry, and keeps the value whole', () => {
+    const value = 'Ein Zubau zum Bestand. '.repeat(60)
+    const fact = { value, confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: NOW }
+    const { groups } = buildIntakeView({ ...input(), profile: { ...profile, facts: { context_description: fact } } })
+    const item = groups.flatMap((group) => group.items).find((entry) => entry.key === 'context_description')
+
+    expect(item?.value).toBe(value)
+    expect(item?.display).toMatch(/^Ein Zubau.*…$/)
+    expect(item?.display).toHaveLength(MAX_DISPLAY_LENGTH)
+    expect(groups.map((group) => suggestionGroupSchema.safeParse(group).success)).not.toContain(false)
+  })
+
+  it('says who confirmed a value: the reader, a colleague by name, or nobody known', () => {
+    const confirmedBy = (userId?: string) => {
+      const evidence = userId ? [{ kind: 'person' as const, userId, at: NOW }, DOCUMENT] : [DOCUMENT]
+      const fact = { value: 'construction', confidence: 'confirmed' as const, source: 'user_confirmed' as const, updatedAt: NOW, evidence }
+      const reader = { userId: 'user_me', names: new Map([['user_mia', { name: 'Mia Huber' }]]) }
+      const { groups } = buildIntakeView({ ...input(), reader, profile: { ...profile, facts: { project_phase: fact } } })
+      return groups.flatMap((group) => group.items).find((item) => item.key === 'project_phase')?.confirmedBy
+    }
+    expect(confirmedBy('user_me')).toEqual({ you: true, name: null })
+    expect(confirmedBy('user_mia')).toEqual({ you: false, name: 'Mia Huber' })
+    expect(confirmedBy('user_gone')).toEqual({ you: false, name: null })
+    expect(confirmedBy()).toBeUndefined()
+  })
+
   it('shows the derived class only in the derivations, never again in its module', () => {
     const result = view()
     expect(result.groups.flatMap((group) => group.items).map((item) => item.key)).not.toContain('building_class@bldg1')
@@ -177,7 +206,7 @@ describe('buildIntakeView', () => {
   it('carries the law the service read, and derives no list of its own (ADR-0175)', () => {
     expect(buildIntakeView(input())).not.toHaveProperty('applicableLaw')
     expect(buildIntakeView(input())).not.toHaveProperty('applicableStandards')
-    const law = { gate: 'core' as const, uses: [{ workId: 'work:x', editionId: null, role: 'binding' as const, qualifier: null, designation: 'X', editionLabel: null, applicability: null, sourceUrl: null }], factLabels: {} }
+    const law = { gate: 'core' as const, uses: [{ workId: 'work:x', editionId: null, role: 'binding' as const, qualifier: null, title: 'X', designation: 'X', editionLabel: null, applicability: null, sourceUrl: null }], factLabels: {} }
     expect(buildIntakeView({ ...input(), applicableLaw: law }).applicableLaw).toEqual(law)
   })
 })

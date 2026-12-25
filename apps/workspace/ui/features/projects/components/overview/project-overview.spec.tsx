@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, within } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import type { ProjectOverviewData } from '../../types'
-import type { ProjectUsageView } from '../settings/usage-settings'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
+import { memoryGlanceOf } from '../../lib/memory-glance'
 import { ProjectOverview } from './project-overview'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -50,13 +51,13 @@ const DATA: ProjectOverviewData = {
   ],
 }
 
-const USAGE: ProjectUsageView = {
+const USAGE: ProjectUsage = {
   unit: 'credit',
   day: { amount: 4, events: 2 },
   month: { amount: 120, events: 40 },
   perModel: [],
   projectLimit: null,
-  orgLimit: { dailyLimit: null, monthlyLimit: 1000 },
+  orgLimit: { unit: 'credit', dailyLimit: null, monthlyLimit: 1000 },
   blockedScope: null,
 }
 
@@ -65,6 +66,12 @@ const ACTIVITY = {
   peopleThisMonth: 5,
   daily: [{ day: '2026-10-08', questions: 6 }],
 }
+
+const MEMORY = memoryGlanceOf([
+  { id: 'm2', content: 'Tiefgarage geplant', pinned: false, verification: 'unverified' },
+  { id: 'm1', content: 'Sichtbeton Nordfassade', pinned: true, verification: 'user_confirmed' },
+  { id: 'm3', content: 'Dachterrasse gestrichen', pinned: false, verification: 'user_confirmed' },
+])
 
 const VIEWER = {
   manage: false,
@@ -84,19 +91,6 @@ const ADMIN = {
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input)
-    if (url.includes('/memory')) {
-      return Response.json({
-        items: [
-          {
-            id: 'm1',
-            content: 'Sichtbeton Nordfassade',
-            pinned: true,
-            verification: 'user_confirmed',
-          },
-          { id: 'm2', content: 'Tiefgarage geplant', pinned: false, verification: 'unverified' },
-        ],
-      })
-    }
     if (url.includes('/members')) {
       return Response.json({
         members: [
@@ -113,7 +107,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('ProjectOverview', () => {
   test('a viewer gets no project menu, no briefing editor, no spend and no roster', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={VIEWER} />)
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
 
     expect(screen.queryByRole('button', { name: 'Project actions' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Edit briefing/ })).not.toBeInTheDocument()
@@ -121,14 +115,22 @@ describe('ProjectOverview', () => {
     expect(screen.queryByTestId('overview-members')).not.toBeInTheDocument()
   })
 
+  test('a page among the newest documents goes by its title', () => {
+    const page = { ...DATA.recentDocuments[0], id: 'd2', filename: 'Bemusterung.md', displayName: 'Bemusterung Fassade.md', contentType: 'text/markdown' }
+    render(<ProjectOverview data={{ ...DATA, recentDocuments: [page] }} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
+    expect(screen.getByText('Bemusterung Fassade')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('.md')
+  })
+
   test('an open setup is ONE way in, saying what waits, and the briefing waits until it is done', () => {
     const { rerender } = render(
       <ProjectOverview
         data={DATA}
         activity={ACTIVITY}
+        memory={MEMORY}
         usage={null}
         access={ADMIN}
-        setupProgress={{ status: 'completed', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 3 } }}
+        setupProgress={{ status: 'ready', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 2 }, openQuestions: 3 }}
       />
     )
 
@@ -142,26 +144,45 @@ describe('ProjectOverview', () => {
       <ProjectOverview
         data={DATA}
         activity={ACTIVITY}
+        memory={MEMORY}
         usage={null}
         access={ADMIN}
-        setupProgress={{ status: 'reading', counts: null }}
+        setupProgress={{ status: 'reading', counts: null, openQuestions: 0 }}
       />
     )
-    expect(within(hero).getByRole('link', { name: /Continue setup/ })).toHaveTextContent(`${PRODUCT_NAME} is still reading`)
+    expect(within(hero).getByRole('link', { name: /Continue setup/ })).toHaveTextContent(`${PRODUCT_NAME} is still evaluating`)
 
-    rerender(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} />)
+    rerender(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} />)
     expect(within(hero).queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
     expect(within(hero).getByRole('link', { name: /briefing/i })).toHaveAttribute('href', '/app/projects/p1/intake')
   })
 
+  test('a finished setup is not open again, but its open questions stay one click away', () => {
+    render(
+      <ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} setupProgress={{ status: 'completed', counts: null, openQuestions: 3 }} />
+    )
+    const hero = screen.getByTestId('overview-hero')
+    expect(within(hero).queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
+    expect(within(hero).getByRole('link', { name: '3 questions open' })).toHaveAttribute('href', '/app/projects/p1/setup?step=questions')
+  })
+
+  test('the project details stay one click away on any day', () => {
+    render(
+      <ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} setupProgress={{ status: 'completed', counts: null, openQuestions: 3, profileStays: true }} />
+    )
+    const hero = screen.getByTestId('overview-hero')
+    expect(within(hero).getByRole('link', { name: 'Project details' })).toHaveAttribute('href', '/app/projects/p1/setup?step=profile')
+    expect(within(hero).queryByRole('link', { name: '3 questions open' })).not.toBeInTheDocument()
+  })
+
   test('an open setup without counts says nothing it does not know', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} setupOpen />)
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} setupOpen />)
     expect(within(screen.getByTestId('overview-hero')).getByRole('link', { name: /Continue setup/ })).toBeInTheDocument()
     expect(screen.queryByTestId('overview-setup-note')).not.toBeInTheDocument()
   })
 
   test('an admin gets the menu, the spend and the roster', async () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={USAGE} access={ADMIN} />)
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={USAGE} access={ADMIN} />)
 
     expect(screen.getByRole('button', { name: 'Project actions' })).toBeInTheDocument()
     expect(screen.getByTestId('overview-usage')).toHaveTextContent('120 credits')
@@ -169,16 +190,38 @@ describe('ProjectOverview', () => {
     expect(await within(members).findByText('person')).toBeInTheDocument()
   })
 
-  test('the memory tile counts notes and what is left to review', async () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={VIEWER} />)
+  test('the memory tile stands with the page: how many notes, what is left to review, the pinned one first', () => {
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
 
     const memory = screen.getByTestId('overview-memory')
-    expect(await within(memory).findByText('1 to review')).toBeInTheDocument()
-    expect(within(memory).getByText('Sichtbeton Nordfassade')).toBeInTheDocument()
+    expect(within(memory).getByText('3')).toBeInTheDocument()
+    expect(within(memory).getByText('1 to review')).toBeInTheDocument()
+    expect(within(memory).getAllByRole('listitem').map((note) => note.textContent)).toEqual(['Sichtbeton Nordfassade', 'Tiefgarage geplant'])
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  test('the memory tile says so where the notes could not be read', () => {
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={null} usage={null} access={VIEWER} />)
+    expect(screen.getByTestId('overview-memory')).toHaveTextContent('Memory could not be loaded.')
+  })
+
+  test.each([
+    ['nobody is on it', () => Response.json({ members: [] }), 'Nobody is assigned to this project yet.'],
+    ['the roster cannot be read', () => new Response(null, { status: 500 }), 'The roster could not be loaded.'],
+    ['somebody is on it', () => Response.json({ members: [{ userId: 'u1', name: 'Anna Berger', email: null, profilePictureUrl: null, role: 'project-admin' }] }), 'person'],
+  ])('the members tile keeps the room it waited in when %s', async (_case, answer, said) => {
+    vi.mocked(globalThis.fetch).mockImplementation(async () => answer())
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={USAGE} access={ADMIN} />)
+
+    const body = screen.getByTestId('overview-members-body')
+    expect(body).toHaveClass('min-h-26')
+    await waitFor(() => expect(body).toHaveTextContent(said))
+    expect(screen.getByTestId('overview-members-body')).toBe(body)
+    expect(body).toHaveClass('min-h-26')
   })
 
   test('everyone sees the activity counts, never the spend', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={VIEWER} />)
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={VIEWER} />)
 
     const activity = screen.getByTestId('overview-activity')
     expect(within(activity).getByText('84')).toBeInTheDocument()
@@ -196,6 +239,7 @@ describe('ProjectOverview', () => {
           lifecycle: { ...ACTIVE, status: 'closed', closedAt: '2026-10-06T10:00:00Z', closedOutcome: 'completed', endedOn: '2026-09' },
         }}
         activity={ACTIVITY}
+        memory={MEMORY}
         usage={null}
         access={{ ...ADMIN, manage: false, writeMemory: false }}
       />
@@ -212,7 +256,7 @@ describe('ProjectOverview', () => {
 
   test('an active project offers pausing and closing from the hero menu, and carries no status chip (ADR-0098)', async () => {
     const user = userEvent.setup()
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} />)
+    render(<ProjectOverview data={DATA} activity={ACTIVITY} memory={MEMORY} usage={null} access={ADMIN} />)
 
     expect(within(screen.getByTestId('overview-hero')).queryByText('Active')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Project actions' }))
@@ -227,6 +271,7 @@ describe('ProjectOverview', () => {
       <ProjectOverview
         data={{ ...DATA, status: 'paused', lifecycle: { ...ACTIVE, status: 'paused', pausedAt: '2026-09-01T10:00:00Z' } }}
         activity={ACTIVITY}
+        memory={MEMORY}
         usage={null}
         access={ADMIN}
       />
@@ -243,6 +288,7 @@ describe('ProjectOverview', () => {
       <ProjectOverview
         data={DATA}
         activity={ACTIVITY}
+        memory={MEMORY}
         usage={null}
         access={VIEWER}
         projectRecord={{

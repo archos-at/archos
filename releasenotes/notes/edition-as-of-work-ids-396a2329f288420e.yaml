@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-17
+improvements:
+  - >
+    A connected agent can now list the laws and guidelines your office reads,
+    with the id each one goes by. When it asks which edition applied and gets
+    the id wrong, the answer names the closest ids and the call that lists them.
+  - >
+    When an agent asks which edition applied without saying for which day or
+    procedure, the answer now says which field is missing.

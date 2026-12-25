@@ -7,6 +7,7 @@ import { officeShelfHiddenFolderIds } from '@/lib/office-shelf/folder-service'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { memberReader } from './document-reader'
 import { requirePersonalShelfDoor } from './personal-shelf-door'
+import { olderDocumentIds } from './older-documents'
 import { OFFICE_SHELF, personalShelf, projectShelf, type DocumentShelf } from './shelf'
 import { listShelfFailedDocuments, summarizeShelfFolders, type ShelfReadFilters } from './repository'
 import type { ShelfSummary } from './shelf-summary-types'
@@ -14,16 +15,19 @@ import type { ShelfSummary } from './shelf-summary-types'
 export interface ShelfSummaryOptions {
   authoredBy?: DocumentAuthor
   includeArchived?: boolean
+  includeOlder?: boolean
 }
 
 async function readShelfSummary(
   shelf: DocumentShelf,
   organizationId: string,
   filters: ShelfReadFilters,
+  includeOlder: boolean | undefined,
 ): Promise<ShelfSummary> {
+  const leftOut = includeOlder ? [] : await olderDocumentIds(shelf, organizationId, filters)
   const [folders, failed] = await Promise.all([
-    summarizeShelfFolders(shelf, organizationId, filters),
-    listShelfFailedDocuments(shelf, organizationId, filters),
+    summarizeShelfFolders(shelf, organizationId, filters, leftOut),
+    listShelfFailedDocuments(shelf, organizationId, filters, leftOut),
   ])
   return { folders, ...failed }
 }
@@ -40,7 +44,7 @@ export async function summarizeProjectDocuments(
     reader,
     authoredBy: options.authoredBy,
     includeArchived: options.includeArchived,
-  })
+  }, options.includeOlder)
 }
 
 export async function summarizeOfficeShelfDocuments(
@@ -56,7 +60,7 @@ export async function summarizeOfficeShelfDocuments(
     reader,
     authoredBy: options.authoredBy,
     includeArchived: options.includeArchived,
-  })
+  }, options.includeOlder)
 }
 
 export function summarizePersonalShelfDocuments(
@@ -68,5 +72,5 @@ export function summarizePersonalShelfDocuments(
     reader: memberReader(session.userId),
     authoredBy: options.authoredBy,
     includeArchived: options.includeArchived,
-  })
+  }, options.includeOlder)
 }

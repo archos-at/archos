@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@/test-utils'
 import type { MarkSitePhotoView } from '@/lib/annotations/site-photo-verdicts'
@@ -18,6 +19,19 @@ describe('BallRowContent', () => {
     render(<BallRowContent annotation={view({ status: 'open', assigneeUserId: 'user_anna', sitePhotos: [photo] })} viewerId="user_me" canDecide />)
 
     expect(screen.getByTestId('review-row-meta')).toHaveTextContent(/^Looks fixed on the site photo of .+ · confirm$/)
+  })
+
+  it('shows a change found by comparison by its sign and place, never by its internal number (#2477)', () => {
+    const { container } = render(
+      <BallRowContent
+        annotation={view({ kind: 'change', number: 1_000_001, change: { area: 'Top 4', before: '3,20 m', after: '3,45 m' } as never })}
+        viewerId={null}
+        canDecide={false}
+      />
+    )
+
+    expect(container).toHaveTextContent('△')
+    expect(container.textContent).not.toMatch(/1[.,\s]?000[.,\s]?001/)
   })
 
   it('says nothing of the photo once the person said not yet', () => {

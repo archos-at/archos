@@ -20,7 +20,7 @@ from agent.common.web_sources import copied_work
 from agent.common.web_sources import is_product_site
 from agent.common.web_sources import preamble
 from agent.common.web_sources import screen
-from agent.knowledge.inventory import set_norm_families
+from agent.knowledge.turn_inventory import set_norm_families
 
 INVENTED = SourceHosts(
     title="Lawbase of Ruritania", country="XR", hosts=("law.example.org",), copy_hosts=("mirror.example.net",)
@@ -280,6 +280,21 @@ def test_the_base_shelf_s_documents_are_held_works(invented_source):
     assert [work.designation for work in held if work.where == "knowledge_base"] == ["OIB-Richtlinie 3"]
     assert assess("https://vendor.example.com/media/x.pdf", "OIB-Richtlinie 3 – Hygiene").withheld is not None
     assert assess("https://vendor.example.com/media/x.pdf", "OIB-Richtlinie 2 – Brandschutz") == web_sources.KEEP
+
+
+def test_a_released_file_is_held_under_its_stored_title(invented_source):
+    set_norm_families(
+        [
+            NormFamily(
+                key="3",
+                members=("3",),
+                files=("oib-rl-3-text-80c174ce27a0.pdf",),
+                titles=("OIB-Richtlinie 3, Ausgabe 2023",),
+            )
+        ]
+    )
+    held = web_sources.held_works()
+    assert [work.designation for work in held if work.where == "knowledge_base"] == ["OIB-Richtlinie 3"]
 
 
 LIVE_MIRRORS = [

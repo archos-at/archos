@@ -17,6 +17,7 @@ from public_sources.pdf import MAX_TEXT_CHARS
 from public_sources.pdf import PdfError
 from public_sources.pdf import is_pdf
 from public_sources.pdf import read_pdf
+from public_sources.routing import final_url
 from public_sources.routing import source_transport
 from public_sources.source import Source
 from public_sources.source import get_source
@@ -65,15 +66,29 @@ _BLOCKS = (
     "ul",
 )
 _CHARSET = re.compile(r"charset=[\"']?([\w.:-]+)", re.IGNORECASE)
+_CHARSET_IN_MARKUP = re.compile(
+    r"<\?xml[^>]*?\sencoding\s*=\s*[\"']([\w.:-]+)|<meta[^>]*?\bcharset\s*=\s*[\"']?\s*([\w.:-]+)", re.IGNORECASE
+)
+_MARKUP_HEAD_BYTES = 4096
+
+
+def _charset(content: bytes, content_type: str | None) -> str:
+    if stated := _CHARSET.search(content_type or ""):
+        return stated.group(1)
+    head = "" if _kind(content_type) == "text/plain" else content[:_MARKUP_HEAD_BYTES].decode("latin-1")
+    own = _CHARSET_IN_MARKUP.search(head)
+    return (own.group(1) or own.group(2)) if own else "utf-8"
 
 
 def _decoded(content: bytes, content_type: str | None) -> str:
-    match = _CHARSET.search(content_type or "")
-    charset = match.group(1) if match else "utf-8"
     try:
-        return content.decode(charset, errors="replace")
-    except LookupError:
+        return content.decode(_charset(content, content_type), errors="replace")
+    except LookupError, UnicodeError:
         return content.decode("utf-8", errors="replace")
+
+
+def _kind(content_type: str | None) -> str:
+    return (content_type or "").split(";", 1)[0].strip().lower()
 
 
 class CaptureError(Exception):
@@ -98,7 +113,7 @@ class CapturedPage:
 
 
 def page_text(content: bytes, content_type: str | None) -> str | None:
-    kind = (content_type or "").split(";", 1)[0].strip().lower()
+    kind = _kind(content_type)
     if kind not in _TEXT_TYPES:
         return None
     text = _decoded(content, content_type)
@@ -112,6 +127,7 @@ def page_text(content: bytes, content_type: str | None) -> str | None:
     for element in list(root.iter(*_DROPPED)):
         element.drop_tree()
     for element in root.iter(*_BLOCKS):
+        element.text = "\n" + (element.text or "")
         element.tail = "\n" + (element.tail or "")
     lines = (" ".join(line.split()) for line in root.text_content().splitlines())
     return "\n".join(line for line in lines if line)[:MAX_TEXT_CHARS]
@@ -153,13 +169,13 @@ async def capture_page(
         async with client, client.stream("GET", url, headers={"Accept": ACCEPT}) as response:
             content = await _read_capped(response)
             content_type = response.headers.get("content-type")
-            final_url = str(response.url)
+            reached = final_url(response)
     except EgressRefused as exc:  # a hop off the hosts, or a name that resolves to no public address
         raise CaptureError(str(exc), 403, "egress_refused") from exc
     text, pages, note = await _text_of(content, content_type)
     return CapturedPage(
         url=url,
-        final_url=final_url,
+        final_url=reached,
         content_type=content_type,
         sha256=hashlib.sha256(content).hexdigest(),
         size=len(content),

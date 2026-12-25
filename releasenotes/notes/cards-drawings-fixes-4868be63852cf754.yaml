@@ -1,0 +1,10 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    Cards in answers and counts, room lists and buildable areas read from your
+    plans no longer go wrong without saying so, for instance by dropping a card,
+    a room, a setback or the thousands of a printed area. A document card keeps
+    file names with underscores and office-library files, and says when the
+    file search is unavailable instead of reporting the file as missing.

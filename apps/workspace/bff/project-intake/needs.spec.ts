@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  */
@@ -127,6 +128,12 @@ describe('computeNeeds', () => {
     expect(found.has('construction_method@bldg1')).toBe(false)
     expect(found.get('escape_level_m@bldg1')?.state).toBe('suggested')
     expect(found.get('gfa_above_ground@bldg1')?.state).toBe('open')
+  })
+
+  it('shows the value of a confirmed input, so a reader can compare a document with it', () => {
+    const found = byKey(needs(profileWith({ ...building, 'escape_level_m@bldg1': 14 })))
+    expect(found.get('escape_level_m@bldg1')).toMatchObject({ state: 'confirmed', display: '14 m' })
+    expect(found.get('gfa_above_ground@bldg1')?.display).toBeUndefined()
   })
 
   it('keeps a confirmed building class input as confirmed, never decisive, after every other need', () => {

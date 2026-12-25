@@ -1,10 +1,7 @@
-// @disk-inputs: ../../docs/technical-reference/answer-feedback-export.md
 /**
  * @vitest-environment node
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { feedbackExportCopy } from '@/i18n/namespaces/feedback-export'
 import { platformCopy } from '@/i18n/namespaces/platform'
@@ -68,26 +65,6 @@ describe('the dictionary', () => {
         expect(dictionary.feedbackExport.formats[column.format], column.key).toBeTruthy()
       }
     }
-  })
-})
-
-describe('docs/technical-reference/answer-feedback-export.md', () => {
-  const doc = readFileSync(join(process.cwd(), '..', '..', 'docs', 'technical-reference', 'answer-feedback-export.md'), 'utf8')
-
-  const tableKeys = (heading: string): string[] => {
-    const start = doc.indexOf(`## ${heading}`)
-    expect(start, heading).toBeGreaterThan(-1)
-    const rest = doc.slice(start + heading.length + 3)
-    const section = rest.slice(0, rest.search(/\n## /) === -1 ? undefined : rest.search(/\n## /))
-    return [...section.matchAll(/^\| `([a-z0-9_]+)` \|/gm)].map((match) => match[1])
-  }
-
-  it('lists the vote columns the code defines, in the same order', () => {
-    expect(tableKeys('Vote columns')).toEqual(voteKeys)
-  })
-
-  it('lists the weekly columns the code defines, in the same order', () => {
-    expect(tableKeys('Weekly columns')).toEqual(weekKeys)
   })
 })
 

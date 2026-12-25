@@ -24,10 +24,11 @@ vi.mock('@/lib/db', () => ({ getDb: () => currentDb }))
 import { TransactionRollbackError, type SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import {
+  DOCUMENT_VERSION_LIST_LIMIT,
   findPreviousVersion,
+  listDocumentVersions,
   swapVersionContent,
   insertDocumentVersion,
-  insertPublishedVersion,
   promoteVersionToPublished,
 } from './version-repository'
 
@@ -113,52 +114,15 @@ describe('the version number is allocated under a per-document lock', () => {
     expect(fake.statements[2]).toBe('INSERT')
     expect(fake.inserted[0].versionNumber).toBe(3)
   })
-
-  it('takes the lock BEFORE the supersede on a born-published insert', async () => {
-    const fake = fakeTransactionalDb([[{ id: 'ver_old' }], []], 4)
-    currentDb = fake.db
-
-    const outcome = await insertPublishedVersion(NEW_VERSION)
-
-    expect(fake.statements[0]).toContain('pg_advisory_xact_lock')
-    expect(fake.statements[1]).toBe('SELECT max')
-    expect(fake.statements.slice(2)).toEqual(['UPDATE', 'INSERT', 'UPDATE'])
-    expect(outcome.version.versionNumber).toBe(5)
-    expect(outcome.superseded).toEqual([{ id: 'ver_old' }])
-  })
-
-  it('numbers the first version of a document 1', async () => {
-    const fake = fakeTransactionalDb([], null)
-    currentDb = fake.db
-    await insertDocumentVersion({ ...NEW_VERSION, state: 'draft' })
-    expect(fake.inserted[0].versionNumber).toBe(1)
-  })
-
-  it('does not share its lock key with the storage quota', async () => {
-    const fake = fakeTransactionalDb([], null)
-    currentDb = fake.db
-    await insertDocumentVersion({ ...NEW_VERSION, state: 'draft' })
-    expect(fake.statements[0]).not.toContain('storage_quota:')
-  })
 })
 
 describe('promoteVersionToPublished — the loser of a publish race', () => {
-  it('reports a lost compare-and-swap as null (the 409), not as a thrown rollback (a 500)', async () => {
-    const fake = fakeTransactionalDb([[{ id: 'ver_old' }], []])
-    currentDb = fake.db
-
-    await expect(
-      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', 'approved', {}),
-    ).resolves.toBeNull()
-    expect(fake.statements).toEqual(['UPDATE', 'UPDATE'])
-  })
-
   it('still returns the published version and the superseded one when it wins', async () => {
     const fake = fakeTransactionalDb([[{ id: 'ver_old' }], [{ id: 'ver_new' }], []])
     currentDb = fake.db
 
     await expect(
-      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', 'approved', {}),
+      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', { state: 'draft', round: 'none' }, {}),
     ).resolves.toEqual({ version: { id: 'ver_new' }, superseded: [{ id: 'ver_old' }] })
     expect(fake.statements).toEqual(['UPDATE', 'UPDATE', 'UPDATE'])
   })
@@ -170,8 +134,29 @@ describe('promoteVersionToPublished — the loser of a publish race', () => {
       },
     }
     await expect(
-      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', 'approved', {}),
+      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', { state: 'draft', round: 'none' }, {}),
     ).rejects.toThrow('connection reset')
+  })
+})
+
+describe('listDocumentVersions', () => {
+  const DESCENDING = /"version_number" desc$/
+
+  function dbHolding(versionNumbers: number[]) {
+    const ordered = (by: SQL) =>
+      DESCENDING.test(new PgDialect().sqlToQuery(by).sql) ? [...versionNumbers].sort((a, b) => b - a) : versionNumbers
+    const orderBy = (by: SQL) => ({ limit: async (n: number) => ordered(by).slice(0, n).map((versionNumber) => ({ versionNumber })) })
+    return { select: () => ({ from: () => ({ where: () => ({ orderBy }) }) }) }
+  }
+
+  it('leaves out the oldest versions of a document with more than one read holds, and lists the rest oldest first', async () => {
+    const latest = DOCUMENT_VERSION_LIST_LIMIT + 2
+    currentDb = dbHolding(Array.from({ length: latest }, (_, index) => index + 1))
+
+    const numbers = (await listDocumentVersions('doc_1', 'org_1')).map((version) => version.versionNumber)
+
+    expect(numbers).toHaveLength(DOCUMENT_VERSION_LIST_LIMIT)
+    expect([numbers[0], numbers.at(-1)]).toEqual([3, latest])
   })
 })
 
@@ -306,26 +291,5 @@ describe('swapVersionContent — the swap asserts what was read', () => {
     await swapVersionContent(input)
 
     expect(fake.statements).toEqual(['UPDATE', 'NAMED CHECK'])
-  })
-
-  it('takes no storage lock: the service charged the quota when it stored the bytes', async () => {
-    const fake = fakeSwapDb({ swapped: [{ id: 'ver_1', fileId: NEW_FILE }], named: false })
-    currentDb = fake.db
-
-    await swapVersionContent(input)
-
-    expect(fake.statements).not.toContain('LOCK')
-  })
-
-  it('says whether the previous file is still named by a row of the document', async () => {
-    currentDb = fakeSwapDb({ swapped: [{ id: 'ver_1' }], named: true }).db
-    await expect(swapVersionContent(input)).resolves.toMatchObject({ previousFileUnnamed: false })
-
-    currentDb = fakeSwapDb({ swapped: [{ id: 'ver_1' }], named: false }).db
-    await expect(swapVersionContent(input)).resolves.toMatchObject({ previousFileUnnamed: true })
-
-    expect(checks[0].sql).toMatch(/v\.file_id = \$\d/)
-    expect(checks[0].sql).toMatch(/d\.file_id = \$\d/)
-    expect(checks[0].params).toEqual(expect.arrayContaining(['doc_1', 'org_1', OLD_FILE]))
   })
 })

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.browse import _LIST_FILES_DESCRIPTION
 from knowledge_layer.browse import MAX_TREE_CARDS
 from knowledge_layer.browse import ListFilesConfig
 from knowledge_layer.browse import file_rows
@@ -15,9 +15,9 @@ from knowledge_layer.browse import select_files
 from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(name: str, folder: str | None = None, **extra) -> AvailableDocument:
@@ -66,11 +66,6 @@ def test_types_untyped_and_pages_with_unknowns():
     assert "Dokumentart: Grundriss 2 · untyped 1" in text
 
 
-def test_no_page_line_while_no_count_is_stored():
-    text = render_tree(list(_cards([_doc("a.pdf", "E")]).values()), total_rows=1)
-    assert "page" not in text
-
-
 def test_dates_and_the_newest_document():
     card = _cards([_doc("a.pdf", "E", added_at="2026-05-04"), _doc("b.pdf", "E", added_at="2026-06-12T10:00:00")])["E"]
     assert (card.first_added, card.last_added) == ("2026-05-04", "2026-06-12")
@@ -86,15 +81,19 @@ def test_current_revision_from_a_name_series():
 def test_current_revision_from_a_title_block_beats_the_name():
     facts_a = {"document_number": "A-101", "revision": "A", "revision_date": "2026-01-01"}
     facts_b = {"document_number": "A-101", "revision": "B", "revision_date": "2026-02-03"}
+    card = _cards([_doc("Plan neu.pdf", "E", revision_facts=facts_b), _doc("Plan.pdf", "E", revision_facts=facts_a)])[
+        "E"
+    ]
+    assert card.current == ("Plan neu.pdf (Index B, Stand 03.02.2026; by Plankopf) replaces Plan.pdf",)
+
+
+def test_a_shared_number_whose_names_clash_claims_no_current_revision():
+    facts_a = {"document_number": "501", "revision": "A"}
+    facts_b = {"document_number": "501", "revision": "B"}
     card = _cards(
-        [_doc("Plan neu.pdf", "E", revision_facts=facts_b), _doc("Plan alt.pdf", "E", revision_facts=facts_a)]
+        [_doc("Statik 501.pdf", "E", revision_facts=facts_b), _doc("Architektur 501.pdf", "E", revision_facts=facts_a)]
     )["E"]
-    assert card.current == ("Plan neu.pdf (Index B, Stand 03.02.2026; by Plankopf) replaces Plan alt.pdf",)
-
-
-def test_current_revision_from_a_persons_confirmation():
-    card = _cards([_doc("alt.pdf", "E", superseded_by="neu.pdf"), _doc("neu.pdf", "E")])["E"]
-    assert card.current == ("neu.pdf (confirmed) replaces alt.pdf",)
+    assert card.current == ()
 
 
 def test_a_confirmed_chain_has_one_current_revision():
@@ -155,11 +154,7 @@ def test_an_empty_selection_says_so():
 
 def test_a_file_row_shows_its_page_count():
     text = render_listing(select_files(file_rows([_doc("a.pdf", page_count=3), _doc("b.pdf", page_count=1)])))
-    assert "3 pages" in text and "1 page " in text.replace("1 page ·", "1 page ")
-
-
-def test_the_description_teaches_the_tree_view():
-    assert 'view="tree"' in _LIST_FILES_DESCRIPTION
+    assert "3 pages" in text and re.search(r"\b1 page\b(?!s)", text)
 
 
 @pytest.fixture
@@ -194,6 +189,49 @@ class TestTheTool:
         assert "E/  1 document" in text and "E/P/  1 document" in text
         assert "2 documents" not in text and "Gehalt" not in text
         assert "Gehalt" not in await self._call(view="tree")
+
+
+@pytest.fixture
+def two_shelves(monkeypatch):
+    monkeypatch.setattr(
+        "agent.knowledge.scoping.get_scoped_collections_from_context",
+        lambda: [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("office_1", Shelf.OFFICE_SHELF)],
+    )
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
+    office = {"collection": "office_1", "shelf": "office_shelf"}
+    set_turn_documents(
+        [
+            _doc("Einreichplan.pdf", "Pläne"),
+            AvailableDocument(file_name="Vorlage.pdf", folder_path="Pläne", **office),
+            AvailableDocument(file_name="Leitfaden.pdf", folder_path="Normen", **office),
+        ]
+    )
+    yield
+    set_turn_documents(None)
+
+
+class TestEveryEntrySaysItsShelf:
+    async def _call(self, **kwargs) -> str:
+        return await TestTheTool()._call(**kwargs)
+
+    async def test_the_tree_groups_its_cards_under_one_heading_per_shelf(self, two_shelves):
+        text = await self._call(view="tree")
+        project, office = (
+            text.index('Shelf Projektwissen (`shelf="project"`): 1 document'),
+            text.index('Shelf Bürobibliothek (`shelf="office_shelf"`): 2 documents'),
+        )
+        assert "grouped by shelf" in text
+        assert "Einreichplan.pdf" in text[project:office] and "Vorlage.pdf" not in text[project:office]
+        assert "Vorlage.pdf" in text[office:] and "Leitfaden.pdf" in text[office:]
+
+    async def test_one_shelf_asked_for_has_no_shelf_headings(self, two_shelves):
+        text = await self._call(view="tree", shelf="office_shelf")
+        assert "Shelf " not in text and "Vorlage.pdf" in text and "Einreichplan.pdf" not in text
+
+    async def test_every_file_line_names_its_shelf(self, two_shelves):
+        text = await self._call()
+        assert "- Einreichplan.pdf · Shelf: Projektwissen · Folder: Pläne" in text
+        assert "- Vorlage.pdf · Shelf: Bürobibliothek · Folder: Pläne" in text
 
 
 @pytest.mark.parametrize("raw", [7, "7", " 7 ", 7.0, 0, -3, "", None, "sieben", True, False])

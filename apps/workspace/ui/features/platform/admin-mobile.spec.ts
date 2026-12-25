@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/app/(shell)/organization/**, app/app/(shell)/platform/**, app/app/(shell)/profile/**, ui/components/charts/**, ui/features/budgets/**, ui/features/organization/**, ui/features/platform/**
 
 import { describe, expect, it } from 'vitest'
@@ -14,9 +15,8 @@ const ADMIN_DIRS = [
   'app/app/(shell)/profile',
 ]
 
-const ADMIN_FILES = srcEntries()
+const ADMIN_FILES = srcEntries(process.cwd(), ADMIN_DIRS)
   .filter((key) => key.endsWith('.tsx') && !key.endsWith('.spec.tsx'))
-  .filter((key) => ADMIN_DIRS.some((dir) => key.startsWith(`${dir}/`)))
   .map((key) => ({ key, source: parseSource(srcPath(key)) }))
 
 type Opening = ts.JsxOpeningElement | ts.JsxSelfClosingElement

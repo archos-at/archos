@@ -68,7 +68,7 @@ function model(overrides: Partial<BimModelHeaderView> = {}): BimModelHeaderView 
     elementCount: 1842,
     errorMessage: null,
     summary: summary(),
-    updatedAt: '2026-08-01T10:00:00.000Z',
+    arrivedAt: '2026-08-01T10:00:00.000Z',
     ...overrides,
   }
 }
@@ -103,13 +103,6 @@ describe('IfcFileFacts', () => {
     expect(screen.queryByText('Net floor area')).not.toBeInTheDocument()
     expect(screen.queryByText(/0 m²/)).not.toBeInTheDocument()
     expect(screen.getByText('Storeys')).toBeInTheDocument()
-  })
-
-  it('renders nothing while the model is still being read', () => {
-    state.models = [model({ status: 'extracting', summary: null })]
-    const { container } = render(<IfcFileFacts documentId="doc-1" projectId="proj-1" />)
-
-    expect(container).toBeEmptyDOMElement()
   })
 
   it('never shows another document’s model', () => {

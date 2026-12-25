@@ -1,4 +1,18 @@
-import { AGENT_DOMAINS, type AgentOperation, type OperationExample } from '../operation'
+import {
+  AGENT_DOMAINS,
+  type AgentOperation,
+  type DoorOperation,
+  OFFICE_SHELF,
+  type OperationExample,
+} from '../operation'
+import {
+  MERGED_OPERATIONS,
+  type MergedOperationName,
+  VARIANTS_OF_ROUTES,
+  type VariantRouteName,
+  findMergedOperation,
+  variantOfRoute,
+} from './merged'
 import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
@@ -6,21 +20,29 @@ import { bimOperations } from './bim'
 import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
+import { crossProjectOperations } from './cross-project'
+import { connectorOperations } from './connectors'
 import { conversationsOperations } from './conversations'
+import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
+import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
 import { mailTopicOperations } from './mail-topics'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
+import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
+import { pageOperations } from './pages'
+import { versionDraftOperations } from './version-drafts'
 import { annotationPhotoOperations } from './annotation-photos'
 import { modelMarkOperations } from './model-marks'
 import { reviewGuestOperations } from './review-guests'
@@ -29,53 +51,24 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { reviewMeetingOperations } from './review-meetings'
 import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
+import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
-export type OperationName = (
-  | typeof projectsOperations
-  | typeof documentsOperations
-  | typeof savedSearchOperations
-  | typeof foldersOperations
-  | typeof binOperations
-  | typeof mailOperations
-  | typeof mailTopicOperations
-  | typeof reviewOperations
-  | typeof annotationPhotoOperations
-  | typeof reviewGuestOperations
-  | typeof sheetRevisionOperations
-  | typeof drawingReviewOperations
-  | typeof documentRoomOperations
-  | typeof reviewMeetingOperations
-  | typeof sitePhotoOperations
-  | typeof conversationsOperations
-  | typeof consultOperations
-  | typeof collaborationOperations
-  | typeof tasksOperations
-  | typeof skillsOperations
-  | typeof knowledgeOperations
-  | typeof baseKnowledgeOperations
-  | typeof baseKnowledgeTimeOperations
-  | typeof knowledgeContextOperations
-  | typeof bimOperations
-  | typeof modelMarkOperations
-  | typeof organizationOperations
-  | typeof releaseNotesOperations
-  | typeof platformOperations
-  | typeof platformKnowledgeOperations
-  | typeof platformSkillOperations
-  | typeof platformSourceOperations
-)[number]['name']
-
-const unordered: readonly AgentOperation[] = [
+const unordered = [
   ...projectsOperations,
+  ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
+  ...projectIssueOperations,
   ...foldersOperations,
   ...binOperations,
+  ...personalShelfOperations,
   ...mailOperations,
   ...mailTopicOperations,
   ...reviewOperations,
+  ...versionDraftOperations,
+  ...pageOperations,
   ...annotationPhotoOperations,
   ...reviewGuestOperations,
   ...sheetRevisionOperations,
@@ -84,7 +77,9 @@ const unordered: readonly AgentOperation[] = [
   ...reviewMeetingOperations,
   ...sitePhotoOperations,
   ...conversationsOperations,
+  ...connectorOperations,
   ...consultOperations,
+  ...crossProjectOperations,
   ...collaborationOperations,
   ...tasksOperations,
   ...skillsOperations,
@@ -95,19 +90,34 @@ const unordered: readonly AgentOperation[] = [
   ...bimOperations,
   ...modelMarkOperations,
   ...organizationOperations,
+  ...organizationInvitationOperations,
+  ...designSystemOperations,
   ...releaseNotesOperations,
   ...platformOperations,
   ...platformKnowledgeOperations,
   ...platformSkillOperations,
   ...platformSourceOperations,
-]
+] as const satisfies readonly AgentOperation[]
 
-export const AGENT_OPERATIONS: readonly AgentOperation[] = [...unordered].sort(
+export type OperationName = (typeof unordered)[number]['name']
+
+export const AGENT_OPERATIONS: readonly AgentOperation[] = [...(unordered as readonly AgentOperation[])].sort(
   (a, b) =>
     AGENT_DOMAINS.indexOf(a.domain) - AGENT_DOMAINS.indexOf(b.domain) || a.name.localeCompare(b.name),
 )
 
 const byName = new Map(AGENT_OPERATIONS.map((op) => [op.name, op]))
+
+export type DoorOperationName = Exclude<OperationName, VariantRouteName> | MergedOperationName
+
+export const DOOR_OPERATIONS: readonly DoorOperation[] = [
+  ...AGENT_OPERATIONS.filter((op) => !VARIANTS_OF_ROUTES.has(op.name)),
+  ...MERGED_OPERATIONS,
+].sort(
+  (a, b) =>
+    AGENT_DOMAINS.indexOf(a.domain) - AGENT_DOMAINS.indexOf(b.domain) || a.name.localeCompare(b.name),
+)
+
 
 export interface RenamedWithInput {
   readonly to: string
@@ -128,7 +138,7 @@ function documentSearchInput(given: OperationExample): OperationExample {
   }
 }
 
-// Remove after the December 2026 release (2026-12-31), with `RENAMED_BACKEND_OPERATIONS` in `policy.ts`.
+// Old names, with `RENAMED_BACKEND_OPERATIONS` in `policy.ts`: drop after release 2026-W53.
 export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInput>> = {
   'job-list': 'task-list',
   'job-get': 'task-get',
@@ -141,8 +151,6 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
   'task-review': 'task-run-review',
   'run-get': 'task-run-get',
   'run-cancel': 'task-run-cancel',
-  'run-document-add': 'task-run-document-add',
-  'run-write-now': 'task-run-write-now',
   'document-quarantine-release': 'document-quarantine-allow',
   'document-quarantine-release-request': 'document-quarantine-allow-request',
   'project-document-list': 'document-list',
@@ -171,6 +179,30 @@ export function renamedTo(name: string): string | undefined {
   return typeof renamed === 'string' ? renamed : renamed?.to
 }
 
+export function findDoorOperation(name: string): DoorOperation | undefined {
+  return findMergedOperation(name) ?? findOperation(name)
+}
+
+export interface DoorCall {
+  readonly name: string
+  readonly input: Readonly<Record<string, string>>
+}
+
+export function doorCallOf(route: string): DoorCall {
+  const of = variantOfRoute(route)
+  const merged = of && findMergedOperation(of.operation)
+  if (!of || !merged) return { name: route, input: {} }
+  const input: Record<string, string> = { [merged.discriminator]: of.variant }
+  if (of.shelf === 'office') input.shelf = OFFICE_SHELF
+  return { name: merged.name, input }
+}
+
+export function doorNameOf(route: string): string {
+  const { name, input } = doorCallOf(route)
+  const values = Object.entries(input).map(([key, value]) => ` \`${key}: ${value}\``)
+  return `${name}${values.join('')}`
+}
+
 export function findOperation(name: string): AgentOperation | undefined {
   const current = byName.get(name)
   if (current) return current
@@ -179,3 +211,15 @@ export function findOperation(name: string): AgentOperation | undefined {
   const op = byName.get(renamed.to)
   return op && { ...op, inputDefaults: renamed.input, ...(renamed.rewrite ? { rewriteInput: renamed.rewrite } : {}) }
 }
+
+export {
+  MERGED_OPERATIONS,
+  isVariantRoute,
+  routeNamesOf,
+  findMergedOperation,
+  variantKeyOfRoute,
+  variantOfRoute,
+  type MergedOperationName,
+  type VariantKey,
+  type VariantRouteName,
+} from './merged'

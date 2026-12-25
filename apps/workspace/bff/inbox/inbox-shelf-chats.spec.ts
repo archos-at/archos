@@ -9,10 +9,10 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { InboxItem } from '@/lib/db/schema/inbox'
 
 vi.mock('@/lib/conversations/shelf-titles', () => ({
-  shelfChatsHiddenFromAgent: vi.fn(async (_org: string, _user: string, ids: string[]) => new Set(ids.filter((id) => id.startsWith('s_shelf')))),
+  personalUseChatsHiddenFromAgent: vi.fn(async (_org: string, _user: string, ids: string[]) => new Set(ids.filter((id) => id.startsWith('s_shelf')))),
 }))
 
-import { shelfChatsHiddenFromAgent } from '@/lib/conversations/shelf-titles'
+import { personalUseChatsHiddenFromAgent } from '@/lib/conversations/shelf-titles'
 import { rowsAboutShelfChatsHiddenFromAgent } from './inbox-shelf-chats'
 
 const session = { organizationId: 'org_1', userId: 'user_me' } as AuthorizedSession
@@ -28,6 +28,6 @@ describe('rowsAboutShelfChatsHiddenFromAgent', () => {
     ]
 
     expect(await rowsAboutShelfChatsHiddenFromAgent(session, rows)).toEqual(new Set(['on_chat', 'names_chat']))
-    expect(shelfChatsHiddenFromAgent).toHaveBeenCalledWith('org_1', 'user_me', ['s_shelf_1', 's_shelf_2', 's_plain'])
+    expect(personalUseChatsHiddenFromAgent).toHaveBeenCalledWith('org_1', 'user_me', ['s_shelf_1', 's_shelf_2', 's_plain'])
   })
 })

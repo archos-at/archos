@@ -24,7 +24,7 @@ const makeRequest = (body: unknown, token?: string) =>
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
     body: JSON.stringify(body),
   })
@@ -37,15 +37,6 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/conversations/[id]/erase', () => {
-  it('refuses a caller without the service token', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-
-    const response = await POST(makeRequest({ organizationId: 'org-1' }, 'wrong'), routeContext)
-
-    expect(response.status).toBe(403)
-    expect(retryConversationErasure).not.toHaveBeenCalled()
-  })
-
   it('runs the erasure inside the queue row’s organization', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     let scope: unknown

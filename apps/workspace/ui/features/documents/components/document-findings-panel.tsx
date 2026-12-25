@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect } from 'react'
 import { FileSearch } from 'lucide-react'
+import { onceStill } from '@/components/motion/once-still'
 import { useTranslations } from '@/i18n'
 import { dossierCopy } from '@/i18n/namespaces/dossier'
 import { COVERAGE_REASONS } from '@/lib/documents/dossier'
@@ -124,6 +125,8 @@ export function useOpenOnFindingsLink(shown: boolean, collapsed: boolean, onColl
       onCollapsedChange(false)
       return
     }
-    document.getElementById(DOCUMENT_FINDINGS_ANCHOR)?.scrollIntoView({ block: 'start' })
+    const findings = document.getElementById(DOCUMENT_FINDINGS_ANCHOR)
+    if (!findings) return
+    return onceStill(findings.closest('[data-slot="collapsible-content"]') ?? findings, () => findings.scrollIntoView({ block: 'start' }))
   }, [shown, collapsed, onCollapsedChange])
 }

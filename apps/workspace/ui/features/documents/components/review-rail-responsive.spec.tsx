@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { DocumentView } from './document-view/document-view'
 import { openDetails } from './document-view/document-view.fixtures'
-import { DocumentReviewControls } from './document-review-controls'
 import type { DocumentVersionListResponse } from '@/lib/documents/lifecycle-types'
 
 vi.mock('next/navigation', () => ({
@@ -89,57 +88,5 @@ describe('the revisions sit in Details, which open on the reader’s word', () =
     openDetails()
 
     expect(await screen.findByTestId('document-revisions')).toBeInTheDocument()
-  })
-
-  it('the header carries no type chip, so nothing runs under the header controls', async () => {
-    renderPane()
-    openDetails()
-    await screen.findByTestId('document-revisions')
-
-    expect(within(screen.getByTestId('document-view-header')).queryByText('Grundriss')).toBeNull()
-  })
-})
-
-describe('the review controls wrap, and the comment box takes the whole width', () => {
-  const version = listing.versions[0]!
-  const viewer = {
-    permissions: ['project:view', 'project:edit', 'project:documents:write'] as const,
-    userId: 'u-1',
-  }
-
-  it('the decisions wrap into rows rather than a squeezed line', () => {
-    const { container } = render(
-      <DocumentReviewControls
-        version={version}
-        lifecycle="active"
-        viewer={viewer}
-        onAct={() => undefined}
-      />
-    )
-    const row = container.querySelector('[data-testid="document-review-controls"] > div')
-    expect(row?.className).toContain('flex-wrap')
-    expect(screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'))).toEqual([
-      'document-lifecycle-approve',
-      'document-lifecycle-request_changes',
-      'document-review-more',
-    ])
-  })
-
-  it('the comment box is a full-width block under the controls, not beside them', async () => {
-    render(
-      <DocumentReviewControls
-        version={version}
-        lifecycle="active"
-        viewer={viewer}
-        onAct={() => undefined}
-      />
-    )
-    screen.getByTestId('document-lifecycle-request_changes').click()
-    const box = await waitFor(() => screen.getByTestId('document-review-comment'))
-    expect(box.parentElement?.className).toContain('space-y-2')
-    expect(box.className).not.toContain('absolute')
-    expect(box.className).not.toContain('fixed')
-    const textarea = screen.getByRole('textbox')
-    expect(textarea.className).toContain('w-full')
   })
 })

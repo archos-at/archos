@@ -22,14 +22,17 @@ from langchain_core.messages import ToolMessage
 from agent.common.focus_file import set_turn_intent
 from agent.common.source_kinds import Shelf
 from agent.common.stored_file import StoredFile
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import with_facts
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
 from agent.knowledge import restricted_use as ru
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 PROJ = "proj_11111111-1111-1111-1111-111111111111"
 R = PROJ + "_rabcdefabcdef"
@@ -126,11 +129,9 @@ def use(monkeypatch):
 
 
 async def _round(run, name: str) -> tuple[ToolMessage, list[Any]]:
-
-    async def execute(_request):
-        return ToolMessage(content=await run(), tool_call_id="call-1", name=name)
-
-    message = await ru.report_collections_read(None, execute)
+    with collecting_facts() as facts:
+        content = await run()
+    message = ToolMessage(content=content, tool_call_id="call-1", name=name, artifact=with_facts(None, facts))
     return message, await ru.admit_tool_results([message])
 
 
@@ -211,7 +212,7 @@ async def test_view_image_result_of_a_restricted_folder_the_turn_may_not_draw_on
 async def test_read_passage_does_not_confirm_a_hidden_document_has_no_such_page(scope, use):
     text = await _read(document=SALARIES, page=99)
 
-    assert "carries no passage" not in text and "is registered" not in text
+    assert "No passage at" not in text and "is registered" not in text
     assert "No document in scope is named" in text
 
 
@@ -220,7 +221,7 @@ async def test_read_passage_says_no_such_page_once_the_folder_was_admitted(scope
 
     text = await _read(document=SALARIES, page=99)
 
-    assert "carries no passage" in text
+    assert "No passage at" in text
 
 
 async def test_read_passage_reports_a_restricted_passage_and_it_is_admitted(scope, use):
@@ -228,7 +229,7 @@ async def test_read_passage_reports_a_restricted_passage_and_it_is_admitted(scop
 
     message, admitted = await _round(lambda: _read(document=SALARIES, page=1), "read_passage")
 
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
     assert use.asked == [[R]] and use.confined is True
     assert "182.000" in admitted[0].content
 
@@ -244,7 +245,7 @@ async def test_read_passage_withholds_a_restricted_passage_the_bff_refuses(scope
 
 async def test_exact_search_reports_every_collection_its_match_table_names(monkeypatch):
     from knowledge_layer.browse import exact as browse_exact
-    from knowledge_layer.browse import tool as browse
+    from knowledge_layer.browse import phrase_pattern
 
     class _Retriever:
         async def find_text(self, collection, pattern, *, filters, limit):
@@ -257,11 +258,11 @@ async def test_exact_search_reports_every_collection_its_match_table_names(monke
     entries = [ScopedCollection(PROJ, Shelf.PROJECT), ScopedCollection(R, Shelf.PROJECT)]
 
     async def run():
-        return await browse_exact._search(_Retriever(), entries, ["Gehalt"], browse.phrase_pattern(["Gehalt"]), {})
+        return await browse_exact._search(_Retriever(), entries, ["Gehalt"], phrase_pattern(["Gehalt"]), {})
 
     message, _ = await _round(run, "knowledge_search")
 
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
 
 
 def _no_passages(*_args, **_kwargs) -> str:
@@ -269,9 +270,9 @@ def _no_passages(*_args, **_kwargs) -> str:
 
 
 def test_a_failed_restricted_collection_is_never_named_in_a_message():
-    from knowledge_layer.browse import tool as browse
+    from knowledge_layer.browse.messages import search_failed_message
 
-    text = browse.search_failed_message(["Gehalt"], [PROJ, R])
+    text = search_failed_message(["Gehalt"], [PROJ, R])
 
     assert R not in text and PROJ in text
 
@@ -290,7 +291,7 @@ def image_tool(monkeypatch):
 
     asked: list[tuple[str, str]] = []
 
-    async def _resolve(collection, file_name, organization_id=None, document_id=None):
+    async def _resolve(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         asked.append((collection, file_name))
         return StoredFile(ORGANISATION, FILE_ID)
 
@@ -300,7 +301,8 @@ def image_tool(monkeypatch):
     monkeypatch.setattr(vi, "try_consume_image_view", lambda *_kind: True)
 
     async def view(*, file_name: str, collection: str):
-        return await vi.view_image(file_name, 1, collection)
+        result = await vi.render_view(file_name, 1, collection)
+        return result.blocks() if isinstance(result, vi.View) else result
 
     view.asked = asked  # type: ignore[attr-defined]
     return view
@@ -349,7 +351,7 @@ async def test_view_image_of_a_drawable_restricted_folder_is_reported_and_admitt
     message, admitted = await _round(lambda: image_tool(file_name="Gehalt.png", collection=R), "look")
 
     assert image_tool.asked == [(R, "Gehalt.png")]
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
     assert use.asked == [[R]] and use.confined is True
     assert admitted[0].content[1]["type"] == "image_url"
 
@@ -360,7 +362,7 @@ async def test_view_image_reaches_an_open_collection_in_scope_without_admitting_
     message, admitted = await _round(lambda: image_tool(file_name="plan.png", collection=PROJ), "look")
 
     assert image_tool.asked == [(PROJ, "plan.png")]
-    assert ru.collections_read(message) == {PROJ}
+    assert facts_of(message).collections == [PROJ]
     assert use.asked == [] and admitted[0] is message
 
 
@@ -380,12 +382,12 @@ async def test_the_lookup_echoes_the_turns_signed_envelope(monkeypatch):
     monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: ("ZW52ZWxvcGU", "c2ln"))
 
     assert await locate(PROJ, "plan.png", ORGANISATION) == StoredFile(ORGANISATION, FILE_ID, {"fileId": FILE_ID})
-    assert seen[-1]["x-grid-request-context"] == "ZW52ZWxvcGU"
-    assert seen[-1]["x-grid-request-context-sig"] == "c2ln"
+    assert seen[-1]["x-request-context"] == "ZW52ZWxvcGU"
+    assert seen[-1]["x-request-context-sig"] == "c2ln"
 
     monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: (None, None))
     await locate(PROJ, "plan.png", ORGANISATION)
-    assert "x-grid-request-context" not in seen[-1]
+    assert "x-request-context" not in seen[-1]
 
 
 async def test_the_lookup_carries_the_revision_the_bff_names(monkeypatch):
@@ -480,3 +482,63 @@ async def test_list_files_says_meine_ablage_is_closed_where_the_turn_may_not_dra
 
     assert "Meine Ablage is not read in this conversation" in message.content
     assert NOTES not in message.content and use.asked == []
+
+
+@pytest.mark.parametrize("narrowing", [{"file_name": NOTES}, {"folder": "Wettbewerb"}])
+async def test_the_exact_search_narrows_meine_ablage_to_the_file_or_folder_named(
+    personal_scope, personal_use, monkeypatch, narrowing
+):
+    from knowledge_layer.browse import exact_search
+
+    async def _filed(collection):
+        return [AvailableDocument(file_name=NOTES, folder_path="Wettbewerb")] if collection == PERSONAL else []
+
+    monkeypatch.setattr("agent.knowledge.get_available_documents_async", _filed)
+    monkeypatch.setattr(importlib.import_module("knowledge_layer.search.results"), "format_results", _no_passages)
+    monkeypatch.setattr(
+        importlib.import_module("knowledge_layer.read_passage.tool"), "_passage_result", lambda chunks, query: None
+    )
+    asked: list[tuple[str, dict[str, Any]]] = []
+
+    class _Retriever:
+        async def find_text(self, collection, pattern, *, filters, limit):
+            asked.append((collection, filters))
+            return [_chunk(collection, content="Traufhoehe 9,5 m")]
+
+    entries = [ScopedCollection("s_c", Shelf.SESSION), ScopedCollection(PERSONAL, Shelf.PERSONAL)]
+    message, _ = await _round(
+        lambda: exact_search(
+            entries,
+            "Traufhoehe",
+            search_config=KnowledgeRetrievalConfig(),
+            retriever=_Retriever(),
+            shelf="personal",
+            **narrowing,
+        ),
+        "knowledge_search",
+    )
+
+    assert "No file in scope" not in message.content
+    assert [collection for collection, _ in asked] == [PERSONAL]
+    assert personal_use.asked == [[PERSONAL]]
+
+
+async def test_the_exact_search_names_no_meine_ablage_file_the_turn_may_not_draw_on(personal_scope, use):
+    from knowledge_layer.browse import exact_search
+
+    use.drawable = set()
+    entries = [ScopedCollection(PERSONAL, Shelf.PERSONAL)]
+
+    message, _ = await _round(
+        lambda: exact_search(
+            entries,
+            "Traufhoehe",
+            search_config=KnowledgeRetrievalConfig(),
+            retriever=None,
+            shelf="personal",
+            file_name=NOTES,
+        ),
+        "knowledge_search",
+    )
+
+    assert "No file in scope" in message.content and use.asked == []

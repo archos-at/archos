@@ -115,7 +115,7 @@ function applicabilityWords(use: EditionUse): string {
     return applicability.basis.length > 0 ? `; applies to this project by its building's ${facts(applicability.basis)}` : '; applies to this project'
   }
   return applicability.open.length > 0
-    ? `; applies only if the building's ${facts(applicability.open)} put it in scope, which the project does not state yet`
+    ? `; applies only if the building's ${facts(applicability.open)} put it in scope, which nobody has confirmed for the project yet`
     : "; whether its scope covers this project is not settled: it needs a person's check"
 }
 
@@ -135,9 +135,15 @@ const inForceWords = (notes: UseNotes | undefined): string =>
   notes?.freshness === 'newer_known' || notes?.freshness === 'superseded' ? 'in force by the records' : 'in force'
 
 export function routeAddressOf(graph: KnowledgeGraph, step: RouteStep): string | null {
-  const work = graph.works.get(step.workId)
+  return provisionAddressOf(graph.works.get(step.workId), step.provision)
+}
+
+export function provisionAddressOf(
+  work: { designation: string | null; title: string } | undefined,
+  stated: string | null | undefined
+): string | null {
   const names = [nameOf(work?.designation), nameOf(work?.title)].filter((name) => name.length > 0)
-  const provision = nameOf(step.provision)
+  const provision = nameOf(stated)
   if (!provision) return names[0] ?? null
   return names.length === 0 || names.some((name) => provision.includes(name)) ? provision : `${names[0]}, ${provision}`
 }

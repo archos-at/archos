@@ -25,7 +25,7 @@ export function OlderRevisionBar({
   const vars = { number: revision.number, day: formatShortDay(issued.day, locale, localCalendarDay()), current: currentNumber }
   return (
     <div
-      className="bg-popover pointer-events-auto flex min-h-11 max-w-full items-center gap-2 rounded-surface py-1.5 pr-2 pl-3.5 text-xs font-medium shadow-md"
+      className="arrives bg-popover pointer-events-auto flex min-h-11 max-w-full items-center gap-2 rounded-surface py-1.5 pr-2 pl-3.5 text-xs font-medium shadow-md"
       role="status"
       data-testid="review-older-revision"
     >

@@ -4,7 +4,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { OFFICE_SHELF } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
-import { toListedDocuments, toListedLevelPage, type ListedDocument } from '@/lib/documents/shelf-listing'
+import { toListedDocuments, toListedLevelPage, type ListedDocument, type ListedLevelPage } from '@/lib/documents/shelf-listing'
 import {
   uploadToShelf,
   type ShelfUploadInput,
@@ -12,6 +12,7 @@ import {
   type UploadDocumentResult,
   type UploadSource,
 } from '@/lib/documents/shelf-upload'
+import { asRead, type CompleteLevelPage } from '@/lib/documents/repository/levels'
 import type { DocumentLevelQuery } from '@/lib/documents/list-query'
 import { findLiveDocumentByFilename, type DocumentNameMatchRow } from '@/lib/documents/repository'
 import { documentNameKey } from '@/lib/documents/name-match'
@@ -36,9 +37,7 @@ import {
   listOfficeShelfDocumentLevel,
 } from './repository'
 
-export interface OfficeShelfListResult {
-  documents: ListedDocument[]
-  nextCursor: string | null
+export interface OfficeShelfListResult extends ListedLevelPage {
   collectionName: string
   canManage: boolean
 }
@@ -53,14 +52,16 @@ export async function listOfficeShelf(
     includeStandards = false,
     ...options
   }: { authoredBy?: DocumentAuthor; includeArchived?: boolean; includeStandards?: boolean; level: DocumentLevelQuery },
+  complete: CompleteLevelPage = asRead,
 ): Promise<OfficeShelfListResult> {
   const [reader, hiddenFolderIds] = await Promise.all([
     officeShelfReader(session),
     includeStandards ? [] : officeShelfHiddenFolderIds(session),
   ])
-  const page = await listOfficeShelfDocumentLevel(session.organizationId, { ...options, hiddenFolderIds, reader })
+  const filters = { ...options, hiddenFolderIds, reader }
+  const page = await listOfficeShelfDocumentLevel(session.organizationId, filters)
   return {
-    ...(await toListedLevelPage(session, page, reader)),
+    ...(await toListedLevelPage(session, await complete(page, OFFICE_SHELF, session.organizationId, filters), reader)),
     collectionName: officeShelfCollectionName(session.organizationId),
     canManage: canManageOfficeShelf(session),
   }
@@ -159,7 +160,7 @@ export async function assertMoveKeepsOutOfStandards(
   const document = await findOfficeShelfDocument(documentId, session.organizationId, await officeShelfReader(session))
   if (!document || inTree(hidden, document.folderId)) return
   throw new UnprocessableError(
-    `A file comes under ${STANDARDS_FOLDER_NAME} only as a norm: take it with base-knowledge-propose or the norm dialog, which files it there.`,
+    `A file comes under ${STANDARDS_FOLDER_NAME} only as a norm: take it with base-knowledge-change \`act: propose\` or the norm dialog, which files it there.`,
   )
 }
 
@@ -172,7 +173,7 @@ export async function uploadOfficeShelfDocument(
   session: AuthorizedSession,
   file: UploadSource,
   request: Request | undefined,
-  { folderId = null, originPath = null, screeningRelease, uploadBatchId, revisionOf, beforeDispatch, originConversationId, onConflict }: OfficeShelfUploadInput,
+  { folderId = null, originPath = null, screeningRelease, uploadBatchId, revisionOf, beforeDispatch, originConversationId, onConflict, uploadKey }: OfficeShelfUploadInput,
 ): Promise<UploadOfficeShelfDocumentResult> {
   const named = await standardsAwareFile(session, file, { folderId, revisionOf, onConflict })
   return uploadToShelf(
@@ -187,6 +188,7 @@ export async function uploadOfficeShelfDocument(
       revisionOf,
       beforeDispatch,
       onConflict,
+      uploadKey,
       ...(originConversationId ? { originConversationId } : {}),
     },
     request,
@@ -195,8 +197,8 @@ export async function uploadOfficeShelfDocument(
 
 export interface OfficeShelfRemoval {
   database: 'removed'
-  search: 'removed' | 'failed' | 'none'
-  objects: 'removed' | 'partial'
+  search: 'queued'
+  objects: 'queued'
 }
 
 export async function deleteOfficeShelfDocument(
@@ -222,5 +224,5 @@ export async function deleteOfficeShelfDocument(
     metadata: { filename: doc.filename.slice(0, 200), collectionName: doc.collectionName },
     request,
   })
-  return { database: 'removed', search: 'removed', objects: 'removed' }
+  return { database: 'removed', search: 'queued', objects: 'queued' }
 }

@@ -5,6 +5,7 @@ import json
 import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -17,7 +18,10 @@ from agent.common.decisions import decide
 from agent.common.decisions import decide_many
 from agent.common.decisions import noul
 from agent.common.decisions import score
-from agent.common.wire_v2 import StatusStep
+from agent.common.licensed_text import LICENSED
+from agent.common.licensed_text import LicenceTerms
+from agent.common.licensed_text import licensed_document_scope
+from agent.common.wire_steps import StatusStep
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -268,6 +272,17 @@ class TestFailOpen:
         assert not called
         assert records.call_args.args[1] == {"skipped": "breaker"}
 
+    async def test_licensed_text_held_back_from_another_host_never_opens_the_breaker(self, records):
+        elsewhere = decisions._Endpoint(url="https://elsewhere.example/decisions", api_key="k", model="m")
+        called: list = []
+        with (
+            patch.object(decisions, "_resolve_endpoint_blocking", return_value=(elsewhere, None)),
+            licensed_document_scope(LicenceTerms(licence_class=LICENSED, ai_processing=True)),
+        ):
+            for _ in range(decisions._BREAKER_THRESHOLD):
+                await decide("s", QUESTIONS, slot="t", transport=_transport(lambda r: called.append(r)))
+        assert called == [] and not decisions._breaker_open()
+
     async def test_a_4xx_is_ours_and_never_opens_the_breaker(self):
         transport = _transport(lambda r: httpx.Response(422))
         for _ in range(decisions._BREAKER_THRESHOLD + 1):
@@ -294,9 +309,6 @@ class TestManyStates:
         assert [d.noul("hit") if d else None for d in decided] == [pytest.approx(0.3), None, pytest.approx(0.1)]
         values = records.call_args.args[1]
         assert values["count"] == 3 and values["decided"] == 2 and values["skipped"] == "error"
-
-    async def test_nothing_to_decide_is_all_none_without_a_request(self):
-        assert await decide_many([], QUESTIONS, slot="x") == []
 
     async def test_one_transport_serves_every_call_of_a_batch(self, records):
         transport = _ClosingTransport(_ok)
@@ -396,23 +408,32 @@ class TestLangfuseSeesEveryDecision:
 
 
 class TestADeadline:
-    async def test_a_call_still_running_at_the_deadline_is_cut_and_its_state_left_undecided(self, records):
+    async def test_a_call_still_running_at_the_deadline_is_cut_and_its_state_left_undecided(self, records, monkeypatch):
+        clock = SimpleNamespace(now=100.0)
+        monkeypatch.setattr(decisions, "time", SimpleNamespace(monotonic=lambda: clock.now))
+        both_asked = asyncio.Barrier(2)
+        asked: list[str] = []
+
         async def handler(request: httpx.Request) -> httpx.Response:
-            await asyncio.sleep(0.3)
+            asked.append("one")
+            if len(asked) > 2:
+                await asyncio.Event().wait()
+            await both_asked.wait()
+            clock.now = 159.95
             return _ok(request)
 
-        began = time.monotonic()
         decided = await decide_many(
             ["a", "b", "c", "d"],
             QUESTIONS,
             slot="count:look",
             concurrency=2,
             transport=_transport(handler),
-            deadline=time.monotonic() + 0.45,
+            timeout=120.0,
+            deadline=160.0,
         )
 
         assert [decision is not None for decision in decided] == [True, True, False, False]
-        assert time.monotonic() - began < 0.6
+        assert len(asked) == 4
         assert records.call_args.args[1]["skipped"] == decisions.SKIPPED_DEADLINE
 
     async def test_a_deadline_already_past_asks_nothing(self, records):

@@ -53,22 +53,10 @@ KEY_ACTION_FILE_RETRY = "status.action.fileRetry"
 KEY_ACTION_CALCULATION = "status.action.calculation"
 
 
-KEY_ACTION_ANNOTATIONS_SET = "status.action.annotationsSet"
-
-
-KEY_ACTION_RESULTS_READ = "status.action.resultsRead"
-
-
-KEY_ACTION_HISTORY_READ = "status.action.historyRead"
-
-
 KEY_CITATIONS = "status.citations"
 
 
 KEY_REPAIR = "status.repair"
-
-
-KEY_ESCALATION = "status.escalation"
 
 
 KEY_SYNTHESIS = "status.synthesis"
@@ -93,14 +81,34 @@ _TURN_STATUS_KEYS: tuple[str, ...] = (
     "status.action.fileCheck",
     "status.action.fileRetry",
     "status.action.calculation",
-    "status.action.annotationsSet",
-    "status.action.resultsRead",
-    "status.action.historyRead",
     "status.citations",
     "status.repair",
-    "status.escalation",
     "status.synthesis",
 )
+
+
+_NOTE_SAVED = "status.action.remember"
+_TASK_CREATED = "status.action.taskCreated"
+_ANNOTATIONS_READ = "status.action.annotationsRead"
+_ANNOTATIONS_SET = "status.action.annotationsSet"
+_OTHER_PROJECTS = "status.action.otherProjects"
+
+OPERATION_STATUS_KEYS: dict[str, str] = {
+    "memory-note-create": _NOTE_SAVED,
+    "task-delegate": _TASK_CREATED,
+    "annotation-list": _ANNOTATIONS_READ,
+    "annotation-get": _ANNOTATIONS_READ,
+    "annotation-create": _ANNOTATIONS_SET,
+    "annotation-batch-create": _ANNOTATIONS_SET,
+    "annotation-update": "status.action.annotationsUpdate",
+    "annotation-delete": "status.action.annotationsDelete",
+    "annotation-reply-create": "status.action.annotationsReply",
+    "bim-model-query": "status.action.modelQuery",
+    "conversation-draft-file": "status.action.draftFiled",
+    "cross-project-search": _OTHER_PROJECTS,
+    "cross-project-brief": _OTHER_PROJECTS,
+    "cross-project-projects": _OTHER_PROJECTS,
+}
 
 
 @cache
@@ -111,4 +119,4 @@ def all_status_keys() -> tuple[str, ...]:
         for tool in (declaration, *declaration.members)
         if tool.status is not None
     }
-    return (*_TURN_STATUS_KEYS, *sorted(declared))
+    return (*_TURN_STATUS_KEYS, *sorted(declared | set(OPERATION_STATUS_KEYS.values())))

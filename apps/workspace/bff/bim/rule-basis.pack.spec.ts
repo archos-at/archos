@@ -9,22 +9,15 @@
  * carry edition ids.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { graphFromProposals } from '@/lib/base-knowledge/chain/from-proposals'
 import { resolveKnowledgeContext } from '@/lib/base-knowledge/context/resolve'
-import { proposedRecordSchema } from '@/lib/base-knowledge/platform/wire'
+import { packRecords } from '@/lib/base-knowledge/platform/testing/packs'
 import { ruleBasis, type RuleBasis } from './rule-basis'
 import { BIM_RULES } from './rules'
 
-const read = (name: string) =>
-  proposedRecordSchema
-    .array()
-    .parse(JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8')).records)
-
-const AT = read('at.json')
-const GRAPH = graphFromProposals([...read('eu.json'), ...AT])
+const AT = packRecords('at.json')
+const GRAPH = graphFromProposals([...packRecords('eu.json'), ...AT])
 const LANDS = ['AT-1', 'AT-2', 'AT-3', 'AT-4', 'AT-5', 'AT-6', 'AT-7', 'AT-8', 'AT-9'] as const
 
 const EXPECTED: Record<string, string> = {
@@ -50,7 +43,7 @@ describe('the rule catalogue against the Austria pack', () => {
     resolveKnowledgeContext({
       homeCountry: 'AT',
       entitled: new Set(['AT']),
-      sites: [{ territoryId: land, certainty: 'verified' }],
+      sites: [{ territoryId: land, certainty: 'verified', basis: 'project' }],
       graph: GRAPH,
       truncated: false,
       date: '2026-11-11',

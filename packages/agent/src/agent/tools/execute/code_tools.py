@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-import re
+import uuid
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
@@ -11,24 +11,39 @@ from typing import Any
 from pydantic import ValidationError
 
 from agent.common import nested_calls
+from agent.common.action_rows import capturing_settled_rows
 from agent.common.client_tools import KNOWN_CLIENT_TOOLS
 from agent.common.tool_declaration import after_the_run
+from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import not_script_callable
+from agent.common.tool_facts import Proposed
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import facts_from_artifact
+from agent.common.tool_facts import with_facts
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
+from agent.tools.workspace.client import ERROR_PREFIX
+from agent.tools.workspace.client import current_run_id
+from agent.tools.workspace.client import run_proposals_left
+
+from .shown import CallAnswer
 
 logger = logging.getLogger(__name__)
 
 
 DEFERRED_ANSWER = "Done once this run has ended and its files are kept; the run's report says how it went."
 
-MAX_ERROR_CHARS = 1_000
+MAX_EXCEPTION_CHARS = 1_000
+
+DOOR_CALL = "call_operation"
+
+EXPLAINING_TOOLS = frozenset({"search_operations"})
+
+EXPLAINING_OPERATIONS = frozenset({"describe-operation"})
 
 MAX_LISTED = 40
 
-_DATA_LINE = re.compile(r"Full result \([^)]*\) at (/large_tool_results/\S+\.json)")
-
-_PROPOSAL = re.compile(r"Proposal ([0-9a-f-]{36}): (.+?)\.?$", re.MULTILINE)
+RUN_PROPOSAL_CAP = 20
 
 
 @dataclass(frozen=True)
@@ -55,7 +70,16 @@ def _text(output: Any) -> str:
 
 
 def _failed(message: str) -> dict[str, Any]:
-    return {"ok": False, "error": message[:MAX_ERROR_CHARS]}
+    return {"ok": False, "error": message.removeprefix(ERROR_PREFIX)}
+
+
+def _call_label(name: str, args: Any) -> str:
+    operation = args.get("name") if name == DOOR_CALL and isinstance(args, dict) else None
+    return f"{name} {operation}" if operation else name
+
+
+def _explains_an_input(name: str, args: dict[str, Any]) -> bool:
+    return name in EXPLAINING_TOOLS or (name == DOOR_CALL and args.get("name") in EXPLAINING_OPERATIONS)
 
 
 @dataclass
@@ -67,18 +91,24 @@ class CodeTools:
     proposals: list[RunProposal] = field(default_factory=list)
     deferred: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
-    errors: list[tuple[str, str]] = field(default_factory=list)
+    errors: Counter[tuple[str, str]] = field(default_factory=Counter)
+    answers: list[CallAnswer] = field(default_factory=list)
+    run_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
     @property
     def names(self) -> list[str]:
         return sorted(self.tools)
 
     async def call(self, name: str, args: Any) -> dict[str, Any]:
+        name = model_tool_name(name)
         self.calls.append(name)
         answer = await self._call(name, args)
-        if not answer["ok"]:
+        call = _call_label(name, args)
+        if answer["ok"]:
+            self.answers.append(CallAnswer(call, answer["value"]["text"], whole=_explains_an_input(name, args)))
+        else:
             self.failures += 1
-            self.errors.append((name, answer["error"]))
+            self.errors[call, answer["error"]] += 1
         return answer
 
     async def _call(self, name: str, args: Any) -> dict[str, Any]:
@@ -97,33 +127,40 @@ class CodeTools:
 
     async def _invoke(self, name: str, tool: Any, args: dict[str, Any]) -> dict[str, Any]:
         call = {"type": "tool_call", "id": f"run-{len(self.calls)}", "name": name, "args": args}
+        budget = run_proposals_left.set(RUN_PROPOSAL_CAP - len(self.proposals))
+        run = current_run_id.set(self.run_id)
         try:
-            output = await tool.ainvoke(call)
+            with collecting_facts() as facts, capturing_settled_rows() as rows:
+                output = await tool.ainvoke(call)
         except ValidationError as exc:
             return _failed(f"invalid arguments: {exc}")
         except Exception as exc:
             logger.warning("execute: the tool %s failed when called from a run", name, exc_info=True)
-            return _failed(f"the tool failed: {exc}")
+            return _failed(f"the tool failed: {str(exc)[:MAX_EXCEPTION_CHARS]}")
+        finally:
+            current_run_id.reset(run)
+            run_proposals_left.reset(budget)
         if getattr(output, "status", None) == "error":
             return _failed(_text(output))
-        grounded = await nested_calls.ground(name, _text(output), getattr(output, "artifact", None))
-        text = grounded.text
+        artifact = with_facts(getattr(output, "artifact", None), facts)
+        grounded = await nested_calls.ground(name, _text(output), artifact, args)
+        if rows and rows[-1]["status"] == "error":
+            return _failed(grounded.text)
+        stated = facts_from_artifact(grounded.artifact)
         self.sources.extend(key for key in grounded.sources if key and key not in self.sources)
-        self._note_proposals(name, text)
-        return {"ok": True, "value": {"text": text, "data": await self._data(text)}}
+        self._note_proposal(name, stated.proposed)
+        return {"ok": True, "value": {"text": grounded.text, "data": await self._data(stated.data_path)}}
 
-    def _note_proposals(self, tool: str, text: str) -> None:
-        known = {proposal.proposal_id for proposal in self.proposals}
-        for proposal_id, summary in _PROPOSAL.findall(text):
-            if proposal_id not in known:
-                known.add(proposal_id)
-                self.proposals.append(RunProposal(tool, proposal_id, summary.strip()))
+    def _note_proposal(self, tool: str, proposed: Proposed | None) -> None:
+        if proposed is None or proposed.proposal_id is None:
+            return
+        if proposed.proposal_id not in {proposal.proposal_id for proposal in self.proposals}:
+            self.proposals.append(RunProposal(tool, proposed.proposal_id, proposed.summary.strip().rstrip(".")))
 
-    async def _data(self, text: str) -> Any:
-        match = _DATA_LINE.search(text)
-        if match is None:
+    async def _data(self, path: str | None) -> Any:
+        if path is None:
             return None
-        body = await read_scratch(await get_draft_store(), self.conversation_id, match.group(1))
+        body = await read_scratch(await get_draft_store(), self.conversation_id, path)
         return json.loads(body) if body is not None else None
 
     async def after_the_run(self) -> list[str]:
@@ -144,13 +181,16 @@ class CodeTools:
     def failed(self) -> list[str]:
         if not self.errors:
             return []
-        shown = self.errors[:MAX_LISTED]
+        shown = list(self.errors.items())[:MAX_LISTED]
         more = len(self.errors) - len(shown)
         return [
             "calls that failed (the script saw each as a thrown error):",
-            *(f"- {name}: {error}" for name, error in shown),
+            *(f"- {call}{f' ×{count}' if count > 1 else ''}: {error}" for (call, error), count in shown),
             *([f"- … and {more} more"] if more else []),
         ]
+
+    def readable(self) -> list[CallAnswer]:
+        return [*self.answers, *(CallAnswer(call, error, whole=True) for call, error in self.errors)]
 
     def cited(self) -> list[str]:
         if not self.sources:

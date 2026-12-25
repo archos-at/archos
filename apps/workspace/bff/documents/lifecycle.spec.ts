@@ -9,6 +9,9 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findOpenVersion: vi.fn(),
   findPreviousVersion: vi.fn().mockResolvedValue(null),
@@ -16,7 +19,6 @@ vi.mock('./version-repository', () => ({
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -25,7 +27,7 @@ vi.mock('./version-repository', () => ({
 }))
 vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
-  findFolderPathInProject: vi.fn().mockResolvedValue('Berichte'),
+  findFolderPathOnShelf: vi.fn().mockResolvedValue('Berichte'),
 }))
 vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
@@ -35,7 +37,7 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
-  resolveInboxItemsFor: vi.fn(),
+  resolveInboxItemsAnchoredOn: vi.fn(),
 }))
 vi.mock('./reviewers', () => ({
   listReviewCandidates: vi.fn(),
@@ -68,6 +70,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { captureServer } from '@/lib/analytics/posthog-server'
+import { publishToUsers } from '@/lib/events/bus'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import {
   compareAndSwapVersionState,
@@ -193,15 +196,6 @@ describe('transitionDocumentVersion — guards', () => {
     },
   )
 
-  it('still refuses a stale digest when the row HAS one', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(
-      version({ state: 'draft', contentHash: 'sha256:abc' }),
-    )
-    await expect(
-      replaceVersionContent(session, 'doc_1', 'ver_1', 'neu', 'sha256:stale'),
-    ).rejects.toMatchObject({ status: 409 })
-  })
-
   it('reports a lost compare-and-swap as a conflict rather than a lost update', async () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version())
     vi.mocked(compareAndSwapVersionState).mockResolvedValue(null)
@@ -217,8 +211,8 @@ describe('transitionDocumentVersion — guards', () => {
     expect(compareAndSwapVersionState).toHaveBeenCalledWith(
       'ver_1',
       'org_1',
-      'in_review',
-      expect.objectContaining({ state: 'changes_requested', reviewedBy: session.userId }),
+      { state: 'in_review', round: 'open', contentHash: 'sha256:abc' },
+      expect.objectContaining({ state: 'draft', reviewedBy: session.userId }),
       { kind: 'decide', outcome: 'changes_requested', decidedBy: session.userId, comment: 'GK stimmt nicht' },
     )
   })
@@ -234,7 +228,7 @@ describe('transitionDocumentVersion — guards', () => {
       'ver_1',
       'doc_1',
       'org_1',
-      'in_review',
+      { state: 'in_review', round: 'open', contentHash: 'sha256:abc' },
       expect.objectContaining({
         state: 'published',
         approvedBy: session.userId,
@@ -242,6 +236,7 @@ describe('transitionDocumentVersion — guards', () => {
         reviewedBy: session.userId,
       }),
       { kind: 'decide', outcome: 'approved', decidedBy: session.userId, comment: null },
+      null,
     )
     expect(compareAndSwapVersionState).not.toHaveBeenCalled()
   })
@@ -283,13 +278,13 @@ describe('transitionDocumentVersion — guards', () => {
 
 describe('transitionDocumentVersion — effects', () => {
   it('publish announces a new Fassung to the people who follow the document, as the publisher, when it replaces a version', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'approved' }))
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({
       version: version({ state: 'published' }),
       superseded: [version({ id: 'ver_0', state: 'superseded', createdBy: 'user_first' })],
     })
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'file')
 
     expect(announceNewRevision).toHaveBeenCalledTimes(1)
     expect(announceNewRevision).toHaveBeenCalledWith({
@@ -299,36 +294,38 @@ describe('transitionDocumentVersion — effects', () => {
       olderId: 'doc_1',
       versionId: 'ver_1',
       previousUploaderIds: ['user_first'],
+      approvedBy: null,
     })
   })
 
   it('publish of a first version announces nothing: there is no earlier Fassung to follow', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'approved' }))
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({ version: version({ state: 'published' }), superseded: [] })
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'file')
 
     expect(announceNewRevision).not.toHaveBeenCalled()
   })
 
-  it('publishes a version approved before approval became one step', async () => {
+  it('files a draft as the person: it becomes current with nobody else asked, the round untouched', async () => {
     const published = version({ state: 'published' })
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'approved' }))
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({
       version: published,
       superseded: [version({ id: 'ver_0', state: 'superseded' })],
     })
 
-    const result = await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
+    const result = await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'file')
 
     expect(result.state).toBe('published')
     expect(promoteVersionToPublished).toHaveBeenCalledWith(
       'ver_1',
       'doc_1',
       'org_1',
-      'approved',
-      expect.objectContaining({ state: 'published', publishedBy: session.userId }),
+      { state: 'draft', round: 'none', contentHash: 'sha256:abc' },
+      expect.objectContaining({ state: 'published', publishedBy: session.userId, origin: 'filing' }),
       undefined,
+      null,
     )
     expect(compareAndSwapVersionState).not.toHaveBeenCalled()
   })
@@ -338,10 +335,10 @@ describe('transitionDocumentVersion — effects', () => {
       makeDocument({ id: 'doc_1', projectId: 'proj_1', contentHash: 'sha256:abc', screeningOutcome: 'clean' }),
     )
     const published = version({ state: 'published' })
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'approved' }))
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({ version: published, superseded: [] })
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'file')
 
     expect(declareDocuments).not.toHaveBeenCalled()
   })
@@ -351,24 +348,24 @@ describe('transitionDocumentVersion — effects', () => {
       makeDocument({ id: 'doc_1', projectId: 'proj_1', contentHash: 'sha256:before', screeningOutcome: 'clean' }),
     )
     const published = version({ state: 'published', contentHash: 'sha256:edited' })
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'approved', contentHash: 'sha256:edited' }))
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', contentHash: 'sha256:edited' }))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({ version: published, superseded: [] })
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'file')
 
     expect(declareDocuments).toHaveBeenCalledTimes(1)
-    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], {})
   })
 })
 
 describe('ingestPublished — what publishing an agent document does to the index', () => {
   const approved = () =>
-    version({ state: 'approved', approvedBy: 'user_approver', approvedAt: new Date('2026-09-01T10:00:00Z') })
+    version({ state: 'in_review', baseVersionId: 'ver_0', approvedBy: 'user_approver', approvedAt: new Date('2026-09-01T10:00:00Z') })
   const publishedVersion = () =>
     version({ state: 'published', approvedBy: 'user_approver', approvedAt: new Date('2026-09-01T10:00:00Z') })
 
   beforeEach(() => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue(agentDocument)
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...agentDocument, publishedVersionId: 'ver_0' })
     vi.mocked(findDocumentVersion).mockResolvedValue(approved())
   })
 
@@ -378,21 +375,21 @@ describe('ingestPublished — what publishing an agent document does to the inde
       superseded: [version({ id: 'ver_0', state: 'superseded' })],
     })
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
 
     expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], { readAgain: true })
   })
 
   it('refuses to index a row of a producer that is never indexed, and still publishes it', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(
-      makeDocument({ ...agentDocument, authoredByProducer: 'deep_research', authoredByRefKind: 'agent_run' }),
+      makeDocument({ ...agentDocument, publishedVersionId: 'ver_0', authoredByProducer: 'deep_research', authoredByRefKind: 'agent_run' }),
     )
     vi.mocked(promoteVersionToPublished).mockResolvedValue({
       version: publishedVersion(),
       superseded: [version({ id: 'ver_0', state: 'superseded' })],
     })
 
-    const result = await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')
+    const result = await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
 
     expect(declareDocuments).not.toHaveBeenCalled()
     expect(result.state).toBe('published')
@@ -415,15 +412,23 @@ describe('ingestPublished — what publishing an agent document does to the inde
     })
   })
 
-  it('re-raises a declaration that fails', async () => {
+  it.each([
+    ['an agent’s document', { ...agentDocument, publishedVersionId: 'ver_0' }],
+    ['a PERSON’s document', makeDocument({ id: 'doc_1', projectId: 'proj_1', contentHash: 'sha256:before', screeningOutcome: 'clean' })],
+  ])('finishes publishing %s while the file service is away: audited, hinted and announced', async (_label, published) => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(published)
     vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('file service unreachable'))
     vi.mocked(promoteVersionToPublished).mockResolvedValue({
       version: publishedVersion(),
-      superseded: [],
+      superseded: [version({ id: 'ver_0', state: 'superseded' })],
     })
 
-    await expect(transitionDocumentVersion(session, 'doc_1', 'ver_1', 'publish')).rejects.toThrow(
-      /file service unreachable/,
-    )
+    const result = await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
+
+    expect(result.state).toBe('published')
+    expect(declareDocuments).toHaveBeenCalledTimes(1)
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.version.approved' }))
+    expect(publishToUsers).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ kind: 'document.version.changed' }))
+    expect(announceNewRevision).toHaveBeenCalledTimes(1)
   })
 })

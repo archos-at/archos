@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+from collections.abc import Iterable
 from dataclasses import asdict
 from dataclasses import dataclass
 from dataclasses import field
@@ -184,7 +185,6 @@ def build_arm(arm: str, corpus_dir: Path | None = None, cache_dir: Path | None =
 class ProductionRetrievalSettings:
     top_k: int
     max_chunks_per_document: int
-    exclude_file_names: frozenset[str]
 
 
 def _knowledge_retrieval_node(payload: Any) -> dict[str, Any] | None:
@@ -219,34 +219,23 @@ def production_retrieval_settings(config_path: Path | None = None) -> Production
     config_path = repo_root() / "configs" / "config_oib_openrouter.yml" if config_path is None else config_path
     if not config_path.exists():
         logger.warning("Production OIB config not found at %s; using field defaults", config_path)
-        return ProductionRetrievalSettings(top_k=5, max_chunks_per_document=2, exclude_file_names=frozenset())
+        return ProductionRetrievalSettings(top_k=5, max_chunks_per_document=2)
     payload = _load_config(config_path)
     node = _knowledge_retrieval_node(payload) or {}
     return ProductionRetrievalSettings(
         top_k=int(node.get("top_k", 5)),
         max_chunks_per_document=int(node.get("max_chunks_per_document", 2)),
-        exclude_file_names=frozenset(node.get("exclude_file_names") or ()),
     )
 
 
-def production_excluded_file_names(config_path: Path | None = None) -> frozenset[str]:
-    config_path = repo_root() / "configs" / "config_oib_openrouter.yml" if config_path is None else config_path
-    if not config_path.exists():
-        logger.warning("Production OIB config not found at %s; measuring the unfiltered index", config_path)
-        return frozenset()
-    payload = _load_config(config_path)
+def is_change_document(file_name: str) -> bool:
+    from agent.common.norm_registry import guess_doc_class
 
-    def walk(node: Any):
-        if isinstance(node, dict):
-            if "exclude_file_names" in node:
-                yield from node["exclude_file_names"] or ()
-            for value in node.values():
-                yield from walk(value)
-        elif isinstance(node, list):
-            for value in node:
-                yield from walk(value)
+    return guess_doc_class(file_name) == "oib_amendment"
 
-    return frozenset(walk(payload))
+
+def change_documents(file_names: Iterable[str]) -> frozenset[str]:
+    return frozenset(name for name in file_names if is_change_document(name))
 
 
 def dedupe_to_units(chunks: list[Chunk], limit: int | None = None) -> list[tuple[str, int]]:

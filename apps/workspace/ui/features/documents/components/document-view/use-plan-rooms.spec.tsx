@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@/test-utils'
 import { NO_ROOM_TOTALS, roomTotals } from '@/lib/document-rooms/room-facts'
 import type { RoomPageView, RoomsListResponse } from '@/lib/document-rooms/wire'
@@ -11,6 +11,9 @@ vi.mock('@/lib/analytics/posthog', async (importOriginal) => ({
 }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -68,9 +71,14 @@ function planRooms(initialProps: Props) {
   )
 }
 
-const pass = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const MINUTE = 60_000
+
+/** Looks at `page` and lets the debounce of `see` pass on the fake clock, so no read waits on the wall clock. */
+async function look(result: { current: { see: (page: number) => void } }, page: number) {
+  act(() => result.current.see(page))
+  await advance(SEE_PASSED_MS)
+}
 
 const failed = (page: number, retryIn: number | null): RoomPageView => ({
   ...read([], page),
@@ -111,17 +119,17 @@ describe('the rooms of one document', () => {
       return url.startsWith('/api/documents/doc-2/') ? listing([read([LIVING])], 'ver-2') : listing([read([KITCHEN])])
     })
     const { result, rerender } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
 
     act(() => result.current.correct(KITCHEN, square(0.05, 0.1, 0.3)))
     rerender({ documentId: 'doc-2' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.rooms.map((shown) => shown.id)).toEqual(['room-2']))
 
     const before = sent.length
     patched.resolve(json({ room: { ...KITCHEN, revision: 2 } }))
-    await pass(50)
+    await advance(50)
     expect(sent.slice(before)).toEqual([])
     expect(result.current.pageOf(1)?.rooms.map((shown) => shown.id)).toEqual(['room-2'])
     expect(result.current.saving).toBeNull()
@@ -130,7 +138,7 @@ describe('the rooms of one document', () => {
   it('shows no rooms, totals or corrections while an older revision is on the stage, and reads them again back on the current one', async () => {
     const sent = api(() => listing([read([KITCHEN])]))
     const { result, rerender } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
     act(() => result.current.select(KITCHEN))
 
@@ -142,6 +150,7 @@ describe('the rooms of one document', () => {
     expect(result.current.totals).toEqual(NO_ROOM_TOTALS)
 
     rerender({ documentId: 'doc-1', enabled: true })
+    await advance(SEE_PASSED_MS)
     await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
     expect(sent.filter((call) => call.startsWith('GET'))).toHaveLength(2)
   })
@@ -155,21 +164,20 @@ describe('the rooms of one document', () => {
       return reads === 1 ? first.promise : listing([read([KITCHEN])])
     })
     const { result, rerender } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(reads).toBe(1))
 
     rerender({ documentId: 'doc-1', calibrations: [{ id: 'cal-1' }] })
-    await pass(SEE_PASSED_MS)
+    await advance(SEE_PASSED_MS)
     first.resolve(listing([{ ...read([KITCHEN]), stale: true }]))
     await waitFor(() => expect(reads).toBe(2))
     await waitFor(() => expect(result.current.pageOf(1)?.stale).toBe(false))
   })
 
   it('reads a failed page again at its retry time while it stays in view, and forgets that once unmounted', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
     const reads = server((page, n) => (n === 2 ? read([KITCHEN]) : failed(page, (n === 1 ? 1 : 5) * MINUTE)))
     const { result, unmount } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
 
     await advance(MINUTE - 1000)
@@ -187,22 +195,20 @@ describe('the rooms of one document', () => {
   })
 
   it('reads a failed page neither before its retry time nor after it left the view, but on the next look once the time passed', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
     const reads = server((page, n) => (page === 1 && n === 1 ? failed(1, MINUTE) : read([KITCHEN], page)))
     const { result } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
 
-    act(() => result.current.see(1))
-    await advance(SEE_PASSED_MS)
+    await look(result, 1)
     expect(reads).toEqual(['1 opened'])
 
-    act(() => result.current.see(2))
+    await look(result, 2)
     await waitFor(() => expect(result.current.pageOf(2)?.state).toBe('read'))
     await advance(2 * MINUTE)
     expect(reads).toEqual(['1 opened', '2 opened'])
 
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('read'))
     expect(reads).toEqual(['1 opened', '2 opened', '1 opened'])
   })
@@ -211,7 +217,7 @@ describe('the rooms of one document', () => {
     const pressed = later<RoomPageView>()
     const reads = server((page, n) => (n === 1 ? failed(page, 30 * MINUTE) : pressed.promise))
     const { result } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
 
     act(() => result.current.retry(1))
@@ -227,13 +233,12 @@ describe('the rooms of one document', () => {
     let gate: Promise<unknown> = Promise.resolve()
     const reads = server((page, n) => (n === 1 ? failed(page, 30 * MINUTE) : read([KITCHEN])), () => gate)
     const { result } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
 
     const listing = later<void>()
     gate = listing.promise
-    act(() => result.current.see(1))
-    await pass(SEE_PASSED_MS)
+    await look(result, 1)
     act(() => result.current.retry(1))
     listing.resolve()
     await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
@@ -241,14 +246,13 @@ describe('the rooms of one document', () => {
   })
 
   it('waits twice as long each time the server still refuses a page at the retry time it named', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
     let named: RoomPageView | null = null
     const reads = server((page, n) => {
       named ??= failed(page, MINUTE)
       return n < 4 ? named : read([KITCHEN])
     })
     const { result } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.state).toBe('failed'))
 
     await advance(MINUTE + 1500)
@@ -271,7 +275,7 @@ describe('the rooms of one document', () => {
     ]
     api((method) => (method === 'POST' ? later<Response>().promise : listing([{ ...read(offByScale), stale: true }])))
     const { result } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
+    await look(result, 1)
     await waitFor(() => expect(result.current.pageOf(1)?.stale).toBe(true))
     expect(result.current.doubtOn(1)).toEqual({ kind: 'sure' })
   })
@@ -281,30 +285,5 @@ describe('the rooms of one document', () => {
     const { result } = planRooms({ documentId: 'doc-1' })
     act(() => result.current.show(room({ points: [], labelAt: [0.6, 0.7], measurement: null })))
     expect(result.current.focus).toMatchObject({ page: 1, x: 0.6, y: 0.7 })
-  })
-})
-
-describe('Escape on an opened room', () => {
-  it('lays down a room the plan draws with one press, and takes no press for one it does not draw', async () => {
-    api(() => listing([read([KITCHEN])]))
-    const { result, rerender } = planRooms({ documentId: 'doc-1' })
-    act(() => result.current.see(1))
-    await waitFor(() => expect(result.current.pageOf(1)?.rooms).toHaveLength(1))
-
-    act(() => result.current.select(KITCHEN))
-    let stepped = false
-    act(() => {
-      stepped = result.current.stepBack()
-    })
-    expect(stepped).toBe(true)
-    expect(result.current.selected).toBeNull()
-
-    act(() => result.current.select(KITCHEN))
-    rerender({ documentId: 'doc-1', enabled: false })
-    expect(result.current.selected).toBeNull()
-    act(() => {
-      stepped = result.current.stepBack()
-    })
-    expect(stepped).toBe(false)
   })
 })

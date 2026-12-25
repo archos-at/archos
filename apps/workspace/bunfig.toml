@@ -1,12 +1,13 @@
 [test]
 environment = "happy-dom"
 globals = "vitest"
-clearMocks = true
 # oxlint's RuleTester refuses Bun: `node --test eslint-rules/*.spec.mjs` runs these.
-pathIgnorePatterns = ["eslint-rules/**"]
+# e2e/ needs a real browser and its own bunfig: `task workspace:e2e` runs it.
+pathIgnorePatterns = ["eslint-rules/**", "e2e/**"]
 preload = [
+  "./config/test-runner/worker-memory.ts",
   "./config/test-runner/aliases.ts",
-  "./config/test-runner/polyfills.ts",
   "./config/test-runner/disk-inputs.ts",
+  "./tests/test-utils/spec-database.ts",
   "./config/test-runner/setup.ts",
 ]

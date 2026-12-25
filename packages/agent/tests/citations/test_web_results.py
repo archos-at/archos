@@ -3,7 +3,7 @@ from __future__ import annotations
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.citations.web_results import parse_web_results
 
-WEB_TOOL = "web_search_tool"
+WEB_TOOL = "web_search"
 
 
 def _record(url: str, title: str, body: str) -> str:

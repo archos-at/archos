@@ -5,11 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import catalogFixture from '../../tests/fixtures/reasoning_efforts_catalog.json'
 
-import {
-  REASONING_EFFORTS,
-  isReasoningEffort,
-  validateReasoningEffort,
-} from './catalog'
+import { REASONING_EFFORTS, isReasoningEffort } from './catalog'
 
 describe('reasoning effort catalog', () => {
   it('has a translated label for every level in both dictionaries', async () => {
@@ -28,16 +24,12 @@ describe('reasoning effort catalog', () => {
   })
 
   it('rejects provider-native tier names', () => {
-    expect(isReasoningEffort('max')).toBe(false)
-    expect(validateReasoningEffort('max')).toMatch(/not a reasoning effort/)
-    expect(validateReasoningEffort('MEDIUM')).toMatch(/not a reasoning effort/)
-    expect(validateReasoningEffort(3)).toMatch(/not a reasoning effort/)
-    expect(validateReasoningEffort(null)).toMatch(/not a reasoning effort/)
+    for (const other of ['max', 'MEDIUM', 3, null]) expect(isReasoningEffort(other)).toBe(false)
   })
 
   it('accepts every catalog level', () => {
     for (const effort of REASONING_EFFORTS) {
-      expect(validateReasoningEffort(effort)).toBeNull()
+      expect(isReasoningEffort(effort)).toBe(true)
     }
   })
 

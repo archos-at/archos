@@ -11,19 +11,27 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import type { OverviewProject } from '@/lib/projects/overview-project'
-import { isOverviewPath } from './landing'
+import { isOverviewPath, landingPath } from './landing'
+import { lastPlace } from './last-place'
 import { useProjectOverview } from './project-overview-entry'
-
-const STANDALONE_CLOSE_HREF = '/app'
+import { isPlainClick } from '@/shared/utils/plain-click'
 
 export interface ProjectOverviewWindowProps {
   projects: OverviewProject[]
+  failed?: boolean
   viewerActivity: Record<string, string>
+  officeCountry?: string | null
   /** What scrolls under the projects („Kürzlich gelöscht“), handed in by the layout. */
   after?: ReactNode
 }
 
-export function ProjectOverviewWindow({ projects, viewerActivity, after }: ProjectOverviewWindowProps): JSX.Element {
+export function ProjectOverviewWindow({
+  projects,
+  failed,
+  viewerActivity,
+  officeCountry,
+  after,
+}: ProjectOverviewWindowProps): JSX.Element {
   const t = useTranslations(projectsCopy)
   const tCommon = useTranslations(commonCopy)
   const router = useRouter()
@@ -53,15 +61,14 @@ export function ProjectOverviewWindow({ projects, viewerActivity, after }: Proje
       setAsked(false)
       if (!onItsOwnPage) return
       setLeaving(true)
-      router.push(STANDALONE_CLOSE_HREF)
+      router.push(landingPath(lastPlace(), projects.map((project) => project.id)))
     },
-    [onItsOwnPage, router, setAsked]
+    [onItsOwnPage, projects, router, setAsked]
   )
 
   const closeOnLink = useCallback(
     (event: MouseEvent) => {
-      const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
-      if (plain && (event.target as Element).closest('a[href]')) setAsked(false)
+      if (isPlainClick(event) && (event.target as Element).closest('a[href]')) setAsked(false)
     },
     [setAsked]
   )
@@ -76,7 +83,7 @@ export function ProjectOverviewWindow({ projects, viewerActivity, after }: Proje
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        instant={!asked || summon === 'keyboard'}
+        instant={summon === 'keyboard' || (open && !asked)}
         showCloseButton={false}
         onCloseAutoFocus={handleCloseAutoFocus}
         onClickCapture={closeOnLink}
@@ -87,8 +94,10 @@ export function ProjectOverviewWindow({ projects, viewerActivity, after }: Proje
         <DialogDescription className="sr-only">{t('portfolio.title')}</DialogDescription>
         <ProjectOverview
           projects={projects}
+          failed={failed}
           viewerActivity={viewerActivity}
           autoOpenCreate={create}
+          officeCountry={officeCountry}
           closeAction={<PageSheetClose label={tCommon('actions.close')} />}
           after={after}
         />

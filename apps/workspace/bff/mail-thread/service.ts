@@ -175,7 +175,6 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
     topics: topics.thread.map(topicLabel),
     canEditTopics: mayFile,
     participantDomains: thread.participantDomains,
-    continuesThreadId: thread.continuesThreadId,
     entries: entries.map((row) =>
       entryView(
         row,

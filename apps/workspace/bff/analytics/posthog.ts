@@ -17,6 +17,7 @@ import {
 import { isControlFlowExceptionEvent, isFrameworkControlFlow } from './control-flow-error'
 import { isOpaqueScriptErrorEvent } from './opaque-script-error'
 import { SENSITIVE_QUERY_KEYS, scrubDeep } from './posthog-scrub'
+import { isUuid } from '@/lib/ids'
 
 export { DISABLED_POSTHOG_CONFIG, postHogConfigFromEnv, type PostHogConfig, type PostHogIdentity }
 
@@ -42,6 +43,7 @@ export type PostHogEvent =
   | 'answer_completed'
   | 'citation_opened'
   | 'document_opened'
+  | 'passage_located'
   | 'document_preview_failed'
   | 'document_page_painted'
   | 'document_room_opened'
@@ -52,6 +54,7 @@ export type PostHogEvent =
   | 'ifc_model_opened'
   | 'ifc_model_load_failed'
   | 'ifc_model_load_stopped'
+  | 'ifc_viewer_frame_pace'
   | 'product_feedback_submitted'
   | 'document_uploaded'
   | 'chat_message_sent'
@@ -331,12 +334,10 @@ export const resetPosthog = (): void => {
   registerBuild(posthog, buildProperties)
 }
 
-const SESSION_ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export const getPosthogSessionId = (): string | null => {
   if (!initialized) return null
   const id = posthog.get_session_id()
-  return typeof id === 'string' && SESSION_ID_SHAPE.test(id) ? id : null
+  return typeof id === 'string' && isUuid(id) ? id : null
 }
 
 export const getPosthogSupportContext = (): { sessionId: string | null } => {

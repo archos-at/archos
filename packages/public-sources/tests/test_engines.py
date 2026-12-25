@@ -6,6 +6,7 @@ from public_sources.engines.akn import Akn
 from public_sources.engines.html_statute import HtmlStatute
 from public_sources.engines.html_statute import anchor_for
 from public_sources.engines.ris_xml import RisXml
+from public_sources.source import get_source
 from public_sources_testing import HTML_PAGE
 from public_sources_testing import SOURCES_DIR
 
@@ -30,8 +31,7 @@ def test_akn_reads_fedlex_articles_with_their_eids_and_without_footnotes():
     document = Akn({"unit": "article", "language": "de", "version_date_name": "jolux:dateApplicability"}).document(RPG)
     assert document.title == "Bundesgesetz vom 22. Juni 1979 über die Raumplanung (Raumplanungsgesetz, RPG)"
     assert document.version == "2026-07-01"
-    article = document.passage("art_16_b")
-    assert article is not None
+    [article] = [p for p in document.passages if p.anchor == "art_16_b"]
     assert (article.number, article.heading) == ("Art. 16b", "Benutzungsverbot und Beseitigung")
     assert article.text.startswith("1 Bauten und Anlagen, die nicht mehr zonenkonform verwendet werden")
     assert "Eingefügt durch" not in article.text and "AS 2000" not in article.text
@@ -97,14 +97,41 @@ def test_ris_xml_reads_the_document_inside_content_without_the_screen_reader_twi
     assert "Art. 3" in text and "Litera a" not in text and "Zum Inhalt" not in text and "Impressum" not in text
 
 
+_VERSION_PAGE = (
+    "<html><head><title>RIS - Bautechnikverordnung - Landesrecht konsolidiert Vorarlberg</title></head><body>"
+    '<div class="paperw">'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Inkrafttretensdatum</h1><p>01.01.2022</p></div>'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Text</h1>'
+    '<h2 class="UeberschrPara"><span class="Normal">§ 4*)</span><br/>OIB-Richtlinie 1</h2>'
+    '<div class="Abs"><span class="Absatzzahl">(1)</span><span class="sr-only">Absatz eins,</span>'
+    "<span>Den in <a href='#p3'>§ 3</a> festgelegten Anforderungen wird entsprochen.</span></div>"
+    '<p class="SatznachNovao">*) Fassung <a href="#a">LGBl.Nr. 93/2016</a>, <a href="#b">67/2021</a></p></div>'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Im RIS seit</h1><p>24.11.2021</p></div>'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Dokumentnummer</h1><p>LVB40041874</p></div>'
+    "</div></body></html>"
+)
+
+
+def test_ris_xml_reads_only_the_text_block_of_a_version_page_with_its_links_inline():
+    engine = RisXml(get_source("at-ris").engine)
+    _title, text = engine.text(_VERSION_PAGE)
+    assert text.splitlines() == [
+        "§ 4*)",
+        "OIB-Richtlinie 1",
+        "(1)",
+        "Den in § 3 festgelegten Anforderungen wird entsprochen.",
+        "*) Fassung LGBl.Nr. 93/2016, 67/2021",
+    ]
+
+
 def test_akn_eids_are_the_anchors_at_any_unit_the_record_names():
     document = Akn({"unit": "paragraph", "language": "de"}).document(RPG)
     anchors = [p.anchor for p in document.passages]
     assert "art_16_b/para_1" in anchors and "art_16_b/para_2" in anchors
     assert anchors.index("art_1/para_1") < anchors.index("art_16_b/para_1")
     assert len(anchors) == len(set(anchors)), "an eId is unique within the document"
-    subsection = document.passage("art_16_b/para_2")
-    assert subsection is not None and subsection.number == "2"
+    [subsection] = [p for p in document.passages if p.anchor == "art_16_b/para_2"]
+    assert subsection.number == "2"
     assert subsection.text.startswith("Wurde die Bewilligung befristet")
 
 

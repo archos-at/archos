@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * Deleting Langfuse traces: the one client the purger and the scheduler share.
+ * Deleting Langfuse traces: the one client the purger and the maintenance sweeps
+ * (`bff/scheduling/sweeps.ts`) share.
  *
  * Langfuse keeps every prompt and answer a turn produced (ADR-0044), and its
  * automatic retention is an Enterprise feature, so two jobs of ours do the
@@ -9,8 +10,8 @@
  *   - **erasure** (`purger/`): a conversation that is erased takes its traces
  *     with it. They are found by `sessionId`, because `langfuse.session.id` is
  *     the conversation id on every span (`langfuse_trace_attributes.py`).
- *   - **retention** (`scheduler/`): a daily sweep deletes traces older than the
- *     retention window, a bounded number of batches per run.
+ *   - **retention** (the trace retention sweep): traces older than the retention
+ *     window are deleted, a bounded number of batches per run.
  *
  * ## The API shapes, and where they were checked
  *
@@ -295,10 +296,7 @@ async function eraseSessionTraces(client, sessionId) {
 /** One retention run: how many batches may be sent, and how many list pages read. */
 const DEFAULT_MAX_BATCHES = 50
 const DEFAULT_MAX_PAGES = 100
-/**
- * Wall-clock budget of one retention run. The scheduler's tick waits for it, and
- * the tick also fires schedules, so a slow Langfuse may not hold it for long.
- */
+/** Wall-clock budget of one retention run; what is left goes in the next one. */
 const DEFAULT_MAX_DURATION_MS = 120_000
 
 /**

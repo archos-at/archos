@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -67,7 +68,7 @@ describe('fileWork', () => {
 
   test('a file made on the first try is one row: prepared, made', () => {
     const [work] = fileWork(
-      [skill('office-excel'), run('a', { ...making, status: 'ok', made: ['Raumbuch.xlsx'], elapsed_ms: 900 })],
+      [skill('xlsx'), run('a', { ...making, status: 'ok', made: ['Raumbuch.xlsx'], elapsed_ms: 900 })],
       false
     )
     expect(work).toMatchObject({ file: 'Raumbuch.xlsx', format: 'excel', outcome: 'made', steps: 2 })
@@ -79,12 +80,17 @@ describe('fileWork', () => {
 
   test('only the guide for its own format counts as preparing a file', () => {
     const steps = [
-      skill('office-excel'),
+      skill('xlsx'),
       run('a', { writes: ['Bericht.docx'], status: 'ok', made: ['Bericht.docx'] }),
-      skill('execute'),
+      skill('making-files'),
       run('b', { writes: ['Plan.pdf'], status: 'ok', made: ['Plan.pdf'] }),
     ]
     expect(fileWork(steps, false).map((work) => work.phases[0].kind)).toEqual(['make', 'prepare'])
+  })
+
+  test('an answer stored under the guide’s old name still shows its preparation', () => {
+    const [work] = fileWork([skill('execute'), run('a', { writes: ['Plan.pdf'], status: 'ok', made: ['Plan.pdf'] })], false)
+    expect(work.phases[0].kind).toBe('prepare')
   })
 
   test('a failed attempt the agent retried is the same phase, never an error', () => {
@@ -141,6 +147,13 @@ describe('fileWork', () => {
     expect(work.documents).toEqual([{ name: 'Raumliste.xlsx', documentId: 'doc-1' }, { name: 'Plan.pdf' }])
   })
 
+  test('a result cut short is left out, not replaced by an earlier one', () => {
+    const steps = [run('a', { status: 'ok', result: '12' }), run('b', { status: 'ok', result: '15 Zeilen und …' })]
+    const [work] = fileWork(steps, false)
+    expect(work.outcome).toBe('calculated')
+    expect(work.result).toBeUndefined()
+  })
+
   test('several files in one turn are one row each, in the order they appeared', () => {
     const steps = [
       run('a', { writes: ['a.docx', 'b.pdf'], status: 'ok', made: ['a.docx', 'b.pdf'] }),
@@ -153,6 +166,24 @@ describe('fileWork', () => {
       ['calc', 'calculated'],
       ['Raumbuch.xlsx', 'made'],
     ])
+  })
+
+  test('a helper run between the files is no row of its own', () => {
+    const made = run('b', { ...making, status: 'ok', made: ['Raumbuch.xlsx'] })
+    const files = (steps: StoredThinkingStep[], live = false) => fileWork(steps, live).map((work) => work.file)
+    expect(files([run('a', { status: 'ok' }), made])).toEqual(['Raumbuch.xlsx'])
+    expect(files([run('a', { status: 'ok', result: 'gelesen' }), made])).toEqual(['Raumbuch.xlsx'])
+    expect(files([run('a', { status: 'error' }), made])).toEqual(['Raumbuch.xlsx'])
+    expect(files([made, run('c', {}, { complete: false })], true)).toEqual(['Raumbuch.xlsx'])
+  })
+
+  test('a failed step nothing made good stays in sight', () => {
+    const steps = [run('b', { ...making, status: 'ok', made: ['Raumbuch.xlsx'] }), run('c', { status: 'error' })]
+    expect(fileWork(steps, false).map((work) => work.outcome)).toEqual(['made', 'failed'])
+  })
+
+  test('a cut-off text is no result', () => {
+    expect(fileWork([run('a', { status: 'ok', result: '12 Zeilen und …' })], false)[0].result).toBeUndefined()
   })
 
   test('the stored turn reads the same as the live one', () => {

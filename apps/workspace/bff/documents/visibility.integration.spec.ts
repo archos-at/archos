@@ -15,8 +15,7 @@
  *   - the item read, the sharing probe, document roles, the upload history's
  *     counts and the IFC model header each see a held row only as its reader may.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/visibility.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/visibility.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */
@@ -259,13 +258,16 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     expect(found.map((row) => row.id).sort()).toEqual(expected)
   })
 
-  it("holds a person's upload whose verdict judged other bytes than it holds, whatever the verdict says", async () => {
+  it('holds bytes no verdict and no agent write cleared, whoever wrote the row, whatever the verdict says', async () => {
     const seen = new Set(await visibleIds(memberReader('user_vis_nobody')))
-    const stale = rows.filter((row) => row.authoredBy === 'user' && row.screenedHash !== row.contentHash)
+    const stale = rows.filter((row) => row.screenedHash !== row.contentHash)
+    expect(stale.filter((row) => row.authoredBy === 'agent').length).toBeGreaterThan(10)
     expect(stale.length).toBeGreaterThan(50)
     expect(stale.filter((row) => seen.has(row.id))).toEqual([])
-    const agentStale = rows.find((row) => row.authoredBy === 'agent' && row.screenedHash !== row.contentHash && row.status === 'completed')
-    expect(agentStale && seen.has(agentStale.id)).toBe(true)
+    const agentAsWritten = rows.find(
+      (row) => row.authoredBy === 'agent' && row.screenedHash === row.contentHash && row.status === 'pending' && row.screeningOutcome === null,
+    )
+    expect(agentAsWritten && seen.has(agentAsWritten.id)).toBe(true)
   })
 
   describe('a verdict names the bytes it judged (migration 0123)', () => {
@@ -593,14 +595,15 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     })
   })
 
-  describe('the ingest pipeline asking whether its document is still there', () => {
-    it('is told an archived document is gone, so a job that outlived the archive keeps no chunks', async () => {
-      const doc = await insert({ scope: 'project', status: 'pending', outcome: null, authoredBy: 'user', createdBy: OTHER })
-      await expect(repo.documentExistsInCollection(doc.id, COLLECTION, ORG)).resolves.toBe(true)
+  describe('the file of an archived document', () => {
+    it('is found by nobody until the document is active again', async () => {
+      const doc = await insert({ scope: 'project', status: 'completed', outcome: 'clean', authoredBy: 'user', createdBy: OTHER })
+      const file = () => repo.findReadableStoredFileById(doc.id, COLLECTION, ORG)
+      await expect(file()).resolves.toMatchObject({ id: doc.id })
       await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'archived' WHERE id = ${doc.id}::uuid`))
-      await expect(repo.documentExistsInCollection(doc.id, COLLECTION, ORG)).resolves.toBe(false)
+      await expect(file()).resolves.toBeNull()
       await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'active' WHERE id = ${doc.id}::uuid`))
-      await expect(repo.documentExistsInCollection(doc.id, COLLECTION, ORG)).resolves.toBe(true)
+      await expect(file()).resolves.toMatchObject({ id: doc.id })
     })
   })
 

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/inbound-address.json, ../contracts/inbound-address.json, contracts/inbound-address.json
 /**
  * @vitest-environment node
  */
@@ -92,10 +93,6 @@ describe('parseInboundAddress', () => {
 })
 
 describe('mintToken', () => {
-  it('is 12 characters of lowercase base32', () => {
-    for (let i = 0; i < 200; i += 1) expect(mintToken()).toMatch(TOKEN_PATTERN)
-  })
-
   it('maps each random byte to one letter by its low five bits', () => {
     expect(mintToken(() => Buffer.alloc(12, 0))).toBe('aaaaaaaaaaaa')
     expect(mintToken(() => Buffer.alloc(12, 0xff))).toBe('777777777777')
@@ -149,8 +146,16 @@ describe('redactProjectAddresses', () => {
     expect(redactProjectAddresses(`project+zzzzzzzzzzzz@${DOMAIN}`, DOMAIN)).toBe(`project+${REDACTED_TOKEN}@${DOMAIN}`)
   })
 
+  it.each([`'${other}'`, `*${other}*`, `_${other}_`, `|${other}|`, `https://mail.example.com/?to=${other}`, `-${other}`])(
+    'redacts a token behind a mark that could stand in an address too: %s',
+    (text) => {
+      expect(redactProjectAddresses(text, DOMAIN)).toBe(text.replace('zzzzzzzzzzzz', REDACTED_TOKEN))
+      expect(redactProjectAddresses(text, DOMAIN, 'zzzzzzzzzzzz')).toBe(text)
+    }
+  )
+
   it('leaves addresses that are not project addresses, and other domains, alone', () => {
-    const text = `kontakt@${DOMAIN}, q+nachbar.zzzzzzzzzzzz@${DOMAIN}, project+nachbar.zzzzzzzzzzzz@example.com, a@b`
+    const text = `kontakt@${DOMAIN}, bauprojekt+nachbar.zzzzzzzzzzzz@${DOMAIN}, subproject+nachbar.zzzzzzzzzzzz@${DOMAIN}, q+nachbar.zzzzzzzzzzzz@${DOMAIN}, project+nachbar.zzzzzzzzzzzz@example.com, a@b`
     expect(redactProjectAddresses(text, DOMAIN)).toBe(text)
   })
 

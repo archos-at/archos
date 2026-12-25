@@ -28,6 +28,8 @@ IDENTITY_COPIES = (
 SERVICE_WORKER = Path("apps/workspace/public/sw.js")
 ICONS = (Path("apps/workspace/app/icon.svg"), Path("apps/website/public/favicon.svg"))
 DRILL_NAME = "Drillname Nova"
+DOCUMENT_DESIGN = Path("packages/document-design")
+DESIGN_COPY = Path("apps/workspace/shared/document-design/default")
 
 
 def _name(identity: Path) -> str:
@@ -100,7 +102,7 @@ def test_what_an_outside_agent_reads_at_connect_time_spells_no_name() -> None:
 
 
 def test_a_prompt_names_the_agent_with_the_product_name() -> None:
-    rendered = render_prompt_template("You are {{ product_name }}.", document_inventory="")
+    rendered = render_prompt_template("You are {{ product_name }}.")
     assert rendered == f"You are {PRODUCT_NAME}."
 
 
@@ -111,6 +113,7 @@ def drill(tmp_path_factory: pytest.TempPathFactory) -> Path:
     scratch = tmp_path_factory.mktemp("rename-drill")
     brand = scratch / "packages" / "brand"
     shutil.copytree(ROOT / "packages" / "brand", brand, ignore=shutil.ignore_patterns("node_modules"))
+    shutil.copytree(ROOT / DOCUMENT_DESIGN, scratch / DOCUMENT_DESIGN, ignore=shutil.ignore_patterns("test"))
     for path in (UI_BRAND, SERVICE_WORKER, *ICONS, Path("apps/workspace/tsconfig.json"), AGENT_BRAND):
         (scratch / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / path, scratch / path)
@@ -145,6 +148,17 @@ def test_rename_drill_reaches_the_agent(drill: Path, monkeypatch: pytest.MonkeyP
 @pytest.mark.skipif(shutil.which("bun") is None, reason="bun evaluates the UI module")
 def test_rename_drill_reaches_the_ui(drill: Path) -> None:
     assert _ui_product_name(drill / "apps" / "workspace") == DRILL_NAME
+
+
+def test_rename_drill_reaches_the_brand_default_design_system(drill: Path) -> None:
+    for folder in (DOCUMENT_DESIGN / "default", DESIGN_COPY):
+        assert (
+            json.loads((drill / folder / "design.json").read_text(encoding="utf-8"))["name"] == f"{DRILL_NAME} Design"
+        )
+    assert (
+        json.loads((drill / DESIGN_COPY / "manifest.json").read_text(encoding="utf-8"))["name"]
+        == f"{DRILL_NAME} Design"
+    )
 
 
 def test_rename_drill_reaches_the_literal_copies(drill: Path) -> None:

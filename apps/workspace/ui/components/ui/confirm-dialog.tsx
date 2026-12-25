@@ -65,7 +65,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
         await onConfirm()
         onOpenChange(false)
       } catch {
-        // A throwing `onConfirm` means the action did not land, so the dialog
+        // The action did not land: the dialog stays open, and `onConfirm` has told the person why.
       } finally {
         setInternalPending(false)
       }

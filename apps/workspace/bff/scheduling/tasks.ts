@@ -79,6 +79,20 @@ const SWEEPS: SweepSpec[] = [
     run: sweeps.sweepUploads,
   },
   {
+    name: 'page-settling',
+    cron: '* * * * *',
+    reason: 'lists the pages of every organization nobody has typed in for a while; each becomes current inside its own organization',
+    run: sweeps.settlePages,
+  },
+  {
+    name: 'upload-link-sweep',
+    cron: '*/10 * * * *',
+    reason:
+      'lists the upload links of every organization past their life plus a margin; each staged copy is forgotten in its ' +
+      'own organization and its row deleted, so an abandoned upload stops counting against the office’s quota',
+    run: sweeps.sweepUploadLinks,
+  },
+  {
     name: 'folder-placement-sweep',
     cron: '* * * * *',
     reason: 'lists the projects of every organization that restrict a folder; each is placed inside its own organization',
@@ -97,6 +111,14 @@ const SWEEPS: SweepSpec[] = [
       'reads the platform\'s published public sources whose monitor is due (ADR-0174); a changed source gets a draft ' +
       'change request for a reviewer, never a publish. Off unless the platform has source-monitors on',
     run: sweeps.sweepSourceMonitors,
+  },
+  {
+    name: 'connector-directory',
+    cron: '11 * * * *',
+    reason:
+      'keeps the copy of the public registry of MCP servers that every office searches: the registry asks for one reading an ' +
+      'hour at most, an unfinished pass goes on with the next run, and a server withdrawn there is gone here within the hour',
+    run: sweeps.sweepConnectorDirectory,
   },
   {
     name: 'agent-ask-expiry',

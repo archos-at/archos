@@ -1,8 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import { objectName } from "./names";
 import {
-  type AgentWorkerConfig,
-  type ApiConfig,
   type BackendConfig,
   loadChatTier,
 } from "./config/chat-tier";
@@ -13,7 +11,7 @@ import { type BrowserRendererConfig, loadBrowserRenderer } from "./config/browse
 import { type FilesConfig, loadFiles } from "./config/files";
 import { type CodeRunnerConfig, loadCodeRunner } from "./config/code-runner";
 import { type CiRunnersConfig, loadCiRunners } from "./config/ci-runners";
-import { type LangfuseConfig, loadLangfuse, refuseLangfuseV4WriteMode } from "./config/langfuse";
+import { type LangfuseConfig, loadLangfuse } from "./config/langfuse";
 import { LOG_SHIPPER, type ObservabilityConfig, loadObservability } from "./config/observability";
 import { type PostgresConfig, loadPostgres } from "./config/postgres";
 import { type BackgroundWorkConfig, loadBackgroundWork } from "./config/background-work";
@@ -24,13 +22,14 @@ import {
   type QdrantConfig,
   loadQdrantDashboard,
   loadQdrant,
-  refuseRetiredVectorKeys,
 } from "./config/qdrant";
 import { type McpGatewayConfig, loadMcpGateway } from "./config/mcp-gateway";
 import { bool, nodeGroup, num } from "./config/readers";
 import { cpuRequestScale } from "./config/cpu-requests";
+import { storageClass } from "./config/storage-class";
 import { type SeaweedfsConfig, loadSeaweedfs } from "./config/seaweedfs";
-import { type FrontendConfig, type WebConfig, loadWebTier } from "./config/web-tier";
+import { loadWebTier } from "./config/web-tier";
+import type { CpuScaledTier, QueueWorkerTier } from "./config/resources";
 import { type WebsiteMailConfig, loadWebsiteMail } from "./config/website-mail";
 import { malwareScanConfig } from "./config/malware-scan";
 import { publicSourceFetcherConfig } from "./config/public-source-fetcher";
@@ -38,7 +37,6 @@ import { type InboundMailConfig, inboundMailConfig } from "./config/inbound-mail
 import {
   type BffJobsConfig,
   type GotenbergConfig,
-  type FolderCardsWorkerConfig,
   type KedaConfig,
   type ProviderLimitsConfig,
   loadWorkers,
@@ -110,17 +108,17 @@ export interface DeployConfig {
 
   backend: BackendConfig;
 
-  api: ApiConfig;
+  api: CpuScaledTier;
 
-  frontend: FrontendConfig;
+  frontend: CpuScaledTier;
 
-  web: WebConfig;
+  web: CpuScaledTier;
   websiteMail: WebsiteMailConfig;
 
   conversationBus: boolean;
-  agentWorker: AgentWorkerConfig;
+  agentWorker: QueueWorkerTier;
 
-  folderCardsWorker: FolderCardsWorkerConfig;
+  folderCardsWorker: QueueWorkerTier;
 
   bffJobs: BffJobsConfig;
 
@@ -163,7 +161,6 @@ export interface DeployConfig {
 
 export function loadConfig(): DeployConfig {
   const cfg = new pulumi.Config();
-  refuseLangfuseV4WriteMode(cfg.get("langfuseV4WriteMode"));
   cpuRequestScale();
 
   const rejectPlaceholder = (key: string, markers: string[]) => {
@@ -215,7 +212,6 @@ export function loadConfig(): DeployConfig {
 
   const dragonflyStores = loadDragonfly(cfg);
 
-  refuseRetiredVectorKeys(cfg);
 
   const appServices = loadAppServices(cfg);
 
@@ -286,7 +282,7 @@ export function loadConfig(): DeployConfig {
     images,
 
     storage: {
-      className: cfg.require("storageClass"),
+      className: storageClass(cfg, "storageClass"),
     },
 
     ingress: loadIngress(cfg, { appDomain, s3Domain, webDomain }, loadBalancerIp),
@@ -314,7 +310,7 @@ export function loadConfig(): DeployConfig {
     malwareScan,
     publicSourceFetcher: publicSourceFetcherConfig(cfg),
 
-    ...loadWorkers(cfg, files),
+    ...loadWorkers(cfg, files, images),
 
     codeRunner,
     ciRunners: loadCiRunners(cfg),
@@ -355,8 +351,6 @@ export function loadConfig(): DeployConfig {
     mcpGateway,
   };
 }
-
-export const PUBLIC_GEOCODER_URL = "https://photon.komoot.io";
 
 function loadGeocoderUrl(cfg: pulumi.Config): string {
   const url = (cfg.get("geocoderUrl") ?? "").trim();

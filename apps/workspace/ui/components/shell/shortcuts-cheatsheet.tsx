@@ -76,38 +76,14 @@ export interface ShortcutsCheatsheetProps extends ShortcutFlags {
   onOpenChange: (open: boolean) => void
 }
 
-export function ShortcutsCheatsheet({
-  open,
-  onOpenChange,
-  canViewOrganization = false,
-  showKnowledge = false,
-  showAutomation = false,
-  canAccessOfficeShelf = false,
-  canAccessOfficeStandards = false,
-  canCollaborate = false,
-  canAccessInbox = false,
-  inboundMail = false,
-}: ShortcutsCheatsheetProps) {
+export function ShortcutsCheatsheet({ open, onOpenChange, ...flags }: ShortcutsCheatsheetProps) {
   const t = useTranslations(shortcutsCopy, 'cheatsheet')
   const tGroups = useTranslations(shortcutsCopy, 'cheatsheet.groups')
   const resolveLabel = useLabelResolver()
   const mod = useModifierLabel()
 
-  const sections = React.useMemo(
-    () =>
-      shortcutSections({
-        canViewOrganization,
-        showKnowledge,
-        showAutomation,
-        canAccessOfficeShelf,
-        canAccessOfficeStandards,
-        canCollaborate,
-        canAccessInbox,
-        inboundMail,
-      }),
-    [canViewOrganization, showKnowledge, showAutomation, canAccessOfficeShelf, canAccessOfficeStandards, canCollaborate, canAccessInbox, inboundMail],
-  )
-  const columns = React.useMemo(() => splitColumns(sections), [sections])
+  const sections = shortcutSections(flags)
+  const columns = splitColumns(sections)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -136,14 +112,20 @@ export function ShortcutsCheatsheet({
           {/* Body — two balanced columns on desktop, one stack on mobile. The
               whole set fits without scrolling at normal window heights; the
               scroll fade is there for short viewports only. */}
-          <div className="scroll-fade-bottom max-h-[min(70dvh,38rem)] overflow-y-auto px-6 pb-6">
+          <div
+            role="region"
+            aria-label={t('title')}
+            tabIndex={0}
+            data-focus-inset
+            className="scroll-fade-bottom max-h-[min(70dvh,38rem)] overflow-y-auto px-6 pb-6"
+          >
             <div className="grid items-start gap-x-5 gap-y-5 sm:grid-cols-2">
               {columns.map((column, index) => (
                 <div key={index} className="space-y-5">
                   {column.map((section) => (
                     <section key={section.id} data-shortcut-group={section.id}>
                       <SectionLabel as="h3" className="mb-2">
-                        {tGroups(section.i18nKey)}
+                        {tGroups(section.id)}
                       </SectionLabel>
                       <ItemList className="rounded-surface bg-card">
                         {section.rows.map((row) => (

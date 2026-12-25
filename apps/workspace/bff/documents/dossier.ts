@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+
 export const DOSSIER_DOCUMENT_TYPES = [
   'submission_drawing',
   'construction_drawing',
@@ -37,6 +39,7 @@ export const DOSSIER_FACT_KEYS = [
   'storeys_above_ground',
   'storeys_below_ground',
   'building_height',
+  'escape_level',
   'gross_floor_area',
   'usable_floor_area',
   'plot_area',
@@ -63,15 +66,12 @@ export const DOSSIER_MAX_PARTIES = 8
 export const DOSSIER_MAX_DATES = 8
 export const DOSSIER_MAX_FACTS = 24
 export const DOSSIER_MAX_QUOTE_LENGTH = 240
-export const DOCUMENT_REFERENCES_MAX = 60
 export const DOSSIER_MAX_CHANGES = 12
 const MAX_NAME_LENGTH = 200
 const MAX_TITLE_LENGTH = 300
 const MAX_SUMMARY_LENGTH = 2000
 const MAX_VALUE_LENGTH = 120
 const MAX_UNIT_LENGTH = 24
-const MAX_REFERENCE_TEXT = 120
-const MAX_REFERENCE_PAGES = 50
 const MAX_PAGE = 20_000
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -99,13 +99,6 @@ export interface DossierFact {
   quote: string | null
 }
 
-export interface DossierFactChange {
-  key: DossierFactKey
-  before: string | null
-  after: string | null
-  page: number | null
-}
-
 export interface Dossier {
   documentType: DossierDocumentType | null
   title: string | null
@@ -114,7 +107,6 @@ export interface Dossier {
   dates: DossierDate[]
   place: DossierPlace | null
   facts: DossierFact[]
-  changes?: DossierFactChange[]
 }
 
 export interface DocumentReference {
@@ -133,9 +125,6 @@ export interface ReadingCoverage {
   notRead: number
   reasons: Partial<Record<CoverageReason, number>>
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const boundedText = (value: unknown, max: number): string | null => {
   if (typeof value !== 'string') return null
@@ -195,15 +184,6 @@ function parseFact(raw: unknown): DossierFact | null {
   }
 }
 
-function parseFactChange(raw: unknown): DossierFactChange | null {
-  if (!isRecord(raw)) return null
-  const key = oneOf(DOSSIER_FACT_KEYS, raw.key)
-  const before = boundedText(raw.before, MAX_VALUE_LENGTH + MAX_UNIT_LENGTH + 1)
-  const after = boundedText(raw.after, MAX_VALUE_LENGTH + MAX_UNIT_LENGTH + 1)
-  if (!key || (before === null && after === null)) return null
-  return { key, before, after, page: usablePage(raw.page) }
-}
-
 function boundedList<T>(raw: unknown, parse: (entry: unknown) => T | null, max: number): T[] {
   const parsed: T[] = []
   for (const entry of listOf(raw)) {
@@ -225,18 +205,6 @@ export function parseDossier(raw: unknown): Dossier | null {
     place: parsePlace(raw.place),
     facts: boundedList(raw.facts, parseFact, DOSSIER_MAX_FACTS),
   }
-  const seenChanges = new Set<string>()
-  const changes = boundedList(
-    raw.changes,
-    (entry) => {
-      const change = parseFactChange(entry)
-      if (!change || seenChanges.has(change.key)) return null
-      seenChanges.add(change.key)
-      return change
-    },
-    DOSSIER_MAX_CHANGES
-  )
-  if (changes.length > 0) dossier.changes = changes
   const empty =
     !dossier.documentType &&
     !dossier.title &&
@@ -244,35 +212,6 @@ export function parseDossier(raw: unknown): Dossier | null {
     !dossier.place &&
     dossier.parties.length + dossier.dates.length + dossier.facts.length === 0
   return empty ? null : dossier
-}
-
-function parseReference(raw: unknown): DocumentReference | null {
-  if (!isRecord(raw)) return null
-  const kind = oneOf(DOCUMENT_REFERENCE_KINDS, raw.kind)
-  const key = boundedText(raw.key, MAX_REFERENCE_TEXT)
-  if (!kind || !key) return null
-  if (kind === 'document' && !oneOf(DOSSIER_DOCUMENT_TYPES, key)) return null
-  const pages = [...new Set(listOf(raw.pages).map(usablePage).filter((page): page is number => page !== null))]
-    .sort((a, b) => a - b)
-    .slice(0, MAX_REFERENCE_PAGES)
-  return { kind, key, label: boundedText(raw.label, MAX_REFERENCE_TEXT) ?? key, pages }
-}
-
-export function parseDocumentReferences(raw: unknown): DocumentReference[] | null {
-  const seen = new Set<string>()
-  const references = boundedList(
-    raw,
-    (entry) => {
-      const reference = parseReference(entry)
-      if (!reference) return null
-      const identity = `${reference.kind}\u0000${reference.key}`
-      if (seen.has(identity)) return null
-      seen.add(identity)
-      return reference
-    },
-    DOCUMENT_REFERENCES_MAX
-  )
-  return references.length > 0 ? references : null
 }
 
 export function parseReadingCoverage(raw: unknown): ReadingCoverage | null {

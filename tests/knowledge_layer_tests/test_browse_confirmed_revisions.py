@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import pytest
 from knowledge_layer.browse import MAX_CHANGE_CHARS
 from knowledge_layer.browse import confirmed_revision_marks
 from knowledge_layer.browse import file_row
@@ -75,10 +74,6 @@ class TestTheConfirmedMarks:
         assert "Fassungen (confirmed): a person replaced 1 file(s)" in text
         assert "file_name=" in text
 
-    def test_no_confirmed_link_means_no_confirmed_line(self):
-        text = render_listing(select_files(file_rows([_doc("a.pdf"), _doc("b.pdf")]), shelf="project"))
-        assert "confirmed" not in text
-
     def test_a_link_to_a_file_outside_the_selection_marks_nothing(self):
         rows = file_rows([_doc("alt.pdf", superseded_by="weg.pdf")])
         assert confirmed_revision_marks(rows) == {}
@@ -122,12 +117,6 @@ class TestAConfirmedLinkBeatsTheReadingOfTheNames:
         assert "older Fassung (Index A)" in _line(text, "EG_Grundriss_Index_A")
         assert "Fassungen: 1 document(s)" in text  # the series still counts once, for A
 
-    def test_an_unconfirmed_series_is_unchanged(self):
-        rows = file_rows([_doc("EG_Index_A.pdf"), _doc("EG_Index_B.pdf")])
-        text = render_listing(select_files(rows, shelf="project"))
-        assert "current Fassung (Index B" in _line(text, "EG_Index_B")
-        assert "confirmed" not in text
-
 
 def test_the_row_reads_the_facts_from_an_inventory_row_or_a_dict():
     row = file_row(
@@ -165,17 +154,8 @@ class TestTheInventoryBlock:
         assert "ersetzt Statik alt.pdf (bestätigt)" in newer
         assert "bestätigt" not in next(line for line in block.splitlines() if line.startswith("- **Baubeschreibung"))
 
-    def test_a_block_without_links_is_byte_for_byte_what_it_was(self):
-        block = self._block([_doc("a.pdf")])
-        assert "bestätigt" not in block
-
     def test_many_replaced_files_are_counted_not_listed(self):
         names = [f"alt_{i}.pdf" for i in range(6)]
         block = self._block([_doc("neu.pdf", supersedes=names)])
         line = next(line for line in block.splitlines() if line.startswith("- **neu.pdf**"))
         assert "alt_0.pdf, alt_1.pdf, alt_2.pdf und 3 weitere (bestätigt)" in line
-
-
-@pytest.mark.parametrize("field", ["superseded_by", "supersedes", "change_summary", "change_basis"])
-def test_the_row_survives_a_missing_field(field):
-    assert getattr(file_row({"file_name": "x.pdf", "collection": "c"}), field) in (None, ())

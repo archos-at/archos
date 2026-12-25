@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ErrorInfo,
   type ReactNode,
 } from 'react'
@@ -16,6 +15,7 @@ import {
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { CardPlaceholder } from '@/features/cards/components/CardPlaceholder'
 import { CardRendererProvider, DrawnProvider, preflight, TextBlock, useDrawnReporter, type CardRenderer } from './catalog'
+import { useRenderer } from './renderer'
 import { surfaceComponents, surfaceLeaves } from './surface-messages'
 import { SurfaceLayout } from './surface-views'
 
@@ -51,29 +51,6 @@ class Fallback extends Component<FallbackProps, { failed: boolean }> {
     return this.state.failed ? this.props.fallback : this.props.children
   }
 }
-
-type Renderer = typeof import('./react-catalog')
-
-let rendererModule: Renderer | 'failed' | null = null
-const rendererListeners = new Set<() => void>()
-const rendererLoad: Promise<void> =
-  typeof window === 'undefined'
-    ? Promise.resolve()
-    : import('./react-catalog')
-        .then((loaded) => {
-          rendererModule = loaded
-        })
-        .catch((error: unknown) => {
-          console.warn('[A2UI] renderer failed to load; drawing cards directly', error)
-          rendererModule = 'failed'
-        })
-        .finally(() => rendererListeners.forEach((listener) => listener()))
-export const rendererSettled = (): Promise<void> => rendererLoad
-const subscribeRenderer = (listener: () => void) => {
-  rendererListeners.add(listener)
-  return () => rendererListeners.delete(listener)
-}
-const useRenderer = () => useSyncExternalStore(subscribeRenderer, () => rendererModule, () => null)
 
 export function A2uiCard({ card, surfaceKey, render }: A2uiCardProps) {
   const loaded = useRenderer()

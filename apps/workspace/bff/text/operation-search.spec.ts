@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { foldSearchText, operationScorer, searchWordGroups, stemSearchWord } from './operation-search'
+import { foldSearchText, nameCoverageOf, operationScorer, saysNothingButANameOf, searchWordGroups, stemSearchWord } from './operation-search'
 
 const memberAdd = {
   name: 'project-member-add',
@@ -121,5 +121,32 @@ describe('stemSearchWord', () => {
     expect(stemSearchWord('searches')).toBe('search')
     expect(stemSearchWord('access')).toBe('access')
     expect(stemSearchWord('ask')).toBe('ask')
+  })
+})
+
+describe('a phrase that means something its words do not', () => {
+  it('reads "was ist neu" as the latest activity, not as "create"', () => {
+    expect(searchWordGroups('Was ist neu im Projekt').map((group) => group[0])).toEqual(['overview', 'im', 'projekt'])
+    expect(searchWordGroups('Was ist neu im Projekt').flat()).not.toContain('create')
+    expect(searchWordGroups("What's new in the project").flat()).not.toContain('create')
+  })
+})
+
+describe('saysNothingButANameOf', () => {
+  it('sees an operation’s name through filler words, order and number', () => {
+    expect(saysNothingButANameOf('list my projects')('project-list')).toBe(true)
+  })
+
+  it('does not see it when a word of either is missing, or when one word is all there is', () => {
+    expect(saysNothingButANameOf('list archived projects')('project-list')).toBe(false)
+    expect(saysNothingButANameOf('list projects')('project-member-list')).toBe(false)
+    expect(saysNothingButANameOf('projects')('project')).toBe(false)
+  })
+})
+
+describe('nameCoverageOf', () => {
+  it('counts the query words an operation’s own name holds', () => {
+    expect(nameCoverageOf('Grundriss messen')('drawing-measure')).toBe(2)
+    expect(nameCoverageOf('Grundriss messen')('document-read')).toBe(0)
   })
 })

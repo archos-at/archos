@@ -367,7 +367,8 @@ unwesentlich auswirken können,
 3.   sonstige großflächige Handelsbetriebe, die im Hinblick auf den Verkauf an letzte Verbraucher und auf die
 Auswirkungen den in Nummer 2 bezeichneten Einzelhandelsbetrieben vergleichbar sind,
 sind außer in Kerngebieten nur in für sie festgesetzten Sondergebieten zulässig. Auswirkungen im Sinne des
-Satzes 1 Nummer 2 und 3 sind insbesondere schädliche Umwelteinwirkungen im Sinne des § 3 des Bundes￾Immissionsschutzgesetzes sowie Auswirkungen auf die infrastrukturelle Ausstattung, auf den Verkehr, auf die
+Satzes 1 Nummer 2 und 3 sind insbesondere schädliche Umwelteinwirkungen im Sinne des § 3 des Bundes-
+Immissionsschutzgesetzes sowie Auswirkungen auf die infrastrukturelle Ausstattung, auf den Verkehr, auf die
 Versorgung der Bevölkerung im Einzugsbereich der in Satz 1 bezeichneten Betriebe, auf die Entwicklung zentraler
 Versorgungsbereiche in der Gemeinde oder in anderen Gemeinden, auf das Orts- und Landschaftsbild und auf
 den Naturhaushalt. Auswirkungen im Sinne des Satzes 2 sind bei Betrieben nach Satz 1 Nummer 2 und 3 in der
@@ -423,7 +424,8 @@ vorherrschenden Hauptnutzung zu den Betrieben des Beherbergungsgewerbes nach § 
 4a Absatz 2 Nummer 2, § 5 Absatz 2 Nummer 5, § 5a Absatz 2 Nummer 6, § 6 Absatz 2 Nummer 3, § 6a Absatz
 2 Nummer 3 und § 7 Absatz 2 Nummer 2 oder zu den kleinen Betrieben des Beherbergungsgewerbes nach § 3
 Absatz 3 Nummer 1 gehören.
-§ 14 Nebenanlagen; Anlagen zur Nutzung solarer Strahlungsenergie und Kraft-Wärme￾Kopplungsanlagen
+§ 14 Nebenanlagen; Anlagen zur Nutzung solarer Strahlungsenergie und Kraft-Wärme-
+Kopplungsanlagen
 (1) Außer den in den §§ 2 bis 13 genannten Anlagen sind auch untergeordnete Nebenanlagen und Einrichtungen
 zulässig, die dem Nutzungszweck der in dem Baugebiet gelegenen Grundstücke oder des Baugebiets selbst
 dienen und die seiner Eigenart nicht widersprechen. Soweit nicht bereits in den Baugebieten nach dieser
@@ -489,11 +491,14 @@ Bei der Bestimmung des Maßes der baulichen Nutzung nach § 16 bestehen, auch w
 oder eine Baumassenzahl nicht dargestellt oder festgesetzt wird, folgende Orientierungswerte für Obergrenzen:
 1 2 3 4
 Baugebiet
-Grund￾flächenzahl
+Grund-
+flächenzahl
 (GRZ)
-Geschoss￾flächenzahl
+Geschoss-
+flächenzahl
 (GFZ)
-Bau￾massenzahl
+Bau-
+massenzahl
 (BMZ)
 in Kleinsiedlungsgebieten (WS) 0,2 0,4 –
 in reinen Wohngebieten (WR)
@@ -507,11 +512,14 @@ dörflichen Wohngebieten (MDW) 0,6 1,2 –
 sowie des Bundesamts für Justiz ‒ www.gesetze-im-internet.de
 1 2 3 4
 Baugebiet
-Grund￾flächenzahl
+Grund-
+flächenzahl
 (GRZ)
-Geschoss￾flächenzahl
+Geschoss-
+flächenzahl
 (GFZ)
-Bau￾massenzahl
+Bau-
+massenzahl
 (BMZ)
 in urbanen Gebieten (MU) 0,8 3,0 –
 in Kerngebieten (MK) 1,0 3,0 –

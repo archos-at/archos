@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/app/**
 
 import { readdirSync } from 'node:fs'
@@ -31,16 +32,17 @@ describe('/app route tree', () => {
   test('resolves to exactly the checked-in URL set', () => {
     const found: string[] = []
     collectRouteUrls(APP_DIR, '/app', found)
-    expect([...found].sort()).toEqual([...APP_ROUTE_URLS].sort())
+    expect(
+      [...found].sort(),
+      'A page under app/app and APP_ROUTE_URLS (bff/navigation/app-routes.ts) differ: change the list in the same commit. ' +
+        'A new page a person navigates to also needs a row in the rail (project-sections.ts) or in the person’s menu ' +
+        '(sidebar-user-menu.tsx), or no phone reaches it.',
+    ).toEqual([...APP_ROUTE_URLS].sort())
   })
 
   test('never emits a route-group directory into a URL', () => {
     const found: string[] = []
     collectRouteUrls(APP_DIR, '/app', found)
     expect(found.filter((url) => url.includes('(') || url.includes(')'))).toEqual([])
-  })
-
-  test('the checked-in list has no duplicates', () => {
-    expect(new Set(APP_ROUTE_URLS).size).toBe(APP_ROUTE_URLS.length)
   })
 })

@@ -41,7 +41,7 @@ pub(crate) fn shown(counted: &Counted, open_breakers: &HashMap<Waiting, usize>) 
     }
     gauge!(DOCUMENTS_CRASHED).set(as_gauge(counted.crashed));
     gauge!(QUEUE_OLDEST_SECONDS).set(counted.oldest_queued_seconds);
-    for (recut, count) in [("pending", counted.outdated_cut_pending), ("skipped", counted.outdated_cut_skipped)] {
+    for (recut, count) in [("pending", counted.outdated_cut_pending), ("skipped", counted.outdated_cut_skipped), ("unswept", counted.outdated_cut_unswept)] {
         gauge!(DOCUMENTS_OUTDATED_CUT, "recut" => recut).set(as_gauge(count));
     }
     for (outbox, count) in [("web_app", counted.untold_web_app), ("agent_host", counted.untold_agent_host), ("usage", counted.unbooked)] {
@@ -88,6 +88,7 @@ mod tests {
             untold_agent_host: 7,
             outdated_cut_pending: 12,
             outdated_cut_skipped: 2,
+            outdated_cut_unswept: 3,
             ..Counted::default()
         };
         let page = rendered(|| {
@@ -103,6 +104,7 @@ mod tests {
             "files_queue_oldest_seconds 42.5",
             "files_documents_outdated_cut{recut=\"pending\"} 12",
             "files_documents_outdated_cut{recut=\"skipped\"} 2",
+            "files_documents_outdated_cut{recut=\"unswept\"} 3",
             "files_outbox_backlog{outbox=\"agent_host\"} 7",
             "files_breakers_open{dependency=\"provider_busy\"} 2",
             "files_leases_lost_total 1",

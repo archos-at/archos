@@ -1,18 +1,20 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX, ReactNode, Ref } from 'react'
 import { Users } from 'lucide-react'
 
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { cn } from '@/lib/utils'
 
 export function SavedSearchRow({
+  ref,
   name,
   summary,
   detail,
   onApply,
   controls,
 }: {
+  ref?: Ref<HTMLLIElement>
   name: string
   summary?: string
   detail?: string
@@ -20,7 +22,7 @@ export function SavedSearchRow({
   controls?: ReactNode
 }): JSX.Element {
   return (
-    <li className="flex min-w-0 list-none items-center gap-2 py-1.5">
+    <li ref={ref} className="flex min-w-0 list-none items-center gap-2 py-1.5">
       <button
         type="button"
         onClick={onApply}

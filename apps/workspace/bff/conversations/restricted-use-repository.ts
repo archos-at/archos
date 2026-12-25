@@ -67,21 +67,8 @@ export async function listRecordedSourceFolders(
   organizationId: string,
   conversationId: string,
 ): Promise<string[]> {
-  const rows = await executor
-    .select({ folderId: conversationRestrictedFolders.folderId })
-    .from(conversationRestrictedFolders)
-    .where(
-      and(
-        eq(conversationRestrictedFolders.organizationId, organizationId),
-        eq(conversationRestrictedFolders.conversationId, conversationId),
-      ),
-    )
-    .orderBy(conversationRestrictedFolders.folderId)
-    .limit(RECORDED_FOLDERS_LIMIT)
-  const subjects = await listRevisionSubjectFolders(executor, organizationId, [conversationId])
-  return [...new Set([...rows.map((row) => String(row.folderId)), ...subjects.map((row) => row.folderId)])]
-    .sort()
-    .slice(0, RECORDED_FOLDERS_LIMIT)
+  const recorded = await listRecordedSourceFoldersFor(executor, organizationId, [conversationId])
+  return (recorded.get(conversationId) ?? []).sort().slice(0, RECORDED_FOLDERS_LIMIT)
 }
 
 export async function listRecordedSourceFoldersFor(
@@ -146,21 +133,6 @@ export async function markAnswerRestrictedUse(
     ON CONFLICT DO NOTHING`)
 }
 
-export async function deleteRecordedSourceFolders(
-  executor: DbExecutor,
-  organizationId: string,
-  conversationId: string,
-): Promise<void> {
-  await executor
-    .delete(conversationRestrictedFolders)
-    .where(
-      and(
-        eq(conversationRestrictedFolders.organizationId, organizationId),
-        eq(conversationRestrictedFolders.conversationId, conversationId),
-      ),
-    )
-}
-
 export const RECORDED_PROJECTS_LIMIT = 200
 
 function stillRestricts() {
@@ -178,19 +150,8 @@ export async function listRestrictingSourceProjects(
   organizationId: string,
   conversationId: string,
 ): Promise<string[]> {
-  const rows = await executor
-    .select({ projectId: conversationSourceProjects.projectId })
-    .from(conversationSourceProjects)
-    .where(
-      and(
-        eq(conversationSourceProjects.organizationId, organizationId),
-        eq(conversationSourceProjects.conversationId, conversationId),
-        stillRestricts(),
-      ),
-    )
-    .orderBy(conversationSourceProjects.projectId)
-    .limit(RECORDED_PROJECTS_LIMIT)
-  return rows.map((row) => String(row.projectId))
+  const recorded = await listRestrictingSourceProjectsFor(executor, organizationId, [conversationId])
+  return (recorded.get(conversationId) ?? []).sort().slice(0, RECORDED_PROJECTS_LIMIT)
 }
 
 export async function listProjectNames(
@@ -287,7 +248,6 @@ export interface ConversationAudienceRow {
   visibility: ResourceVisibility
   grantees: string[]
   version: number | null
-  subject?: boolean
   unplaced?: boolean
 }
 
@@ -302,7 +262,6 @@ export async function readConversationAudience(
       createdBy: conversations.createdBy,
       visibility: conversations.visibility,
       audienceVersion: conversations.audienceVersion,
-      subjectResourceType: conversations.subjectResourceType,
       startedInPersonal: conversations.startedInPersonal,
     })
     .from(conversations)
@@ -327,7 +286,6 @@ export async function readConversationAudience(
     visibility: row?.visibility ?? 'private',
     grantees: [...new Set(grants.map((grant) => String(grant.subjectUserId)))],
     version: row ? Number(row.audienceVersion) : null,
-    subject: row?.subjectResourceType != null,
     unplaced: row !== undefined && row.projectId === null && row.startedInPersonal !== true,
   }
 }

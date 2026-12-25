@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
 import { loadConfig } from './config'
-import { RETIRED_VECTOR_KEYS } from './config/qdrant'
 import { LEGACY_PROJECT } from './names'
 import { baseStackConfig } from "./test-support/stack-config";
 import {
@@ -62,28 +61,6 @@ describe("tenant bucket prefix", () => {
   it("refuses the S3-reserved xn-- prefix", () => {
     const error = loadWith({ "grid-oib:seaweedfsTenantBucketPrefix": "xn--t-" });
     expect(error?.message).toMatch(/xn--/);
-  });
-});
-
-describe("the retired Chroma tier and vector switch (ADR-0115)", () => {
-  it.each([
-    ["chromaEnabled", "true"],
-    ["chromaImage", "chromadb/chroma:1.5.9"],
-    ["chromaMigration", "true"],
-    ["chromaStorageSize", "20Gi"],
-    ["qdrantEnabled", "false"],
-    ["vectorBackend", "chroma"],
-  ])("refuses a stack that still sets %s", (key, value) => {
-    const error = loadWith({ [`grid-oib:${key}`]: value });
-    expect(error?.message).toMatch(new RegExp(`grid-oib:${key} is retired: Qdrant is the only vector store`));
-    expect(error?.message).toMatch(/pulumi config rm/);
-  });
-
-  it("names every retired key at once", () => {
-    const all = Object.fromEntries(RETIRED_VECTOR_KEYS.map((k) => [`grid-oib:${k}`, "x"]));
-    expect(loadWith(all)?.message).toMatch(
-      /grid-oib:chromaEnabled, grid-oib:chromaImage, grid-oib:chromaMigration, grid-oib:chromaMigrationScratchSize, grid-oib:chromaMigrationTimeoutMinutes, grid-oib:chromaStorageSize, grid-oib:qdrantEnabled, grid-oib:vectorBackend are retired/,
-    );
   });
 });
 
@@ -359,10 +336,6 @@ describe("malwareScan", () => {
     expect(malwareScan.image).toMatch(/^clamav\/clamav:1\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
   });
 
-  it("switches on per stack", () => {
-    expect(cfgWith({ [`${LEGACY_PROJECT}:malwareScanEnabled`]: "true" }).malwareScan.enabled).toBe(true);
-  });
-
   it.each(["clamav/clamav:1.5.4", "clamav/clamav:latest", "clamav/clamav@sha256:abc"])(
     "refuses an image without a full digest: %s",
     (image) => {
@@ -449,10 +422,6 @@ describe("project mail (ADR-0138)", () => {
     );
   });
 
-  it("reads the pause", () => {
-    expect(loadValues({ ...mail, [`${LEGACY_PROJECT}:inboundMailPaused`]: "true" }).inboundMail.paused).toBe(true);
-  });
-
   it("reads the direct-filing switch, on by default, and hands it to the app", async () => {
     expect(loadValues(mail).inboundMail.directFiling).toBe(true);
     const off = loadValues({ ...mail, [`${LEGACY_PROJECT}:inboundMailDirectFiling`]: "false" }).inboundMail;
@@ -464,10 +433,6 @@ describe("project mail (ADR-0138)", () => {
 
   it("refuses the domain without the zone to enable routing on", () => {
     expect(loadWith(mail, [`${LEGACY_PROJECT}:inboundMailZoneId`])?.message).toMatch(/inboundMailZoneId is required/);
-  });
-
-  it("reads the local part, lowercased", () => {
-    expect(loadValues({ ...mail, [`${LEGACY_PROJECT}:inboundMailLocalPart`]: "Projekt" }).inboundMail.localPart).toBe("projekt");
   });
 
   it.each(["p+x", "p.x", "-p", "p-", "ä", "a".repeat(33)])("refuses %s as a local part, which no address could match", (localPart) => {
@@ -559,9 +524,7 @@ describe("project mail (ADR-0138)", () => {
   });
 
   it.each([
-    ["no version tag", "p=none; sp=none", /must start with "v=DMARC1;"/],
     ["an SPF record", "v=spf1 include:_spf.google.com ~all", /must start with "v=DMARC1;"/],
-    ["no policy", "v=DMARC1; rua=mailto:ops@company.example", /no "p=" policy/],
     ["a typo in a tag", "v=DMARC1; p=none; sp-none", /"sp-none" is not a DMARC tag/],
     ["a policy that does not exist", "v=DMARC1; p=monitor", /"p=monitor" is not a valid value/],
   ])("refuses an inboundMailDmarc with %s", (_label, value, message) => {

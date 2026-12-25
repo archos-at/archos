@@ -11,9 +11,9 @@ from agent.cards.registry import set_card_registry
 from agent.common.bff_http import SignedEnvelope
 from agent.common.focus_file import set_turn_intent
 from agent.knowledge import AvailableDocument
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.tools.canvas import calls as canvas_calls
 from agent.tools.canvas import presence
 from agent.tools.canvas import target as canvas_target
@@ -58,43 +58,6 @@ def listed(**extra: Any) -> dict[str, Any]:
 
 
 LIST_BODY = {"documentId": DOCUMENT, "documentName": NAME, "annotations": [listed()]}
-PROPOSE_BODY = {
-    "documentId": DOCUMENT,
-    "documentName": NAME,
-    "proposed": [
-        {
-            "id": PROPOSED,
-            "number": 5,
-            "page": 1,
-            "shape": "region",
-            "x": 0.12,
-            "y": 0.3,
-            "w": 0.2,
-            "h": 0.1,
-            "kind": "defect",
-            "body": "Treppenlaufbreite 1,10 m statt 1,20 m.",
-        }
-    ],
-}
-CREATE_BODY = {"documentId": DOCUMENT, "documentName": NAME, "created": PROPOSE_BODY["proposed"]}
-UPDATE_BODY = {
-    "documentId": DOCUMENT,
-    "documentName": NAME,
-    "annotationId": ANNOTATION,
-    "number": 4,
-    "status": "resolved",
-    "before": {"status": "open", "assigneeUserId": None, "assigneeName": None},
-    "after": {"status": "resolved", "assigneeUserId": "user_anna", "assigneeName": "Anna Berger"},
-    "noted": True,
-}
-DELETE_BODY = {
-    "documentId": DOCUMENT,
-    "documentName": NAME,
-    "annotationId": ANNOTATION,
-    "number": 4,
-    "body": "Fluchtweg im 1. OG zu lang.",
-}
-REPLY_BODY = {"documentId": DOCUMENT, "documentName": NAME, "annotationId": ANNOTATION, "number": 4, "replies": 2}
 ROOM_BODY = {
     "documentId": DOCUMENT,
     "documentName": NAME,
@@ -146,6 +109,7 @@ def turn(monkeypatch):
     monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (HEADER, SIGNATURE))
     monkeypatch.setattr(project_context, "get_conversation_id_from_context", lambda: "s_conv_1")
     monkeypatch.setattr(project_context, "get_user_message_id_from_context", lambda: "m_user_7")
+    monkeypatch.setattr(canvas_target, "focused_document_id", lambda: DOCUMENT)
     set_turn_documents(INVENTORY)
     set_turn_intent()
     bind_restricted_use(None)
@@ -183,5 +147,9 @@ def answering(monkeypatch: pytest.MonkeyPatch, calls: Calls, *bodies: dict[str, 
             raise body
         return body
 
+    async def listing(document_id: str) -> dict[str, Any]:
+        return fake({"op": "list", "documentId": document_id}, SignedEnvelope(header=HEADER, signature=SIGNATURE))
+
     monkeypatch.setattr(canvas_calls, "post_canvas", fake)
+    monkeypatch.setattr(canvas_calls, "fetch_listing", listing)
     monkeypatch.setattr(presence, "post_canvas", fake)

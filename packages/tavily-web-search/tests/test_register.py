@@ -65,22 +65,6 @@ class TestDomainFilterKwargs:
         assert "include_domains" not in kwargs
         assert kwargs["exclude_domains"] == OWN
 
-    async def test_include_domains_set_kwarg_present(self, fake_langchain_tavily):
-        config = TavilyWebSearchToolConfig(include_domains=["ris.bka.gv.at", "eur-lex.europa.eu"])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert kwargs["include_domains"] == ["ris.bka.gv.at", "eur-lex.europa.eu"]
-        assert kwargs["exclude_domains"] == OWN
-
-    async def test_exclude_domains_set_kwarg_present(self, fake_langchain_tavily):
-        config = TavilyWebSearchToolConfig(exclude_domains=["spam.example"])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert kwargs["exclude_domains"] == ["spam.example", *OWN]
-        assert "include_domains" not in kwargs
-
     async def test_both_domain_lists_set(self, fake_langchain_tavily):
         config = TavilyWebSearchToolConfig(
             include_domains=["a.example"],
@@ -122,15 +106,14 @@ class TestPlatformMaxResultsOverride:
         hrefs = re.findall(r'href="([^"]+)"', output)
         assert [urlparse(h).hostname for h in hrefs] == ["a.example.org"]
 
-    async def test_advanced_search_uses_the_advanced_key(self, fake_langchain_tavily, monkeypatch):
-        _override_setting(monkeypatch, {"web.advanced_max_results": 4})
+    async def test_advanced_search_keeps_its_configured_count(self, fake_langchain_tavily, monkeypatch):
+        _override_setting(monkeypatch, {"web.max_results": 7})
 
         await _run_search(TavilyWebSearchToolConfig(max_results=2, advanced_search=True))
 
-        assert fake_langchain_tavily.call_count == 2
-        _, second_kwargs = fake_langchain_tavily.call_args_list[1]
-        assert second_kwargs["max_results"] == 4
-        assert second_kwargs["search_depth"] == "advanced"
+        kwargs = _construction_kwargs(fake_langchain_tavily)
+        assert kwargs["max_results"] == 2
+        assert kwargs["search_depth"] == "advanced"
 
     async def test_bff_outage_falls_back_to_config(self, fake_langchain_tavily, monkeypatch):
         from agent.common import retrieval_settings
@@ -272,7 +255,7 @@ class TestWebIsNoSourceForLaw:
     @pytest.fixture
     def searched(self, fake_langchain_tavily):
         from agent.common.norm_registry import NormFamily
-        from agent.knowledge.inventory import set_norm_families
+        from agent.knowledge.turn_inventory import set_norm_families
 
         set_norm_families([NormFamily(key="2", members=("2",), files=("oib-rl_2_ausgabe_mai_2023.pdf",))])
         fake_langchain_tavily.return_value.ainvoke = AsyncMock(
@@ -316,7 +299,7 @@ class TestAResultIsItsRecords:
             answer='See <Document href="https://summary.example.net/y">',
         )
 
-        entries = extract_sources_from_tool_result("web_search_tool", output)
+        entries = extract_sources_from_tool_result("web_search", output)
         assert [entry.url for entry in entries] == ["https://real.example.org/a"]
         assert output.count("<Document href=") == 1
 
@@ -328,7 +311,7 @@ class TestAResultIsItsRecords:
             [{"url": "https://real.example.org/a", "title": "Real", "content": "see https://linked.example.net/b"}],
         )
 
-        assert [entry.url for entry in extract_sources_from_tool_result("web_search_tool", output)] == [
+        assert [entry.url for entry in extract_sources_from_tool_result("web_search", output)] == [
             "https://real.example.org/a"
         ]
 

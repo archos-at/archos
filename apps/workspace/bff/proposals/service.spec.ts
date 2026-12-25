@@ -17,6 +17,7 @@ const SESSION = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
+vi.mock('@/lib/search/reach', () => ({ reachFor: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({ findConversationInOrg: vi.fn() }))
@@ -55,6 +56,10 @@ vi.mock('@/lib/conversations/temporary-repository', () => ({
   updateConversationTemporaryInOrg: vi.fn(),
 }))
 vi.mock('@/i18n/server', () => ({ getLocale: vi.fn(async () => 'de') }))
+vi.mock('@/lib/agent-api/acting-session', async (original) => ({
+  ...(await original<typeof import('@/lib/agent-api/acting-session')>()),
+  actingDecision: vi.fn(() => undefined),
+}))
 vi.mock('@/lib/limits/enforce', async (original) => ({
   ...(await original<typeof import('@/lib/limits/enforce')>()),
   enforceLimit: vi.fn(async () => undefined),
@@ -66,6 +71,7 @@ vi.mock('@/lib/proposals/repository', () => ({
   settleProposedChange: vi.fn(),
   releaseProposedChange: vi.fn(),
   dismissProposedChange: vi.fn(),
+  listShelfProposals: vi.fn(),
 }))
 
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -75,9 +81,13 @@ import { resolveProjectDocumentsByName } from '@/lib/documents/document-listing'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { listProjectFolders } from '@/lib/projects/folder-service'
 import { onProposalCreated } from '@/lib/proposals/attention'
-import { claimProposedChange, dismissProposedChange, findProposedChange, insertProposedChange, releaseProposedChange, settleProposedChange } from '@/lib/proposals/repository'
+import { claimProposedChange, dismissProposedChange, findProposedChange, insertProposedChange, listShelfProposals, releaseProposedChange, settleProposedChange } from '@/lib/proposals/repository'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
-import { createProposal } from '@/lib/proposals/service'
+import { actingDecision } from '@/lib/agent-api/acting-session'
+import { PersonDecisionRequiredError } from '@/lib/agent-api/person-decision'
+import { applyProposal, createProposal, dismissProposal, listOpenProposals } from '@/lib/proposals/service'
+import { NotFoundError } from '@/lib/api/errors'
+import { reachFor } from '@/lib/search/reach'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { ID, CONVERSATION, MOVE, NOTE, PROFILE, PROJECT, assertChecks, folder, listed, memoryRow, person, profileRow, row, undecided } from '@/lib/proposals/proposal.fixtures'
@@ -268,5 +278,72 @@ describe('createProposal — every kind, once per card', () => {
     await expect(
       create({ conversationId: CONVERSATION, answerMessageId: '9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', originCardIndex: 0 })
     ).rejects.toMatchObject({ details: { reason: 'proposal-card-taken' } })
+  })
+})
+
+describe('the open proposals of a project', () => {
+  const suggestion = row({
+    kind: 'file_operation',
+    originConversationId: null,
+    payload: {
+      operation: 'move',
+      basis: 'name',
+      operations: [
+        { source: 'project', document: 'grundriss eg.pdf', target_folder: 'Einreichung' },
+        { source: 'project', document: 'Schnitt A-A.pdf', target_folder: 'Einreichung' },
+      ],
+    },
+  })
+  const lying = (where: Record<string, string | null>) =>
+    vi.mocked(resolveProjectDocumentsByName).mockResolvedValue(
+      Object.entries(where).map(([name, folderId]) => ({ ...listed(`doc:${name}`, name), folderId }))
+    )
+  const open = async () => (await listOpenProposals(SESSION as never, { projectId: PROJECT, limit: 50 } as never)).proposals
+
+  it('names only the files that do not lie in the suggested folder yet, and drops a suggestion with none left', async () => {
+    vi.mocked(listShelfProposals).mockResolvedValue([suggestion])
+    lying({ 'grundriss eg.pdf': 'f_ein', 'Schnitt A-A.pdf': null })
+    expect((await open()).map((entry) => entry.documents)).toEqual([[{ id: 'doc:Schnitt A-A.pdf', name: 'Schnitt A-A.pdf' }]])
+    lying({ 'grundriss eg.pdf': 'f_ein', 'Schnitt A-A.pdf': 'f_ein' })
+    expect(await open()).toEqual([])
+  })
+})
+
+describe('the open proposals with neither a project nor a shelf', () => {
+  const OTHER = '7f3c9a51-2b6d-4e80-9c14-5a8d2e7b1f06'
+  const note = (projectId: string) => row({ id: projectId, kind: 'memory', projectId, originConversationId: null, payload: NOTE })
+
+  it('are those of every project the person can open and of the office, each with its project and its own right to decide', async () => {
+    vi.mocked(reachFor).mockResolvedValue({
+      projects: [PROJECT, OTHER].map((id) => ({ project: { id, name: `Project ${id}` } })),
+    } as never)
+    vi.mocked(listShelfProposals).mockResolvedValue([note(PROJECT), note(OTHER)])
+    vi.mocked(requireProjectAccess).mockImplementation(async (_session, projectId) => {
+      if (projectId === OTHER) throw new NotFoundError()
+      return { role: 'project-editor', closed: false, readsBecauseClosed: false }
+    })
+
+    const { proposals } = await listOpenProposals(SESSION as never, { limit: 50 })
+
+    expect(vi.mocked(listShelfProposals).mock.lastCall?.[1]).toEqual([
+      { scope: 'project', projectId: PROJECT },
+      { scope: 'project', projectId: OTHER },
+      { scope: 'office_shelf' },
+      { scope: 'organization' },
+    ])
+    expect(proposals.map(({ projectName, proposal }) => [projectName, proposal.canDecide])).toEqual([
+      [`Project ${PROJECT}`, true],
+      [`Project ${OTHER}`, false],
+    ])
+  })
+})
+
+describe('deciding a proposal', () => {
+  it('is the person’s own act: an agent acting for them is refused before anything is read', async () => {
+    vi.mocked(actingDecision).mockReturnValue({})
+    await expect(applyProposal(SESSION as never, ID, new Request('http://localhost'))).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    await expect(dismissProposal(SESSION as never, ID)).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    expect(findProposedChange).not.toHaveBeenCalled()
+    vi.mocked(actingDecision).mockReturnValue(undefined)
   })
 })

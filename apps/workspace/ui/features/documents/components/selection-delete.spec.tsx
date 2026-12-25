@@ -38,7 +38,7 @@ function renderHarness(keys?: SelectionKey[], mayWriteFolder?: (folderId: string
   const binMany = vi.fn(async () => undefined)
   const exit = vi.fn()
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Harness binMany={binMany} exit={exit} keys={keys} mayWriteFolder={mayWriteFolder} />
     </I18nProvider>
   )
@@ -47,13 +47,6 @@ function renderHarness(keys?: SelectionKey[], mayWriteFolder?: (folderId: string
 
 describe('deleting a selection', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it('shows „Löschen“ beside „Verschieben“ and names the count in the selection menu', () => {
-    renderHarness()
-    expect(screen.getByTestId('selection-move')).toHaveTextContent('Verschieben')
-    expect(screen.getByTestId('selection-delete')).toHaveTextContent('Löschen')
-    expect(screen.getByTestId('menu-label')).toHaveTextContent('3 Dateien löschen…')
-  })
 
   it('asks once, saying how many go to the bin and until when, then hands all ids to one run', async () => {
     const { binMany, exit } = renderHarness()

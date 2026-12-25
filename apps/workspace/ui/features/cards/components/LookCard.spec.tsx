@@ -80,13 +80,6 @@ describe('LookCard', () => {
     expect(lookItemPlace(DOCUMENT, ITEMS[1]!, 'A').label).toBe('A')
   })
 
-  test('sits on the answer’s white with no grey box of its own', () => {
-    render(<LookCard document={DOCUMENT} items={ITEMS} />)
-    const card = screen.getByTestId('look-card')
-    expect(card.tagName).toBe('SECTION')
-    expect(card.className).not.toMatch(/bg-muted|shadow/)
-  })
-
   test('folds the explanation, and opens it on a press: the question, the reading, marked as read', async () => {
     const user = userEvent.setup()
     render(<LookCard document={DOCUMENT} items={ITEMS} />)

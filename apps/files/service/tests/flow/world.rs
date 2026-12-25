@@ -4,7 +4,9 @@ use axum::routing::post;
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use qdrant_client::qdrant::{Condition, CountPointsBuilder, Filter, NamedVectors, PointStruct, ScrollPointsBuilder, UpsertPointsBuilder};
+use qdrant_client::qdrant::{
+    Condition, CountPointsBuilder, Filter, NamedVectors, PointStruct, ScrollPointsBuilder, SetPayloadPointsBuilder, UpsertPointsBuilder,
+};
 use qdrant_client::{Payload, Qdrant};
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
@@ -13,6 +15,7 @@ use service::TenantBuckets;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::io::{Cursor, Write};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -26,8 +29,8 @@ use zip::write::SimpleFileOptions;
 pub(crate) type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub(crate) const TOKEN: &str = "flow-token";
-pub(crate) const WEB: &str = "flow-web";
-pub(crate) const AGENT: &str = "flow-agent";
+pub(crate) const WEB: &str = "web";
+pub(crate) const AGENT: &str = "agent";
 pub(crate) const ORG: &str = "org_flow";
 const DENSE_SIZE: usize = 3072;
 const LOOK: Duration = Duration::from_millis(20);
@@ -86,6 +89,8 @@ pub(crate) struct Outside {
     pub(crate) answered: Arc<Mutex<Vec<String>>>,
     pub(crate) told: Arc<Mutex<Vec<Value>>>,
     pub(crate) described_before_stalling: Arc<AtomicUsize>,
+    pub(crate) holding_depictions: Arc<AtomicBool>,
+    pub(crate) depictions_released: Arc<tokio::sync::Notify>,
     pub(crate) down: Arc<AtomicBool>,
 }
 
@@ -97,12 +102,19 @@ impl Default for Outside {
             answered: Arc::default(),
             told: Arc::default(),
             described_before_stalling: Arc::new(AtomicUsize::new(usize::MAX)),
+            holding_depictions: Arc::default(),
+            depictions_released: Arc::default(),
             down: Arc::default(),
         }
     }
 }
 
 impl Outside {
+    pub(crate) fn release_depictions(&self) {
+        self.holding_depictions.store(false, Ordering::SeqCst);
+        self.depictions_released.notify_waiters();
+    }
+
     pub(crate) fn answered(&self, shape: &str) -> usize {
         self.answered.lock().map_or(0, |answered| answered.iter().filter(|one| *one == shape).count())
     }
@@ -114,6 +126,10 @@ async fn completions(State(outside): State<Outside>, Json(body): Json<Value>) ->
         answered.push(shape.to_owned());
         answered.iter().filter(|one| *one == "depiction").count()
     });
+    let released = outside.depictions_released.notified();
+    if shape == "depiction" && outside.holding_depictions.load(Ordering::SeqCst) {
+        released.await;
+    }
     if shape == "depiction" && described > outside.described_before_stalling.load(Ordering::SeqCst) {
         tokio::time::sleep(A_MODEL_STALLS).await;
     }
@@ -164,6 +180,7 @@ pub(crate) struct World {
     pub(crate) database: String,
     pub(crate) outside: Outside,
     pub(crate) service: Child,
+    log: PathBuf,
 }
 
 impl World {
@@ -179,7 +196,7 @@ impl World {
         let (server, _) = control_url.rsplit_once('/').ok_or("FILES_FLOW_DATABASE_URL names no database")?;
         let control = PgPool::connect(&control_url).await?;
         sqlx::query(AssertSqlSafe(format!("CREATE DATABASE flow_{run}"))).execute(&control).await?;
-        let http = Client::new();
+        let http = Client::builder().pool_max_idle_per_host(0).build()?;
         forget_buckets(&http, &endpoint).await?;
         let bucket = format!("flow-{run}");
         let bucket_at = format!("{endpoint}/{bucket}");
@@ -196,12 +213,11 @@ impl World {
             .with_state(outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
-        let log = std::fs::File::create(format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR")))?;
+        let log_at = PathBuf::from(format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR")));
+        let log = std::fs::File::create(&log_at)?;
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
             ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
-            ("FILES_WEB_TOKEN", WEB.to_owned()),
-            ("FILES_AGENT_TOKEN", AGENT.to_owned()),
             ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
             ("FILES_S3_ENDPOINT", endpoint.clone()),
             ("FILES_S3_BUCKET", bucket),
@@ -223,8 +239,18 @@ impl World {
         let qdrant = Qdrant::from_url(&qdrant_url).skip_compatibility_check().build()?;
         forget_collections(&qdrant).await?;
         let database = format!("{server}/flow_{run}");
-        let world =
-            Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, endpoint, tenant_buckets, qdrant, database, outside, service: command.spawn()? };
+        let world = Self {
+            http,
+            base: format!("http://127.0.0.1:{port}"),
+            bucket_at,
+            endpoint,
+            tenant_buckets,
+            qdrant,
+            database,
+            outside,
+            service: command.spawn()?,
+            log: log_at,
+        };
         let started = Instant::now();
         while !world.http.get(format!("{}/readyz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
@@ -237,12 +263,16 @@ impl World {
         self.ask_as(WEB, method, path)
     }
 
-    pub(crate) fn ask_as(&self, token: &str, method: Method, path: &str) -> RequestBuilder {
-        self.ask_for(token, ORG, method, path)
+    pub(crate) fn ask_as(&self, actor: &str, method: Method, path: &str) -> RequestBuilder {
+        self.ask_for(actor, ORG, method, path)
     }
 
-    pub(crate) fn ask_for(&self, token: &str, org: &str, method: Method, path: &str) -> RequestBuilder {
-        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", token).header("x-organization-id", org)
+    pub(crate) fn ask_for(&self, actor: &str, org: &str, method: Method, path: &str) -> RequestBuilder {
+        self.ask_unsigned(method, path).bearer_auth(testing::caller_token(org, actor))
+    }
+
+    pub(crate) fn ask_unsigned(&self, method: Method, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base))
     }
 
     pub(crate) async fn answer(&self, request: RequestBuilder) -> Fallible<(StatusCode, Value)> {
@@ -299,10 +329,11 @@ impl World {
         Ok(rows)
     }
 
-    pub(crate) async fn closed(self) -> Fallible<()> {
+    pub(crate) async fn closed(mut self) -> Fallible<()> {
         assert_eq!(self.ask(Method::DELETE, "/v1/homes/project:kinds").send().await?.status(), StatusCode::NO_CONTENT);
         self.until("the bytes are erased", async || Ok(self.objects_left().await? == 0)).await?;
         self.http.delete(&self.bucket_at).send().await?.error_for_status()?;
+        self.service.kill().await?;
         forget_collections(&self.qdrant).await
     }
 
@@ -312,6 +343,12 @@ impl World {
         Ok(document)
     }
 
+    fn said_about(&self, id: Uuid) -> Fallible<String> {
+        let id = id.to_string();
+        let log = std::fs::read_to_string(&self.log)?;
+        Ok(log.lines().filter(|line| line.contains(&id)).collect::<Vec<_>>().join("\n"))
+    }
+
     pub(crate) async fn settled(&self, id: Uuid, state: &str) -> Fallible<Value> {
         let started = Instant::now();
         loop {
@@ -319,7 +356,7 @@ impl World {
             if document.get("state").and_then(Value::as_str) == Some(state) {
                 return Ok(document);
             }
-            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}");
+            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}\n{}", self.said_about(id)?);
             tokio::time::sleep(LOOK).await;
         }
     }
@@ -360,6 +397,13 @@ impl World {
             Payload::try_from(json!({ "scope": scope, "document_id": document.to_string(), "text": "Ein Absatz, wie ihn ein älterer Schnitt schnitt." }))?;
         let point = PointStruct::new(Uuid::new_v4().to_string(), NamedVectors::default().add_vector("dense", vec![0.5_f32; DENSE_SIZE]), payload);
         self.qdrant.upsert_points(UpsertPointsBuilder::new("piloti_office", vec![point]).wait(true)).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn passage_otherwise_cut(&self, scope: &str, document: Uuid) -> Fallible<()> {
+        let one = Filter { must: [Self::of(scope, document).must, vec![Condition::matches("chunk_ordinal", 0_i64)]].concat(), ..Filter::default() };
+        let text = Payload::try_from(json!({ "text": "Derselbe Absatz, wie ihn ein älterer Schnitt ließ." }))?;
+        self.qdrant.set_payload(SetPayloadPointsBuilder::new("piloti_office", text).points_selector(one).wait(true)).await?;
         Ok(())
     }
 
@@ -410,9 +454,9 @@ impl World {
 }
 
 pub(crate) async fn forget_collections(qdrant: &Qdrant) -> Fallible<()> {
-    for alias in qdrant.list_aliases().await?.aliases {
-        if Collection::ALL.iter().any(|collection| collection.alias() == alias.alias_name) {
-            qdrant.delete_collection(alias.collection_name).await?;
+    for collection in qdrant.list_collections().await?.collections {
+        if Collection::ALL.iter().any(|known| collection.name.starts_with(known.alias())) {
+            qdrant.delete_collection(collection.name).await?;
         }
     }
     Ok(())

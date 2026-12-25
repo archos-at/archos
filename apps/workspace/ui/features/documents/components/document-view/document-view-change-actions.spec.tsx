@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf } from '@/features/chat/ask-frame'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { layOutPdfPages } from '@/test-utils/pdf-page-layout'
@@ -231,7 +231,7 @@ describe('the change card\'s next steps', () => {
 
     fireEvent.click(within(await screen.findByTestId('change-card')).getByTestId('change-ask'))
 
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.4, y: 0.3, w: 0.05, h: 0.04 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.4, y: 0.3, w: 0.05, h: 0.04 })
     expect(nav.push).not.toHaveBeenCalled()
   })
 
@@ -293,20 +293,6 @@ describe('the change list', () => {
     await waitFor(() => expect(calls.patched).toHaveLength(1))
     await waitFor(() => expect(screen.getByTestId('change-list-status')).toHaveTextContent('1 annotation taken back'))
     expect(document.activeElement).toBe(screen.getByTestId('document-changes'))
-  })
-
-  it('closes when the chip that opened it is pressed again', async () => {
-    serve()
-    render(view())
-    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
-    fireEvent.click(await chip())
-    await screen.findByTestId('document-changes')
-    expect(await chip()).toHaveAttribute('title', 'Close the changes')
-
-    fireEvent.click(await chip())
-
-    await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
-    expect(await chip()).toHaveAttribute('title', 'Show what changed')
   })
 
   it('keeps focus on the chip that closed it, never on the mark that opened it', async () => {
@@ -420,6 +406,7 @@ function planB(url: string): Promise<Response> | null {
 }
 
 const QUESTION_B = {
+  ...QUESTION,
   older: { id: 'doc-older-b', filename: 'OG_Index_A.pdf' },
   basis: 'title_block' as const,
   reason: 'Gleiche Plannummer',

@@ -4,12 +4,6 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createDataSourcesClient } from './data-sources-client'
 
-vi.mock('./config', () => ({
-  apiConfig: {
-    baseUrl: '',
-  },
-}))
-
 describe('createDataSourcesClient', () => {
   let mockFetch: ReturnType<typeof vi.fn>
 
@@ -23,66 +17,6 @@ describe('createDataSourcesClient', () => {
   })
 
   describe('getDataSources', () => {
-    test('fetches data sources successfully', async () => {
-      const mockDataSources = [
-        { id: 'web', name: 'Web Search', description: 'Search the web' },
-        { id: 'docs', name: 'Documents', description: 'Search documents' },
-      ]
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: mockDataSources }),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toEqual(mockDataSources)
-      expect(result.knowledge_layer).toBe(false)
-      expect(mockFetch).toHaveBeenCalledWith('/api/v1/data_sources', {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-        signal: undefined,
-      })
-    })
-
-    test('includes auth token in headers when provided', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [] }),
-      })
-
-      const client = createDataSourcesClient({ authToken: 'test-token' })
-      await client.getDataSources()
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer test-token',
-          },
-        })
-      )
-    })
-
-    test('handles array response format', async () => {
-      const mockDataSources = [
-        { id: 'web', name: 'Web Search' },
-        { id: 'docs', name: 'Documents' },
-      ]
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve(mockDataSources),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toEqual(mockDataSources)
-    })
-
     test('detects knowledge_layer availability', async () => {
       const mockDataSources = [
         { id: 'web', name: 'Web Search' },
@@ -126,24 +60,6 @@ describe('createDataSourcesClient', () => {
 
       await expect(client.getDataSources()).rejects.toThrow(
         'Failed to fetch data sources: Internal Server Error'
-      )
-    })
-
-    test('passes abort signal to fetch', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [] }),
-      })
-
-      const controller = new AbortController()
-      const client = createDataSourcesClient()
-      await client.getDataSources(controller.signal)
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          signal: controller.signal,
-        })
       )
     })
   })

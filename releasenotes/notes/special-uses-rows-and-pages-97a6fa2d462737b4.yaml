@@ -1,0 +1,22 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A rule from the special provisions of a guideline, such as those for
+    Altersheime or Schutzhütten, now shows the use it is for, and comes after
+    the general rules when the question is about another use. A question that
+    names the use in other words, such as a hotel or a Seniorenwohnheim, or
+    names the rule by its number, keeps it in its place.
+  - >
+    A long table now shows only the rows that answer the question, with
+    their footnotes and their change marks and a way to read it whole; a
+    table the question names by its number comes whole.
+  - >
+    An answer now says that its page numbers are the pages of the PDF file,
+    which can differ from the page number printed on the sheet.
+  - >
+    Consecutive passages of the Erläuterungen now come in the order of the
+    document without losing words between them, a sentence that leads into a
+    table brings the table, and letters from inside a figure no longer show
+    as text.

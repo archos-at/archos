@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { REQUEST_ID_HEADER, resolveRequestId, shortRequestId } from './request-id'
+import { REQUEST_ID_HEADER, resolveRequestId } from './request-id'
 import { errorResponse } from './handler'
 import { BadRequestError, TooManyRequestsError } from './errors'
 
@@ -21,15 +21,6 @@ describe('resolveRequestId', () => {
     expect(resolveRequestId(makeRequest({ 'x-request-id': 'a'.repeat(500) }))).toMatch(
       /^[0-9a-f-]{36}$/,
     )
-  })
-})
-
-describe('shortRequestId', () => {
-  it('is a literal prefix, so grepping what the user read aloud finds the log line', () => {
-    const id = '3f2a1b4c-9d8e-4f70-bc21-0a5d6e7f8091'
-
-    expect(shortRequestId(id)).toBe('3f2a1b4c')
-    expect(id.startsWith(shortRequestId(id))).toBe(true)
   })
 })
 
@@ -58,6 +49,18 @@ describe('errorResponse', () => {
     error.mockRestore()
   })
 
+  it('logs the path of a failed request without its query, so an upload link token never reaches a log line', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const request = new Request('https://piloti.test/api/documents/upload-links/6f1c?token=fakepayload.fakesig', { method: 'PUT' })
+
+    errorResponse(new Error('boom'), request)
+
+    expect(error).toHaveBeenCalled()
+    expect(error.mock.calls[0]?.[0]).toContain('PUT /api/documents/upload-links/6f1c ')
+    expect(JSON.stringify(error.mock.calls.map((call) => call.map(String)))).not.toContain('fakesig')
+    error.mockRestore()
+  })
+
   it('keeps the rate-limit headers a 429 needs while adding its own', async () => {
     const request = makeRequest()
     const decision = {
@@ -74,7 +77,7 @@ describe('errorResponse', () => {
     )
 
     expect(response.status).toBe(429)
-    expect(response.headers.get('Retry-After')).toBeTruthy()
+    expect(response.headers.get('Retry-After')).toBe('30')
     expect(response.headers.get(REQUEST_ID_HEADER)).toBeTruthy()
   })
 })

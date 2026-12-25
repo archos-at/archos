@@ -8,8 +8,10 @@ import { narrowedByDecision, readContextAudience, workspaceReadUnder } from '@/l
 import type { ContextAudience, WorkspaceRead } from '@/lib/conversation-context/types'
 import { audienceReachAmong } from '@/lib/cross-project/audience-reach'
 import { withTenant } from '@/lib/db/tenant-context'
-import { decisionAllowsPersonalShelf, personalShelfUseOf } from '@/lib/conversations/personal-shelf-use'
-import type { AgentOperation } from './operation'
+import { decisionAllowsPersonalShelf } from '@/lib/conversations/personal-shelf-use'
+import { personalUseOf } from '@/lib/conversations/personal-use'
+import { personalShelfCollectionName } from '@/lib/personal-shelf/collection'
+import { type AgentOperation, servesOwnShelf } from './operation'
 import {
   type OperationTarget,
   type TargetInput,
@@ -21,7 +23,6 @@ import {
 import type { TargetPlace } from './operation-targets-repository'
 import type { AgentPrincipal } from './principal'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { isAgentKind } from '@/lib/agent-kind'
 
 export interface ConversationAudience extends ContextAudience {
   workspaceRead: WorkspaceRead
@@ -43,7 +44,7 @@ const tenantOf = (principal: AgentPrincipal) => ({
 
 export async function conversationAudienceOf(principal: AgentPrincipal): Promise<ConversationAudience | null> {
   const conversationId = principal.conversationId
-  if (!isAgentKind(principal.actor) || !conversationId) return null
+  if (principal.credential !== 'turn' || !conversationId) return null
   const now = await withTenant(tenantOf(principal), () =>
     readContextAudience(principal.session.organizationId, conversationId, principal.session.userId)
   )
@@ -54,7 +55,7 @@ export async function conversationAudienceOf(principal: AgentPrincipal): Promise
 export const READ_REFUSALS = {
   shared:
     'This conversation is shared, and that read answers with what the person may see, not with what everyone in ' +
-    'the conversation may: in a shared conversation ' + PRODUCT_NAME + ' reads only a document or a project\'s facts, of a project ' +
+    'the conversation may: in a shared conversation you read only a document or a project\'s facts, of a project ' +
     'every reader may open. Tell the person to open it themselves, or to ask in a conversation that is theirs alone.',
   outsideReach:
     'That belongs to a project outside what this conversation may read from: the projects the person may chat in ' +
@@ -86,6 +87,12 @@ export const READ_REFUSALS = {
   personalShelf:
     'That reads the person’s own shelf of files, which ' + PRODUCT_NAME + ' reads only in a conversation without a project ' +
     'that is theirs alone. Tell the person to open it themselves, or to ask in such a conversation.',
+  connectors:
+    'That conversation read from one of the person’s connectors, through their own sign-in, so ' + PRODUCT_NAME + ' does not ' +
+    'read it from another conversation. Tell the person to open it themselves, or to go on in that conversation.',
+  ownProjectOnly:
+    'This turn runs without a conversation, so ' + PRODUCT_NAME + ' reads only the project it was started in: no other ' +
+    'project, no conversation and no one\'s own shelf. Name something in this project, or ask the person in a conversation.',
   audienceChanged:
     'Who reads this conversation changed while ' + PRODUCT_NAME + ' was reading, so nothing was read. Call again: the read is ' +
     'judged against the readers the conversation has now.',
@@ -152,9 +159,9 @@ export async function judgeWorkspaceRead(
       }
       const refused = await placeRefusal(principal, audience, place, organizationId)
       if (refused) return refuse(refused)
-      const shelf = await otherChatShelfRefusal(principal, place, organizationId)
-      if (shelf === 'refused') return refuse(READ_REFUSALS.personalShelf)
-      readsShelf ||= shelf === 'owner'
+      const personal = await otherChatPersonalUse(principal, place, organizationId)
+      if ('refusal' in personal) return personal
+      readsShelf ||= personal.ownerShelf
       const own = place.conversationId === principal.conversationId || place.projectId === (principal.projectId ?? null)
       if (own || !place.projectId) {
         touchesOwn = true
@@ -171,15 +178,49 @@ export async function judgeWorkspaceRead(
     const own = readsAll(audience) && touchesOwn && principal.projectId ? await ownFolders() : []
     return {
       handOut: { projectIds: handOut.handOut.projectIds, folderIds: [...own, ...handOut.handOut.folderIds] },
-      personalShelf: readsShelf || namesPersonalScope(input) || places.some((place) => place?.document?.personal === true),
+      personalShelf:
+        readsShelf ||
+        namesPersonalScope(input) ||
+        (op !== null && servesOwnShelf(op)) ||
+        places.some((place) => place?.personal === true),
     }
   })
 }
 
+export async function judgeTurnWithoutConversation(
+  principal: AgentPrincipal,
+  op: Pick<AgentOperation, 'path' | 'spansProjects'>,
+  input: TargetInput,
+): Promise<{ refusal: string } | { ownShelf: boolean }> {
+  const own = principal.projectId ?? null
+  const shelves = principal.shelvesFromOutside ?? []
+  const shut = { refusal: READ_REFUSALS.ownProjectOnly }
+  if (!own && shelves.length === 0) return shut
+  const targets = namedTargets(principal, op, input)
+  if (typeof targets === 'string') return { refusal: targets }
+  const { organizationId, userId } = principal.session
+  const asksOwnShelf = namesPersonalScope(input) || servesOwnShelf(op)
+  if (asksOwnShelf ? !shelves.includes(personalShelfCollectionName(organizationId, userId)) : !own && targets.length === 0) return shut
+  const places = await withTenant(tenantOf(principal), () => placesOf(organizationId, userId, targets))
+  for (const place of places) {
+    if (!place) return { refusal: READ_REFUSALS.unknown }
+    const onSignedShelf = place.document?.collectionName !== undefined && shelves.includes(place.document.collectionName)
+    if (place.conversationId !== null || !(onSignedShelf || (own !== null && place.projectId === own))) return shut
+  }
+  return { ownShelf: asksOwnShelf || places.some((place) => place?.personal === true) }
+}
+
+const recordOf = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
 export function namesPersonalScope(input: TargetInput): boolean {
-  const body = input.body !== null && typeof input.body === 'object' ? (input.body as Record<string, unknown>) : {}
-  const target = body.target !== null && typeof body.target === 'object' ? (body.target as Record<string, unknown>) : {}
-  return input.query?.scope === 'personal' || body.scope === 'personal' || target.scope === 'personal'
+  const body = recordOf(input.body)
+  return (
+    input.query?.scope === 'personal' ||
+    body.scope === 'personal' ||
+    recordOf(body.target).scope === 'personal' ||
+    recordOf(body.fields).scope === 'personal'
+  )
 }
 
 export type ShelfUseSinceJudged = { refusal: string } | { ownerShelf: true } | null
@@ -200,25 +241,26 @@ export async function shelfUseSinceJudged(
         if (target?.type === 'conversation' && target.id === principal.conversationId) continue
         return { refusal: READ_REFUSALS.unknown }
       }
-      const shelf = await otherChatShelfRefusal(principal, place, organizationId)
-      if (shelf === 'refused') return { refusal: READ_REFUSALS.personalShelf }
-      ownerShelf ||= shelf === 'owner'
+      const personal = await otherChatPersonalUse(principal, place, organizationId)
+      if ('refusal' in personal) return personal
+      ownerShelf ||= personal.ownerShelf
     }
     return ownerShelf ? { ownerShelf: true } : null
   })
 }
 
-async function otherChatShelfRefusal(
+async function otherChatPersonalUse(
   principal: AgentPrincipal,
   place: TargetPlace,
   organizationId: string,
-): Promise<'none' | 'owner' | 'refused'> {
-  if (place.conversationId === null || place.conversationId === principal.conversationId) return 'none'
-  const used = await personalShelfUseOf(organizationId, place.conversationId)
-  if (!used) return 'none'
+): Promise<{ refusal: string } | { ownerShelf: boolean }> {
+  if (place.conversationId === null || place.conversationId === principal.conversationId) return { ownerShelf: false }
+  const used = await personalUseOf(organizationId, place.conversationId)
+  if (!used) return { ownerShelf: false }
+  if (used.connectors) return { refusal: READ_REFUSALS.connectors }
   const request = { organizationId, conversationId: principal.conversationId ?? '', userId: principal.session.userId }
   const mayDrawOnIt = used.ownerId === principal.session.userId && decisionAllowsPersonalShelf(principal.decision ?? null, request)
-  return mayDrawOnIt ? 'owner' : 'refused'
+  return mayDrawOnIt ? { ownerShelf: true } : { refusal: READ_REFUSALS.personalShelf }
 }
 
 async function placeRefusal(

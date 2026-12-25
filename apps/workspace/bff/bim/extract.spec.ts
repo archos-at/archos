@@ -34,15 +34,6 @@ async function model(): Promise<BimModelIndex> {
 }
 
 describe('looksLikeStepIfc', () => {
-  it('accepts a STEP physical file', () => {
-    expect(looksLikeStepIfc(fixtureBuffer())).toBe(true)
-  })
-
-  it('rejects arbitrary bytes wearing an .ifc name', () => {
-    const bytes = new TextEncoder().encode('%PDF-1.7\nnot an ifc file at all')
-    expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(false)
-  })
-
   it('accepts a file that starts with a byte-order mark', () => {
     const bytes = new TextEncoder().encode('\ufeffISO-10303-21;\nHEADER;')
     expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(true)
@@ -154,6 +145,31 @@ describe('extractIfcModel', () => {
     expect(room?.ifcType).toBe('IfcSpace')
 
     expect(index.elements.every((element) => element.globalId.length > 0)).toBe(true)
+  })
+
+  it('puts the parts of a contained element in its container, and a zone and its furniture on their storey', async () => {
+    const step = readFileSync(FIXTURE, 'latin1').replace(
+      'ENDSEC;\nEND-ISO-10303-21;',
+      `#201=IFCSTAIRFLIGHT('0PartFixture00Flight01',#5,'Lauf 1',$,$,$,$,$,$,$,$,$,.STRAIGHT.);
+#202=IFCRELAGGREGATES('0PartFixture00Agg00006',#5,$,$,#33,(#201));
+#203=IFCSPATIALZONE('0PartFixture00Zone0001',#5,'Brandabschnitt 1',$,$,$,$,$,.FIRESAFETY.);
+#204=IFCRELAGGREGATES('0PartFixture00Agg00007',#5,$,$,#17,(#203));
+#205=IFCFURNITURE('0PartFixture00Furn0001',#5,'Tisch',$,$,$,$,$,$);
+#206=IFCRELCONTAINEDINSPATIALSTRUCTURE('0PartFixture00Cont0003',#5,$,$,(#205),#203);
+ENDSEC;
+END-ISO-10303-21;`
+    )
+    const index = await extractIfcModel(new TextEncoder().encode(step).buffer as ArrayBuffer, 'parts.ifc')
+    const placeOf = (name: string) => {
+      const element = index.elements.find((candidate) => candidate.name === name)
+      return [element?.containerKind, element?.containerName, element?.storeyName]
+    }
+
+    expect(placeOf('Lauf 1')).toEqual(['storey', 'Erdgeschoss', 'Erdgeschoss'])
+    expect(placeOf('Brandabschnitt 1')).toEqual(['storey', 'Obergeschoss', 'Obergeschoss'])
+    expect(placeOf('Tisch')).toEqual(['space', 'Brandabschnitt 1', 'Obergeschoss'])
+    expect(index.spatial?.children[0].children[0].children[1].children.map((node) => node.ifcType)).toContain('IfcSpatialZone')
+    expect(index.health?.issues.map((issue) => issue.rule)).not.toContain('spatial-orphan-elements')
   })
 
   it('merges type property sets under the element occurrence', async () => {

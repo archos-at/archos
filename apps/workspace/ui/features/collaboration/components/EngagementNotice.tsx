@@ -90,7 +90,7 @@ export function EngagementNotice({
       {failed && (
         <span
           role="alert"
-          className="text-error animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none"
+          className="arrives text-error"
         >
           {t('mentions.engagement.failed')}
         </span>

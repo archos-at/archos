@@ -1,10 +1,10 @@
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SETUP_BUN = REPO_ROOT / ".github" / "actions" / "setup-bun" / "action.yml"
@@ -19,10 +19,7 @@ def _pinned() -> str:
 
 
 def _dockerfiles() -> list[Path]:
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*Dockerfile*"], cwd=REPO_ROOT, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    return sorted(REPO_ROOT / name for name in listed.split("\0") if name and (REPO_ROOT / name).is_file())
+    return [REPO_ROOT / name for name in repo_files(REPO_ROOT, "*Dockerfile*")]
 
 
 def test_the_images_copy_bun_from_somewhere() -> None:
@@ -47,58 +44,37 @@ def test_the_session_hook_reads_the_pin_rather_than_naming_one() -> None:
 
 
 WORKSPACE_PACKAGE = REPO_ROOT / "apps" / "workspace" / "package.json"
-_CANARY_RUNNER = re.compile(r"bunx bun@(\d+)\.(\d+)\.(\d+)-canary\.[\d.]+ test")
 
 
-def test_the_canary_test_runner_goes_once_a_stable_bun_carries_it() -> None:
-    """`bun test` runs on a canary until a release ships what the suite uses (ADR-0103)."""
-    runner = json.loads(WORKSPACE_PACKAGE.read_text(encoding="utf-8"))["scripts"]["test:specs"]
-    canary = _CANARY_RUNNER.search(runner)
-    if not canary:
-        return
-    base = tuple(int(part) for part in canary.groups())
-    pinned = tuple(int(part) for part in _pinned().split("."))
-    assert pinned <= base, (
-        f"setup-bun pins Bun {_pinned()}, a release after the canary `test:specs` runs ({runner}). "
-        "Run `bun test` on the pinned Bun: `test:specs` becomes `TZ=UTC bun test`."
+def _workspace_package() -> dict:
+    return json.loads(WORKSPACE_PACKAGE.read_text(encoding="utf-8"))
+
+
+def test_the_specs_run_on_the_pinned_bun() -> None:
+    runner = _workspace_package()["scripts"]["test:specs"]
+    assert re.search(r"(^|&& )([A-Z_]+=\S+ )*bun test ", runner), (
+        f"`test:specs` is `{runner}`: run the specs with `bun test`, on the Bun setup-bun pins, "
+        "not on one bunx fetches."
     )
 
 
-def test_the_vitest_types_come_from_the_runners_bun() -> None:
+def test_the_vitest_types_are_the_pinned_bun() -> None:
     """`bun-types` types the specs' `vitest` imports, so it moves with the Bun that runs them."""
-    package = json.loads(WORKSPACE_PACKAGE.read_text(encoding="utf-8"))
-    types = package["devDependencies"]["bun-types"]
-    canary = re.search(r"bun@(\d+\.\d+\.\d+-canary\.\d{8})", package["scripts"]["test:specs"])
-    expected = canary.group(1) if canary else _pinned()
-    assert types.startswith(expected), (
-        f"bun-types is {types}, but `test:specs` runs Bun {expected}: pin bun-types to that build's version."
+    bun_types = _workspace_package()["devDependencies"]["bun-types"]
+    assert bun_types == _pinned(), (
+        f"bun-types is {bun_types}, but setup-bun pins Bun {_pinned()}: "
+        f"set bun-types in apps/workspace/package.json to {_pinned()} and run `bun install` there."
     )
 
 
 DEPENDABOT = REPO_ROOT / ".github" / "dependabot.yml"
 
 
-def _ignored_bun_types() -> list[str]:
+def test_dependabot_never_bumps_bun_types() -> None:
     config = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))
     workspace = next(update for update in config["updates"] if update["directory"] == "/apps/workspace")
-    return [
-        version
-        for rule in workspace.get("ignore", [])
-        if rule["dependency-name"] == "bun-types"
-        for version in rule.get("versions", [])
-    ]
-
-
-def test_dependabot_skips_the_release_the_canary_types_already_passed() -> None:
-    """Semver ranks `X.Y.Z` above `X.Y.Z-canary`, yet the canary is the newer build and the only one typing `vitest`."""
-    runner = json.loads(WORKSPACE_PACKAGE.read_text(encoding="utf-8"))["scripts"]["test:specs"]
-    canary = _CANARY_RUNNER.search(runner)
-    ignored = _ignored_bun_types()
-    if not canary:
-        assert not ignored, f"`test:specs` runs the pinned Bun, so dependabot.yml no longer skips bun-types {ignored}."
-        return
-    release = ".".join(canary.groups())
-    assert ignored == [release], (
-        f"`test:specs` runs a canary of Bun {release}, whose bun-types Dependabot offers as an upgrade "
-        f"to {release}: skip exactly that version of bun-types for /apps/workspace in dependabot.yml."
+    rules = [rule for rule in workspace.get("ignore", []) if rule["dependency-name"] == "bun-types"]
+    assert rules == [{"dependency-name": "bun-types"}], (
+        f"dependabot.yml ignores bun-types for /apps/workspace as {rules}: ignore every version "
+        '(`- dependency-name: "bun-types"` alone), so it moves only with the setup-bun pin.'
     )

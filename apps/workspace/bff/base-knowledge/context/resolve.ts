@@ -1,15 +1,20 @@
 import { chainAt, resolveChain, roleRank } from '../chain/resolve'
+import { countryOf } from '../chain/territory-chain'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
 import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
-import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
+import { interpretedEditions } from './interpretations'
+import { periodsOf } from './periods'
+import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationTransition } from '../wire/vocab'
 import {
-  GATE_STATES,
   MAX_CONTEXT_TEXT_CHARS,
   MAX_CONTEXT_USES,
+  MAX_CONTEXT_EDITIONS,
   MAX_ISSUER_CHARS,
+  MAX_SITE_PLACES,
+  type ContextEdition,
   type ContextUse,
   type Gate,
   type GateState,
@@ -23,6 +28,7 @@ import {
 export interface SiteLeaf {
   territoryId: string
   certainty: Leaf['certainty']
+  basis: Leaf['basis']
 }
 
 export interface ContextInputs {
@@ -37,17 +43,122 @@ export interface ContextInputs {
   procedures: readonly ProcedureContext[]
   packSeqs: Readonly<Record<string, number>>
   building?: BuildingScope | null
+  editionBindings?: EditionBindings | null
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export function countryOf(territoryId: string): string | null {
-  return /^([A-Z]{2})(?:$|[-:])/.exec(territoryId)?.[1] ?? null
+export interface BoundEdition {
+  id: string
+  workId: string
+  designation: string | null
+  title: string
+  label: string
+  corpusFiles: readonly string[]
+  interprets?: string | null
 }
 
-export function weakerGate(a: GateState, b: GateState): GateState {
-  return GATE_STATES.indexOf(a) <= GATE_STATES.indexOf(b) ? a : b
+export interface BindingLaw {
+  workId: string
+  designation: string | null
+  title: string
+  provision: string | null
+  sourceUrl: string | null
 }
+
+export interface Deviation {
+  provision: string | null
+  validFrom: string | null
+  validTo: string | null
+}
+
+export interface EditionBinding {
+  editionId: string
+  law: BindingLaw
+  territoryIds: readonly string[]
+  validFrom: string | null
+  validTo: string | null
+  deviations?: readonly Deviation[]
+  transition?: RelationTransition
+}
+
+export interface EditionBindings {
+  editions: readonly BoundEdition[]
+  bindings: readonly EditionBinding[]
+  territoryNames: ReadonlyMap<string, string>
+}
+
+export const NO_EDITION_BINDINGS: EditionBindings = { editions: [], bindings: [], territoryNames: new Map() }
+
+export function editionsOn(held: EditionBindings, date: string): ContextEdition[] {
+  const periods = periodsOf(held, date)
+  return [...held.editions]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, MAX_CONTEXT_EDITIONS)
+    .map((edition) => {
+      const found = periods.get(edition.id)
+      return {
+        editionId: edition.id,
+        designation: edition.designation ? nameOf(edition.designation) : null,
+        title: nameOf(edition.title),
+        label: nameOf(edition.label),
+        bindings: found?.bindings ?? [],
+        corpusFiles: [...edition.corpusFiles].slice(0, 16),
+        ...(edition.interprets ? { interprets: edition.interprets } : {}),
+        ...(found && found.periods.length > 0 ? { periods: found.periods } : {}),
+      }
+    })
+}
+
+export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly string[]): EditionBindings {
+  const wanted = new Set(countries)
+  const workOf = (id: string, type: 'work' | 'edition') => graph.works.get(type === 'work' ? id : (graph.editions.get(id)?.workId ?? ''))
+  const bindings: EditionBinding[] = graph.relations.flatMap((relation) => {
+    if (relation.relationType !== 'makes_binding' || relation.toType !== 'edition' || !graph.editions.has(relation.toId)) return []
+    const work = workOf(relation.fromId, relation.fromType)
+    const territoryIds = (work?.territoryIds ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
+    if (!work || territoryIds.length === 0) return []
+    const law = { workId: work.id, designation: work.designation, title: work.title, provision: relation.provision, sourceUrl: relation.sourceUrl }
+    const deviations = deviationsOf(graph, relation)
+    const transition = relation.transition ? { transition: relation.transition } : {}
+    return [{ editionId: relation.toId, law, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo, ...(deviations.length > 0 ? { deviations } : {}), ...transition }]
+  })
+  const boundWorks = new Set(bindings.map((binding) => graph.editions.get(binding.editionId)?.workId))
+  const interprets = commentariesOf(graph, boundWorks)
+  const editions = [...graph.editions.values()].flatMap((edition) => {
+    const work = graph.works.get(edition.workId)
+    if (!work || !(boundWorks.has(work.id) || interprets.has(edition.id))) return []
+    const shown = { id: edition.id, workId: work.id, designation: work.designation, title: work.title, label: edition.label, corpusFiles: edition.corpusFiles }
+    return [{ ...shown, interprets: interprets.get(edition.id) ?? null }]
+  })
+  const territoryNames = new Map(
+    bindings.flatMap((binding) => binding.territoryIds).map((id) => [id, graph.territories.get(id)?.name ?? id] as const),
+  )
+  return { editions, bindings, territoryNames }
+}
+
+function deviationsOf(graph: KnowledgeGraph, binding: KnowledgeGraph['relations'][number]): Deviation[] {
+  return graph.relations
+    .filter((relation) => relation.relationType === 'deviates_from' && relation.fromId === binding.fromId && relation.toId === binding.toId)
+    .map((relation) => ({ provision: relation.provision, validFrom: relation.validFrom, validTo: relation.validTo }))
+}
+
+function commentariesOf(graph: KnowledgeGraph, boundWorks: ReadonlySet<string | undefined>): Map<string, string> {
+  const workOf = (id: string) => (graph.works.has(id) ? id : graph.editions.get(id)?.workId)
+  const day = (edition: GraphEdition) => edition.inForceFrom ?? edition.issuedOn
+  const commentaries = graph.relations.flatMap((relation) => {
+    const commentaryWork = relation.relationType === 'interprets' ? workOf(relation.fromId) : undefined
+    const interpretsWorkId = workOf(relation.toId)
+    if (!commentaryWork || graph.works.get(commentaryWork)?.kind !== 'commentary' || !interpretsWorkId || !boundWorks.has(interpretsWorkId)) return []
+    return [...graph.editions.values()]
+      .filter((edition) => edition.workId === commentaryWork)
+      .map((edition) => ({ id: edition.id, workId: commentaryWork, day: day(edition), interpretsWorkId }))
+  })
+  const interpreted = [...graph.editions.values()].map((edition) => ({ id: edition.id, workId: edition.workId, day: day(edition) }))
+  return interpretedEditions(commentaries, interpreted)
+}
+
+export { countryOf }
 
 export function coverageAt(
   graph: KnowledgeGraph,
@@ -75,6 +186,11 @@ function refusal(state: GateState, inputs: ContextInputs, leaves: Leaf[], retrie
     text: null,
     retrieval: { countries: retrieval },
   }
+}
+
+function withEditions(context: KnowledgeContext, inputs: ContextInputs): KnowledgeContext {
+  const editions = inputs.editionBindings ? editionsOn(inputs.editionBindings, inputs.date) : []
+  return editions.length > 0 ? { ...context, editions } : context
 }
 
 type Freshness = Pick<ContextUse, 'freshness' | 'lastCheckedAt'> & { stale: boolean; overdue: boolean }
@@ -156,6 +272,7 @@ function contextUse(
     connectsBy,
     labels,
     corpusFiles: [...(edition?.corpusFiles ?? [])],
+    title: nameOf(work.title),
     designation: work.designation ? nameOf(work.designation) : null,
     editionLabel: edition?.label ? nameOf(edition.label) : null,
     issuer: work.issuer ? nameOf(work.issuer).slice(0, MAX_ISSUER_CHARS) : null,
@@ -164,6 +281,8 @@ function contextUse(
     language: edition?.text?.language ?? null,
     textStatus: edition?.text?.status ?? null,
     applicability: use.applicability,
+    relatedEditionId: use.relatedEditionId,
+    scopeTerms: [...(edition?.scopeTerms ?? [])],
   }
 }
 
@@ -194,10 +313,17 @@ function retrievalOf(graph: KnowledgeGraph, chain: readonly string[], country: s
 export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext {
   if (!inputs.homeCountry) return refusal('organization_unplaced', inputs, [], [])
   const first = inputs.sites[0]
-  if (!first) return refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site')
+  if (!first) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site'), inputs)
   const country = countryOf(first.territoryId)
-  if (!country) return refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory')
-  const leaf: Leaf = { territoryId: first.territoryId, country, certainty: first.certainty, entitled: inputs.entitled.has(country), coverage: null, municipalLaw: null }
+  if (!country) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory'), inputs)
+  const leaf: Leaf = {
+    ...first,
+    places: [],
+    country,
+    entitled: inputs.entitled.has(country),
+    coverage: null,
+    municipalLaw: null,
+  }
   if (!leaf.entitled) return refusal('not_entitled', inputs, [leaf], [])
   const graph = inputs.graph
   if (!graph || inputs.truncated) return refusal('knowledge_unavailable', inputs, [leaf], [])
@@ -206,9 +332,10 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
   const held = coverageAt(graph, chain, country)
   leaf.coverage = held.level
   leaf.municipalLaw = held.municipalLaw
+  leaf.places = chain.slice(0, MAX_SITE_PLACES).flatMap((id) => nameOf(graph.territories.get(id)?.name) || [])
   const coverage = leaf.coverage ?? 'none'
   const retrieval = retrievalOf(graph, chain, country)
-  const base: KnowledgeContext = {
+  const base: KnowledgeContext = withEditions({
     gate: { state: coverage, reason: null, leaves: [leaf] },
     packs: retrieval.map((packId) => ({ packId, seq: inputs.packSeqs[packId] ?? 0 })),
     chains: { [first.territoryId]: chain.slice(0, 16) },
@@ -217,7 +344,7 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
     uses: [],
     text: null,
     retrieval: { countries: retrieval },
-  }
+  }, inputs)
   if (coverage === 'none') return base
   const resolved = resolveChain(graph, first.territoryId, inputs.date, inputs.building ?? null)
   const uses = resolved.uses.map((use) => contextUse(graph, use, coverage, inputs)).filter((use): use is ContextUse => use !== null)

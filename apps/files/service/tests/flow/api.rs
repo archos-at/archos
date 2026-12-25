@@ -32,8 +32,10 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
 
     let as_document = |scope: &str, name: &str, folder: &str, wanted: &str, round: u32| json!({ "file": file, "scope": scope, "name": name, "folder": folder, "wanted": wanted, "round": round, "reading": { "screening": { "check": "off" } } });
     let declared = as_document(&here, "Brandschutzkonzept.pdf", "Planung/Brandschutz", "searchable", 0);
+    world.outside.holding_depictions.store(true, Ordering::SeqCst);
     let asked = world.declare(first, declared.clone()).await?;
     let early = world.found_while_read(first).await?;
+    world.outside.release_depictions();
     assert!(number_of(&early, "searchable_passages") >= 4, "the text of a file is found while the models still read it: {early}");
     let found = world.settled(first, "searchable").await?;
     assert!(world.told_drawing_read(first), "the listener heard how far the read had come: a plan read, the summary still to come");
@@ -67,8 +69,10 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::FORBIDDEN, "not_allowed"), "the agent makes no browser link");
     let adopting = world.ask_as(AGENT, Method::PUT, &format!("/v1/files/{}?home=project:kinds&adopt=objects/elsewhere", Uuid::new_v4()));
     assert_eq!(world.answer(adopting).await?.0, StatusCode::FORBIDDEN, "the agent adopts no object of the store");
-    let stranger = world.ask_as(TOKEN, Method::GET, &format!("/v1/documents/{first}"));
-    assert_eq!(world.answer(stranger).await?.0, StatusCode::UNAUTHORIZED, "the token the service sends with is not one it takes");
+    let unsigned = || world.ask_unsigned(Method::GET, &format!("/v1/documents/{first}"));
+    for stranger in [unsigned(), unsigned().bearer_auth(TOKEN), unsigned().header("x-internal-token", TOKEN).header("x-organization-id", ORG)] {
+        assert_eq!(world.answer(stranger).await?.0, StatusCode::UNAUTHORIZED, "only a token the web app signed is taken");
+    }
     let unchanged = world.declare(first, declared).await?;
     assert_eq!(number_of(&unchanged, "revision"), number_of(&found, "revision"), "the same declaration changes nothing");
     assert!(number_of(&asked, "revision") < number_of(&found, "revision"));

@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A line such as „Wohnung Top 3“ at the head of a page is no longer dropped from what the search reads, when the
+    pages of a document differ there only in the number.
+  - >
+    In a table of a PDF, right-aligned and centred numbers now stay on the row they belong to.

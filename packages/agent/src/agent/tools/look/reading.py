@@ -5,10 +5,10 @@ import base64
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
-from dataclasses import replace
 from typing import Any
 
 import httpx
+from knowledge_layer.vision_credentials import resolve_office_vlm_credential
 
 from agent.common import provider_limiter
 from agent.common.credential_resolution import ResolvedCredential
@@ -22,7 +22,7 @@ from agent.project_context import get_organization_id_from_context
 logger = logging.getLogger(__name__)
 
 TRACE_NAME = "look-reading"
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 
 DEFAULT_QUESTION = "What does this region show: labels, dimensions, symbols, counts?"
 
@@ -37,8 +37,11 @@ REQUEST_TIMEOUT_SECONDS = 60.0
 PROMPT = (
     "You read a drawing for an architect. Below is one crop of a page (or the page itself) and a question. "
     "Answer ONLY from what is printed or drawn in the image. Copy dimensions, labels, dates and numbers exactly "
-    "as written, with their unit; do not compute, convert or infer a value that is not there. If something the "
-    "question needs is not visible in this crop, say so in the summary instead of guessing. Reply with ONLY a "
+    "as written, with their unit; do not compute, convert or infer a value that is not there. A box outlined in "
+    "blue is the region asked about and the lightened part around it is context: a thing is in the region when "
+    "its centre lies inside the outline, and a label or dimension the outline cuts is read whole from the "
+    "context. If something the question needs is not visible in the image, say so in the summary instead of "
+    "guessing. Reply with ONLY a "
     'JSON object: {"readings": [{"text": string, "kind": "dimension"|"count"|"date"|"label"|"symbol"|"other", '
     '"confidence": "high"|"medium"|"low"}], "summary": string}. At most '
     f"{MAX_READINGS} readings, each under {MAX_READING_CHARS} characters; the summary is one short sentence. "
@@ -91,23 +94,6 @@ def parse_reading(data: Mapping[str, Any], model: str = "") -> Reading:
     return Reading(tuple(lines), _clip(data.get("summary"), MAX_SUMMARY_CHARS), model)
 
 
-def _vision_settings(organization_id: str | None) -> ResolvedCredential:
-    from knowledge_layer.vision_credentials import resolve_vlm_credential
-
-    cred = resolve_vlm_credential(organization_id)
-    if not organization_id:
-        return cred
-    try:
-        from agent.common.model_overrides import AgentGroup
-        from agent.common.model_overrides import resolve_org_model_overrides
-
-        override = resolve_org_model_overrides(organization_id).get(AgentGroup.VISION.value)
-    except Exception:  # noqa: BLE001 - model selection must never take a look down
-        logger.warning("Vision model override could not be read for a reading", exc_info=True)
-        override = None
-    return replace(cred, model=override) if override else cred
-
-
 def build_messages(question: str, jpeg: bytes) -> list[dict[str, Any]]:
     image = f"data:image/jpeg;base64,{base64.b64encode(jpeg).decode('ascii')}"
     return [
@@ -143,7 +129,7 @@ def _book(data: Any, cred: ResolvedCredential) -> None:
 
 async def read_region(jpeg: bytes, question: str, *, region: bool = False) -> Reading:
     try:
-        cred = await asyncio.to_thread(_vision_settings, get_organization_id_from_context())
+        cred = await asyncio.to_thread(resolve_office_vlm_credential, get_organization_id_from_context())
     except Exception:  # noqa: BLE001 - a look must not fail over its second reader
         logger.warning("look: the vision endpoint could not be resolved", exc_info=True)
         return Reading(failure="the vision model could not be resolved")

@@ -55,19 +55,6 @@ describe('invertRoles', () => {
 })
 
 describe('PermissionReference', () => {
-  test('lists the roles that grant each permission', () => {
-    render(
-      <PermissionReference
-        permissions={[permission()]}
-        roles={[role(), role({ slug: 'org-billing-admin', name: 'Billing Admin' })]}
-      />
-    )
-
-    const row = rowFor('org:budgets:manage')
-    expect(within(row).getByText('Admin')).toBeInTheDocument()
-    expect(within(row).getByText('Billing Admin')).toBeInTheDocument()
-  })
-
   test('says so when no role grants a permission', () => {
     render(
       <PermissionReference

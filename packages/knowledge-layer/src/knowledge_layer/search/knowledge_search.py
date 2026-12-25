@@ -6,9 +6,13 @@ from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.model_overrides import AgentGroup
 from agent.common.model_overrides import follow_group
+from agent.common.search_row import search_row_fields
+from agent.knowledge.unread_shelves import noting_unread
+from agent.knowledge.unread_shelves import with_unread_note
+from knowledge_layer.browse import SEARCH_SHELVES
+from knowledge_layer.browse import unread_here
 from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search.ranked_search import RankedSearch
-from nat.plugin_api import Context
 
 from .chunk_noise import noise_filter_enabled
 from .document_groups import GROUP_BY_DOCUMENT
@@ -23,6 +27,8 @@ EMPTY_QUERY_REFUSAL = (
 )
 
 LITERAL_MODES = frozenset({"exact", "regex"})
+
+NARROWED_BY_FILES = ("folder", "file_name", "doc_class", "title_contains")
 
 
 def _filter_fields(node: Any) -> set[str]:
@@ -66,12 +72,36 @@ class SearchArgs:
     file_name: str | None
     folder: str | None
     mode: str
-    context: int | str | None
+    context: int | None
     grouping: str | None
     stemmed: bool
     shelf: str | None
     document_type: str | None
     refers_to: str | None
+    limit: int | None = None
+
+
+def _document_type_refusal(document_type: str) -> str | None:
+    from agent.knowledge.dossier import DOCUMENT_TYPES
+
+    if document_type in DOCUMENT_TYPES:
+        return None
+    return (
+        f"Invalid document_type {document_type!r}. Valid values: {', '.join(DOCUMENT_TYPES)}. "
+        "Omit `document_type` to search every kind of document."
+    )
+
+
+def _reference_refusal(refers_to: str) -> str | None:
+    from knowledge_layer.references import reference_keys_for
+
+    if reference_keys_for(refers_to):
+        return None
+    return (
+        f"`refers_to` does not recognise {refers_to!r}. It takes a norm by its number (`EN 1992`), a law by its "
+        "paragraph (`§ 5 BauO`), a plan number (`A-101`) or a kind of document in the documents' own words "
+        "(`Brandschutzkonzept`). For a law by its name, leave `refers_to` out and put the name in `query`."
+    )
 
 
 def parse_args(
@@ -83,12 +113,13 @@ def parse_args(
     file_name: str | None,
     folder: str | None,
     match: str,
-    context: int | str | None,
+    context: int | None,
     group_by: str | None,
     stemmed: bool,
     shelf: str | None,
     document_type: str | None,
     refers_to: str | None,
+    limit: int | None = None,
 ) -> SearchArgs | str:
     query = (query or "").strip()
     if not query:
@@ -109,14 +140,11 @@ def parse_args(
             )
         doc_class = current_doc_class
     document_type = (document_type or "").strip().casefold().replace(" ", "_") or None
-    if document_type is not None:
-        from agent.knowledge.dossier import DOCUMENT_TYPES
-
-        if document_type not in DOCUMENT_TYPES:
-            return (
-                f"Invalid document_type {document_type!r}. Valid values: {', '.join(DOCUMENT_TYPES)}. "
-                "Omit `document_type` to search every kind of document."
-            )
+    if document_type is not None and (refusal := _document_type_refusal(document_type)):
+        return refusal
+    refers_to = (refers_to or "").strip() or None
+    if refers_to is not None and (refusal := _reference_refusal(refers_to)):
+        return refusal
     return SearchArgs(
         query=query,
         filters=filters,
@@ -131,6 +159,7 @@ def parse_args(
         shelf=shelf,
         document_type=document_type,
         refers_to=refers_to,
+        limit=limit,
     )
 
 
@@ -155,7 +184,7 @@ def ranked_refusal(args: SearchArgs) -> str | None:
             '`match` must be "meaning" (ranked by what a passage says), "exact" (every literal occurrence) '
             'or "regex" (every match of a pattern).'
         )
-    if args.context not in (None, ""):
+    if args.context is not None:
         return (
             '`context` shows lines around a hit, and only `match="exact"` or `match="regex"` '
             "has hits to show them around."
@@ -219,10 +248,16 @@ class KnowledgeSearch:
             ),
         )
         try:
-            result = await self._answer(outcome, query=query, **arguments)
+            with noting_unread() as unread:
+                result = await self._answer(outcome, query=query, **arguments)
         except BaseException:
             row.finish("error")
             raise
+        if any(arguments[name] for name in NARROWED_BY_FILES) and unread:
+            result = with_unread_note(
+                result, unread_here(unread.values(), SEARCH_SHELVES.get(arguments["shelf"] or ""))
+            )
+            outcome.incomplete = True
         outcome.settle(row, default="error")
         return result
 
@@ -232,6 +267,7 @@ class KnowledgeSearch:
             return args
         from agent.common.retrieval_settings import get_retrieval_setting
         from knowledge_layer.browse import entries_on_shelf
+        from knowledge_layer.browse import folder_keys_by_collection
 
         budgets = (
             get_retrieval_setting("knowledge.top_k", self.top_k),
@@ -247,30 +283,38 @@ class KnowledgeSearch:
         refusal = ranked_refusal(args)
         if refusal:
             return refusal
+        folder_keys: dict[str, list[str]] = {}
         if args.folder:
-            targets = await self._in_folder(args.folder, targets)
+            folder_keys = await folder_keys_by_collection(self.config, targets, args.folder)
+            targets = [entry for entry in targets if entry.collection in folder_keys]
             if not targets:
                 return (
                     f"No file in scope is filed in the folder {args.folder!r}. "
                     "`list_files` shows the folders that exist and what is in them."
                 )
-        return await RankedSearch(self, outcome, args, targets, base_collection, budgets).answer()
+        search = RankedSearch(self, outcome, args, targets, base_collection, budgets, folder_keys=folder_keys)
+        return await search.answer()
 
     def _collections(self, base_collection: str) -> list:
-        try:
-            ctx = Context.get()
-            session_collection = ctx.conversation_id if ctx else None
-        except Exception:
-            session_collection = None
+        from knowledge_layer.browse import _session_collection
+
         return search_scope.restrict_scope_to_turn(
-            search_scope.scoped_collections_for_site(self.config, session_collection, base_collection)
+            search_scope.scoped_collections_for_site(self.config, _session_collection(), base_collection)
         )
 
     async def _literal(self, outcome: ActionOutcome, args: SearchArgs, targets: list) -> str:
         from agent.common.action_rows import emit_literal_search
         from knowledge_layer.browse import exact_search
+        from knowledge_layer.vector_store import plan
 
         emit_literal_search(args.mode)
+        pushdown = plan(
+            doc_class=None,
+            folder=None,
+            file_name=args.file_name,
+            document_type=args.document_type,
+            refers_to=args.refers_to,
+        )
         return await exact_search(
             targets,
             args.query,
@@ -280,22 +324,14 @@ class KnowledgeSearch:
             folder=args.folder,
             doc_class=args.doc_class,
             title_contains=args.title_contains,
-            filters=args.filters,
+            filters=pushdown.narrow(args.filters, user_shelf=False),
             regex_mode=args.mode == "regex",
             context=args.context,
             stemmed=bool(args.stemmed),
+            limit=args.limit,
             shelf=None,  # already applied to ``targets``
             outcome=outcome,
         )
-
-    async def _in_folder(self, folder: str, targets: list) -> list:
-        from knowledge_layer.browse import _files_by_collection
-
-        folder_files = (
-            await _files_by_collection(self.config, file_name=None, folder=folder, doc_class=None, title_contains=None)
-            or {}
-        )
-        return [entry for entry in targets if folder_files.get(entry.collection)]
 
 
 def path_scope(
@@ -314,20 +350,9 @@ def path_scope(
         return shelf, folder, file_name
     if parsed.mount is None or parsed.mount == "drafts":
         raise ValueError(
-            f'"{path}" is no place knowledge_search reads: /project/, /office/, /chat/, /law/oib/ or a folder in one.'
+            f'"{path}" is no place knowledge_search reads: /project/, /office/, /personal/, /chat/, /law/oib/ '
+            "or a folder in one."
         )
     shelf_value = {"office_shelf": "office"}.get(MOUNT_SHELVES[parsed.mount], MOUNT_SHELVES[parsed.mount])
     leaf_file = file_name_candidates(parsed.leaf)[0] if parsed.leaf else None
     return shelf or shelf_value, folder or (parsed.folder or None), file_name or leaf_file
-
-
-def search_row_fields(
-    query: str, match: str | None, folder: str | None, file_name: str | None, shelf: str | None
-) -> dict[str, str | None]:
-    mode = (match or "meaning").strip().lower()
-    return {
-        "query": (query or "").strip(),
-        "mode": mode if mode in {"meaning", "exact", "regex"} else None,
-        "target": (folder or "").strip().strip("/") or (file_name or "").strip() or None,
-        "shelf": (shelf or "").strip().lower() or None,
-    }

@@ -11,7 +11,7 @@ import {
   isRedirectBody,
 } from './dispatch'
 import type { AgentOperation, RouteHandler } from './operation'
-import { MAX_UPLOAD_BYTES, rawBodySchema, uploadBodySchema, uploadBodySchemaWith } from './upload-wire'
+import { MAX_UPLOAD_BYTES, rawBodySchema, uploadBodySchemaWith } from './upload-wire'
 import { z } from 'zod'
 
 const session = {
@@ -157,13 +157,8 @@ describe('If-Match', () => {
       },
       { method: 'POST' },
     )
-    await expect(callOperation(op, { body: {}, ifMatch: '"7"' }, session)).rejects.toThrow(/takes no top-level ifMatch/)
+    await expect(callOperation(op, { body: {}, ifMatch: '"7"' }, session)).rejects.toThrow(/has no field "ifMatch"/)
     expect(called).toBe(false)
-  })
-
-  it('is offered only where the route reads it: the project profile PUT', async () => {
-    const { AGENT_OPERATIONS } = await import('./catalog')
-    expect(AGENT_OPERATIONS.filter((op) => op.ifMatchHeader).map((op) => op.name)).toEqual(['project-profile-replace'])
   })
 })
 
@@ -245,7 +240,7 @@ describe('a multipart upload', () => {
 
   it('refuses a file that is not base64 before the route runs', async () => {
     let ran = false
-    const op = operation(async () => ((ran = true), Response.json({})), { method: 'POST', body: uploadBodySchema, bodyEncoding: 'multipart' })
+    const op = operation(async () => ((ran = true), Response.json({})), { method: 'POST', body: uploadBodySchemaWith({}), bodyEncoding: 'multipart' })
     await expect(
       callOperation(op, { body: { files: [{ name: 'a', contentBase64: 'not base64!!' }] } }, session),
     ).rejects.toThrow(/contentBase64/)
@@ -254,9 +249,9 @@ describe('a multipart upload', () => {
 
   it('refuses a second file and a file over the cap', () => {
     const one = { name: 'a', contentBase64: base64Of('x') }
-    expect(uploadBodySchema.safeParse({ files: [one, one] }).success).toBe(false)
+    expect(uploadBodySchemaWith({}).safeParse({ files: [one, one] }).success).toBe(false)
     const tooBig = 'A'.repeat(Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 4)
-    expect(uploadBodySchema.safeParse({ files: [{ name: 'a', contentBase64: tooBig }] }).success).toBe(false)
+    expect(uploadBodySchemaWith({}).safeParse({ files: [{ name: 'a', contentBase64: tooBig }] }).success).toBe(false)
   })
 })
 
@@ -277,5 +272,20 @@ describe('a raw upload', () => {
     const result = await callOperation(op, { body: { contentBase64: base64Of('part-two') } }, session)
     expect(result.body).toEqual({ partNumber: 2 })
     expect(seen).toEqual({ type: 'application/octet-stream', length: '8', text: 'part-two' })
+  })
+})
+
+describe('an operation whose body may be empty', () => {
+  it('sends the route an empty JSON object when the call leaves the body out', async () => {
+    const seen: unknown[] = []
+    const op = operation(
+      async (request) => {
+        seen.push(await request.json())
+        return Response.json({ archived: true })
+      },
+      { method: 'POST', body: z.object({}).strict() },
+    )
+    expect(await callOperation(op, {}, session)).toMatchObject({ ok: true, body: { archived: true } })
+    expect(seen).toEqual([{}])
   })
 })

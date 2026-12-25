@@ -1,4 +1,4 @@
-import { conversationMatchesProject, conversationsOnSide } from './project-scope'
+import { conversationMatchesProject, conversationsOnSide, rememberedOnSide } from './project-scope'
 
 export const RESUME_WINDOW_MS = 12 * 60 * 60 * 1000
 
@@ -15,8 +15,7 @@ const timeOf = (value: Date | string | number): number => {
 
 export function resumableSessionId(
   sessions: readonly ResumableSession[],
-  now: number = Date.now(),
-  windowMs: number = RESUME_WINDOW_MS
+  now: number = Date.now()
 ): string | null {
   let newest: ResumableSession | null = null
   let newestAt = Number.NEGATIVE_INFINITY
@@ -30,22 +29,24 @@ export function resumableSessionId(
   if (!newest || newest.messages.length === 0) return null
 
   const age = Math.max(0, now - newestAt)
-  return age <= windowMs ? newest.id : null
+  return age <= RESUME_WINDOW_MS ? newest.id : null
 }
 
 export interface ArrivalConversation extends ResumableSession {
   userId: string
   projectId?: string | null
   jobId?: string | null
+  startedByAgent?: boolean
 }
 
 export interface ArrivalState {
   currentUserId: string | null
   currentConversation: { id: string; userId?: string | null; projectId?: string | null } | null
   conversations: readonly ArrivalConversation[]
+  lastChatBySide: Readonly<Record<string, string>>
 }
 
-export function openOnSide(
+function openOnSide(
   state: Pick<ArrivalState, 'currentConversation' | 'currentUserId'>,
   side: string | null | undefined
 ): string | null {
@@ -53,9 +54,20 @@ export function openOnSide(
   return open && open.userId === state.currentUserId && conversationMatchesProject(open, side) ? open.id : null
 }
 
+const ownChatsOnSide = (state: ArrivalState, side: string | null | undefined): ArrivalConversation[] =>
+  conversationsOnSide(state.conversations, state.currentUserId, side).filter((c) => !c.startedByAgent)
+
+export function chatToReopen(state: ArrivalState, side: string | null | undefined, now: number = Date.now()): string | null {
+  return (
+    openOnSide(state, side) ??
+    rememberedOnSide(state, side) ??
+    resumableSessionId(ownChatsOnSide(state, side), now)
+  )
+}
+
 export function resumesUntil(state: ArrivalState, side: string | null, now: number = Date.now()): number | null {
-  if (openOnSide(state, side)) return Number.POSITIVE_INFINITY
-  const onSide = conversationsOnSide(state.conversations, state.currentUserId, side)
+  if (openOnSide(state, side) || rememberedOnSide(state, side)) return Number.POSITIVE_INFINITY
+  const onSide = ownChatsOnSide(state, side)
   const resumed = onSide.find((c) => c.id === resumableSessionId(onSide, now))
   return resumed ? timeOf(resumed.updatedAt) + RESUME_WINDOW_MS : null
 }

@@ -1,8 +1,13 @@
+// @vitest-environment node
 // @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { describe, expect, it } from 'vitest'
-import { importsOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { importsOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
-const modules = productionSources().map((file) => ({ file, edges: importsOf(parseSource(file)) }))
+const EDITOR = '@excalidraw/excalidraw'
+const CANVAS = 'sketch-canvas'
+const RENDERER = 'sketch-render'
+
+const modules = sourcesNaming([EDITOR, CANVAS, RENDERER]).map((file) => ({ file, edges: importsOf(parseSource(file)) }))
 
 const isStatic = (edge: { node: ts.Node }): boolean =>
   !ts.isCallExpression(edge.node) || edge.node.expression.kind !== ts.SyntaxKind.ImportKeyword
@@ -14,7 +19,7 @@ describe('the sketch editor stays out of the chat bundle', () => {
         edges.some(
           (edge) =>
             isStatic(edge) &&
-            (edge.specifier === '@excalidraw/excalidraw' || edge.specifier.startsWith('@excalidraw/excalidraw/'))
+            (edge.specifier === EDITOR || edge.specifier.startsWith(`${EDITOR}/`))
         )
       )
       .map(({ file }) => file)
@@ -25,8 +30,8 @@ describe('the sketch editor stays out of the chat bundle', () => {
   })
 
   it.each([
-    ['sketch-canvas', 'ui/features/diagrams/sketch/sketch-dialog.tsx'],
-    ['sketch-render', 'ui/features/diagrams/components/sketch-figure.tsx'],
+    [CANVAS, 'ui/features/diagrams/sketch/sketch-dialog.tsx'],
+    [RENDERER, 'ui/features/diagrams/components/sketch-figure.tsx'],
   ])('reaches %s only through a dynamic import, and only from %s', (module, importer) => {
     const statics = modules
       .filter(({ edges }) => edges.some((edge) => isStatic(edge) && !edge.typeOnly && edge.specifier.endsWith(module)))

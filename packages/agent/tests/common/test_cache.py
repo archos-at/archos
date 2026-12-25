@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
@@ -61,13 +62,7 @@ class _FailingClient:
     def _raise(self, *_args, **_kwargs):
         raise self.exc
 
-    get = set = delete = eval = _raise
-
-    def pipeline(self):
-        return self
-
-    incr = expire = _raise
-    execute = _raise
+    get = set = eval = _raise
 
 
 class _DictClient:
@@ -81,117 +76,8 @@ class _DictClient:
         self.store[key] = value
         return True
 
-    def delete(self, key: str):
-        return self.store.pop(key, None) is not None
-
     def eval(self, *args, **kwargs):
         return 1
-
-    def pipeline(self):
-        return _DictPipeline(self)
-
-
-class _DictPipeline:
-    def __init__(self, client: _DictClient) -> None:
-        self._client = client
-        self._cmds: list[tuple] = []
-
-    def incr(self, key: str):
-        self._cmds.append(("incr", key))
-        return self
-
-    def expire(self, key: str, seconds: int, nx: bool = False):
-        self._cmds.append(("expire", key))
-        return self
-
-    def execute(self, raise_on_error: bool = True):
-        out: list = []
-        for cmd in self._cmds:
-            if cmd[0] == "incr":
-                raw = self._client.store.get(cmd[1], "0")
-                out.append(int(raw) + 1)
-                self._client.store[cmd[1]] = str(out[-1])
-            else:
-                out.append(True)
-        return out
-
-
-class _PartialPipeline:
-    def incr(self, _key: str):
-        return self
-
-    def expire(self, _key: str, _seconds: int, nx: bool = False):
-        return self
-
-    def execute(self, raise_on_error: bool = True):
-        return [7, ResponseError("expire failed")]
-
-
-class _PartialClient:
-    def __init__(self, ttl: int = -1, repair_fails: bool = False) -> None:
-        self.ttl_calls: list[str] = []
-        self.expire_calls: list[tuple[str, int]] = []
-        self._ttl = ttl
-        self._repair_fails = repair_fails
-
-    def pipeline(self):
-        return _PartialPipeline()
-
-    def ttl(self, key: str):
-        self.ttl_calls.append(key)
-        return self._ttl
-
-    def expire(self, key: str, seconds: int):
-        self.expire_calls.append((key, seconds))
-        if self._repair_fails:
-            raise ResponseError("EXPIRE denied")
-        return True
-
-
-class _SelectiveClient(_DictClient):
-    def __init__(self, bad_key: str, exc: BaseException) -> None:
-        super().__init__()
-        self._bad_key = bad_key
-        self._exc = exc
-
-    def _check(self, key: str) -> None:
-        if key == self._bad_key:
-            raise self._exc
-
-    def get(self, key: str):
-        self._check(key)
-        return super().get(key)
-
-    def set(self, key: str, value: str, px=None, **kw):
-        self._check(key)
-        return super().set(key, value, px=px, **kw)
-
-    def delete(self, key: str):
-        self._check(key)
-        return super().delete(key)
-
-
-class _DeleteFailGetOkClient:
-    def __init__(self, exc: BaseException, value: str) -> None:
-        self._exc = exc
-        self._value = value
-        self.get_calls = 0
-
-    def get(self, _key: str):
-        self.get_calls += 1
-        return self._value
-
-    def set(self, *_a, **_k):
-        return True
-
-    def delete(self, _key: str):
-        raise self._exc
-
-    def eval(self, *_a, **_k):
-        raise self._exc
-
-    def pipeline(self):
-        raise self._exc
 
 
 @pytest.fixture
@@ -241,58 +127,6 @@ class TestFailOpen:
         assert cache._local_store == {}
         assert isinstance(cache._client, _FailingClient), "per-key must not trip the breaker"
 
-    def test_delete_reports_failure_and_tombstones(self, monkeypatch):
-        now = [1000.0]
-        monkeypatch.setattr(cache.time, "monotonic", lambda: now[0])
-        client = _DeleteFailGetOkClient(ResponseError("nope"), json.dumps({"v": 1}))
-        _install(client)
-        assert cache.delete("k") is False
-        assert cache.get_json("k") is None
-        assert client.get_calls == 0, "tombstone must hide the server copy without a read"
-        now[0] += cache._TOMBSTONE_TTL_SECONDS + 1.0
-        assert cache.get_json("k") == {"v": 1}
-
-    def test_delete_success_returns_true(self):
-        _install(_DictClient())
-        cache.set_json("k", 1, ttl_seconds=60)
-        assert cache.delete("k") is True
-        assert cache.get_json("k") is None
-
-    def test_incr_counts_locally_when_the_store_is_down(self):
-        _install(_FailingClient(RedisTimeoutError("slow")))
-        assert cache.incr_fixed_window("rl", 60) == 1
-        cache._client = _FailingClient(RedisTimeoutError("slow"))
-        assert cache.incr_fixed_window("rl", 60) == 2
-
-    def test_incr_partial_apply_returns_server_count_without_local_fallback(self):
-        client = _PartialClient()
-        _install(client)
-        assert cache.incr_fixed_window("rl", 60) == 7
-        assert cache._local_store == {}
-        assert client.expire_calls == [("rl", 60)]
-
-    def test_incr_partial_apply_leaves_a_ticking_window_alone(self):
-        client = _PartialClient(ttl=42)
-        _install(client)
-        assert cache.incr_fixed_window("rl", 60) == 7
-        assert client.expire_calls == []
-
-    def test_incr_falls_back_locally_when_the_window_ttl_cannot_be_repaired(self):
-        client = _PartialClient(repair_fails=True)
-        _install(client)
-        assert cache.incr_fixed_window("rl", 60) is None
-
-    @pytest.mark.parametrize("exc", [c[0] for c in _per_key_cases()], ids=_PER_KEY_IDS)
-    def test_incr_per_key_returns_none_without_tripping_breaker(self, exc):
-        client = _FailingClient(exc)
-        _install(client)
-        assert cache.incr_fixed_window("rl", 60) is None
-        assert cache._client is client
-
-    def test_eval_returns_none_and_never_raises(self):
-        _install(_FailingClient(ResponseError("compile error")))
-        assert cache.eval_script("return 1", [], []) is None
-
     def test_a_non_json_value_is_refused_not_raised(self, monkeypatch):
         monkeypatch.setattr(cache, "_get_client", lambda: None)
         cache.set_json("k", object(), ttl_seconds=60)
@@ -308,43 +142,19 @@ class TestFailOpen:
 @pytest.mark.usefixtures("_shared_store")
 class TestCooldownIsAboutTheStore:
     @pytest.mark.parametrize("exc", [c[0] for c in _store_down_cases()], ids=_STORE_DOWN_IDS)
-    @pytest.mark.parametrize("op", ["get", "set", "delete", "incr", "eval"])
+    @pytest.mark.parametrize("op", ["get", "set", "eval"])
     def test_store_down_engages_the_cooldown(self, exc, op):
         _install(_FailingClient(exc))
         _run_op(op)
         assert cache._client is None, f"{op} with store-down error must trip the breaker"
 
     @pytest.mark.parametrize("exc", [c[0] for c in _per_key_cases()], ids=_PER_KEY_IDS)
-    @pytest.mark.parametrize("op", ["get", "set", "delete", "incr", "eval"])
+    @pytest.mark.parametrize("op", ["get", "set", "eval"])
     def test_per_key_never_engages_the_cooldown(self, exc, op):
         client = _FailingClient(exc)
         _install(client)
         _run_op(op)
         assert cache._client is client, f"{op} with per-key error must not cost the shared tier"
-
-    def test_eval_draws_the_same_line(self):
-        client = _FailingClient(ResponseError("compile error"))
-        _install(client)
-        cache.eval_script("return 1", [], [])
-        assert cache._client is client
-        _install(_FailingClient(RedisConnectionError("refused")))
-        cache.eval_script("return 1", [], [])
-        assert cache._client is None
-
-    def test_eval_log_levels(self, caplog):
-        _install(_FailingClient(RedisConnectionError("refused")))
-        with caplog.at_level(logging.DEBUG, logger="agent.common.cache"):
-            caplog.clear()
-            cache.eval_script("return 1", [], [])
-        assert any(r.levelno == logging.WARNING and "Shared cache eval failed" in r.message for r in caplog.records)
-        _install(_FailingClient(ResponseError("compile error")))
-        with caplog.at_level(logging.DEBUG, logger="agent.common.cache"):
-            caplog.clear()
-            cache.eval_script("return 1", [], [])
-        assert any(
-            r.levelno == logging.DEBUG and "Shared cache eval rejected by server" in r.message for r in caplog.records
-        )
-        assert not any(r.levelno == logging.WARNING for r in caplog.records)
 
     def test_transport_logs_warning_per_key_logs_debug(self, caplog):
         _install(_FailingClient(RedisConnectionError("refused")))
@@ -358,14 +168,6 @@ class TestCooldownIsAboutTheStore:
             cache.get_json("k")
         assert not any(r.levelno == logging.WARNING for r in caplog.records)
 
-    def test_one_bad_key_does_not_poison_the_next_key(self):
-        client = _SelectiveClient("bad", ResponseError("WRONGTYPE bad key"))
-        _install(client)
-        assert cache.get_json("bad") is None
-        client.store["good"] = json.dumps({"ok": True})
-        assert cache.get_json("good") == {"ok": True}
-        assert cache._client is client
-
     def test_breaker_suppresses_reconnect(self, _shared_store):
         from_url_calls = _shared_store
         _install(_FailingClient(RedisConnectionError("refused")))
@@ -376,21 +178,12 @@ class TestCooldownIsAboutTheStore:
         cache.set_json("k2", 1, ttl_seconds=60)
         assert len(from_url_calls) == n_after_trip, "cooldown must skip the store without rebuilding"
 
-    def test_redis_missing_never_trips_the_breaker(self, monkeypatch):
-        monkeypatch.setattr(cache, "_redis_exceptions", None)
-        assert cache._is_transport_error(RedisConnectionError("x")) is False
-        assert cache._is_transport_error(Exception("x")) is False
-
 
 def _run_op(op: str) -> None:
     if op == "get":
         cache.get_json("k")
     elif op == "set":
         cache.set_json("k", 1, ttl_seconds=60)
-    elif op == "delete":
-        cache.delete("k")
-    elif op == "incr":
-        cache.incr_fixed_window("rl", 60)
     elif op == "eval":
         cache.eval_script("return 1", [], [])
     else:  # pragma: no cover - test helper
@@ -407,8 +200,6 @@ def test_no_shared_url_uses_local_only(monkeypatch):
         assert cache._get_client() is None
         cache.set_json("k", {"a": 1}, ttl_seconds=60)
         assert cache.get_json("k") == {"a": 1}
-        assert cache.delete("k") is True
-        assert cache.get_json("k") is None
     finally:
         cache._client = None
         cache._client_failed_at = None
@@ -445,8 +236,6 @@ def test_cold_start_builds_the_client_whatever_the_uptime(monkeypatch, uptime):
 _PUBLIC_OPS: tuple[tuple[str, ...], ...] = (
     ("get_json", "read"),
     ("set_json", "write"),
-    ("delete", "delete"),
-    ("incr_fixed_window", "count"),
     ("eval_script", "eval"),
 )
 
@@ -456,10 +245,6 @@ def _call_public(name: str):
         return cache.get_json("k")
     if name == "set_json":
         return cache.set_json("k", {"a": 1}, ttl_seconds=60)
-    if name == "delete":
-        return cache.delete("k")
-    if name == "incr_fixed_window":
-        return cache.incr_fixed_window("rl", 60)
     if name == "eval_script":
         return cache.eval_script("return 1", [], [])
     raise AssertionError(name)  # pragma: no cover - test helper
@@ -467,30 +252,12 @@ def _call_public(name: str):
 
 @pytest.mark.usefixtures("_shared_store")
 class TestAClientThatRefusesEverything:
-    @pytest.mark.parametrize("name", [op[0] for op in _PUBLIC_OPS])
-    @pytest.mark.parametrize("exc", [c[0] for c in _store_down_cases()], ids=_STORE_DOWN_IDS)
-    def test_no_public_function_raises_when_the_store_is_down(self, name, exc):
-        _install(_FailingClient(exc))
-        _call_public(name)  # the assertion is that this returns at all
-
-    @pytest.mark.parametrize("name", [op[0] for op in _PUBLIC_OPS])
-    @pytest.mark.parametrize("exc", [c[0] for c in _per_key_cases()], ids=_PER_KEY_IDS)
-    def test_no_public_function_raises_on_a_per_key_rejection(self, name, exc):
-        _install(_FailingClient(exc))
-        _call_public(name)
-
     def test_each_function_returns_its_documented_fallback(self):
         refuse = RedisConnectionError("refused")
         _install(_FailingClient(refuse))
         assert cache.set_json("k", {"a": 1}, ttl_seconds=60) is None
         cache._client = _FailingClient(refuse)
         assert cache.get_json("k") == {"a": 1}, "the local tier did not answer the read"
-        cache._client = _FailingClient(refuse)
-        assert cache.delete("k") is False, "a failed shared delete must not report success"
-        cache._client = _FailingClient(refuse)
-        assert cache.get_json("k") is None, "the tombstone must hide the not-deleted server copy"
-        cache._client = _FailingClient(refuse)
-        assert cache.incr_fixed_window("rl", 60) == 1
         cache._client = _FailingClient(refuse)
         assert cache.eval_script("return 1", [], []) is None
 
@@ -536,6 +303,20 @@ class TestCounters:
             counters = cache.cache_counters()
         assert counters.errors >= 1
         assert counters.shared_misses == 0
+
+    async def test_reads_in_a_thread_and_in_a_child_task_count_for_the_turn(self, monkeypatch):
+        monkeypatch.delenv("REDIS_URL", raising=False)
+        cache.reset_local_store()
+
+        async def read(key: str) -> None:
+            cache.get_json(key)
+
+        with cache.count_cache_operations():
+            cache.get_json("direct")
+            await asyncio.to_thread(cache.get_json, "in a thread")
+            await asyncio.create_task(read("in a task"))
+            counters = cache.cache_counters()
+        assert counters.local_misses == 3
 
     def test_a_scope_does_not_leak_into_the_next_turn(self, monkeypatch):
         monkeypatch.delenv("REDIS_URL", raising=False)

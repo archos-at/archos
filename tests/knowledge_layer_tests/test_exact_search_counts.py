@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer import register as register_module
 from knowledge_layer.browse import group_matches
 from knowledge_layer.browse import match_snippets
@@ -18,14 +19,14 @@ from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.vector_store import retrieval
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import fixture_files  # noqa: E402
 
@@ -282,11 +283,10 @@ class TestThroughTheTool:
         text = await _search(query="Rettungsweg", match="exact", context=0)
         assert "5 occurrence(s) in 1 file(s)" in text
         assert f"- {REPORT} (Projektwissen): 5×, p. 3, 7, 9" in text
-        snippets = text[text.index("## Lines around the matches") :]
+        snippets = text[text.index("\nLines around the matches:") :]
         assert "›" not in snippets
         assert snippets.count("> 3 Rettungswege und Aufzug") == 1
-        opened, closed = snippets.index("<document_content>\n"), snippets.index("\n</document_content>")
-        assert opened < snippets.index("> 3 Rettungswege und Aufzug") < closed < snippets.index("This is an index")
+        assert snippets.index("\n> 3 Rettungswege und Aufzug") < snippets.index("\nThis is an index")
 
     async def test_a_regex_counts_each_distinct_string_once_per_place(self, search_with):
         search_with(_Store(_as_chunks(PROTOCOL)))
@@ -315,6 +315,19 @@ def _bestand(document_id: str, page: int = 1) -> Chunk:
         content_type=ContentType.TEXT,
         metadata={"page_label": str(page), "collection": COLLECTION, "document_id": document_id, "chunk_ordinal": 0},
     )
+
+
+class TestALimitOnALiteralSearch:
+    @pytest.mark.parametrize(("limit", "shown"), [(None, 8), (3, 3), (12, 12), (50, 20)])
+    @pytest.mark.parametrize("match", ["exact", "regex"])
+    async def test_it_caps_the_passages_shown_and_leaves_the_count_and_the_files_whole(
+        self, search_with, match, limit, shown
+    ):
+        search_with(_Store([_bestand(f"doc-{n % 5}", page=n) for n in range(1, 21)]))
+        text = await _search(query=r"\bBestand\b" if match == "regex" else "Bestand", match=match, limit=limit)
+        assert len(passages(text)) == shown
+        assert "20 occurrence(s) in 5 file(s)" in text
+        assert text.count("\n- Bestand.md") == 5
 
 
 class TestDocumentsOfOneNameInDifferentFolders:

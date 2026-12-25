@@ -3,10 +3,7 @@ import { revisionQuestionAnswerSchema } from '@/lib/documents/document-wire'
 import { OLDER_REVISION_CHOICES, sheetRevisionsQuerySchema } from '@/lib/documents/sheet-revisions-wire'
 import type { AgentOperation } from '../operation'
 import { uploadBodySchemaWith } from '../upload-wire'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 export const sheetRevisionOperations = [
   {
@@ -16,25 +13,24 @@ export const sheetRevisionOperations = [
     summary: 'List the revisions of a sheet',
     description:
       'Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review ' +
-      '(`dueOn` open, `closedAt` closed, null none) and what it `brought`.',
+      '(`dueOn` open, `closedAt` closed, null none) and what it `brought`: `changes` the differences its comparison found, ' +
+      'as document-revision-get `view: changes` counts them.',
     method: 'GET',
     path: '/api/documents/[id]/revisions',
     params: documentParams,
     query: sheetRevisionsQuerySchema,
-    readOnly: true,
     load: () => import('@/app/api/documents/[id]/revisions/route'),
   },
   {
-    name: 'document-revision-get',
+    name: 'document-revision-state-get',
     domain: 'review',
     links: 'document',
     summary: 'Read one revision of a sheet as it stood',
     description:
-      'Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an annotation-list id.',
+      'Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an issue-get id.',
     method: 'GET',
     path: '/api/documents/[id]/revisions/[versionId]',
     params: documentParams.extend({ versionId: z.string() }),
-    readOnly: true,
     load: () => import('@/app/api/documents/[id]/revisions/[versionId]/route'),
   },
   {
@@ -62,11 +58,11 @@ export const sheetRevisionOperations = [
     description:
       'The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; ' +
       '`upload` when the person chose it at the upload and that link did not go through) and ' +
-      'the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.',
+      'the `sheets` one answer covers, more than one for a chain or when the upload was a set, with `series` counting the revisions of each and naming the newest. `doubts` says what clashes: tell the person. ' +
+      'Null once linked or refused, and for anyone who cannot link both.',
     method: 'GET',
     path: '/api/documents/[id]/revision-question',
     params: documentParams,
-    readOnly: true,
     load: () => import('@/app/api/documents/[id]/revision-question/route'),
   },
   {
@@ -75,8 +71,9 @@ export const sheetRevisionOperations = [
     links: 'document',
     summary: 'Answer whether a document is the next revision of another',
     description:
-      'Ask the person first. `yes` links every sheet of document-revision-question-get, which compares them and carries open annotations; ' +
-      '`no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, ' +
+      'Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; ' +
+      '`no` refuses the pairs of this sheet; `reversed`, where `reversible`, links the other way round. ' +
+      'Undo: `act: link` per pair, `linked: false, reopen: true`. `answered` names the pairs it settled, `skipped` the sheets another reason kept, ' +
       '`revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.',
     method: 'POST',
     path: '/api/documents/[id]/revision-question',

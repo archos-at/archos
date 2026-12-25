@@ -1,3 +1,4 @@
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NextResponse } from 'next/server'
 import { tenantSlotRoute } from '@/lib/db/tenant-context'
 import { resolveConversationScope } from '@/lib/conversation-context'
@@ -9,13 +10,8 @@ import {
   proxyErrorEnvelope,
   errorEnvelope,
 } from '@/lib/backend-proxy'
-import {
-  parseQueryContext,
-  validateCollectionName,
-  type ProxyRequestContext,
-} from '@/lib/proxy/collection-authz'
 import type { UserSession } from '@/lib/auth/types'
-import { buildProxyUrl } from '@/lib/proxy/proxy-request'
+import { buildProxyUrl, parseQueryContext, type ProxyRequestContext } from '@/lib/proxy/proxy-request'
 import { isForwardableV1Request } from '@/lib/proxy/v1-allowlist'
 import { isWebSearchEnabledForOrg } from '@/lib/organizations/service'
 
@@ -75,21 +71,13 @@ export const GET = tenantSlotRoute(async function GET(
     }
     const { searchParams } = new URL(req.url)
     const session = await resolveOptionalSession()
-    const context = parseQueryContext(searchParams)
 
-    const validationError = await validateCollectionName(path, session, context, {
-      method: req.method,
-    })
-    if (validationError) {
-      return validationError
-    }
-
-    await authorizeScope(session, context)
+    await authorizeScope(session, parseQueryContext(searchParams))
     const authHeaders: Record<string, string> = session
       ? { Authorization: `Bearer ${session.accessToken}` }
       : {}
 
-    const response = await fetch(buildProxyUrl('/v1', path, searchParams), {
+    const response = await agentHostFetch(buildProxyUrl('/v1', path, searchParams), {
       method: 'GET',
       headers: {
         ...authHeaders,

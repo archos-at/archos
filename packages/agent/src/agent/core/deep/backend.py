@@ -11,15 +11,19 @@ from deepagents.backends.protocol import GrepResult
 from deepagents.backends.protocol import LsResult
 from deepagents.backends.protocol import ReadResult
 from deepagents.backends.protocol import WriteResult
+from deepagents.backends.utils import InvalidGlobPatternError
+from deepagents.backends.utils import _glob_search_files
 from deepagents.backends.utils import create_file_data
+from deepagents.backends.utils import grep_matches_from_files
 from deepagents.backends.utils import slice_read_response
 from langgraph.store.base import BaseStore
 
+from agent.common.door_operations import FILES_BROWSE
+from agent.common.estate_paths import OFFICE_ROOTS
 from agent.skills import SKILLS_ROOT
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.filesystem import NO_DRAFTS
 from agent.tools.documents.filesystem import _DraftRoute
-from agent.tools.documents.filesystem import _NoEstate
 from agent.tools.documents.scratch import SCRATCH_ROOTS
 from agent.tools.documents.scratch import scratch_backend
 
@@ -34,6 +38,20 @@ DRAFTS_KEY = "drafts"
 NO_SKILLS = "This turn offers no skills: /skills/ is empty."
 NO_CONVERSATION = "This turn has no conversation, so it keeps no offloaded results or history."
 READ_ONLY = "is read-only"
+
+OWN_ROOTS = (DRAFT_ROOT, SKILLS_ROOT, CONTEXT_ROOT, *SCRATCH_ROOTS)
+
+
+def at_the_door(path: str | None) -> str:
+    asked = (path or "").strip() or "/"
+    own = ", ".join(OWN_ROOTS)
+    head = (
+        f"Name one of your own folders as `path`: {own}."
+        if asked == "/"
+        else f"{asked} is not one of your own files, which lie under {own}."
+    )
+    office = ", ".join(OFFICE_ROOTS)
+    return f"{head} The office's documents ({office}) are read with `call_operation` and `{FILES_BROWSE}`."
 
 
 class _Refused(BackendProtocol):
@@ -92,6 +110,22 @@ class ContextFiles(_Refused):
             return ReadResult(error=f"File '{CONTEXT_ROOT.rstrip('/')}{file_path}' not found")
         return slice_read_response(create_file_data(text), offset, limit)
 
+    def grep(
+        self, pattern: str, path: str | None = None, glob: str | None = None, *, max_count: int | None = None
+    ) -> GrepResult:
+        return grep_matches_from_files(self._as_files(), pattern, path or "/", glob, max_count=max_count)
+
+    def glob(self, pattern: str, path: str | None = None) -> GlobResult:
+        try:
+            found = _glob_search_files(self._as_files(), pattern, path or "/")
+        except InvalidGlobPatternError as exc:
+            return GlobResult(error=str(exc))
+        names = [] if found == "No files found" else sorted(found.split("\n"))
+        return GlobResult(matches=[{"path": name, "is_dir": False, "size": len(self._files[name])} for name in names])
+
+    def _as_files(self) -> dict[str, Any]:
+        return {name: create_file_data(text) for name, text in self._files.items()}
+
 
 def _drafts(context: ChatTurnContext | None) -> BackendProtocol:
     drafts = context.extras.get(DRAFTS_KEY) if context is not None else None
@@ -116,11 +150,33 @@ def _scratch(store: BaseStore, root: str) -> Callable[[ChatTurnContext | None], 
     return resolve
 
 
-def chat_backend(store: BaseStore, estate: BackendProtocol | None = None) -> CompositeBackend:
+class _AtTheDoor(BackendProtocol):
+    def ls(self, path: str) -> LsResult:
+        return LsResult(entries=[]) if (path or "").strip() in ("", "/") else LsResult(error=at_the_door(path))
+
+    def read(self, file_path: str, offset: int = 0, limit: int = 2000) -> ReadResult:
+        return ReadResult(error=at_the_door(file_path))
+
+    def write(self, file_path: str, content: str) -> WriteResult:
+        return WriteResult(error=f"{file_path} is outside {DRAFT_ROOT} (permission denied)")
+
+    def edit(self, file_path: str, old_string: str, new_string: str, replace_all: bool = False) -> EditResult:  # noqa: FBT001, FBT002
+        return EditResult(error=f"{file_path} is outside {DRAFT_ROOT} (permission denied)")
+
+    def glob(self, pattern: str, path: str | None = None) -> GlobResult:
+        return GlobResult(error=at_the_door(path))
+
+    def grep(
+        self, pattern: str, path: str | None = None, glob: str | None = None, *, max_count: int | None = None
+    ) -> GrepResult:
+        return GrepResult(error=at_the_door(path))
+
+
+def chat_backend(store: BaseStore) -> CompositeBackend:
     routes: dict[str, BackendProtocol] = {
         DRAFT_ROOT: TurnRouted(_drafts),
         SKILLS_ROOT: TurnRouted(_skills),
         CONTEXT_ROOT: TurnRouted(_context),
         **{root: TurnRouted(_scratch(store, root)) for root in SCRATCH_ROOTS},
     }
-    return CompositeBackend(default=estate or _NoEstate(), routes=routes, artifacts_root="/")
+    return CompositeBackend(default=_AtTheDoor(), routes=routes, artifacts_root="/")

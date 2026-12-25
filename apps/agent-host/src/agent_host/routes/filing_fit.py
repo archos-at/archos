@@ -2,13 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import unicodedata
 from typing import Annotated
 from typing import Any
 from typing import Literal
 
-import httpx
 from fastapi import APIRouter
 from fastapi import Header
 from pydantic import BaseModel
@@ -19,18 +17,13 @@ from pydantic import model_validator
 
 from agent.common import provider_limiter
 from agent.common.decisions import Decision
-from agent.common.openrouter import limited_async_http_client
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.knowledge.document_classification import CORRESPONDENCE_TAG
 from agent.knowledge.document_classification import DOCUMENT_TYPE_CRITERIA
 from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
-from agent.observability.direct_trace import observed_generation
 
-from ._llm_json import extract_json_object
-from ._llm_json import message_content
-from .generate_summary import _llm_settings
-
-logger = logging.getLogger(__name__)
+from ._llm_call import complete_json
+from ._llm_call import llm_settings
 
 TRACE_NAME = "filing-fit"
 
@@ -338,20 +331,18 @@ async def score_moves(
     return [_confidence(decision, keys.get(_path_key(move.folder))) for decision, move in zip(decisions, moves)]
 
 
-def _request_body(cred: Any, request: FilingFitRequest) -> dict[str, Any]:
+def _request_body(model: str, request: FilingFitRequest) -> dict[str, Any]:
     sorting = request.purpose == "sort"
-    return cred.request_body(
-        {
-            "model": cred.model,
-            "temperature": 0,
-            "max_tokens": 4000 if sorting else 2000,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": _system_prompt(request)},
-                {"role": "user", "content": build_user_content(request)},
-            ],
-        }
-    )
+    return {
+        "model": model,
+        "temperature": 0,
+        "max_tokens": 4000 if sorting else 2000,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": _system_prompt(request)},
+            {"role": "user", "content": build_user_content(request)},
+        ],
+    }
 
 
 def _system_prompt(request: FilingFitRequest) -> str:
@@ -401,50 +392,35 @@ def add_filing_fit_routes(router: APIRouter) -> None:
     )
     async def filing_fit(
         request: FilingFitRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> FilingFitResponse:
         if not request.placeable_ids() or not (request.folders or request.conventions):
             return FilingFitResponse()
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(llm_settings, x_organization_id)
         if not cred.api_key:
             return FilingFitResponse(error="llm_not_configured")
 
         sorting = request.purpose == "sort"
-        payload = _request_body(cred, request)
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
-        metadata = _trace_metadata(request)
+        payload = _request_body(cred.model, request)
         limiter = provider_limiter.INTERACTIVE if sorting or request.basis == "name" else provider_limiter.BULK
-        trace_id: str | None = None
-        try:
-            async with (
-                observed_generation(
-                    TRACE_NAME,
-                    model=cred.model,
-                    messages=payload.get("messages"),
-                    session_id=_session_id(request),
-                    metadata=metadata,
-                ) as generation,
-                limited_async_http_client(cls=limiter, timeout=_REQUEST_TIMEOUT_SECONDS) as client,
-            ):
-                trace_id = generation.trace_id
-                response = await client.post(f"{cred.base_url}/chat/completions", json=payload, headers=headers)
-                response.raise_for_status()
-                data = response.json()
-                generation.finish(data)
-            content, _finish = message_content(data)
-            answer = extract_json_object(content)
-        except httpx.HTTPError as exc:
-            logger.warning("Filing judgement LLM call failed: %s", type(exc).__name__)
-            return FilingFitResponse(error="llm_request_failed", trace_id=trace_id)
-        except KeyError, IndexError, TypeError, ValueError:
-            logger.warning("Filing judgement LLM response had an unexpected shape")
-            return FilingFitResponse(error="llm_response_malformed", model=cred.model, trace_id=trace_id)
+        answer = await complete_json(
+            cred,
+            payload,
+            trace=TRACE_NAME,
+            cls=limiter,
+            timeout=_REQUEST_TIMEOUT_SECONDS,
+            session_id=_session_id(request),
+            metadata=_trace_metadata(request),
+        )
+        trace_id = answer.trace_id
+        if answer.data is None:
+            return FilingFitResponse(error=answer.error, trace_id=trace_id)
 
-        moves = parse_moves(answer, request)
+        moves = parse_moves(answer.data, request)
         if moves is None:
             return FilingFitResponse(error="llm_response_malformed", model=cred.model, trace_id=trace_id)
         if sorting and moves:
-            for move, confidence in zip(moves, await score_moves(request, moves, x_grid_organization_id), strict=True):
+            for move, confidence in zip(moves, await score_moves(request, moves, x_organization_id), strict=True):
                 move.confidence = confidence
         return FilingFitResponse(moves=moves, model=cred.model, trace_id=trace_id)

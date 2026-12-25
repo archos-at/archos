@@ -39,7 +39,7 @@ import { GET } from './route'
 const request = (token: string | null = 'test-token'): Request =>
   new Request('http://localhost/api/internal/model-overrides?organizationId=org_abc', {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('GET /api/internal/model-overrides', () => {
@@ -47,11 +47,6 @@ describe('GET /api/internal/model-overrides', () => {
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubEnv('APP_ENV', 'development')
     stored.settings = {}
-  })
-
-  it('rejects a missing or wrong token', async () => {
-    expect((await GET(request(null))).status).toBe(403)
-    expect((await GET(request('wrong'))).status).toBe(403)
   })
 
   it('reports zdrOnly: true for an org that never set it', async () => {

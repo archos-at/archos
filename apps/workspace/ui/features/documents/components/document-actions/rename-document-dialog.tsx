@@ -16,11 +16,14 @@ import { Input } from '@/components/ui/input'
 import {
   composeDocumentName,
   documentDisplayName,
+  nameWithoutMarkdownEnding,
   splitDocumentName,
   validateDocumentName,
   type DocumentNameError,
 } from '@/lib/documents/display-name'
+import { isPageFile } from '../../document-kind'
 import type { ActionableDocument, RenameOutcome } from './use-document-actions'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 
 export interface RenameDocumentDialogProps {
@@ -43,6 +46,7 @@ export function RenameDocumentDialog({
   onCloseAutoFocus,
 }: RenameDocumentDialogProps) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
+  const tPages = useTranslations(pagesCopy)
   const currentName = documentDisplayName(document)
   const { stem, extension } = splitDocumentName(currentName)
   const [value, setValue] = useState(stem)
@@ -58,12 +62,13 @@ export function RenameDocumentDialog({
 
   const nextName = composeDocumentName(value, currentName)
   const unchanged = nextName === currentName
-  const isRenamed = currentName !== document.filename
+  const isPage = isPageFile(document)
+  const isRenamed = !isPage && currentName !== document.filename
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (pending) return
-    const validated = validateDocumentName(nextName)
+    const validated = validateDocumentName(nextName, { isTitle: isPage })
     if (!validated.ok) {
       setError(validated.reason)
       return
@@ -83,7 +88,7 @@ export function RenameDocumentDialog({
   const settle = (outcome: RenameOutcome, asked: string) => {
     if (outcome === 'renamed') onOpenChange(false)
     if (outcome !== 'nameTaken') return
-    setTakenName(asked)
+    setTakenName(isPage ? nameWithoutMarkdownEnding(asked) : asked)
     setError('nameTaken')
   }
 
@@ -98,12 +103,12 @@ export function RenameDocumentDialog({
       <DialogContent className="sm:max-w-[440px]" onCloseAutoFocus={onCloseAutoFocus}>
         <form onSubmit={(event) => void handleSubmit(event)}>
           <DialogHeader>
-            <DialogTitle className="text-base leading-snug">{t('rename.title')}</DialogTitle>
-            <DialogDescription>{t('rename.description')}</DialogDescription>
+            <DialogTitle className="text-base leading-snug">{isPage ? tPages('rename.title') : t('rename.title')}</DialogTitle>
+            <DialogDescription>{isPage ? tPages('rename.description') : t('rename.description')}</DialogDescription>
           </DialogHeader>
 
           <Field className="mt-4">
-            <FieldLabel htmlFor="document-rename-input">{t('rename.label')}</FieldLabel>
+            <FieldLabel htmlFor="document-rename-input">{isPage ? tPages('rename.label') : t('rename.label')}</FieldLabel>
             <div className="flex items-center gap-2">
               <Input
                 id="document-rename-input"
@@ -120,10 +125,10 @@ export function RenameDocumentDialog({
                 spellCheck={false}
                 disabled={pending}
                 aria-invalid={error !== null}
-                aria-describedby={error ? 'document-rename-error' : 'document-rename-hint'}
+                aria-describedby={error ? 'document-rename-error' : isPage ? undefined : 'document-rename-hint'}
                 className="flex-1"
               />
-              {extension !== '' && (
+              {extension !== '' && !isPage && (
                 <span
                   className="shrink-0 rounded-inline bg-muted px-2 py-1 font-mono text-xs text-muted-foreground"
                   data-testid="rename-extension"
@@ -134,10 +139,10 @@ export function RenameDocumentDialog({
             </div>
             {error ? (
               <FieldError id="document-rename-error" data-testid="rename-error">
-                {t(`rename.errors.${error}`, { name: takenName })}
+                {isPage ? tPages(`rename.${error}`, { name: takenName }) : t(`rename.errors.${error}`, { name: takenName })}
               </FieldError>
             ) : (
-              <FieldDescription id="document-rename-hint">{t('rename.hint')}</FieldDescription>
+              !isPage && <FieldDescription id="document-rename-hint">{t('rename.hint')}</FieldDescription>
             )}
           </Field>
 

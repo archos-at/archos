@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import type { BffJobRow } from '@/lib/db/schema/bff-job-queue'
@@ -29,12 +30,12 @@ vi.mock('@/lib/annotations/wake-stop-job', () => ({
   runAgentWakeStop: (...args: unknown[]) => runAgentWakeStop(...args),
 }))
 
-const resolvePinnedRequesterSession = vi.fn()
+const resolvePinnedRequesterSessionStrict = vi.fn()
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: (...args: unknown[]) => resolvePinnedRequesterSession(...args),
+  resolvePinnedRequesterSessionStrict: (...args: unknown[]) => resolvePinnedRequesterSessionStrict(...args),
 }))
 
-import { runHandler, UnknownJobKindError } from './run'
+import { runHandler } from './run'
 
 async function runJobSlice() {
   const job = await takenRow()
@@ -77,8 +78,8 @@ beforeEach(() => {
   runReingestFailedSlice.mockReset()
   runBimExtractJob.mockReset()
   runAgentWake.mockReset()
-  resolvePinnedRequesterSession.mockReset()
-  resolvePinnedRequesterSession.mockImplementation(async ({ userId, email, organizationId }) => ({
+  resolvePinnedRequesterSessionStrict.mockReset()
+  resolvePinnedRequesterSessionStrict.mockImplementation(async ({ userId, email, organizationId }) => ({
     userId,
     email,
     name: null,
@@ -119,7 +120,7 @@ describe('runHandler', () => {
 
     expect(outcome.done).toBe(false)
     expect(outcome.payload).toMatchObject({ cursor: { createdAt: 'x', id: 'y' } })
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({
+    expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({
       userId: 'user-1',
       email: 'user@example.com',
       organizationId: 'org-1',
@@ -138,7 +139,7 @@ describe('runHandler', () => {
 
   it('does not carry on with the rights a requester had when they clicked', async () => {
     takenRow.mockResolvedValue(row())
-    resolvePinnedRequesterSession.mockResolvedValue({
+    resolvePinnedRequesterSessionStrict.mockResolvedValue({
       userId: 'user-1',
       email: 'user@example.com',
       name: null,
@@ -158,13 +159,21 @@ describe('runHandler', () => {
 
   it('ends a walk quietly for a requester who is no longer in the organization', async () => {
     takenRow.mockResolvedValue(row({ kind: 'reingest_failed', payload: { requester, cursor: null, counts: emptyCounts() } }))
-    resolvePinnedRequesterSession.mockResolvedValue(null)
+    resolvePinnedRequesterSessionStrict.mockResolvedValue(null)
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     const outcome = await runJobSlice()
 
     expect(outcome.done).toBe(true) // finished, not failed: a retry would be refused the same way
     expect(runReingestFailedSlice).not.toHaveBeenCalled()
+    expect(runReindexSlice).not.toHaveBeenCalled()
+  })
+
+  it('fails the slice when the membership lookup gets no answer, for the queue to retry', async () => {
+    takenRow.mockResolvedValue(row())
+    resolvePinnedRequesterSessionStrict.mockRejectedValue(new Error('identity provider 503'))
+
+    await expect(runJobSlice()).rejects.toThrow('identity provider 503')
     expect(runReindexSlice).not.toHaveBeenCalled()
   })
 
@@ -224,7 +233,7 @@ describe('runHandler', () => {
 
     await expect(runJobSlice()).resolves.toEqual({ done: true, payload: stop })
     expect(runAgentWakeStop).toHaveBeenCalledWith('org-1', stop, { last: false })
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
   })
 
   it('refuses a stored stop that does not parse, and a stop that threw', async () => {
@@ -252,15 +261,6 @@ describe('runHandler', () => {
 
     await expect(runJobSlice()).rejects.toThrow(/No handler for job kind "make_coffee"/)
   })
-
-  it.each(['documents_zip', 'office_rendition', 'placement_reingest', 'restore_folder_bin', 'purge_binned_chunks'])(
-    'no longer knows %s, which the file service made needless: a job of it left in the queue ends as an unknown kind',
-    async (kind) => {
-      takenRow.mockResolvedValue(row({ kind }))
-
-      await expect(runJobSlice()).rejects.toBeInstanceOf(UnknownJobKindError)
-    },
-  )
 
   describe('the one-step kinds, which run as the system', () => {
     const document = {

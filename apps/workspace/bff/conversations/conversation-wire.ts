@@ -3,6 +3,13 @@ import { CARD_DECISIONS } from '@/features/cards/card-decision'
 import { CONVERSATION_ENGAGEMENTS } from '@/lib/db/schema/conversations'
 import { MAX_MENTIONS_PER_MESSAGE, MAX_MESSAGES_PER_REQUEST } from '@/lib/limits/catalog'
 
+export const deleteConversationQuerySchema = z.object({
+  onlyIfEmpty: z
+    .enum(['true'])
+    .optional()
+    .describe('Erase the chat only while it holds no message; otherwise the answer is a conflict and the chat stays.'),
+})
+
 export const createConversationSchema = z.object({
   id: z.string().min(1).max(128),
   title: z.string().nullable().optional(),
@@ -130,6 +137,7 @@ const createMessageSchema = z.object({
   messageType: z.string().min(1).max(64).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().optional(),
+  sentAt: z.string().optional().describe('The sender’s own clock while sending; `createdAt` is read against it.'),
   mentions: z.array(mentionSchema).max(MAX_MENTIONS_PER_MESSAGE).optional(),
   mentionNote: z.string().max(500).nullable().optional(),
 })
@@ -177,14 +185,29 @@ export const cutStoppedAnswerSchema = z.object({
 
 export const fileDraftBodySchema = z
   .object({
-    path: z.string().min(1).max(500),
-    title: z.string().max(500).optional(),
-    force: z.boolean().optional().default(false),
+    path: z
+      .string()
+      .min(1)
+      .max(500)
+      .describe('The draft’s path as its card names it (`/drafts/<name>.<ext>`): Markdown, .docx, .xlsx, .pptx, .pdf, .svg or .png.'),
+    title: z.string().max(500).optional().describe('The document’s title; omitted, taken from the draft.'),
+    force: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe('File it beside a document of the same name, once the person confirmed.'),
     folderId: z
       .guid()
       .nullable()
       .optional()
-      .describe('The folder to file into, from project-folder-list; null files at the project root; omit for the default folder.'),
+      .describe('The folder to file into, from folder-list; null files at the project root; omit for the default folder.'),
+    folder: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe('The folder to file into, by the name or path a person used; instead of `folderId`. It must exist: an unknown name is refused and lists the folders.'),
     name: z
       .string()
       .min(1)
@@ -207,7 +230,10 @@ export const fileDraftBodySchema = z
   })
   .strict()
 
-export const appFileDraftBodySchema = fileDraftBodySchema.extend({ release: z.boolean().optional() })
+export const appFileDraftBodySchema = fileDraftBodySchema.extend({
+  release: z.boolean().optional(),
+  overNewer: z.enum(['warn', 'accept']).optional(),
+})
 
 export const draftPreviewQuerySchema = z.object({
   path: z.string().min(1).max(500),

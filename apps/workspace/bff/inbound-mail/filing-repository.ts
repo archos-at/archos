@@ -1,8 +1,8 @@
 import 'server-only'
 
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { inboundMailDecisions, inboundMailParts, inboundMails, type InboundMailDecisionRow, type InboundMailPartRow, type InboundMailRow } from '@/lib/db/schema/inbound-mail'
+import { inboundMailDecisions, inboundMailParts, inboundMails, type InboundMailDecisionRow, type InboundMailPartRow, type InboundMailRow, type NewInboundMailRow } from '@/lib/db/schema/inbound-mail'
 import type {
   InboundMailFilingFailure,
   InboundMailIgnoredCounts,
@@ -195,13 +195,34 @@ export async function projectIsHeld(projectId: string, organizationId: string): 
   return Boolean(Array.from(rows)[0]?.held)
 }
 
-export function ignoredCounts(
+function ignoredCounts(
   notStaged: readonly InboundMailNotStaged[],
   ignored: InboundMailIgnoredCounts
 ): InboundMailIgnoredCounts {
   const counts: InboundMailIgnoredCounts = { ...ignored }
   for (const item of notStaged) counts[item.reason] = (counts[item.reason] ?? 0) + 1
   return counts
+}
+
+export function settledMailFields(mail: InboundMailRow, erasureDeferred: boolean, now: Date) {
+  return {
+    status: 'settled',
+    settledAt: now,
+    senderAddress: null,
+    senderName: null,
+    subject: null,
+    baseSubject: null,
+    envelopeFrom: null,
+    participants: [],
+    participantDomains: [],
+    notStaged: [],
+    ignored: ignoredCounts(mail.notStaged, mail.ignored),
+    ...(erasureDeferred
+      ? { erasureDeferredAt: now }
+      : // A raw message still moving to its entry's original is the move's to forget (sweep 13).
+        { readFileId: null, ...(mail.originalMovePendingAt ? {} : { rawFileId: null }) }),
+    updatedAt: now,
+  } satisfies Partial<NewInboundMailRow>
 }
 
 export async function settleFiledMail(
@@ -211,24 +232,7 @@ export async function settleFiledMail(
   const now = new Date()
   const settled = await getDb()
     .update(inboundMails)
-    .set({
-      status: 'settled',
-      settledAt: now,
-      senderAddress: null,
-      senderName: null,
-      subject: null,
-      baseSubject: null,
-      envelopeFrom: null,
-      participants: [],
-      participantDomains: [],
-      notStaged: [],
-      ignored: ignoredCounts(mail.notStaged, mail.ignored),
-      ...(erasureDeferred
-        ? { erasureDeferredAt: now }
-        : // A raw message still moving to its entry's original is the move's to forget (sweep 13).
-          { readFileId: null, ...(mail.originalMovePendingAt ? {} : { rawFileId: null }) }),
-      updatedAt: now,
-    })
+    .set(settledMailFields(mail, erasureDeferred, now))
     .where(
       and(
         eq(inboundMails.id, mail.id),
@@ -238,22 +242,4 @@ export async function settleFiledMail(
     )
     .returning({ id: inboundMails.id })
   return settled.length === 1
-}
-
-export async function findMailKeys(
-  mailId: string
-): Promise<Pick<
-  InboundMailRow,
-  'rawFileId' | 'readFileId' | 'originalMovePendingAt'
-> | null> {
-  const [row] = await getDb()
-    .select({
-      rawFileId: inboundMails.rawFileId,
-      readFileId: inboundMails.readFileId,
-      originalMovePendingAt: inboundMails.originalMovePendingAt,
-    })
-    .from(inboundMails)
-    .where(and(eq(inboundMails.id, mailId), isNull(inboundMails.settledAt)))
-    .limit(1)
-  return row ?? null
 }

@@ -3,6 +3,7 @@ import functools
 import logging
 import os
 import re
+from typing import Annotated
 from typing import Any
 
 from pydantic import Field
@@ -60,7 +61,7 @@ def _declare_for_the_agent() -> None:
         return
     declare(
         ToolDeclaration(
-            name="web_search_tool",
+            name="web_search",
             nat_type="tavily_web_search",
             chat=True,
             evidence=Source(source="web_search"),
@@ -169,7 +170,7 @@ def _product_domains() -> list[str]:
 def _refusing_licensed_text(search):
 
     @functools.wraps(search)
-    async def searched(question: str) -> str:
+    async def searched(question: Question) -> str:
         return refused_outbound_query(question) or await search(question)
 
     return searched
@@ -179,14 +180,15 @@ WEB_SEARCH_UNAVAILABLE_DESCRIPTION = "Web search tool (unavailable - missing TAV
 
 
 WEB_SEARCH_DESCRIPTION = (
-    "Retrieves relevant contexts from web search (using Tavily) for the given question.\n"
-    "\n"
-    "Args:\n"
-    "    question (str): The question to be answered. Will be truncated to 400 characters if longer.\n"
-    "\n"
-    "Returns:\n"
-    "    str: The web search results containing relevant documents and their URLs."
+    "Searches the public web and returns each result as a document with its URL, title and excerpt, headed by "
+    "its id `[S…]`, which the answer cites. A result from some sites may be withheld, and the answer then says "
+    "why. Use it for what the project's documents and the legal sources do not hold: a product or manufacturer's "
+    "data, an authority's current page, recent events. The law and its editions come from law_lookup and "
+    "knowledge_search, because a web page can lead to a binding passage and cannot stand in for one. A query "
+    "that repeats licensed text is refused."
 )
+
+Question = Annotated[str, Field(description="The question in plain words; past 400 characters it is cut.")]
 
 
 @register_function(config_type=TavilyWebSearchToolConfig)
@@ -224,21 +226,21 @@ async def tavily_web_search(tool_config: TavilyWebSearchToolConfig, builder: Bui
     tavily_kwargs = _client_kwargs(tool_config)
     tavily_search = TavilySearch(**tavily_kwargs)
 
-    settings_key = "web.advanced_max_results" if tool_config.advanced_search else "web.max_results"
-
     def _max_results() -> int:
+        if tool_config.advanced_search:
+            return tool_config.max_results
         try:
             from agent.common.retrieval_settings import get_retrieval_setting
         except ImportError:  # standalone dist: the configured count is the only one there is
             return tool_config.max_results
-        return get_retrieval_setting(settings_key, tool_config.max_results)
+        return get_retrieval_setting("web.max_results", tool_config.max_results)
 
     def _client_for(max_results: int):
         if max_results == tool_config.max_results:
             return tavily_search
         return TavilySearch(**(tavily_kwargs | {"max_results": max_results}))
 
-    async def _tavily_web_search(question: str) -> str:
+    async def _tavily_web_search(question: Question) -> str:
         outcome = ActionOutcome()
         row = ActionRow("web", query=question)
         try:

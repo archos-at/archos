@@ -13,7 +13,6 @@ from agent.common.wire_v2 import InteractionRequestBody
 from agent.common.wire_v2 import MastheadBody
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import StepStartedBody
-from agent.common.wire_v2 import SubagentStartedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import ViewerActionBody
 from agent.observability import posthog_client
@@ -24,7 +23,6 @@ OUTCOME_OF_FINISHED: Final = {
     "answered": "ok",
     "cancelled": "aborted",
     "refused": "refused",
-    "handed_off": "handed_off",
     "awaiting_input": "awaiting_input",
 }
 
@@ -43,7 +41,7 @@ class TurnOrigin:
 
 
 TYPED_IN_CHAT: Final = TurnOrigin(door="chat", session_source="ui", trigger=None)
-Focus = Literal["region", "document"]
+Focus = Literal["region", "element", "passage", "document"]
 UNKNOWN: Final = TurnOrigin(door=None, session_source=None, trigger=None)
 
 
@@ -80,7 +78,6 @@ SIGNS_OF_WORK: Final = (
     StepStartedBody,
     TextMessageContentBody,
     StateSnapshotBody,
-    SubagentStartedBody,
     MastheadBody,
     CardBody,
     ViewerActionBody,
@@ -95,6 +92,10 @@ def is_sign_of_work(body: Any) -> bool:
 def focus_of(message: Any) -> Focus | None:
     if getattr(message, "focus_region", None) is not None:
         return "region"
+    if getattr(message, "focus_element", None) is not None:
+        return "element"
+    if getattr(message, "focus_passage", None) is not None:
+        return "passage"
     if getattr(message, "focus_document_id", None) or getattr(message, "focus_file_name", None):
         return "document"
     return None

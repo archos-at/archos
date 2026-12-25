@@ -15,6 +15,8 @@ import { observerCards, orderedSteps } from '../lib/spectator-frames'
 export interface SpectatedTurnProps {
   turn: TurnView
   label: string
+  /** The question the turn answers; without it a search's query is never quoted. */
+  question?: string
   since?: Date | string | number
   className?: string
 }
@@ -41,7 +43,7 @@ const useJoinedMidText = (turn: TurnView): string | null => {
   return fragment
 }
 
-export const SpectatedTurn: FC<SpectatedTurnProps> = ({ turn, label, since, className }) => {
+export const SpectatedTurn: FC<SpectatedTurnProps> = ({ turn, label, question, since, className }) => {
   const t = useTranslations(collaborationCopy)
   const done = turn.phase !== 'running'
   const waitingOn = turn.interaction?.text
@@ -80,13 +82,16 @@ export const SpectatedTurn: FC<SpectatedTurnProps> = ({ turn, label, since, clas
           isWaiting={Boolean(waitingOn)}
           answering={Boolean(text || answerMeta)}
           since={since}
+          userQuestion={question}
         />
       )}
 
       {/* The agent put a question to the asker. Stated, not offered. */}
       {waitingOn && (
         <p className="text-muted-foreground bg-muted rounded-lg px-3 py-2 text-xs">
-          {t('thread.spectatorPrompt', { question: waitingOn })}
+          {turn.interaction?.proposal_id
+            ? t('thread.spectatorApproval', { call: waitingOn })
+            : t('thread.spectatorPrompt', { question: waitingOn })}
         </p>
       )}
 

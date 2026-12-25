@@ -1,8 +1,14 @@
+import { isDeepStrictEqual } from 'node:util'
+import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import { validateProfilePatchVocabulary } from '@/lib/project-profile/intake-vocabulary'
 import type { ProfileAlternative, ProfileEvidence } from '@/lib/project-profile/evidence-schema'
+import { encodePointerSegment } from '@/lib/project-profile/json-pointer'
 import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
+import { isBuildingClassKey, isDerived, withDerivedClass } from './derivation-view'
 import { reasonFromEvidence } from './evidence'
-import { confirmedFact, pointerSegment, suggestedAssumption, withoutAlternative } from './profile-edits'
+import { confirmedFact, profileKeyParts, suggestedAssumption, withoutAlternative } from './profile-edits'
+import { withClassesDerived, type RecordContext } from './record'
+import { setupUnpublished } from './setup-scope'
 import type { DismissedValue, IntakeDecision, IntakeDecisionResult } from './types'
 
 export const DECISION_REFUSALS = {
@@ -51,11 +57,23 @@ function withFact(profile: ProjectProfile, key: string, fact: ProjectFact): Proj
   return { ...profile, facts: { ...profile.facts, [key]: fact } }
 }
 
-function confirmAlternative(profile: ProjectProfile, key: string, index: number, now: string): Step {
+interface Decider {
+  userId: string
+  now: string
+}
+
+export interface DecisionContext extends Decider, Pick<RecordContext, 'records' | 'lawWithheld'> {
+  definition: ProjectIntakeDefinition
+  dismissed?: readonly DismissedValue[]
+}
+
+const decidedBy = ({ userId, now }: Decider): ProfileEvidence => ({ kind: 'person', userId, at: now })
+
+function confirmAlternative(profile: ProjectProfile, key: string, index: number, by: Decider): Step {
   const holder = holderOf(profile, key)
   const alternative = holder?.alternatives?.[index]
   if (!holder || !alternative) return refuse(profile, key, DECISION_REFUSALS.noSuchAlternative)
-  const fact = confirmedFact(alternative.value, alternative.evidence, now)
+  const fact = confirmedFact(alternative.value, [decidedBy(by), ...alternative.evidence], by.now)
   return {
     profile: withFact(profile, key, fact),
     result: { key, ok: true },
@@ -63,16 +81,29 @@ function confirmAlternative(profile: ProjectProfile, key: string, index: number,
   }
 }
 
-function confirm(profile: ProjectProfile, key: string, now: string): Step {
+function withSuggestedClassDerived(profile: ProjectProfile, key: string, context: DecisionContext): ProjectProfile {
+  const { buildingId } = profileKeyParts(key)
+  const derived = isBuildingClassKey(key) && profile.assumptions[key]?.evidence?.some((evidence) => evidence.kind === 'derivation')
+  if (!derived || !buildingId || context.lawWithheld || setupUnpublished(profile, context.records)) return profile
+  return withDerivedClass(profile, context.definition, buildingId, context.now, context).profile
+}
+
+function confirm(stored: ProjectProfile, key: string, by: DecisionContext): Step {
+  const profile = key in stored.facts ? stored : withSuggestedClassDerived(stored, key, by)
   const fact = profile.facts[key]
   if (fact) {
     const settled: ProjectFact = { ...fact }
     delete settled.alternatives
-    return { profile: withFact(profile, key, settled), result: { key, ok: true } }
+    const overruled = fact.alternatives?.find(isDerived)
+    return {
+      profile: withFact(profile, key, settled),
+      result: { key, ok: true },
+      ...(overruled ? { dismissed: { key, value: overruled.value } } : {}),
+    }
   }
   const assumption = profile.assumptions[key]
   if (!assumption) return refuse(profile, key, DECISION_REFUSALS.nothingToConfirm)
-  const next = withFact(profile, key, confirmedFact(assumption.value, assumption.evidence ?? [], now))
+  const next = withFact(profile, key, confirmedFact(assumption.value, [decidedBy(by), ...(assumption.evidence ?? [])], by.now))
   return {
     profile: next,
     result: { key, ok: true },
@@ -125,14 +156,14 @@ function dismiss(profile: ProjectProfile, key: string, now: string): Step {
   }
 }
 
-function answer(profile: ProjectProfile, key: string, value: ProjectPrimitiveValue, userId: string, now: string): Step {
+function answer(profile: ProjectProfile, key: string, value: ProjectPrimitiveValue, by: Decider): Step {
   try {
-    validateProfilePatchVocabulary([{ op: 'add', path: `/facts/${pointerSegment(key)}`, value }])
+    validateProfilePatchVocabulary([{ op: 'add', path: `/facts/${encodePointerSegment(key)}`, value }])
   } catch (error) {
     const reason = error instanceof Error ? error.message.slice(0, 300) : DECISION_REFUSALS.vocabulary
     return refuse(profile, key, reason)
   }
-  const fact = confirmedFact(value, [{ kind: 'person', userId, at: now }], now)
+  const fact = confirmedFact(value, [decidedBy(by)], by.now)
   return { profile: withFact(profile, key, fact), result: { key, ok: true } }
 }
 
@@ -147,18 +178,18 @@ function clear(profile: ProjectProfile, key: string): Step {
   return { profile: { ...profile, facts, unknowns: profile.unknowns.filter((entry) => entry !== key) }, result: { key, ok: true } }
 }
 
-function step(profile: ProjectProfile, decision: IntakeDecision, userId: string, now: string): Step {
+function step(profile: ProjectProfile, decision: IntakeDecision, by: DecisionContext): Step {
   switch (decision.action) {
     case 'confirm':
       return decision.alternativeIndex === undefined
-        ? confirm(profile, decision.key, now)
-        : confirmAlternative(profile, decision.key, decision.alternativeIndex, now)
+        ? confirm(profile, decision.key, by)
+        : confirmAlternative(profile, decision.key, decision.alternativeIndex, by)
     case 'dismiss':
       return decision.alternativeIndex === undefined
-        ? dismiss(profile, decision.key, now)
+        ? dismiss(profile, decision.key, by.now)
         : dismissAlternative(profile, decision.key, decision.alternativeIndex)
     case 'answer':
-      return answer(profile, decision.key, decision.value, userId, now)
+      return answer(profile, decision.key, decision.value, by)
     case 'unknown':
       return unknown(profile, decision.key)
     case 'clear':
@@ -166,20 +197,30 @@ function step(profile: ProjectProfile, decision: IntakeDecision, userId: string,
   }
 }
 
+function movedKeys(before: ProjectProfile, after: ProjectProfile, keys: readonly string[]): Set<string> {
+  const answered = (profile: ProjectProfile, key: string) => [holderOf(profile, key)?.value, profile.unknowns.includes(key)]
+  return new Set(keys.filter((key) => !isDeepStrictEqual(answered(before, key), answered(after, key))))
+}
+
 export function planDecisions(
   profile: ProjectProfile,
   decisions: readonly IntakeDecision[],
-  context: { userId: string; now: string }
+  context: DecisionContext
 ): DecisionPlan {
   let current = profile
   const plan: Omit<DecisionPlan, 'profile'> = { results: [], changedKeys: [], dismissed: [], scored: [] }
   for (const decision of decisions) {
-    const done = step(current, decision, context.userId, context.now)
+    const done = step(current, decision, context)
     current = done.profile
     plan.results.push(done.result)
     if (done.result.ok) plan.changedKeys.push(decision.key)
     if (done.dismissed) plan.dismissed.push(done.dismissed)
     if (done.scored) plan.scored.push(done.scored)
   }
-  return { ...plan, profile: current, changedKeys: [...new Set(plan.changedKeys)] }
+  const moved = movedKeys(profile, current, decisions.map((decision) => decision.key))
+  current = withClassesDerived(profile, current, context.definition, moved, {
+    ...context,
+    dismissed: [...(context.dismissed ?? []), ...plan.dismissed],
+  })
+  return { ...plan, profile: current, changedKeys: [...new Set([...plan.changedKeys, ...moved])] }
 }

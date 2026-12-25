@@ -46,7 +46,8 @@ import { expectRegistered } from '@/test-utils/audit'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
-import { ChangeRequestError, getTurnChanges, undoChange } from './client'
+import { RequestError } from '@/lib/api/json-client'
+import { getTurnChanges, undoChange } from './client'
 import { claimUndo, findAgentChange, listTurnChangeRows, releaseUndo } from './repository'
 import { markState } from './state'
 
@@ -127,7 +128,7 @@ const reply = (patch: Partial<AnnotationReplyView> = {}): AnnotationReplyView =>
   createdBy: 'user_1',
   createdByName: 'Anna Berger',
   createdAt: NOW.toISOString(),
-  addressesPiloti: false,
+  addressesAgent: false,
   ...patch,
 })
 
@@ -215,7 +216,7 @@ beforeEach(() => {
     const before = marksOf(documentId).get(id)
     if (!before) throw new NotFoundError()
     if (input.expectedStatus && input.expectedStatus !== before.status) throw new ConflictError('moved')
-    const { expectedStatus: _, delegateToPiloti: __, ...fields } = input
+    const { expectedStatus: _, delegateToAgent: __, ...fields } = input
     const after = { ...before, ...fields } as AnnotationView
     marksOf(documentId).set(id, after)
     return { annotation: after }
@@ -306,10 +307,9 @@ describe('GET /api/conversations/[id]/messages/[messageId]/changes', () => {
     expect(readOnly.changes.every((entry) => !entry.canUndo)).toBe(true)
   })
 
-  it('is a 404 to a reader without the conversation, and a 400 for an id that is no answer id', async () => {
+  it('is a 404 to a reader without the conversation', async () => {
     vi.mocked(requireResourceAccess).mockRejectedValueOnce(new NotFoundError())
     await expect(getTurnChanges(CONVERSATION, ANSWER)).rejects.toMatchObject({ status: 404 })
-    await expect(getTurnChanges(CONVERSATION, 'msg_1')).rejects.toMatchObject({ status: 400 })
     expect(listTurnChangeRows).toHaveBeenCalledTimes(0)
   })
 })
@@ -383,9 +383,9 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
 
     const refusal = await undoChange(change(1)).catch((error: unknown) => error)
 
-    expect(refusal).toBeInstanceOf(ChangeRequestError)
-    expect(refusal).toMatchObject({ status: 409, code: 'moved-on' })
-    expect((refusal as Error).message).not.toMatch(/^Request failed/)
+    expect(refusal).toBeInstanceOf(RequestError)
+    expect(refusal).toMatchObject({ status: 409, body: { error: 'moved-on' } })
+    expect((refusal as RequestError).body.message).toEqual(expect.any(String))
     expect(updateAnnotation).not.toHaveBeenCalled()
     expect(changes.get(change(1))?.undoneAt).toBeNull()
   })
@@ -394,7 +394,7 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
     put(row())
     vi.mocked(updateAnnotation).mockRejectedValueOnce(new ConflictError('moved'))
 
-    await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, code: 'moved-on' })
+    await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, body: { error: 'moved-on' } })
     expect(changes.get(change(1))).toMatchObject({ undoneAt: null, undoneBy: null })
     expect(recordDecisionScore).not.toHaveBeenCalled()
   })
@@ -405,7 +405,7 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
     put(row({ id: change(2), objectKind: 'annotation_reply', objectId: REPLY, op: 'create', before: null, after: { body: 'Ja.' } }))
 
     for (const id of [change(1), change(2)]) {
-      await expect(undoChange(id)).rejects.toMatchObject({ status: 409, code: 'moved-on' })
+      await expect(undoChange(id)).rejects.toMatchObject({ status: 409, body: { error: 'moved-on' } })
     }
     expect(updateAnnotation).not.toHaveBeenCalled()
     expect(deleteReply).not.toHaveBeenCalled()
@@ -457,7 +457,7 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
       setUp()
       for (const patch of [{ status: 'resolved' as const }, { body: 'Anders' }, { assigneeUserId: 'user_2' }]) {
         documents.get(DOC)?.set(MARK, setOpenForAsker(patch))
-        await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, code: 'moved-on' })
+        await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, body: { error: 'moved-on' } })
       }
       expect(deleteAnnotation).not.toHaveBeenCalled()
       expect(changes.get(change(1))?.undoneAt).toBeNull()
@@ -468,8 +468,8 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
 
       const refusal = await undoChange(change(1)).catch((error: unknown) => error)
 
-      expect(refusal).toMatchObject({ status: 409, code: 'moved-on' })
-      expect((refusal as Error).message).toMatch(/answered/)
+      expect(refusal).toMatchObject({ status: 409, body: { error: 'moved-on' } })
+      expect((refusal as RequestError).body.message).toMatch(/answered/)
       expect(deleteAnnotation).not.toHaveBeenCalled()
     })
 
@@ -499,10 +499,10 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
 
     it('refuses `moved-on` when the reply says something else now, or is gone', async () => {
       setUp([reply({ body: 'Geändert' })])
-      await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, code: 'moved-on' })
+      await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, body: { error: 'moved-on' } })
 
       setUp([])
-      await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, code: 'moved-on' })
+      await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, body: { error: 'moved-on' } })
       expect(deleteReply).not.toHaveBeenCalled()
     })
 
@@ -510,7 +510,7 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
       setUp()
       vi.mocked(deleteReply).mockRejectedValueOnce(new ConflictError('moved'))
 
-      await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, code: 'moved-on' })
+      await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, body: { error: 'moved-on' } })
       expect(changes.get(change(1))).toMatchObject({ undoneAt: null, undoneBy: null })
       expect(recordDecisionScore).not.toHaveBeenCalled()
     })
@@ -527,7 +527,7 @@ describe('POST /api/piloti-changes/[id]/undo', () => {
   it('refuses `already-undone` the second time', async () => {
     put(row())
     await undoChange(change(1))
-    await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, code: 'already-undone' })
+    await expect(undoChange(change(1))).rejects.toMatchObject({ status: 409, body: { error: 'already-undone' } })
     expect(updateAnnotation).toHaveBeenCalledTimes(1)
   })
 

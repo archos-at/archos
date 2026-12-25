@@ -5,11 +5,9 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
-import { INTAKE_WIRE_SCHEMAS, projectIntakeJsonSchema } from './intake-schema'
+import { projectIntakeJsonSchema } from './intake-schema'
 import {
   INTAKE_NEED_TYPES,
-  MAX_EVIDENCE_QUOTE_LENGTH,
-  MAX_RECORD_VALUES,
   internalIntakeRequestSchema,
 } from './types'
 
@@ -25,35 +23,14 @@ describe('project intake JSON Schema', () => {
     expectGenerated(FIXTURE, generated)
   })
 
-  it('exports every schema the contract map names, and only those', () => {
-    expect(Object.keys(defs()).sort()).toEqual(Object.keys(INTAKE_WIRE_SCHEMAS).sort())
-  })
-
   it('closes every op: the project is the envelope’s, and every op names its reading', () => {
     const request = defs().InternalIntakeRequest
-    expect(request.oneOf?.map((option) => (option.properties?.op as { const?: string }).const)).toEqual([
-      'needs',
-      'record',
-      'withdraw',
-      'progress',
-      'finish',
-    ])
+    expect(request.oneOf?.map((option) => (option.properties?.op as { const?: string }).const)).toEqual(['progress', 'finish'])
     for (const option of request.oneOf ?? []) {
       expect(option.additionalProperties).toBe(false)
       expect(option.required).toContain('jobId')
       expect(Object.keys(option.properties ?? {})).not.toContain('projectId')
     }
-  })
-
-  it('bounds a record as the BFF does: twenty values, a closed evidence, a 400-character quote', () => {
-    const record = defs().InternalIntakeRequest.oneOf?.find(
-      (option) => (option.properties?.op as { const?: string }).const === 'record'
-    )
-    const values = record?.properties?.values as Node & { maxItems?: number; items?: Node }
-    expect(values.maxItems).toBe(MAX_RECORD_VALUES)
-    const evidence = values.items?.properties?.evidence as Node
-    expect(evidence.additionalProperties).toBe(false)
-    expect((evidence.properties?.quote as { maxLength?: number }).maxLength).toBe(MAX_EVIDENCE_QUOTE_LENGTH)
   })
 
   it('names only the question types that write a value', () => {
@@ -63,18 +40,9 @@ describe('project intake JSON Schema', () => {
     expect(type.enum).not.toContain('info_placeholder')
   })
 
-  it('refuses a body that names more than its op allows', () => {
-    expect(internalIntakeRequestSchema.safeParse({ op: 'needs', jobId: 'job-1' }).success).toBe(true)
-    expect(internalIntakeRequestSchema.safeParse({ op: 'needs', jobId: 'job-1', projectId: 'p' }).success).toBe(false)
-    expect(internalIntakeRequestSchema.safeParse({ op: 'needs' }).success).toBe(false)
-    expect(
-      internalIntakeRequestSchema.safeParse({
-        op: 'record',
-        jobId: 'job-1',
-        values: [
-          { key: 'storeys_above_ground@bldg1', value: 4, evidence: { fileName: 'EP_Schnitt.pdf', page: 2, quote: '4 Geschoße' } },
-        ],
-      }).success
-    ).toBe(true)
+  it('refuses a body that names more than its op allows, and the operations the door serves', () => {
+    expect(internalIntakeRequestSchema.safeParse({ op: 'progress', jobId: 'job-1', filesOpened: [] }).success).toBe(true)
+    expect(internalIntakeRequestSchema.safeParse({ op: 'progress', jobId: 'job-1', filesOpened: [], projectId: 'p' }).success).toBe(false)
+    expect(internalIntakeRequestSchema.safeParse({ op: 'needs', jobId: 'job-1' }).success).toBe(false)
   })
 })

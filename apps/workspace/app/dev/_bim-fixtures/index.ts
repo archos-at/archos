@@ -1,8 +1,8 @@
+import { withCurrentHealthScore } from '@/lib/bim/health-score'
 import type { BimModelSummary } from '@/lib/bim/types'
 import type { BimViewerElement } from '@/features/bim/lib/model-index'
-import type { BimElementDetail } from '@/features/bim/hooks/use-bim-model'
 
-export const SUMMARY: BimModelSummary = {
+export const SUMMARY: BimModelSummary = withCurrentHealthScore<BimModelSummary>({
   schema: 'IFC4',
   header: {
     name: 'wohnhaus-beispielgasse.ifc',
@@ -130,7 +130,7 @@ export const SUMMARY: BimModelSummary = {
   totals: { entities: 18_442, elements: 175, spaces: 22, storeys: 4 },
   quantityTotals: { netFloorAreaM2: 486.4, grossFloorAreaM2: 524.75, netVolumeM3: 1264.6 },
   health: {
-    score: 82,
+    score: 0,
     totals: { error: 1, warning: 2, info: 1 },
     issues: [
       {
@@ -174,7 +174,7 @@ export const SUMMARY: BimModelSummary = {
   parseMs: 412,
   fileSizeBytes: 24_118_402,
   truncatedAt: null,
-}
+})
 
 export const ELEMENTS: BimViewerElement[] = [
   {
@@ -271,28 +271,3 @@ export const ELEMENTS: BimViewerElement[] = [
     tag: 'R-01',
   },
 ]
-
-export const SELECTED: BimElementDetail = {
-  globalId: 'g-w1',
-  expressId: 21,
-  ifcType: 'IfcWall',
-  name: 'Außenwand Nord',
-  description: null,
-  predefinedType: 'SOLIDWALL',
-  objectType: null,
-  tag: 'W-01',
-  typeName: 'AW 38 Stahlbeton',
-  storeyName: 'Erdgeschoss',
-  materials: ['Stahlbeton', 'Wärmedämmung EPS', 'Aussenputz'],
-  classifications: [{ system: 'ON B 1800', identification: 'B.1.2', name: 'Außenwand' }],
-  properties: {
-    Pset_WallCommon: {
-      IsExternal: true,
-      LoadBearing: true,
-      FireRating: 'REI 90',
-      ThermalTransmittance: 0.18,
-      Reference: 'AW38',
-    },
-  },
-  quantities: { Qto_WallBaseQuantities: { NetSideArea: 24.5, NetVolume: 7.35, Length: 8.2 } },
-}

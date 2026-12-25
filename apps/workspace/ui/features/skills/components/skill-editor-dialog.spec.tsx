@@ -16,7 +16,13 @@ vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+vi.mock('@/lib/analytics/posthog', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/analytics/posthog')>()),
+  capturePosthog: vi.fn(),
+}))
+
 import { toast } from 'sonner'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import * as client from '@/adapters/api/skills-client'
 import { SkillEditorDialog } from './skill-editor-dialog'
 
@@ -139,58 +145,6 @@ describe('SkillEditorDialog — create', () => {
     })
   })
 
-  test('both agents is the default, and the default writes no grid-agents key', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Checks stuff.' } })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), { target: { value: 'Review it.' } })
-
-    openAdvanced()
-    expect(screen.getByRole('checkbox', { name: /Chat agent/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Deep research agent/ })).toBeChecked()
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    expect(createSkillMock.mock.calls[0][0].metadata).not.toHaveProperty('grid-agents')
-  })
-
-  test('narrowing the scope writes grid-agents, and the last agent cannot be removed', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'sandbox-writer' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Writes files.' } })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), { target: { value: 'Use execute.' } })
-
-    openAdvanced()
-    fireEvent.click(screen.getByRole('checkbox', { name: /Chat agent/ }))
-
-    const remaining = screen.getByRole('checkbox', { name: /Deep research agent/ })
-    expect(remaining).toBeDisabled()
-
-    await waitFor(() =>
-      expect(screen.getByText(/grid-agents: deep_researcher/)).toBeInTheDocument(),
-    )
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    expect(createSkillMock.mock.calls[0][0].metadata).toEqual({
-      'grid-agents': 'deep_researcher',
-    })
-  })
-
   test('the picker never offers a system card type', () => {
     render(<SkillEditorDialog {...dialogProps} skill={null} />)
 
@@ -224,6 +178,28 @@ describe('SkillEditorDialog — create', () => {
     expect(screen.getByText('The skill could not be saved.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save skill' })).toBeEnabled()
   })
+
+  test.each([
+    [409, 'A skill named "oib-fire-check" already exists.', 'This name is already taken. Choose another one.'],
+    [403, 'You may not change skills here.', 'You may not change skills here.'],
+    [500, 'Internal server error', 'The skill could not be saved.'],
+  ])('a refusal with %i says why', async (status, serverMessage, shown) => {
+    createSkillMock.mockRejectedValue(new client.SkillApiError('refused', status, null, serverMessage))
+    render(<SkillEditorDialog {...dialogProps} skill={null} />)
+
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Checks fire-safety guidelines.' } })
+    goToStep(2)
+    fireEvent.change(screen.getByLabelText(/^Instruction/), { target: { value: 'Act as a fire-safety reviewer.' } })
+
+    await reachTheSave()
+    const saveButton = screen.getByRole('button', { name: 'Save skill' })
+    await waitFor(() => expect(saveButton).toBeEnabled())
+    fireEvent.click(saveButton)
+
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+    expect(toast.error).toHaveBeenCalledWith(shown)
+  })
 })
 
 describe('SkillEditorDialog — edit', () => {
@@ -240,8 +216,7 @@ describe('SkillEditorDialog — edit', () => {
     expect(screen.getByLabelText(/^Name/)).toHaveValue('acoustic-report')
     expect(screen.getByLabelText(/^Description/)).toHaveValue('Drafts the acoustic compliance report.')
     openAdvanced()
-    expect(screen.getByRole('checkbox', { name: /Chat agent/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Deep research agent/ })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: /agent/i })).not.toBeInTheDocument()
 
     await reachTheSave()
     const saveButton = screen.getByRole('button', { name: 'Save skill' })
@@ -353,8 +328,7 @@ describe('SkillEditorDialog — edit', () => {
       'A pasted description that says when to use it.',
     )
     openAdvanced()
-    expect(screen.getByRole('checkbox', { name: /Chat agent/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Deep research agent/ })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: /agent/i })).not.toBeInTheDocument()
     expect(screen.getByText(/Rechenweg/)).toBeInTheDocument()
 
     await reachTheSave()
@@ -391,7 +365,7 @@ describe('SkillEditorDialog — edit', () => {
   test('the delete flow removes the skill after confirmation', async () => {
     deleteSkillMock.mockResolvedValue()
     const onSaved = vi.fn()
-    render(<SkillEditorDialog {...dialogProps} skill={orgSkill} onSaved={onSaved} />)
+    render(<SkillEditorDialog {...dialogProps} skill={{ ...orgSkill, scope: 'user' }} onSaved={onSaved} />)
 
     goToStep(3)
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -399,6 +373,7 @@ describe('SkillEditorDialog — edit', () => {
 
     await waitFor(() => expect(deleteSkillMock).toHaveBeenCalledWith('skill-1'))
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(capturePosthog).toHaveBeenCalledWith('skill_deleted', { scope: 'user' })
   })
 })
 
@@ -426,13 +401,6 @@ describe('the skill check gates the save', () => {
     fill()
     expect(screen.getByRole('button', { name: 'Save skill' })).toBeDisabled()
     expect(screen.getByTestId('skill-review-required')).toBeInTheDocument()
-  })
-
-  test('running the check opens the save', async () => {
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-    fill()
-    await passTheCheck()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save skill' })).toBeEnabled())
   })
 
   test('findings do not block the save — the author weighs them', async () => {

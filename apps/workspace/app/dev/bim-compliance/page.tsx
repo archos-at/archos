@@ -150,8 +150,9 @@ export default function BimCompliancePreviewPage(): JSX.Element {
           ]}
           isLoading={false}
           error={null}
-          projectId="p1"
-          modelFilename="wohnhaus-beispielgasse_V3.ifc"
+          onShowElements={() => undefined}
+          confirmationsFailed={false}
+          onRetryConfirmations={() => undefined}
           missingFacts={['buildingClass']}
           askHref="/app/projects/p1/chat?ask=x"
           bcfHref="/api/projects/p1/bim/checks/export?modelId=m1&buildingClass=4"

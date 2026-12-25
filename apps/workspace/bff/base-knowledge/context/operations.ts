@@ -102,7 +102,8 @@ export async function readProjectBase(session: AuthorizedSession, projectId: str
     readSetupRecords(session.organizationId),
   ])
   const row = confirmed[0]
-  return { context, law: lawOf(context, records), confirmed: row ? { ...row, confirmedAt: row.confirmedAt.toISOString() } : null }
+  const law = lawOf(context, records)
+  return { context, law: asOf ? { ...law, referenceDate: undefined } : law, confirmed: row ? { ...row, confirmedAt: row.confirmedAt.toISOString() } : null }
 }
 
 const sameSeqs = (a: readonly { packId: string; seq: number }[], b: readonly { packId: string; seq: number }[]) =>
@@ -120,7 +121,7 @@ export async function confirmProjectBase(
     throw new UnprocessableError(`Nothing to confirm: the project's base reads ${context.gate.state}.`)
   }
   if (!sameSeqs(context.packs, body.packs)) {
-    throw new ConflictError('The base knowledge was released again since you read it; read project-base-get and confirm what it shows now.')
+    throw new ConflictError('The base knowledge was released again since you read it; read project-get `view: base` and confirm what it shows now.')
   }
   const packSeqs = Object.fromEntries(context.packs.map((pack) => [pack.packId, pack.seq]))
   const snapshot = { gate: context.gate, chains: context.chains, date: context.date, procedures: context.procedures, uses: context.uses }

@@ -72,7 +72,7 @@ export const projectBaseConfirmBodySchema = z
     packs: z
       .array(z.object({ packId: z.string(), seq: z.number().int().nonnegative() }).strict())
       .max(16)
-      .describe('The packs and sequences of the base the person saw, from project-base-get; a newer release refuses the confirmation (409).'),
+      .describe('The packs and sequences of the base the person saw, from project-get `view: base`; a newer release refuses the confirmation (409).'),
   })
   .strict()
 
@@ -82,8 +82,6 @@ export type CoverageQuery = z.infer<typeof coverageQuerySchema>
 export type CoverageView = z.infer<typeof coverageViewSchema>
 export type BaseKnowledgeReportBody = z.infer<typeof baseKnowledgeReportBodySchema>
 export type BaseKnowledgeReportResult = z.infer<typeof baseKnowledgeReportResultSchema>
-export type ProjectBaseQuery = z.infer<typeof projectBaseQuerySchema>
 export type ProjectBaseView = z.infer<typeof projectBaseViewSchema>
-export type { ProjectLaw, ProjectLawUse } from '../wire/project-law'
 export type ProjectBaseConfirmBody = z.infer<typeof projectBaseConfirmBodySchema>
 export type ProjectBaseConfirmResult = z.infer<typeof projectBaseConfirmResultSchema>

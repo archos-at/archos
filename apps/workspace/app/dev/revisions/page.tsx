@@ -84,10 +84,13 @@ function fixtureClient(
     forkDraft: refuse,
     replaceContent: refuse,
     submit: refuse,
+    withdraw: refuse,
     approve: refuse,
     requestChanges: refuse,
     reject: refuse,
-    publish: refuse,
+    discard: refuse,
+    file: refuse,
+    restore: refuse,
     archive: refuse,
     diff: refuse,
   } as DocumentLifecycleClient
@@ -335,13 +338,15 @@ const BLOCKS: readonly Block[] = [
           canManage
           viewer={WRITER}
           client={fixtureClient('doc_long', [
-            version('doc_long', 1, 'approved', '2026-08-14T08:00:00Z', {
+            version('doc_long', 1, 'published', '2026-08-14T08:00:00Z', {
               submittedBy: ANNA,
               submittedAt: '2026-08-14T09:00:00Z',
               reviewedBy: MARKUS,
               reviewedAt: '2026-08-15T10:00:00Z',
               approvedBy: MARKUS,
               approvedAt: '2026-08-15T10:00:00Z',
+              publishedBy: MARKUS,
+              publishedAt: '2026-08-15T10:00:00Z',
             }),
           ])}
           onOpenDocument={() => undefined}
@@ -387,7 +392,7 @@ function RevisionsPreview(): JSX.Element {
   const locale = params?.get('locale') === 'en' ? 'en' : 'de'
 
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       <OpenShut enabled={params?.get('open') === '1'} />
       <main className="bg-background min-h-dvh">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6">

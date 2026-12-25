@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { PdfDocumentView } from './pdf-document-view'
@@ -19,6 +19,7 @@ beforeEach(() => {
   state.destroyed = 0
   state.pages = []
   state.password = undefined
+  state.pageGate = undefined
   restoreObservers.current = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH })
 })
 
@@ -36,6 +37,20 @@ describe('PdfDocumentView', () => {
     expect(sheet.style.aspectRatio).toBe(`1 / ${Math.SQRT2}`)
     await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
     expect(screen.queryByTestId('pdf-page-placeholder')).toBeNull()
+  })
+
+  it('keeps the placeholder until the first page says its size, so no page is drawn without a height and then jumps', async () => {
+    let open = () => {}
+    state.pageGate = new Promise((resolve) => (open = resolve))
+    state.pages = [{ items: [] }, { items: [] }]
+    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByTestId('pdf-page-placeholder')).toBeTruthy()
+    expect(document.querySelectorAll('[data-page]')).toHaveLength(0)
+
+    await act(async () => open())
+    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(2))
+    for (const sheet of document.querySelectorAll<HTMLElement>('[data-page]')) expect(sheet.style.height).not.toBe('')
   })
 
   it('blocks the document from the session recorder, pages and text layer alike', async () => {

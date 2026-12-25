@@ -108,6 +108,7 @@ export const SURFACE_EXCLUDED_LEAVES: ReadonlySet<string> = new Set([
   'memory_proposal',
   'document_grid',
   'document_draft',
+  'page',
   'task_created',
   'file_operation_proposal',
   'operation_proposal',

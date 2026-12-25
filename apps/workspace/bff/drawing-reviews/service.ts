@@ -50,9 +50,8 @@ import {
   type UpdateReviewRequest,
 } from './wire'
 import { holderOf } from './holder'
+import { onRoundAnswered, onRoundChanged } from './review-notices'
 import type { BulkNoteView } from './changes-wire'
-
-export { isGuestId }
 
 export function reviewView(record: ReviewRecord, inks: ReadonlyMap<string, number> = new Map()): ReviewView {
   return {
@@ -92,11 +91,6 @@ async function inkedReviewView(organizationId: string, record: ReviewRecord): Pr
 export async function openReviewOf(organizationId: string, documentId: string): Promise<ReviewRecord | null> {
   const review = await findReview(organizationId, documentId)
   return review && !review.closedAt ? review : null
-}
-
-export async function reviewPeopleNames(organizationId: string, documentId: string): Promise<Map<string, { name: string }>> {
-  const review = await openReviewOf(organizationId, documentId).catch(() => null)
-  return new Map((review?.people ?? []).map((person) => [person.personId, { name: person.name }]))
 }
 
 async function guestsOf(organizationId: string, ids: readonly string[]) {
@@ -149,6 +143,13 @@ function requireInvites(session: AuthorizedSession): void {
   if (!isReviewInvitesEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.reviewInvites)
 }
 
+function noOpenRound(session: AuthorizedSession, action: 'change' | 'respond to'): NotFoundError {
+  const next = isReviewInvitesEnabled(session)
+    ? 'Start a round on it first.'
+    : `Starting one needs the ${FEATURE_FLAGS.reviewInvites} feature, which is not switched on for this organization.`
+  return new NotFoundError(`This sheet has no open review round to ${action}. ${next}`)
+}
+
 export async function startReview(session: AuthorizedSession, documentId: string, input: StartReviewRequest): Promise<{ review: ReviewView }> {
   const parsed = startReviewRequestSchema.parse(input)
   requireInvites(session)
@@ -165,7 +166,9 @@ export async function startReview(session: AuthorizedSession, documentId: string
   })
   if (!id) throw new ConflictError('This sheet already has an open review.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  const round = (await findReview(session.organizationId, doc.id)) as ReviewRecord
+  await onRoundChanged(doc, null, round, session.userId)
+  return { review: await inkedReviewView(session.organizationId, round) }
 }
 
 export async function changeReview(session: AuthorizedSession, documentId: string, input: UpdateReviewRequest): Promise<{ review: ReviewView }> {
@@ -173,7 +176,7 @@ export async function changeReview(session: AuthorizedSession, documentId: strin
   if (parsed.people) requireInvites(session)
   const doc = await requireWritableDocument(session, documentId)
   const review = await openReviewOf(session.organizationId, doc.id)
-  if (!review) throw new NotFoundError()
+  if (!review) throw noOpenRound(session, 'change')
   const people = parsed.people ? await resolvePeople(session, doc, parsed.people) : undefined
   const done = await updateReview({
     organizationId: session.organizationId,
@@ -186,7 +189,9 @@ export async function changeReview(session: AuthorizedSession, documentId: strin
   })
   if (!done) throw new ConflictError('The review was closed in the meantime.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  const round = (await findReview(session.organizationId, doc.id)) as ReviewRecord
+  await onRoundChanged(doc, review, round, session.userId)
+  return { review: await inkedReviewView(session.organizationId, round) }
 }
 
 export async function respondToReview(
@@ -198,7 +203,7 @@ export async function respondToReview(
   const parsed = reviewResponseRequestSchema.parse(input)
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const review = await openReviewOf(session.organizationId, doc.id)
-  if (!review) throw new NotFoundError()
+  if (!review) throw noOpenRound(session, 'respond to')
   const ok = await recordResponse({
     organizationId: session.organizationId,
     reviewId: review.id,
@@ -209,7 +214,9 @@ export async function respondToReview(
   })
   if (!ok) throw new ForbiddenError('Only who owes a response to this revision gives one.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  const round = (await findReview(session.organizationId, doc.id)) as ReviewRecord
+  await onRoundAnswered(doc, round, personId)
+  return { review: await inkedReviewView(session.organizationId, round) }
 }
 
 export async function visitReview(session: AuthorizedSession, documentId: string, personId: string = session.userId): Promise<{ previousVisitAt: string | null }> {
@@ -271,8 +278,6 @@ export function bulkNoteView(row: AnnotationBulkNoteRow): BulkNoteView {
   }
 }
 
-export { holderOf }
-
 export async function remindHolder(session: AuthorizedSession, documentId: string, annotationId: string): Promise<{ reminded: string }> {
   const doc = await requireWritableDocument(session, documentId)
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
@@ -280,6 +285,7 @@ export async function remindHolder(session: AuthorizedSession, documentId: strin
   const photos = await sitePhotosOfMarks(session, doc, [record.id]).catch(() => new Map<string, MarkSitePhotoView[]>())
   const holder = holderOf({ ...record, sitePhotos: photos.get(record.id) })
   if (!holder || holder === session.userId) throw new ConflictError('Nobody else has this item to move.')
+  if (isGuestId(holder)) throw new ConflictError('A guest of the review has no inbox to be reminded in. Write to them yourself.', { reason: 'holder-is-a-guest' })
   await onMarkNudged({
     organizationId: session.organizationId,
     documentId: doc.id,

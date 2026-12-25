@@ -6,11 +6,11 @@ import type { AgentOperation } from '../operation'
 import { uploadBodySchemaWith } from '../upload-wire'
 
 const modelParams = z.object({
-  id: z.string().describe('The document id of a building model (.ifc), from a project document listing or bim-model-list.'),
+  id: z.string().describe('The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`.'),
 })
 
 const markParams = modelParams.extend({
-  annotationId: z.string().describe('The id of a mark on the model, from annotation-list (anchor `view`).'),
+  annotationId: z.string().describe('The id of a mark on the model, from issue-get `view: list` (anchor `view`).'),
 })
 
 export const modelMarkOperations = [
@@ -26,6 +26,7 @@ export const modelMarkOperations = [
     query: viewpointQuerySchema,
     readOnly: true,
     feature: FEATURE_FLAGS.ifcModels,
+    flatNames: { 'query.id': 'viewpointId' },
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/viewpoint/route'),
   },
   {
@@ -40,6 +41,7 @@ export const modelMarkOperations = [
     readOnly: true,
     binaryResponse: ['image/jpeg', 'image/png'],
     feature: FEATURE_FLAGS.ifcModels,
+    flatNames: { 'query.id': 'viewpointId' },
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot/route'),
   },
   {

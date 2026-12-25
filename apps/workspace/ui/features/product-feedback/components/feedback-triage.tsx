@@ -5,6 +5,7 @@ import * as React from 'react'
 import { CloudOff, MessageSquarePlus, SearchX, UserRoundX } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -37,6 +38,7 @@ import {
   type ProductFeedbackStatusFilter,
   type SupportTicketStatus,
 } from '@/lib/product-feedback/types'
+import { settleAddress } from '@/shared/utils/settle-address'
 import { ReportRow } from './feedback-triage/report-row'
 import { StatusFilterChip } from './feedback-triage/status-filter-chip'
 
@@ -136,6 +138,11 @@ export function FeedbackTriage({
   React.useEffect(() => {
     if (!claimTicketId || !canTriage || !client.claim) return
     let cancelled = false
+    settleAddress(() => {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('claim')
+      window.history.replaceState(null, '', url)
+    })
     client
       .claim(claimTicketId)
       .then((report) => {
@@ -164,7 +171,7 @@ export function FeedbackTriage({
       const next = await client.list({ ...filters, cursor: data.nextCursor })
       if (id !== requestId.current) return
       setData((current) =>
-        current
+        current && current.source === next.source
           ? { ...next, reports: [...current.reports, ...next.reports], unticketed: current.unticketed }
           : next
       )
@@ -324,34 +331,40 @@ export function FeedbackTriage({
           </div>
         )}
 
-        {data?.viewerNotInPosthog ? (
-          <Alert variant="info" data-testid="feedback-viewer-not-in-posthog">
-            <UserRoundX aria-hidden />
-            <AlertTitle className="line-clamp-none">{t('platform.viewerNotInPosthog.title')}</AlertTitle>
-            <AlertDescription>{t('platform.viewerNotInPosthog.description')}</AlertDescription>
-          </Alert>
-        ) : null}
+        <Arrival>
+          {data?.viewerNotInPosthog ? (
+            <Alert variant="info" data-testid="feedback-viewer-not-in-posthog">
+              <UserRoundX aria-hidden />
+              <AlertTitle className="line-clamp-none">{t('platform.viewerNotInPosthog.title')}</AlertTitle>
+              <AlertDescription>{t('platform.viewerNotInPosthog.description')}</AlertDescription>
+            </Alert>
+          ) : null}
+        </Arrival>
 
-        {focusMissing ? (
-          <Alert variant="warning" data-testid="feedback-focus-missing">
-            <SearchX aria-hidden />
-            <AlertTitle className="line-clamp-none">{t('platform.focusMissing.title')}</AlertTitle>
-            <AlertDescription>{t('platform.focusMissing.description')}</AlertDescription>
-          </Alert>
-        ) : null}
+        <Arrival>
+          {focusMissing ? (
+            <Alert variant="warning" data-testid="feedback-focus-missing">
+              <SearchX aria-hidden />
+              <AlertTitle className="line-clamp-none">{t('platform.focusMissing.title')}</AlertTitle>
+              <AlertDescription>{t('platform.focusMissing.description')}</AlertDescription>
+            </Alert>
+          ) : null}
+        </Arrival>
 
         {/* A refetch that failed keeps the rows it had and says so here; only a
             first load with nothing to show becomes the card's error state. */}
-        {error && data ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              <p>{t('platform.loadError')}</p>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                {t('platform.retry')}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        <Arrival>
+          {error && data ? (
+            <Alert variant="destructive">
+              <AlertDescription>
+                <p>{t('platform.loadError')}</p>
+                <Button variant="secondary" size="sm" onClick={() => void load()}>
+                  {t('platform.retry')}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </Arrival>
 
         {/* The filters stay above an empty result: an empty "New" queue is
             the normal state, and the way out of it is the chip next to it. */}

@@ -1,0 +1,7 @@
+---
+# area: administration
+# date: 2026-12-15
+fixes:
+  - >
+    A design system proposed from your letterhead no longer puts a pale red ground under your
+    highlights when your colour is another: the ground is now a pale tint of your own accent.

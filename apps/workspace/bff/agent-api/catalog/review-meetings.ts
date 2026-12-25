@@ -8,13 +8,10 @@ import {
   startMeetingRequestSchema,
 } from '@/lib/review-meetings/wire'
 import type { AgentOperation } from '../operation'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams } from './document-params'
 
 const minutesParams = documentParams.extend({
-  minutesId: z.string().describe('The minutes id, from review-meeting-get `minutes`.'),
+  minutesId: z.string().describe('The minutes id, from review-get `view: meeting` (`minutes`).'),
 })
 
 export const reviewMeetingOperations = [
@@ -26,7 +23,6 @@ export const reviewMeetingOperations = [
     method: 'GET',
     path: '/api/documents/[id]/review/meeting',
     params: documentParams,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/route'),
   },
@@ -34,11 +30,10 @@ export const reviewMeetingOperations = [
     name: 'review-meeting-proposal-get',
     domain: 'review',
     summary: 'Propose the sheets and people for a meeting',
-    description: 'The sheets with open items in this project and the people in their rounds, as review-meeting-start would take them.',
+    description: 'The sheets with open items in this project and the people in their rounds, as review-change `act: meeting-start` would take them.',
     method: 'GET',
     path: '/api/documents/[id]/review/meeting/proposal',
     params: documentParams,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/proposal/route'),
   },
@@ -51,7 +46,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/meeting',
     params: documentParams,
     body: startMeetingRequestSchema,
-    idempotent: false,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/route'),
   },
@@ -59,7 +53,7 @@ export const reviewMeetingOperations = [
     name: 'review-meeting-change',
     domain: 'review',
     summary: 'Change who is present, or end the meeting',
-    description: 'Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with review-minutes-save.',
+    description: 'Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with `act: minutes-save`.',
     method: 'PATCH',
     path: '/api/documents/[id]/review/meeting',
     params: documentParams,
@@ -76,7 +70,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/meeting/records',
     params: documentParams,
     body: recordItemRequestSchema,
-    idempotent: false,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/meeting/records/route'),
   },
@@ -89,7 +82,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/minutes',
     params: documentParams,
     query: minutesCopyQuerySchema,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/route'),
   },
@@ -97,12 +89,11 @@ export const reviewMeetingOperations = [
     name: 'review-minutes-save',
     domain: 'review',
     summary: 'Keep the minutes of the ended meeting',
-    description: 'Keeps the minutes with the chosen `contents`; with `send`, each person in `distribution` gets them.',
+    description: 'Keeps the minutes with the chosen `contents`; with `send`, each colleague in `distribution` finds them in the inbox; guests get nothing.',
     method: 'POST',
     path: '/api/documents/[id]/review/minutes',
     params: documentParams,
     body: saveMinutesRequestSchema,
-    idempotent: false,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/route'),
   },
@@ -115,7 +106,6 @@ export const reviewMeetingOperations = [
     path: '/api/documents/[id]/review/minutes/[minutesId]',
     params: minutesParams,
     query: minutesCopyQuerySchema,
-    readOnly: true,
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/[minutesId]/route'),
   },
@@ -127,7 +117,6 @@ export const reviewMeetingOperations = [
     method: 'GET',
     path: '/api/documents/[id]/review/minutes/[minutesId]/bcf',
     params: minutesParams,
-    readOnly: true,
     binaryResponse: ['application/octet-stream'],
     feature: FEATURE_FLAGS.reviewMeetings,
     load: () => import('@/app/api/documents/[id]/review/minutes/[minutesId]/bcf/route'),

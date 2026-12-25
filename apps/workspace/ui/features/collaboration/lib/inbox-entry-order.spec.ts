@@ -1,26 +1,38 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import type { InboxItemView } from '@/lib/inbox/types'
-import { newestFirstOverdueOnTop, nextAfterLeaving, sameDocumentAs } from './inbox-entry-order'
+import { isOverdue } from './inbox-due'
+import { earliestDueFirst, nextAfterLeaving, sameDocumentAs } from './inbox-entry-order'
 
 const item = (id: string, updatedAt: string, over: Partial<InboxItemView> = {}): InboxItemView =>
   ({ id, updatedAt, actionable: true, state: 'unread', archived: false, variant: null, dueOn: null, ...over }) as InboxItemView
 
-describe('newestFirstOverdueOnTop', () => {
-  test('newest first, with no grouping', () => {
-    const order = newestFirstOverdueOnTop([item('a', '2026-11-01T08:00:00Z'), item('b', '2026-11-03T08:00:00Z'), item('c', '2026-11-02T08:00:00Z')])
-    expect(order.map((entry) => entry.id)).toEqual(['b', 'c', 'a'])
+describe('earliestDueFirst', () => {
+  test('the undated newest first, with no grouping', () => {
+    const order = earliestDueFirst([item('a', '2026-11-01T08:00:00Z'), item('b', '2026-11-03T08:00:00Z'), item('c', '2026-11-02T08:00:00Z')])
+    expect(idsOf(order)).toEqual(['b', 'c', 'a'])
   })
 
-  test('what is overdue stays on top, however old it is', () => {
-    const order = newestFirstOverdueOnTop(
-      [item('new', '2026-11-19T08:00:00Z'), item('late', '2026-10-01T08:00:00Z', { variant: 'overdue', dueOn: '2026-11-10' }), item('flagged', '2026-10-05T08:00:00Z', { variant: 'overdue' })]
-    )
-    expect(order.map((entry) => entry.id)).toEqual(['flagged', 'late', 'new'])
+  test('the overdue on top, then by due date, then what has none, however new it is', () => {
+    const order = earliestDueFirst([
+      item('new', '2026-12-22T08:00:00Z'),
+      item('later', '2026-12-21T08:00:00Z', { dueOn: '2027-01-15' }),
+      item('late', '2026-10-01T08:00:00Z', { variant: 'issue', dueOn: '2026-12-21' }),
+      item('latest', '2026-10-05T08:00:00Z', { variant: 'overdue', dueOn: '2026-12-10' }),
+    ])
+    expect(idsOf(order)).toEqual(['latest', 'late', 'later', 'new'])
   })
 
-  test('a settled request is not overdue, whatever its flag', () => {
-    const order = newestFirstOverdueOnTop([item('new', '2026-11-19T08:00:00Z'), item('done', '2026-10-01T08:00:00Z', { variant: 'overdue', state: 'resolved' })])
-    expect(order.map((entry) => entry.id)).toEqual(['new', 'done'])
+  test('a settled request has no due date to wait for', () => {
+    const order = earliestDueFirst([item('new', '2026-11-19T08:00:00Z'), item('done', '2026-10-01T08:00:00Z', { dueOn: '2026-01-01', state: 'resolved' })])
+    expect(idsOf(order)).toEqual(['new', 'done'])
+  })
+})
+
+describe('isOverdue', () => {
+  test.each(['issue', 'issue_overdue', 'issue_redated', 'person', 'due', 'nudged', null])('goes by the date and not by what the entry was told as (%s)', (variant) => {
+    const at = (dueOn: string) => isOverdue(item('a', '2026-12-01T08:00:00Z', { variant, dueOn }), '2026-12-22')
+    expect([at('2026-12-21'), at('2026-12-22')]).toEqual([true, false])
   })
 })
 

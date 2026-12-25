@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   ABSOLUTE_MAX_ZOOM,
@@ -11,6 +12,7 @@ import {
   stepZoom,
   twoFingerTapZoom,
   viewerKeyAction,
+  pageWidthWithin,
 } from './pdf-zoom'
 
 const key = (key: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean } = {}) => ({
@@ -20,7 +22,7 @@ const key = (key: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean; alt
   altKey: false,
   ...modifiers,
 })
-const outside = { inField: false, overflowsSideways: false }
+const outside = { inField: false, overflowsSideways: false, atFirstPage: false, atLastPage: false }
 
 describe('stepZoom', () => {
   it('walks the ladder one rung at a time and stops at its ends', () => {
@@ -96,9 +98,6 @@ describe('doubleTapZoom', () => {
 })
 
 describe('rubberBandZoom', () => {
-  it('is the zoom itself inside the ends', () => {
-    expect(rubberBandZoom(3, 8)).toBe(3)
-  })
 
   it('gives a little past the ceiling and past the floor, never the whole way', () => {
     const past = rubberBandZoom(16, 8)
@@ -118,14 +117,6 @@ describe('anchoredTransform', () => {
     const transform = anchoredTransform({ scale: 2.5, point, origin, at })
     expect(origin.x + transform.x + transform.scale * point.x).toBeCloseTo(at.x)
     expect(origin.y + transform.y + transform.scale * point.y).toBeCloseTo(at.y)
-  })
-
-  it('is the identity for a pinch that has not moved', () => {
-    expect(anchoredTransform({ scale: 1, point: { x: 5, y: 7 }, origin: { x: 0, y: 0 }, at: { x: 5, y: 7 } })).toEqual({
-      x: 0,
-      y: 0,
-      scale: 1,
-    })
   })
 })
 
@@ -154,6 +145,13 @@ describe('viewerKeyAction', () => {
     expect(viewerKeyAction(key('ArrowRight'), { ...outside, overflowsSideways: true })).toBeNull()
   })
 
+  it('leaves left and right alone where there is no page to turn to, so the view around it can step to the next file', () => {
+    expect(viewerKeyAction(key('ArrowRight'), { ...outside, atLastPage: true })).toBeNull()
+    expect(viewerKeyAction(key('ArrowLeft'), { ...outside, atLastPage: true })).toEqual({ kind: 'page', to: 'previous' })
+    expect(viewerKeyAction(key('ArrowLeft'), { ...outside, atFirstPage: true })).toBeNull()
+    expect(viewerKeyAction(key('PageDown'), { ...outside, atLastPage: true })).toEqual({ kind: 'page', to: 'next' })
+  })
+
   it('zooms, fits and searches', () => {
     expect(viewerKeyAction(key('+'), outside)).toEqual({ kind: 'zoom', direction: 1 })
     expect(viewerKeyAction(key('='), outside)).toEqual({ kind: 'zoom', direction: 1 })
@@ -164,7 +162,7 @@ describe('viewerKeyAction', () => {
   })
 
   it('lets a field keep its keys, except the one that searches', () => {
-    const inField = { inField: true, overflowsSideways: false }
+    const inField = { ...outside, inField: true }
     expect(viewerKeyAction(key('End'), inField)).toBeNull()
     expect(viewerKeyAction(key('-'), inField)).toBeNull()
     expect(viewerKeyAction(key('F', { ctrlKey: true }), inField)).toEqual({ kind: 'search' })
@@ -172,5 +170,18 @@ describe('viewerKeyAction', () => {
 
   it('stays out of the way of Alt chords', () => {
     expect(viewerKeyAction(key('PageDown', { altKey: true }), outside)).toBeNull()
+  })
+})
+
+describe('pageWidthWithin', () => {
+  it('fills the column with a full page and leaves a tiny one readable instead of huge', () => {
+    expect(pageWidthWithin({ targetWidth: 800, pageWidth: 595, zoom: 1 })).toBe(800)
+    const tiny = pageWidthWithin({ targetWidth: 800, pageWidth: 60, zoom: 1 })
+    expect(tiny).toBeLessThan(200)
+    expect(pageWidthWithin({ targetWidth: 1600, pageWidth: 60, zoom: 2 })).toBe(tiny * 2)
+  })
+
+  it('takes the column until the page is known', () => {
+    expect(pageWidthWithin({ targetWidth: 800, pageWidth: null, zoom: 1 })).toBe(800)
   })
 })

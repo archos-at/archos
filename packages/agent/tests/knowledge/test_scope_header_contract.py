@@ -41,7 +41,7 @@ def test_a_session_collection_is_its_own_shelf_not_project() -> None:
     entries = _parse_scope_payload([{"collection": "s_conv_abc", "shelf": "session"}])
 
     assert entries is not None
-    assert entries[0].shelf is Shelf.SESSION
+    assert entries[0].shelf == Shelf.SESSION
 
 
 def test_a_missing_shelf_is_unknown_and_is_never_defaulted() -> None:

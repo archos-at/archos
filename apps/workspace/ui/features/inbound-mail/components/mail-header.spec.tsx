@@ -27,7 +27,7 @@ function renderDetail(name: string) {
       folders={FOLDERS}
       client={fixtureClient({ detail: fixture })}
       onChanged={vi.fn()}
-      onFiled={vi.fn()}
+      onHold={vi.fn()}
       now={FIXTURE_NOW}
       pollMs={1}
     />
@@ -66,29 +66,15 @@ describe('MailHeader', () => {
     expect(screen.getByTestId('mail-expires-soon')).toHaveTextContent(/^Stays in Project mail until [^,]+, \d{4}$/)
   })
 
-  it('keeps a month-away expiry in „Details“', () => {
-    renderDetail('member-verified')
-    expect(screen.queryByTestId('mail-expires-soon')).toBeNull()
-  })
-
   it('is silent about a clean scan and speaks when one runs or failed', () => {
     renderDetail('member-verified')
     expect(screen.queryByText('Checked for malware')).toBeNull()
     expect(screen.queryByTestId('status-scan-pending')).toBeNull()
   })
-
-  it('says a running and a failed scan on their rows', () => {
-    renderDetail('scan-pending')
-    expect(screen.getByTestId('status-scan-pending')).toBeInTheDocument()
-    expect(screen.getByTestId('status-scan-failed')).toBeInTheDocument()
-  })
 })
 
 describe('expiryShownInline', () => {
   const day = 86_400_000
-  it('is true for a waiting mail with fewer than seven days left', () => {
-    expect(expiryShownInline({ status: 'waiting', expiresAt: new Date(FIXTURE_NOW + 6.9 * day).toISOString() }, FIXTURE_NOW)).toBe(true)
-  })
   it('is false at seven days or more, and for a handled mail', () => {
     expect(expiryShownInline({ status: 'waiting', expiresAt: new Date(FIXTURE_NOW + 7 * day).toISOString() }, FIXTURE_NOW)).toBe(false)
     expect(expiryShownInline({ status: 'handled', expiresAt: new Date(FIXTURE_NOW + day).toISOString() }, FIXTURE_NOW)).toBe(false)

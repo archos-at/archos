@@ -1,13 +1,14 @@
 import 'server-only'
-import { and, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
+import { documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { MAX_CHANGES_PER_PAGE, revisionChanges, type NewRevisionChange, type RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import { revisionComparisons } from '@/lib/db/schema/revision-comparisons'
 import { withTenant } from '@/lib/db/tenant-context'
 
-export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'createdAt' | 'updatedAt'>
+export type ChangeValues = Omit<NewRevisionChange, 'id' | 'organizationId' | 'comparisonId' | 'annotationId' | 'declaredRow' | 'createdAt' | 'updatedAt'>
 
 /** A link set on the change found at this place holds only while the place still holds that change. */
 const sameChange = (column: AnyPgColumn) =>
@@ -62,8 +63,6 @@ export async function saveChanges(
         .onConflictDoUpdate({
           target: [revisionChanges.comparisonId, revisionChanges.foundAt],
           set: {
-            annotationId: sameChange(revisionChanges.annotationId),
-            declaredRow: sameChange(revisionChanges.declaredRow),
             fromAnnotationId: sameChange(revisionChanges.fromAnnotationId),
             newerBox: sql`excluded.newer_box`,
             olderBox: sql`excluded.older_box`,
@@ -83,14 +82,42 @@ export async function saveChanges(
   )
 }
 
+const SAME_PLACE = 0.0005
+
+async function changeItemIds(organizationId: string, comparisonIds: readonly string[], changes: readonly RevisionChangeRow[]) {
+  const keptFrom = new Set(changes.flatMap((change) => change.fromAnnotationId ?? []))
+  const { id, kind, foundIn, foundAt, x, y } = documentAnnotations
+  const items = await getDb()
+    .select({ id, kind, foundIn, foundAt, x, y })
+    .from(documentAnnotations)
+    .where(
+      and(
+        eq(documentAnnotations.organizationId, organizationId),
+        or(and(eq(kind, 'change'), inArray(foundIn, [...comparisonIds])), inArray(id, [...keptFrom]))
+      )
+    )
+  const ownPins = new Set(items.filter((item) => item.kind !== 'change').map((item) => item.id))
+  const written = items.filter((item) => item.kind === 'change' && !keptFrom.has(item.id))
+  const atPlace = new Map(written.map((item) => [`${item.foundIn}:${item.foundAt}`, item]))
+  return (change: RevisionChangeRow): string | null => {
+    if (change.fromAnnotationId) return ownPins.has(change.fromAnnotationId) ? null : change.fromAnnotationId
+    const item = atPlace.get(`${change.comparisonId}:${change.foundAt}`)
+    const stands = item && Math.abs(item.x - change.newerBox.x) < SAME_PLACE && Math.abs(item.y - change.newerBox.y) < SAME_PLACE
+    return stands ? item.id : null
+  }
+}
+
 /** The changes of the pages read, every one: the engine's below MAX_CHANGES_PER_PAGE and those kept from an Anmerkung past it. */
 export async function listChanges(organizationId: string, comparisonIds: readonly string[]): Promise<RevisionChangeRow[]> {
   if (comparisonIds.length === 0) return []
-  return withTenant({ organizationId }, () =>
-    getDb()
+  return withTenant({ organizationId }, async () => {
+    const changes = await getDb()
       .select()
       .from(revisionChanges)
       .where(and(eq(revisionChanges.organizationId, organizationId), inArray(revisionChanges.comparisonId, [...comparisonIds])))
       .orderBy(revisionChanges.comparisonId, revisionChanges.foundAt)
-  )
+    if (changes.length === 0) return []
+    const itemIdOf = await changeItemIds(organizationId, comparisonIds, changes)
+    return changes.map((change) => ({ ...change, annotationId: itemIdOf(change) }))
+  })
 }

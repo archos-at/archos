@@ -1,0 +1,23 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    When {productName} reads your documents for the project setup and the server
+    is away for a moment at the end, the summary and the list of files read are
+    kept. Before, the project showed a finished reading without a summary, and
+    the next reading went through all files again.
+  - >
+    That reading also goes back to a long page it had cut short, so a value at
+    its end is no longer missed. If one sentence names two buildings, each
+    building gets its own value, and "0.500" is read as half and not as 500.
+  - >
+    If your organization uses its own model key, an answer the provider turned
+    away because of too many requests is now tried again, as it is for everyone
+    else.
+  - >
+    A source line that names a file in „Meine Ablage“ now leads to that file,
+    also when the Bürobibliothek or the project holds one of the same name.
+  - >
+    An AI client you connected is now told that it may look at pages again after
+    five minutes, instead of being told that its looks are used up for good.

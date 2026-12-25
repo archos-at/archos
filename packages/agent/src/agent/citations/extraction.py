@@ -14,6 +14,7 @@ from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import get_grounding_block
 from agent.common.licensed_text import quotable
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
+from agent.common.turn_budget import without_turn_budget
 
 logger = logging.getLogger(__name__)
 
@@ -21,20 +22,20 @@ logger = logging.getLogger(__name__)
 def extract_sources_from_tool_result(
     tool_name: str,
     content: str,
-    source_id: str | None = None,
     artifact: Any = None,
 ) -> list[SourceEntry]:
-    from agent.common.citation_collector import hits_from_artifact
+    from agent.common.tool_facts import hits_from_artifact
 
     carried = hits_from_artifact(artifact)
     if carried is not None:
         return [_entry_from_hit(hit, tool_name) for hit in carried]
 
+    content = without_turn_budget(content)
     block = get_grounding_block(content)
     if block is not None:
         return [_entry_from_hit(hit, tool_name) for hit in block.hits]
 
-    if _is_non_citable_status_output(content):
+    if _is_status_message(content):
         return []
 
     parser_fn = parser_for(tool_name)
@@ -51,30 +52,6 @@ def extract_sources_from_tool_result(
         return [SourceEntry(citation_key=tool_name, source_type=TOOL_RESULT_SOURCE_TYPE, tool_name=tool_name)]
 
     return []
-
-
-_BATCH_SECTION_SEPARATOR_RE = re.compile(r"\n\s*---\s*\n")
-
-
-_BATCH_QUERY_HEADING_RE = re.compile(r"\A\s*##\s*Query:[^\n]*\n?", re.IGNORECASE)
-
-
-def _split_batch_output_bodies(content: str) -> list[str] | None:
-    sections = _BATCH_SECTION_SEPARATOR_RE.split(content.strip())
-    bodies: list[str] = []
-    for section in sections:
-        heading_match = _BATCH_QUERY_HEADING_RE.match(section)
-        if heading_match is None:
-            return None
-        bodies.append(section[heading_match.end() :])
-    return bodies or None
-
-
-def _is_non_citable_status_output(content: str) -> bool:
-    batch_bodies = _split_batch_output_bodies(content)
-    if batch_bodies is not None:
-        return all(not body.strip() or _is_status_message(body) for body in batch_bodies)
-    return _is_status_message(content)
 
 
 def _is_status_message(content: str) -> bool:
@@ -146,6 +123,9 @@ def _entry_from_hit_fields(hit: GroundingHit, tool_name: str) -> SourceEntry:
         public_url=(hit.public_url or "").strip() or None,
         revision_index=hit.revision.index if hit.revision else None,
         revision_date=hit.revision.date if hit.revision else None,
+        version_id=hit.version.id if hit.version else None,
+        version_number=hit.version.number if hit.version else None,
+        content_hash=hit.version.content_hash if hit.version else None,
     )
 
 

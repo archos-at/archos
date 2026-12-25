@@ -3,9 +3,13 @@ import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  PROFILE_CLASS_SHIFT,
   PROFILE_CONFIRMED,
+  PROFILE_EVERY_INPUT,
   PROFILE_HIGH_RISE,
+  PROFILE_HIGH_RISE_SHIFT,
   PROFILE_NOT_ENTITLED,
+  PROFILE_PROPOSED_BUILDINGS,
   PROFILE_READONLY,
   PROFILE_REVIEW,
   PROFILE_SEVERAL_BUILDINGS,
@@ -13,7 +17,8 @@ import {
   PROFILE_UNCURATED,
 } from '@/app/dev/_fixtures/project-setup-profile'
 import { INTAKE_CLOSING, INTAKE_READING } from '@/app/dev/_fixtures/project-intake'
-import type { IntakeView } from '@/lib/project-intake/types'
+import { I18nProvider, type Locale } from '@/i18n'
+import type { IntakeView, Suggestion } from '@/lib/project-intake/types'
 import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { ProfileStep, type ProfileStepProps } from './profile-step'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -35,8 +40,9 @@ function Framed(props: ProfileStepProps): JSX.Element {
   )
 }
 
-function setup(view: IntakeView, { busy = false }: { busy?: boolean } = {}) {
+function setup(view: IntakeView, { busy = false, locale = 'en' }: { busy?: boolean; locale?: Locale } = {}) {
   return render(
+    <I18nProvider initialLocale={locale}>
     <Framed
       view={view}
       projectId={view.projectId}
@@ -51,6 +57,7 @@ function setup(view: IntakeView, { busy = false }: { busy?: boolean } = {}) {
       onComplete={onComplete}
       onChangeBuilding={onChangeBuilding}
     />
+    </I18nProvider>
   )
 }
 
@@ -73,7 +80,7 @@ describe('ProfileStep', () => {
       setup(PROFILE_SEVERAL_BUILDINGS)
 
       expect(row('bldg1').getByText('Haus A, Turm')).toBeInTheDocument()
-      expect(row('bldg1').getByText('Escape level 24,6 m')).toBeInTheDocument()
+      expect(row('bldg1').getByText('Escape level 24.6 m')).toBeInTheDocument()
       expect(row('bldg1').getByText('High-rise')).toBeInTheDocument()
       expect(row('bldg2').getByText('Haus B, Hoftrakt')).toBeInTheDocument()
       expect(row('bldg2').getByText('Gebäudeklasse still open')).toBeInTheDocument()
@@ -128,6 +135,43 @@ describe('ProfileStep', () => {
       setup({ ...PROFILE_CONFIRMED, canDecide: false, canComplete: false })
       expect(screen.queryByTestId('profile-buildings')).not.toBeInTheDocument()
     })
+
+    describe('that the reading proposes', () => {
+      const [turm, hof] = PROFILE_PROPOSED_BUILDINGS.proposedBuildings
+      const proposal = (id: string) => within(screen.getByTestId(`profile-proposed-building-${id}`))
+
+      it('shows each with its name, the quote that names it and where it stands, apart from the buildings', () => {
+        setup(PROFILE_PROPOSED_BUILDINGS)
+
+        expect(screen.getByText('Found in the documents')).toBeInTheDocument()
+        expect(proposal(turm.id).getByText('Haus A – Turm')).toBeInTheDocument()
+        expect(proposal(turm.id).getByText('„Haus A – Turm: 9 Obergeschoße, 1 Untergeschoß, Fluchtniveau 25,0 m“')).toBeInTheDocument()
+        expect(proposal(turm.id).getByText(/Baubeschreibung_Testgasse\.pdf, p\. 1 · 5 values found for it/)).toBeInTheDocument()
+        expect(screen.queryByTestId(`profile-building-${turm.id}`)).not.toBeInTheDocument()
+        expect(screen.getByTestId('profile-building-bldg1')).toHaveTextContent('Bauwerk 1')
+        expect(screen.getByTestId('profile-building-bldg2')).toHaveTextContent('Bauwerk 2')
+        expect(screen.queryByTestId('profile-building-bldg3')).not.toBeInTheDocument()      })
+
+      it('takes one over on a yes, and dismisses another, one at a time', async () => {
+        onChangeBuilding.mockResolvedValue('bldg2')
+        setup(PROFILE_PROPOSED_BUILDINGS)
+
+        await userEvent.click(proposal(turm.id).getByRole('button', { name: 'Take over Haus A – Turm as a building' }))
+        expect(onChangeBuilding).toHaveBeenCalledWith({ action: 'confirm', proposalId: turm.id })
+
+        await userEvent.click(proposal(hof.id).getByRole('button', { name: 'Dismiss Haus B – Hofhaus' }))
+        expect(onChangeBuilding).toHaveBeenLastCalledWith({ action: 'dismiss', proposalId: hof.id })
+        expect(onChangeBuilding).toHaveBeenCalledTimes(2)
+      })
+
+      it('shows them to a reader without the controls', () => {
+        setup({ ...PROFILE_PROPOSED_BUILDINGS, canDecide: false, canComplete: false })
+
+        expect(proposal(turm.id).getByText('Haus A – Turm')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /^Take over / })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /^Dismiss / })).not.toBeInTheDocument()
+      })
+    })
   })
 
   describe('the Gebäudeklasse', () => {
@@ -136,7 +180,7 @@ describe('ProfileStep', () => {
       const card = screen.getByTestId('profile-class')
       expect(within(card).getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse 5')
       expect(within(card).getByTestId('profile-class-reason')).toHaveTextContent(
-        'Escape level 18,4 m · 6 storeys above ground · 14 units'
+        'Escape level 18.4 m · 6 storeys above ground · 14 units'
       )
       expect(within(card).queryByRole('button', { name: /Confirm/ })).toBeNull()
     })
@@ -146,21 +190,66 @@ describe('ProfileStep', () => {
       expect(screen.queryByTestId('derivation-unconfirmed-inputs')).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'How was it worked out?' }))
       const working = screen.getByTestId('profile-class-working')
-      expect(working).toHaveTextContent('Fluchtniveau')
-      expect(working).toHaveTextContent('18,4 m · suggestion')
+      expect(working).toHaveTextContent('Escape level')
+      expect(working).toHaveTextContent('18.4 m · suggestion')
       expect(within(working).getByTestId('derivation-unconfirmed-inputs')).toHaveTextContent(
         'Rests on 4 values nobody has confirmed yet.'
       )
     })
 
-    it('switches between Bauwerke, and sends an open class to the questions', async () => {
+    async function workedOutFrom(locale: Locale): Promise<Record<string, string>> {
+      setup(PROFILE_EVERY_INPUT, { locale })
+      await userEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'How was it worked out?' : 'Wie gerechnet?' }))
+      const rows = within(screen.getByTestId('profile-class-working')).getAllByRole('listitem')
+      return Object.fromEntries(
+        rows.map((row) => {
+          const [label, value] = row.querySelectorAll(':scope > span')
+          return [label.textContent ?? '', value.textContent ?? '']
+        })
+      )
+    }
+
+    it('shows every value the class is worked out from in English, never German or a stored token', async () => {
+      const shown = await workedOutFrom('en')
+      expect(shown).toEqual({
+        'Type of structure': 'Building',
+        'Storeys above ground': '4',
+        'Escape level': '9.2 m',
+        'Gross floor area above ground': '1,500 m²',
+        Units: '12',
+        'A unit over 400 m² gross floor area': 'No',
+        'Position of the building': 'Attached',
+        'Fire brigade access from three sides': 'Yes',
+        Uses: 'Residential, Office / administration',
+      })
+      const values = Object.values(shown).join(' | ')
+      expect(values).not.toMatch(/Gebäude|angebaut|freistehend|Wohnen|Büro|\bJa\b|\bNein\b|9,2|1[ .\u202f]500/u)
+      expect(values).not.toMatch(/\b(building|attached|freestanding|residential|office|no|yes|true|false)\b/u)
+    })
+
+    it('keeps the German values in the German UI', async () => {
+      expect(await workedOutFrom('de')).toEqual({
+        'Bauwerkstyp': 'Gebäude',
+        'Anzahl oberirdischer Geschoße': '4',
+        'Fluchtniveau': '9,2 m',
+        'Brutto-Grundfläche der oberirdischen Geschoße': '1.500 m²',
+        'Anzahl Nutzungseinheiten': '12',
+        'Eine Nutzungseinheit über 400 m² BGF': 'Nein',
+        'Gebäudestellung': 'angebaut',
+        'Von mindestens drei Seiten für die Feuerwehr zugänglich': 'Ja',
+        'Nutzungen': 'Wohnen, Büro / Verwaltung',
+      })
+    })
+
+    it('switches between Bauwerke, and opens what is missing for an open class', async () => {
       setup(PROFILE_REVIEW)
       await userEvent.click(screen.getByRole('radio', { name: 'Bauwerk 2' }))
       const card = screen.getByTestId('profile-class-bldg2')
       expect(within(card).getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse still open')
       expect(within(card).getByTestId('profile-class-reason')).toHaveTextContent('Still missing:')
-      await userEvent.click(within(card).getByRole('button', { name: 'Answer the questions' }))
-      expect(onGoTo).toHaveBeenCalledWith('questions')
+      await userEvent.click(within(card).getByRole('button', { name: 'Add what is missing' }))
+      expect(within(screen.getByTestId('profile-gaps')).getAllByRole('button', { name: /^Enter / }).length).toBeGreaterThan(0)
+      expect(onGoTo).not.toHaveBeenCalled()
     })
 
     it('says a confirmed class is confirmed, and offers no confirm again', () => {
@@ -173,6 +262,38 @@ describe('ProfileStep', () => {
       setup(PROFILE_HIGH_RISE)
       expect(screen.getByTestId('profile-class-title')).toHaveTextContent('High-rise')
       expect(screen.getByTestId('profile-class-reason')).toHaveTextContent('OIB-RL 2.3 applies')
+    })
+
+    it('shows the existing building’s class beside the planned one, and which values crossed which limit', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const card = within(screen.getByTestId('profile-class'))
+      expect(card.getByTestId('profile-class-existing-tile')).toHaveTextContent('GK3')
+      expect(card.getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse 4')
+      expect(card.getByTestId('profile-class-from')).toHaveTextContent('Up from GK 3 of the existing building')
+      const reason = card.getByTestId('profile-class-reason')
+      expect(reason).toHaveTextContent('Storeys above ground 3 → 4, limit 3 · Escape level 6.4 m → 9.2 m, limit 7 m')
+    })
+
+    it('names every crossed limit in English, never by the German label of the question', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const reason = screen.getByTestId('profile-class-reason').textContent ?? ''
+      expect(reason).not.toMatch(/Anzahl|Geschoße|Fluchtniveau|Grenze/u)
+    })
+
+    it('still says OIB-RL 2.3 applies when a GK 5 becomes a high-rise, then names the limit crossed', () => {
+      setup(PROFILE_HIGH_RISE_SHIFT)
+      const card = within(screen.getByTestId('profile-class'))
+      expect(card.getByTestId('profile-class-existing-tile')).toHaveTextContent('GK5')
+      expect(card.getByTestId('profile-class-title')).toHaveTextContent('High-rise')
+      expect(card.getByTestId('profile-class-reason')).toHaveTextContent(
+        'OIB-RL 2.3 applies. Escape level 20 m → 23 m, limit 22 m'
+      )
+    })
+
+    it('keeps one tile when the class does not rise', () => {
+      setup(PROFILE_REVIEW)
+      expect(screen.queryByTestId('profile-class-existing-tile')).toBeNull()
+      expect(screen.queryByTestId('profile-class-from')).toBeNull()
     })
   })
 
@@ -222,7 +343,7 @@ describe('ProfileStep', () => {
       expect(chip).toHaveTextContent('OIB-RL 2.3 2023, binding, to check')
       chip.focus()
       expect(await screen.findByTestId('profile-rule-applicability')).toHaveTextContent(
-        'Whether it applies to this project depends on: Fluchtniveau. Once that is known, it shows here.',
+        'Whether it applies to this project depends on: Fluchtniveau. Once that is confirmed, it shows here.',
       )
     })
 
@@ -270,7 +391,7 @@ describe('ProfileStep', () => {
         'oib_edition',
       ])
       expect(screen.queryByTestId('profile-finding-storeys_above_ground@bldg1')).toBeNull()
-      expect(screen.getByTestId('profile-findings-counts')).toHaveTextContent('7 values · 2 by you')
+      expect(screen.getByTestId('profile-findings-counts')).toHaveTextContent('7 values · 2 confirmed')
     })
 
     it('folds the rest by topic behind one link', async () => {
@@ -279,8 +400,29 @@ describe('ProfileStep', () => {
       await userEvent.click(screen.getByRole('button', { name: 'See all 7 values by topic' }))
       const topic = screen.getByTestId('profile-topic-A')
       expect(topic).toHaveTextContent('Projektbasis')
-      expect(within(topic).getByTestId('profile-finding-site_address')).toHaveTextContent('By you')
-      expect(within(topic).getByTestId('profile-finding-project_phase')).toHaveTextContent('Your answer')
+      expect(within(topic).getByTestId('profile-finding-site_address')).toHaveTextContent('confirmed')
+      expect(within(topic).getByTestId('profile-finding-project_phase')).toHaveTextContent('entered by hand')
+    })
+
+    it.each([
+      ['a file, confirmed by the reader', { you: true, name: 'Anna Erste' }, true, 'Baubeschreibung · S. 4', 'von Ihnen bestätigt'],
+      ['a file, confirmed by a colleague', { you: false, name: 'Mia Huber' }, true, 'Baubeschreibung · S. 4', 'von Mia Huber bestätigt'],
+      ['the reader', { you: true, name: 'Anna Erste' }, false, 'von Ihnen eingegeben', null],
+      ['a colleague', { you: false, name: 'Mia Huber' }, false, 'von Mia Huber eingegeben', null],
+    ])('says that a value comes from %s', (_, confirmedBy, fromFile, source, mark) => {
+      const person = { kind: 'person' as const, userId: 'user_x', at: '2026-12-22T09:00:00.000Z' }
+      const groups = PROFILE_REVIEW.groups.map((group) => ({
+        ...group,
+        items: group.items.map((item) =>
+          item.key === 'use_units@bldg1'
+            ? { ...item, state: 'confirmed' as const, confirmedBy, evidence: fromFile ? [person, ...item.evidence] : [person] }
+            : item
+        ),
+      }))
+      setup({ ...PROFILE_REVIEW, groups }, { locale: 'de' })
+      const row = screen.getByTestId('profile-finding-use_units@bldg1')
+      expect(row).toHaveTextContent(source)
+      if (mark) expect(row).toHaveTextContent(mark)
     })
 
     it('asks nothing to be approved row by row: a value is changed or struck out', async () => {
@@ -331,17 +473,60 @@ describe('ProfileStep', () => {
     })
   })
 
-  it('points to the Rückfragen while a contradiction is open, instead of a section of its own', async () => {
-    setup(PROFILE_REVIEW)
+  it('asks a past project’s contradictions in the question round', async () => {
+    setup({ ...PROFILE_REVIEW, mode: 'closing' })
     expect(screen.getByTestId('profile-contradictions')).toHaveTextContent('1 contradiction is still open.')
     await userEvent.click(screen.getByRole('button', { name: 'Resolve it in the questions' }))
     expect(onGoTo).toHaveBeenCalledWith('questions')
-    expect(screen.queryByRole('button', { name: /Use 7 for/ })).toBeNull()
   })
 
-  it('has no contradiction line when none is open', () => {
-    setup(PROFILE_CONFIRMED)
-    expect(screen.queryByTestId('profile-contradictions')).toBeNull()
+  describe('contradictions and gaps', () => {
+    it('settles a contradiction where it stands, with the value the person picks', async () => {
+      setup(PROFILE_REVIEW)
+      const [item] = PROFILE_REVIEW.contradictions
+      const asked = within(screen.getByTestId(`profile-contested-${item.key}`))
+      expect(asked.queryByRole('button', { name: /^Use the choice/ })).toBeNull()
+      await userEvent.click(asked.getAllByRole('radio')[1])
+      await userEvent.click(asked.getByRole('button', { name: /^Use the choice/ }))
+      expect(onDecide).toHaveBeenCalledWith([{ key: item.key, action: 'confirm', alternativeIndex: 0 }])
+    })
+
+    it('asks three at most, the place first, and marks the rest on their rows', async () => {
+      const values = PROFILE_REVIEW.groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested')
+      const contest = (item: Suggestion): Suggestion => ({
+        ...item,
+        state: 'contested',
+        decisive: false,
+        alternatives: [{ value: item.value, evidence: [], recordedAt: '2026-12-22T09:00:00.000Z' }],
+      })
+      const keys = new Set(values.map((item) => item.key))
+      const groups = PROFILE_REVIEW.groups.map((group) => ({ ...group, items: group.items.map((item) => (keys.has(item.key) ? contest(item) : item)) }))
+      const contradictions = groups.flatMap((group) => group.items).filter((item) => item.state === 'contested').reverse()
+      setup({ ...PROFILE_REVIEW, groups, contradictions })
+      const card = screen.getByTestId('profile-contested')
+      const asked = [...card.querySelectorAll('[data-testid^="profile-contested-"]')].map((row) => row.getAttribute('data-testid'))
+      expect(asked).toHaveLength(3)
+      expect(asked[0]).toBe('profile-contested-site_address')
+      expect(card).toHaveTextContent(`${contradictions.length - 3} more contradictions are marked below.`)
+      expect(screen.getAllByRole('button', { name: /see 2 different values/ }).length).toBeGreaterThan(0)
+      expect(screen.queryByTestId('profile-finding-site_address')).toBeNull()
+    })
+
+    it('keeps the gaps folded, and answers one in place', async () => {
+      setup(PROFILE_REVIEW)
+      const gaps = within(screen.getByTestId('profile-gaps'))
+      expect(gaps.queryByRole('listitem')).toBeNull()
+      await userEvent.click(gaps.getByRole('button', { name: 'View' }))
+      await userEvent.click(gaps.getAllByRole('button', { name: /^Enter / })[0])
+      expect(gaps.getByRole('button', { name: /not known/i })).toBeInTheDocument()
+    })
+
+    it('confirms all values only when asked to, and finishes nothing by it', async () => {
+      setup(PROFILE_REVIEW)
+      await userEvent.click(screen.getByTestId('profile-take-all'))
+      expect(onDecide).toHaveBeenCalledTimes(1)
+      expect(onComplete).not.toHaveBeenCalled()
+    })
   })
 
   it('lets a reader look without deciding', () => {
@@ -433,7 +618,7 @@ describe('ProfileStep', () => {
     it('keeps the finish while reading with something found, and says more is coming', () => {
       setup(INTAKE_READING)
       expect(screen.getByTestId('profile-finish')).toBeInTheDocument()
-      expect(screen.getByTestId('profile-findings')).toHaveTextContent(`${PRODUCT_NAME} is still reading. More values will be added.`)
+      expect(screen.getByTestId('profile-findings')).toHaveTextContent(`${PRODUCT_NAME} is still evaluating. More values will be added.`)
     })
   })
 })

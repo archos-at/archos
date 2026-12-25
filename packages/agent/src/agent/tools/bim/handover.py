@@ -37,7 +37,9 @@ MEASURE_PROVENANCE = (
     "method and unit; result.measurements lists the evidence values with the elements they were read from."
 )
 
-SKIPPED_MEASURE_OPERATIONS = frozenset({"view", "draw"})
+SKIPPED_MEASURE_OPERATIONS = frozenset({"view"})
+
+MAX_FILE_BYTES = 3 * 1024 * 1024
 
 _ROW_KEYS = ("rooms", "elements", "results", "entries", "items")
 
@@ -65,7 +67,7 @@ async def keep_query_result(result: dict[str, Any]) -> str:
     model = (result.get("model") or {}).get("filename")
     return await keep_tool_data(
         ToolData(
-            tool="ifc_query",
+            tool="bim_model_query",
             operation=operation,
             about=about,
             content=result,
@@ -89,6 +91,13 @@ async def keep_measure_result(
 ) -> str:
     if not source.get("resolved") or not isinstance(payload, dict) or operation in SKIPPED_MEASURE_OPERATIONS:
         return ""
+    file = payload.get("file")
+    if file and len(file["text"].encode("utf-8")) > MAX_FILE_BYTES:
+        return (
+            f"The file {file['name']} is too large to hand over (at most {MAX_FILE_BYTES // (1024 * 1024)} MB), so it "
+            "was not kept: narrow it with storey or ifc_type."
+        )
+    payload = {key: value for key, value in payload.items() if key != "file"}
     measurements = [{"headline": entry.headline, **entry.to_wire()["measurement"]} for entry in evidence]
     rows, noun = _measure_rows(payload)
     model = (source.get("model") or {}).get("filename")
@@ -97,10 +106,11 @@ async def keep_measure_result(
             tool="ifc_measure",
             operation=f"{operation} {detail}".strip(),
             about=MEASURE_ABOUT.get(operation, MEASURED_ABOUT),
-            content={"payload": payload, "measurements": measurements},
+            content=None if operation == "draw" else {"payload": payload, "measurements": measurements},
             rows=rows,
             row_noun=noun,
             model=str(model) if model else None,
             provenance=MEASURE_PROVENANCE,
+            file=file,
         )
     )

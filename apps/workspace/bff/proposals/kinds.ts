@@ -6,6 +6,7 @@ import { validateProfilePatchVocabulary } from '@/lib/project-profile/intake-voc
 import { folderPathKey } from '@/lib/projects/folders'
 import { MEMORY_WRITE_PERMISSIONS } from '@/lib/projects/service'
 import { applyMemory, applyProjectProfile, noteLabel, type ApplyContext } from './appliers'
+import type { OwnShelfRecord } from './applier-origin'
 import { applyOperation, requireProposableOperation } from './operation-applier'
 import { applyFileOperations, operationLabel, REQUIRED_FIELDS } from './executors'
 import { applyOfficeShelfNorm } from '@/lib/office-shelf/project-norms/move'
@@ -114,17 +115,7 @@ function requireProfileVocabulary(payload: ProjectProfilePayload): void {
 
 export function requireProposable(typed: KindPayload, scope: ProposalScope = 'project'): void {
   if (typed.kind === 'operation') requireProposableOperation(typed.payload)
-  if (scope === 'organization' && !ORGANIZATION_KINDS.has(typed.kind)) {
-    throw new UnprocessableError('This conversation is not in a project. This kind of proposal is made in one.', {
-      reason: 'proposal-needs-project',
-    })
-  }
   if (scope === 'office_shelf') requireOfficeShelfMove(typed)
-  if (typed.kind === 'office_shelf_norm' && scope !== 'project') {
-    throw new UnprocessableError('A norm is suggested for the office shelf from its project', {
-      reason: 'proposal-needs-project',
-    })
-  }
   if (typed.kind === 'file_operation') {
     requireItemFields(typed.payload)
     requireNewFolderTarget(typed.payload)
@@ -158,7 +149,7 @@ export function summaryOf(typed: KindPayload): string {
   }
 }
 
-export type KindApplyContext = Omit<ApplyContext, 'projectId'> & { projectId: string | null }
+export type KindApplyContext = Omit<ApplyContext, 'projectId'> & { projectId: string | null } & OwnShelfRecord
 
 function inProject(context: KindApplyContext): ApplyContext {
   if (!context.projectId) throw new Error('A memory note or a profile change is always made in a project')

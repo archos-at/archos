@@ -10,14 +10,10 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { ModelOpenLink } from '../model-open-link'
 import { formatPropertyValue } from '@/features/bim/lib/format-value'
 import { shortIfcType } from '@/features/bim/lib/model-index'
-import type { BimElementDetail } from '@/features/bim/hooks/use-bim-model'
-import { useModelQuery } from '../../hooks/use-model-query'
+import { useBimElementDetail } from '@/features/bim/chat-card-queries'
 import { useResolvedModel } from '../../hooks/use-resolved-model'
 import { CardShell } from './card-shell'
 import { NoModel } from './no-model'
-
-const pickElement = (payload: Record<string, unknown>) =>
-  payload.element as BimElementDetail | null | undefined
 
 export interface IfcElementCardProps {
   title: string
@@ -43,11 +39,7 @@ export function IfcElementCard({
     ambiguous,
     notReady,
   } = useResolvedModel(projectId, modelFile)
-  const { data: element, isLoading, error } = useModelQuery(
-    model?.id ?? null,
-    { op: 'element', globalId },
-    pickElement
-  )
+  const { data: element, isLoading, error } = useBimElementDetail(model?.id ?? null, globalId)
 
   return (
     <CardShell

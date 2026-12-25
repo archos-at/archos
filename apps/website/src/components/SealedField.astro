@@ -1,0 +1,29 @@
+---
+import { HEIGHT, kept, passing, WIDTH } from '../lib/sealed-field';
+
+interface Props {
+  label: string;
+}
+
+const { label } = Astro.props;
+const frame = { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'xMidYMid slice' };
+---
+
+<div class="sealed" role="img" aria-label={label} data-reveal="draw">
+  {passing().map((d, i) => <svg class="sealed-passing" style={`--stream: ${i}`} {...frame}><path d={d} /></svg>)}
+  <svg {...frame}><path class="sealed-kept" d={kept()} /></svg>
+</div>
+
+<style>
+  .sealed { display: grid; height: clamp(300px, 32vw, 560px); margin-bottom: var(--space-24); overflow: clip; }
+  .sealed svg { grid-area: 1 / 1; display: block; width: 100%; height: 100%; min-height: 0; }
+  .sealed path { fill: none; stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .sealed .sealed-kept { stroke: var(--ink); stroke-width: 1.5; }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .sealed-passing { animation: sealed-pass 1900ms linear calc(var(--stream) * 90ms) backwards; }
+    .sealed.is-pending svg, .sealed.is-instant svg { animation: none; }
+    .sealed.is-pending { opacity: 0; }
+  }
+  @keyframes sealed-pass { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+</style>

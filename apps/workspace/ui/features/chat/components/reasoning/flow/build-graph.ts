@@ -3,23 +3,26 @@ import type { Translator } from '@/i18n'
 import { type RowLinking } from '../WorkList'
 import { quoteQuery } from '../../../lib/work-sentence'
 import {
+  allRows,
   callIdsByDocument,
   isLinked,
+  operationStep,
   prefetchRounds,
   withActionRounds,
   workKind,
   workRounds,
+  type WorkRound,
 } from '../../../lib/work-list'
 import { basisLines, cardForTarget, cardName, openPoints } from '../../../lib/derivation-basis'
 import { isCited, normalizeFileName, type CitedDocument } from '../../../lib/citations'
-import { documentShortName } from '../../../lib/document-names'
-import { FOLDER_TAB_H, type CardLink } from '../SourceCard'
+import { type CardLink } from '../SourceCard'
 import {
   answerDegradations,
   deepResearchCutoff,
   researchTruncation,
 } from '../../../lib/turn-events'
 import { stepNameLabel } from '../../../lib/executed-steps'
+import { fileWorkHeading } from '../../../lib/file-work'
 import {
   retrievalRounds,
   roundFan,
@@ -27,20 +30,17 @@ import {
   type RetrievalRound,
 } from '../../../lib/retrieval-rounds'
 import {
-  HandleSpec,
-  CENTRE_BOTTOM,
-  CENTRE_TOP,
-  CENTRE_OUT,
   FramingData,
   SourceColumnData,
   ColumnSlot,
   FindingsData,
+  FilesData,
   FlowNode,
   RoundData,
 } from './flow-node-data'
-import { GROUPED_MAX_W, FanLayout, packSlots } from './flow-layout'
+import { GROUPED_MAX_W, GUTTER, FanLayout, packSlots } from './flow-layout'
 import { edge, type FlowEdge } from './flow-edges'
-import { LIMIT, limitations, foldSummary } from './flow-labels'
+import { LIMIT, fanName, limitations, foldSummary } from './flow-labels'
 import { roundKind, SpineFolding, GraphInteraction, NO_INTERACTION } from './round-kind'
 
 export interface BuiltGraph {
@@ -69,12 +69,17 @@ const mergeFans = (first: readonly FanCard[], second: readonly FanCard[]): FanCa
   const seen = new Set<string>()
   const out: FanCard[] = []
   for (const slot of [...first, ...second]) {
-    const key = normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key
+    const key = `${normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key}:${slot.connectorId ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(slot)
   }
   return out
+}
+
+const roundWorkLabel = (calls: WorkRound, t: Translator): string => {
+  const step = operationStep(calls)
+  return step ? t(`thinking.stepName.${step}`) : t(`thinking.work.kind.${workKind(calls)}`)
 }
 
 export function buildGraph(
@@ -83,11 +88,11 @@ export function buildGraph(
   layout: FanLayout,
   cards: CitedDocument[],
   folding: SpineFolding = { folded: new Set<number>(), onToggle: () => {} },
-  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps),
+  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps, props.live),
   interaction: GraphInteraction = NO_INTERACTION
 ): BuiltGraph {
-  const work = workRounds(props.steps)
   const live = Boolean(props.live)
+  const work = workRounds(props.steps, live)
   const compact = layout.contentW <= GROUPED_MAX_W
   const { selection } = interaction
   const prefetch = prefetchRounds(props.steps)
@@ -121,9 +126,7 @@ export function buildGraph(
         type: 'fold',
         key: fanKey,
         count: folded.length,
-        names: folded.map((fan) =>
-          documentShortName(fan.card?.fileName ?? fan.name, fan.card?.title ?? fan.title)
-        ),
+        names: [...new Set(folded.map((fan) => fanName(fan, t)))],
         folded,
         live,
         expanded: open,
@@ -162,28 +165,21 @@ export function buildGraph(
 
   const convergeId = hasFindings ? 'findings' : null
 
-  const framingSources: HandleSpec[] = [CENTRE_BOTTOM]
-  const convergeTargets: HandleSpec[] = [CENTRE_TOP]
-
   const framingData: FramingData = {
     label: t('thinking.node.framingTab'),
-    question: props.userQuestion.trim()
-      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
-      : t('thinking.node.framingTitle'),
     escalation: props.escalationReason?.trim()
       ? t('thinking.escalationNarration', { reason: props.escalationReason.trim() })
       : undefined,
-    sources: framingSources,
   }
   const truncationLine = (() => {
     if (!truncation) return undefined
-    if (!truncation.lastTool) {
-      return { before: t('thinking.node.findingsTruncated'), after: '', mono: false }
+    const named = truncation.lastTool ? stepNameLabel(truncation.lastTool, t) : null
+    if (named === null) {
+      return { before: t('thinking.node.findingsTruncated'), after: '' }
     }
-    const named = stepNameLabel(truncation.lastTool, t)
     const template = t('thinking.node.findingsTruncatedStep')
     const [before = '', after = ''] = template.split('{tool}')
-    return { before, step: named ?? truncation.lastTool, after, mono: named === null }
+    return { before, step: named, after }
   })()
   const findingsData: FindingsData | null = hasFindings
     ? {
@@ -195,8 +191,6 @@ export function buildGraph(
         truncation: truncationLine,
         limits:
           limitLines.length > 0 ? { label: t(`${LIMIT}label`), lines: limitLines } : undefined,
-        targets: convergeTargets,
-        source: CENTRE_OUT,
       }
     : null
   const nodes: FlowNode[] = []
@@ -223,7 +217,7 @@ export function buildGraph(
         const own = roundFan(round, cards, props.retrievalLedger)
         const roundCards = i === 0 ? mergeFans(prefetchSlots, own) : own
         const slots = columnSlots(`round-${round.index}`, roundCards)
-        const packed = packSlots(layout.contentW, slots)
+        const packed = packSlots(layout.contentW - GUTTER, slots)
         const folded = folding.folded.has(i)
         return {
           roundCards,
@@ -235,19 +229,16 @@ export function buildGraph(
       })
     : []
 
-  const pushColumns = (ids: string[], packed: FanLayout, slots: ColumnSlot[]) => {
+  const pushColumns = (ids: string[], packed: FanLayout, slots: ColumnSlot[], brief = false) => {
     if (ids.length === 0) return
-    const xOf = (i: number) => packed.fanX + i * (packed.colW + packed.gap)
+    const xOf = (i: number) => GUTTER + i * (packed.colW + packed.gap)
     packed.columns.slice(0, ids.length).forEach((indices, i) => {
       const cards = indices.map((idx) => slots[idx]!)
-      const first = cards[0]
-      const tabbed = first?.type === 'fold' ? !first.expanded : Boolean(first?.fan.card)
       const columnData: SourceColumnData = {
         cards,
-        inTop: tabbed && !packed.grouped ? FOLDER_TAB_H : 0,
-        grouped: packed.grouped,
         groupLabel: t('thinking.sourcesFanOut'),
         live,
+        brief,
         colW: packed.colW,
         onSelect: interaction.onSelect,
         onToggleFold: interaction.onToggleFold,
@@ -283,7 +274,7 @@ export function buildGraph(
           'turn',
           cards.map((card) => ({ key: card.id, card, name: card.fileName ?? card.title }))
         )
-        return { slots, packed: packSlots(layout.contentW, slots) }
+        return { slots, packed: packSlots(layout.contentW - GUTTER, slots) }
       })()
   const columnIds = turnFan ? turnFan.packed.columns.map((_, i) => `col-${i}`) : []
   if (spine) {
@@ -293,18 +284,25 @@ export function buildGraph(
       const documentCount = fan.roundCards.length
       const accounted = props.retrievalLedger?.some((entry) => entry.index === round.index) ?? false
       const calls = work.find((entry) => entry.round === round.index)
+      const stepOpen =
+        interaction.everyStep ||
+        interaction.openSteps.has(i) ||
+        (calls ? allRows(calls).some((row) => isLinked(selection, row.callIds)) : false)
       const roundData: RoundData = {
         label: t('thinking.node.stepTab', { n: i + 1 }),
+        step: i + 1,
         sub: calls
-          ? t(`thinking.work.kind.${workKind(calls)}`)
+          ? roundWorkLabel(calls, t)
           : roundKind(text.length > 0, documentCount, round.tools, t, accounted),
         text,
         actions: actionLabels(round.tools),
         ...(calls ? { calls } : {}),
         compact,
+        live,
+        everyStep: interaction.everyStep,
+        stepOpen,
+        onStepOpenChange: (open) => interaction.onStepOpenChange(i, open),
         linking,
-        targets: [CENTRE_TOP],
-        sources: [CENTRE_BOTTOM],
         foldable: !calls && documentCount > 0,
         folded: fan.folded,
         foldSummary: foldSummary(fan.roundCards, t),
@@ -319,7 +317,7 @@ export function buildGraph(
         position: { x: 0, y: 0 },
         data: roundData as unknown as Record<string, unknown>,
       })
-      pushColumns(fan.ids, fan.packed, fan.slots)
+      pushColumns(fan.ids, fan.packed, fan.slots, Boolean(calls) && !live && !stepOpen)
     })
   } else if (turnFan) {
     pushColumns(columnIds, turnFan.packed, turnFan.slots)
@@ -333,31 +331,41 @@ export function buildGraph(
     })
   }
 
-  if (spine) {
-    edges.push(edge('framing', 'c-bottom', roundIds[0]!, 'c-top'))
-    visible.forEach((_, i) => {
-      const roundId = roundIds[i]!
-      const { ids } = fans[i]!
-      const next = i < visible.length - 1 ? roundIds[i + 1]! : convergeId
-      if (ids.length > 0) {
-        ids.forEach((cid) => edges.push(edge(roundId, 'c-bottom', cid, 'in', 'split')))
-        if (next) ids.forEach((cid) => edges.push(edge(cid, 'out', next, 'c-top', 'merge')))
-      } else if (next) {
-        edges.push(edge(roundId, 'c-bottom', next, 'c-top'))
-      }
-    })
-  } else {
-    const fanFrom = 'framing'
-    if (columnIds.length > 0) {
-      columnIds.forEach((cid) => edges.push(edge(fanFrom, 'c-bottom', cid, 'in', 'split')))
-      if (convergeId)
-        columnIds.forEach((cid) => edges.push(edge(cid, 'out', convergeId, 'c-top', 'merge')))
-    } else if (convergeId) {
-      edges.push(edge(fanFrom, 'c-bottom', convergeId, 'c-top'))
+  const works = props.works ?? []
+  const filesId = works.length > 0 ? 'files' : null
+  if (filesId) {
+    const step = roundIds.length + 1
+    const filesData: FilesData = {
+      label: t('thinking.node.stepTab', { n: step }),
+      step,
+      heading: t(`thinking.files.heading.${fileWorkHeading(works)}`),
+      works,
     }
+    nodes.push({
+      id: filesId,
+      type: 'files',
+      position: { x: 0, y: 0 },
+      data: filesData as unknown as Record<string, unknown>,
+    })
   }
+  const alone = nodes.length === 1
+  if (alone) {
+    framingData.question = props.userQuestion.trim()
+      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
+      : t('thinking.node.framingTitle')
+  }
+  const framed = alone || Boolean(framingData.escalation)
+  if (!framed) nodes.splice(nodes.findIndex((node) => node.id === 'framing'), 1)
 
-  const rows: string[][] = [['framing']]
+  const spineIds = [
+    ...(framed ? ['framing'] : []),
+    ...roundIds,
+    ...(filesId ? [filesId] : []),
+    ...(convergeId ? [convergeId] : []),
+  ]
+  spineIds.slice(1).forEach((id, i) => edges.push(edge(spineIds[i]!, id)))
+
+  const rows: string[][] = framed ? [['framing']] : []
   if (spine) {
     fans.forEach((fan, i) => {
       rows.push([roundIds[i]!])
@@ -366,52 +374,14 @@ export function buildGraph(
   } else if (columnIds.length > 0) {
     rows.push(columnIds)
   }
+  if (filesId) rows.push([filesId])
   if (findingsData) rows.push(['findings'])
 
   return { nodes, edges, rows }
-}
-
-export function sameNodeData(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (typeof a === 'function' && typeof b === 'function') return true
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
-  if (a instanceof Map || b instanceof Map) {
-    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size) return false
-    for (const [key, value] of a) if (!b.has(key) || !sameNodeData(value, b.get(key))) return false
-    return true
-  }
-  if (a instanceof Set || b instanceof Set) {
-    if (!(a instanceof Set && b instanceof Set) || a.size !== b.size) return false
-    for (const value of a) if (!b.has(value)) return false
-    return true
-  }
-  if (a instanceof Date || b instanceof Date) {
-    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
-  }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!(Array.isArray(a) && Array.isArray(b)) || a.length !== b.length) return false
-    return a.every((value, i) => sameNodeData(value, b[i]))
-  }
-  const aFields: Record<string, unknown> = { ...a }
-  const bFields: Record<string, unknown> = { ...b }
-  const keys = Object.keys(aFields)
-  if (keys.length !== Object.keys(bFields).length) return false
-  return keys.every((key) => key in bFields && sameNodeData(aFields[key], bFields[key]))
 }
 
 export function animateFrontier(edges: FlowEdge[], newestRow: readonly string[]): FlowEdge[] {
   if (newestRow.length === 0) return edges
   const frontier = new Set(newestRow)
   return edges.map((e) => (frontier.has(e.target) ? { ...e, animated: true } : e))
-}
-
-export function keepEdgeIdentity(prev: readonly FlowEdge[], next: FlowEdge[]): FlowEdge[] {
-  if (prev.length === 0) return next
-  const prevById = new Map(prev.map((e) => [e.id, e]))
-  const kept = next.map((e) => {
-    const old = prevById.get(e.id)
-    return old && sameNodeData(old, e) ? old : e
-  })
-  const unchanged = kept.length === prev.length && kept.every((e, i) => e === prev[i])
-  return unchanged ? (prev as FlowEdge[]) : kept
 }

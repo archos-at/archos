@@ -12,6 +12,7 @@ import { emptyCounts, recordJobFailure, requesterOf, type JobCounts, type JobSli
 import { getAccessibleDocument } from './access'
 import { internalRead } from './document-reader'
 import { declareDocuments } from '@/lib/files/declaration'
+import { inPool } from '@/lib/utils/in-pool'
 
 export interface ReindexProjectResult {
   projectId: string
@@ -21,18 +22,6 @@ export interface ReindexProjectResult {
 export const REINDEX_SLICE_DOCUMENTS = 200
 
 export const REINDEX_CONCURRENCY = 4
-
-export async function forEachBounded<T>(
-  items: readonly T[],
-  concurrency: number,
-  work: (item: T) => Promise<void>
-): Promise<void> {
-  let next = 0
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (next < items.length) await work(items[next++])
-  })
-  await Promise.all(workers)
-}
 
 export async function reindexProject(
   session: AuthorizedSession,
@@ -63,6 +52,7 @@ export async function reindexProject(
 
 async function readAgainAllowed(session: AuthorizedSession, row: DocumentListRow): Promise<boolean> {
   const doc = await getAccessibleDocument(session, row.id, 'write')
+  if (doc.authoredBy !== 'user' && doc.publishedVersionId === null) return false
   return !IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) && doc.status !== 'quarantined'
 }
 
@@ -80,14 +70,13 @@ export async function runReindexSlice(
 
   const { rows, nextCursor } = await listProjectDocumentPage(payload.projectId, session.organizationId, {
     reader: internalRead('ingest'),
-    authoredBy: 'user',
     cursor: payload.cursor ?? undefined,
     limit: REINDEX_SLICE_DOCUMENTS,
   })
 
   const counts: JobCounts = { ...payload.counts, failedNames: [...payload.counts.failedNames] }
   const allowed: DocumentListRow[] = []
-  await forEachBounded(rows, REINDEX_CONCURRENCY, async (row) => {
+  await inPool(rows, REINDEX_CONCURRENCY, async (row) => {
     try {
       if (await readAgainAllowed(session, row)) allowed.push(row)
       else counts.skipped += 1

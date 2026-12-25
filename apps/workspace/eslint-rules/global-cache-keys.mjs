@@ -12,8 +12,7 @@
  * Platform defaults, an upstream model catalog, the pricing table everybody is
  * billed from. If the value is derived from a tenant's rows, its settings, its
  * members or its documents, it is not global no matter how harmless it looks —
- * that judgement is exactly the one `gotchas.md:36` records somebody getting
- * wrong, and the cached project context came back belonging to another tenant.
+ * that judgement has been wrong once, and the cached project context came back belonging to another tenant.
  *
  * Keys built per organization need no entry: the rule reads the org segment out
  * of the key expression itself.

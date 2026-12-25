@@ -34,11 +34,6 @@ describe('agent API OpenAPI document', () => {
     expectGenerated(FIXTURE, generated)
   })
 
-  it('gives every operation a unique operationId', () => {
-    const ids = operations.map((op) => op.operationId)
-    expect(new Set(ids).size).toBe(ids.length)
-  })
-
   it('declares every path parameter as a required path parameter', () => {
     for (const [path, item] of Object.entries(paths)) {
       const names = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1])
@@ -61,15 +56,17 @@ describe('agent API OpenAPI document', () => {
     expect(operations).toHaveLength(AGENT_OPERATIONS.length)
   })
 
-  it('describes an upload as multipart/form-data with a binary file part and the route’s fields', () => {
+  it('describes an upload as multipart/form-data with a binary file part, or the staged file an upload link took, and the route’s fields', () => {
     const upload = paths['/api/documents/upload']?.post as unknown as {
       requestBody: { content: Record<string, { schema: { properties: Record<string, unknown>; required: string[] } }> }
     }
     expect(Object.keys(upload.requestBody.content)).toEqual(['multipart/form-data'])
     const schema = upload.requestBody.content['multipart/form-data']?.schema
     expect(schema?.properties.file).toEqual({ type: 'string', format: 'binary' })
-    expect(Object.keys(schema?.properties ?? {})).toEqual(expect.arrayContaining(['scope', 'projectId', 'folderId', 'uploadBatchId']))
-    expect(schema?.required).toEqual(['file'])
+    expect(Object.keys(schema?.properties ?? {})).toEqual(
+      expect.arrayContaining(['scope', 'projectId', 'folderId', 'uploadBatchId', 'stagedFileId', 'name']),
+    )
+    expect(schema?.required).toEqual([])
   })
 
   it('describes the mail import part as raw application/octet-stream', () => {

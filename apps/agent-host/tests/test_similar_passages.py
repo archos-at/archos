@@ -59,9 +59,9 @@ OFFICE = "org_similar"
 
 def _scope_headers(scope: list[str], secret: str | None = SECRET) -> dict[str, str]:
     payload = json.dumps({"collectionScope": scope, "organizationId": OFFICE})
-    headers = {"x-grid-request-context": base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")}
+    headers = {"x-request-context": base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")}
     if secret:
-        headers["x-grid-request-context-sig"] = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        headers["x-request-context-sig"] = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
     return headers
 
 
@@ -114,10 +114,12 @@ def _put(
     document_id: str | None = None,
     **metadata,
 ) -> list[str]:
-    from knowledge_layer.vector_store import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import upsert
 
     ids = [str(uuid.uuid4()) for _ in passages]
-    store.upsert(
+    upsert(
+        store,
         scope,
         [
             ChunkRecord(

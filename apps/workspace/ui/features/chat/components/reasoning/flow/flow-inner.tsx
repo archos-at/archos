@@ -3,44 +3,28 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useSlideBelow } from '@/components/motion/slide-below'
 import { cn } from '@/lib/utils'
-import { EDGE_STROKE, type FlowNode, type HandleSpec } from './flow-node-data'
+import { EDGE_STROKE } from './flow-node-data'
 import { nodeTypes } from './flow-nodes'
-import { ROW_GAP, PAD, SHEET_EDGE, FanLayout } from './flow-layout'
-import { stepPath, type FlowEdge, type FlowPoint } from './flow-edges'
-import { BuiltGraph, animateFrontier, keepEdgeIdentity } from './build-graph'
+import { SPINE_Y, ROW_GAP, PAD, SHEET_EDGE, SPINE_X, FanLayout } from './flow-layout'
+import { spinePath, type FlowEdge, type FlowPoint } from './flow-edges'
+import { BuiltGraph, animateFrontier } from './build-graph'
 
 const MIN_HEIGHT = 120
 
 const ARRIVING = 'animate-in fade-in-0 duration-base motion-reduce:animate-none'
 
-type Box = { left: number; top: number; width: number; height: number }
-
-const handleLeft = (node: FlowNode, handleId: string): string => {
-  const data = node.data as { sources?: HandleSpec[]; targets?: HandleSpec[]; source?: HandleSpec }
-  const specs = [...(data.sources ?? []), ...(data.targets ?? []), ...(data.source ? [data.source] : [])]
-  return specs.find((spec) => spec.id === handleId)?.left ?? '50%'
-}
-
-const along = (left: string, width: number): number =>
-  left.endsWith('%') ? (width * Number.parseFloat(left)) / 100 : Number.parseFloat(left) || 0
+type Box = { left: number; top: number }
 
 export function edgeEnds(
   edge: FlowEdge,
-  nodes: ReadonlyMap<string, FlowNode>,
   boxes: ReadonlyMap<string, Box>
 ): { from: FlowPoint; to: FlowPoint } | null {
-  const source = nodes.get(edge.source)
-  const target = nodes.get(edge.target)
   const from = boxes.get(edge.source)
   const to = boxes.get(edge.target)
-  if (!source || !target || !from || !to) return null
-  const inTop =
-    target.type === 'sourceColumn' && edge.targetHandle === 'in'
-      ? ((target.data as { inTop?: number }).inTop ?? 0)
-      : 0
+  if (!from || !to) return null
   return {
-    from: { x: from.left + along(handleLeft(source, edge.sourceHandle), from.width), y: from.top + from.height },
-    to: { x: to.left + along(handleLeft(target, edge.targetHandle), to.width), y: to.top + inTop },
+    from: { x: from.left + SPINE_X, y: from.top + SPINE_Y },
+    to: { x: to.left + SPINE_X, y: to.top + SPINE_Y },
   }
 }
 
@@ -52,8 +36,6 @@ const measureBoxes = (rows: HTMLElement): Map<string, Box> => {
     boxes.set(element.dataset.id, {
       left: row.offsetLeft + element.offsetLeft,
       top: row.offsetTop + element.offsetTop,
-      width: element.offsetWidth,
-      height: element.offsetHeight,
     })
   })
   return boxes
@@ -76,13 +58,10 @@ export const FlowInner: FC<{ built: BuiltGraph; layout: FanLayout; live: boolean
   }, [rows])
 
   const frontierKey = live ? (rows.at(-1) ?? []).join('|') : ''
-  const keptEdgesRef = useRef<FlowEdge[]>([])
-  const renderedEdges = useMemo(() => {
-    const newestRow = frontierKey ? frontierKey.split('|') : []
-    const kept = keepEdgeIdentity(keptEdgesRef.current, animateFrontier(edges, newestRow))
-    keptEdgesRef.current = kept
-    return kept
-  }, [edges, frontierKey])
+  const renderedEdges = useMemo(
+    () => animateFrontier(edges, frontierKey ? frontierKey.split('|') : []),
+    [edges, frontierKey]
+  )
 
   const seen = useRef<{ rows: Set<string>; nodes: Set<string> } | null>(null)
   const previouslySeen = seen.current
@@ -105,12 +84,12 @@ export const FlowInner: FC<{ built: BuiltGraph; layout: FanLayout; live: boolean
     }))
     const next = new Map<string, { d: string; animated: boolean }>()
     for (const edge of renderedEdges) {
-      const ends = edgeEnds(edge, nodeById, boxes)
+      const ends = edgeEnds(edge, boxes)
       const row = rowOf.get(edge.target)
       if (!ends || row === undefined) continue
       const origin = origins[row] ?? { x: 0, y: 0 }
       const shift = (p: FlowPoint) => ({ x: p.x - origin.x, y: p.y - origin.y })
-      next.set(edge.id, { d: stepPath(shift(ends.from), shift(ends.to), edge.type), animated: Boolean(edge.animated) })
+      next.set(edge.id, { d: spinePath(shift(ends.from), shift(ends.to)), animated: Boolean(edge.animated) })
     }
     setPaths((previous) => {
       if (previous.size === next.size && [...next].every(([id, p]) => previous.get(id)?.d === p.d && previous.get(id)?.animated === p.animated)) {
@@ -152,7 +131,6 @@ export const FlowInner: FC<{ built: BuiltGraph; layout: FanLayout; live: boolean
     <div
       style={{
         ['--banner-w' as string]: `${layout.contentW}px`,
-        ['--source-w' as string]: `${layout.colW}px`,
         minHeight: MIN_HEIGHT,
       }}
       className="w-full"
@@ -194,7 +172,7 @@ export const FlowInner: FC<{ built: BuiltGraph; layout: FanLayout; live: boolean
                         d={path.d}
                         fill="none"
                         stroke={EDGE_STROKE}
-                        strokeWidth={1.5}
+                        strokeWidth={1}
                         className={path.animated ? 'reasoning-flow-edge-live' : undefined}
                       />
                     ) : null

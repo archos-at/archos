@@ -1,13 +1,9 @@
-import type { UnzipFileInfo } from 'fflate'
 import { formatBytes } from '@/lib/format'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { stampRelativePath } from './dropped-entries'
-import { unzipNamed, type ZipMember } from './unzip-named'
+import { unzipNamed, type ZipMember } from '@/shared/utils/unzip-named'
+import { MAX_ZIP_ENTRIES, MAX_ZIP_UNPACKED_BYTES, admission, safeSegments } from './zip-admission'
 import { isZipArchive } from './zip-types'
-
-export const MAX_ZIP_ENTRIES = 2000
-
-export const MAX_ZIP_UNPACKED_BYTES = 1024 * 1024 * 1024
 
 export type ZipRefusal = 'unreadable' | 'empty' | 'tooManyFiles' | 'tooLarge'
 
@@ -22,17 +18,6 @@ export interface ZipExpansion {
   notes: ZipNote[]
 }
 
-const JUNK_SEGMENT = /^(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini|\._.*|~\$.*)$/i
-
-function safeSegments(entryName: string): string[] | null {
-  const segments = entryName.replace(/\\/g, '/').split('/').filter((s) => s !== '' && s !== '.')
-  if (segments.some((segment) => segment === '..')) return null
-  return segments
-}
-
-const isJunk = (segments: readonly string[]): boolean =>
-  segments.some((segment) => JUNK_SEGMENT.test(segment))
-
 function rootFor(zipName: string, members: readonly string[][]): string | null {
   const first = members[0]?.[0]
   const sharesOneRoot = members.every((segments) => segments.length > 1 && segments[0] === first)
@@ -42,26 +27,6 @@ function rootFor(zipName: string, members: readonly string[][]): string | null {
 function folderOf(zip: File): string[] {
   const segments = safeSegments(zip.webkitRelativePath ?? '') ?? []
   return segments.slice(0, -1)
-}
-
-interface Admission {
-  admit: (info: UnzipFileInfo) => boolean
-  entries: () => number
-  unpackedBytes: () => number
-}
-
-function admission(): Admission {
-  let entries = 0
-  let unpackedBytes = 0
-  const admit = (info: UnzipFileInfo): boolean => {
-    if (info.name.endsWith('/')) return false
-    const segments = safeSegments(info.name)
-    if (!segments || segments.length === 0 || isJunk(segments)) return false
-    entries += 1
-    unpackedBytes += info.originalSize
-    return entries <= MAX_ZIP_ENTRIES && unpackedBytes <= MAX_ZIP_UNPACKED_BYTES
-  }
-  return { admit, entries: () => entries, unpackedBytes: () => unpackedBytes }
 }
 
 const LIMIT_TEXT: Record<ZipRefusal, string> = {

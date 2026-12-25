@@ -94,7 +94,7 @@ export const ToolbarField = forwardRef<HTMLInputElement, ComponentProps<'input'>
       ref={ref}
       data-slot="toolbar-field"
       className={cn(
-        'border-input bg-input-background text-foreground placeholder:text-muted-foreground h-7 min-w-0 rounded-control border px-2 text-xs tabular-nums outline-none',
+        'border-input bg-input-background text-foreground placeholder:text-muted-foreground h-7 min-w-0 rounded-control border px-2 text-xs tabular-nums',
         'pointer-coarse:h-11 pointer-coarse:text-base',
         FIELD_FOCUS_RING,
         className,
@@ -109,7 +109,7 @@ export function FloatingNote({ className, ...props }: ComponentProps<'p'>): JSX.
     <p
       data-slot="floating-note"
       className={cn(
-        'bg-popover text-muted-foreground flex max-w-full min-w-0 items-center gap-1.5 rounded-surface px-2.5 py-1.5 text-xs shadow-md',
+        'arrives bg-popover text-muted-foreground flex max-w-full min-w-0 items-center gap-1.5 rounded-surface px-2.5 py-1.5 text-xs shadow-md',
         'contrast-more:bg-popover contrast-more:border contrast-more:border-foreground/40 contrast-more:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
         className,
       )}

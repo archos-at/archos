@@ -5,7 +5,7 @@ import { parseDiagramSvg, serializeDiagramSvg } from '@/lib/diagrams/svg'
 import { diagramThemeVariables } from './diagram-palette'
 import { canvasTextMeasure, mapSvg } from './map-svg'
 import type { DiagramModel } from './model'
-import { diagramRendererFor } from './render-diagram'
+import { renderMermaid } from './render-diagram'
 import { useDiagramTheme } from './use-diagram-theme'
 
 export interface RenderedDiagram {
@@ -26,9 +26,7 @@ export async function renderPaperDiagram(source: string, model?: DiagramModel | 
       return serializeDiagramSvg(parseDiagramSvg(mapSvg(model, ink, canvasTextMeasure())).root)
     }
   }
-  const renderer = diagramRendererFor('mermaid')
-  if (!renderer) throw new Error('no mermaid renderer')
-  return renderer({ source, id: freshId(), theme: 'light' })
+  return renderMermaid({ source, id: freshId(), theme: 'light' })
 }
 
 export function useRenderedDiagram(source: string, enabled = true): RenderedDiagram {
@@ -39,12 +37,10 @@ export function useRenderedDiagram(source: string, enabled = true): RenderedDiag
 
   useEffect(() => {
     if (!enabled) return
-    const renderer = diagramRendererFor('mermaid')
-    if (!renderer) return
     let cancelled = false
 
     const draw = async (): Promise<void> => {
-      const screen = await renderer({ source, id: freshId(), theme })
+      const screen = await renderMermaid({ source, id: freshId(), theme })
       if (cancelled) return
       setSvg(screen)
       setFailed(false)
@@ -52,7 +48,7 @@ export function useRenderedDiagram(source: string, enabled = true): RenderedDiag
         setFileSvg(screen)
         return
       }
-      const paper = await renderer({ source, id: freshId(), theme: 'light' })
+      const paper = await renderMermaid({ source, id: freshId(), theme: 'light' })
       if (cancelled) return
       setFileSvg(paper)
     }

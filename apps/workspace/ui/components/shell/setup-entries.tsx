@@ -9,32 +9,40 @@ import { Progress } from '@/components/ui/progress'
 import { useTranslations, type Translator } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { cn } from '@/lib/utils'
-import { setupHref } from './setup-address'
+import { SETUP_RESUME, setupHref } from './setup-address'
 import { useShownSetup, type SetupProgress, type ShownSetup } from './setup-progress'
 
 function useResumeHref({ projectId, progress }: ShownSetup): string {
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  return setupHref(projectId, pathname, searchParams?.toString() ?? null, progress.step)
+  return setupHref(projectId, pathname, searchParams?.toString() ?? null, progress?.step ?? SETUP_RESUME)
 }
 
 export function SetupRailEntry({ projectId }: { projectId: string | null }): JSX.Element | null {
-  const shown = useShownSetup()
-  if (shown === null || shown.projectId !== projectId) return null
+  const shown = useShownSetup(projectId)
+  if (shown === null) return null
   return <RailEntry shown={shown} />
 }
 
 function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const href = useResumeHref(shown)
-  const { progress } = shown
-  const step = tShell(`steps.${progress.step}`)
+  const progress = shown.progress?.start ? null : shown.progress
   return (
     <Link
       href={href}
       scroll={false}
+      data-slot="setup-rail-entry"
       data-testid="setup-rail-entry"
-      aria-label={tShell('entry.aria', { current: progress.position, total: progress.total, step })}
+      aria-label={
+        progress
+          ? tShell('entry.aria', {
+              current: progress.position,
+              total: progress.total,
+              step: tShell(`steps.${progress.step}`),
+            })
+          : tShell('entry.ariaResume')
+      }
       className={cn(
         'hover:bg-hover touch-target mt-3 flex shrink-0 flex-col justify-center gap-1.5 rounded-control px-3 py-2 text-[13px]',
         'transition-colors duration-quick ease-out motion-reduce:transition-none'
@@ -45,12 +53,14 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
           <Sparkles className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{tShell('entry.label')}</span>
         </span>
-        <span className="text-muted-foreground shrink-0 tabular-nums">
-          {tShell('entry.position', { current: progress.position, total: progress.total })}
-        </span>
+        {progress && (
+          <span className="text-muted-foreground shrink-0 tabular-nums">
+            {tShell('entry.position', { current: progress.position, total: progress.total })}
+          </span>
+        )}
       </span>
       <Progress
-        value={Math.round((progress.position / progress.total) * 100)}
+        value={progress ? Math.round((progress.position / progress.total) * 100) : 0}
         aria-hidden
         className="bg-border h-0.5"
       />
@@ -59,7 +69,9 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
 }
 
 export function setupResumeDetails(progress: SetupProgress, tShell: Translator): string[] {
-  const details: string[] = []
+  const details = progress.start
+    ? [tShell('resume.startNote')]
+    : [tShell('resume.position', { current: progress.position, total: progress.total })]
   if (progress.openQuestions > 0) details.push(tShell('resume.questions', { count: progress.openQuestions }))
   if (progress.documents && progress.documents.read < progress.documents.total) {
     details.push(tShell('resume.documents', { read: progress.documents.read, total: progress.documents.total }))
@@ -68,8 +80,8 @@ export function setupResumeDetails(progress: SetupProgress, tShell: Translator):
 }
 
 export function SetupResumeCard({ projectId }: { projectId: string | null | undefined }): JSX.Element | null {
-  const shown = useShownSetup()
-  if (shown === null || !projectId || shown.projectId !== projectId) return null
+  const shown = useShownSetup(projectId)
+  if (shown === null) return null
   return <ResumeCard shown={shown} />
 }
 
@@ -77,21 +89,25 @@ function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const href = useResumeHref(shown)
   const { progress } = shown
-  const details = setupResumeDetails(progress, tShell)
   return (
     <div
       data-testid="setup-resume-card"
-      className="bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface border px-4 py-3 shadow-xs"
+      className={cn(
+        'bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface px-4 py-3 shadow-xs',
+        'md:[body:has([data-slot=sidebar][data-state=expanded]_[data-slot=setup-rail-entry])_&]:hidden'
+      )}
     >
       <div className="min-w-0 flex-1">
         <p className="text-foreground truncate text-sm font-medium">
-          {tShell('resume.paused', { step: tShell(`steps.${progress.step}`) })}
+          {progress?.start ? tShell(`resume.${progress.start}`) : progress ? tShell('resume.paused', { step: tShell(`steps.${progress.step}`) }) : tShell('resume.open')}
         </p>
-        {details.length > 0 && <p className="text-muted-foreground truncate text-[13px]">{details.join(' · ')}</p>}
+        <p className="text-muted-foreground text-pretty text-[13px]">
+          {progress ? setupResumeDetails(progress, tShell).join(' · ') : tShell('resume.openNote')}
+        </p>
       </div>
       <Button asChild size="sm" variant="secondary" className="shrink-0" data-attr="setup-resume-continue">
         <Link href={href} scroll={false}>
-          {tShell('resume.continue')}
+          {tShell(progress?.start ? 'resume.start' : 'resume.continue')}
           <ArrowRight aria-hidden />
         </Link>
       </Button>

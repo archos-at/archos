@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react'
 import { Download } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -9,6 +10,7 @@ import { FittedName } from '@/components/ui/fitted-name'
 import { SectionLabel } from '@/components/ui/section-label'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { AuthorshipLine } from '@/features/documents/chat-card-parts'
+import { LookOfferUnderFile } from '@/features/chat/look-offers'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { useChatStore } from '@/features/chat/store'
 import { useIsMobile } from '@/hooks/use-is-mobile'
@@ -57,6 +59,8 @@ export interface FileDraftCardProps {
 function askForExcel(prompt: string): void {
   useChatStore.getState().setComposerPrefill(prompt)
 }
+
+const LOOK_FORMATS: ReadonlySet<string> = new Set(['word', 'pdf', 'powerpoint', 'excel'])
 
 const FILE_ROW = 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end'
 
@@ -145,7 +149,7 @@ const RemovedDraft: FC<{ name: string; format: string; filing: DraftFiling; focu
       data-removed="true"
       role="group"
       aria-label={`${format}: ${name}`}
-      className={cn(CARD_SHELL, 'gap-1 p-4 outline-none sm:p-5')}
+      className={cn(CARD_SHELL, 'gap-1 p-4 sm:p-5')}
     >
       <SectionLabel>{t('cards.fileDraft.removed')}</SectionLabel>
       <FittedName text={name} lines={2} className="card-title text-muted-foreground" />
@@ -210,8 +214,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
     setSaveOpen(true)
   }
 
+  const canOpen = !life.superseded && Boolean(shownFiled ? filing.href : urls)
   const openFile = () => {
-    if (life.superseded) return
     if (shownFiled) {
       if (filing.href && filing.shownDocumentId && filing.projectId) {
         openFiled({ documentId: filing.shownDocumentId, projectId: filing.projectId, href: filing.href, isMobile })
@@ -238,13 +242,13 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
         onRemoved={() => setJustRemoved(true)}
         className="absolute right-2 top-2"
       />
-      <div className="flex min-w-0 gap-4 pr-8">
+      <div className="flex min-w-0 gap-4 pr-8 phone:gap-3">
         {type.preview !== 'html' && (
           <FileDraftThumbnail
             type={type}
             name={name}
             urls={shownFiled || life.superseded ? null : urls}
-            onOpen={openFile}
+            onOpen={canOpen ? openFile : null}
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -274,15 +278,17 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 >
                   {stateLabel}
                 </motion.span>
-              ) : refused && type.preview !== 'html' ? (
-                <span data-testid="file-draft-refusal">
-                  {type.format === 'csv' ? t('cards.fileDraft.csvNotFileable') : t('cards.fileDraft.notFileable')}
-                </span>
               ) : null}
             </AnimatePresence>
           </p>
         </div>
       </div>
+
+      {refused && type.preview !== 'html' && !life.superseded && !filing.filedKnown && (
+        <p className="card-caption text-muted-foreground" data-testid="file-draft-refusal">
+          {type.format === 'csv' ? t('cards.fileDraft.csvNotFileable') : t('cards.fileDraft.notFileable')}
+        </p>
+      )}
 
       {type.preview === 'html' && !life.superseded && !shownFiled && urls && conversationId && (
         <InlineDraftView title={title} name={name} urls={urls} loadSource={loadDraftSource} />
@@ -335,11 +341,17 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       )}
 
 
-      {filing.error && !saveOpen && (
-        <p className="card-caption text-destructive" role="alert" data-testid="document-draft-error">
-          {filing.error}
-        </p>
-      )}
+      <Arrival>
+        {filing.error && !saveOpen && (
+          <p className="card-caption text-destructive" role="alert" data-testid="document-draft-error">
+            {filing.error}
+          </p>
+        )}
+      </Arrival>
+
+      {LOOK_FORMATS.has(type.format) && !life.superseded ? (
+        <LookOfferUnderFile messageId={props.messageId} path={path} />
+      ) : null}
 
       <DraftConflictNotice filing={filing} />
       <ConfidentialReleaseNotice filing={filing} />

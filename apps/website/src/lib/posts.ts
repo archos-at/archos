@@ -8,11 +8,11 @@ export type { Post } from './post-model';
 
 const includeDrafts = import.meta.env.PUBLIC_INCLUDE_DRAFTS === '1';
 
-async function allPosts(locale: Locale): Promise<Post[]> {
+async function allPosts(locale: Locale, options?: { current?: boolean }): Promise<Post[]> {
   const settings = cmsSettings();
   if (settings) {
     try {
-      const live = await getCmsPosts(settings);
+      const live = await getCmsPosts(settings, options);
       if (live.length > 0) return live.map((p) => fromCms(p, locale)).filter((p): p is Post => p !== undefined);
       console.warn('cms: no published post yet, serving the built-in posts until the import');
     } catch (error) {
@@ -30,12 +30,15 @@ export async function getBlogPosts(locale: Locale, category?: Category): Promise
 
 export type PostLookup = { post: Post } | { redirect: string } | undefined;
 
+/** An address the copy at hand does not have is looked up in the CMS's current posts: it may be seconds old. */
 export async function findPost(locale: Locale, slug: string): Promise<PostLookup> {
-  const posts = await allPosts(locale);
-  const post = posts.find((p) => p.slug === slug);
-  if (post) return { post };
-  const moved = posts.find((p) => p.previousSlugs.includes(slug));
-  return moved ? { redirect: postPath(locale, moved) } : undefined;
+  const lookup = (posts: Post[]): PostLookup => {
+    const post = posts.find((p) => p.slug === slug);
+    if (post) return { post };
+    const moved = posts.find((p) => p.previousSlugs.includes(slug));
+    return moved && { redirect: postPath(locale, moved) };
+  };
+  return lookup(await allPosts(locale)) ?? lookup(await allPosts(locale, { current: true }));
 }
 
 export function formatDate(date: Date, locale: Locale) {

@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { files } from '@/lib/files/client'
 import { homeOf } from '@/lib/files/home'
@@ -22,12 +23,12 @@ function describeError(error: unknown): string {
 export async function deleteSessionCollection(collectionName: string): Promise<ExternalCleanupResult> {
   const url = `${getBackendUrl()}/v1/collections/${encodeURIComponent(collectionName)}`
   try {
-    const probe = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS) })
+    const probe = await agentHostFetch(url, { method: 'GET', signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS) })
     if (probe.status === 404 || probe.status === 503) return { ok: true }
     if (!probe.ok) {
       return { ok: false, reason: `collection probe of ${collectionName} answered ${probe.status}` }
     }
-    const response = await fetch(url, { method: 'DELETE', signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS) })
+    const response = await agentHostFetch(url, { method: 'DELETE', signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS) })
     if (response.ok || response.status === 404) return { ok: true }
     return { ok: false, reason: `collection delete of ${collectionName} answered ${response.status}` }
   } catch (error) {

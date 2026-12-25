@@ -9,6 +9,16 @@ from typing import Any
 
 from qdrant_client import models
 
+from agent.common.door_calls import KNOWLEDGE_SEARCH
+from agent.common.door_calls import door_call
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import quote
+from agent.common.source_kinds import is_office_shelf_collection
+from agent.project_context import get_project_id_from_context
+
+from .folder_words import card_words
+from .folder_words import shared_words
+from .folder_words import words
 from .prefilter import FOLDER_FIELD
 from .prefilter import folder_ancestors
 from .prefilter import folder_key
@@ -29,8 +39,9 @@ logger = logging.getLogger(__name__)
 _FOLDER_NAMESPACE = uuid.UUID("0f6a3c52-7d1e-4b8a-9c2f-5e4d3b2a1f09")
 
 FOLDER_HITS = 3
+FOLDER_CANDIDATES = 12
 _FACTS_EMBEDDED = 8
-_HIT_FIELDS = ["folder_path", "abstract", "status"]
+_HIT_FIELDS = ["folder_path", "abstract", "key_facts", "status"]
 
 
 def folder_point_id(scope: str, folder_path: str) -> str:
@@ -114,27 +125,6 @@ def set_folder_card_status(store: QdrantStore, scope: str, folder_path: str, sta
     )
 
 
-def folder_cards(store: QdrantStore, scopes: Sequence[str]) -> list[dict[str, Any]]:
-    found: list[dict[str, Any]] = []
-    for scope in dict.fromkeys(scopes):
-        if not store.exists(scope):
-            continue
-        offset: Any = None
-        while True:
-            page, offset = store.client.scroll(
-                store.alias(scope),
-                scroll_filter=scope_filter([scope], None, kind="folder"),
-                limit=256,
-                offset=offset,
-                with_payload=True,
-                with_vectors=False,
-            )
-            found.extend(dict(record.payload or {}) for record in page)
-            if offset is None:
-                break
-    return found
-
-
 @dataclass(frozen=True)
 class FolderHit:
     scope: str
@@ -149,40 +139,45 @@ def search_folders(
     scopes: Sequence[str],
     vector: Sequence[float],
     *,
+    query: str,
     folder: str | None = None,
     limit: int = FOLDER_HITS,
 ) -> list[FolderHit]:
     office = [scope for scope in dict.fromkeys(scopes) if physical_for_scope(scope) is Physical.OFFICE]
-    if limit <= 0 or not office or not store.exists(office[0]):
+    question = words(query)
+    if limit <= 0 or not question or not office or not store.exists(office[0]):
         return []
     extra: list[Any] = []
     key = folder_key(folder)
     if key:
         extra.append(models.FieldCondition(key=FOLDER_FIELD, match=models.MatchValue(value=key)))
-    result = store.client.query_points(
+    points = store.query(
         store.alias(office[0]),
-        query=list(vector),
+        list(vector),
         using=DENSE,
         query_filter=ScopeRead(tuple(office), office_for(office)).filter(None, *extra, kind="folder"),
-        limit=limit + (1 if key else 0),
+        limit=FOLDER_CANDIDATES + (1 if key else 0),
         with_payload=[SCOPE_FIELD, *_HIT_FIELDS],
     )
-    hits = []
-    for point in result.points:
-        payload = point.payload or {}
-        path = str(payload.get("folder_path") or "")
-        if not path or (key and folder_key(path) == key):
-            continue
-        hits.append(
-            FolderHit(
-                scope=str(payload.get(SCOPE_FIELD) or ""),
-                folder_path=path,
-                abstract=str(payload.get("abstract") or ""),
-                status=str(payload.get("status") or "fresh"),
-                score=float(point.score),
-            )
-        )
+    hits = [hit for point in points if (hit := _matching(point, question, key)) is not None]
     return hits[:limit]
+
+
+def _matching(point: Any, question: frozenset[str], key: str | None) -> FolderHit | None:
+    payload = point.payload or {}
+    path = str(payload.get("folder_path") or "")
+    if not path or (key and folder_key(path) == key):
+        return None
+    abstract = str(payload.get("abstract") or "")
+    if not shared_words(question, card_words(path, abstract, payload.get("key_facts") or ())):
+        return None
+    return FolderHit(
+        scope=str(payload.get(SCOPE_FIELD) or ""),
+        folder_path=path,
+        abstract=abstract,
+        status=str(payload.get("status") or "fresh"),
+        score=float(point.score),
+    )
 
 
 _ABSTRACT_CHARS = 280
@@ -191,13 +186,20 @@ _ABSTRACT_CHARS = 280
 def render_folder_hits(hits: Sequence[FolderHit], query_hint: str = "…") -> str:
     if not hits:
         return ""
-    lines = ["## Folders that match"]
+    lines = ["Folders that match:"]
     for hit in hits:
         abstract = hit.abstract if len(hit.abstract) <= _ABSTRACT_CHARS else hit.abstract[: _ABSTRACT_CHARS - 1] + "…"
         stale = " (card may be out of date)" if hit.status != "fresh" else ""
-        lines.append(f"Folder: {hit.folder_path} — {abstract or 'no abstract'}{stale}")
-    lines.append(
-        f"A folder is a pointer, not a source: list {hits[0].folder_path} or search inside it "
-        f'("{query_hint}"), and cite the documents you read there.'
+        lines.append(f"folder {named(hit.folder_path, None)}{stale}")
+        if abstract:
+            lines.append(quote(abstract))
+    on_shelf = is_office_shelf_collection(hits[0].scope)
+    search = door_call(
+        KNOWLEDGE_SEARCH,
+        query=query_hint,
+        folder=hits[0].folder_path,
+        shelf="office_shelf" if on_shelf else None,
+        projectId=None if on_shelf else get_project_id_from_context(),
     )
+    lines.append(f"A folder is a pointer, not a source: cite the documents in it.\nSearch in it: {search}")
     return "\n".join(lines)

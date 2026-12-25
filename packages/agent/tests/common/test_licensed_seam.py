@@ -23,7 +23,7 @@ from agent.common.licensed_text import DEFAULT_QUOTE_MAX_CHARS
 from agent.common.licensed_text import LicenceTerms
 from agent.common.licensed_text import QuoteCap
 from agent.common.licensed_text import licence_from_metadata
-from agent.common.licensed_text import licensed_ingest
+from agent.common.licensed_text import licensed_document_scope
 from agent.common.licensed_text import trace_payload
 from agent.common.llm_factory import enforce_chat_request_contract
 
@@ -224,6 +224,10 @@ def _model(wire: Wire, *, streaming: bool, zero_retention: bool = True):
     )
 
 
+def _unquoted(text: str) -> str:
+    return text.replace("\\n> ", "\\n").replace("\n> ", "\n")
+
+
 def _turn_messages(block: str) -> list:
     return [
         SystemMessage(content="Du bist eine Kollegin im Planungsbüro."),
@@ -252,10 +256,10 @@ async def test_licensed_text_reaches_only_the_wire_and_every_reply_is_capped(str
     caplog.set_level(logging.DEBUG)
     wire, recorder, messages, reply = await _turn(licence=TERMS, streaming=streaming)
 
-    assert SHINGLE in _all_text(wire.bodies[0]), "the provider must read the passage inside the call"
-    assert SHINGLE not in recorder.text, "a callback (Langfuse, the runtime's spans) saw the licensed text"
-    assert SHINGLE not in _serialised(messages), "the checkpointed messages hold the text"
-    assert SHINGLE not in caplog.text
+    assert SHINGLE in _unquoted(_all_text(wire.bodies[0])), "the provider must read the passage inside the call"
+    assert SHINGLE not in _unquoted(recorder.text), "a callback (Langfuse, the runtime's spans) saw the licensed text"
+    assert SHINGLE not in _unquoted(_serialised(messages)), "the checkpointed messages hold the text"
+    assert SHINGLE not in _unquoted(caplog.text)
     assert longest_licensed_run(recorder.text) <= CAP
     assert longest_licensed_run(str(reply.content)) <= CAP
     assert licensed_text.CAP_MARKER in reply.content
@@ -267,8 +271,8 @@ async def test_licensed_text_reaches_only_the_wire_and_every_reply_is_capped(str
 async def test_positive_control_an_unmarked_passage_is_seen_by_the_same_recorders():
     wire, recorder, messages, reply = await _turn(licence=None)
 
-    assert SHINGLE in recorder.text
-    assert SHINGLE in _serialised(messages)
+    assert SHINGLE in _unquoted(recorder.text)
+    assert SHINGLE in _unquoted(_serialised(messages))
     assert longest_licensed_run(str(reply.content)) > CAP
 
 
@@ -287,7 +291,7 @@ async def test_with_the_flag_off_the_passage_is_listed_and_no_text_is_sent():
     sent = _all_text(wire.bodies[0])
     assert longest_licensed_run(sent) < licensed_text.SHINGLE_CHARS
     assert licensed_text.WITHHELD_NOTE in sent
-    assert "Page: 12" in sent and "Punkt: 4.3" in sent
+    assert "\n[1] 4.3, p.12\n" in sent
 
 
 async def test_a_reference_from_an_earlier_turn_is_not_expanded():
@@ -324,7 +328,7 @@ def test_the_cap_lets_a_short_quote_through_and_cuts_a_long_one():
     capped = cap.cap_text(f"Zitat: {LICENSED[400:1000]}.")
     assert longest_licensed_run(capped) <= CAP
     assert capped.endswith(f"{licensed_text.CAP_MARKER}.")
-    assert cap.capped_runs == 1
+    assert capped.count(licensed_text.CAP_MARKER) == 1
 
 
 def test_the_cap_matches_across_chunks_and_whitespace_changes():
@@ -386,11 +390,11 @@ def test_a_direct_trace_records_the_turns_licensed_text_capped():
 
 
 def test_a_licensed_ingest_traces_metadata_only_and_the_public_control_its_text():
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         redacted = trace_payload(LICENSED)
     assert SHINGLE not in redacted
     assert json.loads(redacted)["chars"] == len(LICENSED)
-    with licensed_ingest(None):
+    with licensed_document_scope(None):
         assert trace_payload(LICENSED) == LICENSED
 
 
@@ -400,7 +404,7 @@ def test_the_vision_generation_of_a_licensed_page_records_no_text(monkeypatch):
     starts = direct_trace.generation_start_attributes("ingest-vision", model="m", messages=[{"content": LICENSED}])
     traced = json.loads(starts[direct_trace.INPUT_ATTRIBUTE])[0]["content"]
     assert SHINGLE in traced, "positive control: outside the scope the text is traced"
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         starts = direct_trace.generation_start_attributes("ingest-vision", model="m", messages=[{"content": LICENSED}])
         result = direct_trace.generation_result_attributes(
             {"choices": [{"message": {"content": LICENSED}}], "model": "m"}
@@ -423,7 +427,7 @@ async def test_an_unattested_licensed_passage_reaches_no_model_even_with_the_fla
     sent = _all_text(wire.bodies[0])
     assert longest_licensed_run(sent) < licensed_text.SHINGLE_CHARS
     assert licensed_text.UNATTESTED_NOTE in sent
-    assert "Page: 12" in sent and "Punkt: 4.3" in sent, "the reference to the place stays"
+    assert "\n[1] 4.3, p.12\n" in sent, "the reference to the place stays"
     assert longest_licensed_run(recorder.text) < licensed_text.SHINGLE_CHARS
 
 
@@ -436,8 +440,8 @@ def test_an_unattested_licensed_passage_is_not_quoted_in_the_registry():
 def test_the_attestation_counts_only_when_it_is_true():
     assert licence_from_metadata({"licence_class": "licensed"}).ai_processing is False
     assert licence_from_metadata({"licence_class": "licensed", "ai_processing_attested": "true"}).ai_processing is False
-    assert licence_from_metadata({"licence_class": "licensed", "ai_processing_attested": True}).model_readable
-    assert licence_from_metadata({"licence_class": "public_open"}).model_readable
+    assert licence_from_metadata({"licence_class": "licensed", "ai_processing_attested": True}).ai_processing
+    assert not licence_from_metadata({"licence_class": "public_open"}).licensed
 
 
 def _openrouter_call() -> httpx.Response:
@@ -450,9 +454,9 @@ def _openrouter_call() -> httpx.Response:
 
 
 def test_the_ingest_of_an_unattested_licensed_document_calls_no_model():
-    with licensed_ingest(UNATTESTED), pytest.raises(licensed_text.UnattestedLicensedText):
+    with licensed_document_scope(UNATTESTED), pytest.raises(licensed_text.UnattestedLicensedText):
         _openrouter_call()
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         assert _openrouter_call().status_code == 200, "an attested copy is read, and traced as metadata only"
     assert _openrouter_call().status_code == 200, "positive control: outside the scope nothing is refused"
 
@@ -477,7 +481,7 @@ async def test_the_model_reads_the_passage_whole_and_every_call_sends_the_same_b
         end_grounding_capture(token)
 
     first, second = (_all_text(body) for body in wire.bodies)
-    assert _norm(LICENSED) in _norm(first), "the expanded passage is the whole passage"
+    assert _norm(LICENSED) in _norm(_unquoted(first)), "the expanded passage is the whole passage"
     assert first == second
 
 
@@ -565,21 +569,21 @@ def _sent_through(url: str, policy_name: str = "NO_RETENTION_LIMITS") -> dict:
 
 
 def test_inside_a_licensed_scope_an_unpinned_call_is_pinned_to_zero_retention():
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         body = _sent_through("https://openrouter.ai/api/v1/embeddings")
     assert body["provider"]["zdr"] is True
     assert "provider" not in _sent_through("https://openrouter.ai/api/v1/embeddings"), "positive control"
 
 
 def test_inside_a_licensed_scope_a_byok_endpoint_is_refused():
-    with licensed_ingest(TERMS), pytest.raises(licensed_text.UnattestedLicensedText):
+    with licensed_document_scope(TERMS), pytest.raises(licensed_text.UnattestedLicensedText):
         _sent_through("https://llm.example-office.at/v1/embeddings")
     assert _sent_through("https://llm.example-office.at/v1/embeddings") == {"model": "m", "input": "x"}
 
 
 async def test_inside_a_licensed_scope_the_chat_contract_pins_an_unpinned_model():
     wire = Wire()
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         await _model(wire, streaming=False, zero_retention=False).ainvoke([HumanMessage(content="Zusammenfassung")])
     assert json.loads(wire.bodies[0])["provider"]["zdr"] is True
 

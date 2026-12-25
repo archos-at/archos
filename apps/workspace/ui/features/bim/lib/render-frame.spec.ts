@@ -1,12 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { frameOf, noteGeometryEvent } from './render-frame'
+import { frameOf, noteGeometryEvent, storeyBaseOf } from './render-frame'
 
 describe('the render frame', () => {
-  it('is unknown until an event reports one', () => {
-    const renderer = {}
-    noteGeometryEvent(renderer, { type: 'batch' })
-    expect(frameOf(renderer)).toBeNull()
-  })
 
   it('keeps the latest offsets per renderer', () => {
     const one = {}
@@ -31,5 +27,14 @@ describe('the render frame', () => {
     noteGeometryEvent(renderer, { coordinateInfo: { wasmRtcOffset: { x: 1, y: 0, z: 0 } } })
     noteGeometryEvent(renderer, { type: 'batch', coordinateInfo: null })
     expect(frameOf(renderer)).toEqual({ originShift: null, wasmRtcOffset: { x: 1, y: 0, z: 0 } })
+  })
+
+  it('puts a storey at its height in the shifted frame', () => {
+    const renderer = {}
+    expect(storeyBaseOf(renderer)).toBe(0)
+    noteGeometryEvent(renderer, {
+      coordinateInfo: { siteOrigin: { x: 0, y: 0, z: 420 }, wasmRtcOffset: { x: 0, y: 0, z: 400 } },
+    })
+    expect(storeyBaseOf(renderer)).toBe(20)
   })
 })

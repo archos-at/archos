@@ -4,8 +4,7 @@
  * Read/write folder access against a REAL Postgres (ADR-0088, migrations 0111
  * and 0128), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/authz/folder-access.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/authz/folder-access.integration.spec.ts
  *
  * The unit specs prove the rule and that every read path passes the hidden
  * folders on; this proves the SQL that receives them leaves the documents out,
@@ -119,7 +118,6 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     })
     expect(tree.find((entry) => entry.id === folder.structural)).toMatchObject({ accessMode: 'custom', everyoneReads: true })
     expect(tree.find((entry) => entry.id === folder.admin)).toMatchObject({ accessMode: 'inherit', everyoneReads: false })
-    expect(await accessRepo.listProjectDocumentCollections(ORG, projectId)).toHaveLength(3)
   })
 
   it('reads a stale `everyone_reads` on a folder that inherits as nothing', async () => {

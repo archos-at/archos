@@ -3,7 +3,6 @@ import logging
 from typing import Any
 
 from pydantic import Field
-from pydantic import field_validator
 
 from agent.common import get_all_tool_refs
 from agent.common import validate_tool_availability
@@ -47,11 +46,12 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
     max_input_tokens_per_turn: int = Field(
         default=600_000,
         description=(
-            "Cumulative INPUT tokens one turn may spend before synthesis is forced, read off the "
+            "Cumulative UNCACHED input tokens one turn may spend before synthesis is forced, read off the "
             "cost tracker that already meters every call. The bound that protects the person paying, "
             "since rounds no longer do: a round is one decision however many calls it fans out into. "
-            "Sized well above the worst turn measured (~289k prompt tokens over eight calls), because "
-            "a bound that fires on a hard question is a hobble — this one is here to stop a runaway. "
+            "A cached read costs a tenth and grows with every round of a long turn, so counting it "
+            "would stop a deep turn on tokens nobody pays for. Sized well above the worst turn measured "
+            "(~289k prompt tokens over eight calls, cached included): this bound stops a runaway. "
             "0 disables it."
         ),
     )
@@ -75,8 +75,9 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
     card_repair_llm: LLMRef | None = Field(
         default=None,
         description=(
-            "The small model that fixes ONE envelope card the validator refused (`cards/repair.py`) in a "
-            "few thousand tokens. Unset drops such a card, and records it, and turns off `repair_pass`."
+            "The small model for two corrections after the answer: it rewrites one card the validator refused "
+            "(`cards/repair.py`) and, with `repair_pass`, a misremembered quotation. Unset drops such a card, "
+            "and records it, and ships the marked quotation."
         ),
     )
     claim_judge_llm: LLMRef | None = Field(
@@ -91,25 +92,6 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
             "behind `read_file` (ADR-0135). False offers no catalog and no skill read."
         ),
     )
-    skill_allowlist: list[str] = Field(
-        default_factory=list,
-        description="Optional skill-name allowlist; empty = every resolved skill is offered.",
-    )
-    filesystem: FunctionRef | None = Field(
-        default=None,
-        description=(
-            "The `knowledge_retrieval` instance whose scope the filesystem tools read the office's documents "
-            "through (ADR-0133): `read_file` over /project/, /office/, /chat/ and /law/oib/ beside the drafts. "
-            "Unset: the file verbs reach the conversation's drafts alone, as before."
-        ),
-    )
-
-    @field_validator("filesystem", mode="before")
-    @classmethod
-    def _no_filesystem(cls, value: Any) -> Any:
-        if isinstance(value, str) and value.strip().lower() in ("", "null", "none"):
-            return None
-        return value
 
 
 async def _load_tools(config: ResearchAgentConfig, builder: Builder) -> list[Any]:
@@ -127,38 +109,14 @@ async def _load_tools(config: ResearchAgentConfig, builder: Builder) -> list[Any
 async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | None:
     if not config.skills_enabled:
         return None
-    resolver = SkillResolver(agent="researcher")
+    resolver = SkillResolver()
     context = RequestContext.from_context()
     resolved = await asyncio.to_thread(
         resolver.resolve, context.organization_id, project_id=context.project_id, user_id=context.user_id
     )
-    if config.skill_allowlist:
-        allow = set(config.skill_allowlist)
-        resolved = tuple(skill for skill in resolved if skill.name in allow)
     if not resolved:
         return None
-    return SkillRuntime(resolved)
-
-
-def _estate_backend(config: ResearchAgentConfig, builder: Builder) -> Any:
-    if config.filesystem is None:
-        return None
-    from knowledge_layer.estate import EstateBackend
-
-    return EstateBackend(builder.get_function_config(config.filesystem))
-
-
-def _chat_bound(tools: list[Any], config: ResearchAgentConfig, builder: Builder) -> list[Any]:
-    if config.filesystem is None:
-        return tools
-    from knowledge_layer.chat_binding import chat_tools
-
-    search = builder.get_function_config(config.filesystem)
-    return chat_tools(
-        tools,
-        top_k=int(getattr(search, "top_k", 5)),
-        max_per_document=int(getattr(search, "max_chunks_per_document", 0)),
-    )
+    return SkillRuntime(resolved, project_id=context.project_id)
 
 
 @register_function(config_type=ResearchAgentConfig, framework_wrappers=[LLMFrameworkEnum.LANGCHAIN])

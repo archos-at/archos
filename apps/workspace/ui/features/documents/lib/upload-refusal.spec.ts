@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { XhrNetworkError, XhrUploadError } from '@/lib/http/xhr-upload'
 import { mayRetryRefusal, uploadRefusalOf } from './upload-refusal'

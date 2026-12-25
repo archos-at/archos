@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import pytest
-from agent_testing.deep_turn import KB_SOURCE
 from agent_testing.deep_turn import run_deep_turn
 from agent_testing.deep_turn import tool_call
+from agent_testing.grounding import grounding_hit
 from langchain_core.messages import AIMessage
 from langchain_core.messages import AIMessageChunk
 from langchain_core.messages import ToolMessage
@@ -13,10 +13,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
 from agent.citations.uncited_law import law_named_but_uncited
-from agent.common.data_source_registry import populate_from_config
-from agent.common.data_source_registry import reset_registry
 from agent.common.grounding_block import GroundingBlock
-from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import TextMessageContentBody
@@ -25,49 +22,26 @@ from agent.core.deep.middleware.cite import cite_anchor
 from agent.core.live_answer import LiveAnswer
 from agent.turn.answer_stream import MessagesAnswerRelay
 
+pytestmark = pytest.mark.usefixtures("kb_source")
+
 STAIRS = "Die lichte Durchgangshoehe von Treppen muss mindestens 2,10 m betragen."
 RAILS = "Gelaender sind ab einer Absturzhoehe von 60 cm erforderlich."
 OLD_EDITION = "Fluchtwege duerfen hoechstens 40 m lang sein."
 
 
-def _hit(file_name: str, clause: str, body: str) -> GroundingHit:
-    return GroundingHit(
-        citation_key=f"{file_name}, p.12",
-        file_name=file_name,
-        page=12,
-        shelf="base",
-        collection="base_corpus",
-        doc_class="law",
-        display_title="OIB-Richtlinie 4",
-        folder_path=None,
-        clause=clause,
-        score=0.9,
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=None,
-        body=body,
-    )
-
-
 @tool(description="Search the internal knowledge base.")
 def knowledge_search(query: str) -> str:
-    hits = (
-        _hit("oib-rl-4-2023.pdf", "5.1", STAIRS),
-        _hit("oib-rl-4-2023.pdf", "5.2", RAILS),
-        _hit("oib-rl-4-2019.pdf", "5.1", OLD_EDITION),
+    hits = tuple(
+        grounding_hit(file_name=file_name, display_title="OIB-Richtlinie 4", clause=clause, doc_class="law", body=body)
+        for file_name, clause, body in (
+            ("oib-rl-4-2023.pdf", "5.1", STAIRS),
+            ("oib-rl-4-2023.pdf", "5.2", RAILS),
+            ("oib-rl-4-2019.pdf", "5.1", OLD_EDITION),
+        )
     )
     return render_grounding_block(
         GroundingBlock(preamble="Found 3 results.", degraded_banner="", hits=hits, lanes=(), tool="knowledge_search")
     )
-
-
-@pytest.fixture(autouse=True)
-def _kb_source():
-    reset_registry()
-    populate_from_config([KB_SOURCE])
-    yield
-    reset_registry()
 
 
 ANSWER = "Gelaender ab 60 cm [S2]. Treppen mindestens 2,10 m [S1], so schon in der Fassung 2019 [S3]."
@@ -82,10 +56,10 @@ async def test_the_model_reads_turn_wide_ids_and_the_answer_binds_each_passage_i
     turn = await _first_turn(SourceRegistry(), InMemorySaver())
 
     (result,) = [message for message in turn.messages if isinstance(message, ToolMessage)]
-    assert [line for line in result.content.splitlines() if line.startswith("--- ")] == [
-        "--- [S1] ---",
-        "--- [S2] ---",
-        "--- [S3] ---",
+    assert [line for line in result.content.splitlines() if line.startswith("[S")] == [
+        "[S1] 5.1, p.12",
+        "[S2] 5.2, p.12",
+        "[S3] 5.1, p.12",
     ]
     sources = turn.answer_result["verified_sources"]
     assert [(s["number"], s["citation_key"], s["clause"]) for s in sources] == [

@@ -25,10 +25,12 @@ export interface RefilingContext {
   request?: Request
   locale?: Locale
   release?: FilingRelease
+  actingHuman?: false
 }
 
 export interface RefilingInput {
   overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
   changeNote?: string
 }
 
@@ -125,10 +127,12 @@ async function revise(
     ifMatch: input.ifMatch,
     ownVersionId: input.ownVersionId,
     overChanges: input.overChanges,
+    overNewer: input.overNewer,
     changeNote: input.changeNote,
     agentFiledOnly: input.agentFiledOnly,
     options: {
       request: context.request,
+      actingHuman: context.actingHuman,
       origin: {
         conversationId: context.conversationId,
         locale: context.locale ?? AGENT_REFUSAL_LOCALE,
@@ -161,15 +165,16 @@ async function answer(
   }
 }
 
-async function unchangedFiling(
-  context: RefilingContext,
+export async function unchangedFiling(
+  session: AuthorizedSession,
   filed: DraftFiling,
+  draftVersion: number,
   folderNameOf: (folderId: string | null) => Promise<string | null>,
 ): Promise<RefiledDraft> {
-  const document = await getAccessibleDocument(context.session, filed.documentId)
+  const document = await getAccessibleDocument(session, filed.documentId)
   const current =
-    (await findOpenVersion(filed.documentId, context.session.organizationId)) ??
-    (await findPublishedVersion(filed.documentId, context.session.organizationId))
+    (await findOpenVersion(filed.documentId, session.organizationId)) ??
+    (await findPublishedVersion(filed.documentId, session.organizationId))
   return {
     documentId: filed.documentId,
     versionId: current?.id ?? filed.versionId,
@@ -179,7 +184,7 @@ async function unchangedFiling(
     folderName: await folderNameOf(document.folderId),
     outcome: 'unchanged',
     versionNumber: current?.versionNumber ?? null,
-    draftVersion: context.facts.version,
+    draftVersion,
     revisionOf: null,
   }
 }
@@ -193,7 +198,7 @@ export async function refile(
   const revision = filed.kind === 'revision'
   try {
     if (filed.filedAtVersion > 0 && filed.filedAtVersion >= context.facts.version) {
-      return await unchangedFiling(context, filed, folderNameOf)
+      return await unchangedFiling(context.session, filed, context.facts.version, folderNameOf)
     }
     const revised = await revise(
       context,
@@ -221,6 +226,13 @@ export async function fileAsRevision(
     throw new UnprocessableError('A Markdown draft cannot become a Fassung of a person’s document', {
       reason: 'not-fileable',
     })
+  }
+  if (context.actingHuman === false && !source.contentHash) {
+    throw new UnprocessableError(
+      `This draft does not record which version of ${source.name} it was made from, so it cannot become its Fassung. ` +
+        `Read ${source.name} again, make the draft anew from what you read, and file that draft as a revision.`,
+      { reason: 'source-version-unknown', next: 'reread-source', documentId: source.documentId },
+    )
   }
   const revised = await revise(
     context,

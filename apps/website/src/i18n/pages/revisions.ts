@@ -1,5 +1,5 @@
 const de = {
-  title: 'Planstände vergleichen',
+  title: 'Planstände vergleichen mit KI',
   description:
     'Zwei Fassungen eines Plans nebeneinander, überlagert oder per Wischen. {name} markiert, was sich geändert hat, und sagt es in Worten.',
   hero: {
@@ -69,9 +69,9 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'Comparing plan revisions',
+  title: 'Compare drawing revisions with AI',
   description:
-    'Two revisions of a plan side by side, overlaid or with a swipe. {name} marks what changed and says it in words.',
+    'Two revisions of a drawing side by side, overlaid or with a swipe. {name} marks what changed and says it in words.',
   hero: {
     title: 'Comparing plan revisions.',
     text: 'Every new revision changes something. {name} shows what: side by side, overlaid or with a swipe, and on request marked on the plan.',

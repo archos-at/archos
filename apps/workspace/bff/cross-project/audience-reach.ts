@@ -16,7 +16,6 @@ export interface AudienceReach {
   projects: Project[]
   restrictedFolders: boolean
   version: number | null
-  ownProjectId: string | null
 }
 
 function otherReaders(createdBy: string | null, grantees: readonly string[], askerId: string): string[] {
@@ -34,12 +33,21 @@ async function everyoneOpens(organizationId: string, people: readonly string[], 
   return true
 }
 
+export async function askedInProject(organizationId: string, conversationId: string): Promise<string | null> {
+  return (await readConversationRow(organizationId, conversationId)).projectId
+}
+
 export async function audienceReach(session: AuthorizedSession, conversationId: string): Promise<AudienceReach> {
   const [audience, chat] = await Promise.all([
     readConversationRow(session.organizationId, conversationId),
     listChatProjects(session, 'newest'),
   ])
   return reachOver(session, conversationId, audience, chat)
+}
+
+export async function personReach(session: AuthorizedSession): Promise<AudienceReach> {
+  const reach = otherProjectsOf('external', null, true)
+  return { projects: await listChatProjects(session, 'newest'), restrictedFolders: reach.restrictedFolders, version: null }
 }
 
 export async function audienceReachAmong(
@@ -58,18 +66,17 @@ async function reachOver(
   chat: readonly Project[]
 ): Promise<AudienceReach> {
   const version = audience.version
-  const ownProjectId = audience.projectId
   const reach = otherProjectsOf('chat', conversationId, isSoloAudience(audience, session.userId))
-  if (reach.reach === 'chat-projects') return { projects: [...chat], restrictedFolders: reach.restrictedFolders, version, ownProjectId }
+  if (reach.reach === 'chat-projects') return { projects: [...chat], restrictedFolders: reach.restrictedFolders, version }
   const closed = chat.filter((project) => isProjectClosed(project))
   const others = otherReaders(audience.createdBy, audience.grantees, session.userId)
   if (audience.visibility !== 'private' || others.length > REACH_MAX_OTHER_READERS) {
-    return { projects: closed, restrictedFolders: reach.restrictedFolders, version, ownProjectId }
+    return { projects: closed, restrictedFolders: reach.restrictedFolders, version }
   }
   const kept: Project[] = []
   for (const project of chat) {
     if (project.id === audience.projectId) continue
     if (isProjectClosed(project) || (await everyoneOpens(session.organizationId, others, project.id))) kept.push(project)
   }
-  return { projects: kept, restrictedFolders: reach.restrictedFolders, version, ownProjectId }
+  return { projects: kept, restrictedFolders: reach.restrictedFolders, version }
 }

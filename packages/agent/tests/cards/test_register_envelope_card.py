@@ -1,19 +1,15 @@
 from __future__ import annotations
 
-import io
 import json
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.door import DoorTransport
 from jsonschema import Draft202012Validator
 from jsonschema import FormatChecker
 
 import agent.project_context as pc
-from agent.cards.catalog import render_card_details
 from agent.cards.model_cards import REFUSED_CONFINED
 from agent.cards.model_cards import register_answer_card
 from agent.cards.model_cards import validate_model_card
@@ -55,22 +51,7 @@ CALCULATION = {
 }
 
 
-class Transport:
-    def __init__(self, *answers: Any) -> None:
-        self.answers = list(answers)
-        self.requests: list[urllib.request.Request] = []
-
-    def bodies(self) -> list[dict[str, Any]]:
-        return [json.loads(request.data) for request in self.requests]
-
-    def __call__(self, request: urllib.request.Request, timeout: float) -> Any:
-        self.requests.append(request)
-        answer = self.answers.pop(0)
-        if isinstance(answer, int):
-            raise urllib.error.HTTPError(request.full_url, answer, "refused", {}, io.BytesIO(b"{}"))
-        response = MagicMock()
-        response.__enter__.return_value.read.return_value = json.dumps(answer).encode("utf-8")
-        return response
+Transport = DoorTransport
 
 
 def _created(proposal_id: str) -> dict[str, str]:
@@ -113,7 +94,7 @@ async def _finish(*cards: dict[str, Any]) -> str:
 
 def _contract_errors(body: dict[str, Any]) -> list[str]:
     schema = json.loads(PROPOSALS_SCHEMA.read_text(encoding="utf-8"))
-    request = {**schema["$defs"]["InternalProposalRequest"], "$defs": schema["$defs"]}
+    request = {**schema["$defs"]["CreateProposalRequest"], "$defs": schema["$defs"]}
     return [e.message for e in Draft202012Validator(request, format_checker=FormatChecker()).iter_errors(body)]
 
 
@@ -124,15 +105,15 @@ class TestAnOpenTurn:
 
         (body,) = fake.bodies()
         assert _contract_errors(body) == []
+        assert [(call["name"], call["input"]["act"]) for call in fake.calls()] == [("proposal-change", "create")]
+        assert fake.requests[0].get_header("X-answer-message-id") == answer_message_id(CONVERSATION, USER_MESSAGE)
         assert body == {
-            "op": "create",
             "kind": "project_profile",
             "payload": {
                 "title": PATCH["title"],
                 "rationale": PATCH["rationale"],
                 "patch": PATCH["patch"],  # the preview is neither rendered nor recorded
             },
-            "answerMessageId": answer_message_id(CONVERSATION, USER_MESSAGE),
             "originCardIndex": 0,
         }
         (card,) = registry.snapshot()
@@ -178,10 +159,9 @@ class TestAnOpenTurn:
         await register_answer_card(registry, validated)
 
         first, second = fake.bodies()
-        assert (first["answerMessageId"], first["originCardIndex"]) == (
-            second["answerMessageId"],
-            second["originCardIndex"],
-        )
+        answers = [request.get_header("X-answer-message-id") for request in fake.requests]
+        assert answers[0] == answers[1] == answer_message_id(CONVERSATION, USER_MESSAGE)
+        assert first["originCardIndex"] == second["originCardIndex"]
         (card,) = registry.snapshot()
         assert card["proposal_id"] == FIRST
 
@@ -239,6 +219,3 @@ class TestTheIdIsNeverTheModels:
 
         (card,) = registry.snapshot()
         assert "proposal_id" not in card
-
-    def test_the_shape_the_model_is_taught_has_no_such_field(self):
-        assert "proposal_id" not in render_card_details(["project_profile_patch"])

@@ -34,7 +34,6 @@ export interface ListingPageArrival<Row, Body> {
 export interface ListingReadOptions<Row, Body> {
   maxPages?: number
   fetcher?: typeof fetch
-  from?: { cursor: string; pagesRead: number }
   onPage?: (page: ListingPageArrival<Row, Body>) => void
 }
 
@@ -44,13 +43,13 @@ function withCursor(url: string, cursor: string): string {
 
 export async function fetchListingPages<Row, Body extends ListingPage<Row> = ListingPage<Row>>(
   url: string,
-  { maxPages = MAX_LISTING_PAGES, fetcher = fetch, from, onPage }: ListingReadOptions<Row, Body> = {},
+  { maxPages = MAX_LISTING_PAGES, fetcher = fetch, onPage }: ListingReadOptions<Row, Body> = {},
 ): Promise<DrainedListing<Row, Body>> {
   url = withLargestPage(url)
   let first: Body | null = null
   const documents: Row[] = []
-  let cursor: string | null = from?.cursor ?? null
-  for (let page = from?.pagesRead ?? 0; page < Math.max(1, maxPages); page++) {
+  let cursor: string | null = null
+  for (let page = 0; page < Math.max(1, maxPages); page++) {
     const response = await fetcher(cursor ? withCursor(url, cursor) : url)
     if (!response.ok) throw new ListingFetchError(response.status)
     const body = (await response.json()) as Body

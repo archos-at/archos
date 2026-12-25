@@ -12,8 +12,8 @@
 #   postgres     - PostgreSQL for jobs and checkpoints
 #
 # One backend image runs as four processes (ADR-0082). The frontend reaches the
-# api role with BACKEND_URL for every HTTP call, and the chat role with
-# BACKEND_CHAT_URL for the WebSocket alone.
+# api role with BACKEND_URL for every other HTTP call, and the chat role with
+# BACKEND_CHAT_URL for the WebSocket and a design system's sample files.
 #
 # Build targets (backend only):
 #   dev     - Development build (includes CLI)
@@ -89,8 +89,8 @@ services:
       # Stateless chat tier via the Dragonfly pub/sub conversation bus (ADR-0028).
       # On by default; fails open to local delivery. Set to 0 to opt out.
       CONVERSATION_BUS: ${CONVERSATION_BUS:-${GRID_CONVERSATION_BUS:-1}}
-      # Project Memory: the `remember` tool writes via the frontend's internal
-      # API (single-writer separation — the backend never touches app).
+      # The agent reaches the frontend's internal API and the MCP door here
+      # (single-writer separation — the backend never touches app).
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
       INTERNAL_API_TOKEN: &internal-api-token ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # The file service (apps/files): every read of an office's document and
@@ -98,22 +98,16 @@ services:
       # organization, the second as `platform`. No Python process holds an
       # object-store credential.
       FILES_URL: ${FILES_URL:-http://files:8700}
-      # The agent's own token to it, which reaches only the routes the agent reads and writes by.
-      FILES_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_GRANT_TOKEN: ${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
-      # The two addresses of the object store, and no key to it: a URL this tier
-      # is handed must point at one of them (agent_host/object_store_url.py).
-      SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
-      SEAWEED_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
       # Every role talks to ONE Qdrant over HTTP (the `qdrant` service below,
       # ADR-0115): the chat and api roles read and write the same collections,
       # and the file service writes what they read. The backend keeps no files:
       # the base corpus is in the file service and a table (ADR-0082).
       QDRANT_URL: &qdrant-url ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
       QDRANT_API_KEY: &qdrant-api-key ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
-      # Research jobs (ADR-0021) are claimed from Postgres by the `agent-worker`
-      # service below: the chat role submits one, the api role streams and cancels it.
-      # Encrypts DB-claimed job payloads at rest (AES-256-GCM). Empty = plaintext
+      # Background agent jobs run in the `agent-worker` service below (ADR-0150):
+      # the chat role submits one, the api role streams and cancels it.
+      # Encrypts job payloads at rest (AES-256-GCM). Empty = plaintext
       # (a one-time warning is logged); acceptable on a single trusted node. Set a
       # base64 32-byte key to encrypt: `openssl rand -base64 32`.
       JOB_PAYLOAD_KEK: ${JOB_PAYLOAD_KEK:-${GRID_JOB_PAYLOAD_KEK:-}}
@@ -208,10 +202,9 @@ services:
     restart: unless-stopped
 
   agent-worker:
-    # Research jobs (ADR-0021), the docker-compose mirror of the Kubernetes
+    # Background agent jobs (ADR-0150), the docker-compose mirror of the Kubernetes
     # Deployment in deploy/pulumi/src/app/agent-worker.ts: the backend image as
-    # PROCESS_ROLE=worker claims jobs from Postgres (FOR UPDATE SKIP LOCKED) and
-    # reads and writes the shared Qdrant. No web port.
+    # PROCESS_ROLE=worker, which reads and writes the shared Qdrant. No web port.
     image: ${BACKEND_IMAGE:-backend:local}
     build:
       context: ../..
@@ -552,7 +545,7 @@ services:
 
   # One-shot audit-schema reconciler, and the compose half of what the
   # Kubernetes Job `grid-app-audit-schemas` does (deploy/pulumi/src/app/
-  # audit-schemas-job.ts). WorkOS validates every emitted Audit Log event
+  # workos-authz-jobs.ts). WorkOS validates every emitted Audit Log event
   # against the schema registered for its action and rejects the event when
   # there is none — or when the registered one has the wrong targets or
   # metadata keys, which is the same rejection.
@@ -634,13 +627,12 @@ services:
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # Every byte an office stores, and every reading of it, goes through the file service.
       - FILES_URL=${FILES_URL:-http://files:8700}
-      - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       - FILES_SIGNING_KEY=${FILES_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr}  # pragma: allowlist secret (local compose default)
       - FILES_GRANT_TOKEN=${FILES_GRANT_TOKEN:-files-grant-dev-token}  # pragma: allowlist secret (local compose default)
       # The file service's own token, which the routes it calls accept beside INTERNAL_API_TOKEN.
       - FILES_CALLBACK_TOKEN=${FILES_CALLBACK_TOKEN:-files-callback-dev-token}  # pragma: allowlist secret (local compose default)
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
-      # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
+      # enabled here (see bff/projects/agent-memory.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}
       # Admin token for the backend's /v1/admin/oib/* endpoints (must match
       # chat). Powers the platform-owner base-knowledge management UI.
@@ -689,7 +681,6 @@ services:
       - FILE_UPLOAD_ACCEPTED_TYPES=${FILE_UPLOAD_ACCEPTED_TYPES:-.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf}
       - FILE_UPLOAD_MAX_SIZE_MB=${FILE_UPLOAD_MAX_SIZE_MB:-}
       - FILE_UPLOAD_MAX_FILE_COUNT=${FILE_UPLOAD_MAX_FILE_COUNT:-}
-      - FILE_EXPIRATION_CHECK_INTERVAL_HOURS=${FILE_EXPIRATION_CHECK_INTERVAL_HOURS:-}
       # Address search in the project dialog (ADR-0151): off unless set (ADR-0159).
       # komoot's public Photon is https://photon.komoot.io; it receives every keystroke.
       - GEOCODER_URL=${GEOCODER_URL-}
@@ -813,7 +804,7 @@ services:
       - app
 
   bff-jobs:
-    # The BFF's background pool (ADR-0079): the frontend image, internal only.
+    # The BFF's background pool (ADR-0150): the frontend image, internal only.
     # `workers/jobs/index.js` supervises the BFF (`node server.js`) and a claim
     # loop that takes jobs from bff_job_queue fairly across organizations and
     # has that BFF run them a bounded slice at a time, so a job survives a
@@ -882,7 +873,6 @@ services:
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # A purged project's and chat's files are forgotten by the file service.
       - FILES_URL=${FILES_URL:-http://files:8700}
-      - FILES_TOKEN=${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
       - FILES_SIGNING_KEY=${FILES_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr}  # pragma: allowlist secret (local compose default)
       - WORKOS_API_KEY=${WORKOS_API_KEY}
       - PURGER_POLL_INTERVAL_MS=${PURGER_POLL_INTERVAL_MS:-60000}
@@ -961,7 +951,12 @@ services:
     #     lets a conversion in flight at `docker compose up` finish.
     #   - --libreoffice-auto-start: start soffice at boot so the first upload
     #     does not pay its cold start inside the 120s budget.
-    image: gotenberg/gotenberg:8.37.0-libreoffice
+    # The image is the stock one with the brand default's faces installed
+    # (deploy/gotenberg/Dockerfile), so a draft that names General Sans renders in it.
+    image: ${GOTENBERG_IMAGE:-gotenberg:local}
+    build:
+      context: ../../packages/document-design/default/fonts
+      dockerfile: ../../../../deploy/gotenberg/Dockerfile
     command:
       [
         "gotenberg",
@@ -1011,7 +1006,7 @@ services:
     #   - Healthy only while clamd answers and its signatures are younger than
     #     48 hours: the Kubernetes readiness check, `$` doubled for Compose, and
     #     the age past which the BFF refuses every scan.
-    image: clamav/clamav:1.5.5@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     profiles: [malware-scan]
     environment:
       - FRESHCLAM_CHECKS=12
@@ -1044,8 +1039,6 @@ services:
       FILES_DATABASE_URL: ${FILES_DATABASE_URL:-postgresql://files:files_dev@postgres:5432/files}  # pragma: allowlist secret (local compose default, the role init-db.sql makes)
       # What it shows the BFF and the api role; never INTERNAL_API_TOKEN, which passes every internal route.
       FILES_CALLBACK_TOKEN: ${FILES_CALLBACK_TOKEN:-files-callback-dev-token}  # pragma: allowlist secret (local compose default)
-      FILES_WEB_TOKEN: ${FILES_WEB_TOKEN:-files-web-dev-token}  # pragma: allowlist secret (local compose default)
-      FILES_AGENT_TOKEN: ${FILES_AGENT_TOKEN:-files-agent-dev-token}  # pragma: allowlist secret (local compose default)
       FILES_CALLER_KEY: ${FILES_CALLER_KEY:-IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE}
       FILES_S3_ENDPOINT: http://seaweedfs:8333
       FILES_S3_BUCKET: ${SEAWEED_BUCKET:-grid-documents}
@@ -1302,8 +1295,8 @@ services:
   #
   # WHAT DOES **NOT** WORK LOCALLY, and it is the interesting half: nothing
   # sends it any traces. The backend's OTLP exporter is gated on
-  # OTEL_EXPORTER_OTLP_ENDPOINT, which compose deliberately leaves unset
-  # (ADR-0029), and there is no OTel Collector here to fan out from. This
+  # OTEL_EXPORTER_OTLP_ENDPOINT, which compose deliberately leaves unset,
+  # and there is no OTel Collector here to fan out from. This
   # profile exists to develop against the Langfuse UI and API — dashboards,
   # prompt management, the schema — not to reproduce the ingestion path. Point
   # a local `nat run` at it directly if you need spans.
@@ -1369,7 +1362,7 @@ services:
     # migrates in stages (kubernetes.md §9b, "Upgrading to Langfuse v4").
     # Pinned to the version the Pulumi digests carry (deploy/pulumi/src/config/langfuse.ts);
     # web and worker must stay on the same one, so bump the two lines together.
-    image: ghcr.io/langfuse/langfuse:4.91.0
+    image: ghcr.io/langfuse/langfuse:4.96.0
     profiles: [langfuse]
     ports:
       - "3100:3000" # 3000 is taken by the frontend
@@ -1438,7 +1431,7 @@ services:
     restart: unless-stopped
 
   langfuse-worker:
-    image: ghcr.io/langfuse/langfuse-worker:4.91.0
+    image: ghcr.io/langfuse/langfuse-worker:4.96.0
     profiles: [langfuse]
     environment:
       DATABASE_URL: postgresql://langfuse_app:langfuse_dev@postgres:5432/langfuse  # pragma: allowlist secret (compose dev default, fixed by init-db.sql)
@@ -1490,7 +1483,7 @@ services:
   # image's seed; local only). Create an API token under Settings -> API Tokens
   # and put it in deploy/.env as HATCHET_CLIENT_TOKEN, with the other three
   # HATCHET_CLIENT_* lines from deploy/.env.example: every app service reads
-  # deploy/.env through `env_file`. docs/deployment/hatchet.md has the rest.
+  # deploy/.env through `env_file`.
   hatchet-postgres:
     image: postgres:16-alpine
     profiles: [hatchet]
@@ -1556,7 +1549,7 @@ services:
   #
   # Admin panel: http://localhost:3100/admin (admin@example.com / local-admin-password;
   # local only). The website reads it with CMS_URL=http://localhost:3100 and
-  # CMS_API_KEY=local-website-key (apps/website/README.md, "Blog").
+  # CMS_API_KEY=local-website-key.
   cms-postgres:
     image: postgres:16-alpine
     profiles: [cms]

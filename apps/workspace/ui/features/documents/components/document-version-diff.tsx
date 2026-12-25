@@ -11,6 +11,8 @@ import { DIFF_MAX_ROWS, diffVersionText, type DiffRow } from '@/lib/documents/ve
 export interface DocumentVersionDiffProps {
   from: { versionNumber: number; content: string }
   to: { versionNumber: number; content: string }
+  /** A content was cut short, so what follows it was never looked at. */
+  startsOnly?: boolean
   className?: string
 }
 
@@ -22,7 +24,7 @@ const ROW_STYLES = {
 
 const MARKERS = { added: '+', removed: '−', context: ' ' } as const
 
-export function DocumentVersionDiff({ from, to, className }: DocumentVersionDiffProps): JSX.Element {
+export function DocumentVersionDiff({ from, to, startsOnly = false, className }: DocumentVersionDiffProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const diff = useMemo(() => diffVersionText(from.content, to.content), [from.content, to.content])
 
@@ -50,7 +52,7 @@ export function DocumentVersionDiff({ from, to, className }: DocumentVersionDiff
 
       {diff.identical ? (
         <p className="text-muted-foreground text-[11px]" data-testid="document-version-diff-identical">
-          {t('lifecycle.versions.diff.identical')}
+          {t(startsOnly ? 'lifecycle.versions.diff.identicalStarts' : 'lifecycle.versions.diff.identical')}
         </p>
       ) : (
         <ol
@@ -61,6 +63,12 @@ export function DocumentVersionDiff({ from, to, className }: DocumentVersionDiff
             <DiffRowItem key={index} row={row} t={t} />
           ))}
         </ol>
+      )}
+
+      {startsOnly && (
+        <p className="text-muted-foreground text-[11px]" data-testid="document-version-diff-starts-only">
+          {t('lifecycle.versions.diff.startsOnly')}
+        </p>
       )}
 
       {diff.truncated && (

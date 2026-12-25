@@ -22,7 +22,6 @@ const BASELINE: readonly string[] = [
   'assignment-candidate-list',
   'assignment-list',
   'bim-check-list',
-  'bim-model-list',
   'conversation-mention-candidate-list',
   'deletion-list',
   'document-role-list',
@@ -31,7 +30,7 @@ const BASELINE: readonly string[] = [
   'hold-list',
   'inbox-unread-anchor-list',
   'office-conventions-list',
-  'office-shelf-folder-list',
+  'organization-invitation-list',
   'organization-llm-credential-list',
   'organization-member-list',
   'organization-model-config-version-list',
@@ -41,7 +40,6 @@ const BASELINE: readonly string[] = [
   'platform-profiler-conversation-list',
   'platform-skill-category-list',
   'platform-skill-list',
-  'project-folder-list',
   'project-list',
   'project-same-address-list',
   'project-upload-list',
@@ -56,6 +54,10 @@ const BASELINE: readonly string[] = [
 
 describe('list operations page', () => {
   it('take limit and cursor, except the shrinking baseline', () => {
-    expect(unpaged()).toEqual([...BASELINE].sort())
+    expect(
+      unpaged(),
+      'A `-list` operation takes `limit` and `cursor`. Add both to its query, or name it `-get` when it answers one ' +
+        'bounded object. BASELINE only shrinks: delete a name that is paged now, never add one.',
+    ).toEqual([...BASELINE].sort())
   })
 })

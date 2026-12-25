@@ -5,21 +5,20 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { documentDisplayName, validateDocumentName } from '@/lib/documents/display-name'
-import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { listProjectDocuments, DOCUMENT_LIST_LIMIT } from '@/lib/documents/repository'
-import { folderOfSource } from '@/lib/documents/agent-folder'
+import { agentDestination } from '@/lib/documents/agent-folder'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import type { DocumentListRow } from '@/lib/documents/repository'
 import { findConversationInOrg } from './repository'
-import { readDraftFacts, type DraftFacts } from './draft-preview'
+import { listDraftPathsInBackend } from './draft-backend'
+import { readConversationDraft, readDraftFacts, type ConversationDraftPreview, type DraftFiling } from './draft-preview'
 import { draftFileName, draftFileType, filedExtension, type DraftFileType } from './draft-media'
 import { fileAgentFileDraft } from '@/lib/documents/agent-file'
 import { REFUSED_AGENT_FILE_TYPES } from '@/lib/documents/agent-file-types'
 import { findProjectFolder, findRootProjectFolderByName } from '@/lib/projects/folder-service'
 import { GENERATED_DOCUMENT_FOLDER_NAME } from '@/lib/documents/generated-folder'
 import { documentNameMatchKey } from '@/lib/documents/name-match'
-import { fileDraftToPersonalShelf } from './personal-draft-filing'
-import type { FilingRelease } from './restricted-egress'
+import { fileDraftToPersonalShelf, personalFolderName } from './personal-draft-filing'
 import { filingReleaseOf } from './confidential-release'
 import type { FiledAgentDocumentDraft } from '@/lib/documents/agent-document'
 import type { Locale } from '@/i18n/config'
@@ -29,6 +28,8 @@ import {
   readDraftWork,
   recordFiling,
   refile,
+  unchangedFiling,
+  type RefiledDraft,
   type RefilingContext,
 } from './draft-refiling'
 
@@ -53,12 +54,25 @@ function filingHash(conversationId: string, path: string): string {
   return createHash('sha256').update(`${conversationId}\0${path}`).digest('hex').slice(0, 8)
 }
 
+function fileNameReference(conversationId: string, path: string): string {
+  return `${conversationId}-${filingSlug(path)}`
+}
+
 export function filingReference(conversationId: string, path: string): string {
   const normalized = normalizeDraftPath(path)
-  const raw = `${conversationId}-${filingSlug(normalized)}`
-  if (raw.length <= MAX_FILING_REF_CHARS) return raw
   const suffix = `-${filingHash(conversationId, normalized)}`
-  return `${raw.slice(0, MAX_FILING_REF_CHARS - suffix.length)}${suffix}`
+  return `${fileNameReference(conversationId, normalized).slice(0, MAX_FILING_REF_CHARS - suffix.length)}${suffix}`
+}
+
+async function filingByFileNameAlone(context: RefilingContext): Promise<DraftFiling | null> {
+  const { conversationId, path } = context
+  const ref = fileNameReference(conversationId, path)
+  const filed = await legacyFiling(context, ref)
+  if (!filed) return null
+  const namesakes = (await listDraftPathsInBackend(conversationId)).filter(
+    (other) => fileNameReference(conversationId, normalizeDraftPath(other)) === ref,
+  )
+  return namesakes.length > 1 ? null : filed
 }
 
 function fallbackTitle(path: string): string {
@@ -119,28 +133,20 @@ export interface FileConversationDraftInput {
   title?: string
   name?: string
   folderId?: string | null
+  folder?: string
   force?: boolean
   as?: 'own' | 'revision'
   overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
   changeNote?: string
   release?: boolean
   locale?: Locale
+  actingHuman?: false
 }
 
-export type DraftFilingOutcome = 'filed' | 'unchanged' | 'updated' | 'revised'
+export type DraftFilingOutcome = 'filed' | RefiledDraft['outcome']
 
-export interface FiledConversationDraft {
-  documentId: string
-  versionId: string
-  state: DocumentVersionState
-  alreadyFiled: boolean
-  folderId: string | null
-  folderName: string | null
-  outcome: DraftFilingOutcome
-  versionNumber: number | null
-  draftVersion: number
-  revisionOf: { documentId: string; name: string } | null
-}
+export type FiledConversationDraft = Omit<RefiledDraft, 'outcome'> & { outcome: DraftFilingOutcome }
 
 async function folderNameOf(projectId: string, organizationId: string, folderId: string | null): Promise<string | null> {
   if (folderId === null) return null
@@ -156,21 +162,14 @@ function refuseUnfileable(type: DraftFileType): void {
   )
 }
 
-interface FilingTarget {
-  session: AuthorizedSession
-  conversationId: string
-  projectId: string
-  path: string
+interface FilingTarget extends RefilingContext {
   ref: string
   title: string
   name?: string
   folderId?: string | null
-  request?: Request
-  locale?: Locale
-  release?: FilingRelease
 }
 
-async function fileDraftContent(target: FilingTarget, type: DraftFileType): Promise<FiledAgentDocumentDraft> {
+async function fileDraftContent(target: FilingTarget): Promise<FiledAgentDocumentDraft> {
   const common = {
     op: 'file' as const,
     session: target.session,
@@ -179,11 +178,12 @@ async function fileDraftContent(target: FilingTarget, type: DraftFileType): Prom
     title: target.title,
     folderId: target.folderId,
     request: target.request,
+    actingHuman: target.actingHuman,
     originConversationId: target.conversationId,
     locale: target.locale,
     release: target.release,
   }
-  const work = await readDraftWork(target.session, target.conversationId, target.path, type)
+  const work = await readDraftWork(target.session, target.conversationId, target.path, target.type)
   if (work.kind === 'file') {
     return fileAgentFileDraft({
       ...common,
@@ -195,12 +195,20 @@ async function fileDraftContent(target: FilingTarget, type: DraftFileType): Prom
   return fileAgentDocumentDraft({ ...common, content: work.content })
 }
 
-async function sourceFolder(
-  session: AuthorizedSession,
-  projectId: string,
-  facts: DraftFacts,
+async function destinationOf(
+  context: RefilingContext,
+  input: FileConversationDraftInput,
 ): Promise<string | null | undefined> {
-  return facts.derivedFrom ? folderOfSource(session, projectId, facts.derivedFrom.documentId) : undefined
+  if (input.folderId !== undefined) {
+    if (input.folder !== undefined) {
+      throw new BadRequestError('Give either folderId or folder, not both', { reason: 'two-folders' })
+    }
+    return input.folderId
+  }
+  return agentDestination(context.session, context.projectId, {
+    folder: input.folder,
+    sourceDocumentId: context.facts.derivedFrom?.documentId,
+  })
 }
 
 async function fileNew(
@@ -208,11 +216,11 @@ async function fileNew(
   input: FileConversationDraftInput,
   ref: string,
 ): Promise<FiledConversationDraft> {
-  const { session, conversationId, projectId, path, type, facts } = context
+  const { session, projectId, path, type, facts } = context
   const title =
     input.name === undefined ? (input.title ?? '').trim() || fallbackTitle(path) : filingName(input.name, filedExtension(type))
   if (title.length > MAX_FILING_TITLE_CHARS) throw new BadRequestError('Title is too long')
-  const folderId = input.folderId === undefined ? await sourceFolder(session, projectId, facts) : input.folderId
+  const folderId = await destinationOf(context, input)
   const destination: Destination = folderId === undefined ? { kind: 'default' } : { kind: 'chosen', folderId }
 
   if (!input.force) {
@@ -226,22 +234,13 @@ async function fileNew(
     }
   }
 
-  const filed = await fileDraftContent(
-    {
-      session,
-      conversationId,
-      projectId,
-      path,
-      ref,
-      title,
-      name: input.name === undefined ? undefined : title,
-      folderId,
-      request: context.request,
-      locale: context.locale,
-      release: context.release,
-    },
-    type,
-  )
+  const filed = await fileDraftContent({
+    ...context,
+    ref,
+    title,
+    name: input.name === undefined ? undefined : title,
+    folderId,
+  })
   await recordFiling(context, filed.documentId, filed.version)
   return {
     documentId: filed.documentId,
@@ -280,6 +279,11 @@ export async function fileConversationDraft(
   const ref = filingReference(conversationId, path)
   const release = filingReleaseOf(session, input.release === true, request)
   if (!conversation.projectId) {
+    if (input.actingHuman === false) {
+      throw new UnprocessableError('This conversation has no project, so a draft cannot be filed into project files', {
+        reason: 'no-project',
+      })
+    }
     return fileDraftToPersonalShelf(
       { session, conversationId, path, type, facts, request, locale: input.locale, release },
       input,
@@ -288,15 +292,68 @@ export async function fileConversationDraft(
     )
   }
   const projectId = conversation.projectId
-  const context: RefilingContext = { session, conversationId, projectId, path, type, facts, request, locale: input.locale, release }
+  const context: RefilingContext = {
+    session,
+    conversationId,
+    projectId,
+    path,
+    type,
+    facts,
+    request,
+    locale: input.locale,
+    release,
+    actingHuman: input.actingHuman,
+  }
 
   const nameOf = (folderId: string | null) => folderNameOf(projectId, session.organizationId, folderId)
   if (input.as === 'revision') return fileAsRevision(context, input, nameOf)
-  const filed = facts.filing ?? (await legacyFiling(context, ref))
+  const filed = facts.filing ?? (await legacyFiling(context, ref)) ?? (await filingByFileNameAlone(context))
   if (filed && input.as !== 'own') {
     const refiled = await refile(context, filed, input, nameOf)
     if (refiled) return refiled
     return fileNew(context, input, ownReference(ref, filed.documentId))
   }
   return fileNew(context, input, filed ? ownReference(ref, filed.documentId) : ref)
+}
+
+export type StandingFiling = Omit<FiledConversationDraft, 'draftVersion'> & { draftVersion?: number }
+
+export type DraftWithFiling = Omit<ConversationDraftPreview, 'filing'> & { filing: StandingFiling | null }
+
+async function standingFiling(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+  recorded: DraftFiling | null,
+): Promise<StandingFiling | null> {
+  const conversation = await findConversationInOrg(conversationId, session.organizationId)
+  if (!conversation) throw new NotFoundError()
+  const { projectId } = conversation
+  const filed =
+    recorded ??
+    (projectId
+      ? await legacyFiling(
+          { session, conversationId, projectId, type: draftFileType(path) },
+          filingReference(conversationId, path),
+        )
+      : null)
+  if (!filed) return null
+  const nameOf = (folderId: string | null) =>
+    projectId ? folderNameOf(projectId, session.organizationId, folderId) : personalFolderName(session, folderId)
+  try {
+    const { draftVersion, ...place } = await unchangedFiling(session, filed, filed.filedAtVersion, nameOf)
+    return draftVersion > 0 ? { ...place, draftVersion } : place
+  } catch (error) {
+    if (error instanceof NotFoundError) return null
+    throw error
+  }
+}
+
+export async function readDraftWithFiling(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+): Promise<DraftWithFiling> {
+  const draft = await readConversationDraft(session, conversationId, path)
+  return { ...draft, filing: await standingFiling(session, conversationId, normalizeDraftPath(path), draft.filing) }
 }

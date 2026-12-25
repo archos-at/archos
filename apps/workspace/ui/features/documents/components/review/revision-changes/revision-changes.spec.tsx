@@ -37,6 +37,10 @@ const comparison = (overrides: Partial<ComparisonView> = {}): ComparisonView => 
 })
 
 const changes = (comparisons: ComparisonView[]): RevisionChangesResponse => ({
+  status: 'compared',
+  askAgainInSeconds: null,
+  unlisted: 0,
+  pagesCut: false,
   comparisons,
   changes: [],
   answers: [{ annotationId: '11', state: 'changed_here', placed: null }],

@@ -59,6 +59,8 @@ export const knowledge = {
     view: 'View PDF',
     description: 'Original source document.',
     openInTab: 'Open in new tab',
+    actions: 'Actions for “{name}”',
+    actionsMenu: 'Actions',
     loading: 'Loading document…',
     pageCount: '{count, plural, one {# page} other {# pages}}',
     pagePosition: 'Page {page} of {count}',
@@ -112,6 +114,9 @@ export const knowledge = {
     foundWithOfficeShelf:
       '{count, plural, one {Found in # project and the Office library} other {Found in # projects and the Office library}}',
     foundOnlyOfficeShelf: 'Found in the Office library',
+    foundWithOwnShelf:
+      '{count, plural, one {Found in My files and # other place} other {Found in My files and # other places}}',
+    foundOnlyOwnShelf: 'Found in My files',
     loading: '{productName} is checking your projects…',
     emptyTitle: 'Not handled in your office yet',
     emptyBody:
@@ -123,6 +128,7 @@ export const knowledge = {
     retry: 'Try again',
     groupCurrent: 'This project',
     groupOfficeShelf: 'Office library',
+    groupOwnShelf: 'My files',
     groupClosed: 'closed',
     datedOn: 'Dated {date}',
     page: 'p. {page}',

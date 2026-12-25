@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import WS from "ws";
 import { startRunner } from "./harness.mjs";
 
 let runner;
@@ -31,6 +32,25 @@ test("a run calls a tool per storey and computes on the data", async () => {
   assert.deepEqual(calls.map((call) => call.name), ["ifc_query", "ifc_query"]);
 });
 
+test("a script that imports nothing still has tools", async () => {
+  const { body, calls } = await runner.runWithTools(
+    { tools: ["ifc_query"], source: "export default async () => (await tools.ifc_query({ storey: 1 })).found;" },
+    async () => ({ ok: true, value: { found: 7 } }),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value, 7);
+  assert.equal(calls.length, 1);
+});
+
+test("a script with its own tools keeps them", async () => {
+  const { body } = await runner.runWithTools(
+    { tools: ["ifc_query"], source: 'const tools = ["Hammer"]; export default async () => tools[0];' },
+    async () => ({ ok: true, value: null }),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value, "Hammer");
+});
+
 test("a tool's refusal is a thrown error the script can catch", async () => {
   const { body } = await runner.runWithTools(
     {
@@ -56,6 +76,31 @@ test("a tool the run was not started with is refused without reaching the caller
   assert.equal(body.status, "ok", body.stderr);
   assert.match(body.value, /cannot call "execute"/);
   assert.equal(calls.length, 0);
+});
+
+test("all 50 calls may be sent off together", async () => {
+  let open = 0;
+  let most = 0;
+  const { body } = await runner.runWithTools(
+    {
+      tools: ["ifc_query"],
+      source: `import tools from "agent-tools";
+        export default async () => {
+          const answers = await Promise.allSettled(Array.from({ length: 50 }, (_, at) => tools.ifc_query({ at })));
+          return answers.map((answer) => answer.value ?? String(answer.reason));
+        };`,
+    },
+    async (call) => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      open -= 1;
+      return call.args.at === 7 ? { ok: false, error: "refused" } : { ok: true, value: call.args.at };
+    },
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, Array.from({ length: 50 }, (_, at) => (at === 7 ? "Error: ifc_query: refused" : at)));
+  assert.ok(most > 1, "side by side");
 });
 
 test("a run calls tools at most 50 times", async () => {
@@ -172,4 +217,68 @@ test("a caller that leaves a message unfinished and never closes holds its budge
   } finally {
     await held.stop();
   }
+});
+
+const waiting = "import tools from \"agent-tools\"; export default async () => (await tools.ifc_query({})).found;";
+
+test("two runs that wait on a tool leave the other slots free for other callers", async () => {
+  const shared = await startRunner({ slots: 4 });
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  let reached = 0;
+  const answer = async () => {
+    reached += 1;
+    await held;
+    return { ok: true, value: { found: 7 } };
+  };
+  try {
+    const long = [1, 2].map(() => shared.runWithTools({ tools: ["ifc_query"], source: waiting }, answer));
+    while (reached < 2) await new Promise((resolve) => setTimeout(resolve, 20));
+    const plain = await shared.run({ source: "export default () => 1" });
+    assert.equal(plain.http, 200, JSON.stringify(plain.body));
+    const third = await shared.runWithTools({ tools: ["ifc_query"], source: "export default () => 3" }, answer);
+    assert.equal(third.body.value, 3);
+    release();
+    for (const { body } of await Promise.all(long)) assert.equal(body.value, 7);
+  } finally {
+    release();
+    await shared.stop();
+  }
+});
+
+test("a caller that is slow to read still gets the whole result", async () => {
+  const source = `import fs from "node:fs/promises"; import tools from "agent-tools";
+    export default async () => { await tools.ifc_query({}); await fs.writeFile("/workspace/big.bin", new Uint8Array(20 * 1024 * 1024)); return 1; };`;
+  const socket = new WS(`${runner.url.replace("http", "ws")}/run`, { maxPayload: 64 * 1024 * 1024 });
+  const result = await new Promise((resolve, reject) => {
+    socket.on("open", () => socket.send(JSON.stringify({ type: "run", tools: ["ifc_query"], source })));
+    socket.on("message", (data) => {
+      const message = JSON.parse(String(data));
+      if (message.type === "result") return resolve(message);
+      socket.send(JSON.stringify({ type: "tool_result", id: message.id, ok: true, value: 1 }));
+      setTimeout(() => socket.pause(), 20);
+      setTimeout(() => socket.resume(), 5_000);
+    });
+    socket.on("close", (code) => reject(new Error(`closed with ${code} before the result`)));
+  });
+  assert.equal(result.body.files[0].size, 20 * 1024 * 1024);
+});
+
+test("a run that removes its own folder answers as an error the script made", async () => {
+  const { http, body } = await runner.runWithTools(
+    {
+      tools: ["ifc_query"],
+      source: `import fs from "node:fs/promises"; import tools from "agent-tools";
+        export default async () => { await tools.ifc_query({}); await fs.rm("/workspace", { recursive: true, force: true }); return 1; };`,
+    },
+    async () => ({ ok: true, value: 1 }),
+  );
+  assert.equal(http, 200);
+  assert.equal(body.status, "error");
+  assert.match(body.stderr, /could not be read after the run/);
+});
+
+test("a tool error that says timed out is an error, not the run's own time limit", async () => {
+  const { body } = await runner.runWithTools({ tools: ["ifc_query"], source: waiting }, async () => ({ ok: false, error: "the search timed out" }));
+  assert.equal(body.status, "error");
 });

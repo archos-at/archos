@@ -12,15 +12,21 @@ vi.mock('@/lib/realtime/document-channel', () => ({ publishToDocumentRoom: vi.fn
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/annotations/repository', () => ({ findDocumentAnnotation: vi.fn() }))
 vi.mock('@/lib/annotations/set-aside-repository', () => ({ markSetAside: vi.fn(), unmarkSetAside: vi.fn() }))
+vi.mock('@/lib/annotations/attention', async (original) => ({
+  ...(await original<typeof import('@/lib/annotations/attention')>()),
+  onMarkSettledByPerson: vi.fn(async () => undefined),
+  onMarkReopened: vi.fn(async () => undefined),
+}))
 vi.mock('@/lib/annotations/annotation-views', () => ({ viewOf: vi.fn(), directoryNames: vi.fn(async () => new Map()) }))
 
 import { findOperation } from '@/lib/agent-api/catalog'
 import { callOperation } from '@/lib/agent-api/dispatch'
-import { EXPOSURE } from '@/lib/agent-api/exposure.config'
+import { isRouteOfferedTo } from '@/lib/agent-api/exposure'
 import { callDecision } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { viewOf } from '@/lib/annotations/annotation-views'
+import { onMarkReopened, onMarkSettledByPerson } from '@/lib/annotations/attention'
 import { findDocumentAnnotation, type AnnotationRecord } from '@/lib/annotations/repository'
 import { markSetAside, unmarkSetAside } from '@/lib/annotations/set-aside-repository'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -89,10 +95,10 @@ beforeEach(() => {
 
 describe('one set of operations for everyone', () => {
   it('offers setting aside and undoing to the agent and to outside agents; the agent’s call is a proposal the person accepts', () => {
-    const agent: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
-    const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: [] }
+    const agent: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
+    const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
     for (const name of ['annotation-set-aside', 'annotation-set-aside-undo'] as const) {
-      expect(EXPOSURE[name]).toMatchObject({ external: true, agent: true })
+      expect([isRouteOfferedTo('person', name), isRouteOfferedTo('turn', name)]).toEqual([true, true])
       expect(callDecision(agent, op(name))).toBe('propose')
       expect(callDecision(outside, op(name))).toBe('run')
     }
@@ -119,6 +125,14 @@ describe('setting a finding aside', () => {
     const result = await callOperation(op('annotation-set-aside'), { params, body: { reason: 'intended' } }, session)
     expect(result.status).toBe(200)
     expect(markSetAside).toHaveBeenCalledWith(expect.objectContaining({ from: 'open', reason: 'intended', note: null }))
+  })
+
+  it('settles what the finding asked of its people, as every other closing does', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(mark({ status: 'open', assigneeUserId: 'user_2' }))
+    await callOperation(op('annotation-set-aside'), { params, body: { reason: 'intended' } }, session)
+    await vi.waitFor(() =>
+      expect(onMarkSettledByPerson).toHaveBeenCalledExactlyOnceWith({ organizationId: 'org_1', annotationId: 'ann_1', closed: true, answeredBy: null })
+    )
   })
 
   it('refuses an ordinary annotation, the same way for the person, the agent and an outside agent', async () => {
@@ -168,6 +182,13 @@ describe('undoing it', () => {
     )
     await callOperation(op('annotation-set-aside-undo'), { params }, session)
     expect(unmarkSetAside).toHaveBeenCalledWith(expect.objectContaining({ to: 'open' }))
+  })
+
+  it('asks its people again what setting it aside had settled', async () => {
+    const closedAt = new Date('2026-12-01T08:00:00Z')
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(mark({ status: 'dismissed', setAsideReason: 'intended', acceptedBy: 'user_2', closedAt }))
+    await callOperation(op('annotation-set-aside-undo'), { params }, session)
+    await vi.waitFor(() => expect(onMarkReopened).toHaveBeenCalledExactlyOnceWith({ organizationId: 'org_1', annotationId: 'ann_1', closedAt }))
   })
 
   it('refuses a finding that is not set aside, the same way for everyone', async () => {

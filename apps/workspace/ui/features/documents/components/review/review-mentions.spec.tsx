@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -37,7 +38,7 @@ describe('mentioning a colleague on a mark', () => {
     createdBy: 'user_me',
     createdByName: 'Miriam Hofer',
     createdAt: '2026-10-01T09:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     mentions,
   })
 

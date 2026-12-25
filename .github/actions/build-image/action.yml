@@ -1,7 +1,7 @@
 name: Build image
 description: >-
   Build one of the images ci/image_inputs.py lists (backend, frontend, web, cms,
-  code-runner, browser-renderer, files) from an entry of the
+  code-runner, browser-renderer, files, gotenberg) from an entry of the
   plan `ci/image_inputs.py` writes, and push it under its content tag
   `inputs-<hash>` when asked to. The commit's own tags (`sha-<commit>`,
   `latest`) are never set here: CI's publish job adds them once every check on
@@ -9,7 +9,7 @@ description: >-
 
 inputs:
   name:
-    description: backend, frontend, web, cms, code-runner, browser-renderer or files
+    description: backend, frontend, web, cms, code-runner, browser-renderer, files or gotenberg
     required: true
   context:
     required: true
@@ -41,10 +41,11 @@ inputs:
       to upload after CI. The build itself never uploads and needs no key.
     required: false
     default: "false"
-  load:
+  scan:
     description: >-
-      "true" also loads the built image into the runner's Docker, so a later
-      step can scan it (the file service's image, on a pull request).
+      "true" (the file service) builds the image into the runner's Docker first
+      and fails on a fixable HIGH or CRITICAL finding, before anything is pushed.
+      Needs TRIVY_VERSION in the environment.
     required: false
     default: "false"
   next-cache:
@@ -108,6 +109,29 @@ runs:
           echo "context=next-cache-seed=$RUNNER_TEMP/next-cache-empty" >> "$GITHUB_OUTPUT"
         fi
 
+    - name: Build for the scan
+      if: inputs.scan == 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        target: ${{ inputs.target }}
+        load: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
+        cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
+
+    - name: Vulnerabilities in the built image (trivy)
+      if: inputs.scan == 'true'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.registry }}/${{ inputs.repository }}:inputs-${{ inputs.hash }}
+      run: |
+        docker save "$IMAGE" -o scanned-image.tar
+        bash ci/trivy_scan.sh --archive scanned-image.tar
+
     - name: Build${{ inputs.push == 'true' && ' and push' || '' }}
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
@@ -115,7 +139,6 @@ runs:
         file: ${{ inputs.dockerfile }}
         target: ${{ inputs.target }}
         push: ${{ inputs.push == 'true' }}
-        load: ${{ inputs.load == 'true' }}
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ steps.args.outputs.list }}

@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 
-from agent.common.passage_fence import fence
+from agent.common.quoted_lines import quote
 from knowledge_layer.chunk_positions import OwnText
 from knowledge_layer.chunk_positions import own_matches
 from knowledge_layer.chunk_positions import own_text
@@ -46,7 +46,7 @@ def match_table(
     floor = "at least " if truncated else ""
     tolerated = _TOLERATED_REGEX if regex_mode else _TOLERATED
     lines = [
-        f"## Matches for {wanted}",
+        f"Matches for {wanted}",
         f"{floor}{sum(group.occurrences for group in groups)} occurrence(s) in {len(groups)} file(s), {tolerated}:",
     ]
     if scopes:
@@ -66,8 +66,8 @@ def match_table(
     if failed:
         lines.append(_failed_note(failed))
     lines.append(
-        "The table is an index; only the passages above are citable. Open another match with "
-        "`read_passage(document=…, page=…)`."
+        "The list is an index; only the passages above are citable. `read_passage` with a file and a page opens "
+        "another match."
     )
     return "\n".join(lines)
 
@@ -97,7 +97,6 @@ def _context_ranges(spans: Sequence[tuple[int, int]], context: int, last: int) -
 def _chunk_snippets(own: OwnText, where: str, pattern: Any, context: int, room: int, timeout: float | None):
     lines = own.text.split("\n")
     spans = _line_spans(own, pattern, timeout)
-    hit_lines = {number for first, end in spans for number in range(first, end + 1)}
     out: list[str] = []
     for low, high in _context_ranges(spans, context, len(lines) - 1):
         left = room - len(out) - 1  # one line is the header
@@ -105,7 +104,7 @@ def _chunk_snippets(own: OwnText, where: str, pattern: Any, context: int, room: 
             return out, True
         shown = min(high, low + left - 1)
         out.append(f"{where}:")
-        out.extend(f"{'>' if number in hit_lines else ' '} {lines[number].strip()}" for number in range(low, shown + 1))
+        out.extend(quote(" ".join(lines[number].split())) for number in range(low, shown + 1))
         if shown < high:
             return out, True
     return out, False
@@ -131,7 +130,7 @@ def match_snippets(groups: Sequence[FileMatches], pattern: Any, context: int, *,
     notes = (
         [f"… the lines stop at {MAX_SNIPPET_LINES}; narrow with `folder=` or `file_name=` for the rest."] if cut else []
     )
-    return "\n".join(["## Lines around the matches", fence("\n".join(out)), *notes, _SNIPPETS_NOTE])
+    return "\n".join(["Lines around the matches:", *out, *notes, _SNIPPETS_NOTE])
 
 
 def no_match_message(

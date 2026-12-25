@@ -1,9 +1,9 @@
 import 'server-only'
-import { and, asc, desc, eq, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { projectShelf, shelfDocumentWhere, type DocumentShelf } from '../shelf'
-import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '../list-cursor'
+import { CURSOR_TIMESTAMP_FORMAT } from '../list-cursor'
 import { documents, type DocumentAuthor, type DocumentLifecycle } from '@/lib/db/schema/documents'
 import type { DocumentScope, DocumentScreeningOutcome } from '@/lib/db/schema/documents'
 import { type StoredQuarantineVerdict } from '@/lib/upload-screening/quarantine'
@@ -17,6 +17,7 @@ export interface DocumentListRow {
   filename: string
   projectId: string | null
   scope: DocumentScope
+  ownerUserId?: string | null
   displayName: string | null
   fileSize: number | null
   contentType: string | null
@@ -128,74 +129,31 @@ export async function listProjectDocuments(
   )
 }
 
-export interface DocumentListPage {
-  rows: DocumentListRow[]
-  nextCursor: DocumentListCursor | null
-}
-
-export function afterDocumentListCursor(cursor: DocumentListCursor): SQL {
-  const at = sql`(${cursor.createdAt}::timestamp AT TIME ZONE 'UTC')`
-  return sql`(${documents.createdAt} < ${at} OR (${documents.createdAt} = ${at} AND ${documents.id} > ${cursor.id}::uuid))`
-}
-
-export async function readDocumentListPage(
-  query: (probeLimit: number) => Promise<Array<DocumentListRow & { cursorCreatedAt: string }>>,
-  limit: number,
-): Promise<DocumentListPage> {
-  const bounded = boundListLimit(limit)
-  const fetched = await query(bounded + 1)
-  const hasMore = fetched.length > bounded
-  const page = hasMore ? fetched.slice(0, bounded) : fetched
-  const rows = page.map(({ cursorCreatedAt: _cursor, ...row }) => ({
-    ...row,
-    createdAt: new Date(row.createdAt),
-    updatedAt: new Date(row.updatedAt),
-  }))
-  const last = page.at(-1)
-  return {
-    rows,
-    nextCursor: hasMore && last ? { createdAt: last.cursorCreatedAt, id: last.id } : null,
-  }
-}
-
-export const cursorCreatedAtColumn = sql<string>`to_char(${documents.createdAt} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`
-
-export async function listDocumentPage(
-  shelf: DocumentShelf,
+export async function listProjectDocumentsAddedSince(
+  projectId: string,
   organizationId: string,
   {
-    limit = DOCUMENT_LIST_LIMIT,
-    cursor,
-    authoredBy,
-    includeArchived = false,
+    since,
+    notBy,
     hiddenFolderIds,
     reader,
-  }: Omit<ListProjectDocumentsOptions, 'offset'> & { cursor?: DocumentListCursor },
-): Promise<DocumentListPage> {
-  const db = getDb()
-  return readDocumentListPage(
-    (probeLimit) =>
-      withTenant({ organizationId }, () =>
-        db
-          .select({ ...documentListColumns, cursorCreatedAt: cursorCreatedAtColumn })
-          .from(documents)
-          .where(
-            and(
-              listingWhere(shelf, organizationId, { authoredBy, includeArchived, hiddenFolderIds, reader }),
-              ...(cursor ? [afterDocumentListCursor(cursor)] : []),
-            ),
-          )
-          .orderBy(desc(documents.createdAt), asc(documents.id))
-          .limit(probeLimit),
-      ),
     limit,
+  }: Pick<ListProjectDocumentsOptions, 'hiddenFolderIds' | 'reader'> & { since: Date; notBy: string; limit: number },
+): Promise<DocumentListRow[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select(documentListColumns)
+      .from(documents)
+      .where(
+        and(
+          listingWhere(projectShelf(projectId), organizationId, { hiddenFolderIds, reader }),
+          gt(documents.createdAt, since),
+          ne(documents.createdBy, notBy),
+        ),
+      )
+      .orderBy(desc(documents.createdAt), asc(documents.id))
+      .limit(boundListLimit(limit)),
   )
 }
 
-export function listProjectDocumentPage(
-  projectId: string,
-  organizationId: string,
-  options: Omit<ListProjectDocumentsOptions, 'offset'> & { cursor?: DocumentListCursor },
-): Promise<DocumentListPage> {
-  return listDocumentPage(projectShelf(projectId), organizationId, options)
-}
+export const cursorCreatedAtColumn = sql<string>`to_char(${documents.createdAt} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`

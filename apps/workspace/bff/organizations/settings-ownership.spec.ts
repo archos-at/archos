@@ -42,7 +42,7 @@ describe('platform-owned settings keys', () => {
       defaultLocale: 'en',
       settings: {},
     })
-    upsertOrganization.mockResolvedValue(undefined)
+    upsertOrganization.mockResolvedValue({ settings: {} })
     requirePlatformPermission.mockResolvedValue(undefined)
   })
 
@@ -83,6 +83,13 @@ describe('platform-owned settings keys', () => {
       await expect(updateOrgSettings('org-1', { settings: { zdrOnly } })).rejects.toThrow(
         /model-config\/zdr/
       )
+    }
+    expect(upsertOrganization).not.toHaveBeenCalled()
+  })
+
+  it('refuses the switch to another model account from the generic merge, which asks for no model permission', async () => {
+    for (const llmProviderMode of ['platform', 'byok']) {
+      await expect(updateOrgSettings('org-1', { settings: { llmProviderMode } })).rejects.toThrow(/llm-credentials\/mode/)
     }
     expect(upsertOrganization).not.toHaveBeenCalled()
   })
@@ -128,10 +135,10 @@ describe('platform-owned settings keys', () => {
     expect(upsertOrganization).not.toHaveBeenCalled()
   })
 
-  it('merges rather than replaces, on both paths', async () => {
+  it('hands on only the keys of the patch, so a save beside it is not put back', async () => {
     findOrganization.mockResolvedValue({
       workosOrganizationId: 'org-1',
-      displayName: null,
+      displayName: 'Büro Nord',
       defaultLocale: 'en',
       settings: { zdrOnly: true },
     })
@@ -139,8 +146,6 @@ describe('platform-owned settings keys', () => {
     await updatePlatformOwnedOrgSettings(OWNER, 'org-1', {
       settings: { storageQuotaBytes: 42 },
     })
-    expect(upsertOrganization).toHaveBeenCalledWith(
-      expect.objectContaining({ settings: { zdrOnly: true, storageQuotaBytes: 42 } })
-    )
+    expect(upsertOrganization).toHaveBeenCalledWith({ organizationId: 'org-1', settings: { storageQuotaBytes: 42 } })
   })
 })

@@ -105,7 +105,7 @@ class FileOperationProposalCard(CardModel):
         default=None,
         pattern=PROPOSAL_ID_PATTERN,
         description=(
-            "The server proposal this card shows (POST /api/internal/proposals). Absent: the proposal was not "
+            "The server proposal this card shows (proposal-create). Absent: the proposal was not "
             "stored, and the card is a read-only notice that nothing was proposed"
         ),
     )

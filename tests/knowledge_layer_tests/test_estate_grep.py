@@ -7,6 +7,7 @@ from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import GrepRefused
 from knowledge_layer.estate import compile_query
+from knowledge_layer.estate.files import estate_file
 from knowledge_layer_testing.estate_grep import COLLECTION
 from knowledge_layer_testing.estate_grep import OFFICE
 from knowledge_layer_testing.estate_grep import PROJECT
@@ -14,15 +15,31 @@ from knowledge_layer_testing.estate_grep import REPORT
 from knowledge_layer_testing.estate_grep import Retriever
 from knowledge_layer_testing.estate_grep import _backend
 from knowledge_layer_testing.estate_grep import _chunks
+from knowledge_layer_testing.estate_grep import _report_row
 from knowledge_layer_testing.estate_grep import _setup  # noqa: F401 - autouse fixture
 
 from agent.common import turn_status
-from agent.common.citation_collector import collect_citations
+from agent.common.tool_facts import collecting_facts
 
 
 def _occurrences_in_pages(word: str) -> int:
     file = next(f for f in PROJECT.files if f.name == REPORT)
     return sum(len(re.findall(word, page, re.IGNORECASE)) for page in file.pages)
+
+
+BACKTRACKING = r"Fluchtweg(\s|\w|\s\w)*;"
+SHORT_HIT = "Fluchtweg im EG;"
+ENDLESS = f"Der Fluchtweg {'führt ins Freie ' * 40}."
+
+
+def _passage(text: str):
+    return _chunks()[0].model_copy(update={"content": text})
+
+
+def _settled_searches(monkeypatch):
+    emitted = []
+    monkeypatch.setattr(turn_status, "emit_step", lambda step, started=False, **_: emitted.append(step))
+    return lambda: [step for step in emitted if step.kind == "action" and step.status != "running"]
 
 
 class TestCounts:
@@ -55,23 +72,23 @@ class TestCounts:
 
 class TestContent:
     async def test_content_is_citable_pages_with_their_path(self) -> None:
-        with collect_citations() as collected:
+        with collecting_facts() as facts:
             result = await _backend(Retriever({COLLECTION: _chunks()})).grep(
                 "Fluchtweg", output_mode="content", context=1
             )
         assert result.hits and all(hit.citation_key.startswith(f"{REPORT}, p.") for hit in result.hits)
         assert all(hit.path and hit.path.endswith(f"{REPORT}.md") for hit in result.hits)
-        assert "Path: /project/" in result.text
-        assert "## Lines around the matches" in result.text and "#page=" in result.text
-        assert [hit.citation_key for hit in collected] == [hit.citation_key for hit in result.hits]
+        assert 'path "/project/' in result.text
+        assert "\nLines around the matches:\n" in result.text and "#page=" in result.text
+        assert [hit.citation_key for hit in facts.hits] == [hit.citation_key for hit in result.hits]
         assert len({hit.page for hit in result.hits}) == len(result.hits), "one block per page"
 
-    async def test_the_lines_around_the_matches_are_fenced_as_data(self) -> None:
+    async def test_the_lines_around_the_matches_are_quoted(self) -> None:
         result = await _backend(Retriever({COLLECTION: _chunks()})).grep("Fluchtweg", output_mode="content", context=1)
-        index = result.text[result.text.index("## Lines around the matches") :]
-        opened, closed = index.index("<document_content>\n"), index.index("\n</document_content>")
-        assert opened < index.index("#page=") < index.index("> ") < closed
-        assert index.index("Cite the passages above") > closed
+        [_head, *lines, note] = result.text[result.text.index("Lines around the matches:") :].splitlines()
+        places = [line for line in lines if not line.startswith(">")]
+        assert places and all("#page=" in line for line in places)
+        assert len(places) < len(lines) and note.startswith("Cite the passages above")
 
 
 class TestNeverASilentNo:
@@ -87,6 +104,28 @@ class TestNeverASilentNo:
         retriever = Retriever({COLLECTION: _chunks()}, deadline={OFFICE})
         result = await _backend(retriever).grep(r"Flucht\w+", mode="regex")
         assert "INCOMPLETE" in result.text and "incomplete: /office not searched to the end" in result.text
+
+    async def test_a_regex_that_backtracks_on_a_passage_is_refused(self, monkeypatch) -> None:
+        settled = _settled_searches(monkeypatch)
+        result = await _backend(Retriever({COLLECTION: [_passage(f"{SHORT_HIT}\n\n{ENDLESS}")]})).grep(
+            BACKTRACKING, mode="regex"
+        )
+        assert result.status == "error"
+        assert "`pattern` is too costly" in result.text and "NOT a result" in result.text
+        assert settled()[-1].status == "error"
+
+    async def test_a_page_the_regex_backtracks_on_leaves_the_passage_that_matched(self) -> None:
+        def stored(collection, file_name):
+            page = stored_pages.Page(number=3, text=f"{SHORT_HIT}\n\n{ENDLESS}")
+            return stored_pages.PageText(pages=[page], origin="stored", page_count=14)
+
+        backend = _backend(Retriever({COLLECTION: [_passage(SHORT_HIT)]}), stored=stored)
+        found = await backend.grep(BACKTRACKING, mode="regex")
+        assert "1 occurrence in 1 file" in found.text and "No match" not in found.text
+        wrapped = _backend(Retriever({COLLECTION: [_passage(f"{ENDLESS[:-1]}\nEG;")]}))
+        assert (await wrapped.grep(BACKTRACKING, output_mode="content", mode="regex")).hits
+        dated = await backend.grep(BACKTRACKING, mode="regex", path=f"{estate_file(_report_row()).path}@v2")
+        assert dated.status == "error" and "`pattern` is too costly" in dated.text
 
     async def test_every_store_down_is_an_error_and_says_nothing_was_searched(self) -> None:
         retriever = Retriever({}, fail={COLLECTION, OFFICE})
@@ -113,12 +152,11 @@ class TestScope:
         assert hidden.text.replace("Personal", "X") == absent.text.replace("Persona", "X")
 
     async def test_the_action_row_is_a_search_with_its_mode(self, monkeypatch) -> None:
-        emitted = []
-        monkeypatch.setattr(turn_status, "emit_step", lambda step, started=False, **_: emitted.append(step))
+        settled = _settled_searches(monkeypatch)
         await _backend(Retriever({COLLECTION: _chunks()})).grep(r"Flucht\w+", mode="regex")
-        settled = [step for step in emitted if step.kind == "action" and step.status != "running"]
-        assert settled and settled[-1].verb == "search" and settled[-1].mode == "regex"
-        assert settled[-1].counts.hits and settled[-1].counts.searched == 2
+        last = settled()[-1]
+        assert last.verb == "search" and last.mode == "regex"
+        assert last.counts.hits and last.counts.searched == 2
 
 
 class TestThePattern:
@@ -132,3 +170,71 @@ class TestThePattern:
     def test_what_cannot_run_is_refused_with_the_rule(self, pattern: str, mode: str) -> None:
         with pytest.raises(GrepRefused):
             compile_query(pattern, mode, False)
+
+
+PLAN = "Plan.pdf"
+
+
+def _plan(document_id: str, folder: str) -> FileRow:
+    return FileRow(file_name=PLAN, shelf="project", collection=COLLECTION, folder=folder, document_id=document_id)
+
+
+def _plan_chunk(document_id: str, text: str):
+    chunk = _chunks()[0]
+    metadata = {**chunk.metadata, "document_id": document_id}
+    return chunk.model_copy(update={"chunk_id": document_id, "file_name": PLAN, "content": text, "metadata": metadata})
+
+
+class _FilteringRetriever(Retriever):
+    async def find_text(self, collection, pattern, *, filters=None, **options):
+        left_out = [
+            document_id
+            for clause in (filters or {}).get("$and", [])
+            for document_id in clause.get("document_id", {}).get("$nin", [])
+        ]
+        found = await super().find_text(collection, pattern, **options)
+        return [chunk for chunk in found if chunk.metadata.get("document_id") not in left_out]
+
+
+def _two_plans() -> tuple[_FilteringRetriever, list[FileRow]]:
+    found = [_plan_chunk("doc-eg", "Tür T30 im EG"), _plan_chunk("doc-og", "Tür T30, Tür T30 im OG")]
+    return _FilteringRetriever({COLLECTION: found}), [_plan("doc-eg", "EG"), _plan("doc-og", "OG")]
+
+
+class TestTwoDocumentsOfOneName:
+    async def test_each_match_stands_under_its_own_path(self) -> None:
+        retriever, rows = _two_plans()
+        text = (await _backend(retriever, rows=rows).grep("T30", output_mode="count")).text
+        assert "/project/EG/Plan.pdf.md: 1" in text
+        assert "/project/OG/Plan.pdf.md: 2" in text
+
+    async def test_a_folder_leaves_out_the_namesake_filed_elsewhere(self) -> None:
+        retriever, rows = _two_plans()
+        text = (await _backend(retriever, rows=rows).grep("T30", path="/project/EG", output_mode="count")).text
+        assert "/project/EG/Plan.pdf.md: 1" in text
+        assert "/project/OG" not in text
+
+    async def test_the_stored_pages_are_read_for_the_document_that_matched(self) -> None:
+        asked: list[str | None] = []
+
+        async def reader(collection, file_name, *, wanted=None, document_id=None, version=None):
+            asked.append(document_id)
+
+        retriever, rows = _two_plans()
+        backend = _backend(retriever, rows=rows)
+        backend._stored_reader = reader
+        await backend.grep("T30")
+        assert sorted(asked) == ["doc-eg", "doc-og"]
+
+
+class TestThePathOfOneDocument:
+    @pytest.mark.parametrize("path", ["/project/OG/Plan.pdf.md", "/project/OG/Plan.pdf"])
+    async def test_it_limits_the_search_to_that_document(self, path) -> None:
+        retriever, rows = _two_plans()
+        result = await _backend(retriever, rows=rows).grep("T30", path=path, output_mode="count")
+        assert "/project/OG/Plan.pdf.md: 2" in result.text
+        assert "/project/EG" not in result.text
+
+    async def test_a_path_that_names_nothing_is_still_no_folder(self) -> None:
+        result = await _backend(Retriever({})).grep("T30", path="/project/Fehlt.pdf")
+        assert result.text.startswith('No folder "/project/Fehlt.pdf')

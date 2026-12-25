@@ -7,7 +7,6 @@ const NEXT_STEP_KEYS: Record<NextStep['kind'], { who: string; you: string }> = {
   approve: { who: 'next.approve', you: 'next.approveYou' },
   revise: { who: 'next.revise', you: 'next.reviseYou' },
   submit: { who: 'next.submit', you: 'next.submitYou' },
-  publish: { who: 'next.publish', you: 'next.publishYou' },
 }
 
 export function nextStepText(
@@ -19,7 +18,6 @@ export function nextStepText(
   const keys = NEXT_STEP_KEYS[step.kind]
   const rail = (key: string, params?: Record<string, string | number>) => t(`preview.revision.rail.${key}`, params)
   if (step.you) return rail(keys.you)
-  if (step.kind === 'publish') return rail(keys.who)
   if (step.people.length === 0) return step.kind === 'approve' ? rail('next.approveOpen') : rail(keys.who, { who: rail('someone') })
   const named = [
     ...new Set(

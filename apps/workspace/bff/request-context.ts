@@ -1,5 +1,6 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
+import { buildRequestContextEnvelopeHeaders as signedHeaders, hmacHex } from './turns/turn-headers.js'
 
 export interface BudgetSnapshot {
   activity?: 'ingest'
@@ -46,17 +47,6 @@ export interface RequestPerson {
   name: string | null
   email: string | null
   organizationName: string | null
-}
-
-export function requesterOf(
-  session: { name?: string | null; email?: string | null; organizationName?: string | null } | null | undefined,
-): RequestPerson | null {
-  const requester = {
-    name: session?.name?.trim() || null,
-    email: session?.email?.trim() || null,
-    organizationName: session?.organizationName?.trim() || null,
-  }
-  return requester.name || requester.email || requester.organizationName ? requester : null
 }
 
 export const REQUEST_CONTEXT_HEADER_NAMES = {
@@ -133,77 +123,12 @@ export interface RequestContextEnvelope {
   signature: string | null
 }
 
-export function buildRequestContextEnvelopePayload(input: RequestContextInput): Record<string, unknown> {
-  const payload: Record<string, unknown> = {}
-
-  if (input.organizationId) {
-    payload.organizationId = input.organizationId
-  }
-  if (input.userId) {
-    payload.userId = input.userId
-  }
-  if (input.projectId) {
-    payload.projectId = input.projectId
-  }
-  if (input.collectionScope && input.collectionScope.length > 0) {
-    payload.collectionScope = input.collectionScope
-  }
-  if (input.contextTransport !== 'bff' && input.projectContext) {
-    payload.projectContext = input.projectContext
-  }
-  if (input.contextTransport !== 'bff' && input.projectMemory) {
-    payload.projectMemory = input.projectMemory
-  }
-  if (input.modelOverrides && Object.keys(input.modelOverrides).length > 0) {
-    payload.modelOverrides = input.modelOverrides
-  }
-  if (input.budget) {
-    payload.budget = input.budget
-  }
-  if (input.disabledSources && input.disabledSources.length > 0) {
-    payload.disabledSources = input.disabledSources
-  }
-  if (input.memoryReflectionEnabled !== undefined) {
-    payload.memoryReflectionEnabled = input.memoryReflectionEnabled
-  }
-  if (input.federalState) {
-    payload.federalState = input.federalState
-  }
-  if (input.conversationId) {
-    payload.conversationId = input.conversationId
-  }
-  if (input.issuedAt !== undefined && input.issuedAt !== null) {
-    payload.issuedAt = input.issuedAt
-  }
-  if (input.contextTransport !== 'bff' && input.orgInstructions) {
-    payload.orgInstructions = input.orgInstructions
-  }
-  if (input.contextTransport) {
-    payload.contextTransport = input.contextTransport
-  }
-  const requester = requesterOf(input.requester)
-  if (requester) {
-    payload.requester = requester
-  }
-  if (input.contextKind) {
-    payload.contextKind = input.contextKind
-  }
-
-  return payload
-}
-
-export function signRequestContextEnvelope(json: string, secret: string): string {
-  return createHmac('sha256', secret).update(json, 'utf8').digest('hex')
-}
-
 export function buildRequestContextEnvelope(
   input: RequestContextInput,
   secret: string | null | undefined,
 ): RequestContextEnvelope {
-  const json = JSON.stringify(buildRequestContextEnvelopePayload(input))
-  const header = Buffer.from(json, 'utf8').toString('base64url')
-  const signature = secret ? signRequestContextEnvelope(json, secret) : null
-  return { header, signature }
+  const headers = signedHeaders(input, secret)
+  return { header: headers['x-request-context'], signature: headers['x-request-context-sig'] ?? null }
 }
 
 export function buildRequestContextEnvelopeHeaders(
@@ -261,6 +186,7 @@ export function verifyRequestContextEnvelope(
   signature: string | null | undefined,
   secret: string | null | undefined,
   now: number = Date.now(),
+  maxAgeMs: number = REQUEST_CONTEXT_MAX_AGE_MS,
 ): VerifiedRequestContext | null {
   if (!header || !signature || !secret) return null
 
@@ -271,7 +197,7 @@ export function verifyRequestContextEnvelope(
     return null
   }
 
-  const expected = signRequestContextEnvelope(json, secret)
+  const expected = hmacHex(json, secret)
   if (!timingSafeEqualHex(expected, signature)) return null
 
   let payload: unknown
@@ -288,7 +214,7 @@ export function verifyRequestContextEnvelope(
   const issuedAt = typeof fields.issuedAt === 'number' ? fields.issuedAt : null
   if (!organizationId || !userId || issuedAt === null) return null
   if (!Number.isFinite(issuedAt)) return null
-  if (Math.abs(now - issuedAt) > REQUEST_CONTEXT_MAX_AGE_MS) return null
+  if (Math.abs(now - issuedAt) > maxAgeMs) return null
   const contextKind = contextKindOf(fields.contextKind)
   if (!contextKind) return null
 

@@ -1,7 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { DocumentReadFamily } from '@/lib/documents/document-status'
-import type { DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'
-import { revisionStanding, resolvePerson } from './revision-standing'
+import type { DocumentVersionStanding as DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'
+import { revisionStanding, resolvePerson, standingOfPage } from './revision-standing'
 import { buildRevisionTimeline } from '@/lib/documents/revision-timeline'
 
 const version = (
@@ -96,15 +97,14 @@ describe('revisionStanding — the header describes the newest Fassung', () => {
   it('does not point at a published Fassung when there is none', () => {
     expect(standingOf([reviewed(1, 'in_review')]).answer).toEqual({ kind: 'notYet' })
     expect(standingOf([reviewed(1, 'rejected')]).answer).toEqual({ kind: 'never' })
-    expect(standingOf([reviewed(1, 'approved')]).answer).toEqual({ kind: 'notYetPublished' })
     expect(standingOf([reviewed(1, 'published'), reviewed(2, 'rejected')]).answer).toEqual({ kind: 'older', number: 1 })
   })
 
   it('gives a published Fassung that went through review its state and a settled track', () => {
     const standing = standingOf([reviewed(1, 'published', { approvedBy: 'user_r', publishedBy: 'user_r' })])
 
-    expect(standing).toMatchObject({ state: 'published', answer: { kind: 'this' }, nextStep: null, stage: 3 })
-    expect(standing.progress).toMatchObject({ reached: 4, tone: 'settled' })
+    expect(standing).toMatchObject({ state: 'published', answer: { kind: 'this' }, nextStep: null, stage: 2 })
+    expect(standing.progress).toMatchObject({ reached: 3, tone: 'settled' })
   })
 })
 
@@ -197,14 +197,12 @@ describe('revisionStanding — the next step, with a person', () => {
     expect(standingOf([stopped], { viewer: { ...WRITER, userId: 'user_anna' } }).nextStep).toMatchObject({ you: true })
   })
 
-  it('asks the author of a draft to submit it, and a reader who may publish to publish an approved one', () => {
+  it('asks the author of a draft to submit it', () => {
     expect(standingOf([version(1, 'draft', { createdBy: 'user_anna' })]).nextStep).toEqual({
       kind: 'submit',
       people: ['user_anna'],
       you: false,
     })
-    expect(standingOf([reviewed(1, 'approved')], { viewer: WRITER }).nextStep).toEqual({ kind: 'publish', people: [], you: true })
-    expect(standingOf([reviewed(1, 'approved')]).nextStep).toEqual({ kind: 'publish', people: [], you: false })
   })
 })
 
@@ -221,5 +219,18 @@ describe('resolvePerson — a name, never an id, and „ein Teammitglied" only w
     expect(resolvePerson('user_ghost', 'user_me', listed, assignees)).toEqual({ kind: 'unknown' })
     expect(resolvePerson('user_blank', 'user_me', new Map([['user_blank', '  ']]))).toEqual({ kind: 'unknown' })
     expect(resolvePerson(null, 'user_me', listed)).toEqual({ kind: 'unknown' })
+  })
+})
+
+describe('standingOfPage — a page is written in, not submitted', () => {
+  it('says nothing of a draft and asks nobody to submit it', () => {
+    const drafted = standingOf([version(1, 'draft', { createdBy: 'user_anna' })])
+    expect(drafted.state).toBe('draft')
+    expect(standingOfPage(drafted)).toMatchObject({ state: null, progress: null, stage: null, nextStep: null })
+  })
+
+  it('keeps a review somebody asked for', () => {
+    const asked = standingOf([reviewed(1, 'in_review')])
+    expect(standingOfPage(asked)).toBe(asked)
   })
 })

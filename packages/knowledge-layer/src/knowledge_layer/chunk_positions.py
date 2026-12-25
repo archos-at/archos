@@ -119,6 +119,18 @@ def split_prefix(chunk: Any) -> tuple[int, str]:
     return (marker.end(), "") if marker else (0, "")
 
 
+def title_chars(chunk: Any) -> int:
+    text = getattr(chunk, "content", "") or ""
+    metadata = _metadata(chunk)
+    start, _heading = split_prefix(chunk)
+    if not start or metadata.get("chunking") == "section" and not metadata.get("clause_id"):
+        return 0
+    if metadata.get("chunking") == "table":
+        title, _, caption = text[: start - 2].partition("\n")
+        return len(title) + 1 if caption else 0
+    return start
+
+
 def body(chunk: Any) -> str:
     start, _heading = split_prefix(chunk)
     return (getattr(chunk, "content", "") or "")[start:]

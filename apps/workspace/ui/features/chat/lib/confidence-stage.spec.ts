@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../types'
-import { CONFIDENCE_PENDING_MS, settleStoredConfidence } from './confidence-stage'
+import { settleStoredConfidence } from './confidence-stage'
 import { mapServerMessageToChatMessage } from './server-message-mapper'
 
 const AT = new Date('2026-12-01T09:00:00Z')
@@ -41,10 +41,35 @@ describe('a stored answer whose check was pending', () => {
     })
   })
 
+  const storedBesideNothingChecked = (capped?: 'law_unsettled') =>
+    mapServerMessageToChatMessage({
+      id: 'answer-1',
+      role: 'assistant',
+      content: 'Es ist nichts offen.',
+      createdAt: AT.toISOString(),
+      metadata: {
+        stages: {
+          confidence: {
+            answerConfidence: capped ? 'medium' : 'high',
+            ...(capped && { answerConfidenceCappedReason: capped }),
+            confidenceCheck: { status: 'judged', level: 'high', findings: [], sourcesChecked: 0 },
+          },
+        },
+      },
+    })!
+
+  it('shows no level an old check stored for an answer it checked nothing in', () => {
+    const mapped = storedBesideNothingChecked()
+    expect(mapped.answerConfidence).toBeUndefined()
+    expect(mapped.confidenceCheck).toEqual({ status: 'judged', findings: [], sourcesChecked: 0 })
+  })
+
+  it('keeps the level something else than the check held down', () => {
+    expect(storedBesideNothingChecked('law_unsettled').answerConfidence).toBe('medium')
+  })
+
   it('leaves an answer that was never graded alone', () => {
     const { confidencePending: _pending, ...ungraded } = answer
-    expect(settleStoredConfidence(ungraded, AT.getTime() + CONFIDENCE_PENDING_MS * 10)).toBe(
-      ungraded
-    )
+    expect(settleStoredConfidence(ungraded, false)).toBe(ungraded)
   })
 })

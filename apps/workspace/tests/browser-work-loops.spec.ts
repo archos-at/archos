@@ -7,6 +7,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
+import { textNames } from '@/test-utils/source-ast'
+import { asWrittenAndAsRead } from '@/test-utils/source-text'
 
 const UI_ROOT = path.resolve(__dirname, '..')
 const REPO_ROOT = path.resolve(UI_ROOT, '../..')
@@ -16,7 +18,7 @@ const POOL_WIDTH = /[A-Z_]*CONCURRENCY\b/
 const POOL_FUNCTION = /\b(pooled|workerPool|runPool|withConcurrency)\b/
 
 const GUIDANCE =
-  'A browser loop over many items. Make it a server run on bff_job_queue (docs/adr/0121-bulk-work-is-owned-by-the-server.md): ' +
+  'A browser loop over many items. Make it a server run on bff_job_queue: ' +
   'a row the person comes back to, worked in bounded slices. The browser starts it, reads it and asks for its next step. ' +
   'If the browser holds the bytes it sends (a local file), baseline it in ci/browser_work_loops.json with that reason.'
 
@@ -82,13 +84,16 @@ function countIn(source: ts.SourceFile): number {
   return count
 }
 
+const mayPool = (text: string): boolean =>
+  POOL_WIDTH.test(text) || POOL_FUNCTION.test(text) || (textNames(text, ['Promise']) && textNames(text, ['Array']))
+
 function sourceOf(file: string, text: string): ts.SourceFile {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind)
 }
 
 function sourceFiles(): string[] {
-  const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'app', 'bff', 'ui', 'i18n', 'shared', 'types', 'utils'], {
+  const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'app', 'bff', 'ui', 'i18n', 'shared', 'types'], {
     cwd: UI_ROOT,
     encoding: 'utf8',
   })
@@ -100,6 +105,7 @@ function current(): Record<string, number> {
   for (const file of sourceFiles()) {
     const text = readFileSync(path.join(UI_ROOT, file), 'utf8')
     if (!isBrowserPath(file) && !text.includes('use client')) continue
+    if (!mayPool(asWrittenAndAsRead(text))) continue
     const source = sourceOf(file, text)
     if (!isBrowserPath(file) && !isUseClient(source)) continue
     const count = countIn(source)

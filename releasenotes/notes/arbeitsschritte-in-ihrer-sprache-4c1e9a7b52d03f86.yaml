@@ -1,0 +1,11 @@
+---
+# area: answers
+# date: 2026-12-16
+improvements:
+  - >
+    Every step {productName} takes in your workspace now says what it does in your
+    language: "Liest die Projektmitglieder", "Benennt ein Dokument um", "Legt
+    einen Ordner an", instead of a general "Arbeitet im Arbeitsbereich" or an
+    internal operation name. A change {productName} proposes is titled the same way on
+    its card, and a change that removes or replaces something says so before
+    you apply it.

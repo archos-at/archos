@@ -4,6 +4,7 @@ import { ForbiddenError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { isFeatureEnabled } from '@/lib/authz/feature-flags'
+import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { withTenant } from '@/lib/db/tenant-context'
 import { createProposal } from '@/lib/proposals/service'
 import { MAX_OPERATION_SUMMARY_LENGTH, type OperationPayload } from '@/lib/proposals/types'
@@ -11,7 +12,9 @@ import type { OperationInput } from './dispatch'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentOperation } from './operation'
 import { proposalReachRefusal } from './conversation-audience'
+import { admitOwnShelfWrite } from './own-shelf-write'
 import { requireTargetsReadable, targetsOf, TooManyTargetsError } from './operation-targets'
+import { oneLine } from './print/cell'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 export function sensitiveProposalRefusal(op: Pick<AgentOperation, 'name'>): string {
@@ -70,15 +73,18 @@ export async function proposeOperation({
   principal,
   op,
   input,
+  summary: given,
 }: {
   principal: {
     session: AuthorizedSession
     conversationId?: string | null
     projectId?: string | null
     answerMessageId?: string | null
+    decision?: ConversationDecision | null
   }
   op: AgentOperation
   input: OperationInput
+  summary?: string
 }): Promise<{ proposalId: string; summary: string }> {
   input = withConversationOrigin(op, input, principal.conversationId)
   if (op.sensitivity) throw new ForbiddenError(sensitiveProposalRefusal(op))
@@ -104,10 +110,11 @@ export async function proposeOperation({
     }
     throw error
   }
-  const summary = summaryOfOperation(op, input)
+  const summary = clip(oneLine(given ?? ''), MAX_OPERATION_SUMMARY_LENGTH) || summaryOfOperation(op, input)
   const payload: OperationPayload = { operation: op.name, input: stored, summary }
   const { session } = principal
   const row = await withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {
+    const ownShelfOf = await admitOwnShelfWrite(principal, op, input, targets)
     await requireTargetsReadable(session, targets)
     const outsideReach = await proposalReachRefusal(principal, targets)
     if (outsideReach) throw new ForbiddenError(outsideReach)
@@ -117,6 +124,7 @@ export async function proposeOperation({
       payload,
       conversationId: principal.conversationId ?? null,
       answerMessageId: principal.answerMessageId ?? null,
+      ...(ownShelfOf ? { ownShelfOf } : {}),
     })
   })
   return { proposalId: row.id, summary }

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -36,7 +37,7 @@ describe('deriveTraceLanes', () => {
       slot: 'synthesis',
       key: 'status.synthesis',
     })
-    const tool = storedStep({ id: 'tool:1', kind: 'tool', tool: 'web_search_tool', status: 'ok' })
+    const tool = storedStep({ id: 'tool:1', kind: 'tool', tool: 'web_search', status: 'ok' })
     expect(deriveTraceLanes([status, tool])).toEqual([])
   })
 

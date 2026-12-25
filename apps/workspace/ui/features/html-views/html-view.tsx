@@ -2,14 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { Code, Maximize2, TriangleAlert } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import type {
-  HtmlViewAppearance,
-  HtmlViewDisplayMode,
-  HtmlViewTrust,
-} from '@/lib/html-views/protocol'
+import type { HtmlViewDisplayMode, HtmlViewTrust } from '@/lib/html-views/protocol'
 import { cn } from '@/lib/utils'
 import { HtmlViewDialog } from './html-view-dialog'
 import { HtmlViewFrame, type HtmlViewSource, type HtmlViewStatus } from './html-view-frame'
@@ -20,11 +17,9 @@ export interface HtmlViewProps {
   source: HtmlViewSource
   trust?: HtmlViewTrust
   layout?: 'inline' | 'fill'
-  appearance?: HtmlViewAppearance
   loadSource?: () => Promise<string>
   download?: { href: string; name: string }
   onShowSource?: () => void
-  className?: string
 }
 
 export function HtmlView({
@@ -32,11 +27,9 @@ export function HtmlView({
   source,
   trust,
   layout = 'inline',
-  appearance,
   loadSource,
   download,
   onShowSource,
-  className,
 }: HtmlViewProps) {
   const t = useTranslations(commonCopy)
   const [expanded, setExpanded] = useState<false | 'view' | 'source'>(false)
@@ -87,11 +80,7 @@ export function HtmlView({
 
   return (
     <div
-      className={cn(
-        'group/html-view relative min-w-0',
-        layout === 'fill' && 'size-full',
-        className
-      )}
+      className={cn('group/html-view relative min-w-0', layout === 'fill' && 'size-full')}
       data-testid="html-view"
       data-status={status}
     >
@@ -112,7 +101,6 @@ export function HtmlView({
           source={source}
           trust={trust}
           layout={layout}
-          appearance={appearance}
           onStatus={setStatus}
           onScriptError={setScriptError}
           onOverflow={setOverflowing}
@@ -172,20 +160,21 @@ export function HtmlView({
           <span className="truncate">{t('htmlView.scriptError')}</span>
         </p>
       )}
-      {expanded && (
-        <HtmlViewDialog
-          open
-          initialMode={expanded}
-          onClose={() => setExpanded(false)}
-          title={title}
-          source={source}
-          trust={trust}
-          appearance={appearance}
-          loadSource={loadSource}
-          download={download}
-          onAsk={ask ?? undefined}
-        />
-      )}
+      <WhileOpen value={expanded}>
+        {(mode, open) => (
+          <HtmlViewDialog
+            open={open}
+            initialMode={mode}
+            onClose={() => setExpanded(false)}
+            title={title}
+            source={source}
+            trust={trust}
+            loadSource={loadSource}
+            download={download}
+            onAsk={ask ?? undefined}
+          />
+        )}
+      </WhileOpen>
     </div>
   )
 }

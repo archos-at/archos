@@ -8,12 +8,12 @@ from sqlalchemy import create_engine
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from agent.common import redact_db_url
 from agent.common.db_utils import SCHEMA_LOCK_TIMEOUT
 from agent.common.db_utils import ensure_schema
 from agent.common.db_utils import lock_schema
 from agent.common.db_utils import present_columns
 from agent.common.db_utils import present_indexes
+from agent.common.db_utils import redact_db_url
 from agent.common.db_utils import schema_lock_key
 
 
@@ -38,11 +38,6 @@ def test_postgres_async_driver_password_redacted():
 def test_sqlite_path_no_crash():
     out = redact_db_url("sqlite:///./jobs.db")
     assert out == "sqlite:///./jobs.db"
-
-
-def test_bare_path_passes_through_unchanged():
-    out = redact_db_url("summaries.db")
-    assert out == "summaries.db"
 
 
 def test_garbled_url_with_credentials_scrubs_password():

@@ -1,0 +1,25 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    Lines you type while a new page is still opening stay separate lines. Until now they ran together into one.
+  - >
+    If you leave a page while a picture is still uploading, you are told that it is not on the page and where the file
+    lies. Closing the tab asks first.
+  - >
+    When you pick a page, files the agent wrote and filed mails are no longer in the list. Choosing one of them only
+    led to a refusal.
+  - >
+    The sources of a page open again by themselves after a short break in the connection. On a page with more than a
+    hundred links, no card says any more that a file is not available to you when it is.
+  - >
+    A check pasted into a table cell keeps its title.
+  - >
+    A page import that is interrupted no longer creates a page or a file twice, waits when the server is busy, and takes
+    a large export in several parts. Table entries that merely look like a file are no longer listed as missing.
+  - >
+    Two files with the same name in different folders are each compared with the document in their own folder. If a
+    dropped folder cannot be read, you are told so instead of finding it missing later.
+  - >
+    An upload whose document has since been deleted leaves the list of uploads, and one that is held back says why.

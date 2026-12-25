@@ -13,13 +13,13 @@ function subscribe(onChange: () => void): () => void {
 
 const getServerSnapshot = (): HtmlViewAppearance | null => null
 
-export function useHtmlViewTheme(scope: RefObject<Element | null>, forced?: HtmlViewAppearance): HtmlViewTheme | null {
+export function useHtmlViewTheme(scope: RefObject<Element | null>): HtmlViewTheme | null {
   const appearance = useSyncExternalStore(
     subscribe,
     (): HtmlViewAppearance | null => {
       const element = scope.current
       if (!element) return null
-      return forced ?? (element.closest('.dark') ? 'dark' : 'light')
+      return element.closest('.dark') ? 'dark' : 'light'
     },
     getServerSnapshot,
   )

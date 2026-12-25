@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
-import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -12,21 +10,16 @@ from ifctester import ids as ifctester_ids
 from .briefing import Briefing
 from .briefing import briefing as build_briefing
 from .briefing import content_hash
-from .envelope import Answer
 from .ids_export_classes import _classes_present
 from .ids_export_classes import _intersect
-from .ids_export_specs import IFC_VERSIONS
 from .ids_export_specs import IdsExportError
 from .ids_export_specs import _append
 from .ids_export_specs import _blind_spot_specification
-from .ids_export_specs import _missing_specification
 from .ids_export_specs import _property_specification
 from .ids_export_specs import _why_no_property_target
 from .ids_export_targets import PROPERTY_TARGETS
 from .ids_export_targets import WHY_NO_FACET
-from .ids_export_targets import PropertyTarget
 from .model import SpatialModel
-from .tools import ToolError
 
 
 @dataclass(frozen=True)
@@ -126,55 +119,6 @@ def blind_spots_as_ids(
     )
 
 
-def answers_as_ids(
-    answers: Sequence[Answer[Any]],
-    *,
-    title: str | None = None,
-    author: str | None = None,
-    date: str | None = None,
-    model: SpatialModel | None = None,
-) -> IdsShoppingList:
-    present = _classes_present(model) if model is not None else None
-
-    specifications: list[Any] = []
-    exported: list[str] = []
-    not_exportable: list[NotExportable] = []
-    seen: set[str] = set()
-    undecided = 0
-
-    for answer in answers:
-        if answer.decidable or answer.missing is None:
-            continue
-        undecided += 1
-        what = answer.missing.what
-        if what in seen:
-            continue
-        seen.add(what)
-        built, reason = _missing_specification(answer, model, present)
-        if built is None:
-            not_exportable.append(NotExportable(what=what, why=reason or WHY_NO_FACET))
-        else:
-            _append(specifications, built)
-            exported.append(what)
-
-    document = _document(
-        title=title or "Was für diese Fragen im Modell fehlt",
-        description=(
-            f"Aus {undecided} unentscheidbaren von {len(answers)} Antworten abgeleitet. Jede Spezifikation "
-            "verlangt, dass eine Angabe VORHANDEN ist — keine verlangt einen bestimmten Wert."
-        ),
-        author=author,
-        date=date,
-        specifications=specifications,
-    )
-    return IdsShoppingList(
-        ids=document,
-        exported=exported,
-        not_exportable=not_exportable,
-        source=f"{undecided} von {len(answers)} Antworten unentscheidbar",
-    )
-
-
 def to_xml(document: IdsShoppingList | Any) -> str:
     ids_document = document.ids if isinstance(document, IdsShoppingList) else document
     if not ids_document.specifications:
@@ -188,29 +132,10 @@ def to_xml(document: IdsShoppingList | Any) -> str:
     return xml
 
 
-def _checked_name(name: str) -> str:
-    if not name or name in (".", ".."):
-        raise ToolError('name muss ein Dateiname sein — "", "." und ".." sind keine gültigen Dateinamen.')
-    if "\x00" in name:
-        raise ToolError("name enthält ein Nullbyte und ist kein gültiger Dateiname.")
-    if os.path.isabs(name) or os.path.splitdrive(name)[0]:
-        raise ToolError(f'name muss ein Dateiname ohne Pfad sein, nicht "{name}" — Ordner über directory angeben.')
-    if "/" in name or "\\" in name:
-        raise ToolError(f'name darf keine Pfadtrennzeichen enthalten, "{name}" tut es — Ordner über directory angeben.')
-    return name
-
-
-def write_ids(
-    document: IdsShoppingList,
-    *,
-    directory: str | None = None,
-    name: str | None = None,
-) -> dict[str, Any]:
-    checked = _checked_name(name) if name is not None else None
-
+def ids_file(document: IdsShoppingList) -> dict[str, Any]:
     if not document.ids.specifications:
         return {
-            "path": None,
+            "file": None,
             "specifications": 0,
             "exported": list(document.exported),
             "notExportable": [entry.to_dict() for entry in document.not_exportable],
@@ -220,18 +145,15 @@ def write_ids(
             ),
         }
 
-    xml = to_xml(document)
-    payload = '<?xml version="1.0" encoding="UTF-8"?>\n' + xml
-    target_directory = directory or tempfile.mkdtemp(prefix="ifc-spatial-")
-    os.makedirs(target_directory, exist_ok=True)
-    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:8]
-    path = os.path.join(target_directory, checked or f"fehlt-{digest}.ids")
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(payload)
-
+    text = '<?xml version="1.0" encoding="UTF-8"?>\n' + to_xml(document)
+    payload = text.encode("utf-8")
     return {
-        "path": path,
-        "bytes": len(payload.encode("utf-8")),
+        "file": {
+            "name": f"fehlt-{hashlib.sha256(payload).hexdigest()[:8]}.ids",
+            "mediaType": "application/xml",
+            "text": text,
+        },
+        "bytes": len(payload),
         "specifications": document.specifications,
         "exported": list(document.exported),
         "notExportable": [entry.to_dict() for entry in document.not_exportable],
@@ -263,14 +185,11 @@ def _document(
 
 
 __all__ = [
-    "IFC_VERSIONS",
     "PROPERTY_TARGETS",
     "IdsExportError",
     "IdsShoppingList",
     "NotExportable",
-    "PropertyTarget",
-    "answers_as_ids",
     "blind_spots_as_ids",
+    "ids_file",
     "to_xml",
-    "write_ids",
 ]

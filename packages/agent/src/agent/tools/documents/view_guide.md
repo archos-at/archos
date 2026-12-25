@@ -11,7 +11,7 @@ A view carries what words cannot: the shape of data, a structure, a sequence, a 
 - understand how something works or fits together: a drawing;
 - try what changes if a value changes: a control that recomputes.
 
-A view never decorates, never redraws a table or block the answer already has, and shows only figures this conversation established; it invents, rounds or extrapolates nothing.
+A view never decorates, never redraws a table or block the answer already has, and shows only figures this conversation established; it invents, rounds or extrapolates nothing. It adds to the written answer and its sources and replaces neither.
 
 Pairs, each with its reason:
 
@@ -40,10 +40,10 @@ The tool result names the view's marker, `[[card:N]]`. Write it on a line of its
 
 Only these load, from our host:
 
-- Chart.js: `<script src="/view-libs/chart.js@4.6.2/chart.umd.min.js"></script>`. Set `maintainAspectRatio: false` inside a `.chart` box, and take every colour from the theme as above.
+- Chart.js: `<script src="/view-libs/chart.js@4.6.3/chart.umd.min.js"></script>`. Set `maintainAspectRatio: false` inside a `.chart` box, and take every colour from the theme as above.
 - d3: `<script src="/view-libs/d3@7.9.2/d3.min.js"></script>`, for a drawing or a chart Chart.js cannot draw.
 - three.js: `<script type="importmap">{"imports":{"three":"/view-libs/three@0.187.0/three.module.js","three/addons/":"/view-libs/three@0.187.0/addons/"}}</script>`, then a module script; only `controls/OrbitControls.js` among the addons. Give the canvas a fixed pixel height.
-- Icons: no emoji. `<script src="/view-libs/lucide@1.84.0/lucide.min.js"></script>`, `<i data-lucide="flame"></i>` with Lucide names, then `lucide.createIcons()`.
+- Icons: no emoji. `<script src="/view-libs/lucide@1.92.0/lucide.min.js"></script>`, `<i data-lucide="flame"></i>` with Lucide names, then `lucide.createIcons()`.
 
 ## A good interactive view
 

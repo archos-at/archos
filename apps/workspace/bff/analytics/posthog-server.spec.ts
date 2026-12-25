@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const capture = vi.fn()
@@ -15,7 +16,7 @@ vi.mock('posthog-node', () => ({
   },
 }))
 
-import { captureServer, getPosthogServer, resetPosthogServerForTests } from './posthog-server'
+import { captureServer, createPosthogBatch, getPosthogServer, resetPosthogServerForTests } from './posthog-server'
 import { scrubServerEvent } from './scrub-server-event'
 
 const enable = (): void => {
@@ -70,6 +71,7 @@ describe('captureServer', () => {
         organization_id: 'org_1',
         $groups: { organization: 'org_1' },
       },
+      options: {},
     })
   })
 
@@ -85,9 +87,18 @@ describe('captureServer', () => {
         job_id: 'j1',
         organization_id: 'org_1',
         $groups: { organization: 'org_1' },
-        $process_person_profile: false,
       },
+      options: { process_person_profile: false },
     })
+  })
+
+  test('an exported event keeps its own id and time, so a second send is recognised', () => {
+    enable()
+    const event = { uuid: '0b4c3f0e-0f6b-5a57-9d3a-6a4f3a1f2b10', timestamp: new Date('2026-10-20T06:00:00Z') }
+
+    createPosthogBatch()?.capture({ event: 'llm_usage_hourly', distinctId: null, organizationId: 'org_1', ...event })
+
+    expect(capture).toHaveBeenCalledWith(expect.objectContaining(event))
   })
 
   test('an event with neither user nor office shares one system id instead of a fresh UUID', () => {
@@ -98,7 +109,8 @@ describe('captureServer', () => {
     expect(capture).toHaveBeenCalledWith({
       event: 'job_run_started',
       distinctId: 'system',
-      properties: { $process_person_profile: false },
+      properties: {},
+      options: { process_person_profile: false },
     })
   })
 
@@ -163,13 +175,13 @@ describe('captureServer', () => {
       host: 'https://eu.i.posthog.com',
       disableGeoip: true,
     })
-    expect(constructed[0]?.options.before_send).toBe(scrubServerEvent)
+    expect(constructed[0]?.options.beforeSend).toBe(scrubServerEvent)
   })
 
   test('the hook the client is given strips a signed URL and an OAuth grant from an event', () => {
     enable()
     getPosthogServer()
-    const beforeSend = constructed[0]?.options.before_send as typeof scrubServerEvent
+    const beforeSend = constructed[0]?.options.beforeSend as typeof scrubServerEvent
 
     const sent = beforeSend({
       event: 'user_signed_in',

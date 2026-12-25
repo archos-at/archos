@@ -7,12 +7,13 @@ import remarkMath from 'remark-math'
 import type { PluggableList } from 'unified'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { normalizeDirectiveFences } from '@/lib/text/answer-directives'
+import { normalizeDirectiveFences } from '@/lib/text/directive-fences'
 import { remarkAnswerDirectives } from './directives'
 import { MarkdownBlockView, headingIdsByBlock, type FootnoteOptions } from './markdown-block-view'
 import { remarkBlockContinues, splitMarkdownBlocks } from './markdown-blocks'
 import { rehypePluginsFor } from './rehype-plugins'
 import { MarkdownStreamStateContext, type MarkdownStreamState } from './render-state-context'
+import { remarkKeepLineBreaks, remarkLineBreaks } from './line-breaks'
 import { stabilizeStreamingMarkdown } from './streaming-markdown'
 import { StreamingCaretProvider } from './streaming-caret'
 import type { MarkdownRendererProps } from './types'
@@ -20,7 +21,7 @@ import type { MarkdownRendererProps } from './types'
 export { holdHalfDirective, isOpenFence, stabilizeStreamingMarkdown } from './streaming-markdown'
 
 export const MarkdownRenderer: FC<MarkdownRendererProps> = memo(
-  ({ content, className = '', compact = false, isStreaming = false, remarkPlugins, caret }) => {
+  ({ content, className = '', compact = false, keepLineBreaks = false, isStreaming = false, remarkPlugins, caret }) => {
     const t = useTranslations(commonCopy)
     const [streamedHere, setStreamedHere] = useState(isStreaming)
     if (isStreaming && !streamedHere) setStreamedHere(true)
@@ -34,9 +35,9 @@ export const MarkdownRenderer: FC<MarkdownRendererProps> = memo(
       [t]
     )
     const plugins = useMemo(() => {
-      const last: PluggableList = [remarkGfm, remarkMath, remarkDirective, remarkAnswerDirectives, ...(remarkPlugins ?? [])]
+      const last: PluggableList = [remarkGfm, remarkMath, remarkDirective, remarkLineBreaks, remarkAnswerDirectives, ...(keepLineBreaks ? [remarkKeepLineBreaks] : []), ...(remarkPlugins ?? [])]
       return { last, notLast: [remarkBlockContinues, ...last] }
-    }, [remarkPlugins])
+    }, [remarkPlugins, keepLineBreaks])
     const renderedContent = useMemo(
       () => normalizeDirectiveFences(isStreaming ? stabilizeStreamingMarkdown(content) : content),
       [isStreaming, content]

@@ -10,7 +10,7 @@ export interface FileTileShellProps extends Omit<ComponentProps<'div'>, 'ref'> {
   children: ReactNode
 }
 
-const OFF_SCREEN_SKIP = '[content-visibility:auto] [contain-intrinsic-block-size:auto_240px]'
+const OFF_SCREEN_SKIP = '[content-visibility:auto] [contain-intrinsic-block-size:auto_172px]'
 
 export function TileShell({ interactive = true, className, children, ...rest }: FileTileShellProps): JSX.Element {
   const shell = (

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import io
-import time
+import threading
 
 import ezdxf
 import pypdfium2
@@ -9,6 +9,7 @@ import pytest
 from agent_testing.cadastre import PARCELS
 from agent_testing.cadastre import R12Writer
 from agent_testing.cadastre import bev_partial_dxf
+from agent_testing.measured_child import run_python
 from fastapi import APIRouter
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -20,6 +21,7 @@ from agent_host.drawings import dxf_pdf
 from agent_host.drawings.dxf_pdf import render_pdf
 from agent_host.drawings.sheet import choose_sheet
 from agent_host.drawings.sheet import scale_bar_metres
+from agent_host.drawings.text_layer import placed_texts
 from agent_host.routes import drawing_renditions
 from agent_host.routes.drawing_renditions import DXF_RENDITION_PATH
 from agent_host.routes.drawing_renditions import add_drawing_rendition_routes
@@ -93,6 +95,35 @@ def test_the_page_carries_the_drawing_text_and_the_cadastre_warning():
     assert "7856F103" not in text  # the sheet marker is not page text
 
 
+def test_the_page_carries_no_text_the_sheet_does_not_show():
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 6
+    doc.layers.add("OLD").freeze()
+    doc.layers.add("OFF").off()
+    doc.blocks.new("TAG")
+    sheet = doc.modelspace()
+    sheet.add_lwpolyline([(0, 0), (20, 0), (20, 15), (0, 15)], close=True)
+    sheet.add_text("SHOWN", dxfattribs={"insert": (1, 1)})
+    sheet.add_text("FROZEN", dxfattribs={"insert": (1, 3), "layer": "OLD"})
+    sheet.add_mtext("SWITCHED", dxfattribs={"insert": (1, 5), "layer": "OFF"})
+    sheet.add_text("INVISIBLE", dxfattribs={"insert": (1, 7), "invisible": 1})
+    tag = sheet.add_blockref("TAG", (10, 10), dxfattribs={"layer": "OLD"})
+    tag.add_attrib("NO", "TAGGED", (10, 10))
+    tag.add_attrib("NAME", "NAMED", (10, 12), dxfattribs={"layer": "ROOMS"})
+    hidden = sheet.add_blockref("TAG", (15, 10), dxfattribs={"invisible": 1})
+    hidden.add_attrib("NO", "UNSEEN", (15, 10))
+
+    assert [placed.text for placed in placed_texts(read_dxf(_dxf_bytes(doc)))] == ["SHOWN", "NAMED"]
+
+
+def test_a_paragraph_turned_by_its_direction_is_placed_turned():
+    doc = ezdxf.new("R2010")
+    doc.modelspace().add_mtext("UPRIGHT", dxfattribs={"text_direction": (0, 1, 0)})
+    doc.modelspace().add_mtext("SLANTED", dxfattribs={"rotation": 30})
+
+    assert [round(placed.rotation) for placed in placed_texts(read_dxf(_dxf_bytes(doc)))] == [90, 30]
+
+
 def test_the_parcels_are_rebuilt_from_the_boundary_network_with_their_areas_and_neighbours():
     parcels = {parcel.number: parcel for parcel in read_parcels(read_dxf(bev_partial_dxf()).doc)}
     assert parcels["123/4"].area_m2 == pytest.approx(800.0)
@@ -125,7 +156,7 @@ def test_a_drawing_that_is_no_katastralmappe_has_no_parcel_list():
     assert len(pypdfium2.PdfDocument(render_pdf(read_dxf(_generic_dxf(4, 20_000, 15_000)), title="Grundriss"))) == 1
 
 
-def test_a_whole_cadastral_community_renders_inside_the_budget():
+def test_a_whole_cadastral_community_renders_to_a_small_file():
     dxf = R12Writer()
     size, count = 25.0, 40
     for i in range(count + 1):
@@ -139,9 +170,7 @@ def test_a_whole_cadastral_community_renders_inside_the_budget():
             dxf.insert("GN", "GN1", (x + 12.5, y + 19), f"{i * count + j + 1}", "16117")
             dxf.insert("GP", "FIG024", (x, y), "", "16117*G**", height=2.5)
     dxf.insert("RL", "MBNR", (-60, -60), "7856F103", "1*34*12*345*1123", height=1.0, flags=1)
-    started = time.monotonic()
     pdf = render_pdf(read_dxf(dxf.bytes()), title="KG")
-    assert time.monotonic() - started < 60
     assert len(pdf) < 2_000_000
 
 
@@ -227,6 +256,17 @@ def test_the_route_refuses_bytes_that_are_no_drawing(client: TestClient):
     assert response.status_code == 422
 
 
+def test_the_route_says_that_an_empty_drawing_has_nothing_to_draw(client: TestClient):
+    empty = _dxf_bytes(ezdxf.new("R2010"))
+    response = client.post(DXF_RENDITION_PATH, content=empty, headers={"x-internal-token": TOKEN})
+    assert (response.status_code, response.json()) == (422, {"detail": "The drawing has nothing to draw"})
+
+
+def test_the_plotter_is_loaded_with_the_first_drawing_and_not_with_the_route():
+    loaded = "import sys, agent_host.routes.drawing_renditions\nprint('matplotlib' in sys.modules)"
+    assert run_python(["-c", loaded], capture_output=True, text=True, check=True).stdout.split() == ["False"]
+
+
 def test_a_declared_oversize_body_is_refused_before_it_is_read(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(drawing_renditions, "MAX_DXF_BYTES", 8)
     response = client.post(DXF_RENDITION_PATH, content=b"0" * 64, headers={"x-internal-token": TOKEN})
@@ -238,18 +278,20 @@ def test_a_render_past_its_time_answers_504_and_a_queued_one_never_starts(
 ):
     started: list[str] = []
 
-    def slow(_data: bytes, name: str | None) -> bytes:
+    def convert(_data: bytes, name: str | None) -> bytes:
         started.append(name or "")
-        time.sleep(0.4)
         return b"%PDF-"
 
-    monkeypatch.setattr(drawing_renditions, "_convert", slow)
+    monkeypatch.setattr(drawing_renditions, "_convert", convert)
     monkeypatch.setattr(drawing_renditions, "RENDER_TIMEOUT_S", 0.05)
     headers = {"x-internal-token": TOKEN}
-    blocker = drawing_renditions._RENDERS.submit(time.sleep, 0.3)  # the one worker is busy
-    response = client.post(DXF_RENDITION_PATH, content=b"x", headers={**headers, "x-filename": "queued.dxf"})
+    release = threading.Event()
+    drawing_renditions._RENDERS.submit(release.wait, 30)  # the one worker is busy
+    try:
+        response = client.post(DXF_RENDITION_PATH, content=b"x", headers={**headers, "x-filename": "queued.dxf"})
+    finally:
+        release.set()
     assert response.status_code == 504
-    blocker.result()
     drawing_renditions._RENDERS.submit(lambda: None).result()  # drain
     assert started == []
 

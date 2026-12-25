@@ -9,13 +9,14 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 
-export const PRINT_OPEN_CONTENT = 'data-[state=closed]:hidden print:data-[state=closed]:block'
+/** For a body that stays mounted while closed: folded to nothing on screen, in full on paper. */
+export const PRINT_OPEN_CONTENT = 'not-print:data-[state=closed]:invisible not-print:data-[state=closed]:h-0 not-print:data-[state=closed]:overflow-clip'
 
 export const disclosureRowClass = ({ current, open }: { current: boolean; open: boolean }): string =>
   cn(
     'flex w-full min-w-0 items-start gap-2 rounded-control px-2 py-1.5 text-left touch-target',
     'transition-colors duration-quick ease-out motion-reduce:transition-none',
-    'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2',
+    'focus-visible:ring-ring/60 focus-visible:ring-2',
     current ? 'bg-success-subtle' : open ? 'bg-muted/60' : 'hover:bg-muted/50'
   )
 

@@ -17,13 +17,34 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
+  'lib/documents/page-picture.ts::storedPagePicture': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
+  'lib/pages/service.ts::readWikiPage': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
+  'lib/bim/model-service.ts::getModelShapePart': { logged: ['model'] },
+  'lib/document-design/import/material.ts::storedDocument': { logged: ['download'] },
   'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
     exempt:
       'the file service’s small JPEG of the first page, not the file. streamDocumentImage asks it for the signed URL getDocumentThumbnail handed a member who may read the document, once the document passed screening. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
+  },
+  'lib/documents/document-delivery.ts::modelPictureOf': {
+    servesPerson: true,
+    exempt:
+      'the small picture of a building model that the server drew, not the model: the thumbnail of an IFC file, served on the terms of thumbnailOf.',
+  },
+  'lib/pages/shown-opening.ts::shownOpening': {
+    servesPerson: true,
+    exempt:
+      'the first lines of a page, which its card draws small: the thumbnail of a page, handed out by getDocumentThumbnail on the terms of thumbnailOf.',
+  },
+  'lib/pages/working-copy.ts::storedText': {
+    exempt:
+      'reads a page’s text for the server: to change it, to check it before it becomes current, to follow its marks. A person receives a page’s text only from readWikiPage, which records it; a save that came too late answers the newer text through readWikiPage too.',
+  },
+  'lib/annotations/standing-quotes.ts::shownTextOf': {
+    exempt: 'reads a text document to tell whether quoted words still stand in it, for a caller who read the document through getAccessibleDocument; answers yes or no, never the text.',
   },
   'lib/documents/document-delivery.ts::originalImageOf': {
     servesPerson: true,
@@ -43,6 +64,9 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'the one read of a file that is kept beside the documents (a held mail, a photo, a snapshot, a model’s source). A caller that reads through it is classified here in its own right.',
   },
+  'lib/bim/model-shape-store.ts::modelShape': {
+    exempt: 'reads the model’s kept shape, or makes it from the IFC, for getModelShapePart, which records the hand-over.',
+  },
   'lib/bim/service.ts::uploadedModel': {
     exempt: 'server-side IFC extraction reads the upload to build the model; nothing is handed to a person.',
   },
@@ -55,7 +79,11 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   },
   'lib/documents/stored-copy.ts::storedFileOf': {
     exempt:
-      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them.',
+      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept); nobody receives them. design-system-import reads a stored document through it too, from storedDocument, which asks getAccessibleDocument first and records the download.',
+  },
+  'lib/documents/upload-links.ts::linkedUploadFile': {
+    exempt:
+      'reads back the bytes a person’s own agent PUT through their upload link, only from that person’s upload home, to file them through the shelf’s upload, which screens and stores them again; nobody receives them.',
   },
   'lib/inbound-mail/staging.ts::readStagedObject': {
     exempt:
@@ -64,6 +92,14 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/inbound-mail/staging.ts::readStagedObjectIfHeld': {
     exempt:
       'reads a held mail’s attachment or its `read.json` for the filing job, which files the attachment as a document through the shelf’s upload; a file that is gone reads as nothing. Nobody receives the bytes.',
+  },
+  'lib/agent-api/script-run-link.ts::linkRunFile': {
+    exempt:
+      'a file a code-mode script just made, staged under the caller’s own upload home and signed back to that caller for an hour. It is no office document and was never filed, so no one’s access to a document is handed over; once filed through document-upload it is a document like any other and its reads are logged.',
+  },
+  'lib/documents/run-file-rendition.ts::renderRunFile': {
+    exempt:
+      'the same staged file linkRunFile signs, shown back to the caller who made it (its upload home and live link are checked first) so their agent can look at it. It is no office document and was never filed, so no one’s access to a document is handed over.',
   },
   'lib/annotation-photos/service.ts::photoBytesResponse': {
     exempt:
@@ -113,7 +149,7 @@ export interface TopLevelFunction {
 interface ResolvedCall {
   target: string
   conditional: boolean
-  discarded: boolean
+  discarded: () => boolean
 }
 
 function topLevelFunctions(file: string): TopLevelFunction[] {
@@ -121,13 +157,18 @@ function topLevelFunctions(file: string): TopLevelFunction[] {
   return source ? functionsInSource(source) : []
 }
 
+const moduleFiles = new Map<string, string>()
 function moduleFile(fromRel: string, specifier: string): string | null {
   let base: string
   if (specifier.startsWith('@/')) base = specifier.slice(2)
   else if (specifier.startsWith('.')) base = join(fromRel, '..', specifier).replace(/\\/g, '/')
   else return null
+  const known = moduleFiles.get(base)
+  if (known !== undefined) return known
   const candidates = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]
-  return candidates.find((candidate) => /\.tsx?$/.test(candidate) && existsSync(srcPath(candidate))) ?? `${base}.ts`
+  const file = candidates.find((candidate) => /\.tsx?$/.test(candidate) && existsSync(srcPath(candidate))) ?? `${base}.ts`
+  moduleFiles.set(base, file)
+  return file
 }
 
 const parsedSources = new Map<string, ts.SourceFile | null>()
@@ -146,8 +187,12 @@ function isDefaultExport(statement: ts.Statement): boolean {
   return (ts.getCombinedModifierFlags(statement) & ts.ModifierFlags.Default) !== 0
 }
 
-function declaredNames(source: ts.SourceFile): Set<string> {
+const namesDeclared = new WeakMap<ts.SourceFile, ReadonlySet<string>>()
+function declaredNames(source: ts.SourceFile): ReadonlySet<string> {
+  const known = namesDeclared.get(source)
+  if (known) return known
   const names = new Set<string>()
+  namesDeclared.set(source, names)
   for (const statement of source.statements) {
     if (isDefaultExport(statement)) names.add('default')
     if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) names.add(statement.name.text)
@@ -463,7 +508,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         const target = resolve(node.expression, thisPrefix)
         const optional = ts.isCallExpression(node) && node.questionDotToken !== undefined
-        const discarded = ts.isCallExpression(node) && resultDiscarded(node, unit.node)
+        const discarded = () => ts.isCallExpression(node) && resultDiscarded(node, unit.node)
         if (target) ordered.push({ end: node.getEnd(), target, conditional: conditional || optional, discarded })
         if (target && FILE_SERVICE_READS.has(target)) fn.buildsObjectRead = true
       }
@@ -506,7 +551,7 @@ export function accessCheckedFirst(functions: readonly TopLevelFunction[]): Set<
   }
   const checked = new Set<string>()
   const asks = (call: ResolvedCall): boolean =>
-    !call.conditional && !call.discarded && (call.target === ACCESS_CHECK || checked.has(call.target))
+    !call.conditional && (call.target === ACCESS_CHECK || checked.has(call.target)) && !call.discarded()
   for (let grew = true; grew; ) {
     grew = false
     for (const fn of functions) {

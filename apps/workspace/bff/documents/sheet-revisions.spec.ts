@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getAccessibleDocument: vi.fn(),
   listIssuedRevisions: vi.fn(),
   listRevisionItems: vi.fn(),
-  countRevisionChanges: vi.fn(),
+  countDifferencesByVersion: vi.fn(),
   listReviews: vi.fn(),
   loadOrganizationDirectory: vi.fn(),
   currentTitleBlock: vi.fn(),
@@ -22,8 +22,8 @@ vi.mock('./access', () => ({ getAccessibleDocument: mocks.getAccessibleDocument 
 vi.mock('./sheet-revisions-repository', () => ({
   listIssuedRevisions: mocks.listIssuedRevisions,
   listRevisionItems: mocks.listRevisionItems,
-  countRevisionChanges: mocks.countRevisionChanges,
 }))
+vi.mock('@/lib/drawing-reviews/comparisons-repository', () => ({ countDifferencesByVersion: mocks.countDifferencesByVersion }))
 vi.mock('@/lib/drawing-reviews/repository', () => ({ listReviews: mocks.listReviews }))
 vi.mock('@/lib/drawing-reviews/service', () => ({ reviewView: (record: ReviewRecord) => ({ id: record.id, closedAt: record.closedAt?.toISOString() ?? null }) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: mocks.loadOrganizationDirectory }))
@@ -76,7 +76,7 @@ beforeEach(() => {
   mocks.getAccessibleDocument.mockResolvedValue(doc)
   mocks.listIssuedRevisions.mockResolvedValue(ROWS)
   mocks.listRevisionItems.mockResolvedValue(ITEMS)
-  mocks.countRevisionChanges.mockResolvedValue([{ versionId: 'v4', changes: 1 }])
+  mocks.countDifferencesByVersion.mockResolvedValue([{ versionId: 'v4', changes: 1 }])
   mocks.listReviews.mockResolvedValue([
     round('r4', 4, { dueOn: '2026-12-22', startedAt: at('2026-12-15') }),
     round('r3', 3, { dueOn: '2026-12-11', closedAt: at('2026-12-11'), startedAt: at('2026-11-28') }),
@@ -101,6 +101,17 @@ describe('listSheetRevisions: the list’s facts', () => {
     expect(fourth).toMatchObject({ uploadedByName: 'Anna Berger', uploadedAt: '2026-12-15T10:00:00.000Z', review: { dueOn: '2026-12-22', closedAt: null }, brought: { changes: 1, correctionsDone: 0 } })
     expect(third).toMatchObject({ note: 'Stair door, room areas and bath shafts added', review: { closedAt: '2026-12-11T10:00:00.000Z' }, brought: { changes: 0, correctionsDone: 1 } })
     expect(second.titleBlock).toEqual({ code: null, issuedOn: null })
+  })
+
+  it('shows what each revision brought by the comparison laid on it, whether or not items were written yet', async () => {
+    mocks.countDifferencesByVersion.mockResolvedValue([
+      { versionId: 'v3', changes: 3 },
+      { versionId: 'v4', changes: 7 },
+      { versionId: 'withdrawn', changes: 40 },
+    ])
+    const { revisions } = await listSheetRevisions(session, 'doc_1')
+    expect(mocks.countDifferencesByVersion).toHaveBeenCalledWith('org_1', 'doc_1')
+    expect(revisions.map((entry) => entry.brought.changes)).toEqual([7, 3, 0, 0])
   })
 
   it('says when each became current: published, else uploaded', async () => {
@@ -145,7 +156,7 @@ describe('uploadNextRevision', () => {
     const uploaded = await uploadNextRevision(session, 'doc_1', new File(['%PDF'], 'scan 12.pdf', { type: 'application/pdf' }), 'warn', request)
     expect(mocks.getAccessibleDocument).toHaveBeenCalledWith(session, 'doc_1', 'write')
     const [, input] = mocks.uploadDocument.mock.calls[0]
-    expect(input).toMatchObject({ projectId: 'p1', folderId: 'f1', onConflict: 'replace', olderRevision: 'warn' })
+    expect(input).toMatchObject({ projectId: 'p1', folderId: 'f1', onConflict: { replaces: 'doc_1' }, olderRevision: 'warn' })
     expect(input.file.name).toBe('A-102.pdf')
     expect(uploaded).toMatchObject({ documentId: 'doc_1', unchanged: false, revision: { number: 4, current: true } })
   })

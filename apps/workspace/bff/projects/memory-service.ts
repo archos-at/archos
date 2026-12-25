@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { executeRows } from '@/lib/db/execute-rows'
 import { ConflictError } from '@/lib/api/errors'
 import type { OffsetPage } from '@/lib/api/offset-page'
@@ -126,7 +127,11 @@ export async function updateProjectMemoryItem(
   const masked =
     patch.content === undefined
       ? patch
-      : { ...patch, content: await storableNote(owner.organizationId, patch.content, false) }
+      : {
+          ...patch,
+          content: await storableNote(owner.organizationId, patch.content, false),
+          ...(actingReaderIsAgent() ? {} : { provenanceType: 'user' as const }),
+        }
   const reworded = patch.content !== undefined || patch.kind !== undefined
   try {
     const [item] = await getDb()
@@ -152,16 +157,6 @@ export async function deleteProjectMemoryItem(
     .where(and(eq(projectMemory.id, itemId), ownerCondition(owner)))
     .returning({ id: projectMemory.id })
   return deleted.length > 0
-}
-
-export async function organizationExists(organizationId: string): Promise<boolean> {
-  const db = getDb()
-  const rows = await db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(eq(projects.organizationId, organizationId))
-    .limit(1)
-  return rows.length > 0
 }
 
 const IMPLICATION_THRESHOLD = 0.78

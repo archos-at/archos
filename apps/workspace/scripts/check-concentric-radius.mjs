@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A rounded box inside a rounded box takes the outer radius less the gap between them (design-language.md, "Concentric radius").
+// A rounded box inside a rounded box takes the outer radius less the gap between them.
 // node scripts/check-concentric-radius.mjs [--fix] | --live [/dev/route …] [--base=http://localhost:3311] [--chrome=<binary>]
 import fs from 'node:fs'
 import path from 'node:path'
@@ -115,7 +115,7 @@ const elementClassLiterals = (node, consts) => {
 const literalHolding = (literals, cls) => literals.find((lit) => literalText(lit).split(/\s+/).includes(cls))
 
 function parseUnit(file, text) {
-  const ast = parseSource(text, { sourceType: 'module', plugins: ['jsx', 'typescript'], errorRecovery: true })
+  const ast = parseSource(text, { sourceType: 'module', plugins: file.endsWith('.tsx') ? ['jsx', 'typescript'] : ['typescript'], errorRecovery: true })
   const consts = new Map()
   const collect = (node) => {
     if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) consts.set(node.id.name, node.init)
@@ -126,7 +126,7 @@ function parseUnit(file, text) {
   return { file, ast, consts }
 }
 
-function resolveImportedConsts(units) {
+function topLevelConsts(units) {
   const topLevel = new Map()
   for (const unit of units) {
     for (const stmt of unit.ast.program.body) {
@@ -137,10 +137,16 @@ function resolveImportedConsts(units) {
       }
     }
   }
+  return topLevel
+}
+
+function resolveImportedConsts(units) {
+  const [drawn, plain] = [units.filter((unit) => unit.file.endsWith('.tsx')), units.filter((unit) => !unit.file.endsWith('.tsx'))].map(topLevelConsts)
+  const constOf = (name) => (drawn.has(name) ? drawn.get(name) : plain.get(name))
   for (const unit of units) {
     for (const stmt of unit.ast.program.body.filter((s) => s.type === 'ImportDeclaration')) {
       for (const spec of stmt.specifiers) {
-        const init = topLevel.get(spec.imported?.name ?? spec.local.name)
+        const init = constOf(spec.imported?.name ?? spec.local.name)
         if (init && !unit.consts.has(spec.local.name)) unit.consts.set(spec.local.name, init)
       }
     }
@@ -370,7 +376,7 @@ function readTree(root) {
     !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(full)
-      return /\.tsx$/.test(entry.name) && !/\.spec\.tsx$/.test(entry.name) ? [full] : []
+      return /\.tsx?$/.test(entry.name) && !/\.(spec|d)\.tsx?$/.test(entry.name) ? [full] : []
     })
   const files = SCANNED_DIRS.flatMap((dir) => walk(path.join(root, dir)))
   return {
@@ -387,10 +393,11 @@ const describeFinding = (f) => {
 
 const measureRenderedNestings = ({ unevenSides }) => {
   const px = (v) => parseFloat(v) || 0
+  const radiusScale = px(getComputedStyle(document.documentElement).getPropertyValue('--ds-radius-scale')) || 1
   const uniformRadius = (el) => {
     const cs = getComputedStyle(el)
     const radii = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(px)
-    return radii.every((v) => v === radii[0]) && radii[0] < 999 ? radii[0] : 0
+    return radii.every((v) => v === radii[0]) && radii[0] < 999 ? Math.round((radii[0] / radiusScale) * 10) / 10 : 0
   }
   const label = (el) => `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ''}`
   const out = new Set()
@@ -413,12 +420,12 @@ const measureRenderedNestings = ({ unevenSides }) => {
 }
 
 async function checkRendered(args) {
-  const { chromium } = await import('playwright-core')
+  const { launchChromium } = await import('./capture-browser.mjs')
   const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
   const named = args.filter((arg) => !arg.startsWith('--'))
   const routes = named.length > 0 ? named : fs.readdirSync(path.join(UI_ROOT, 'app/dev'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_')).map((entry) => `/dev/${entry.name}`)
-  const browser = await chromium.launch({ executablePath: option('chrome') })
+  const browser = await launchChromium({ executablePath: option('chrome') })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   let total = 0
   let unloaded = 0

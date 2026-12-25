@@ -1,5 +1,5 @@
 {
-  "$comment": "The synthetic test country XA's citation style (docs/design/citations.md: tests of code use an invented country). Two languages, each with its own words, locus and page labels, date form and quote marks, so the citation-line fixture proves the formatter reads every part of the form from the record.",
+  "$comment": "The synthetic test country XA's citation style (tests of code use an invented country). Two languages, each with its own words, locus and page labels, date form and quote marks, so the citation-line fixture proves the formatter reads every part of the form from the record.",
   "countryId": "XA",
   "title": "Xanadu: how a citation line is written",
   "records": [

@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { Suspense } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
@@ -12,6 +13,7 @@ import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { installInboxBadgeFake } from '../_fixtures/inbox-badge'
 import { I18nProvider } from '@/i18n'
 import { DevRailChats } from '../_fixtures/rail-chats'
+import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 
 installInboxBadgeFake(2)
 installConnectionHealthFake()
@@ -96,13 +98,16 @@ function PersonalAreaPreview(): JSX.Element {
           user={USER}
           organizationName={ORGANIZATION}
           authRequired={false}
-          canViewOrganization
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          {!project && <PersonalShelfWorkspace userId="dev-user" />}
+          {!project && (
+            <FilePreviewBridge side={null}>
+              <PersonalShelfWorkspace userId={NO_SIGN_IN_USER_ID} />
+            </FilePreviewBridge>
+          )}
         </div>
       </div>
     </DevRailChats>
@@ -112,7 +117,7 @@ function PersonalAreaPreview(): JSX.Element {
 export default function PersonalAreaDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense fallback={null}>
         <PersonalAreaPreview />
       </Suspense>

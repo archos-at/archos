@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { InFlight } from '@/lib/documents/in-flight'
+import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __ingestionStatesShim?: boolean }
@@ -28,10 +29,15 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 
 const MB = 1_000_000
 
-const HELD_VERDICT =
-  'quarantined:{"reasons":[{"kind":"term","term":"Honorarvereinbarung","pages":[1,3]},{"kind":"iban","sample":"AT61 •••• 1234","pages":[3]}],"checked":"full"}'
+const HELD_VERDICT: QuarantineVerdict = {
+  reasons: [
+    { kind: 'term', term: 'Honorarvereinbarung', pages: [1, 3] },
+    { kind: 'iban', sample: 'AT61 •••• 1234', pages: [3] },
+  ],
+  checked: 'full',
+}
 
-const STATES: { status: string; note: string; inFlight?: InFlight; errorMessage?: string; name: string }[] = [
+const STATES: { status: string; note: string; inFlight?: InFlight; errorMessage?: string; quarantine?: QuarantineVerdict; name: string }[] = [
   { status: 'uploading', note: 'bytes still arriving', name: 'Wohnbau-Nord_Gesamtmodell.ifc' },
   { status: 'pending', note: 'queued at the file service', inFlight: { stage: 'queued' }, name: 'Baubeschreibung_Einreichung.pdf' },
   {
@@ -52,7 +58,7 @@ const STATES: { status: string; note: string; inFlight?: InFlight; errorMessage?
   {
     status: 'quarantined',
     note: 'held by the content check (ADR-0086)',
-    errorMessage: HELD_VERDICT,
+    quarantine: HELD_VERDICT,
     name: 'Honorarvereinbarung_Wohnbau-Nord.pdf',
   },
   {
@@ -76,6 +82,7 @@ const doc = (index: number, state: (typeof STATES)[number]): FileItem => ({
   folderId: null,
   createdAt: `2026-06-14T09:0${index}:00Z`,
   errorMessage: state.errorMessage ?? null,
+  quarantine: state.quarantine ?? null,
   summary: state.status === 'completed' ? 'Energieausweis nach OIB-Richtlinie 6, HWB 28 kWh/m²a.' : null,
   pageCount: state.status === 'completed' ? 6 : null,
   chunkCount: null,
@@ -133,7 +140,7 @@ const traySettled = (t: FilesTranslator): TrackedFile[] => [
     fileSize: 0.4 * MB,
     status: 'held',
     serverFileId: 'd-h',
-    errorMessage: HELD_VERDICT,
+    quarantine: HELD_VERDICT,
   }),
   tracked({
     id: 'h-replace',

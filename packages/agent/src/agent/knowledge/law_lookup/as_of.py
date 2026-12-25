@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC
 from datetime import date
-from datetime import datetime
+
+from agent.common.office_day import office_today
 
 _ISO = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _ISO_TIMESTAMP = re.compile(r"(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
@@ -33,7 +33,7 @@ def as_of_error(as_of: str) -> str:
 
 
 def today() -> date:
-    return datetime.now(UTC).date()
+    return office_today()
 
 
 def reads_today(as_of: str, now: date) -> bool:
@@ -59,3 +59,9 @@ def in_force_on(metadata: dict[str, str], day: date, engine) -> bool:
         return True
     until = parse_day(until_text)
     return until is not None and day <= until
+
+
+def not_ended_on(metadata: dict[str, str], day: date, engine) -> bool:
+    since = parse_day(metadata.get(engine.in_force_from, "")) if engine.in_force_from else None
+    until = parse_day(metadata.get(engine.in_force_until, "")) if engine.in_force_until else None
+    return (since is None or since <= day) and (until is None or day <= until)

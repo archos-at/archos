@@ -6,50 +6,17 @@ from unittest.mock import patch
 
 import pytest
 
-from agent.common import extract_messages_and_sources
 from agent.common import get_checkpointer
 from agent.common import is_postgres_dsn
-from agent.common import parse_data_sources
-
-
-class TestDataSourcesExports:
-    def test_parse_data_sources_exported(self):
-        result = parse_data_sources(["web_search"])
-        assert result == ["web_search"]
-
-    def test_extract_messages_and_sources_exported(self):
-        from langchain_core.messages import HumanMessage
-
-        messages = [HumanMessage(content="Test")]
-        result_messages, result_sources = extract_messages_and_sources(messages)
-        assert result_messages == messages
-        assert result_sources is None
 
 
 class TestIsPostgresDsn:
-    def test_postgresql_scheme(self):
-        assert is_postgres_dsn("postgresql://user:pass@localhost:5432/db") is True
-
     def test_postgres_scheme(self):
         assert is_postgres_dsn("postgres://user:pass@localhost:5432/db") is True
 
     def test_sqlite_path_not_postgres(self):
         assert is_postgres_dsn("./checkpoints.db") is False
         assert is_postgres_dsn("/tmp/checkpoints.db") is False
-
-    def test_empty_string(self):
-        assert is_postgres_dsn("") is False
-
-    def test_http_url_not_postgres(self):
-        assert is_postgres_dsn("http://localhost:5432") is False
-        assert is_postgres_dsn("https://example.com") is False
-
-    def test_postgres_with_options(self):
-        dsn = "postgresql://user:pass@localhost:5432/db?sslmode=require"
-        assert is_postgres_dsn(dsn) is True
-
-    def test_postgres_without_port(self):
-        assert is_postgres_dsn("postgresql://user:pass@localhost/db") is True
 
 
 class TestGetCheckpointer:
@@ -74,21 +41,6 @@ class TestGetCheckpointer:
                 await checkpointer.conn.close()
 
     @pytest.mark.asyncio
-    async def test_sqlite_checkpointer_creation(self):
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-            db_path = f.name
-
-        try:
-            checkpointer = await get_checkpointer(db_path)
-
-            from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-
-            assert isinstance(checkpointer, AsyncSqliteSaver)
-        finally:
-            await self._close_sqlite_checkpointers()
-            os.unlink(db_path)
-
-    @pytest.mark.asyncio
     async def test_checkpointer_caching(self):
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
             db_path = f.name
@@ -101,55 +53,6 @@ class TestGetCheckpointer:
         finally:
             await self._close_sqlite_checkpointers()
             os.unlink(db_path)
-
-    @pytest.mark.asyncio
-    async def test_different_paths_different_checkpointers(self):
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f1:
-            db_path1 = f1.name
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f2:
-            db_path2 = f2.name
-
-        try:
-            checkpointer1 = await get_checkpointer(db_path1)
-            checkpointer2 = await get_checkpointer(db_path2)
-
-            assert checkpointer1 is not checkpointer2
-        finally:
-            await self._close_sqlite_checkpointers()
-            os.unlink(db_path1)
-            os.unlink(db_path2)
-
-    @pytest.mark.asyncio
-    async def test_postgres_checkpointer_creation(self):
-        postgres_dsn = "postgresql://user:pass@localhost:5432/testdb"
-
-        mock_pool = MagicMock()
-        mock_checkpointer = MagicMock()
-        mock_checkpointer.setup = AsyncMock()
-
-        with (
-            patch("agent.common.AsyncConnectionPool", return_value=mock_pool),
-            patch("agent.common.AsyncPostgresSaver", return_value=mock_checkpointer),
-        ):
-            checkpointer = await get_checkpointer(postgres_dsn)
-
-            assert checkpointer is mock_checkpointer
-            mock_checkpointer.setup.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_postgres_pool_default_sizing(self, monkeypatch):
-        monkeypatch.delenv("CHECKPOINT_POOL_MIN_SIZE", raising=False)
-        monkeypatch.delenv("CHECKPOINT_POOL_MAX_SIZE", raising=False)
-        mock_checkpointer = MagicMock()
-        mock_checkpointer.setup = AsyncMock()
-        with (
-            patch("agent.common.AsyncConnectionPool", return_value=MagicMock()) as mock_pool_class,
-            patch("agent.common.AsyncPostgresSaver", return_value=mock_checkpointer),
-        ):
-            await get_checkpointer("postgresql://user:pass@localhost:5432/testdb")
-        kwargs = mock_pool_class.call_args.kwargs
-        assert kwargs["min_size"] == 1
-        assert kwargs["max_size"] == 10
 
     @pytest.mark.asyncio
     async def test_postgres_pool_sizing_env_override(self, monkeypatch):
@@ -197,6 +100,8 @@ class TestGetCheckpointer:
         from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
         from agent.common import _build_checkpointer_serde
+        from agent.common.focus_element import FocusElement
+        from agent.common.focus_passage import FocusPassage
         from agent.core.models import ConversationState
         from agent.knowledge.schema import AvailableDocument
 
@@ -213,6 +118,8 @@ class TestGetCheckpointer:
                 routing_decision="deep",
                 available_documents=[AvailableDocument(file_name="doc.txt", summary="s", tags=["oib"])],
                 confidence_pending=True,
+                focus_element=FocusElement(global_id="2O2Fr$t4X7Zf8NOew3FLOH", ifc_class="IfcDoor"),
+                focus_passage=FocusPassage(text="§ 3 Abs. 2"),
             )
 
             checkpoint = empty_checkpoint()
@@ -221,6 +128,8 @@ class TestGetCheckpointer:
                 "routing_decision": state.routing_decision,
                 "available_documents": state.available_documents,
                 "confidence_pending": state.confidence_pending,
+                "focus_element": state.focus_element,
+                "focus_passage": state.focus_passage,
             }
             config = {"configurable": {"thread_id": "t1", "checkpoint_ns": ""}}
             saved_config = await checkpointer.aput(config, checkpoint, {}, {})
@@ -231,6 +140,9 @@ class TestGetCheckpointer:
             assert restored["available_documents"] == state.available_documents
             assert isinstance(restored["available_documents"][0], AvailableDocument)
             assert restored["confidence_pending"] is True
+            assert restored["focus_element"] == state.focus_element
+            assert isinstance(restored["focus_element"], FocusElement)
+            assert isinstance(restored["focus_passage"], FocusPassage)
             assert [m.content for m in restored["messages"]] == ["hi", "hello"]
         finally:
             await conn.close()

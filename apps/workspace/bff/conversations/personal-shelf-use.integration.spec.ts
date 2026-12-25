@@ -4,8 +4,7 @@
  * Admitting a read of the owner's own shelf (ADR-0193 rule 5, migration 0265)
  * against a REAL Postgres, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/conversations/personal-shelf-use.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/conversations/personal-shelf-use.integration.spec.ts
  *
  * What it proves: only the owner's collection is admitted, only under a
  * decision that allows it, only while the chat is the owner's alone; an
@@ -35,6 +34,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let use: typeof import('./personal-shelf-use')
+  let personalUse: typeof import('./personal-use').personalUse
   let record: typeof import('@/lib/conversation-context/record')
   let conversations: typeof import('@/lib/db/schema/conversations').conversations
   let answerContexts: typeof import('@/lib/db/schema/answer-contexts').answerContexts
@@ -45,6 +45,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     use = await import('./personal-shelf-use')
+    personalUse = (await import('./personal-use')).personalUse
     record = await import('@/lib/conversation-context/record')
     conversations = (await import('@/lib/db/schema/conversations')).conversations
     answerContexts = (await import('@/lib/db/schema/answer-contexts')).answerContexts
@@ -52,10 +53,11 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
   })
 
   const asOwner = <T>(fn: () => PromiseLike<T>) => withTenant({ organizationId: ORG, userId: OWNER }, fn)
-  const chat = async (visibility: 'private' | 'organization' = 'private', subject = false) => {
+  const chat = async (visibility: 'private' | 'organization' = 'private', thread: 'none' | 'own file' | 'file elsewhere' = 'none') => {
     const id = `s_psu_${randomUUID()}`
-    const thread = subject ? { subjectResourceType: 'document' as const, subjectResourceId: randomUUID() } : {}
-    await asOwner(() => db.insert(conversations).values({ id, organizationId: ORG, createdBy: OWNER, visibility, ...thread }))
+    const subject = thread === 'none' ? {} : { subjectResourceType: 'document' as const, subjectResourceId: randomUUID() }
+    const startedInPersonal = thread !== 'file elsewhere'
+    await asOwner(() => db.insert(conversations).values({ id, organizationId: ORG, createdBy: OWNER, visibility, startedInPersonal, ...subject }))
     return id
   }
   const allowing = (conversationId: string, answer: string | null, userId = OWNER) => {
@@ -87,7 +89,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
 
     expect(admitted).toEqual([own])
     expect(await usedAt(conversationId)).not.toBeNull()
-    expect(await asOwner(() => use.personalShelfUsed(ORG, conversationId))).toBe(true)
+    expect(await asOwner(() => personalUse(ORG, conversationId))).toEqual({ shelf: true, connectors: false })
     const [row] = await asOwner(() =>
       db
         .select({ read: answerContexts.readPersonalShelf })
@@ -145,13 +147,15 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
     expect(await usedAt(conversationId)).toBeNull()
   })
 
-  it('refuses a document thread, whose answers reach the document’s readers as annotation replies', async () => {
-    const thread = await chat('private', true)
-    const admitted = await asOwner(() =>
-      use.admitPersonalShelf({ organizationId: ORG, conversationId: thread, userId: OWNER }, [own], allowing(thread, null)),
-    )
-    expect(admitted).toEqual([])
-    expect(await usedAt(thread)).toBeNull()
+  it('admits it in the thread of a file on that shelf, which its owner alone reads, and refuses the thread of a file elsewhere', async () => {
+    const admit = (thread: string) =>
+      asOwner(() => use.admitPersonalShelf({ organizationId: ORG, conversationId: thread, userId: OWNER }, [own], allowing(thread, null)))
+    const elsewhere = await chat('private', 'file elsewhere')
+    const ownFile = await chat('private', 'own file')
+
+    expect(await admit(elsewhere)).toEqual([])
+    expect(await usedAt(elsewhere)).toBeNull()
+    expect(await admit(ownFile)).toEqual([own])
   })
 
   it('refuses a chat that has no row yet, since there is nowhere to record the use', async () => {

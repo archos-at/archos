@@ -9,7 +9,7 @@ from typing import Final
 BACKEND_READ_TOOLS: Final[tuple[str, ...]] = (
     "knowledge_search",
     "read_passage",
-    "list_files",
+    "files_browse",
     "look",
     "ifc_measure",
     "drawing_measure",

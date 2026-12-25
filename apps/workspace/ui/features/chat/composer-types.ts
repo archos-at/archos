@@ -1,12 +1,17 @@
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { DraftMention } from '@/lib/mentions/mention-text'
 
+export type SubjectShelf = 'project' | 'office_shelf' | 'personal' | 'session'
+
+export const focusShelfOf = (shelf: SubjectShelf | null | undefined): Exclude<SubjectShelf, 'personal'> | null =>
+  shelf === 'personal' || !shelf ? null : shelf
+
 export interface ComposerSubject {
   resourceType: 'document'
   resourceId: string
   title?: string | null
   filename?: string | null
-  shelf?: 'project' | 'office_shelf' | 'session'
+  shelf?: SubjectShelf
   versionId?: string | null
   versionState?: DocumentVersionState | null
 }
@@ -25,4 +30,8 @@ export interface ComposerPrefill {
   mentions?: DraftMention[]
   subject?: ComposerSubject
   replace?: boolean
+  /** Submitted by the composer itself, under its own rules; a text it may not send stays in it. */
+  send?: boolean
+  /** It speaks of files that arrive with it, so it is not sent once one of them failed. */
+  aboutFiles?: boolean
 }

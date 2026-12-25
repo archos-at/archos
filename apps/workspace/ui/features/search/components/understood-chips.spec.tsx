@@ -9,7 +9,7 @@ import { UnderstoodChips, understoodNone } from './understood-chips'
 
 const inGerman = (ui: ReactElement) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )

@@ -8,16 +8,14 @@ vi.mock('./generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./generated')>()),
   fileGeneratedDocument: vi.fn(),
 }))
-vi.mock('./lifecycle', () => ({ replaceVersionFile: vi.fn() }))
 vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
-vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findOpenVersion: vi.fn() }))
 
-import { ConflictError } from '@/lib/api/errors'
 import { markingIsInBytes } from '@/lib/ai-provenance'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { makeDocument } from '@/test-utils/db-fixtures'
-import { agentFileName, fileAgentFileDraft, renderAgentFileVersion } from './agent-file'
+import { agentFileName, fileAgentFileDraft } from './agent-file'
 import { AgentFileRefusedError } from './agent-file-check'
 import { DOCX, ooxml, png } from './agent-file.fixtures'
 import { contentDigest } from './content-digest'
@@ -95,29 +93,5 @@ describe('fileAgentFileDraft', () => {
       fileAgentFileDraft({ op: 'file', session, projectId: 'proj_1', ref: 'r', title: 'T', contentType: DOCX, bytes: png() }),
     ).rejects.toBeInstanceOf(AgentFileRefusedError)
     expect(fileGeneratedDocument).not.toHaveBeenCalled()
-  })
-})
-
-describe('renderAgentFileVersion', () => {
-  const draft = version({ contentType: DOCX })
-
-  it('re-marks the new bytes with the document’s own ref and hashes what is stored', () => {
-    const rendered = renderAgentFileVersion(agentFile, draft, { contentType: DOCX, bytes: ooxml() })
-    expect(markingIsInBytes(rendered.bytes, generatedDocumentMarking('agent_file', 'conv_1-kosten'))).toBe(true)
-    expect(rendered.contentHash).toBe(contentDigest(rendered.bytes))
-    expect(rendered.contentType).toBe(DOCX)
-  })
-
-  it('refuses to change the type of a draft', () => {
-    expect(() => renderAgentFileVersion(agentFile, draft, { contentType: 'image/png', bytes: png() })).toThrow(
-      AgentFileRefusedError,
-    )
-  })
-
-  it('refuses a document the agent did not file as a file', () => {
-    const markdown = { ...agentFile, authoredByProducer: 'agent_document', contentType: 'text/markdown' }
-    expect(() => renderAgentFileVersion(markdown, draft, { contentType: DOCX, bytes: ooxml() })).toThrow(ConflictError)
-    const uploaded = { ...agentFile, authoredBy: 'user' as const }
-    expect(() => renderAgentFileVersion(uploaded, draft, { contentType: DOCX, bytes: ooxml() })).toThrow(ConflictError)
   })
 })

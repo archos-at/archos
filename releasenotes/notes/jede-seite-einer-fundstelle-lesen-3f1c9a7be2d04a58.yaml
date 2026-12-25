@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-16
+fixes:
+  - >
+    Any page of a long passage in the built-in guidelines and laws (for example
+    the OIB guidelines) can now be read, even when its text sits in a section
+    that starts on an earlier page.

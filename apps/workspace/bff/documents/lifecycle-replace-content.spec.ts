@@ -8,6 +8,9 @@ import { makeProject } from '@/test-utils/db-fixtures'
 
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findOpenVersion: vi.fn(),
   findPreviousVersion: vi.fn().mockResolvedValue(null),
@@ -15,7 +18,6 @@ vi.mock('./version-repository', () => ({
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -54,7 +56,7 @@ vi.mock('@/lib/projects/repository', async (importOriginal) => ({
 import { getAccessibleDocument } from './access'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { ConflictError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError } from '@/lib/api/errors'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import { findDocumentVersion, findOpenVersion, findPublishedVersion } from './version-repository'
 import { renderVersionBytes, writeVersionContent } from './version-content'
@@ -151,16 +153,6 @@ describe('replaceVersionContent', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
-  it('carries the machine flag into the guards, so the door is one field', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
-
-    await replaceVersionContent(session, 'doc_1', 'ver_1', 'neu', 'sha256:abc', {
-      actingHuman: false,
-    })
-
-    expect(writeVersionContent).toHaveBeenCalled()
-  })
-
   it('asks the restricted-folder refusal about the document’s own folder before rendering (ADR-0087)', async () => {
     const { requireMayFileFrom } = await import('@/lib/conversations/restricted-egress')
     const { findProjectInOrg } = await import('@/lib/projects/repository')
@@ -207,5 +199,55 @@ describe('replaceVersionContent', () => {
         stamp: expect.objectContaining({ state: 'draft', reviewComment: null }),
       }),
     )
+  })
+
+  describe('the agent in a conversation writes only the draft it made there (agent_own, as discard)', () => {
+    const agentTurn = {
+      actingHuman: false,
+      agentOwnOnly: true,
+      origin: { conversationId: 'conv_1', locale: 'en' as const },
+    } as const
+
+    it('writes into the draft it forked in this conversation', async () => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(
+        version({ state: 'draft', createdByActor: 'agent', createdInConversationId: 'conv_1' }),
+      )
+
+      await replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', agentTurn)
+
+      expect(writeVersionContent).toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a person', version({ state: 'draft' })],
+      ['the agent in another conversation', version({ state: 'draft', createdByActor: 'agent', createdInConversationId: 'conv_2' })],
+    ])('refuses a draft %s made, names why, and writes nothing', async (_who, draft) => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(draft)
+
+      const refusal = replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', agentTurn)
+
+      await expect(refusal).rejects.toBeInstanceOf(ForbiddenError)
+      await expect(refusal).rejects.toMatchObject({ details: { reason: 'not-agent-own' } })
+      expect(writeVersionContent).not.toHaveBeenCalled()
+    })
+
+    it('refuses an agent call that carries no chat even on a draft the agent made, so a turn without a conversation fails closed', async () => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(
+        version({ state: 'draft', createdByActor: 'agent', createdInConversationId: 'conv_1' }),
+      )
+
+      const refusal = replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', { actingHuman: false, agentOwnOnly: true })
+
+      await expect(refusal).rejects.toMatchObject({ details: { reason: 'not-agent-own' } })
+      expect(writeVersionContent).not.toHaveBeenCalled()
+    })
+
+    it('still lets an internal agent write, such as a revision run, into the draft a person asked it to revise', async () => {
+      vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
+
+      await replaceVersionContent(session, 'doc_1', 'ver_1', '# Notiz', 'sha256:abc', { actingHuman: false })
+
+      expect(writeVersionContent).toHaveBeenCalled()
+    })
   })
 })

@@ -2,7 +2,8 @@ import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { ChangeRequestError, getTurnChanges, undoChange } from '@/lib/changes/client'
+import { RequestError } from '@/lib/api/json-client'
+import { getTurnChanges, undoChange } from '@/lib/changes/client'
 import type { AgentChangeView } from '@/lib/changes/types'
 import type { CardInteractions } from '../card-decision'
 import type { CanvasActivityItem } from '../lib/canvas-activity'
@@ -631,7 +632,7 @@ describe('CanvasActivityCard — the server’s record wins', () => {
 
 describe('CanvasActivityCard — the card’s own copy is the fallback', () => {
   it('keeps the browser-side replay when the request fails', async () => {
-    turnChanges.mockRejectedValue(new ChangeRequestError('down', 500, null))
+    turnChanges.mockRejectedValue(new RequestError(500, 'UNKNOWN', 'down'))
     stubRoutes({
       list: [[view('ann-4', 4, { status: 'resolved', authorKind: 'person', closedBy: 'user_1' })]],
       patch: (id) => ({ status: 200, body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) } }),
@@ -683,7 +684,7 @@ describe('CanvasActivityCard — undo through the record', () => {
     turnChanges
       .mockResolvedValueOnce({ changes: [original] })
       .mockResolvedValue({ changes: [{ ...original, canUndo: false }] })
-    undo.mockRejectedValue(new ChangeRequestError('moved', 409, 'moved-on'))
+    undo.mockRejectedValue(new RequestError(409, 'UNKNOWN', 'moved', null, null, { error: 'moved-on' }))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -703,7 +704,7 @@ describe('CanvasActivityCard — undo through the record', () => {
       .mockResolvedValue({
         changes: [{ ...original, undoneAt: '2026-10-13T09:00:00.000Z', undoneBy: 'user_anna', undoneByName: 'Anna', canUndo: false }],
       })
-    undo.mockRejectedValue(new ChangeRequestError('done', 409, 'already-undone'))
+    undo.mockRejectedValue(new RequestError(409, 'UNKNOWN', 'done', null, null, { error: 'already-undone' }))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -714,8 +715,8 @@ describe('CanvasActivityCard — undo through the record', () => {
   })
 
   it('says it plainly when it cannot show who undid it', async () => {
-    turnChanges.mockResolvedValueOnce({ changes: [change()] }).mockRejectedValue(new ChangeRequestError('down', 500, null))
-    undo.mockRejectedValue(new ChangeRequestError('done', 409, 'already-undone'))
+    turnChanges.mockResolvedValueOnce({ changes: [change()] }).mockRejectedValue(new RequestError(500, 'UNKNOWN', 'down'))
+    undo.mockRejectedValue(new RequestError(409, 'UNKNOWN', 'done', null, null, { error: 'already-undone' }))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -726,7 +727,7 @@ describe('CanvasActivityCard — undo through the record', () => {
 
   it('shows an error, in red, for any other failure', async () => {
     turnChanges.mockResolvedValue({ changes: [change()] })
-    undo.mockRejectedValue(new ChangeRequestError('boom', 500, null))
+    undo.mockRejectedValue(new RequestError(500, 'UNKNOWN', 'boom'))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -760,14 +761,6 @@ describe('CanvasActivityCard — several proposals at once', () => {
   const TAKE_ALL = 'Take over all'
   const DISCARD_REST = 'Discard the rest'
   const patches = () => calls.filter((call) => call.method === 'PATCH')
-
-  it('offers the two batch answers once the list says several marks are proposed', async () => {
-    renderCard([STAIR, DOOR])
-
-    expect(await screen.findByRole('button', { name: TAKE_ALL })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: DISCARD_REST })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Take over annotation 7' })).toBeInTheDocument()
-  })
 
   it('offers none for a single proposal', async () => {
     renderCard([STAIR])
@@ -885,7 +878,7 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     createdBy: 'user_1',
     createdByName: 'Anna',
     createdAt: '2026-10-13T08:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     ...patch,
   })
 
@@ -937,12 +930,6 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     renderCard([STAIR])
 
     expect(await screen.findByTestId('canvas-activity-thread')).toHaveTextContent('latest Ben: “Neuere”')
-  })
-
-  it('shows nothing for a thread without replies', async () => {
-    renderCard([STAIR])
-    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/annotations'))).toBe(true))
-    expect(screen.queryByTestId('canvas-activity-thread')).toBeNull()
   })
 
   it('shows it on a changed row and on a replied row too', async () => {

@@ -12,6 +12,7 @@ import regex
 from qdrant_client import models
 
 from .boost import parse_boost
+from .schema import BM25_FOLDED_STOPWORDS
 from .schema import TEXT_FIELD
 from .schema import TEXT_STEM_FIELD
 from .scope import ScopeRead
@@ -22,8 +23,6 @@ from .search import exact_term
 from .search import grouped_search
 from .search import hybrid_search
 from .store import get_store
-
-BM25_FOLDED_STOPWORDS = frozenset({"daß", "für", "können", "könnte", "über", "während", "würde", "würden"})
 
 _FILE_NAME = re.compile(
     r"[\w.-]+\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|rtf|txt|md|csv|dwg|dxf|ifc|png|jpe?g|tiff?|eml|msg|zip)\b",
@@ -414,7 +413,3 @@ def candidate_counts(
     if not tokens or not prefilter:
         return None
     return get_store().facet_counts(scope, "file_name", filters, *prefilter, *office)
-
-
-def healthy() -> bool:
-    return get_store().health()

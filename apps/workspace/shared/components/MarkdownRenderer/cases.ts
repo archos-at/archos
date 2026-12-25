@@ -9,28 +9,48 @@ export interface CaseRange {
   maxStrict: boolean
 }
 
-export type CaseDescriptor = { kind: 'class'; value: number } | CaseRange | { kind: 'text'; value: string }
+export type CaseDescriptor = { kind: 'class'; values: number[] } | CaseRange | { kind: 'text'; value: string }
 
 export type CaseKind = CaseDescriptor['kind']
 
 export const caseKindFor = (key: ProjectKey): CaseKind =>
   key === 'building_class' ? 'class' : key === 'use' || key === 'state' ? 'text' : 'range'
 
-const CLASS = /(?:\bgk|geb(?:ä|ae)udeklasse)\s*([1-5])\b/i
+const CLASS_PREFIX = String.raw`(?:\bgk|geb(?:ä|ae)udeklassen?)`
+const CLASS = new RegExp(String.raw`(?:\b(bis|ab)\s+)?${CLASS_PREFIX}\s*([1-5])\b`, 'i')
+const NEXT_CLASS = new RegExp(
+  String.raw`^\s*(–|-|bis\b|to\b|und\b|and\b|oder\b|or\b|,|/|&|\+)\s*(?:${CLASS_PREFIX}\s*([1-5])\b|([1-5])\b(?![.,]?\d|\s*(?!(?:und|oder|bis|and|or|to)\b)\p{L}))`,
+  'iu'
+)
+const SPANS = /^(–|-|bis|to)$/i
 
-export function parseCaseClass(text: string): number | null {
-  const match = CLASS.exec(text)
-  return match ? Number(match[1]) : null
+const classesFrom = (from: number, to: number): number[] => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
+
+export function parseCaseClasses(text: string): number[] | null {
+  const first = CLASS.exec(text)
+  if (!first) return null
+  let last = Number(first[2])
+  const bound = first[1]?.toLowerCase()
+  const values = bound === 'bis' ? classesFrom(1, last) : bound === 'ab' ? classesFrom(last, 5) : [last]
+  let rest = text.slice(first.index + first[0].length)
+  for (let next = NEXT_CLASS.exec(rest); next; next = NEXT_CLASS.exec(rest)) {
+    const value = Number(next[2] ?? next[3])
+    values.push(...(SPANS.test(next[1]) ? classesFrom(last + 1, value) : [value]))
+    last = value
+    rest = rest.slice(next[0].length)
+  }
+  return [...new Set(values)]
 }
 
 const NUMBER = String.raw`\d[\d.,]*`
-const BELOW = String.raw`bis|≤|<=|<|max\.?|maximal|höchstens|up to|under`
-const ABOVE = String.raw`über|mehr als|>=|≥|>|ab|mind\.?|mindestens|over|above|from`
+const BELOW = String.raw`(?:nicht|not|no)\s+(?:mehr als|more than|über|over|above)|bis|≤|<=|<|max\.?|maximal|höchstens|up to|under`
+const ABOVE = String.raw`(?:nicht|not|no)\s+(?:weniger als|less than|unter|under)|über|mehr als|>=|≥|>|ab|mind\.?|mindestens|over|above|from`
 const BETWEEN = new RegExp(
   String.raw`(?:(${ABOVE})\s*)?(${NUMBER})\s*[^\d\s–-]{0,3}\s*(?:–|-|bis|to)\s*(?:(≤|<=|<)\s*)?(${NUMBER})`,
   'i'
 )
-const ONE = new RegExp(String.raw`(${BELOW}|${ABOVE})\s*(${NUMBER})`, 'i')
+const BOUND = new RegExp(String.raw`(${BELOW}|${ABOVE})\s*(${NUMBER})`, 'gi')
+const IS_BELOW = new RegExp(`^(?:${BELOW})$`, 'i')
 
 const isStrictAbove = (word: string | undefined): boolean => /^(über|mehr als|>|over|above)$/i.test(word ?? '')
 
@@ -43,15 +63,23 @@ export function parseCaseRange(text: string): CaseRange | null {
       return { kind: 'range', min, max, minStrict: isStrictAbove(between[1]), maxStrict: between[3] === '<' }
     }
   }
-  const one = ONE.exec(text)
-  if (!one) return null
-  const value = parseNumber(one[2])
-  if (value === null) return null
-  const word = one[1].toLowerCase()
-  if (new RegExp(`^(?:${BELOW})$`, 'i').test(word)) {
-    return { kind: 'range', min: null, max: value, minStrict: false, maxStrict: word === '<' || word === 'under' }
+  const range: CaseRange = { kind: 'range', min: null, max: null, minStrict: false, maxStrict: false }
+  for (const [, written, number] of text.matchAll(BOUND)) {
+    const value = parseNumber(number)
+    if (value === null) return null
+    const word = written.toLowerCase()
+    if (IS_BELOW.test(word)) {
+      if (range.max !== null) continue
+      range.max = value
+      range.maxStrict = word === '<' || word === 'under'
+    } else {
+      if (range.min !== null) continue
+      range.min = value
+      range.minStrict = isStrictAbove(word)
+    }
   }
-  return { kind: 'range', min: value, max: null, minStrict: isStrictAbove(word), maxStrict: false }
+  if (range.min === null && range.max === null) return null
+  return range.min !== null && range.max !== null && range.min >= range.max ? null : range
 }
 
 function chainRanges(ranges: CaseRange[]): CaseRange[] {
@@ -66,8 +94,8 @@ function chainRanges(ranges: CaseRange[]): CaseRange[] {
 export function parseCases(kind: CaseKind, texts: readonly string[]): CaseDescriptor[] | null {
   if (texts.length < 2) return null
   if (kind === 'class') {
-    const values = texts.map(parseCaseClass)
-    return values.every((value) => value !== null) ? values.map((value) => ({ kind: 'class', value: value as number })) : null
+    const classes = texts.map(parseCaseClasses)
+    return classes.every((values) => values !== null) ? classes.map((values) => ({ kind: 'class', values: values as number[] })) : null
   }
   if (kind === 'range') {
     const ranges = texts.map(parseCaseRange)
@@ -85,7 +113,7 @@ const fold = (text: string) => text.toLocaleLowerCase('de').replace(/\s+/g, ' ')
 
 export function matchCase(cases: readonly CaseDescriptor[], value: { number: number | null; text: string | null }): number {
   return cases.findIndex((entry) => {
-    if (entry.kind === 'class') return value.number === entry.value
+    if (entry.kind === 'class') return value.number !== null && entry.values.includes(value.number)
     if (entry.kind === 'range') return value.number !== null && inRange(entry, value.number)
     if (!value.text) return false
     const have = fold(value.text)

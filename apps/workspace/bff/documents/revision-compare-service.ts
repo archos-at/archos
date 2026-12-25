@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import {
   BadRequestError,
   ConflictError,
@@ -12,9 +13,8 @@ import { restrictedCollectionBase } from '@/lib/authz/folder-access-rule'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import type { Document } from '@/lib/db/schema/documents'
 import { internalServiceHeaders } from '@/lib/internal-auth'
-import { getAccessibleDocument } from './access'
 import { collectionFileRef } from './collection-file-ref'
-import { hasPassedScreening } from './document-reader'
+import { loadForRevisions } from './revision-access'
 import { parseRevisionVisualChanges, type RevisionVisualChanges } from './revision-compare-types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -23,18 +23,9 @@ const BACKEND_TIMEOUT_MS = 120_000
 const compareUrl = (backendUrl: string, collectionName: string): string =>
   `${backendUrl}/v1/collections/${encodeURIComponent(collectionName)}/revision-compare`
 
-
-async function loadForComparing(session: AuthorizedSession, documentId: string): Promise<Document> {
-  const doc = await getAccessibleDocument(session, documentId, 'read')
-  if (!hasPassedScreening(doc)) throw new NotFoundError()
-  if (doc.scope === 'session') throw new BadRequestError('A chat attachment has no Fassungen', { reason: 'session_document' })
-  if (doc.lifecycle !== 'active') throw new BadRequestError('An archived document has no Fassungen', { reason: 'archived' })
-  return doc
-}
-
 export async function postToBackend(session: AuthorizedSession, url: string, body: object): Promise<Response> {
   try {
-    return await fetch(url, {
+    return await agentHostFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -69,8 +60,8 @@ export function refusalFor(status: number): Error {
 export async function loadRevisionPair(session: AuthorizedSession, newerId: string, olderId: string): Promise<[Document, Document]> {
   if (newerId === olderId) throw new BadRequestError('A document is not its own earlier Fassung', { reason: 'same_document' })
 
-  const newer = await loadForComparing(session, newerId)
-  const older = await loadForComparing(session, olderId)
+  const newer = await loadForRevisions(session, newerId, 'read')
+  const older = await loadForRevisions(session, olderId, 'read')
   if (newer.collectionName !== older.collectionName) {
     throw new BadRequestError('Both documents must be in the same collection', { reason: 'different_collection' })
   }

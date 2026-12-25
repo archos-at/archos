@@ -4,8 +4,7 @@
  * Proposed changes (migrations 0140, 0143) against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/proposals/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/proposals/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - a proposal is born `proposed`, undecided, with no results and no claim;
@@ -36,6 +35,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { proposalCursorOf } from './types'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { FileOperationPayload } from './types'
 
@@ -358,14 +358,21 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     it('stores a move of Bürobibliothek documents without a project, and lists it on its shelf only', async () => {
       const { row } = await shelved(ORG)
       expect(row).toMatchObject({ projectId: null, scope: 'office_shelf', originTraceId: 'abcdef0123456789abcdef0123456789' })
-      const officeShelf = await repo.listShelfProposals(ORG, { scope: 'office_shelf' }, { statuses: ['proposed'], limit: 50 })
+      const officeShelf = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], limit: 50 })
       expect(officeShelf.map((entry) => entry.id)).toContain(row.id)
       const project = await repo.listShelfProposals(
         ORG,
-        { scope: 'project', projectId: ids.project },
+        [{ scope: 'project', projectId: ids.project }],
         { statuses: ['proposed'], limit: 50 }
       )
       expect(project.map((entry) => entry.id)).not.toContain(row.id)
+      const both = await repo.listShelfProposals(
+        ORG,
+        [{ scope: 'project', projectId: ids.project }, { scope: 'office_shelf' }],
+        { statuses: ['proposed'], limit: 50 }
+      )
+      expect(new Set(both.map((entry) => entry.id))).toEqual(new Set([...officeShelf, ...project].map((entry) => entry.id)))
+      expect(await repo.listShelfProposals(ORG, [], { statuses: ['proposed'], limit: 50 })).toEqual([])
     })
 
     it('refuses a Bürobibliothek proposal that would reach into a project', async () => {
@@ -377,6 +384,18 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
       ).rejects.toThrow()
     })
 
+    it('pages on from a proposal that was withdrawn since the last page', async () => {
+      const move = (document: string): FileOperationPayload => ({ operation: 'move', operations: [{ document, source: 'office', target_folder: 'Normen' }], basis: 'name' })
+      const older = (await shelved(ORG, move('erstes.pdf'))).row
+      const newer = (await shelved(ORG, move('zweites.pdf'))).row
+      const after = proposalCursorOf(newer)
+      expect(await repo.deleteUndecidedProposedChange(ORG, newer.id, stale())).toBe(true)
+
+      const next = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], after, limit: 50 })
+
+      expect(next.map((entry) => entry.id)).toContain(older.id)
+    })
+
     it('shows another organization none of it', async () => {
       const { row } = await shelved(ORG)
       expect(await repo.findProposedChange(OTHER_ORG, row.id)).toBeNull()
@@ -384,7 +403,7 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
         db.execute<{ id: string }>(sql`select id from proposed_changes where id = ${row.id}::uuid`)
       )
       expect(Array.from(seen)).toHaveLength(0)
-      const theirs = await repo.listShelfProposals(OTHER_ORG, { scope: 'office_shelf' }, { statuses: ['proposed'], limit: 50 })
+      const theirs = await repo.listShelfProposals(OTHER_ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], limit: 50 })
       expect(theirs.map((entry) => entry.id)).not.toContain(row.id)
     })
 
@@ -427,9 +446,9 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     it('stores an operation with no project, lists it on its own shelf, and shows another organization none of it', async () => {
       const { row } = await operationProposal(call({ body: { content: 'Wir bauen in Holz.' } }))
       expect(row).toMatchObject({ projectId: null, scope: 'organization', kind: 'operation' })
-      const shelf = await repo.listShelfProposals(ORG, { scope: 'organization' }, { statuses: ['proposed'], limit: 50 })
+      const shelf = await repo.listShelfProposals(ORG, [{ scope: 'organization' }], { statuses: ['proposed'], limit: 50 })
       expect(shelf.map((entry) => entry.id)).toContain(row.id)
-      const office = await repo.listShelfProposals(ORG, { scope: 'office_shelf' }, { statuses: ['proposed'], limit: 50 })
+      const office = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], limit: 50 })
       expect(office.map((entry) => entry.id)).not.toContain(row.id)
       expect(await repo.findProposedChange(OTHER_ORG, row.id)).toBeNull()
     })

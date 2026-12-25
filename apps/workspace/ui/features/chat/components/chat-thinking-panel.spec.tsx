@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
@@ -15,52 +16,30 @@ describe('ChatThinking', () => {
     motionPref.reduced = false
   })
 
-  describe('turn-driven autoOpen (live expands, done collapses)', () => {
+  describe('one line until the reader opens it', () => {
     const files = [{ id: 'file-1', fileName: 'plan.pdf' }]
 
-    test('a HITL wait does not force the panel open: the choice is answered in its prompt card', () => {
-      const { rerender } = render(
-        <ChatThinking steps={[createStep()]} isThinking autoOpen={false} messageFiles={files} />
-      )
-      rerender(
-        <ChatThinking steps={[createStep()]} isThinking={false} isWaiting autoOpen={false} messageFiles={files} />
-      )
+    test('a working turn, a wait and a settle all leave the panel closed', () => {
+      const { rerender } = render(<ChatThinking steps={[createStep()]} isThinking messageFiles={files} />)
+      expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
+      rerender(<ChatThinking steps={[createStep()]} isThinking={false} isWaiting messageFiles={files} />)
+      expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
+      rerender(<ChatThinking steps={[createStep()]} isThinking={false} messageFiles={files} />)
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
     })
 
-    test('a panel the reader opened is not folded or reopened by the turn', async () => {
+    test('a panel the reader opened stays open through the answer', async () => {
       const user = userEvent.setup()
-      const { rerender } = render(
-        <ChatThinking steps={[createStep()]} isThinking autoOpen={false} messageFiles={files} />
-      )
+      const { rerender } = render(<ChatThinking steps={[createStep()]} isThinking messageFiles={files} />)
       await user.click(screen.getByRole('button', { expanded: false }))
       expect(screen.getByTestId('reasoning-flow')).toBeInTheDocument()
-      rerender(<ChatThinking steps={[createStep()]} isThinking autoOpen messageFiles={files} />)
-      rerender(
-        <ChatThinking steps={[createStep()]} isThinking answering autoOpen={false} messageFiles={files} />
-      )
+      rerender(<ChatThinking steps={[createStep()]} isThinking answering messageFiles={files} />)
+      rerender(<ChatThinking steps={[createStep()]} isThinking={false} messageFiles={files} />)
       expect(screen.getByTestId('reasoning-flow')).toBeInTheDocument()
-    })
-  })
-
-  describe('empty state', () => {
-    test('renders nothing when no steps provided', () => {
-      render(<ChatThinking steps={[]} />)
-
-      expect(screen.queryByText('Working on a response...')).not.toBeInTheDocument()
-      expect(screen.queryByText('Done')).not.toBeInTheDocument()
-      expect(screen.queryByText(/^Trace/)).not.toBeInTheDocument()
     })
   })
 
   describe('collapse/expand toggle', () => {
-    test('the header counts no steps, and no source is no clause', () => {
-      render(<ChatThinking steps={[createStep(), createStep({ id: 'step-2' })]} />)
-
-      expect(screen.getByText('Trace')).toBeInTheDocument()
-      expect(screen.queryByText(/step/)).not.toBeInTheDocument()
-      expect(screen.queryByText(/source/)).not.toBeInTheDocument()
-    })
 
     test('expands technical steps after second toggle', async () => {
       const user = userEvent.setup()

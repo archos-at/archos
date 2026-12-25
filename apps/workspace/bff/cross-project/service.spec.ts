@@ -37,7 +37,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('./audience-reach', () => ({
-  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7, ownProjectId: null })),
+  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7 })),
 }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   recordCrossProjectHandOut: vi.fn(
@@ -246,6 +246,20 @@ describe('searchAcrossProjects', () => {
 
     expect(result.hits.map((found) => found.filename)).toEqual(['honorar.pdf', 'plan.pdf'])
     expect(state.recorded).toEqual([{ projectIds: [one.id, one.id], folderIds: ['folder-honorare'] }])
+  })
+
+  it('restricts the conversation for a passage from a restricted folder, even of a closed project', async () => {
+    state.reachable = state.reachable.map((reached) => ({ ...reached, status: 'closed' }))
+    const [one] = state.reachable
+    state.folders.set('proj_1_rabcdef012345', 'folder-honorare')
+    state.hits.set(one.id, [hit('plan', 0.7)])
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({ collections: ['proj_1'], restricting: false })
+
+    state.hits.set(one.id, [hit('honorar', 0.9, { collectionName: 'proj_1_rabcdef012345' }), hit('plan', 0.7)])
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({
+      collections: ['proj_1_rabcdef012345', 'proj_1'],
+      restricting: true,
+    })
   })
 
   it('searches no restricted folder from a shared chat: only the project’s open collection reaches it', async () => {

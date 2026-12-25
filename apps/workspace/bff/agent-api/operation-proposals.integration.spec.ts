@@ -4,8 +4,7 @@
  * The in-product agent's writes through the MCP surface, filed as proposals against a REAL
  * Postgres through the restricted runtime role (ADR-0122, ADR-0105):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-api/operation-proposals.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-api/operation-proposals.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -219,8 +218,7 @@ describe.skipIf(!url)('the in-product agent’s proposed operations against Post
       return found
     }
     const outside = (who: AuthorizedSession) => ({
-      principal: { actor: 'external_agent' as const, clientId: 'client_claude', scopes: [], session: who },
-      mode: 'tools' as const,
+      principal: { actor: 'external_agent' as const, credential: 'person' as const, clientId: 'client_claude', scopes: [], session: who },
       appHost: 'declared' as const,
     })
     const own = `${conversation}_card`

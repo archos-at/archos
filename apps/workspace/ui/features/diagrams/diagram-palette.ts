@@ -1,3 +1,5 @@
+import { mix } from '@/shared/document-design/compiler/color.mjs'
+import { cssColorHex } from '@/shared/utils/css-color-hex'
 import type { DiagramTheme } from './render-diagram'
 
 export type DiagramThemeVariables = Record<string, string | boolean | Record<string, string>>
@@ -11,29 +13,6 @@ const ROLE_TOKENS = {
 } as const
 
 type Role = keyof typeof ROLE_TOKENS
-
-const SENTINELS = ['#010203', '#040506'] as const
-
-function assignFill(context: CanvasRenderingContext2D, value: string): boolean {
-  for (const sentinel of SENTINELS) {
-    context.fillStyle = sentinel
-    context.fillStyle = value
-    if (context.fillStyle !== sentinel) return true
-  }
-  return false
-}
-
-function toHex(context: CanvasRenderingContext2D, value: string, over: string | null): string | null {
-  context.clearRect(0, 0, 1, 1)
-  if (over) {
-    if (!assignFill(context, over)) return null
-    context.fillRect(0, 0, 1, 1)
-  }
-  if (!assignFill(context, value)) return null
-  context.fillRect(0, 0, 1, 1)
-  const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
-}
 
 function readRoles(theme: DiagramTheme): Record<Role, string> | null {
   const root = document.documentElement
@@ -53,12 +32,12 @@ function readRoles(theme: DiagramTheme): Record<Role, string> | null {
     canvas.height = 1
     const context = canvas.getContext('2d', { willReadFrequently: true })
     if (!context) return null
-    const surface = toHex(context, raw.surface ?? '', null)
+    const surface = cssColorHex(context, raw.surface ?? '', null)
     if (!surface) return null
     const resolved: Partial<Record<Role, string>> = { surface }
     for (const role of Object.keys(ROLE_TOKENS) as Role[]) {
       if (role === 'surface') continue
-      const hex = toHex(context, raw[role] ?? '', surface)
+      const hex = cssColorHex(context, raw[role] ?? '', surface)
       if (!hex) return null
       resolved[role] = hex
     }
@@ -176,7 +155,7 @@ function build(theme: DiagramTheme): DiagramThemeVariables | null {
     git0: inset,
     gitBranchLabel0: ink,
 
-    ...Object.fromEntries(PIE_STEPS.map((share, index) => [`pie${index + 1}`, mixHex(ink, surface, share)])),
+    ...Object.fromEntries(PIE_STEPS.map((share, index) => [`pie${index + 1}`, mix(surface, ink, share)])),
     pieStrokeColor: surface,
     pieOuterStrokeColor: line,
     pieTitleTextColor: ink,
@@ -195,18 +174,9 @@ function build(theme: DiagramTheme): DiagramThemeVariables | null {
       yAxisLabelColor: ink,
       yAxisTickColor: ink,
       yAxisLineColor: ink,
-      plotColorPalette: [mixHex(ink, surface, 0.45), ink, mixHex(ink, surface, 0.7)].join(','),
+      plotColorPalette: [mix(surface, ink, 0.45), ink, mix(surface, ink, 0.7)].join(','),
     },
   }
 }
 
 const PIE_STEPS = [0.1, 0.22, 0.34, 0.16, 0.28, 0.4] as const
-
-function mixHex(a: string, b: string, share: number): string {
-  const channels = (hex: string) => [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16))
-  const [from, to] = [channels(a), channels(b)]
-  return `#${from
-    .map((value, index) => Math.round(value * share + to[index] * (1 - share)))
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')}`
-}

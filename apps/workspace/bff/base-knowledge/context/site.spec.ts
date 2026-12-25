@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { describe, expect, it } from 'vitest'
 import { AT_SUBDIVISIONS } from '@/lib/project-intake/at-setup.fixtures'
 import { siteLeaves, sitePlacement } from './site'
@@ -6,19 +8,19 @@ const entry = (value: string) => ({ value })
 
 describe('the site leaves of a profile, with the Länder the released records list', () => {
   it('places a project in the Land a record lists for its token, then in the country', () => {
-    expect(siteLeaves({ facts: { federal_state: entry('styria') } }, AT_SUBDIVISIONS)).toEqual([{ territoryId: 'AT-6', certainty: 'verified' }])
-    expect(siteLeaves({ assumptions: { federal_state: entry('vienna') } }, AT_SUBDIVISIONS)).toEqual([{ territoryId: 'AT-9', certainty: 'unverified' }])
-    expect(siteLeaves({ facts: { country: entry('de') } }, AT_SUBDIVISIONS)).toEqual([{ territoryId: 'DE', certainty: 'verified' }])
+    expect(siteLeaves({ facts: { federal_state: entry('styria') } }, AT_SUBDIVISIONS)).toEqual([{ territoryId: 'AT-6', certainty: 'verified', basis: 'project' }])
+    expect(siteLeaves({ assumptions: { federal_state: entry('vienna') } }, AT_SUBDIVISIONS)).toEqual([{ territoryId: 'AT-9', certainty: 'unverified', basis: 'project' }])
+    expect(siteLeaves({ facts: { country: entry('de') } }, AT_SUBDIVISIONS)).toEqual([{ territoryId: 'DE', certainty: 'verified', basis: 'project' }])
   })
 
   it('places a Land token no published record lists nowhere, rather than in Austria', () => {
     expect(siteLeaves({ facts: { federal_state: entry('styria') } }, {})).toEqual([])
-    expect(siteLeaves({ facts: { federal_state: entry('styria'), country: entry('at') } }, {})).toEqual([{ territoryId: 'AT', certainty: 'verified' }])
+    expect(siteLeaves({ facts: { federal_state: entry('styria'), country: entry('at') } }, {})).toEqual([{ territoryId: 'AT', certainty: 'verified', basis: 'project' }])
   })
 
   it('prefers the register’s municipality to the stated Land', () => {
     expect(siteLeaves({ facts: { site_territory: entry('AT:gkz:60101'), federal_state: entry('vienna') } }, AT_SUBDIVISIONS)).toEqual([
-      { territoryId: 'AT:gkz:60101', certainty: 'verified' },
+      { territoryId: 'AT:gkz:60101', certainty: 'verified', basis: 'project' },
     ])
   })
 })
@@ -43,7 +45,7 @@ describe('what is recorded wins, then the office default (sitePlacement, ADR-015
   it('3. the Land the stored address names, over the onboarding default', () => {
     const profile = { facts: { site_address: at('Herrengasse 16, 8010 Graz') }, assumptions: { federal_state: onboardingDefault } }
     expect(place(profile)).toEqual({ step: 'address', territoryId: 'AT-6', token: 'styria' })
-    expect(siteLeaves(profile, AT_SUBDIVISIONS, VIENNA)).toEqual([{ territoryId: 'AT-6', certainty: 'unverified' }])
+    expect(siteLeaves(profile, AT_SUBDIVISIONS, VIENNA)).toEqual([{ territoryId: 'AT-6', certainty: 'unverified', basis: 'project' }])
   })
 
   it('4. the onboarding default where no address names a Land', () => {
@@ -56,7 +58,7 @@ describe('what is recorded wins, then the office default (sitePlacement, ADR-015
     expect(place(null)).toEqual({ step: 'office_default', territoryId: VIENNA })
     expect(place({ assumptions: { site_address: at('Somewhere without a code') } })?.step).toBe('office_default')
     expect(place({ facts: { site_address: at('Marienplatz 1, 80331 München, Deutschland') } })).toBeNull()
-    expect(siteLeaves({}, AT_SUBDIVISIONS, VIENNA)).toEqual([{ territoryId: VIENNA, certainty: 'unverified' }])
+    expect(siteLeaves({}, AT_SUBDIVISIONS, VIENNA)).toEqual([{ territoryId: VIENNA, certainty: 'unverified', basis: 'office' }])
   })
 
   it('places nothing without an office default, and never by default a project marked outside', () => {

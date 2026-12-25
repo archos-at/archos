@@ -1,7 +1,9 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, type ReactNode } from 'react'
 import { HelpCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { motion, springGlide } from '@/components/motion'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -40,58 +42,42 @@ export function QuestionControl({
   const t = useTranslations(projectsCopy)
   const value = answers[answerKey]
   const domId = `q-${answerKey}`
-  const header = <QuestionHeader question={question} domId={domId} />
-  const errorText = error ? (
-    <p id={`${domId}-error`} className="text-destructive text-sm">
-      {error}
-    </p>
-  ) : null
-
-  switch (question.type) {
-    case 'text':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+  const errorId = `${domId}-error`
+  const field = { id: domId, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? errorId : undefined }
+  const control = (): ReactNode => {
+    switch (question.type) {
+      case 'text':
+        return (
           <Input
-            id={domId}
+            {...field}
             type="text"
             value={typeof value === 'string' ? value : ''}
             placeholder={question.placeholder}
-            aria-invalid={error ? true : undefined}
             enterKeyHint="next"
             onChange={(e) => onSetAnswer(answerKey, e.target.value)}
             className="max-w-md"
           />
-          {errorText}
-        </div>
-      )
-    case 'textarea':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'textarea':
+        return (
           <Textarea
-            id={domId}
+            {...field}
             value={typeof value === 'string' ? value : ''}
             placeholder={question.placeholder}
             onChange={(e) => onSetAnswer(answerKey, e.target.value)}
             className="min-h-24 max-w-2xl"
           />
-          {errorText}
-        </div>
-      )
-    case 'number':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'number':
+        return (
           <div className="flex items-center gap-2">
             <Input
-              id={domId}
+              {...field}
               type="number"
               inputMode="decimal"
               placeholder={question.placeholder}
               value={typeof value === 'number' ? value : typeof value === 'string' ? value : ''}
-              aria-invalid={error ? true : undefined}
-              onChange={(e) => {
+                onChange={(e) => {
                 const raw = e.target.value
                 if (raw === '') return onSetAnswer(answerKey, '')
                 const parsed = Number(raw)
@@ -102,13 +88,9 @@ export function QuestionControl({
             {/* The unit beside the field: „1250“ alone does not say m² or m. */}
             {question.unit && <span className="text-muted-foreground text-sm">{question.unit}</span>}
           </div>
-          {errorText}
-        </div>
-      )
-    case 'number_tri':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'number_tri':
+        return (
           <NumberTriControl
             domId={domId}
             question={question}
@@ -117,13 +99,9 @@ export function QuestionControl({
             onValue={(v) => onSetAnswer(answerKey, v)}
             onMode={(m) => onSetMode(answerKey, m)}
           />
-          {errorText}
-        </div>
-      )
-    case 'yes_no_open':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'yes_no_open':
+        return (
           <Segmented
             ariaLabel={question.label}
             value={typeof value === 'string' ? value : ''}
@@ -134,13 +112,9 @@ export function QuestionControl({
             ]}
             onChange={(v) => onSetAnswer(answerKey, v)}
           />
-          {errorText}
-        </div>
-      )
-    case 'boolean':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'boolean':
+        return (
           <Segmented
             ariaLabel={question.label}
             value={value === true ? 'yes' : value === false ? 'no' : ''}
@@ -150,22 +124,17 @@ export function QuestionControl({
             ]}
             onChange={(v) => onSetAnswer(answerKey, v === 'yes')}
           />
-          {errorText}
-        </div>
-      )
-    case 'single_select':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'single_select':
+        return (
           <Select
             value={typeof value === 'string' ? value : ''}
             onValueChange={(v) => onSetAnswer(answerKey, v)}
           >
             <SelectTrigger
-              id={domId}
+              {...field}
               className="w-full max-w-md"
-              aria-invalid={error ? true : undefined}
-            >
+              >
               <SelectValue placeholder={t('intake.selectPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
@@ -176,32 +145,41 @@ export function QuestionControl({
               ))}
             </SelectContent>
           </Select>
-          {errorText}
-        </div>
-      )
-    case 'multi_select':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'multi_select':
+        return (
           <ChipMultiSelect
             question={question}
             value={Array.isArray(value) ? value : []}
             onChange={(next) => onSetAnswer(answerKey, next)}
           />
-          {errorText}
-        </div>
-      )
-    default:
-      return null
+        )
+      default:
+        return null
+    }
   }
+
+  const asked = control()
+  if (asked === null) return null
+  return (
+    <div className="flex flex-col gap-2" data-unanswered={error ? true : undefined}>
+      <QuestionHeader question={question} domId={domId} />
+      {asked}
+      <Arrival>
+        {error ? (
+          <p id={errorId} className="text-destructive text-sm">
+            {error}
+          </p>
+        ) : null}
+      </Arrival>
+    </div>
+  )
 }
 
 export function QuestionHeader({ question, domId }: { question: ProjectIntakeQuestion; domId: string }) {
   const t = useTranslations(projectsCopy)
-  const [whyOpen, setWhyOpen] = useState(false)
-  const whyId = `${domId}-why`
   return (
-    <div className="flex flex-col gap-1">
+    <Collapsible className="flex flex-col gap-1">
       {/* `items-center` on touch: the rationale glyph beside the label is a full
           44px control there, and baseline alignment would hang it off the label's
           text baseline instead of centring it in the row it now defines. */}
@@ -221,35 +199,23 @@ export function QuestionHeader({ question, domId }: { question: ProjectIntakeQue
         {question.optional && (
           <span className="text-muted-foreground text-xs font-normal">{t('intake.optional')}</span>
         )}
-        {/* The rationale rides ON the label row as a glyph rather than under it
-            as its own "Warum fragen wir das?" line. Nearly every question in the
-            catalog carries a `why`, so a per-field row put a second, louder
-            control beside every label — an accordion the length of the form
-            competing with the questions it annotates. */}
         {question.why && (
-          <button data-attr="project-why-open"
-            type="button"
-            onClick={() => setWhyOpen((previous) => !previous)}
-            aria-expanded={whyOpen}
-            aria-controls={whyId}
+          <CollapsibleTrigger data-attr="project-why-open"
             aria-label={t('intake.why')}
             title={t('intake.why')}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 pointer-coarse:size-11 inline-flex size-4 shrink-0 items-center justify-center self-center rounded-full outline-none transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 pointer-coarse:size-11 inline-flex size-4 shrink-0 items-center justify-center self-center rounded-full transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none"
           >
             <HelpCircle className="size-3.5" aria-hidden />
-          </button>
+          </CollapsibleTrigger>
         )}
       </div>
-      {question.why && whyOpen && (
-        <p
-          id={whyId}
-          className="bg-muted text-muted-foreground max-w-prose rounded-control px-3 py-2 text-xs"
-        >
+      {question.why && (
+        <CollapsibleContent className="bg-muted text-muted-foreground max-w-prose rounded-control px-3 py-2 text-xs">
           {question.why}
-        </p>
+        </CollapsibleContent>
       )}
       {question.help && <p className="text-muted-foreground text-xs">{question.help}</p>}
-    </div>
+    </Collapsible>
   )
 }
 
@@ -382,7 +348,7 @@ export function ChipMultiSelect({
   onChange: (next: string[]) => void
 }) {
   return (
-    <div className="flex max-w-2xl flex-wrap gap-2">
+    <div role="group" aria-label={question.label} className="flex max-w-2xl flex-wrap gap-2">
       {(question.options ?? []).map((opt) => {
         const active = value.includes(opt.value)
         return (
