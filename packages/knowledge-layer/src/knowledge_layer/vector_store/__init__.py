@@ -25,7 +25,6 @@ _LAZY: dict[str, str] = {
     "document_chunks": ".selectors",
     "named_chunks": ".selectors",
     "LIST_FIELDS": ".payload",
-    "as_rfc3339": ".payload",
     "chunk_metadata": ".payload",
     "coerce_field": ".payload",
     "project_payload": ".payload",

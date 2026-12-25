@@ -1,10 +1,6 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
-from datetime import UTC
-from datetime import date
-from datetime import datetime
 from typing import Any
 
 from agent.knowledge.document_classification import canonical_doc_class
@@ -14,7 +10,6 @@ from .prefilter import FOLDER_FIELD
 from .schema import BOOL_FIELDS
 from .schema import CHUNK_ID_FIELD
 from .schema import CHUNK_ORDINAL_FIELD
-from .schema import DATETIME_FIELDS
 from .schema import FACT_KEYS
 from .schema import INDEXED_AT_FIELD
 from .schema import INTEGER_FIELDS
@@ -29,7 +24,7 @@ from .schema import SCOPE_FIELD
 from .schema import TEXT_FIELD
 from .schema import TEXT_STEM_FIELD
 
-LIST_FIELDS = frozenset({"tags", "topics", FOLDER_FIELD, PARAGRAPH_FIELD, "references", "dossier_facts", "parties"})
+LIST_FIELDS = frozenset({"tags", "topics", FOLDER_FIELD, PARAGRAPH_FIELD, "references"})
 
 CHUNK_DOC_CLASS_FIELD = "chunk_doc_class"
 
@@ -63,26 +58,6 @@ def _as_int(value: Any) -> int | None:
         return None
 
 
-def as_rfc3339(value: Any) -> str | None:
-    if isinstance(value, datetime):
-        moment = value
-    elif isinstance(value, date):
-        moment = datetime(value.year, value.month, value.day)
-    elif isinstance(value, str) and value.strip():
-        text = value.strip()
-        if re.fullmatch(r"\d{4}:\d{2}:\d{2}.*", text):
-            text = text[:10].replace(":", "-") + text[10:]
-        try:
-            moment = datetime.fromisoformat(text)
-        except ValueError:
-            return None
-    else:
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def coerce_field(key: str, value: Any) -> Any:
     if value is None:
         return None
@@ -90,8 +65,6 @@ def coerce_field(key: str, value: Any) -> Any:
         return _as_int(value)
     if key in BOOL_FIELDS:
         return _as_bool(value)
-    if key in DATETIME_FIELDS:
-        return as_rfc3339(value)
     if key in LIST_FIELDS:
         items = value if isinstance(value, (list, tuple, set)) else [value]
         return [str(item) for item in items if item is not None and str(item)]
@@ -143,7 +116,8 @@ STORE_ONLY_FIELDS = frozenset(
         PARAGRAPH_FIELD,
         CHUNK_DOC_CLASS_FIELD,
         INDEXED_AT_FIELD,
-        *DATETIME_FIELDS,
+        "document_date",
+        "added_at",
     }
 )
 

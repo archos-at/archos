@@ -549,7 +549,7 @@ def test_the_metadata_keys_the_chunkers_write_are_filterable(store):
                 table_part=1,
                 table_index=3,
             ),
-            _record("Bild", "plan.pdf", image_index=0, drawing_type="Grundriss", drawing_data='{"big": 1}'),
+            _record("Bild", "plan.pdf", segment_index=0, drawing_type="Grundriss", drawing_data='{"big": 1}'),
         ],
     )
     for filters in (
@@ -559,7 +559,7 @@ def test_the_metadata_keys_the_chunkers_write_are_filterable(store):
         {"section_part": "2"},
         {"table_part": 1},
         {"table_index": {"$in": [3, 4]}},
-        {"image_index": 0},
+        {"segment_index": 0},
         {"drawing_type": {"$eq": "Grundriss"}},
     ):
         assert store.count("base_corpus", filters) == 1, filters

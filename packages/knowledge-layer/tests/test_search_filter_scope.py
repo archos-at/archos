@@ -62,6 +62,26 @@ def test_an_unindexed_field_is_refused_as_a_sentence_not_an_exception(filters: d
     assert "'author'" in refusal
 
 
+@pytest.mark.parametrize(
+    "field",
+    [
+        "added_at",
+        "document_date",
+        "dossier_facts",
+        "folder_path",
+        "image_key",
+        "pages_not_read",
+        "parties",
+        "project_id",
+    ],
+)
+def test_a_field_no_passage_is_stored_with_is_refused_instead_of_finding_nothing(field: str) -> None:
+    refusal = _parse({field: "2026-01-01"})
+
+    assert isinstance(refusal, str)
+    assert f"'{field}'" in refusal
+
+
 def test_what_passes_the_check_is_what_the_store_can_translate() -> None:
     args = _parse({"$or": [{"content_type": "text"}, {"doc_class": {"$in": ["law", "oib_guideline"]}}]})
 

@@ -344,7 +344,6 @@
   "packages/ifc-spatial-py/tests/test_daylight.py": 1,
   "packages/ifc-spatial-py/tests/test_review_regressions.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/schema.py": 2,
-  "packages/knowledge-layer/tests/test_vector_store_datetime_fields.py": 1,
   "packages/knowledge-layer/tests/test_vector_store_metadata_prefix.py": 7,
   "packages/knowledge-layer/tests/test_vector_store_store.py": 2,
   "tests/fixtures/answer_check/stored_answers_2026-10.json": 2,
