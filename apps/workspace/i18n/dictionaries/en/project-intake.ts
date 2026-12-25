@@ -105,8 +105,6 @@ export const projectIntake = {
     person: 'Entered by hand',
   },
   interview: {
-    heading: 'More details',
-    description: 'What the documents do not say, one question at a time. Everything is optional; fill in the rest later.',
     position: 'Question {index} of {total}',
     skip: 'Skip',
     allSkipped: '{count, plural, one {# question skipped.} other {# questions skipped.}}',

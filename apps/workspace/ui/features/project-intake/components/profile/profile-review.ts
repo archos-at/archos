@@ -149,9 +149,3 @@ export function reasonInputs(
     return input ? [{ base, key: input.key, value: input.value }] : []
   }).slice(0, limit)
 }
-
-export function confirmedCount(view: Pick<IntakeView, 'groups' | 'derivations'>): number {
-  const values = view.groups.flatMap((group) => group.items).filter((item) => item.state === 'confirmed').length
-  const classes = view.derivations.filter((derivation) => derivation.suggestion?.state === 'confirmed').length
-  return values + classes
-}

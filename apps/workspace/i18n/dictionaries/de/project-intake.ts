@@ -107,8 +107,6 @@ export const projectIntake: typeof en.projectIntake = {
     person: 'Von Hand eingegeben',
   },
   interview: {
-    heading: 'Weitere Angaben',
-    description: 'Was die Unterlagen nicht sagen, eine Frage nach der anderen. Alles ist freiwillig; was offen bleibt, ergänzen Sie später.',
     position: 'Frage {index} von {total}',
     skip: 'Überspringen',
     allSkipped: '{count, plural, one {# Frage übersprungen.} other {# Fragen übersprungen.}}',
