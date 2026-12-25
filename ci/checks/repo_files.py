@@ -42,3 +42,35 @@ def named_files(root: Path, named: Sequence[str], shared: Iterable[str], *patter
             if (root / path).is_file() and (not patterns or any(_under(path, pattern) for pattern in patterns))
         }
     )
+
+
+def removed_lines(root: Path, *patterns: str) -> str | None:
+    patch = subprocess.run(
+        ["git", "diff-index", "-p", "-U0", "--no-renames", "HEAD", "--", *patterns],
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        errors="ignore",
+        check=False,
+    )
+    if patch.returncode != 0:
+        return None
+    return "\n".join(line for line in patch.stdout.split("\n") if line.startswith("-"))
+
+
+def deleted_files(root: Path, *patterns: str) -> list[str]:
+    listed = subprocess.run(
+        ["git", "diff-index", "-z", "--name-only", "--no-renames", "--diff-filter=D", "HEAD", "--", *patterns],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    return sorted(path for path in listed.split("\0") if path)
+
+
+def committed_text(root: Path, path: str) -> str:
+    shown = subprocess.run(
+        ["git", "show", f"HEAD:{path}"], cwd=root, capture_output=True, encoding="utf-8", errors="ignore", check=False
+    )
+    return shown.stdout if shown.returncode == 0 else ""

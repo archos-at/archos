@@ -16,6 +16,7 @@ import yaml
 from repo_files import LISTING
 from repo_files import keys_of
 from repo_files import named_files
+from repo_files import removed_lines
 from repo_files import repo_files
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -180,6 +181,8 @@ JUDGES_NAMED_FILES = {
     "package-surfaces": "check_package_surfaces",
     "legacy-expiry": "check_legacy_expiry",
     "data-flow-register": "check_data_flow_register",
+    "english-names": "check_english_names",
+    "tool-declarations": "declaration_inputs",
 }
 
 
@@ -192,6 +195,16 @@ def test_a_hook_that_judges_named_files_is_handed_every_input_its_verdicts_share
     assert hook.get("pass_filenames", True) and not hook.get("always_run", False)
     assert hook.get("require_serial", False)
     assert [path for path in (*importlib.import_module(checker).SHARED, LISTING) if not gate.search(path)] == []
+
+
+@pytest.mark.parametrize(("hook_id", "checker"), sorted(JUDGES_NAMED_FILES.items()))
+def test_a_hook_that_judges_named_files_judges_the_whole_tree_when_it_is_handed_all_files(hook_id: str, checker: str):
+    config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+    [hook] = [hook for repo in config["repos"] for hook in repo["hooks"] if hook["id"] == hook_id]
+    all_files = [path for path in repo_files(ROOT) if re.search(hook.get("files", ""), path)]
+
+    assert all_files
+    assert named_files(ROOT, all_files, importlib.import_module(checker).SHARED) is None
 
 
 def test_pytest_takes_every_workspace_package_from_this_checkout():
@@ -267,6 +280,31 @@ def test_a_check_judges_the_named_files_that_exist_and_that_it_would_list(tmp_pa
 
     assert named_files(tmp_path, ["apps/c.py", "a.py", "gone.py", "apps/b.ts"], (), "*.py") == ["a.py", "apps/c.py"]
     assert named_files(tmp_path, ["apps/b.ts", "a.py"], (), "apps/") == ["apps/b.ts"]
+
+
+def test_a_check_reads_the_lines_a_change_removes_deleted_and_moved_files_included(checkout):
+    (checkout / "a.py").write_text("kept = 1\n\fdropped = 1\n")
+    (checkout / "gone.py").write_text("gone = 1\n")
+    (checkout / "moved.py").write_text("moved = 1\n")
+    run(checkout, "git", "add", "-A")
+    run(checkout, "git", "commit", "-qm", "second")
+    (checkout / "a.py").write_text("kept = 1\nadded = 1\n")
+    (checkout / "gone.py").unlink()
+    run(checkout, "git", "mv", "moved.py", "elsewhere.py")
+
+    removed = removed_lines(checkout, "*.py")
+
+    assert [name for name in ("dropped", "gone = 1", "moved = 1", "kept", "added") if name in removed] == [
+        "dropped",
+        "gone = 1",
+        "moved = 1",
+    ]
+
+
+def test_a_tree_without_a_commit_has_no_removed_lines_to_read(tmp_path):
+    run(tmp_path, "git", "init", "-q")
+
+    assert removed_lines(tmp_path) is None
 
 
 def test_a_baseline_key_is_a_path_and_every_directory_it_sits_in():

@@ -61,12 +61,14 @@ HEADING = re.compile(r"(#{1,6}) ")
 LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)")
 SPAN = re.compile(r"`([^`\n]+)`")
 PATH_SHAPE = re.compile(r"^[A-Za-z0-9._\-/\[\]]+$")
+NAMED_PAGE = re.compile(r"(?<![/\w.-])docs/[A-Za-z0-9_./-]+\.md\b")
 PAGE_NAME = re.compile(r"(?<![\w./-])[a-z][\w-]*\.md\b")
 SUFFIXES = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".sql", ".yml", ".yaml", ".sh", "/")
 WORKAROUNDS = re.compile(r"^#+ .*\bgotchas?\b", re.IGNORECASE | re.MULTILINE)
 TASK = re.compile(r"\btask ([a-z0-9][\w.-]*(?::[\w.-]+)+)")
 ADR = re.compile(r"\bADR-(\d{4})\b")
 ROW = re.compile(r"^\| (\d{4}) \|", re.MULTILINE)
+YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 def tracked_files() -> set[str]:
@@ -75,7 +77,13 @@ def tracked_files() -> set[str]:
 
 
 def with_directories(files: set[str]) -> set[str]:
-    return files | {parent.as_posix() for file in files for parent in PurePosixPath(file).parents}
+    paths = files | {"."}
+    for file in files:
+        parent = file.rpartition("/")[0]
+        while parent and parent not in paths:
+            paths.add(parent)
+            parent = parent.rpartition("/")[0]
+    return paths
 
 
 def tails(paths: set[str]) -> set[str]:
@@ -177,7 +185,7 @@ def check_paths(path: str, text: str, known: set[str]) -> list[str]:
 
 
 def task_names(taskfile: Path = Path("Taskfile.yml"), prefix: str = "") -> set[str]:
-    data = yaml.safe_load(taskfile.read_text(encoding="utf-8")) or {}
+    data = yaml.load(taskfile.read_text(encoding="utf-8"), Loader=YAML_LOADER) or {}
     names: set[str] = set()
     for name, body in (data.get("tasks") or {}).items():
         aliases = body.get("aliases", []) if isinstance(body, dict) else []
@@ -235,19 +243,20 @@ def check_cited_decisions(known: set[str], retired: dict[str, str]) -> list[str]
 
 
 def check_named_pages(files: set[str]) -> list[str]:
-    named = subprocess.run(
-        ["git", "grep", "-noIE", r"(^|[^/[:alnum:]_.-])docs/[A-Za-z0-9_./-]+\.md\b", "--", ".", *NAMES_PAGES_FREELY],
+    lines = subprocess.run(
+        ["git", "grep", "-nIF", "docs/", "--", ".", *NAMES_PAGES_FREELY],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     ).stdout
     errors = []
     known = tails(files)
-    for line in named.splitlines():
-        file, number, match = line.split(":", 2)
-        page = match[match.index("docs/") :]
-        if page not in known and not DATED.search(file):
-            errors.append(f"{file}:{number}: {page} does not exist. Say it here, or drop the pointer.")
+    for line in filter(None, lines.split("\n")):
+        file, number, text = line.split(":", 2)
+        for page in NAMED_PAGE.findall(text):
+            if page not in known and not DATED.search(file):
+                errors.append(f"{file}:{number}: {page} does not exist. Say it here, or drop the pointer.")
     return errors
 
 
