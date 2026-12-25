@@ -2491,6 +2491,8 @@ export const files: typeof en.files = {
       notOpened: 'noch nicht geöffnet',
       revoke: 'Link für {name} zurückziehen',
       revokeFailed: 'Der Link konnte nicht zurückgezogen werden. Bitte erneut versuchen.',
+      loadFailed: 'Die Gast-Links konnten nicht geladen werden.',
+      retry: 'Erneut versuchen',
     },
     foot: {
       startMeeting: 'Jour fixe starten',

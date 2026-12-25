@@ -2471,6 +2471,8 @@ export const files = {
       notOpened: 'not opened yet',
       revoke: 'Withdraw link for {name}',
       revokeFailed: 'Could not withdraw the link. Try again.',
+      loadFailed: 'The guest links could not be loaded.',
+      retry: 'Try again',
     },
     foot: {
       startMeeting: 'Start meeting',
