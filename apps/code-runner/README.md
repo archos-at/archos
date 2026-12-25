@@ -7,6 +7,12 @@ MCP door's `script-run`, the same for an outside agent (`apps/workspace/bff/agen
 
 ## Contract
 
+- A tool may answer files. The caller sends each file's bytes as binary frames (the call's id in
+  4 bytes, the file's place in the answer in 2, then a chunk) before the `tool_result`, which names
+  them in `files: [{ name, mimeType, size }]`. The call resolves in the script with
+  `files: [{ path, name, mimeType, size }]`, on disk under `/workspace/files/<call>/`. At most 50 MiB
+  per run. Such a file is in the run's `files` only if the script changed it.
+
 - `deleted` lists the files sent in that are gone after the run (removed or renamed), sorted. The
   agent removes them from the conversation's working files.
 
