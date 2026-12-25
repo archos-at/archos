@@ -111,6 +111,20 @@ def test_a_door_with_two_boundaries_to_one_room_opens_to_one_room(tmp_path: Path
     assert ci.egress_path(model, _room(0)).value["doors"] == [_door(0)]
 
 
+def test_rooms_that_only_share_a_long_facade_are_not_neighbours(tmp_path: Path) -> None:
+    model = _row(tmp_path, 3, doors=[1, 2])
+    answer = op.adjacent_spaces(model, _room(0))
+    assert [ref.global_id for ref in answer.value] == [_room(1)]
+    assert "durchlaufendes Bauteil" in answer.caveat
+
+
+def test_neighbours_that_could_not_be_read_are_named(tmp_path: Path) -> None:
+    model = _row(tmp_path, 3, doors=[1, 2], without_body=[1])
+    answer = op.adjacent_spaces(model, _room(0))
+    assert answer.value == []
+    assert "„Raum 1“" in answer.caveat
+
+
 @pytest.mark.parametrize("window_type", ["IfcWindow", "IfcWindowStandardCase"])
 def test_a_window_lets_light_in_whatever_subtype_the_export_writes(tmp_path: Path, window_type: str) -> None:
     model = _row(tmp_path, 1, doors=[0], window_type=window_type)
