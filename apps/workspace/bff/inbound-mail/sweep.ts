@@ -71,7 +71,7 @@ const discover = <T>(what: string, find: () => Promise<T[]>): Promise<T[]> =>
 
 /** Only the bracketed tag of a log line leaves the cluster, 48 characters at most. */
 export const faultTag = (step: string, error: unknown): string =>
-  `[inbound-mail ${firstErrorCode(error) ?? errorName(error)}: ${step}]`
+  `[${`inbound-mail ${firstErrorCode(error) ?? errorName(error)}: ${step}`.slice(0, 48)}]`
 
 async function eachRow<T extends { organizationId: string }>(
   rows: readonly T[],
