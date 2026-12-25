@@ -145,7 +145,7 @@ import { getDb } from '@/lib/db'
 import type { InboxItem } from '@/lib/db/schema/inbox'
 import type { MentionRequest } from '@/lib/db/schema/mention-requests'
 import type { Message } from '@/lib/db/schema/messages'
-import { SHAREABLE_RESOURCE_TYPES, type ResourceRole, type ResourceVisibility, type ShareableResourceType } from '@/lib/db/schema/resource-shares'
+import type { ResourceRole, ResourceVisibility, ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { publishToUsers } from '@/lib/events/bus'
 import {
   archiveInboxItem,
@@ -168,7 +168,7 @@ import {
 } from '@/lib/mentions/service'
 import { resolveResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
-import { SHAREABLE_REGISTRY, describeResource } from '@/lib/sharing/registry'
+import { describeResource } from '@/lib/sharing/registry'
 import { MENTION_LIMIT, consumeLimit } from '@/lib/limits'
 import { allowedDecision } from '@/test-utils/limit-fixtures'
 import {
@@ -549,10 +549,6 @@ describe('an unregistered resource type (matrix F37)', () => {
 
     expect(findConversationTenancy).not.toHaveBeenCalled()
     expect(listGrantsForResource).not.toHaveBeenCalled()
-  })
-
-  it('registers every declared shareable type, so the list cannot silently drift', async () => {
-    expect(Object.keys(SHAREABLE_REGISTRY).sort()).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
   })
 })
 

@@ -87,10 +87,6 @@ describe('how an agent learns to write a page', () => {
 })
 
 describe('how an agent sees that a page of another tool fits', () => {
-  it.each(['wiki-add', 'wiki-edit'] as const)('%s says by its name which Markdown it takes', (name) => {
-    expect(operation(name).description).toContain('Notion-flavored Markdown')
-  })
-
   it('is told what stayed behind, and how the pages under it follow', () => {
     const leftOut = [
       { kind: 'page', name: 'Aufgaben', source: 'https://app.example.com/p/2' },

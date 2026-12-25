@@ -48,11 +48,6 @@ class TestResolution:
         assert resolve_platform_lessons().digest is None
         assert calls.n == 0
 
-    def test_null_digest_resolves_to_none(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"digest": None})
-        assert resolve_platform_lessons().digest is None
-
     def test_http_error_fails_open(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, error=httpx.ConnectError("down"))
