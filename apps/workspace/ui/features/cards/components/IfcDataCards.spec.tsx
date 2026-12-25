@@ -19,7 +19,7 @@ const MODELS = {
       elementCount: 120,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-02-11T09:00:00.000Z',
+      arrivedAt: '2026-02-11T09:00:00.000Z',
     },
     {
       id: 'model-v1',
@@ -31,7 +31,7 @@ const MODELS = {
       elementCount: 100,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-01-08T09:00:00.000Z',
+      arrivedAt: '2026-01-08T09:00:00.000Z',
     },
   ],
 }

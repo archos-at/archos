@@ -38,7 +38,7 @@ function header(overrides: Partial<BimModelHeaderView>): BimModelHeaderView {
     schemaVersion: 'IFC4',
     elementCount: 10,
     errorMessage: null,
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    arrivedAt: '2026-01-01T00:00:00.000Z',
     summary: null,
     ...overrides,
   } as BimModelHeaderView
@@ -79,8 +79,8 @@ describe('useModelLink', () => {
 
   it('opens the newest model for a name nothing matches, and keeps the name so the view can say so', () => {
     projectModels = [
-      header({ id: 'm-1', documentId: 'doc-1', filename: 'Alt.ifc', updatedAt: '2026-01-01T00:00:00.000Z' }),
-      header({ id: 'm-2', documentId: 'doc-2', filename: 'Neu.ifc', updatedAt: '2026-06-01T00:00:00.000Z' }),
+      header({ id: 'm-1', documentId: 'doc-1', filename: 'Alt.ifc', arrivedAt: '2026-01-01T00:00:00.000Z' }),
+      header({ id: 'm-2', documentId: 'doc-2', filename: 'Neu.ifc', arrivedAt: '2026-06-01T00:00:00.000Z' }),
     ]
     linkTo({ model: 'Gone.ifc' })
     const open = vi.fn()

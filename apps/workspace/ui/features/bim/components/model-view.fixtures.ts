@@ -25,7 +25,7 @@ export function model(overrides: Partial<BimModelHeaderView> = {}): BimModelHead
     schemaVersion: 'IFC4',
     elementCount: 120,
     errorMessage: null,
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    arrivedAt: '2026-01-01T00:00:00.000Z',
     summary: {
       schema: 'IFC4',
       header: {

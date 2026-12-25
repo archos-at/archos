@@ -38,9 +38,9 @@ describe('stageLevels', () => {
 
 describe('pickStageModel', () => {
   const models = [
-    { filename: 'Haus-A.ifc', status: 'ready', updatedAt: '2026-01-01T00:00:00.000Z' },
-    { filename: 'Haus-B.ifc', status: 'ready', updatedAt: '2026-03-01T00:00:00.000Z' },
-    { filename: 'Haus-C.ifc', status: 'extracting', updatedAt: '2026-06-01T00:00:00.000Z' },
+    { filename: 'Haus-A.ifc', status: 'ready', arrivedAt: '2026-01-01T00:00:00.000Z' },
+    { filename: 'Haus-B.ifc', status: 'ready', arrivedAt: '2026-03-01T00:00:00.000Z' },
+    { filename: 'Haus-C.ifc', status: 'extracting', arrivedAt: '2026-06-01T00:00:00.000Z' },
   ]
 
   it('matches case-insensitively, because a link is typed as often as it is copied', () => {
@@ -48,7 +48,7 @@ describe('pickStageModel', () => {
   })
 
   it('still resolves after the upload was renamed around the name in the link', () => {
-    const renamed = [{ filename: 'Haus-A (final).ifc', status: 'ready', updatedAt: 'x' }]
+    const renamed = [{ filename: 'Haus-A (final).ifc', status: 'ready', arrivedAt: 'x' }]
     expect(pickStageModel(renamed, 'Haus-A')?.filename).toBe('Haus-A (final).ifc')
   })
 
@@ -58,8 +58,8 @@ describe('pickStageModel', () => {
 
   it('falls back to the newest of anything when nothing is ready yet', () => {
     const pending = [
-      { filename: 'a.ifc', status: 'extracting', updatedAt: '2026-01-01' },
-      { filename: 'b.ifc', status: 'failed', updatedAt: '2026-02-01' },
+      { filename: 'a.ifc', status: 'extracting', arrivedAt: '2026-01-01' },
+      { filename: 'b.ifc', status: 'failed', arrivedAt: '2026-02-01' },
     ]
     expect(pickStageModel(pending, null)?.filename).toBe('b.ifc')
   })

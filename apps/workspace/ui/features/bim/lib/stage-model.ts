@@ -26,7 +26,7 @@ export function stageLevels(summary: BimModelSummary | null | undefined): StageL
     })
 }
 
-export function pickStageModel<T extends { filename: string; status: string; updatedAt: string }>(
+export function pickStageModel<T extends { filename: string; status: string; arrivedAt: string }>(
   models: readonly T[],
   preferred: string | null | undefined
 ): T | null {
@@ -44,7 +44,7 @@ export function pickStageModel<T extends { filename: string; status: string; upd
 
   const ready = models.filter((model) => model.status === 'ready')
   const pool = ready.length > 0 ? ready : models
-  return [...pool].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
+  return [...pool].sort((a, b) => b.arrivedAt.localeCompare(a.arrivedAt))[0] ?? null
 }
 
 export function formatLevelElevation(metres: number, locale: string): string {

@@ -15,7 +15,7 @@ const BASE: BimModelHeaderView = {
   elementCount: 120,
   errorMessage: null,
   summary: null,
-  updatedAt: '2026-02-11T09:00:00.000Z',
+  arrivedAt: '2026-02-11T09:00:00.000Z',
 }
 
 const CHANGES: BimComplianceChange[] = [

@@ -10,7 +10,7 @@ export function modelFile(model: BimModelHeaderView): FileItem {
     contentType: null,
     status: 'completed',
     folderId: null,
-    createdAt: model.updatedAt,
+    createdAt: model.arrivedAt,
     errorMessage: null,
     summary: null,
     pageCount: null,
