@@ -21,6 +21,7 @@ interface Current {
 }
 
 interface VersionGuard {
+  readonly paged?: true
   readonly field: string
   readonly noun: string
   readonly read: string
@@ -100,7 +101,7 @@ function currentSkill(body: Held): Current | null {
 }
 
 const VERSION: VersionGuard = { field: 'ifMatch', noun: 'the version', read: 'document-version-state-get', current: currentVersion }
-const ROOM: VersionGuard = { field: 'expectedRevision', noun: 'the room', read: 'document-rooms-list', current: currentRoom }
+const ROOM: VersionGuard = { paged: true, field: 'expectedRevision', noun: 'the room', read: 'document-rooms-list', current: currentRoom }
 const SKILL: VersionGuard = { field: 'revision', noun: 'the skill', read: 'platform-skill-get', current: currentSkill }
 
 export const VERSION_GUARDS: Readonly<Record<string, VersionGuard>> = {
@@ -125,6 +126,31 @@ export type ReadBody = (ctx: McpCallContext, name: string, given: OperationInput
 const isVersionConflict = ({ status, body }: OperationResult): boolean =>
   status === 412 || (status === 409 && recordIn(recordIn(body).details).reason !== 'stale_draft')
 
+const MOST_PAGES_READ = 25
+const PAGES_PER_READ = 20
+
+function readInputOf(guard: VersionGuard, input: OperationInput, cursor: string | null): OperationInput {
+  if (!guard.paged) return { params: input.params }
+  return { params: { id: input.params?.id }, query: { limit: PAGES_PER_READ, ...(cursor === null ? {} : { cursor }) } }
+}
+
+async function currentOf(
+  guard: VersionGuard,
+  input: OperationInput,
+  read: (cursor: string | null) => Promise<{ body: unknown } | { refusal: string }>,
+): Promise<Current | null> {
+  let cursor: string | null = null
+  for (let asked = 0; asked < MOST_PAGES_READ; asked += 1) {
+    const answer = await read(cursor)
+    if (!('body' in answer)) return null
+    const body = recordIn(answer.body)
+    const now = guard.current(body, input)
+    if (now || !guard.paged || typeof body.nextCursor !== 'string') return now
+    cursor = body.nextCursor
+  }
+  return null
+}
+
 export async function versionConflict(
   ctx: McpCallContext,
   op: AgentOperation,
@@ -138,8 +164,7 @@ export async function versionConflict(
   const sent = given?.fields[guard?.field ?? '']
   if (!guard || !given || sent === undefined) return null
   const { name, input: chosen } = doorCallOf(guard.read)
-  const read = await readBody(ctx, name, { ...chosen, params: input.params })
-  const now = 'body' in read ? guard.current(recordIn(read.body), input) : null
+  const now = await currentOf(guard, input, (query) => readBody(ctx, name, { ...chosen, ...readInputOf(guard, input, query) }))
   if (!now || String(now.version) === String(sent).replace(/^"(.*)"$/, '$1')) return null
   const call = sendLine(place.op.name, doorInputOf(place, { ...given, fields: { ...given.fields, [guard.field]: now.version } }))
   const again = call ? `To save yours all the same:\n${call}` : `To save yours all the same, send the call again with "${guard.field}": ${JSON.stringify(now.version)}.`
