@@ -96,6 +96,14 @@ repos:
         pass_filenames: false
         files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate/files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
 
+      - id: coverage-lines
+        priority: 10
+        name: the website's country lines are generated from the coverage the country packs state
+        entry: bash scripts/checkout.sh run python scripts/generate/coverage_copy.py
+        language: system
+        pass_filenames: false
+        files: ^(configs/knowledge-packs/|apps/website/src/i18n/pages/coverage\.generated\.ts$|ci/checks/check_coverage_copy\.py$|scripts/generate/coverage_copy\.py$)
+
       - id: tool-declarations
         priority: 10
         name: the tool declaration index and the UI's step kinds are generated from each tool's declaration
