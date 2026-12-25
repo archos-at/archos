@@ -189,7 +189,7 @@ export function OfficeRolloutCard({ installers, facts }: { installers: readonly 
     <Collapsible open={open} onOpenChange={setOpen} asChild>
       <Card ref={useArrival(ROLLOUT_ANCHOR)} id={ROLLOUT_ANCHOR} data-testid="cad-rollout-card" className="group/rollout scroll-mt-6 gap-0 py-0">
         <CollapsibleTrigger
-          className="hover:bg-muted/50 duration-quick flex w-full items-center gap-3 rounded-surface px-6 py-4 text-left transition-colors ease-out motion-reduce:transition-none"
+          className="hover:bg-hover duration-quick flex w-full items-center gap-3 rounded-surface px-6 py-4 text-left transition-colors ease-out motion-reduce:transition-none"
           data-attr="cad-rollout-open"
         >
           <span className="bg-muted text-muted-foreground rounded-control flex size-8 shrink-0 items-center justify-center">

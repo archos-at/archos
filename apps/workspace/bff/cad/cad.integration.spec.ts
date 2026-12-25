@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { WINDOW_WITHOUT_ZOOM } from './shown-view'
 import { cadReadInputSchema, type CadCallKind, type CadModelRead, type CadReadInput, type CadResult, type CadSyncRequest } from './wire'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({ role: 'project-editor' })) }))
@@ -549,7 +550,16 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       }),
     ])
     expect(older?.input).toEqual({ mode: 'highlight', groups, zoom: false })
-    await expect(byAgent({ mode: 'highlight', groups, window: '3d' })).rejects.toMatchObject({ status: 422 })
+
+    const [windowOnly, stayed] = await Promise.all([
+      byAgent({ mode: 'highlight', groups, window: '3d' }),
+      machine.sync({ waitSeconds: 10, accepts: [] }).then(async ({ call }) => {
+        await machine.answer(call?.id ?? '', completed({ shown: 1, found: 1, notFound: [] }))
+        return call
+      }),
+    ])
+    expect(stayed?.input).toEqual({ mode: 'highlight', groups, zoom: false })
+    expect(windowOnly).toMatchObject({ windowNote: WINDOW_WITHOUT_ZOOM })
   })
 
   it('keeps an answer whose elements wait on another story as one to show, not one to end', async () => {
