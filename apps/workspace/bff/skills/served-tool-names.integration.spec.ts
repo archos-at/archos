@@ -55,6 +55,12 @@ export function nestedInputsShown(text: string): string[] {
   return [...text.matchAll(NESTED_INPUT)].map(([shown]) => `${shown}: show the field at the top of \`input\`, as describe-operation does`)
 }
 
+const RETIRED_MEASURES = /(?<=[`"])(clearWidth|clearOpeningWidth)\b/g
+
+export function retiredMeasuresNamed(text: string): string[] {
+  return [...text.matchAll(RETIRED_MEASURES)].map(([name]) => `\`${name}\` is no measure: a door has openingWidth and passageWidth`)
+}
+
 const OWN = `${PRODUCT_NAME}'s own chat`
 
 describe('the tool names a skill may use', () => {
@@ -92,7 +98,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
     vi.unstubAllEnvs()
   })
 
-  it('name no tool that is neither a door operation nor a client-side tool said to be the product’s own, and show every input flat', async () => {
+  it('name no tool the door does not serve and no retired measure, and show every input flat', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { getDb, closeDb } = await import('@/lib/db')
     const { platformSkillFiles, platformSkills } = await import('@/lib/db/schema/platform-skills')
@@ -108,7 +114,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
       expect(rows.length).toBeGreaterThan(0)
       const said = (row: (typeof rows)[number], problemsOf: (text: string) => string[]) =>
         problemsOf(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`)
-      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
+      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...said(row, retiredMeasuresNamed), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
       expect(found).toEqual([])
     } finally {
       await closeDb()

@@ -2605,6 +2605,13 @@
       "when": 1797969600000,
       "tag": "0371_upload_activity_and_told_reviewers",
       "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797973200000,
+      "tag": "0372_door_width_measures_in_skills",
+      "breakpoints": true
     }
   ]
 }
