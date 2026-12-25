@@ -10,9 +10,8 @@ from cad_connector.measured_units import ANSWERED_UNITS, PARAMETER_UNITS, with_n
 from cad_connector.property_catalogue import MEASURES, UNITS, Property, PropertyCatalogue, _type
 from cad_connector.shown_fields import ShownFields
 from cad_connector.wire import ElementRow
-from cad_simulator.schema_check import BUNDLE
+from cad_simulator.schema_check import DEFINITIONS
 
-DEFINITIONS = BUNDLE["definitions"]
 NO_MEASURE = {"Undefined", "Default"}
 TYPED_KINDS = [
     one["properties"]["type"]["enum"][0]

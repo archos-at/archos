@@ -40,6 +40,10 @@
   },
   "tapir": {
     "version": "3.1.0",
+    "schemaSha256": {
+      "command_definitions.js": "8dfcab70acff990ed7d117eddbd2af1ca78d2eb8c307c880d09de8927b9d6347",
+      "common_schema_definitions.js": "f52a0a6a89eca96cc91e0ecd06238d89fa2922872d4637bf11cda7b67b81275b"
+    },
     "sha256": {
       "25": "7b281ae3f4b0dc709768391cc3aa87718c5f8dc4785f80757e8ff7aefb6f1adc",
       "26": "011e380793441a50969f28e78ea734875e56bce876340d74d45da3c4688a9254",

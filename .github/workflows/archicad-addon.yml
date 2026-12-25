@@ -156,6 +156,13 @@ jobs:
           enable-cache: false
       - name: Lint
         run: uv run --locked ruff check . && uv run --locked ruff format --check .
+      - name: Keep Tapir's published schemas by their pin
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tapir-schemas
+          key: tapir-schemas-${{ runner.os }}-${{ hashFiles('apps/archicad-addon/addon.json') }}
+      - name: Fetch Tapir's published schemas, which the simulator holds itself to
+        run: uv run --no-project python ../archicad-addon/tools/fetch.py tapir-schemas
       - name: Test against the official Archicad MCP server and a simulated Archicad
         env:
           PART: ${{ matrix.part }}
@@ -202,6 +209,9 @@ jobs:
       - name: Start and stop it as the add-on does
         if: steps.spec.outputs.found == 'true'
         run: uv run --no-project python ../archicad-addon/tools/check_connector.py ../archicad-addon/build/connector/cad-connector/cad-connector.exe
+      - name: Fetch Tapir's published schemas, which the simulator holds itself to
+        if: steps.spec.outputs.found == 'true'
+        run: uv run --no-project python ../archicad-addon/tools/fetch.py tapir-schemas
       - name: Run the frozen connector against a simulated Archicad
         if: steps.spec.outputs.found == 'true'
         env:
@@ -371,6 +381,8 @@ jobs:
           test "$(lipo -archs ../archicad-addon/build/connector/cad-connector/cad-connector)" = "$PROCESSOR"
       - name: Start and stop it as the add-on does
         run: uv run --no-project python ../archicad-addon/tools/check_connector.py ../archicad-addon/build/connector/cad-connector/cad-connector
+      - name: Fetch Tapir's published schemas, which the simulator holds itself to
+        run: uv run --no-project python ../archicad-addon/tools/fetch.py tapir-schemas
       - name: Run the frozen connector against a simulated Archicad and the Keychain
         env:
           CAD_CONNECTOR_BUILD: ${{ github.workspace }}/apps/archicad-addon/build/connector/cad-connector
