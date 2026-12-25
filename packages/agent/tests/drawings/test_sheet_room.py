@@ -206,6 +206,7 @@ def test_a_line_weight_outline_leaves_its_piers_out_and_judges_the_area_with_the
         ("ca.25,50 m²", 25.5),
         ("23.456 m²", 23.456),
         ("Büro 1 105,23 m²", None),
+        ("1 105,23 m²", None),
         ("1.250 m²", None),
     ],
 )

@@ -186,8 +186,9 @@ def _printed_value(text: str) -> tuple[float | None, float]:
     if found is None:
         return None, 0.0
     whole, decimals = found.group(1), found.group(2)
-    # "Büro 1 105,23" may be room 1 or a thousand, and "1.250" a thousand or three decimals
-    spaced = " " in whole and text[: found.start()].rstrip()[-1:].isalnum()
+    # "1 105,23" and "Büro 1 105,23" may be room 1 or a thousand, and "1.250" a thousand or three decimals
+    before = text[: found.start()].rstrip()[-1:]
+    spaced = " " in whole and (not before or before.isalnum())
     dotted = len(whole) == 1 and len(decimals) == 3 and found.group(0)[1] == "."
     if spaced or dotted:
         return None, 0.0
