@@ -125,16 +125,17 @@ const getClientKey = (req) => {
 }
 
 /**
- * Bucket key for frames on one socket.
+ * Bucket key for frames on one socket: the person the turn context names.
  *
- * The session cookie, hashed — the same idiom `turnContextCacheKey` uses below, and
- * for the same reason: it identifies the session stably without putting a
- * credential in a key. Deliberately NOT the client IP: several tabs of one user
- * share a budget (they share an account), while two users behind one NAT do
- * not.
+ * Deliberately NOT the client IP: several tabs of one user share a budget (they
+ * share an account), while two users behind one NAT do not. Deliberately NOT the
+ * cookie: the client writes that header, so every new value would be a new
+ * budget. An upgrade that names no person falls back to its address.
  */
-const sessionKey = (req) =>
-  crypto.createHash('sha256').update(req.headers.cookie || getClientKey(req)).digest('hex')
+const frameBudgetKey = (req, turnContext) =>
+  turnContext?.userId
+    ? `${turnContext.organizationId ?? 'no-org'}:${turnContext.userId}`
+    : getClientKey(req)
 
 const refuseUpgrade = (socket, status, headers = '') => {
   socket.write(`HTTP/1.1 ${status}\r\n${headers}Connection: close\r\n\r\n`)
@@ -434,6 +435,7 @@ const startServer = async () => {
       req.url = '/websocket' + (parsedUrl.search || '')
       stripClientContextHeaders(req.headers)
 
+      let turnContext
       try {
         const result = await resolveUpgradeTurnContext(req, projectId, conversationId)
         if (result.rejected) {
@@ -446,6 +448,7 @@ const startServer = async () => {
             refuseUpgrade(socket, '503 Service Unavailable')
             return
           }
+          turnContext = result.data
           // nosemgrep: javascript.express.security.express-data-exfiltration.express-data-exfiltration
           Object.assign(
             req.headers,
@@ -478,7 +481,7 @@ const startServer = async () => {
         return
       }
 
-      const frameObserver = watchClientFrames(socket, sessionKey(req))
+      const frameObserver = watchClientFrames(socket, frameBudgetKey(req, turnContext))
       if (frameObserver && head && head.length > 0) frameObserver.push(head)
 
       delete req.headers['sec-websocket-extensions']
