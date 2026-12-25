@@ -245,7 +245,7 @@ async def test_read_passage_withholds_a_restricted_passage_the_bff_refuses(scope
 
 async def test_exact_search_reports_every_collection_its_match_table_names(monkeypatch):
     from knowledge_layer.browse import exact as browse_exact
-    from knowledge_layer.browse import tool as browse
+    from knowledge_layer.browse import phrase_pattern
 
     class _Retriever:
         async def find_text(self, collection, pattern, *, filters, limit):
@@ -258,7 +258,7 @@ async def test_exact_search_reports_every_collection_its_match_table_names(monke
     entries = [ScopedCollection(PROJ, Shelf.PROJECT), ScopedCollection(R, Shelf.PROJECT)]
 
     async def run():
-        return await browse_exact._search(_Retriever(), entries, ["Gehalt"], browse.phrase_pattern(["Gehalt"]), {})
+        return await browse_exact._search(_Retriever(), entries, ["Gehalt"], phrase_pattern(["Gehalt"]), {})
 
     message, _ = await _round(run, "knowledge_search")
 
@@ -270,9 +270,9 @@ def _no_passages(*_args, **_kwargs) -> str:
 
 
 def test_a_failed_restricted_collection_is_never_named_in_a_message():
-    from knowledge_layer.browse import tool as browse
+    from knowledge_layer.browse.messages import search_failed_message
 
-    text = browse.search_failed_message(["Gehalt"], [PROJ, R])
+    text = search_failed_message(["Gehalt"], [PROJ, R])
 
     assert R not in text and PROJ in text
 
