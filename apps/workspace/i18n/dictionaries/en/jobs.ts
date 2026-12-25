@@ -172,19 +172,4 @@ export const jobs = {
         '{productName} gets this text on every run, together with the basis and your decisions on earlier runs.',
     },
   },
-
-  history: {
-    title: 'Task history',
-    loading: 'Loading tasks…',
-    loadError: 'The history could not be loaded.',
-    empty: 'This task has not run yet.',
-    openChat: 'Open chat',
-    viewProgress: 'View progress',
-    scheduler: 'Scheduler',
-    trigger: {
-      manual: 'Manual',
-      schedule: 'Scheduled',
-      delegated: 'From chat',
-    },
-  },
 }

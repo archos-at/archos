@@ -174,19 +174,4 @@ export const jobs: typeof en.jobs = {
         'Diesen Text bekommt {productName} bei jedem Lauf, dazu die Grundlage und Ihre Entscheidungen zu früheren Läufen.',
     },
   },
-
-  history: {
-    title: 'Verlauf',
-    loading: 'Aufgaben werden geladen…',
-    loadError: 'Der Verlauf konnte nicht geladen werden.',
-    empty: 'Diese Aufgabe ist noch nie gelaufen.',
-    openChat: 'Chat öffnen',
-    viewProgress: 'Fortschritt ansehen',
-    scheduler: 'Zeitplaner',
-    trigger: {
-      manual: 'Manuell',
-      schedule: 'Geplant',
-      delegated: 'Aus dem Chat',
-    },
-  },
 }

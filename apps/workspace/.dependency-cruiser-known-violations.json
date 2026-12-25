@@ -2123,23 +2123,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/jobs/components/job-run-history.tsx",
-    "to": "ui/features/tasks/lib/task-view.ts",
-    "unresolvedTo": "@/features/tasks/lib/task-view",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/jobs/components/schedule-wizard.tsx",
     "to": "ui/features/skills/components/SkillPromptField.tsx",
     "unresolvedTo": "@/features/skills/components/SkillPromptField",
