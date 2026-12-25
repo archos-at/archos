@@ -267,6 +267,26 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
     expect(byName['plan-0.pdf'].authoredBy).toBe('user')
   })
 
+  it('finds the oldest plan of a series among more than a thousand that share a word', async () => {
+    const { findRevisionSeriesRows } = await import('./revision-candidates-repository')
+    await inTenant(() =>
+      db.execute(sql`
+        INSERT INTO documents
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, created_at)
+        SELECT ${ORG}, ${USER}, 'Seepark_' || n || '_Index_B.pdf', gen_random_uuid(), 'coll_listpage', 'completed', 'project',
+               ${projectId}::uuid, '2025-01-01 10:00:00+00'::timestamptz + n * interval '1 minute'
+        FROM generate_series(1, 1005) AS n
+      `),
+    )
+    try {
+      const rows = await findRevisionSeriesRows({ kind: 'project', projectId }, ORG, ['seepark'], { reader: REVIEWER_READER })
+      expect(rows).toHaveLength(1005)
+      expect(rows.at(-1)?.filename).toBe('Seepark_1_Index_B.pdf')
+    } finally {
+      await inTenant(() => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG} AND filename LIKE 'Seepark%'`))
+    }
+  })
+
   it('finds a name with its separators typed as spaces and its umlauts spelled out, on the project and the office shelf', async () => {
     const NAMES = ['Floor_Plan_GF_Index_C.pdf', 'Protokoll-Statik.md', 'QA-deploycheck-2285.bcfzip', 'Übersicht Gebäude.pdf', 'Straßen.plan.dwg']
     await inTenant(async () => {

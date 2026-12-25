@@ -87,6 +87,24 @@ describe('readRevisionLinkNames', () => {
     await expect(readRevisionLinkNames(refOf('proj_down', 'Plan.pdf', 'doc-1'))).resolves.toMatchObject({ supersededBy: 'Neu.pdf' })
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
+
+  it('lets a listing go once it is out of date and another collection is read', async () => {
+    vi.useFakeTimers()
+    try {
+      const start = Date.now()
+      fetchMock.mockImplementation(async () => listing([{ file_name: 'A.pdf', document_id: 'doc-a' }]))
+      await readCollectionDocuments('proj_first')
+      vi.setSystemTime(start + 16_000)
+      await readCollectionDocuments('proj_second')
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      vi.setSystemTime(start + 1_000)
+      await readCollectionDocuments('proj_first')
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('refreshRevisionLinkNames', () => {
