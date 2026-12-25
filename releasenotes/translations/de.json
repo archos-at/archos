@@ -12,6 +12,10 @@
     "de": "„Alle Räume“ auf der Raumkarte und im einzigen Abschnitt „Räume“ unter „Details“ neben „Raum messen“ listet alle erfassten Räume, die Gesamtzahl ohne Außenflächen und die Excel-Raumliste auf. Wenn die Raumstempel zu einem anderen Maßstab als der Plankopf passen, zeigt „Maßstab prüfen“ oberhalb des Plans an, welcher Maßstab gilt. Ein Raum, der mit einem bestätigten Maßstab gemessen wurde, zeigt nie „≈“."
   },
   {
+    "en": "\"Als Stand zitieren\" beside an e-mail opens its text to select the passage that states what was agreed. Confirm it at once or leave it for a project member to confirm; earlier states stay visible as superseded.",
+    "de": "„Als Stand zitieren“ öffnet neben einer E-Mail deren Text, damit Sie die Passage auswählen können, in der die Vereinbarung festgehalten ist. Bestätigen Sie den Stand sofort oder überlassen Sie die Bestätigung einem Projektmitglied; frühere Stände bleiben weiterhin als überholt sichtbar."
+  },
+  {
     "en": "\"Check photo\" now appears only on a photo from the building site. The side panel of a report or a drawing no longer offers to compare it with the open marks.",
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
@@ -174,6 +178,10 @@
   {
     "en": "A Punkt that the guideline prints as a sentence and a table, such as OIB-Richtlinie 2 Punkt 3.1.1 on Brandabschnitte, is now found with both: the rule that residential use is separated from other uses above 1.200 m² or 400 m² stands beside the table instead of being left out.",
     "de": "Ein Punkt, den die Richtlinie sowohl als Satz als auch als Tabelle ausweist, etwa OIB-Richtlinie 2 Punkt 3.1.1 zu Brandabschnitten, ist jetzt in beiden Darstellungen auffindbar: Die Regel, dass Wohnnutzung bei mehr als 1.200 m² bzw. 400 m² von anderen Nutzungen getrennt wird, steht neben der Tabelle, statt zu fehlen."
+  },
+  {
+    "en": "A Thema's page now shows its Vereinbarter Stand: what was last agreed, quoted word for word from the e-mail that says so, with that e-mail's date, party and Verlauf.",
+    "de": "Auf der Seite eines Themas wird jetzt der Vereinbarte Stand angezeigt: was zuletzt vereinbart wurde, wortgetreu aus der entsprechenden E-Mail zitiert, samt Datum, Partei und Verlauf dieser E-Mail."
   },
   {
     "en": "A U-value, the Schrittmaßregel, an escape route's length or a room's glazing share now comes as a „Was wäre, wenn“ card, held to the Richtlinie's limit for your stair type, component or room. Change an input and the result and the verdict are recomputed on the spot; your value is marked „Ihre Annahme“ beside the source's figure, and nothing is saved.",
@@ -4876,6 +4884,10 @@
     "de": "Jeder PDF- oder Bildanhang einer Mail lässt sich in der „Vorschau“ vergrößert öffnen; bei PDFs werden alle Seiten angezeigt, und Sie können zwischen den Anhängen wechseln."
   },
   {
+    "en": "Each Thema has a page listing its e-mails across all Verläufe in the order they were sent. Themen can be renamed, merged, split and deleted; the e-mails themselves stay.",
+    "de": "Jedes Thema hat eine Seite, auf der seine E-Mails aus allen Verläufen in der Reihenfolge ihres Versands aufgelistet sind. Themen können umbenannt, zusammengeführt, aufgeteilt und gelöscht werden; die E-Mails selbst bleiben erhalten."
+  },
+  {
     "en": "Each approval state now says plainly whether Piloti answers from that revision, and publishing is what makes a revision the one Piloti answers from.",
     "de": "Jeder Freigabestatus sagt jetzt klar, ob Piloti aus dieser Fassung antwortet, und erst das Veröffentlichen macht eine Fassung zu der, aus der Piloti antwortet."
   },
@@ -5782,6 +5794,10 @@
   {
     "en": "In a Verlauf's \"E-Mails\" tab each e-mail names its writer's party, and the Verlauf carries one uniform name: the party on the other side, the day of its first e-mail and its name, such as \"Statik – 14.10.2026 – Träger DG Lastannahme\".",
     "de": "Im Tab „E-Mails“ eines Verlaufs wird bei jeder E-Mail die Partei des Absenders angegeben. Der Verlauf erhält ein einheitliches Namensschema: Partei auf der anderen Seite – Datum ihrer ersten E-Mail – deren Bezeichnung, zum Beispiel „Statik – 14.10.2026 – Träger DG Lastannahme“."
+  },
+  {
+    "en": "In a Verlauf's \"E-Mails\" tab, \"+ Thema\" puts the whole Verlauf, its later e-mails included, or a single e-mail under a Thema. Its first Thema becomes the last part of the Verlauf's uniform name.",
+    "de": "Im Tab „E-Mails“ eines Verlaufs ordnet „+ Thema“ entweder den gesamten Verlauf einschließlich späterer E-Mails oder eine einzelne E-Mail einem Thema zu. Das erste Thema wird zum letzten Bestandteil des einheitlichen Verlaufsnamens."
   },
   {
     "en": "In a chat of your own the agent can look at the drawings and pages in Meine Ablage. Before, it was told it may not.",
@@ -6956,6 +6972,10 @@
     "de": "Auf der Startseite ist das Zitat von feld72 neu und steht neben einem Foto des gesamten feld72-Teams mit Fotograf:innen-Credit; in der Gründer:innen-Zeile steht nun, wer die drei Personen sind. Große Retina-Displays und Smartphones können nun größere Bilder erhalten, damit Screenshots und Fotos scharf bleiben, sobald die Originale in voller Größe vorliegen."
   },
   {
+    "en": "On the website's page about AI in the building model, each proposed change now moves through the checks at its own pace.",
+    "de": "Auf der Website-Seite zu KI im Gebäudemodell durchläuft jede vorgeschlagene Änderung die Prüfungen jetzt in ihrem eigenen Tempo."
+  },
+  {
     "en": "On the website, the page about comparing plan revisions no longer scrolls sideways on a phone. The round handle of the comparison stays inside the drawing.",
     "de": "Auf der Website lässt sich die Seite zum Vergleichen von Planrevisionen auf dem Smartphone nicht mehr horizontal scrollen. Der runde Schieber für den Vergleich bleibt innerhalb der Zeichnung."
   },
@@ -7010,6 +7030,10 @@
   {
     "en": "Only runs you start yourself file a report at the moment. Scheduled runs deliver their reports into their chat.",
     "de": "Vorerst legen nur Läufe, die Sie selbst starten, einen Bericht ab. Geplante Läufe liefern ihre Berichte in den jeweiligen Chat."
+  },
+  {
+    "en": "Only the project lead can take back an agreed state, with a reason. The quote, the e-mail and who confirmed and took it back stay on record.",
+    "de": "Nur die Projektleitung kann einen vereinbarten Status mit Begründung zurücknehmen. Das Angebot, die E-Mail und die Angaben dazu, wer bestätigt und zurückgenommen hat, bleiben protokolliert."
   },
   {
     "en": "Open Anmerkungen that came along with a new Fassung say so in the change list, and „Rückgängig“ takes them back to the Fassung they came from.",
@@ -7574,6 +7598,10 @@
   {
     "en": "Project documents you upload or read again are taken in again. Since the last update every one stopped with \"refused\", so search, facts and findings did not see it.",
     "de": "Projektunterlagen, die Sie hochladen oder erneut lesen, werden erneut eingelesen. Seit dem letzten Update blieb jede einzelne mit „abgelehnt“ stehen, sodass Suche, Fakten und Erkenntnisse sie nicht erfassen konnten."
+  },
+  {
+    "en": "Project mail can now be sorted into Themen: a Thema is a matter that can be agreed, such as \"Träger DG – Lastannahme\", with a one-sentence definition and plan numbers or building parts as tags.",
+    "de": "Projektmails können jetzt in Themen sortiert werden: Ein Thema ist ein abstimmungsfähiger Sachverhalt, etwa „Träger DG – Lastannahme“, mit einer einzeiligen Definition und Plannummern oder Bauteilen als Tags."
   },
   {
     "en": "Project mail names every document and folder in a long list, and suggests the folder that most of a sender's files went to even if it is not among the last four. The notice that a mail address is almost full now reaches every project of an office with many addresses.",
@@ -9102,6 +9130,10 @@
   {
     "en": "The controls for zooming a cited PDF were laid out past the right-hand edge of a phone screen, where they could not be reached. They now wrap onto a second line when the screen is narrow.",
     "de": "Die Zoom-Steuerelemente eines zitierten PDFs lagen außerhalb des rechten Bildschirmrands eines Smartphones und waren nicht erreichbar. Bei schmalen Bildschirmen werden sie nun in eine zweite Zeile umgebrochen."
+  },
+  {
+    "en": "The controls under the website's image gallery no longer shrink for a moment when you move to the next picture.",
+    "de": "Die Bedienelemente unter der Bildergalerie der Website werden beim Wechsel zum nächsten Bild nicht mehr kurzzeitig verkleinert."
   },
   {
     "en": "The count beside Dateien and on the start page matches the rows the list shows, and ends in \"+\" when more wait than it counted.",
