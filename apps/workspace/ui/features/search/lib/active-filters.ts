@@ -1,5 +1,5 @@
-import type { DocumentFilters, FactFilter } from '@/lib/search/search-wire'
-import { compactFilters, EMPTY_SEARCH_STATE, withOlderRevisions, type SearchUrlState } from './search-url'
+import type { AnnotationFilters, DocumentFilters, FactFilter } from '@/lib/search/search-wire'
+import { compactFilters, EMPTY_SEARCH_STATE, shownAnnotationFilters, withOlderRevisions, type SearchUrlState } from './search-url'
 
 export type ActiveFilterValue =
   | { kind: 'text'; text: string }
@@ -10,6 +10,8 @@ export type ActiveFilterValue =
   | { kind: 'factKey'; key: string }
   | { kind: 'range'; from: string | number | null; to: string | number | null }
   | { kind: 'project'; projectId: string }
+  | { kind: 'annotationStatus'; value: string }
+  | { kind: 'annotationKind'; value: string }
   | { kind: 'flag' }
 
 export interface ActiveFilter {
@@ -39,6 +41,7 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
   if (state.projectId) {
     out.push({ id: 'project', labelKey: 'facets.project', value: { kind: 'project', projectId: state.projectId }, next: { ...state, projectId: null } })
   }
+  each(f.projectIds, 'projectIds', 'facets.project', (projectId) => ({ kind: 'project', projectId }), same)
   each(f.documentTypes, 'documentTypes', 'facets.documentType', (value) => ({ kind: 'documentType', value }), same)
   each(f.tags, 'tags', 'facets.tag', text, same)
   if (f.planNumber) out.push({ id: 'planNumber', labelKey: 'filters.planNumber', value: text(f.planNumber), next: without({ planNumber: undefined }) })
@@ -52,8 +55,15 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
   }
   each(f.parties, 'parties', 'filters.parties', (party) => ({ kind: 'partyRole', role: party.role ?? null, name: party.name ?? null }), (party) => `${party.role ?? ''}:${party.name ?? ''}`)
   if (f.place) out.push({ id: 'place', labelKey: 'filters.place', value: text(f.place), next: without({ place: undefined }) })
+  each(f.municipalities, 'municipalities', 'facets.municipality', text, same)
   each(f.facts, 'facts', 'filters.fact', (fact) => ({ kind: 'fact', fact }), (fact) => `${fact.key}:${fact.equals ?? ''}:${fact.min ?? ''}:${fact.max ?? ''}`)
   each(f.cites, 'cites', 'filters.cites', text, same)
+  if (f.citedBy) out.push({ id: 'citedBy', labelKey: 'filters.citedBy', value: { kind: 'flag' }, next: without({ citedBy: undefined }) })
+  if (f.citing) out.push({ id: 'citing', labelKey: 'filters.citing', value: { kind: 'flag' }, next: without({ citing: undefined }) })
+  for (const field of ['documentDate', 'photographed'] as const) {
+    const days = f[field]
+    if (days) out.push({ id: field, labelKey: `filters.${field}`, value: { kind: 'range', from: days.from ?? null, to: days.to ?? null }, next: without({ [field]: undefined }) })
+  }
   if (f.uploaded) {
     out.push({ id: 'uploaded', labelKey: 'filters.uploaded', value: { kind: 'range', from: f.uploaded.from ?? null, to: f.uploaded.to ?? null }, next: without({ uploaded: undefined }) })
   }
@@ -67,11 +77,38 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
     out.push({ id: 'pages', labelKey: 'filters.pages', value: { kind: 'range', from: f.pages.min ?? null, to: f.pages.max ?? null }, next: without({ pages: undefined }) })
   }
   if (f.includeArchived) out.push({ id: 'includeArchived', labelKey: 'filters.includeArchived', value: { kind: 'flag' }, next: without({ includeArchived: undefined }) })
+  out.push(...activeAnnotationFilters(state))
   return out
 }
 
+function activeAnnotationFilters(state: SearchUrlState): ActiveFilter[] {
+  const a = shownAnnotationFilters(state)
+  const without = (patch: Partial<AnnotationFilters>): SearchUrlState => ({ ...state, annotationFilters: compactFilters({ ...a, ...patch }) })
+  return [
+    ...(a.statuses ?? []).map(
+      (status): ActiveFilter => ({
+        id: `annotationStatus:${status}`,
+        labelKey: 'filters.annotationStatus',
+        value: { kind: 'annotationStatus', value: status },
+        next: without({ statuses: a.statuses?.filter((other) => other !== status) }),
+      })
+    ),
+    ...(a.kinds ?? []).map(
+      (kind): ActiveFilter => ({
+        id: `annotationKind:${kind}`,
+        labelKey: 'filters.annotationKind',
+        value: { kind: 'annotationKind', value: kind },
+        next: without({ kinds: a.kinds?.filter((other) => other !== kind) }),
+      })
+    ),
+    ...(['assignedToMe', 'createdByMe'] as const).flatMap((field): ActiveFilter[] =>
+      a[field] ? [{ id: field, labelKey: `filters.${field}`, value: { kind: 'flag' }, next: without({ [field]: undefined }) }] : []
+    ),
+  ]
+}
+
 export function clearFilters(state: SearchUrlState): SearchUrlState {
-  return { ...state, filters: EMPTY_SEARCH_STATE.filters, projectId: null }
+  return { ...state, filters: EMPTY_SEARCH_STATE.filters, annotationFilters: undefined, projectId: null }
 }
 
 export function splitList(value: string): string[] {

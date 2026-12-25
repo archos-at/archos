@@ -19,6 +19,8 @@ import {
 
 const PROJECT = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
 
+const DOCUMENT = 'd0000000-0000-4000-8000-000000000001'
+
 const EVERYTHING: SearchUrlState = {
   text: 'Fluchtweg GK 4',
   view: 'register',
@@ -37,8 +39,14 @@ const EVERYTHING: SearchUrlState = {
     currentOnly: true,
     parties: [{ role: 'architect' }, { role: 'authority', name: 'MA 37' }, { name: 'Huber' }],
     place: 'Wien',
+    municipalities: ['Wien', 'Graz'],
+    projectIds: [PROJECT],
     facts: [{ key: 'building_class', equals: 'GK 4' }, { key: 'gross_floor_area', min: 100.5, max: 2000 }, { key: 'escape_route_length', max: 40 }],
     cites: ['ÖNORM B 1600', 'plan:EP-05'],
+    citedBy: DOCUMENT,
+    citing: DOCUMENT,
+    documentDate: { from: '2026-02-01', to: '2026-03-31' },
+    photographed: { to: '2026-09-30' },
     uploaded: { from: '2026-10-01' },
     uploadedBy: ['user_lena'],
     states: ['readable', 'reading'],
@@ -49,6 +57,7 @@ const EVERYTHING: SearchUrlState = {
     pages: { min: 1, max: 40 },
     includeArchived: true,
   },
+  annotationFilters: { statuses: ['open', 'resolved'], kinds: ['defect'], assignedToMe: true, createdByMe: true },
 }
 
 describe('the URL and the search state', () => {
@@ -69,7 +78,7 @@ describe('the URL and the search state', () => {
   it('drops what a hand-edited link cannot name, instead of sending a body the route refuses', () => {
     const state = parseSearchParams(
       new URLSearchParams(
-        'view=grid&sort=colour&dir=up&type=castle&tag=Unsinn&state=gone&ext=p.df&planFrom=gestern&fact=height=&fact=nonsense:1..2&party=wizard:&project=not-a-uuid&pagesMin=-3&kind=memo&changedFact=colour&changed=yes'
+        'view=grid&sort=colour&dir=up&type=castle&tag=Unsinn&state=gone&ext=p.df&planFrom=gestern&fact=height=&fact=nonsense:1..2&party=wizard:&project=not-a-uuid&pagesMin=-3&kind=memo&changedFact=colour&changed=yes&docFrom=gestern&projects=x&citedBy=x&markStatus=late&markKind=note&markAssigned=yes'
       )
     )
     expect(state).toEqual(EMPTY_SEARCH_STATE)
@@ -169,6 +178,15 @@ describe('the body a search state asks', () => {
     const list = { ...EMPTY_SEARCH_STATE, text: 'Statik', kinds: ['document' as const] }
     expect(fromSearchBody(toSearchBody(list))).toEqual(list)
     expect(fromSearchBody({ text: 'x' }, PROJECT).projectId).toBe(PROJECT)
+  })
+
+  it('keeps the narrowing of annotations, which the plan list of documents does not ask for', () => {
+    const open: SearchUrlState = { ...EMPTY_SEARCH_STATE, annotationFilters: { statuses: ['open'], assignedToMe: true } }
+    expect(toSearchBody(open)).toMatchObject({ annotationFilters: { statuses: ['open'], assignedToMe: true } })
+    expect(fromSearchBody(toSearchBody(open))).toEqual(open)
+    expect(toSearchBody({ ...open, view: 'register' })).not.toHaveProperty('annotationFilters')
+    expect(activeFilterCount(open)).toBe(2)
+    expect(activeFilterCount({ ...open, view: 'register' })).toBe(0)
   })
 
   it('carries the preferred project through the address into the question, only while relevance orders the whole office', () => {

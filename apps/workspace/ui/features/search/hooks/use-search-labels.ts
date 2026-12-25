@@ -74,6 +74,10 @@ export function useSearchLabels(): SearchLabels {
           return documentType(v.value) ?? v.value
         case 'readState':
           return readState(v.value)
+        case 'annotationStatus':
+          return t(`annotation.statuses.${v.value}`)
+        case 'annotationKind':
+          return t(`annotation.kinds.${v.value}`)
         case 'partyRole':
           return [partyRole(v.role), v.name].filter(Boolean).join(' · ')
         case 'fact': {
